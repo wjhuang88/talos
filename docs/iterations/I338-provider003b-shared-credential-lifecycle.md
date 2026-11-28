@@ -1,6 +1,6 @@
 # Iteration I338: Shared provider credential lease lifecycle
 
-> Document status: Active / Claimed
+> Document status: Complete / Closed
 > Published plan date: 2026-11-24
 > Baseline: f61b1fa9e6f9c072af86843be8d050c15086bc39
 > Planned objective: implement ADR-108 B shared lifecycle without changing existing static or dispatch-credential behavior.
@@ -11,18 +11,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 / PROVIDER-003-B execution session |
 | Work Slice | PROVIDER-003-B / #1024: shared credential lease lifecycle, binding, cache, concurrency, revocation, storage/redaction boundary and legacy compatibility; no final-request authorization, replay or vendor acquisition |
 | Claimed At | 2026-11-24 |
 | Source Issue | #1024 |
 | Governance Claim PR | #1025 |
-| Authorization Mode | Independent review |
-| Authorization Evidence | Maintainer delegated B and parallel governance-only claim preparation; main session owns acceptance. Independent protected-scope technical/security review of exact claim head, both validators, applicable CI and merge CAS required; no approval yet. #1021 applies only to #1020 and is not inherited. |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Claim #1025 is effective at 2645018339892020b7d01633b8a6f9ad6615c197 (claim-only authorization). For #1034 at afc4a5b1db419b290adec19bb15f1f630e75bbdc, independent Agent re-review [7242222700](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7242222700) and separate exact-head sole-maintainer decision [7242237351](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7242237351); CI4749 11/11. Neither authorization transfers to the closeout PR. |
 | Implementation PR | #1034 |
-| Last Updated | 2026-11-26 |
-| Handoff / Release Condition | No implementation before claim merge; hand C the reviewed lifecycle contract and source/test evidence; maintain #132 open and close B only with existing implementation SHA and independently reviewed acceptance. |
+| Last Updated | 2026-11-29 |
+| Handoff / Release Condition | Implementation merged; C receives the accepted lifecycle API/evidence under its own claim. Close #1024 only after owner-first closeout lands; #132 remains open. |
 
 ## Published Baseline
 
@@ -91,3 +91,15 @@ New source checkpoint closes identified implementation/fixture gaps: trusted bin
 ## Phase three local verification and implementation PR (2026-11-26)
 
 Claim #1025 effective on main at 2645018339892020b7d01633b8a6f9ad6615c197. Implementation PR #1034, independent review required; no completion or merge authorization. Main-session receipt at [#1024 comment 7167456663](https://github.com/wjhuang88/talos/issues/1024#issuecomment-7167456663), tested code SHA `d7102b28d6aa71af39cebf743ffb708554d73dec`, pinned Rust 1.99.0: fmt/check passed; provider credential_lifecycle 20/20; config 309/309; CLI and SDK 2/2. Maintainer supplied the follow-up Desktop output for the requested explicit desktop-ui test: `provider::tests::credential_lifecycle_legacy_static_desktop_preview ... ok`, 1 passed, 0 failed, 0 ignored, 117 filtered out. This is user-reported local execution, not a CI receipt. Strict all-targets Clippy exit 101 with 95 reported existing Azure/Bedrock diagnostics; earlier E0308 and zero executed tests retained. All named provider fixtures in the preceding mapping are covered by the reported 20/20 run; the three static host fixtures and config suite passed as reported. No new product or test changes in this receipt commit. Exact-head CI, workspace/platform results, independent lifecycle/security/API review and merge-time CAS remain outstanding. Main checked at a40a077d23c8d28803844da1bfff90f011ec96d7; activation is its ancestor, no changed-file overlap with B in the comparison, no history rewrite. Keep B In Progress/Active until review gates are satisfied; C/D–G separate, parent and child remain open.
+
+## Completion (2026-11-29)
+
+Complete / Closed. Shared credential lifecycle implemented in #1034; Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e. Exact implementation head afc4a5b1db419b290adec19bb15f1f630e75bbdc, CI4749 attempt 1: 11/11 successful. C owns final-request authorization and bounded HTTP replay; D–G own provider acquisition/signing. Parent #132 remains open.
+
+Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e
+
+Published objective unchanged: runnable provider-neutral lifecycle with offline deterministic fixtures and unchanged legacy host paths. [Owner acceptance matrix and final evidence](../backlog/active/PROVIDER-003-B-shared-credential-lifecycle.md#completion-and-final-acceptance-2026-11-29) supersede earlier provisional states. Claim #1025 activated before implementation; #1034 independent Agent re-review and separate maintainer authorization apply only to its accepted head.
+
+Final local Rust/Cargo 1.99.0 receipt: Red 9eaa49f6f982043fb76f06ecc10d412a4562ebc0 failed expected assertion (0/1, exit 101, cached=true); unchanged regression on Green afc4a5b1db419b290adec19bb15f1f630e75bbdc passed 1/1; lifecycle 25/25 and fmt passed, all three exits 0. CI4749 attempt 1 11/11 success; both native workspace logs 25/25 lifecycle, CLI/SDK and three Desktop fixture paths green, both governance validators, remote reconciliation and STORE-002 E green. See [exact CI](https://github.com/wjhuang88/talos/actions/runs/46155000639), [local evidence](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7241262311), [final handoff](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7242169329). Implementation and administrative closeout receipts are distinct. Historical failures and independent Agent residuals retained in owner.
+
+Retrospective: gated paused-clock tests exposed both caller and producer publication races; Red-first evidence separated real failure from format/build failure; native baseline differential separated shared checkpoint faults from B without weakening tests. Future C work must recheck final admission at the actual transport boundary and preserve precise revision identity. No live vendor auth, final signing/replay or new persistence claimed. C–G require separate activation; parent #132 stays open.

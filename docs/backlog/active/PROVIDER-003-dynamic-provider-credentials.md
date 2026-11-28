@@ -5,7 +5,7 @@
 | Story ID | PROVIDER-003 |
 | Type | Architecture / Provider Authentication Epic |
 | Priority | P2 |
-| Status | Refinement — child Stories are defined but unclaimed and unscheduled |
+| Status | Refinement — A and B Complete / Closed; C–G remain unselected |
 | Source | [GitHub Issue #132](https://github.com/wjhuang88/talos/issues/132) |
 | Selected Iteration | None |
 | Depends On | ADR-013; ADR-023; ADR-057 / TOOL-023; I085 provider setup; sealed provider-request boundary |
@@ -24,7 +24,7 @@
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-08-03 |
+| Last Updated | 2026-11-29 |
 | Handoff / Release Condition | Materialize and independently select one bounded child Story before product-code work. |
 
 ## Identity / Goal / Value
@@ -230,4 +230,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## PROVIDER-003-B / I338
 
-[Child owner](PROVIDER-003-B-shared-credential-lifecycle.md) / [I338](../../iterations/I338-provider003b-shared-credential-lifecycle.md) / [#1024](https://github.com/wjhuang88/talos/issues/1024): #1025 proposes In Progress / Claimed shared lifecycle only, effective on main merge. ADR-108 governs; C final-request authorization/replay and D–G acquisition remain separate. Parent remains Refinement Epic / Unclaimed and #132 open. No product code in this claim.
+[Child owner](PROVIDER-003-B-shared-credential-lifecycle.md) / [I338](../../iterations/I338-provider003b-shared-credential-lifecycle.md) / [#1024](https://github.com/wjhuang88/talos/issues/1024): Complete / Closed. Shared credential lifecycle implemented in #1034; Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e. Exact implementation head afc4a5b1db419b290adec19bb15f1f630e75bbdc, CI4749 attempt 1: 11/11 successful. C owns final-request authorization and bounded HTTP replay; D–G own provider acquisition/signing. Parent #132 remains open. Parent remains Refinement Epic / Unclaimed.
