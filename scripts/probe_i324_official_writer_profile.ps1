@@ -274,6 +274,81 @@ try {
             Write-Output "I324_GLOBAL_MATRIX version=$release case=override-$($form.Name) attributes=override-$($form.Name) result=pass"
         }
         Write-Output "I324_GLOBAL_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=$($rows.Count + $forms.Count) source_only=true"
+        # Explicit global override and ordered include closure. Keep ordinary
+        # HOME/XDG marker files populated as negative controls. No host writes.
+        Write-Fixture $homeCfg "[i324]`n    profile = home-negative"
+        Write-Fixture $xdgCfg "[i324]`n    profile = xdg-negative"
+        $overrideConfig = Join-Path $root 'explicit global.cfg'
+        $nestedDir = Join-Path $root 'nested'
+        [IO.Directory]::CreateDirectory($nestedDir) | Out-Null
+        $childCfg = Join-Path $nestedDir 'child.cfg'
+        $branchCfg = Join-Path $nestedDir 'branch.cfg'
+        $gitdirCfg = Join-Path $nestedDir 'dir.cfg'
+        $configEnv = $envBase.Clone()
+        $configEnv['GIT_CONFIG_GLOBAL'] = $overrideConfig
+        [void](Invoke-Oracle $exe @('config','--local','i324.profile','local-sentinel') $configEnv)
+        function Assert-ConfigOrigins([string[]]$ExpectedValues,[string[]]$ExpectedPaths,[string]$Case) {
+            # A local sentinel makes even absent/empty global overrides a
+            # successful query without treating arbitrary exit 1 as absence.
+            $result = Invoke-Oracle $exe @('config','--show-origin','--null','--includes','--get-all','i324.profile') $configEnv
+            $fields = $result.Split([char]0)
+            if ($ExpectedValues.Count -ne $ExpectedPaths.Count -or $fields.Count -ne (2 * $ExpectedValues.Count + 1) -or $fields[-1] -cne '') {
+                throw "I324 config origin framing/count mismatch case=$Case; output withheld."
+            }
+            for ($i = 0; $i -lt $ExpectedValues.Count; $i++) {
+                Assert-Equal $fields[2 * $i + 1] $ExpectedValues[$i] "$Case-value-$i"
+                $origin = $fields[2 * $i]
+                if (-not $origin.StartsWith('file:',[StringComparison]::Ordinal)) { throw "Unexpected origin kind case=$Case" }
+                $path = $origin.Substring(5).Replace('\','/')
+                $expectedPath = $ExpectedPaths[$i].Replace('\','/')
+                # The local origin may use repository-relative .git/config
+                # or the exact absolute fixture spelling. No path resolution.
+                $localAlias = $expectedPath -ceq '.git/config' -and $path.Equals((Join-Path $fixture '.git/config').Replace('\','/'),[StringComparison]::OrdinalIgnoreCase)
+                if (-not $localAlias -and -not $path.Equals($expectedPath,[StringComparison]::OrdinalIgnoreCase)) {
+                    throw "I324 config origin path mismatch case=$Case index=$i; output withheld."
+                }
+            }
+            if ($ReferenceVersion) {
+                Assert-MatrixPaths (Invoke-Oracle $exe @('var','GIT_CONFIG_GLOBAL') $configEnv) @($overrideConfig) "$Case-var-config"
+            }
+            Write-Output "I324_CONFIG_INCLUDE_MATRIX version=$release case=$Case values=$($ExpectedValues -join ',') root_only=$([bool]$ReferenceVersion) result=pass"
+        }
+        Set-MatrixFile $overrideConfig 'missing' ''
+        Assert-ConfigOrigins @('local-sentinel') @('.git/config') 'override-missing'
+        Set-MatrixFile $overrideConfig 'empty' ''
+        Assert-ConfigOrigins @('local-sentinel') @('.git/config') 'override-empty'
+        Set-MatrixFile $overrideConfig 'value' "[i324]`n    profile = explicit"
+        Assert-ConfigOrigins @('explicit','local-sentinel') @($overrideConfig,'.git/config') 'override-value'
+        # Relative include paths resolve against the including config, not
+        # the fixture working directory. Independent markers distinguish
+        # roots and children; included paths must never appear as var roots.
+        $includeText = @'
+[i324]
+    profile = pre
+[include]
+    path = nested/child.cfg
+[includeIf "onbranch:matrix-match"]
+    path = nested/branch.cfg
+[includeIf "gitdir/i:**/fixture/.git"]
+    path = nested/dir.cfg
+[i324]
+    profile = post
+'@
+        Write-Fixture $overrideConfig $includeText
+        Write-Fixture $childCfg "[i324]`n    profile = child"
+        Write-Fixture $branchCfg "[i324]`n    profile = branch"
+        Write-Fixture $gitdirCfg "[i324]`n    profile = directory"
+        [void](Invoke-Oracle $exe @('symbolic-ref','HEAD','refs/heads/matrix-match') $configEnv)
+        Assert-ConfigOrigins @('pre','child','branch','directory','post','local-sentinel') @($overrideConfig,$childCfg,$branchCfg,$gitdirCfg,$overrideConfig,'.git/config') 'include-both-match'
+        [void](Invoke-Oracle $exe @('symbolic-ref','HEAD','refs/heads/matrix-other') $configEnv)
+        Assert-ConfigOrigins @('pre','child','directory','post','local-sentinel') @($overrideConfig,$childCfg,$gitdirCfg,$overrideConfig,'.git/config') 'include-branch-mismatch'
+        Write-Fixture $overrideConfig ($includeText.Replace('**/fixture/.git','**/never-i324-fixture/.git'))
+        Assert-ConfigOrigins @('pre','child','post','local-sentinel') @($overrideConfig,$childCfg,$overrideConfig,'.git/config') 'include-both-mismatch'
+        Set-MatrixFile $childCfg 'empty' ''
+        Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'include-empty'
+        Set-MatrixFile $childCfg 'missing' ''
+        Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'include-missing'
+        Write-Output "I324_CONFIG_INCLUDE_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=8 source_only=true"
         return
     }
     # Observe the actual rebound sender in the same spelling used by
