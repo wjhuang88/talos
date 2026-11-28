@@ -351,7 +351,7 @@ try {
         Write-Output "I324_CONFIG_INCLUDE_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=8 source_only=true"
         # System-root differential, still source-only native bin evidence.
         # All writes stay in the extracted package or generated fixture.
-        # The real Windows common-data folder is never modified or opened.
+        # No harness file I/O targets the real Windows common-data folder.
         $knownData = [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData,[Environment+SpecialFolderOption]::DoNotVerify)
         if ([string]::IsNullOrWhiteSpace($knownData) -or -not [IO.Path]::IsPathFullyQualified($knownData)) {
             throw 'CommonApplicationData location unavailable; no system classification.'
@@ -380,7 +380,7 @@ try {
         # via the already tested explicit missing global fixture.
         Set-MatrixFile $overrideConfig 'missing' ''
         $systemEnv['GIT_CONFIG_GLOBAL'] = $overrideConfig
-        [void](Invoke-Oracle $exe @('config','--local','--unset','core.attributesFile') $systemEnv)
+        [void](Invoke-Oracle $exe @('config','--local','--unset','core.attributesFile') $envBase)
         Set-MatrixFile $xdgAttr 'missing' ''
         function Assert-SystemCase([hashtable]$EnvironmentCase,[string[]]$ExpectedValues,[string[]]$ExpectedPaths,[string]$ExpectedAttribute,[string]$ExpectedSystemRoot,[bool]$ConfigEnabled,[bool]$AttrEnabled,[string]$Case) {
             $result = Invoke-Oracle $exe @('config','--show-origin','--null','--includes','--get-all','i324.profile') $EnvironmentCase
