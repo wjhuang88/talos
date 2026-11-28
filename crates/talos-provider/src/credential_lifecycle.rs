@@ -775,7 +775,11 @@ impl CredentialResolver {
             }
             let acquired = joined.map_err(|_| CredentialError::Acquisition)??;
             let expiry = Expiry::calculate(start, &acquired)?;
-            if !expiry.usable(self.observe_clock(&mut state)?) {
+            let observed = self.observe_clock(&mut state);
+            // Completion-time sampling can cross the producer deadline even
+            // while callers remain eligible. Reject before publishing a lease.
+            Self::check_admission(deadline, None)?;
+            if !expiry.usable(observed?) {
                 return Err(CredentialError::Expiry);
             }
             Ok((
