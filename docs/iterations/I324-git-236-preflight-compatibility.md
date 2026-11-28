@@ -319,3 +319,43 @@ Thirteen rows per version (26 total); new native CI and re-review pending.
 No changed timeouts, hashes, production permission, source/loader trust
 or issue completion. Known-folder, explicit config overrides, absent HOME,
 conditional includes and original Scoop acceptance remain unresolved.
+
+
+## 2026-11-28 B global-source evidence accepted; override/include matrix
+
+#1044 merged `5bec207d3d5774ab44217652f013a137a5c807f6`. Exact-head
+`1033f3df5ce159f2506dbac3fea9635a3fe832fc` CI #4742 attempt 2:
+11/11 jobs, 26/26 native source rows, both governance validators,
+remote reconciliation and independent candidate-only APPROVE
+[7238284633](https://github.com/wjhuang88/talos/pull/1044#issuecomment-7238284633).
+First-attempt checkpoint fork deadline, extended-path WAL probe and macOS
+binding deadline failures retained; routed to #612 and #141. Rerun passed;
+no root cause asserted. See [merge receipt](https://github.com/wjhuang88/talos/issues/919#issuecomment-7241361331).
+Both mixed empty/missing APPDATA cases and all three distinct override
+markers passed. This is source-only native bin evidence, not production
+trust or installed Scoop acceptance.
+
+Next bounded candidate extends the same two SHA-256-verified MinGit fixtures,
+preserving all 26 earlier checks and the existing timeouts. Eight additional
+cases per version: explicit global config override missing, empty, populated;
+relative include with both branch/gitdir conditions matching; branch mismatch;
+both mismatch; empty and missing unconditional child. HOME and XDG retain
+distinct negative markers and local config provides a sentinel, so missing or
+empty override cases do not depend on reinterpreting a failed query.
+Compare exact NUL-framed ordered (file origin, value) pairs from
+`config --show-origin --null --includes --get-all i324.profile`.
+Allow only slash/case spelling and explicit local-config alias, not
+canonicalization. The reference version also reports the override root only
+via `var GIT_CONFIG_GLOBAL`, including missing and empty roots; included
+sources must not appear as roots. All writes and symbolic HEAD changes
+are within the generated disposable repository and fixture; no commit,
+checkout, installed Git, system configuration change or new production
+command. The same semantic eight-case fixture was smoke-tested on Linux
+Git 2.47.3 (8/8); this is not execution of the PowerShell script or either
+pinned Windows binary. Exact-head native CI and independent review pending.
+
+This is not complete include resolution: no recursive/nested depth,
+hasconfig, path aliases, linked worktree, explicit empty override variable,
+missing HOME or Windows known-folder/ProgramData proof. It does not convert
+origin absence into a negative filesystem witness. Preserve strict D1 and
+all existing admission/identity/budget requirements; #919 stays Open.
