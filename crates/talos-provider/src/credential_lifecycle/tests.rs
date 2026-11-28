@@ -1199,6 +1199,62 @@ async fn acquire_rechecks_terminal_caller_during_final_lease_validation() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn producer_rechecks_deadline_after_completion_clock_sample() {
+    let (resolver, counters, mut started, clock, binding) = fixture();
+    let (_cancel, signal) = cancellation_pair();
+    let admitted_at = Instant::now();
+    let producer_deadline = admitted_at + PRODUCER_TIMEOUT;
+    let caller_deadline = admitted_at + Duration::from_secs(60);
+    let mut waiter = std::pin::pin!(resolver.acquire(binding, caller_deadline, signal));
+    assert!(futures_util::poll!(&mut waiter).is_pending());
+    let producer = started.recv().await.expect("producer enters");
+
+    // The producer has returned its material when this sample begins. Block
+    // that publication sample, then advance the shared paused Tokio clock from
+    // a blocking worker, since the current-thread runtime is inside sample().
+    // FakeClock's expiry sample is unchanged and the caller remains eligible.
+    let (entered, release) = clock.pause_sample(0);
+    let advance = tokio::task::spawn_blocking(move || {
+        tokio::runtime::Handle::current().block_on(async {
+            entered.await.expect("producer publication sample entered");
+            assert!(Instant::now() < producer_deadline);
+            tokio::time::advance(PRODUCER_TIMEOUT + Duration::from_secs(1)).await;
+            assert!(Instant::now() >= producer_deadline);
+            assert!(Instant::now() < caller_deadline);
+            release.send(()).expect("release publication sample");
+        });
+    });
+    producer.release.send(()).expect("release producer");
+    advance.await.expect("deadline driver joined");
+    let result = waiter.await;
+    assert!(Instant::now() < caller_deadline);
+    let cached = {
+        let state = resolver.lock().expect("registry");
+        assert_eq!(state.waiters, 0);
+        assert!(state.producers.is_empty());
+        matches!(state.entries.get(&binding), Some(Entry::Cached(..)))
+    };
+    assert_eq!(counters.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(counters.running.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        result,
+        Err(CredentialError::Deadline),
+        "producer completed after its deadline; cached={cached}"
+    );
+    assert!(!cached, "late credential must not enter cache");
+    assert!(resolver.lock().expect("registry").entries.is_empty());
+
+    // Observe an actual second source entry, not just a different lease ID.
+    let (_retry_cancel, retry, producer) = start(&resolver, binding, &mut started).await;
+    assert_eq!(counters.calls.load(Ordering::SeqCst), 2);
+    producer.release.send(()).expect("release fresh producer");
+    let lease = retry.await.expect("retry joined").expect("fresh lease");
+    assert_eq!(resolver.validate_current(binding, lease, deadline()), Ok(()));
+    assert_eq!(counters.calls.load(Ordering::SeqCst), 2);
+    resolver.shutdown(deadline()).await.expect("shutdown");
+}
+
+#[tokio::test(start_paused = true)]
 async fn current_rechecks_deadline_before_validation_or_secret_access() {
     let (resolver, counters, mut started, clock, binding) = fixture();
     let lease = install(&resolver, binding, &mut started).await;
