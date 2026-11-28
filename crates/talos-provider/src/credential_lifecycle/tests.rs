@@ -1249,7 +1249,10 @@ async fn producer_rechecks_deadline_after_completion_clock_sample() {
     assert_eq!(counters.calls.load(Ordering::SeqCst), 2);
     producer.release.send(()).expect("release fresh producer");
     let lease = retry.await.expect("retry joined").expect("fresh lease");
-    assert_eq!(resolver.validate_current(binding, lease, deadline()), Ok(()));
+    assert_eq!(
+        resolver.validate_current(binding, lease, deadline()),
+        Ok(())
+    );
     assert_eq!(counters.calls.load(Ordering::SeqCst), 2);
     resolver.shutdown(deadline()).await.expect("shutdown");
 }
