@@ -4708,6 +4708,123 @@ mod tests {
         runtime.shutdown().await.expect("shutdown succeeds");
     }
 
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_durable_sdk_binding_preserves_permission_decisions() {
+        for explicit in [false, true] {
+            for approval in [
+                None,
+                Some(ApprovalChoice::Deny),
+                Some(ApprovalChoice::ApproveOnce),
+            ] {
+                let home = tempfile::tempdir().expect("isolated SDK home");
+                let workspace = tempfile::tempdir().expect("isolated workspace");
+                let profile =
+                    crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+                let manager = profile.custom_session_manager();
+                let direct = manager
+                    .create_or_open_session("i334-permission")
+                    .expect("existing domain binding");
+                let original_id = direct.id();
+                let original_path = direct.file_path().to_path_buf();
+                let executions = Arc::new(AtomicUsize::new(0));
+                let records = Arc::new(StdMutex::new(Vec::new()));
+                let allowed = matches!(approval, Some(ApprovalChoice::ApproveOnce));
+                let expects_prompt = approval.is_some();
+                let arguments = serde_json::json!({"message": "i334 permission fixture"});
+                let mut builder = RuntimeBuilder::new()
+                    .provider(Arc::new(
+                        MockProvider::new()
+                            .with_tool_call("record_write", arguments.clone())
+                            .with_response("i334 settled"),
+                    ))
+                    .workspace_root(workspace.path())
+                    .tool(Arc::new(RecordingWriteTool {
+                        executions: executions.clone(),
+                    }));
+                if let Some(choice) = approval {
+                    builder = builder.approval_handler(Arc::new(RecordingApprovalHandler::new(
+                        choice,
+                        records.clone(),
+                    )));
+                }
+                let builder = if explicit {
+                    builder
+                        .durable_session_from_custom_local_profile(&profile, "i334-permission")
+                        .expect("explicit local binding")
+                } else {
+                    builder.durable_session(direct)
+                };
+                let mut runtime = builder.build_async().await.expect("durable SDK runtime");
+                runtime.submit("check permission").await.expect("submit");
+                let status = tokio::time::timeout(
+                    Duration::from_secs(15),
+                    collect_until_turn_completed(&mut runtime),
+                )
+                .await
+                .expect("bounded turn")
+                .expect("turn completion");
+                assert!(matches!(
+                    status,
+                    TurnCompletionStatus::Success { final_text, .. } if final_text == "i334 settled"
+                ));
+                runtime.shutdown().await.expect("shutdown");
+                assert_eq!(executions.load(Ordering::SeqCst), usize::from(allowed));
+                {
+                    let records = records.lock().expect("approval records");
+                    assert_eq!(records.len(), usize::from(expects_prompt));
+                    if expects_prompt {
+                        assert_eq!(records[0].tool_name, "record_write");
+                        assert_eq!(records[0].arguments, arguments);
+                    }
+                }
+
+                let reopened = manager
+                    .create_or_open_session("i334-permission")
+                    .expect("reopen domain binding");
+                assert_eq!(reopened.id(), original_id);
+                assert_eq!(reopened.file_path(), original_path.as_path());
+                let messages = reopened.read_messages().expect("persisted history");
+                let calls: Vec<_> = messages
+                    .iter()
+                    .filter_map(|message| match message {
+                        Message::Assistant { tool_calls, .. } => Some(tool_calls.as_slice()),
+                        _ => None,
+                    })
+                    .flatten()
+                    .collect();
+                assert_eq!(calls.len(), 1);
+                assert_eq!(calls[0].name, "record_write");
+                let results: Vec<_> = messages
+                    .iter()
+                    .filter_map(|message| match message {
+                        Message::Tool { result } => Some(result),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(results.len(), 1);
+                assert_eq!(results[0].tool_use_id, calls[0].id);
+                assert_eq!(results[0].is_error, !allowed);
+                if allowed {
+                    assert_eq!(results[0].content, "recorded: i334 permission fixture");
+                } else {
+                    let expected = if expects_prompt {
+                        "Permission denied: approval denied"
+                    } else {
+                        "Permission denied: approval required but no resolver is configured"
+                    };
+                    assert_eq!(results[0].content, expected);
+                    assert!(!results[0].content.contains("recorded:"));
+                }
+                assert!(
+                    !profile.memory_db().exists()
+                        && !profile.exploration_db().exists()
+                        && !profile.sessions_dir().join("todos.sqlite").exists()
+                );
+            }
+        }
+    }
+
     #[tokio::test]
     async fn artifact_registry_observes_real_permission_gated_write() {
         let root = tempfile::tempdir().expect("workspace");
