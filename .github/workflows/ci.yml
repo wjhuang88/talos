@@ -19,6 +19,7 @@ env:
 
 jobs:
   governance:
+    needs: remote-governance-reconciliation
     name: Project governance and claim registration
     runs-on: ubuntu-latest
     steps:
@@ -827,7 +828,6 @@ jobs:
           echo 'Source factory is ManagedSandbox/BubblewrapSandbox; selected backend and namespace visibility are not observed here'
   remote-governance-reconciliation:
     name: Remote issue / owner reconciliation
-    continue-on-error: true
     runs-on: ubuntu-latest
 
     steps:

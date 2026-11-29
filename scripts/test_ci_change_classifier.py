@@ -51,6 +51,8 @@ class ClassifierTests(unittest.TestCase):
     def test_native_runners_require_successful_registration(self) -> None:
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()
         jobs = dict(re.findall(r"^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", workflow.split("jobs:\n", 1)[1], re.M | re.S))
+        self.assertIn("needs: remote-governance-reconciliation", jobs["governance"])
+        self.assertNotIn("continue-on-error", jobs["remote-governance-reconciliation"])
         for validator in ("validate_project_governance.sh", "validate_collaboration_claims.sh"):
             self.assertIn(validator, jobs["governance"])
         for name in ("preflight", "macos-plugins", "macos-desktop", "windows-workspace", "windows-desktop", "linux-desktop"):
