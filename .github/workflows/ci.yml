@@ -18,6 +18,19 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  governance:
+    name: Project governance and claim registration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Validate project governance
+        run: ./scripts/validate_project_governance.sh .
+      - name: Validate collaboration claims
+        run: bash ./scripts/validate_collaboration_claims.sh .
+
   classify-changes:
     name: Classify CI change scope
     runs-on: ubuntu-latest
@@ -73,8 +86,8 @@ jobs:
 
   preflight:
     name: macOS workspace preflight
-    needs: classify-changes
-    if: always()
+    needs: [governance, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' }}
     runs-on: macos-15
 
     steps:
@@ -134,8 +147,6 @@ jobs:
         run: |
           ./scripts/validate_public_site.sh
           ./scripts/validate_installers.sh
-          ./scripts/validate_project_governance.sh .
-          bash ./scripts/validate_collaboration_claims.sh .
           python3 ./scripts/test_ci_change_classifier.py
 
       - uses: dtolnay/rust-toolchain@master
@@ -200,8 +211,8 @@ jobs:
 
   macos-plugins:
     name: macOS language plugins
-    needs: classify-changes
-    if: always() && !cancelled() && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false')
+    needs: [governance, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -233,8 +244,8 @@ jobs:
 
   macos-desktop:
     name: macOS Desktop explicit feature
-    needs: classify-changes
-    if: always() && !cancelled() && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false')
+    needs: [governance, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -294,8 +305,8 @@ jobs:
 
   windows-workspace:
     name: Windows workspace validation
-    needs: classify-changes
-    if: always() && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false')
+    needs: [governance, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: windows-latest
     # Desktop validation runs independently; this job retains all workspace gates.
     # Individual validation steps retain their own timeout limits.
@@ -697,8 +708,8 @@ jobs:
 
   windows-desktop:
     name: Windows Desktop explicit feature
-    needs: classify-changes
-    if: always() && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false')
+    needs: [governance, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -736,8 +747,8 @@ jobs:
 
   linux-desktop:
     name: Linux Desktop explicit feature
-    needs: classify-changes
-    if: always() && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false')
+    needs: [governance, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -830,6 +841,7 @@ jobs:
         run: python3 scripts/validate_remote_issue_owners.py
 
   windows-installer-fixture:
+    needs: governance
     name: Windows installer fixture
     runs-on: windows-latest
 
