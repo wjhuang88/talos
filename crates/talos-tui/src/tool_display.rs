@@ -179,6 +179,22 @@ pub(crate) fn summarize_tool_args(
             "git_status" if args.as_object().is_some_and(|o| o.is_empty()) => {
                 Some("工作区状态".to_owned())
             }
+            "validate_project"
+                if args.as_object().is_some_and(|fields| {
+                    fields
+                        .keys()
+                        .all(|key| matches!(key.as_str(), "mode" | "profile"))
+                        && fields
+                            .get("profile")
+                            .is_none_or(|profile| profile == "governance")
+                }) =>
+            {
+                match args["mode"].as_str() {
+                    Some("plan") => Some("规划项目校验 · 治理规范".to_owned()),
+                    Some("run") => Some("运行项目校验 · 治理规范".to_owned()),
+                    _ => None,
+                }
+            }
             "compact_context" => Some("提交上下文检查点".to_owned()),
             "history_search" => args["mode"].as_str().map(|mode| match mode {
                 "discover" => "列出可压缩的历史".to_owned(),
@@ -868,6 +884,27 @@ mod tests {
         let lines = build_tool_result_scrollback_lines(display, "", None, 120);
         assert_eq!(lines.len(), 1);
         lines[0].text.clone()
+    }
+
+    #[test]
+    fn governance_summary_keeps_unrecognized_arguments_visible() {
+        assert_eq!(
+            summarize_tool_args("validate_project", r#"{"mode":"plan"}"#, &[]),
+            "规划项目校验 · 治理规范"
+        );
+        assert_eq!(
+            summarize_tool_args(
+                "validate_project",
+                r#"{"mode":"run","profile":"governance"}"#,
+                &[]
+            ),
+            "运行项目校验 · 治理规范"
+        );
+        let unknown = r#"{"mode":"run","extra":"value"}"#;
+        assert_eq!(
+            summarize_tool_args("validate_project", unknown, &[]),
+            unknown
+        );
     }
 
     #[test]
