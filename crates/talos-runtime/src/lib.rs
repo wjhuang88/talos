@@ -5219,19 +5219,17 @@ mod tests {
             ),
         ] {
             let root = tempfile::tempdir().expect("workspace");
+            std::fs::create_dir(root.path().join(".agent-governance")).expect("directory");
             std::fs::write(
-                root.path().join("Cargo.toml"),
-                "[package]\nname='validation-denial-fixture'\nversion='0.1.0'\nedition='2024'\n",
+                root.path().join(".agent-governance/manifest.yaml"),
+                "profile: minimal\n",
             )
             .expect("manifest");
-            std::fs::create_dir(root.path().join("src")).expect("source directory");
-            std::fs::write(root.path().join("src/lib.rs"), "pub fn fixture() {}\n")
-                .expect("source");
             let provider = Arc::new(
                 MockProvider::new()
                     .with_tool_call(
                         "validate_project",
-                        serde_json::json!({"mode":"run","profile":"workspace"}),
+                        serde_json::json!({"mode":"run","profile":"governance"}),
                     )
                     .with_response("denial observed"),
             );
@@ -5241,7 +5239,7 @@ mod tests {
                 .workspace_root(root.path())
                 .shared_tools()
                 .permission_rule(PermissionRule::new_nature(
-                    ToolNature::Execute,
+                    ToolNature::Read,
                     None,
                     None,
                     decision,
@@ -6410,6 +6408,34 @@ mod tests {
                 assert!(final_text.contains("history_search"), "{final_text}");
             }
             other => panic!("unexpected {other:?}"),
+        }
+        runtime.shutdown().await.expect("shutdown");
+    }
+
+    #[tokio::test]
+    async fn credential_lifecycle_legacy_static_sdk_provider_injection() {
+        let provider = Arc::new(talos_provider::openai::OpenAIProvider::new(
+            "synthetic-i338-host-canary",
+            "fixture-model",
+        ));
+        let mut runtime = RuntimeBuilder::new()
+            .provider(provider)
+            .build()
+            .expect("runtime builds without credential context");
+        runtime
+            .preview_request("inspect legacy request")
+            .await
+            .expect("preview");
+        let status = collect_until_turn_completed(&mut runtime)
+            .await
+            .expect("completion");
+        match status {
+            TurnCompletionStatus::Success { final_text, .. } => {
+                assert!(final_text.contains("Request preview (no API call made)"));
+                assert!(final_text.contains("inspect legacy request"));
+                assert!(!final_text.contains("synthetic-i338-host-canary"));
+            }
+            other => panic!("unexpected status: {other:?}"),
         }
         runtime.shutdown().await.expect("shutdown");
     }

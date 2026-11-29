@@ -7,6 +7,7 @@ import importlib.util
 import subprocess
 import sys
 import tempfile
+import re
 import unittest
 from pathlib import Path
 
@@ -33,9 +34,9 @@ class ClassifierTests(unittest.TestCase):
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(
             encoding="utf-8"
         )
-        preflight = workflow.split("\n  preflight:\n", 1)[1].split("\n  windows-rust:\n", 1)[0]
-        self.assertIn("needs: classify-changes", preflight)
-        self.assertIn("    if: always()", preflight)
+        preflight = workflow.split("\n  preflight:\n", 1)[1].split("\n  macos-plugins:\n", 1)[0]
+        self.assertIn("needs: [governance, classify-changes]", preflight)
+        self.assertIn("needs.governance.result == 'success'", preflight)
         self.assertIn(
             "if: needs.classify-changes.result == 'success' && "
             "needs.classify-changes.outputs.full_validation == 'false'",
@@ -46,6 +47,30 @@ class ClassifierTests(unittest.TestCase):
             "needs.classify-changes.outputs.full_validation != 'false'",
             preflight,
         )
+
+    def test_native_runners_require_successful_registration(self) -> None:
+        workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()
+        jobs = dict(re.findall(r"^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", workflow.split("jobs:\n", 1)[1], re.M | re.S))
+        self.assertIn("needs: remote-governance-reconciliation", jobs["governance"])
+        self.assertNotIn("continue-on-error", jobs["remote-governance-reconciliation"])
+        for validator in ("validate_project_governance.sh", "validate_collaboration_claims.sh"):
+            self.assertIn(validator, jobs["governance"])
+        for name in ("preflight", "macos-plugins", "macos-desktop", "windows-workspace", "windows-desktop", "linux-desktop"):
+            self.assertIn("needs: [governance, classify-changes]", jobs[name])
+            self.assertIn("!cancelled() && needs.governance.result == 'success'", jobs[name])
+        self.assertIn("needs: governance", jobs["windows-installer-fixture"])
+
+    def test_macos_gate_requires_both_parallel_suites_for_full_validation(self) -> None:
+        workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()
+        for job in ("macos-plugins", "macos-desktop"):
+            block = workflow.split(f"\n  {job}:\n", 1)[1].split("\n\n  ", 1)[0]
+            self.assertIn("needs: [governance, classify-changes]", block)
+            self.assertIn("needs.classify-changes.outputs.full_validation != 'false'", block)
+        gate = workflow.split("\n  macos-gate:\n", 1)[1].split("\n  windows-rust:", 1)[0]
+        self.assertIn("needs: [classify-changes, preflight, macos-plugins, macos-desktop]", gate)
+        self.assertIn('test "$PREFLIGHT" = success', gate)
+        self.assertIn('test "$PLUGINS" = "$expected"', gate)
+        self.assertIn('test "$DESKTOP" = "$expected"', gate)
 
     def test_windows_gate_requires_workspace_and_desktop(self) -> None:
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()

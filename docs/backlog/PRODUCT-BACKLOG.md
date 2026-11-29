@@ -8,7 +8,7 @@
 
 ## GIT-FEATURE-001 / #1041 — standalone Git feature regression
 
-[Owner](active/GIT-FEATURE-001-standalone-ignore-dependency.md): Intake / Unclaimed. Restore existing optional ignore dependency in git feature; isolated/native CI and independent review before main integration. Separate from GIT-002 and I338.
+[Owner](active/GIT-FEATURE-001-standalone-ignore-dependency.md): Complete. Implementation `d0168b12` passed native CI and independent retrospective review. #1034 integrated the fix.
 
 ## MCP-002 / #1033 — supervised stdio MCP cleanup (intake only)
 
@@ -20,7 +20,7 @@ Refinement / Unclaimed。[任务、验收与 Required Reads](active/GIT-002-fetc
 
 ## 会话恢复分支后续任务
 
-[归并记录与验收表](../tasks/2026-11-11-session-recovery-handoff.md)列出五项后续工作。[内部治理检查权限](active/VALIDATION-004-internal-governance-read-admission.md)进入 Refinement；Windows 验收沿用 #923。
+[归并记录与验收表](../tasks/2026-11-11-session-recovery-handoff.md)列出五项后续工作。[内部治理检查权限](active/VALIDATION-004-internal-governance-read-admission.md)由 #1050 提议激活；Windows 验收沿用 #923。
 
 ## SEARCH-001-D2-T3 / I337 / #1015 — Complete / Closed
 
@@ -72,9 +72,9 @@ Complete / Closed via #1007, f4eb947c. [Story, acceptance and required reads](ac
 
 [STORE-002](active/STORE-002-storage-capability-contracts.md) / [I328](../iterations/I328-store-002-default-local-composition.md) / #670: E governance #955 effective; implementation [#956](https://github.com/wjhuang88/talos/pull/956) accepted with **Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`**, [exact-head CI #4339](https://github.com/wjhuang88/talos/actions/runs/44040504951) **8/8 Success**, independent technical/protected review and CAS. `talos-runtime/local-storage` remains opt-in and selects unchanged Session/Pending/Todo, Memory, Evolution and Exploration stores; preserves lazy/no-create, typed errors, recovery, formats and default product callers. **I328 E Complete / Closed; parent #670 OPEN for F** broad fault/recovery parity; #897 E2/E3 Host integration still unclaimed, requires its own governance activation. No new backend or generic provider.
 
-## ARCH-035 / I334 E3a — active claim / partial accepted parity; accepted startup / CLI selection Review
+## ARCH-035 / I334 E3a — active claim / partial accepted parity; accepted startup / selector / Memory accepted
 
-[ARCH-035](active/ARCH-035-behavior-preserving-host-composition.md) / [I334](../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897): **effective E3a claim #995** (merged `08f2a41c`), delivery **Active / Review, Claim State Claimed**, actor @wjhuang88. Accepted partial source [#996](https://github.com/wjhuang88/talos/pull/996) `51b6e54` and [#998](https://github.com/wjhuang88/talos/pull/998) `ce6c56d` (CI #4561 8/8 and independent code APPROVE) cover canonical CLI actor/Todo callback and external `local-storage` SDK Cargo-root lock, without changing production defaults or authorities. [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). New CLI selection/identity fixture is candidate-only. Permission/receipt/cancel/fault parity remains open; no E3a Completion Commit. E3b Desktop, E4 broad conformance, STORE-002 F, ServerHost separately gated; parents #897 and #670 **OPEN**.
+[ARCH-035](active/ARCH-035-behavior-preserving-host-composition.md) / [I334](../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897): **effective E3a claim #995** (merged `08f2a41c`), delivery **Active / Review, Claim State Claimed**, actor @wjhuang88. Accepted partial source [#996](https://github.com/wjhuang88/talos/pull/996) `51b6e54` and [#998](https://github.com/wjhuang88/talos/pull/998) `ce6c56d` (CI #4561 8/8 and independent code APPROVE) cover canonical CLI actor/Todo callback and external `local-storage` SDK Cargo-root lock, without changing production defaults or authorities. [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selection/identity (CI #4657 attempt 2). [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). Combined default-host/nonempty interactive selection remains open. Permission/receipt/cancel/fault parity remains open; no E3a Completion Commit. E3b Desktop, E4 broad conformance, STORE-002 F, ServerHost separately gated; parents #897 and #670 **OPEN**.
 ## ARCH-035 / I330 E2 — Complete / Closed; parent #897 Open
 
 [ARCH-035](active/ARCH-035-behavior-preserving-host-composition.md) / [I330](../iterations/I330-arch-035-e2-host-storage-selection.md) / #897: effective I330 E2 claim #975 `799e3c35` and [implementation #979](https://github.com/wjhuang88/talos/pull/979) accepted, **Completion Commit `21589346d99263c5675ad0b648df684801d2e861`**. Final exact-head [native CI #4412](https://github.com/wjhuang88/talos/actions/runs/44457476055) **SUCCESS 8/8**; independent read-only [APPROVE](https://github.com/wjhuang88/talos/pull/979#issuecomment-6999596024); [single-maintainer CAS](https://github.com/wjhuang88/talos/pull/979#issuecomment-7002828221). E2 feature-gated builder uses existing local Session delegates with typed invalid-ID/no-create, stable Session paths and no eager optional DB; default CLI/TUI/Desktop/SDK flows stay unchanged. I330 **Complete / Closed**, parent ARCH-035 owner **Blocked / Released**, #897 **OPEN** for separately claimed E3/E4; STORE-002 #670 remains OPEN for F, ServerHost gated. First CI #4383 test-oracle failure retained; final CI and governance checks passed (claims validator's 1 unrelated SEARCH warning retained).
@@ -422,4 +422,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## PROVIDER-003-B / I338
 
-[Owner](active/PROVIDER-003-B-shared-credential-lifecycle.md) / [I338](../iterations/I338-provider003b-shared-credential-lifecycle.md) / [#1024](https://github.com/wjhuang88/talos/issues/1024): proposed In Progress / Claimed on #1025 merge, shared lifecycle/legacy compatibility. Parent #132 remains open; C–G unselected. No product code before effective claim.
+[Owner](active/PROVIDER-003-B-shared-credential-lifecycle.md) / [I338](../iterations/I338-provider003b-shared-credential-lifecycle.md) / [#1024](https://github.com/wjhuang88/talos/issues/1024): Complete / Closed. Shared credential lifecycle implemented in #1034; Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e. Exact implementation head afc4a5b1db419b290adec19bb15f1f630e75bbdc, CI4749 attempt 1: 11/11 successful. C owns final-request authorization and bounded HTTP replay; D–G own provider acquisition/signing. Parent #132 remains open.
+
+## PROVIDER-003-C / I340 / #1063
+
+[Owner](active/PROVIDER-003-C-final-request-authorization.md) / [I340](../iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **In Progress / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
