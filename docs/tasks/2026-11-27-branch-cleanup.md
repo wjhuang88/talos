@@ -77,3 +77,26 @@ four differing files are the tracker, native acceptance note, comparison script
 and its tests. Main retains the native note in history and updates the tracker
 through #960. The current comparison script and tests add mixed-deadline
 handling. Windows terminal acceptance continues under #923.
+
+## Recovery follow-up against main 47af5bd3
+
+PR #1049 delivered checkout inspection presentation and bounded Unicode edit previews.
+PR #1066 closed #1041 after native CI and retrospective review. Local branches for
+both PRs were removed after verifying ancestry. The historical inventory above
+describes its original baseline.
+
+The original recovery object 851b86f0 remains reachable locally at
+`refs/archive/stash-review/session-recovery-851b86f0`. Its tracked index matched
+its base. Main carries all 35 fork receipt, custody and origin test cases from
+the untracked snapshot. Of these, 32 bodies match after whitespace normalization,
+two removed redundant string conversions and one added intent tracing. The
+origin implementation matches byte for byte. The archive recovery call sites
+now pass file references directly. Both zero-retention marker checks now use
+the marker header line. Preserve the dated acceptance observations as historical
+evidence in the original object.
+
+The active combined snapshot 12d2c1a0 also has an index identical to its base.
+Its product preview changes were integrated in #1049. Remaining comparisons
+include auto-resolution diagnostics, checkpoint fixture diagnostics, prepared
+edit regression inputs, SQLite budget handling and governance tool display.
+These still require behavior-level disposition before retiring the active stash.
