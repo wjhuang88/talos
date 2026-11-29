@@ -4813,7 +4813,8 @@ mod tests {
                     } else {
                         "Permission denied: approval required but no resolver is configured"
                     };
-                    assert_eq!(results[0].content, expected);
+                    let guidance = "\n\n[Analyze the error above and try a different approach.]";
+                    assert_eq!(results[0].content, format!("{expected}{guidance}"));
                     assert!(!results[0].content.contains("recorded:"));
                 }
                 assert!(
