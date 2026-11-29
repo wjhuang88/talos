@@ -1030,7 +1030,7 @@ fn bounded_preview(content: &str) -> String {
 
         let separator_chars = usize::from(idx > 0);
         let remaining = MAX_PREVIEW_CHARS - used_chars;
-        if remaining <= separator_chars {
+        if remaining == separator_chars && !line.is_empty() {
             truncated = true;
             break;
         }
@@ -1042,17 +1042,12 @@ fn bounded_preview(content: &str) -> String {
         let line_chars = line.chars().count();
         if line_chars > remaining {
             rendered.push_str(&line.chars().take(remaining).collect::<String>());
-            used_chars = MAX_PREVIEW_CHARS;
             truncated = true;
             break;
         }
 
         rendered.push_str(line);
         used_chars += line_chars;
-    }
-
-    if content.chars().count() > used_chars {
-        truncated = true;
     }
 
     if truncated {

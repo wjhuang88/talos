@@ -5,6 +5,15 @@ use talos_permission::{
 };
 
 #[test]
+fn preview_keeps_empty_row_when_only_separator_fits() {
+    let first = "中".repeat(MAX_PREVIEW_CHARS - 1);
+    assert_eq!(
+        bounded_preview(&format!("{first}\n\n")),
+        format!("{first}\n")
+    );
+}
+
+#[test]
 fn preview_omits_separator_when_no_next_row_character_fits() {
     let first = "中".repeat(MAX_PREVIEW_CHARS - 1);
     let input = format!("{first}\nx");
