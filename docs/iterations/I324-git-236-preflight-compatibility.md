@@ -245,3 +245,117 @@ counterexample, query-by-query proof obligations and staged source matrix.
 Independent security/API disposition and separate exact-text maintainer
 acceptance are required before any changed trust contract can operate.
 No production change; strict D1 remains effective, #919 stays Open.
+
+
+## 2026-11-27 B global-source matrix candidate
+
+#1043 merged `088c7f2d59d56133b838e6154dd483bdfef07159` as non-operative
+research evidence (CI #4687 overall success, both governance validators,
+[independent review](https://github.com/wjhuang88/talos/pull/1043#issuecomment-7213787037)).
+The reviewer rejected a currently established trusted-installation premise
+for runtime activation; retain strict D1. #1039/#1041 remote intake
+reconciliation is an unrelated advisory residual, not owned by I324.
+
+Direct source comparison reveals a version-specific distinction:
+[2.36.1 path.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/path.c#L1562-L1580)
+uses explicit nonempty XDG or HOME/.config.
+[2.47.1 path.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/path.c#L1480-L1516)
+also checks APPDATA/Git/<filename> when XDG is not nonempty; an existing
+empty file can shadow the HOME fallback and config/attributes can select
+different roots. See [newer var implementation](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/builtin/var.c)
+and [config.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/config.c).
+Do not generalize newer behavior backward, or assume pure lexical nomination
+can decide a file-existence-dependent branch without admission.
+
+New test-only GlobalMatrix mode uses exact MinGit 2.36.1 and reference
+2.47.1 archives; the latter SHA-256
+`50b04b55425b5c465d076cdb184f63a0cd0f86f6ec8bb4d5860114a713d2c29a`
+is from the
+[release announcement](https://groups.google.com/g/git-for-windows/c/tGboK4nk2aE)
+and [release](https://github.com/git-for-windows/git/releases/tag/v2.47.1.windows.1).
+Archive check precedes extraction/execution. Native bin image and archive
+hashes logged; explicitly source-only, not the rebound writer or installed
+Scoop. Eleven cases per version: explicit XDG populated/empty/missing,
+HOME fallback with APPDATA absent/empty/populated/config-only/attr-only,
+and absolute/tilde/relative attributesFile override with spaces. Assert
+marker consumption and order; newer var output additionally compared
+with expected path spellings including absent/empty sources (relative
+override consumption only). Expected results based on the pinned sources;
+native execution still pending. Fixture uses isolated HOME, XDG, APPDATA,
+LOCALAPPDATA, empty template and system-disabled test invocations, bounded
+per-process timeout, existing disposal/cleanup. No host configuration
+writes, new production commands, or permission change. Disabling system
+sources is fixture isolation only, not a proposed production workaround.
+This is a partial global matrix: known-folder/ProgramData, absent HOME,
+explicit config overrides, include/conditional contexts, full original
+Scoop acceptance and adversarial namespace guarantees remain unresolved.
+No claim of trusted source completeness from the marker outputs.
+
+
+## 2026-11-28 B global-source matrix review remediation
+
+Exact #1044 head `37447f470046216c20422f8d9c89ad758c17fa30` passed
+[CI #4730](https://github.com/wjhuang88/talos/actions/runs/46120427025):
+11/11 jobs, 22/22 original matrix rows, both governance validators
+(0 and 2 warnings), remote issue reconciliation passed. The earlier
+#4691 E0433 missing ignore failures are preserved as historical evidence;
+main includes the git feature dependency repair. Native bin receipts:
+2.36.1 SHA-256 `052e6b3832e83435815c9c2aa59f4f22e4dcaeaad3ae3c961d3b597f4319320d`;
+2.47.1 `51c6331aab2426ae2df187975590587b5a10042e3423f4bc0fdcb54aeb3efab7`.
+The prior override cases used identical markers, so do not claim they
+independently distinguished the three override sources.
+
+[Independent REQUEST CHANGES](https://github.com/wjhuang88/talos/pull/1044#issuecomment-7214552836)
+requires distinct markers for absolute/tilde/relative override files and
+two additional mixed APPDATA cases: empty config with missing attributes,
+missing config with empty attributes. Both changes are implemented in this
+candidate: all three files coexist with unique values, and consumption must
+match the selected form. The old version should retain HOME fallback in
+both mixed rows; the reference version should independently shadow only
+the file that exists empty. Newer var path checks remain mandatory for all
+root rows, absolute and tilde overrides. Relative override remains
+consumption-only; do not infer absolute path admission.
+Thirteen rows per version (26 total); new native CI and re-review pending.
+No changed timeouts, hashes, production permission, source/loader trust
+or issue completion. Known-folder, explicit config overrides, absent HOME,
+conditional includes and original Scoop acceptance remain unresolved.
+
+
+## 2026-11-28 B global-source evidence accepted; override/include matrix
+
+#1044 merged `5bec207d3d5774ab44217652f013a137a5c807f6`. Exact-head
+`1033f3df5ce159f2506dbac3fea9635a3fe832fc` CI #4742 attempt 2:
+11/11 jobs, 26/26 native source rows, both governance validators,
+remote reconciliation and independent candidate-only APPROVE
+[7238284633](https://github.com/wjhuang88/talos/pull/1044#issuecomment-7238284633).
+First-attempt checkpoint fork deadline, extended-path WAL probe and macOS
+binding deadline failures retained; routed to #612 and #141. Rerun passed;
+no root cause asserted. See [merge receipt](https://github.com/wjhuang88/talos/issues/919#issuecomment-7241361331).
+Both mixed empty/missing APPDATA cases and all three distinct override
+markers passed. This is source-only native bin evidence, not production
+trust or installed Scoop acceptance.
+
+Next bounded candidate extends the same two SHA-256-verified MinGit fixtures,
+preserving all 26 earlier checks and the existing timeouts. Eight additional
+cases per version: explicit global config override missing, empty, populated;
+relative include with both branch/gitdir conditions matching; branch mismatch;
+both mismatch; empty and missing unconditional child. HOME and XDG retain
+distinct negative markers and local config provides a sentinel, so missing or
+empty override cases do not depend on reinterpreting a failed query.
+Compare exact NUL-framed ordered (file origin, value) pairs from
+`config --show-origin --null --includes --get-all i324.profile`.
+Allow only slash/case spelling and explicit local-config alias, not
+canonicalization. The reference version also reports the override root only
+via `var GIT_CONFIG_GLOBAL`, including missing and empty roots; included
+sources must not appear as roots. All writes and symbolic HEAD changes
+are within the generated disposable repository and fixture; no commit,
+checkout, installed Git, system configuration change or new production
+command. The same semantic eight-case fixture was smoke-tested on Linux
+Git 2.47.3 (8/8); this is not execution of the PowerShell script or either
+pinned Windows binary. Exact-head native CI and independent review pending.
+
+This is not complete include resolution: no recursive/nested depth,
+hasconfig, path aliases, linked worktree, explicit empty override variable,
+missing HOME or Windows known-folder/ProgramData proof. It does not convert
+origin absence into a negative filesystem witness. Preserve strict D1 and
+all existing admission/identity/budget requirements; #919 stays Open.

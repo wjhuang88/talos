@@ -1158,4 +1158,352 @@ mod i334_selection_tests {
             assert!(!sessions.exists(), "selection alone creates no store");
         }
     }
+
+    const SELECTOR_CHILD_ENV: &str = "TALOS_I334_DEFAULT_SELECTOR_CHILD";
+    const SELECTOR_CHILD_TEST: &str =
+        "session_setup::i334_selection_tests::i334_default_host_interactive_selection";
+
+    struct SelectorChild {
+        child: std::process::Child,
+        reaped: bool,
+    }
+
+    impl SelectorChild {
+        fn kill_and_reap(&mut self) -> io::Result<()> {
+            if self.reaped {
+                return Ok(());
+            }
+            if let Err(error) = self.child.kill()
+                && self.child.try_wait()?.is_none()
+            {
+                return Err(error);
+            }
+            self.child.wait()?;
+            self.reaped = true;
+            Ok(())
+        }
+
+        fn poll(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
+            match self.child.try_wait() {
+                Ok(Some(status)) => {
+                    self.reaped = true;
+                    Ok(Some(status))
+                }
+                Ok(None) => Ok(None),
+                Err(error) => match self.kill_and_reap() {
+                    Ok(()) => Err(error),
+                    Err(cleanup) => Err(io::Error::new(
+                        error.kind(),
+                        format!("selector child poll failed: {error}; cleanup failed: {cleanup}"),
+                    )),
+                },
+            }
+        }
+
+        fn wait_until(
+            &mut self,
+            deadline: std::time::Instant,
+        ) -> io::Result<std::process::ExitStatus> {
+            loop {
+                if let Some(status) = self.poll()? {
+                    return Ok(status);
+                }
+                if std::time::Instant::now() >= deadline {
+                    self.kill_and_reap().map_err(|error| {
+                        io::Error::other(format!(
+                            "selector child deadline exceeded; cleanup failed: {error}"
+                        ))
+                    })?;
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "I334 selector child deadline exceeded",
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+    }
+
+    impl Drop for SelectorChild {
+        fn drop(&mut self) {
+            if !self.reaped
+                && let Err(error) = self.kill_and_reap()
+            {
+                eprintln!("I334 selector child cleanup failed; reap not confirmed: {error}");
+            }
+        }
+    }
+
+    fn spawn_selector_child(
+        root: &Path,
+        workspace: &str,
+        mode: &str,
+        input: &str,
+    ) -> SelectorChild {
+        let stdin = root.join("selector.stdin");
+        std::fs::write(&stdin, input).expect("write complete selector input");
+        let child = std::process::Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", SELECTOR_CHILD_TEST, "--nocapture"])
+            .env("HOME", root)
+            .env("TALOS_I334_SELECTOR_WORKSPACE", workspace)
+            .env(SELECTOR_CHILD_ENV, mode)
+            .stdin(std::fs::File::open(stdin).expect("selector stdin"))
+            .stdout(std::fs::File::create(root.join("selector.stdout")).expect("selector stdout"))
+            .stderr(std::fs::File::create(root.join("selector.stderr")).expect("selector stderr"))
+            .spawn()
+            .expect("spawn isolated selector child");
+        SelectorChild {
+            child,
+            reaped: false,
+        }
+    }
+
+    fn selector_diagnostic(root: &Path, name: &str) -> String {
+        let mut bytes = Vec::new();
+        std::fs::File::open(root.join(name))
+            .expect("open reaped child output")
+            .take(65_537)
+            .read_to_end(&mut bytes)
+            .expect("read bounded child output");
+        assert!(bytes.len() <= 65_536, "unexpectedly large child output");
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    fn session_file_inventory(root: &Path) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(root).expect("list fixture directory") {
+            let entry = entry.expect("fixture entry");
+            let path = entry.path();
+            if entry.file_type().expect("fixture type").is_dir() {
+                files.extend(session_file_inventory(&path));
+            } else if matches!(
+                path.extension().and_then(|ext| ext.to_str()),
+                Some("tlog" | "jsonl")
+            ) {
+                files.push(path);
+            }
+        }
+        files.sort();
+        files
+    }
+
+    fn run_selector_child(mode: &str) {
+        if mode == "timeout" {
+            let home = PathBuf::from(std::env::var_os("HOME").expect("isolated home"));
+            std::fs::write(home.join("selector.ready"), b"ready")
+                .expect("signal timeout readiness");
+            std::thread::sleep(Duration::from_secs(120));
+            panic!("timeout child should have been terminated");
+        }
+
+        let home = PathBuf::from(std::env::var_os("HOME").expect("isolated home"));
+        let sessions = home.join(".talos").join("sessions");
+        assert_eq!(
+            SessionManager::default_sessions_dir().expect("default path"),
+            sessions
+        );
+        let manager = SessionManager::new().expect("actual default startup");
+        assert_eq!(manager.sessions_dir(), sessions.as_path());
+        assert!(sessions.join("index.db").is_file());
+        let indexed = manager.list_recent(10).expect("reconciled index");
+        let mut counts: Vec<_> = indexed.iter().map(|row| row.message_count).collect();
+        counts.sort_unstable();
+        assert_eq!(counts, [1, 1, 2]);
+
+        let workspace = std::env::var("TALOS_I334_SELECTOR_WORKSPACE").expect("workspace");
+        let cli = Cli::parse_from(["talos", "--resume"]);
+        let result = resolve_session_for_workspace(
+            &manager,
+            &workspace,
+            "i334",
+            &cli,
+            ResumeSelection::Prompt,
+            true,
+        );
+        if mode == "valid" {
+            let selected = result.expect("valid displayed row");
+            let direct = manager.get_session(&selected.id).expect("direct lookup");
+            assert!(selected.persisted);
+            assert_eq!(selected.file_path, direct.file_path);
+            assert!(selected.file_path.starts_with(&sessions));
+            assert_eq!(selected.file_extension(), "tlog");
+            assert_eq!(
+                selected.snapshot_bytes().expect("selected bytes"),
+                direct.snapshot_bytes().expect("direct bytes")
+            );
+            assert_eq!(
+                selected.read_entries().expect("selected entries")[0].id,
+                direct.read_entries().expect("direct entries")[0].id
+            );
+            println!("\nI334_SELECTED={}", selected.id);
+        } else {
+            let error = result.expect_err("invalid choice must not fall back");
+            assert_eq!(error.to_string(), mode);
+            println!("\nI334_REJECTED={error}");
+        }
+    }
+
+    #[test]
+    fn i334_default_host_interactive_selection() {
+        if let Ok(mode) = std::env::var(SELECTOR_CHILD_ENV) {
+            run_selector_child(&mode);
+            return;
+        }
+
+        for (input, mode, choice) in [
+            ("1\n", "valid", Some(1)),
+            ("2\n", "valid", Some(2)),
+            ("nope\n", "invalid selection", None),
+            ("0\n", "selection out of range", None),
+            ("3\n", "selection out of range", None),
+            ("", "invalid selection", None),
+        ] {
+            let root = tempfile::tempdir().expect("isolated home");
+            let sessions = root.path().join(".talos").join("sessions");
+            let manager = SessionManager::with_dir(sessions.clone());
+            let workspace = root.path().join("workspace");
+            let foreign_workspace = root.path().join("foreign");
+            std::fs::create_dir(&workspace).expect("local workspace");
+            std::fs::create_dir(&foreign_workspace).expect("foreign workspace");
+            let workspace = canonical_workspace_root(&workspace);
+            let foreign_workspace = canonical_workspace_root(&foreign_workspace);
+
+            let seed = |workspace: &str, content: &str| {
+                let session = manager
+                    .create_session("i334", workspace)
+                    .expect("create fixture session");
+                session
+                    .append(&Message::User {
+                        content: content.into(),
+                    })
+                    .expect("append fixture entry");
+                session
+            };
+            let stale = seed(&workspace, "indexed local");
+            manager.update_index(&stale).expect("index first entry");
+            stale
+                .append(&Message::User {
+                    content: "unindexed second entry".into(),
+                })
+                .expect("make index stale");
+            let missing = seed(&workspace, "missing index row");
+            let foreign = seed(&foreign_workspace, "foreign workspace");
+            manager.update_index(&foreign).expect("index foreign entry");
+            let before = manager.list_recent(10).expect("stale index");
+            assert_eq!(before.len(), 2);
+            assert!(
+                before
+                    .iter()
+                    .any(|row| row.id == stale.id && row.message_count == 1)
+            );
+            assert!(!before.iter().any(|row| row.id == missing.id));
+            let originals = [&stale, &missing, &foreign].map(|session| {
+                (
+                    session.snapshot_bytes().expect("original bytes"),
+                    session.read_entries().expect("original entries")[0]
+                        .id
+                        .clone(),
+                )
+            });
+            let files = session_file_inventory(&sessions);
+            assert_eq!(files.len(), 3);
+            drop(manager);
+
+            let mut child = spawn_selector_child(root.path(), &workspace, mode, input);
+            let status = child
+                .wait_until(std::time::Instant::now() + Duration::from_secs(30))
+                .expect("bounded selector child");
+            assert!(child.reaped);
+            let stdout = selector_diagnostic(root.path(), "selector.stdout");
+            let stderr = selector_diagnostic(root.path(), "selector.stderr");
+            assert!(
+                status.success(),
+                "selector child failed:\n{stdout}\n{stderr}"
+            );
+
+            // Remove the actual CLI row color codes, not the displayed row order.
+            let plain = stdout
+                .replace(colors::NORD8, "")
+                .replace(colors::NORD14, "")
+                .replace(colors::NORD3, "")
+                .replace(colors::RESET, "");
+            let mut rows = Vec::new();
+            for line in plain.lines() {
+                let mut fields = line.split_whitespace();
+                if let (Some(number), Some(id)) = (fields.next(), fields.next())
+                    && let Some(number) = number.strip_suffix('.')
+                    && let (Ok(number), Ok(id)) = (number.parse::<usize>(), Uuid::parse_str(id))
+                {
+                    rows.push((number, id));
+                }
+            }
+            assert_eq!(rows.len(), 2, "{plain}");
+            rows.sort_unstable_by_key(|row| row.0);
+            assert_eq!([rows[0].0, rows[1].0], [1, 2]);
+            let mut displayed = [rows[0].1, rows[1].1];
+            displayed.sort_unstable();
+            let mut expected = [stale.id, missing.id];
+            expected.sort_unstable();
+            assert_eq!(displayed, expected);
+
+            if let Some(choice) = choice {
+                let selected = rows[choice - 1].1;
+                let marker = format!("I334_SELECTED={selected}");
+                assert!(plain.lines().any(|line| line == marker), "{plain}");
+            } else {
+                let marker = format!("I334_REJECTED={mode}");
+                assert!(plain.lines().any(|line| line == marker));
+                assert!(!plain.contains("I334_SELECTED="));
+            }
+
+            let reopened = SessionManager::with_dir(sessions.clone());
+            let indexed = reopened.list_recent(10).expect("repaired index");
+            assert_eq!(indexed.len(), 3);
+            assert_eq!(session_file_inventory(&sessions), files);
+            for (index, (session, count)) in [(&stale, 2), (&missing, 1), (&foreign, 1)]
+                .into_iter()
+                .enumerate()
+            {
+                let restored = reopened.get_session(&session.id).expect("reopen fixture");
+                assert_eq!(restored.file_path, session.file_path);
+                assert_eq!(
+                    restored.snapshot_bytes().expect("unchanged bytes"),
+                    originals[index].0
+                );
+                assert_eq!(
+                    restored.read_entries().expect("unchanged entries")[0].id,
+                    originals[index].1
+                );
+                assert!(
+                    indexed
+                        .iter()
+                        .any(|row| row.id == session.id && row.message_count == count)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn i334_selector_child_timeout_reaps_process() {
+        let root = tempfile::tempdir().expect("isolated timeout fixture");
+        let mut child = spawn_selector_child(root.path(), "", "timeout", "");
+        let ready = root.path().join("selector.ready");
+        let startup_deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while !ready.exists() {
+            if std::time::Instant::now() >= startup_deadline {
+                child.kill_and_reap().expect("reap unready timeout child");
+                panic!("timeout child did not signal readiness");
+            }
+            if let Some(status) = child.poll().expect("poll timeout child") {
+                panic!("timeout child exited before readiness: {status}");
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let error = child
+            .wait_until(std::time::Instant::now() + Duration::from_millis(50))
+            .expect_err("deliberately blocked child must time out");
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(child.reaped);
+        assert!(child.poll().expect("confirm reaped child").is_some());
+    }
 }

@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-11-29 - Recheck deadlines at credential publication
+
+- Trigger: independent I338 review found completion-time clock sampling could cross the producer deadline while the caller remained eligible.
+- Symptom: a late lease returned Ok and entered the cache.
+- Root cause: producer deadline checked before clock sampling, not again before publication.
+- Fix: use the existing deadline admission check after sampling; unchanged gated-clock regression fails Red and passes Green, verifies no cache and a second source call.
+- Prevention: test caller and producer deadlines separately at the actual admission/publication boundary, retain Red and Green receipts, and distinguish baseline CI defects from the candidate.
+- Promoted to check: `producer_rechecks_deadline_after_completion_clock_sample` in #1034; exact CI4749 11/11.
+
 ## 2026-11-21 - Windows Git fixture cleanup is part of test success
 
 - Trigger: both I324 command matrices completed but the script exited 1 during finally cleanup.
