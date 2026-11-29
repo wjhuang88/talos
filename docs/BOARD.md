@@ -8,7 +8,7 @@
 
 ## GIT-FEATURE-001 / #1041 — standalone Git feature regression
 
-[Owner](backlog/active/GIT-FEATURE-001-standalone-ignore-dependency.md) / [#1041](https://github.com/wjhuang88/talos/issues/1041): Partial / Unclaimed. The standalone Git feature fix landed via #1045 at `1c80425b`. Native gate evidence and the #1034 integration check remain open.
+[Owner](backlog/active/GIT-FEATURE-001-standalone-ignore-dependency.md) / [#1041](https://github.com/wjhuang88/talos/issues/1041): Complete. Implementation `d0168b12` passed native CI and independent retrospective review. #1034 integrated the fix.
 
 ## MCP-002 / #1033 — stdio MCP process supervision intake
 

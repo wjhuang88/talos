@@ -8,7 +8,7 @@
 
 ## GIT-FEATURE-001 / #1041 — standalone Git feature regression
 
-[Owner](active/GIT-FEATURE-001-standalone-ignore-dependency.md): Partial / Unclaimed. The standalone Git feature fix landed via #1045 at `1c80425b`. Native gate evidence and the #1034 integration check remain open.
+[Owner](active/GIT-FEATURE-001-standalone-ignore-dependency.md): Complete. Implementation `d0168b12` passed native CI and independent retrospective review. #1034 integrated the fix.
 
 ## MCP-002 / #1033 — supervised stdio MCP cleanup (intake only)
 
