@@ -8784,7 +8784,7 @@ async fn fork_worker_shutdown_and_actor_abort_retire_before_publication() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired() {
     let root = tempfile::tempdir().expect("root");
     let durable = talos_session::DurableSession::open_or_create(root.path(), "long-recovery")
