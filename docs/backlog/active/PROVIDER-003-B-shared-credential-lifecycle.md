@@ -1,6 +1,6 @@
 # PROVIDER-003-B: Shared credential lease lifecycle
 
-**Status**: In Progress / Claimed
+**Status**: Complete / Closed
 **Source Issue**: #1024
 **Parent Epic**: PROVIDER-003 / #132
 **Selected Iteration**: I338
@@ -11,18 +11,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 / PROVIDER-003-B execution session |
 | Work Slice | PROVIDER-003-B / #1024: shared credential lease lifecycle, binding, cache, concurrency, revocation, storage/redaction boundary and legacy compatibility; no final-request authorization, replay or vendor acquisition |
 | Claimed At | 2026-11-24 |
 | Source Issue | #1024 |
 | Governance Claim PR | #1025 |
-| Authorization Mode | Independent review |
-| Authorization Evidence | Maintainer delegated B and parallel governance-only claim preparation; main session owns acceptance. Independent protected-scope technical/security review of exact claim head, both validators, applicable CI and merge CAS required; no approval yet. #1021 applies only to #1020 and is not inherited. |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Claim #1025 is effective at 2645018339892020b7d01633b8a6f9ad6615c197 (claim-only authorization). For #1034 at afc4a5b1db419b290adec19bb15f1f630e75bbdc, independent Agent re-review [7242222700](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7242222700) and separate exact-head sole-maintainer decision [7242237351](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7242237351); CI4749 11/11. Neither authorization transfers to the closeout PR. |
 | Implementation PR | #1034 |
-| Last Updated | 2026-11-26 |
-| Handoff / Release Condition | No implementation before claim merge; hand C the reviewed lifecycle contract and source/test evidence; maintain #132 open and close B only with existing implementation SHA and independently reviewed acceptance. |
+| Last Updated | 2026-11-29 |
+| Handoff / Release Condition | Implementation merged; C receives the accepted lifecycle API/evidence under its own claim. Close #1024 only after owner-first closeout lands; #132 remains open. |
 
 ## Scope and current code evidence
 
@@ -149,3 +149,27 @@ Main-session assistance required for pinned rustfmt and local locked check/test/
 ## Phase three local verification and implementation PR (2026-11-26)
 
 Claim #1025 effective on main at 2645018339892020b7d01633b8a6f9ad6615c197. Implementation PR #1034, independent review required; no completion or merge authorization. Main-session receipt at [#1024 comment 7167456663](https://github.com/wjhuang88/talos/issues/1024#issuecomment-7167456663), tested code SHA `d7102b28d6aa71af39cebf743ffb708554d73dec`, pinned Rust 1.99.0: fmt/check passed; provider credential_lifecycle 20/20; config 309/309; CLI and SDK 2/2. Maintainer supplied the follow-up Desktop output for the requested explicit desktop-ui test: `provider::tests::credential_lifecycle_legacy_static_desktop_preview ... ok`, 1 passed, 0 failed, 0 ignored, 117 filtered out. This is user-reported local execution, not a CI receipt. Strict all-targets Clippy exit 101 with 95 reported existing Azure/Bedrock diagnostics; earlier E0308 and zero executed tests retained. All named provider fixtures in the preceding mapping are covered by the reported 20/20 run; the three static host fixtures and config suite passed as reported. No new product or test changes in this receipt commit. Exact-head CI, workspace/platform results, independent lifecycle/security/API review and merge-time CAS remain outstanding. Main checked at a40a077d23c8d28803844da1bfff90f011ec96d7; activation is its ancestor, no changed-file overlap with B in the comparison, no history rewrite. Keep B In Progress/Active until review gates are satisfied; C/D–G separate, parent and child remain open.
+
+## Completion and final acceptance (2026-11-29)
+
+Complete / Closed. Shared credential lifecycle implemented in #1034; Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e. Exact implementation head afc4a5b1db419b290adec19bb15f1f630e75bbdc, CI4749 attempt 1: 11/11 successful. C owns final-request authorization and bounded HTTP replay; D–G own provider acquisition/signing. Parent #132 remains open.
+
+Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e
+
+Implementation merge verified on main, not a status-only commit. The accepted implementation is [#1034](https://github.com/wjhuang88/talos/pull/1034); its final technical review and maintainer decision are distinct records above. Historical checkpoints and provisional wording above remain dated evidence, superseded by this final disposition.
+
+| Acceptance area | Accepted evidence / boundary |
+|---|---|
+| Source selection and trusted binding | Explicit conflicts and invalid enrollment rejected before lifecycle effects; counted synthetic acquisition/store/outbound controls, account/audience/source/context/generation isolation, legacy omitted-auth precedence. No real HTTP dispatch proof claimed; C owns transport. |
+| Shared context and bounded concurrency | Explicit CredentialContext, no global singleton; single-flight, independent caller cancellation, last waiter retirement, actual producer exit before permit reuse; 16 producer limit, 64 slots, 64/key and 256 total waiters, 64 profiles/256 enrolled specs. |
+| Lease validity and publication | Opaque revision and generation CAS, stale L1 invalidation cannot remove L2, revocation, clock regression/expiry, capacity, shutdown, post-lock/post-sample caller and producer deadline checks; late result rejected and fresh source call on retry. |
+| Material/storage/redaction | 16 KiB material cap, checked lifetime/margin, redacted typed errors, bounded in-memory lifecycle, refresh-store reservation/reentrancy and post-I/O revocation; no implicit persistence, physical erasure guarantee, or rollback of admitted external writes. |
+| Compatibility | Existing static configuration and adapters preserved; synthetic provider factory and real CLI/SDK/Desktop preview/injection fixtures pass; historical config suite 309/309; no new auth schema or production dynamic host activation. SDK contract updated in implementation. |
+
+Final producer deadline regression: Red `9eaa49f6f982043fb76f06ecc10d412a4562ebc0`, [local receipt](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7240703154), 0 passed / 1 failed / 343 filtered, exit 101; observed Ok(LeaseRef), cached=true, instead of Deadline. Green at afc4a5b1db419b290adec19bb15f1f630e75bbdc rechecks producer deadline after completion clock sample, before cache publication/notification. Regression file byte-identical; [local receipt](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7241262311): Rust/Cargo 1.99.0, named test 1/1 (343 filtered), complete lifecycle 25/25 (319 filtered, 0 ignored), fmt check; all three exits 0; HEAD unchanged, clean worktree. The regression asserts Deadline, no late cache, actual second source invocation and valid fresh lease.
+
+[CI4749 attempt 1](https://github.com/wjhuang88/talos/actions/runs/46155000639) is implementation-head evidence, 11 successful / 0 failed / 0 skipped jobs. Windows job 141016103719 and macOS job 141016103676 each 25/25 lifecycle, including new producer test; CLI/SDK and all three explicit-feature Desktop compatibility fixtures passed. Windows fmt/check/clippy/workspace, Structured Git, both governance validators, remote reconciliation, macOS preflight/STORE-002 E/language plugins and audit passed. Named Agent checkpoint/history regressions passed on both. [Final handoff](https://github.com/wjhuang88/talos/pull/1034#issuecomment-7242169329). Closeout validation/review/merge are separate evidence, to be recorded on its PR.
+
+Retain historical failures: first E0308 with zero focused tests executed; 95 strict local all-targets Clippy diagnostics reported in unchanged Azure/Bedrock; CI4678 standalone git feature missing dep:ignore (separate #1041), CI4728 Windows checkpoint (hosted main and PR 12/13 each, no established identical root cause), independent Agent #1054 correction and residual restart index initialization, CI4739 attempt 1 macOS binding deadline and language-plugin compile timeout, attempt 2 11/11. See #1034 comments 7211012788, 7235811224, 7238116783, 7239188603, 7239645340 and 7242169329. These are not erased by later success. No new deadline, fixture or gate weakening.
+
+C handoff: validate_current/with_current_credential and invalidate_if_current are lifecycle primitives, not final sealed-request authority. C owns exact destination, final transport guard, cancellation of admitted requests and bounded replay/non-replayable bodies; D–G own supplier acquisition/signing; real OS-store enrollment/cleanup and provider-specific migration remain separate. B's runnable offline synthetic resolver acceptance, not live vendor end-to-end integration, is the completed slice. No C–G claim or parent completion is implied.
