@@ -390,7 +390,7 @@ jobs:
           ./scripts/probe_i324_official_writer_profile.ps1 -Package PortableGit -PeImportsOnly
 
       - name: I324 pinned global source semantics matrix
-        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/i324-b-global-source-matrix' || github.head_ref == 'feat/i324-b-config-include-matrix')
+        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/i324-b-global-source-matrix' || github.head_ref == 'feat/i324-b-config-include-matrix' || github.head_ref == 'feat/i324-b-system-source-matrix')
         shell: pwsh
         timeout-minutes: 8
         run: |
