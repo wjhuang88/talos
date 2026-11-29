@@ -100,3 +100,22 @@ Its product preview changes were integrated in #1049. Remaining comparisons
 include auto-resolution diagnostics, checkpoint fixture diagnostics, prepared
 edit regression inputs, SQLite budget handling and governance tool display.
 These still require behavior-level disposition before retiring the active stash.
+
+## Final disposition of the local snapshots
+
+Main at 914a5779 contains #1048 and #1049. Local branch names for the
+handoff and reconciliation were retired. The combined snapshot remains
+recoverable at refs/archive/stash-review/combined-12d2c1a0.
+
+- The old auto-resolution log sanitizer guarded a log event that the current
+  notify_report path no longer emits. Keep the current bounded rolling history.
+- Runtime checkpoint fixtures use tempfile and the host TMPDIR. The recovery
+  boundary already emits fixed stage codes in checkpoint_history.rs. Retire
+  the snapshot-specific directory variable and test-only tracing subscriber.
+- SQLite retains the busy-database and exhausted-budget regressions. Keep the
+  newer mainline implementations.
+- The anchored editing regression covers both direct and retained edits. Its
+  retained case now also reads the original file before final mutation admission.
+- The governance tool accepts plan/run with optional governance profile. The
+  TUI summarizes these valid calls and retains generic display for unknown
+  arguments. Retire the old workspace profile display.

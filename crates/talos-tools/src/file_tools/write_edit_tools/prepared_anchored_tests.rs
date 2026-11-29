@@ -177,6 +177,10 @@ async fn direct_and_prepared_disjoint_deletion_preserve_original_and_result_loca
                 .expect("evidence");
             assert_eq!(evidence.description().before, before);
             assert_eq!(evidence.description().after.as_deref(), Some(after));
+            assert_eq!(
+                std::fs::read_to_string(&path).expect("before commit"),
+                before
+            );
             let proof = admit(root.path(), prepared.as_ref(), &input);
             let PreparedNormalStage::Complete(output) = prepared.execute_stage(proof).await else {
                 panic!("commit");
