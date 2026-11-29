@@ -45,4 +45,4 @@ At intake, main `0561e9f2d48f1699477248fcdd3008a7f676c47d`: `crates/talos-tools/
 
 Commit `d0168b12` added the existing `dep:ignore` edge to the standalone Git feature. PR #1045 merged it to main at `1c80425b`. All eight reported PR checks passed, including Windows workspace validation. The original claim record remains Unclaimed.
 
-Issue #1041 remains open. PR #1034 still points to `f57ea8c9`, the pre-fix candidate. The remaining acceptance is to identify the individual native Git and STORE-002 E gate receipts and verify the synchronized #1034 head.
+Issue #1041 remains open pending independent review evidence for the correction. PR #1045 passed the [macOS release preflight and STORE-002 E checks](https://github.com/wjhuang88/talos/actions/runs/46013697433/job/140575088581) and [Windows Structured Git tests](https://github.com/wjhuang88/talos/actions/runs/46013697433/job/140575088484). The final head of [PR #1034](https://github.com/wjhuang88/talos/pull/1034), `afc4a5b1`, includes `d0168b12` and merged at `566a6cf1`.
