@@ -1,6 +1,6 @@
 # Iteration I340: Final request authorization and bounded authentication replay
 
-> Document status: Planned
+> Document status: Active (proposed; effective only on #1064 merge)
 > Published plan date: 2026-11-29
 > Baseline: e0074bba5c0ad3ab04700ccd4d357231264b8f35
 > Planned objective: implement ADR-108 C at final HTTP inference admission using accepted B lifecycle, with one bounded replay policy and existing route compatibility.
@@ -11,15 +11,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 / PROVIDER-003-C execution session |
 | Work Slice | PROVIDER-003-C / #1063: sealed inference request authorization, exact destination and lease admission, bounded auth/transport replay and cancellation; no lifecycle reimplementation or vendor acquisition/signing |
 | Claimed At | 2026-11-29 |
 | Source Issue | #1063 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1064 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Main session independent technical/security review and separate maintainer decision on the exact finalized head required; no prior authorization inherited. |
+| Authorization Evidence | Maintainer delegated C and parallel governance-only claim preparation; main session owns independent technical/security review and separate maintainer decision on the exact finalized head required; no approval yet and no prior authorization inherited. |
 | Implementation PR | Not started |
 | Last Updated | 2026-11-29 |
 | Handoff / Release Condition | No implementation before effective main claim; execution session stops at independent review, with exact-head CI and CAS before merge. |
@@ -59,7 +59,7 @@ Pre-activation: both governance validators, whitespace, remote Issue/owner recon
 
 | Date | Type | Record |
 |---|---|---|
-| 2026-11-29 | Draft claim intake | #1063, no effective claim/activation; final PR number to be backfilled. No implementation. |
+| 2026-11-29 | Proposed atomic claim + activation | #1064, source #1063; effective ONLY on target-main merge. No implementation. |
 | 2026-11-29 | Source inspection | Exact base and accepted B handoff; local DNS blocked, controlled HTTP scenarios planned only. |
 | 2026-11-29 | Authorization | Main-session independent review and C-specific separate maintainer exact-head decision required; #1021/#1025/#1034/#1060 authorization not inherited. |
 

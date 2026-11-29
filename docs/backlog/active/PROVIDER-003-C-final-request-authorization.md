@@ -1,6 +1,6 @@
 # PROVIDER-003-C: Final request authorization and bounded authentication replay
 
-**Status**: Ready — draft intake only
+**Status**: In Progress / Claimed (proposed; effective only on #1064 merge)
 **Source Issue**: #1063
 **Parent Epic**: PROVIDER-003 / #132
 **Selected Iteration**: I340
@@ -11,15 +11,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 / PROVIDER-003-C execution session |
 | Work Slice | PROVIDER-003-C / #1063: sealed inference request authorization, exact destination and lease admission, bounded auth/transport replay and cancellation; no lifecycle reimplementation or vendor acquisition/signing |
 | Claimed At | 2026-11-29 |
 | Source Issue | #1063 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1064 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Main session independent technical/security review and separate maintainer decision on the exact finalized head required; no prior authorization inherited. |
+| Authorization Evidence | Maintainer delegated C and parallel governance-only claim preparation; main session owns independent technical/security review and separate maintainer decision on the exact finalized head required; no approval yet and no prior authorization inherited. |
 | Implementation PR | Not started |
 | Last Updated | 2026-11-29 |
 | Handoff / Release Condition | No implementation before effective main claim; execution session stops at independent review, with exact-head CI and CAS before merge. |
