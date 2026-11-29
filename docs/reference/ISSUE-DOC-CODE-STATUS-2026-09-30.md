@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-11-20 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-11-29 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -13,6 +13,8 @@ Bounded offline T3a / #957 implementation [PR #959](https://github.com/wjhuang88
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
+| [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination; first child #1070; no active iteration or implementation authority. |
+| [#1070](https://github.com/wjhuang88/talos/issues/1070) | CI failure census and evidence taxonomy | [TEST-005-A](../backlog/active/TEST-005-A-ci-failure-census.md) | Ready / Unclaimed | First bounded audit Story; no iteration selected; preserve existing owners and failure history. |
 | [#1063](https://github.com/wjhuang88/talos/issues/1063) | Final sealed request authorization and bounded authentication replay | [PROVIDER-003-C](../backlog/active/PROVIDER-003-C-final-request-authorization.md) | In Progress / Claimed PROPOSED | I340 / #1064 atomic governance claim; ineffective until main merge; no implementation. |
 | [#1046](https://github.com/wjhuang88/talos/issues/1046) | OpenAI Chat Completions sampling temperature | [PROVIDER-TEMPERATURE-001](../tasks/openai-chat-sampling-temperature.md) | Intake / Unclaimed | Separate Codex claim #1047 proposed; no implementation or activation by this batch. Prototype evidence reported in #1046. |
 | [#1039](https://github.com/wjhuang88/talos/issues/1039) | Bounded hosted MCP search execution | [SEARCH-001-D2-T4](../backlog/active/SEARCH-001-D2-T4-mcp-bounded-execution.md) | Active / Claimed PROPOSED (ineffective until #1040 merge) | Proposed I339; protected search-only execution, no live/default admission. Claim ineffective until finalized governance PR merges. |
