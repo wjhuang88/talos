@@ -423,3 +423,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## PROVIDER-003-B / I338
 
 [Owner](active/PROVIDER-003-B-shared-credential-lifecycle.md) / [I338](../iterations/I338-provider003b-shared-credential-lifecycle.md) / [#1024](https://github.com/wjhuang88/talos/issues/1024): Complete / Closed. Shared credential lifecycle implemented in #1034; Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e. Exact implementation head afc4a5b1db419b290adec19bb15f1f630e75bbdc, CI4749 attempt 1: 11/11 successful. C owns final-request authorization and bounded HTTP replay; D–G own provider acquisition/signing. Parent #132 remains open.
+
+## PROVIDER-003-C / I340 / #1063
+
+[Owner](active/PROVIDER-003-C-final-request-authorization.md) / [I340](../iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **In Progress / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
