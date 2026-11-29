@@ -2053,3 +2053,14 @@ Installed binary hash matches source-b2a7d471 receipt; post-operation geometry92
 See [operation evidence and limits](evidence/tui-perf-001/native-approval-20261117/README.md).
 No long-tail reruns. Native Windows remains unavailable/unwaived; full task remains
 Review / Claimed. This checkpoint does not claim all native operation paths passed.
+
+### 2026-11-29 native Windows follow-up
+
+The maintainer observed normal typing and resize/redraw during streaming in Windows
+Terminal with the Debug replay binary. The [observation](evidence/tui-perf-001/windows-20261129/923-windows-visible.json)
+records the executable hash. The [32-second process sample](evidence/tui-perf-001/windows-20261129/923-windows-idle-raw.json)
+contains one sample per second. The [45-second summary](evidence/tui-perf-001/windows-20261129/923-windows-idle-summary.json)
+retains endpoints only. Native MSVC talos-tui library tests passed (723/723),
+including a focused rerun of the 22 cancellation tests. Visible input latency was
+assessed qualitatively. The maintainer also confirmed that Esc stopped a live CLI response in Windows Terminal and the same session answered a follow-up request.
+Status: Review / Claimed.
