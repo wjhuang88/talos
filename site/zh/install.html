@@ -40,7 +40,7 @@
       <header class="talos-lead">
         <h1>安装</h1>
         <p>
-          请选择与你平台匹配的安装方式。对于 v0.11.0，官方安装器和
+          请选择与你平台匹配的安装方式。对于 v0.11.1，官方安装器和
           release 压缩包是受支持的二进制入口。也可以从 crates.io 使用 Cargo install；
           每个新版本的 registry 发布在 GitHub release 之后进行。
         </p>
@@ -66,18 +66,18 @@
         </p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.0 sh
+  | TALOS_VERSION=v0.11.1 sh
 ~/.talos/bin/talos --version</code></pre>
         </div>
         <p>Windows x86_64 PowerShell：</p>
         <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.11.0'
+          <pre><code>$env:TALOS_VERSION = 'v0.11.1'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION</code></pre>
         </div>
         <p>
-          请将 <code>v0.11.0</code> 替换为需要的 release tag。安装器会覆盖目标
+          请将 <code>v0.11.1</code> 替换为需要的 release tag。安装器会覆盖目标
           安装目录中的二进制文件，但不会回退配置或会话数据。Talos 仍处于
           pre-1.0；运行旧版本前建议备份 <code>~/.talos</code>，也可以设置
           <code>TALOS_INSTALL_DIR</code>，在隔离目录中试用旧版本。需要恢复到
@@ -177,8 +177,8 @@ talos --config-set providers.anthropic.api_key_env=ANTHROPIC_API_KEY</code></pre
 
       <section>
         <h2>使用 Cargo 安装</h2>
-        <p>用 <code>cargo info talos-cli@0.11.0</code> 确认 crates.io 已提供该版本后，执行下方命令。本地编译需要 Rust 工具链和平台构建工具。仓库采用 Rust 1.99.0。</p>
-        <div class="talos-codeblock"><pre><code>cargo install talos-cli --version '=0.11.0' --bin talos --locked
+        <p>用 <code>cargo info talos-cli@0.11.1</code> 确认 crates.io 已提供该版本后，执行下方命令。本地编译需要 Rust 工具链和平台构建工具。仓库采用 Rust 1.99.0。</p>
+        <div class="talos-codeblock"><pre><code>cargo install talos-cli --version '=0.11.1' --bin talos --locked
 talos --version</code></pre></div>
         <p>Cargo 默认安装到 <code>~/.cargo/bin</code>，请确保该目录在 PATH 中。若启动了其他安装版本，可在 Windows 用 <code>where.exe talos</code>、Unix 用 <code>command -v talos</code> 检查。</p>
       </section>
