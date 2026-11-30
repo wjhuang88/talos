@@ -5,7 +5,7 @@
 | Story ID | TUI-055 |
 | Type | TUI / Markdown Layout Story |
 | Priority | P1 |
-| Status | Complete / Closed |
+| Status | Complete |
 | Source | [GitHub Issue #280](https://github.com/wjhuang88/talos/issues/280) |
 | Selected Iteration | I341 |
 | Depends On | Existing Markdown table projection, Unicode display-cell width and resize reflow contracts |
@@ -74,7 +74,7 @@ their own column. When a readable grid cannot fit, show each row as labelled
 fields. Exercise the same stored message across wide, narrow and wide views,
 including selection, scroll anchors and a table followed by streamed prose.
 
-## Completion evidence
+## Completion evidence — Complete / Closed
 
 Completion Commit: 09a5d0437e55976d2b3d571273db85aa52f5f5e4
 
