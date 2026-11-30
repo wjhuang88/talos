@@ -537,4 +537,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## TUI-055 / #280
 
-[I341](iterations/I341-tui-narrow-table-layout.md) proposes width-aware table wrapping and narrow labelled fields. Active on claim #1072 merge.
+[I341](iterations/I341-tui-narrow-table-layout.md) completed in #1073 and shipped in v0.11.0. Completion commit `09a5d0437`.
