@@ -192,7 +192,7 @@ is a proposal, not an activated repair. Owner statuses and manual/native residua
 
 ## TUI rendering performance / TUI-PERF-001
 
-- Review / Claimed: implementation stage merged via #922 (`71655af8`); remaining performance/native acceptance tracked in #923. [Owner and implementation guide](tasks/2026-11-10-tui-render-performance.md).
+- Complete / Closed. Implementation #922, #929 and #960; Windows acceptance #1068. [Owner and completion evidence](tasks/2026-11-10-tui-render-performance.md). Earlier milestones follow.
   Reproducible profiling, event-driven drawing, asynchronous Git snapshots, and layout/component
   caching and incremental history are delivered. Full local preflight passed (5317 tests),
   MSVC xwin and exact-head Linux/Windows code CI passed; independent Agent code review approved.

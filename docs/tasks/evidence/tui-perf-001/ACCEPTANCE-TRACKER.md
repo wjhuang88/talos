@@ -1,5 +1,12 @@
 # TUI-PERF-001 acceptance evidence tracker
 
+## Final acceptance, 2026-11-30
+
+Complete / Closed per the [task owner](../../2026-11-10-tui-render-performance.md).
+PR #1068 records Windows Terminal input, resize and live cancellation, plus
+process-only idle samples. The second terminal waiver and the accepted long-tail
+retest remain in effect. The checkpoints below preserve earlier observations.
+
 This is a derived evidence checklist. The owner remains
 [`2026-11-10-tui-render-performance.md`](../../2026-11-10-tui-render-performance.md).
 No row below closes that owner or substitutes for missing platform evidence.
