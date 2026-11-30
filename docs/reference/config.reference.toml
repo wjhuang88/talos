@@ -44,6 +44,7 @@ model = "claude-sonnet-4-20250514"
 # [[mcp.servers]]
 # name = "remote-streamable"
 # transport = "streamable_http"
+# Each configured connection reuses its own server-issued Mcp-Session-Id for discovery and calls.
 # url = "https://mcp.example.com/mcp"
 # headers = { "X-Client-Name" = "talos" } # non-secret custom headers
 # auth_token_env = "REMOTE_MCP_TOKEN"      # sends Authorization: Bearer $REMOTE_MCP_TOKEN

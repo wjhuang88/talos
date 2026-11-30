@@ -27,29 +27,7 @@ impl McpDispatcher {
 
     /// Performs the MCP initialize handshake when the server requires it.
     pub async fn initialize(&self) -> Result<()> {
-        let params = json!({
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
-            "clientInfo": {
-                "name": "talos",
-                "version": env!("CARGO_PKG_VERSION"),
-            }
-        });
-        match self.transport.request("initialize", Some(params)).await {
-            Ok(_) => {
-                self.transport
-                    .notify("notifications/initialized", None)
-                    .await
-                    .map_err(|error| self.method_error("notifications/initialized", error))?;
-                Ok(())
-            }
-            Err(McpError::Rpc { message, .. })
-                if message.contains("-32601") || message.contains("unknown method") =>
-            {
-                Ok(())
-            }
-            Err(error) => Err(self.method_error("initialize", error)),
-        }
+        self.transport.initialize().await
     }
 
     /// Lists tools exposed by the remote server.
@@ -83,7 +61,7 @@ impl McpDispatcher {
 
     fn method_error(&self, method: &str, error: McpError) -> McpError {
         match error {
-            McpError::Timeout { .. } => error,
+            McpError::Timeout { .. } | McpError::Rpc { .. } => error,
             _ => McpError::Rpc {
                 server: self.server.clone(),
                 method: method.to_string(),
