@@ -1358,7 +1358,7 @@ dependencies = [
 
 [[package]]
 name = "talos-core"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "schemars",
@@ -1371,7 +1371,7 @@ dependencies = [
 
 [[package]]
 name = "talos-evolution"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1388,7 +1388,7 @@ dependencies = [
 
 [[package]]
 name = "talos-exploration"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "hex",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "talos-memory"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "hex",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "talos-models"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -1431,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "talos-permission"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "glob",
  "schemars",
@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "talos-plugin"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -1464,7 +1464,7 @@ dependencies = [
 
 [[package]]
 name = "talos-session"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1496,7 +1496,7 @@ dependencies = [
 
 [[package]]
 name = "talos-text"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "serde",
  "serde_json",

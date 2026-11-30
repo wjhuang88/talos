@@ -4158,7 +4158,7 @@ dependencies = [
 
 [[package]]
 name = "talos-agent"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -4184,7 +4184,7 @@ dependencies = [
 
 [[package]]
 name = "talos-conversation"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "cap-std",
  "futures",
@@ -4199,7 +4199,7 @@ dependencies = [
 
 [[package]]
 name = "talos-core"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "schemars",
@@ -4212,7 +4212,7 @@ dependencies = [
 
 [[package]]
 name = "talos-evolution"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4229,7 +4229,7 @@ dependencies = [
 
 [[package]]
 name = "talos-exploration"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "hex",
@@ -4244,7 +4244,7 @@ dependencies = [
 
 [[package]]
 name = "talos-memory"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "hex",
@@ -4260,7 +4260,7 @@ dependencies = [
 
 [[package]]
 name = "talos-permission"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "glob",
  "schemars",
@@ -4275,7 +4275,7 @@ dependencies = [
 
 [[package]]
 name = "talos-plugin"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -4293,7 +4293,7 @@ dependencies = [
 
 [[package]]
 name = "talos-runtime"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -4333,7 +4333,7 @@ dependencies = [
 
 [[package]]
 name = "talos-sandbox"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "libc",
@@ -4345,7 +4345,7 @@ dependencies = [
 
 [[package]]
 name = "talos-session"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4365,7 +4365,7 @@ dependencies = [
 
 [[package]]
 name = "talos-skill"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "pulldown-cmark",
  "serde",
@@ -4376,7 +4376,7 @@ dependencies = [
 
 [[package]]
 name = "talos-text"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "arborium",
  "serde",
@@ -4386,7 +4386,7 @@ dependencies = [
 
 [[package]]
 name = "talos-tools"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "brotli",
