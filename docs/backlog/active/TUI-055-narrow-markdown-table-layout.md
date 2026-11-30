@@ -5,7 +5,7 @@
 | Story ID | TUI-055 |
 | Type | TUI / Markdown Layout Story |
 | Priority | P1 |
-| Status | In Progress |
+| Status | Complete |
 | Source | [GitHub Issue #280](https://github.com/wjhuang88/talos/issues/280) |
 | Selected Iteration | I341 |
 | Depends On | Existing Markdown table projection, Unicode display-cell width and resize reflow contracts |
@@ -14,7 +14,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TUI-055 / #280 width-aware Markdown table projection and terminal resize acceptance |
@@ -22,10 +22,10 @@
 | Source Issue | #280 |
 | Governance Claim PR | #1072 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer requested ownership and repair. Governance merge decision pending exact-head validation. |
-| Implementation PR | Not started |
+| Authorization Evidence | Maintainer requested ownership and repair. Maintainer approved #1072 and #1073. |
+| Implementation PR | #1073 |
 | Last Updated | 2026-11-30 |
-| Handoff / Release Condition | Effective on #1072 merge. Close after implementation, regression tests and terminal acceptance. |
+| Handoff / Release Condition | Released in v0.11.0 following #1073 merge. |
 
 ## Identity / Goal / Value
 
@@ -47,11 +47,11 @@ wrap, including CJK, mixed-width text, emoji and long tokens.
 
 ## Acceptance For Intake
 
-- [ ] Current parser/renderer ownership and width inputs are mapped.
-- [ ] Grid wrapping and narrow fallback have deterministic display-cell invariants.
-- [ ] CJK, emoji, combining marks, empty cells, inline formatting and long-token fixtures are defined.
-- [ ] Wide-to-narrow, narrow-to-wide and streaming-adjacent resize cases are defined.
-- [ ] One runnable iteration, effective claim and real-terminal matrix exist before implementation.
+- [x] Current parser/renderer ownership and width inputs are mapped.
+- [x] Grid wrapping and narrow fallback have deterministic display-cell invariants.
+- [x] CJK, emoji, combining marks, empty cells, inline formatting and long-token fixtures are defined.
+- [x] Wide-to-narrow, narrow-to-wide and streaming-adjacent resize cases are defined.
+- [x] One runnable iteration, effective claim and real-terminal matrix exist before implementation.
 
 ## Required Reads
 
@@ -73,3 +73,9 @@ Wrap styled cells individually in display cells and align continuations with
 their own column. When a readable grid cannot fit, show each row as labelled
 fields. Exercise the same stored message across wide, narrow and wide views,
 including selection, scroll anchors and a table followed by streamed prose.
+
+## Completion evidence
+
+Completion Commit: 09a5d0437e55976d2b3d571273db85aa52f5f5e4
+
+PR #1073 passed all 12 CI checks and merged at 54be0bb28. The 725 TUI tests passed. A 56-column CLI terminal check verified that Chinese continuation text stayed in its column, with distinct header and record rules and open sides. Both README translations describe the layout.
