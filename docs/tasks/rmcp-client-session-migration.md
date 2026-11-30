@@ -2,6 +2,8 @@
 
 **Status**: Complete (MCP-003, 2026-11-30)
 
+Completion Commit: `f91673ae`
+
 The session integration delivered by MCP-001 discovers tools through the existing
 permission and provenance pipeline. This follow-up addresses the wire protocol
 inside talos-mcp. The July remote HTTP/SSE delivery deferred stateful HTTP
@@ -50,5 +52,4 @@ The isolated CLI regression rerun and full release preflight passed. PR #1080 ex
 | Authorization Evidence | Maintainer approved conditional merge. Exact-head CI, independent review, governance checks and merge completed. |
 | Implementation PR | #1080 |
 | Last Updated | 2026-11-30 |
-| Completion Commit | 63f8712da8a6cf6cae6b4fc868fc3960395114a5 |
 | Handoff / Release Condition | Native transport compatibility tests, workspace preflight and reviewed implementation on main |
