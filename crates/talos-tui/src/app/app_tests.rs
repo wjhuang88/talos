@@ -676,9 +676,9 @@ fn stream_render_state_holds_table_and_flushes_aligned_rows() {
 
     let lines = state.finish();
     assert_eq!(lines.len(), 5, "top + header + header rule + row + footer");
-    assert!(lines[0].text.contains("╭"), "rounded top border");
+    assert!(lines[0].text.contains("─┬─"), "open top rule");
     assert!(lines[2].text.contains("╪"), "distinct header rule");
-    assert!(lines[4].text.contains("╰"), "rounded bottom border");
+    assert!(lines[4].text.contains("─┴─"), "open bottom rule");
     assert!(
         lines[1]
             .segments
@@ -731,16 +731,16 @@ fn streamed_chinese_table_reflows_inside_cells_when_terminal_resizes() {
     assert!(content.len() > 1);
     for row in &content {
         assert!(row.width() <= 33);
-        assert_eq!(row.matches('│').count(), 3);
+        assert_eq!(row.matches('│').count(), 1);
         assert_eq!(
-            row.split('│').take(2).map(str::width).sum::<usize>(),
-            content[0].split('│').take(2).map(str::width).sum::<usize>()
+            row.split('│').take(1).map(str::width).sum::<usize>(),
+            content[0].split('│').take(1).map(str::width).sum::<usize>()
         );
     }
     assert!(
         content[1]
             .split('│')
-            .nth(1)
+            .next()
             .expect("first cell")
             .trim()
             .is_empty()
@@ -751,11 +751,11 @@ fn streamed_chinese_table_reflows_inside_cells_when_terminal_resizes() {
         let separators: Vec<_> = rows.iter().filter(|row| row.contains('┼')).collect();
         assert_eq!(separators.len(), 1, "data rows have their own separator");
     }
-    let tiny = frame(14);
+    let tiny = frame(12);
     assert!(tiny.iter().all(|row| row.width() <= 14));
     assert!(tiny.iter().all(|row| !row.contains('│')));
-    assert_eq!(tiny.iter().filter(|row| row.contains('╞')).count(), 1);
-    assert_eq!(tiny.iter().filter(|row| row.contains('├')).count(), 1);
+    assert_eq!(tiny.iter().filter(|row| row.contains('═')).count(), 1);
+    assert_eq!(tiny.iter().filter(|row| row.contains('─')).count(), 3);
     assert_eq!(frame(100), wide);
 }
 
@@ -1125,11 +1125,11 @@ fn render_history_message_reuses_completed_stream_rendering() {
 
     assert_eq!(stream_count, 1);
     assert_eq!(lines[0].text, " • hello");
-    assert!(lines.iter().any(|line| line.text.contains("╭")));
+    assert!(lines.iter().any(|line| line.text.contains("─┬─")));
     assert!(
         lines
             .iter()
-            .any(|line| line.text.contains("│ x") && line.text.contains("│ y"))
+            .any(|line| line.text.contains(" x ") && line.text.contains("│ y"))
     );
 }
 
