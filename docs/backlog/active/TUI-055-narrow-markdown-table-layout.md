@@ -5,7 +5,7 @@
 | Story ID | TUI-055 |
 | Type | TUI / Markdown Layout Story |
 | Priority | P1 |
-| Status | Complete |
+| Status | Complete / Closed |
 | Source | [GitHub Issue #280](https://github.com/wjhuang88/talos/issues/280) |
 | Selected Iteration | I341 |
 | Depends On | Existing Markdown table projection, Unicode display-cell width and resize reflow contracts |
