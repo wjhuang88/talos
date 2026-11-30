@@ -1123,6 +1123,8 @@ scrolled away from the bottom, the tips row shows this shortcut; transient notif
 precedence until they clear. Esc retains its existing cancellation and panel behavior.
 `/copy last` and `/copy all` remain available for semantic message/transcript copies.
 
+Markdown tables wrap long values within their columns. At very narrow widths, each row displays as labelled fields.
+
 ## Slash Commands
 
 Type `/` in the TUI to access these commands. The Skill commands are also available in inline

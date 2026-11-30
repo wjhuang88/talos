@@ -65,6 +65,8 @@ Talos 已发布第一条稳定的 pre-1.0 release 线。当前工作区版本是
 CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未发布子会话；要求文件系统支持硬链接。
 参见[启动兼容性边界](docs/reference/RUNTIME-SDK-CONTRACT.md#cli-startup-history-restoration-i313-candidate)。
 
+终端中的 Markdown 表格会在单元格内换行。窗口过窄时，每行数据按列名和值分项显示。
+
 ## 当前 Release 边界
 
 `v0.10.1` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、

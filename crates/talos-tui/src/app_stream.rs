@@ -16,6 +16,7 @@ pub(crate) struct ScrollbackLine {
     pub(crate) bg: Option<CColor>,
     pub(crate) fill: Option<HistorySegment>,
     pub(crate) continuation_indent: usize,
+    pub(crate) table: Option<std::sync::Arc<crate::scrollback_markdown::TableRow>>,
 }
 
 impl PartialEq for ScrollbackLine {
@@ -36,6 +37,7 @@ impl ScrollbackLine {
             bg,
             fill: None,
             continuation_indent: 0,
+            table: None,
         }
     }
 
@@ -58,6 +60,7 @@ impl ScrollbackLine {
             bg,
             fill,
             continuation_indent: 0,
+            table: None,
         }
     }
 }
@@ -346,21 +349,20 @@ impl StreamRenderState {
     }
 
     fn render_table_lines(&mut self, block_lines: Vec<String>) -> Vec<ScrollbackLine> {
-        let table_lines =
-            crate::scrollback::render_table_block(&block_lines).unwrap_or_else(|| {
-                block_lines
-                    .into_iter()
-                    .enumerate()
-                    .map(|(row_index, line)| {
-                        crate::scrollback::render_table_history_line(&line, row_index)
-                    })
-                    .collect()
-            });
-        let mut rendered = Vec::with_capacity(table_lines.len());
-        for content_segments in table_lines {
-            let line = self.render_segments_line(self.line_count, content_segments);
-            self.line_count += 1;
-            rendered.push(line);
+        let mut rendered = Vec::new();
+        if let Some(rows) = crate::scrollback::render_table_block(&block_lines) {
+            for row in rows {
+                let mut line = self.render_segments_line(self.line_count, row.natural_line());
+                line.table = Some(std::sync::Arc::new(row));
+                rendered.push(line);
+                self.line_count += 1;
+            }
+        } else {
+            for (index, text) in block_lines.iter().enumerate() {
+                let cells = crate::scrollback::render_table_history_line(text, index);
+                rendered.push(self.render_segments_line(self.line_count, cells));
+                self.line_count += 1;
+            }
         }
         rendered
     }

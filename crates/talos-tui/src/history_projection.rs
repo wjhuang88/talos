@@ -68,6 +68,7 @@ pub(crate) struct RenderedHistoryRow {
     pub(crate) synthetic_prefix: usize,
     pub(crate) start_anchor: LogicalContentAnchor,
     pub(crate) end_anchor: LogicalContentAnchor,
+    table_cell_map: Option<Vec<Option<std::ops::Range<usize>>>>,
     pub(crate) is_last_row_of_logical_line: bool,
     pub(crate) is_empty_logical_line: bool,
     pub(crate) line: ScrollbackLine,
@@ -202,6 +203,17 @@ impl HistoryProjection {
                 scalar_end: row.start_anchor.scalar_offset,
             });
         }
+        if let Some(map) = &row.table_cell_map {
+            let (start, end) = scalar_span_at_display_cell(&row.line.text, column);
+            let range = map.get(start..end)?;
+            return Some(HistorySelectionPoint {
+                anchor: LogicalContentAnchor {
+                    scalar_offset: range.iter().flatten().next()?.start,
+                    ..row.start_anchor
+                },
+                scalar_end: range.iter().flatten().last()?.end,
+            });
+        }
         let rendered = row
             .line
             .segments
@@ -312,6 +324,21 @@ impl HistoryProjection {
                 continue;
             }
 
+            if let Some(map) = &row.table_cell_map {
+                let mut selected = map.iter().enumerate().filter_map(|(i, range)| {
+                    let r = range.as_ref()?;
+                    (r.start < selected_end && selected_start < r.end).then_some(i)
+                });
+                if let Some(first) = selected.next() {
+                    let last = selected.next_back().unwrap_or(first);
+                    selected_rows.push((
+                        prefix_rows.saturating_add(row_index),
+                        display_column_for_scalar(&row.line.text, first),
+                        display_column_for_scalar(&row.line.text, last + 1).saturating_sub(1),
+                    ));
+                }
+                continue;
+            }
             let rendered = row
                 .line
                 .segments
@@ -516,7 +543,48 @@ fn project_history_tail(
             if let TranscriptBlock::StyledLine(line) = &entry.block {
                 // Stored styled lines already are logical lines. Borrow until projection
                 // finishes instead of cloning their text and segments on every resize.
-                projected.push((entry.id, 0, false, false, Cow::Borrowed(line)));
+                if let Some(table) = &line.table {
+                    let prefix = &line.segments[0];
+                    let prefix_width = prefix
+                        .text
+                        .width()
+                        .min(usize::from(width).saturating_sub(1));
+                    let usable = usize::from(width) - prefix_width;
+                    if let Some(text) = table.logical_text() {
+                        projected_logical_lines.push((entry.id, 0, text));
+                    }
+                    for (index, fragment) in table.reflow(usable).into_iter().enumerate() {
+                        let marker = if index == 0 && prefix.text.width() == prefix_width {
+                            prefix.clone()
+                        } else {
+                            HistorySegment::raw(" ".repeat(prefix_width))
+                        };
+                        let mut offsets = vec![None; marker.text.chars().count()];
+                        offsets.extend(fragment.offsets);
+                        let anchor = |scalar_offset| LogicalContentAnchor {
+                            entry_id: entry.id,
+                            logical_line: 0,
+                            scalar_offset,
+                        };
+                        let start = offsets.iter().flatten().next().map_or(0, |r| r.start);
+                        let end = offsets.iter().flatten().last().map_or(start, |r| r.end);
+                        let mut segments = vec![marker];
+                        segments.extend(fragment.segments);
+                        all.push(RenderedHistoryRow {
+                            expandable_header: false,
+                            clipped_logical_length: None,
+                            synthetic_prefix: 0,
+                            start_anchor: anchor(start),
+                            end_anchor: anchor(end),
+                            is_last_row_of_logical_line: false,
+                            is_empty_logical_line: start == end,
+                            table_cell_map: Some(offsets),
+                            line: ScrollbackLine::styled(segments, line.bg),
+                        });
+                    }
+                } else {
+                    projected.push((entry.id, 0, false, false, Cow::Borrowed(line)));
+                }
             } else {
                 for (line_index, line) in logical_lines(&entry.block).into_iter().enumerate() {
                     let header =
@@ -570,6 +638,7 @@ fn project_history_tail(
                             logical_line,
                             scalar_offset: chunk.logical_end,
                         },
+                        table_cell_map: None,
                         is_last_row_of_logical_line: index == last,
                         is_empty_logical_line: line.text.is_empty(),
                         line: chunk.line,
@@ -618,6 +687,13 @@ fn row_contains_anchor(row: &RenderedHistoryRow, anchor: LogicalContentAnchor) -
         || row.start_anchor.logical_line != anchor.logical_line
     {
         return false;
+    }
+    if let Some(map) = &row.table_cell_map {
+        return map
+            .iter()
+            .flatten()
+            .any(|r| r.contains(&anchor.scalar_offset))
+            || (row.is_empty_logical_line && anchor.scalar_offset == 0);
     }
     if let Some(length) = row.clipped_logical_length {
         return anchor.scalar_offset <= length;
@@ -1663,6 +1739,46 @@ mod tests {
         );
         assert!(transcript.toggle_reasoning(first));
         assert_eq!(project_history(&transcript, 40, 20, &scroll).total_rows, 2);
+    }
+
+    #[test]
+    fn table_selection_and_scroll_follow_source_cells_across_resize() {
+        let mut transcript = TranscriptStore::default();
+        let mut stream = crate::app_stream::StreamRenderState::default();
+        stream.start(talos_conversation::MessageSource::Assistant);
+        let mut lines = stream
+            .push_chunk("| Command | 用途 |\n|---|---|\n| git_rebase | 重放历史并保留现场 |\n");
+        lines.extend(stream.finish());
+        for line in lines {
+            transcript.append(TranscriptBlock::StyledLine(line));
+        }
+        let wide = project_history(&transcript, 100, 80, &HistoryScrollState::follow_tail());
+        let (i, row) = wide
+            .rows
+            .iter()
+            .enumerate()
+            .find(|(_, row)| row.line.text.contains("重放"))
+            .expect("body row");
+        let point_at = |text: &str| {
+            let prefix = row.line.text.split_once(text).expect("cell").0;
+            wide.selection_point(i, prefix.width() as u16)
+                .expect("source cell")
+        };
+        let first = point_at("重");
+        let last = point_at("场");
+        for width in [32, 14, 7, 100] {
+            let frame = project_history(&transcript, width, 80, &HistoryScrollState::follow_tail());
+            assert_eq!(frame.selected_text(first, last), "重放历史并保留现场");
+            let (i, r) = frame
+                .rows
+                .iter()
+                .enumerate()
+                .find(|(_, r)| r.line.text.contains('场'))
+                .expect("end visible");
+            let prefix = r.line.text.split_once('场').expect("end").0;
+            assert_eq!(frame.selection_point(i, prefix.width() as u16), Some(last));
+            assert!(row_contains_anchor(r, last.anchor));
+        }
     }
 
     #[test]

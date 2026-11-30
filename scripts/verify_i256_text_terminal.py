@@ -93,7 +93,8 @@ class Screen:
                             continue
                         # Cursor visibility, mouse/focus/paste and keyboard reporting
                         # modes do not change cells. Screen/scroll modes are NOT allowed.
-                        allowed_modes = {"?25", "?1000", "?1002", "?1003", "?1004",
+                        # Synchronized updates batch presentation without changing buffer cells.
+                        allowed_modes = {"?2026", "?25", "?1000", "?1002", "?1003", "?1004",
                                          "?1005", "?1006", "?1015", "?2004"}
                         if not ((command in "hl" and raw in allowed_modes)
                                 or (command == "u" and raw in {">0", ">1", ">15", "<", "<1", "?"})):
