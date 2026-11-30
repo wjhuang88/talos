@@ -229,7 +229,8 @@ jobs:
           cache-targets: false
           key: registry-only
       - name: Optional language Plugin acceptance
-        timeout-minutes: 15
+        # The registry-only cache leaves native and Wasm compilation on the runner.
+        timeout-minutes: 35
         shell: bash
         run: |
           set -euo pipefail
