@@ -1,0 +1,22 @@
+﻿{
+    "issue":  923,
+    "confirmed":  [
+                      "Typing during streaming",
+                      "Redraw, Chinese wrapping and input retention after narrowing and widening the window"
+                  ],
+    "reply":  "正常的",
+    "command":  "tui_perf_replay.exe stream 100 300",
+    "live_task_cancellation":  {
+                                   "terminal":  "Windows Terminal",
+                                   "binary":  "target/debug/talos.exe",
+                                   "sha256":  "d36968f0b6afa2b906d75e8af355d6d7fc4b5fb0bb848010c4c18caa0de04542",
+                                   "observer":  "user",
+                                   "reply":  "这块没问题",
+                                   "result":  "User confirmed Esc during streamed output and successful follow-up in the same session."
+                               },
+    "terminal":  "Windows Terminal",
+    "date":  "2026-11-29",
+    "binary_sha256":  "32beb958a154a6f3a4d0a3e0b00bd5e58af1a91ddd7d08dd1e163ffec2ab3af8",
+    "observer":  "user",
+    "latency_measurement":  "qualitative"
+}
