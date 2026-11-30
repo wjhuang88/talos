@@ -9780,7 +9780,7 @@ dependencies = [
 
 [[package]]
 name = "talos-agent"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -9808,7 +9808,7 @@ dependencies = [
 
 [[package]]
 name = "talos-cli"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -9853,7 +9853,7 @@ dependencies = [
 
 [[package]]
 name = "talos-config"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "schemars 1.2.2",
  "serde",
@@ -9868,7 +9868,7 @@ dependencies = [
 
 [[package]]
 name = "talos-conversation"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "cap-std",
  "futures",
@@ -9884,7 +9884,7 @@ dependencies = [
 
 [[package]]
 name = "talos-core"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "schemars 1.2.2",
@@ -9897,7 +9897,7 @@ dependencies = [
 
 [[package]]
 name = "talos-dashboard"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "axum",
  "futures-core",
@@ -9913,7 +9913,7 @@ dependencies = [
 
 [[package]]
 name = "talos-desktop"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -9936,7 +9936,7 @@ dependencies = [
 
 [[package]]
 name = "talos-evolution"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -9955,7 +9955,7 @@ dependencies = [
 
 [[package]]
 name = "talos-exploration"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "hex",
@@ -9971,7 +9971,7 @@ dependencies = [
 
 [[package]]
 name = "talos-mcp"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9995,7 +9995,7 @@ dependencies = [
 
 [[package]]
 name = "talos-memory"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "hex",
@@ -10012,7 +10012,7 @@ dependencies = [
 
 [[package]]
 name = "talos-models"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -10025,7 +10025,7 @@ dependencies = [
 
 [[package]]
 name = "talos-permission"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "glob",
  "schemars 1.2.2",
@@ -10041,7 +10041,7 @@ dependencies = [
 
 [[package]]
 name = "talos-plugin"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -10061,7 +10061,7 @@ dependencies = [
 
 [[package]]
 name = "talos-provider"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "aws-credential-types",
@@ -10095,7 +10095,7 @@ dependencies = [
 
 [[package]]
 name = "talos-rpc"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -10112,7 +10112,7 @@ dependencies = [
 
 [[package]]
 name = "talos-runtime"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -10142,7 +10142,7 @@ dependencies = [
 
 [[package]]
 name = "talos-sandbox"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "libc",
@@ -10154,7 +10154,7 @@ dependencies = [
 
 [[package]]
 name = "talos-session"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -10176,7 +10176,7 @@ dependencies = [
 
 [[package]]
 name = "talos-skill"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "pulldown-cmark",
  "serde",
@@ -10188,7 +10188,7 @@ dependencies = [
 
 [[package]]
 name = "talos-text"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "arborium",
  "serde",
@@ -10198,7 +10198,7 @@ dependencies = [
 
 [[package]]
 name = "talos-tools"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "async-trait",
  "brotli",
@@ -10248,7 +10248,7 @@ dependencies = [
 
 [[package]]
 name = "talos-tui"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "crossterm",
  "futures",
