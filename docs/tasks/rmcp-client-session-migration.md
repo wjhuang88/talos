@@ -1,6 +1,6 @@
 # MCP client transport migration to rmcp
 
-**Status**: Planned
+**Status**: Active upon claim merge
 
 The session integration delivered by MCP-001 discovers tools through the existing
 permission and provenance pipeline. This follow-up addresses the wire protocol
@@ -27,6 +27,17 @@ can currently reject subsequent requests.
 
 ## Collaboration Claim
 
-Claim State: Unclaimed
-
-Governance Claim PR: Pending
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | MCP client SDK transport migration, excluding process supervision tracked in #1033 |
+| Claimed At | 2026-11-30 |
+| Source Issue | #1079 |
+| Governance Claim PR | #1078 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested planning and implementation. Exact-head merge approval pending. |
+| Implementation PR | Not started |
+| Last Updated | 2026-11-30 |
+| Handoff / Release Condition | Native transport compatibility tests, workspace preflight and reviewed implementation on main |

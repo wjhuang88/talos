@@ -1,3 +1,7 @@
+## MCP client transport migration / #1079
+
+[Owner](tasks/rmcp-client-session-migration.md). Proposed claim #1078 covers SDK-managed sessions and legacy SSE compatibility. Effective upon merge.
+
 ## TEST-005 / #1069 — deterministic testing and CI reliability
 
 [TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic. [TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Ready / Unclaimed, 30-day CI failure census and taxonomy. No iteration selected, no implementation/CI gate changes; coordinate existing TEST-001/003 and other owners.

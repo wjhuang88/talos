@@ -1,3 +1,7 @@
+## MCP client transport migration / #1079
+
+[Owner](../tasks/rmcp-client-session-migration.md). Proposed claim #1078 covers SDK-managed sessions and legacy SSE compatibility. Effective upon merge.
+
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
 [Owner](../tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; Codex claim #1047 proposed, effective only upon its merge. No implementation before effective claim.
