@@ -5,27 +5,27 @@
 | Story ID | TUI-055 |
 | Type | TUI / Markdown Layout Story |
 | Priority | P1 |
-| Status | Intake / Unclaimed |
+| Status | In Progress |
 | Source | [GitHub Issue #280](https://github.com/wjhuang88/talos/issues/280) |
-| Selected Iteration | None |
+| Selected Iteration | I341 |
 | Depends On | Existing Markdown table projection, Unicode display-cell width and resize reflow contracts |
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | TUI-055 / #280 width-aware Markdown table projection and terminal resize acceptance |
+| Claimed At | 2026-11-30 |
 | Source Issue | #280 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1072 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested ownership and repair. Governance merge decision pending exact-head validation. |
 | Implementation PR | Not started |
-| Last Updated | 2026-08-17 |
-| Handoff / Release Condition | Characterize current Markdown table ownership and select one readable narrow-width strategy before preparing a runnable iteration and claim. |
+| Last Updated | 2026-11-30 |
+| Handoff / Release Condition | Effective on #1072 merge. Close after implementation, regression tests and terminal acceptance. |
 
 ## Identity / Goal / Value
 

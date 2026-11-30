@@ -510,3 +510,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## PROVIDER-003-C / I340 / #1063
 
 [Owner](../backlog/active/PROVIDER-003-C-final-request-authorization.md) / [I340](I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **Active / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
+
+## TUI-055 / #280
+
+[I341](I341-tui-narrow-table-layout.md) proposes width-aware table wrapping and narrow labelled fields. Active on claim #1072 merge.
