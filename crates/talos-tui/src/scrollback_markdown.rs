@@ -219,7 +219,200 @@ pub(crate) fn render_table_history_line(line: &str, row_index: usize) -> Vec<His
     segments
 }
 
-pub(crate) fn render_table_block(lines: &[String]) -> Option<Vec<Vec<HistorySegment>>> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TableRow {
+    header: bool,
+    widths: std::sync::Arc<[usize]>,
+    headers: std::sync::Arc<[Vec<HistorySegment>]>,
+    content: TableRowContent,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TableRowContent {
+    Border(char, char, char),
+    Cells(Vec<Vec<HistorySegment>>),
+}
+
+impl TableRow {
+    pub(crate) fn natural_line(&self) -> Vec<HistorySegment> {
+        match &self.content {
+            TableRowContent::Border(a, b, c) => table_border_line(*a, *b, *c, &self.widths),
+            TableRowContent::Cells(cells) => table_content_line(cells, &self.widths),
+        }
+    }
+
+    pub(crate) fn reflow(&self, width: usize) -> Vec<TableFragment> {
+        let count = self.widths.len();
+        let budget = width.saturating_sub(count * 3 + 1);
+        if budget < count * 3 {
+            let TableRowContent::Cells(cells) = &self.content else {
+                return Vec::new();
+            };
+            let mut lines = Vec::new();
+            let mut offset = 0;
+            for (index, cell) in cells.iter().enumerate() {
+                if self.header {
+                    break;
+                }
+                let mut field = self.headers.get(index).cloned().unwrap_or_default();
+                field.push(HistorySegment::raw(": "));
+                let label = scalar_count(&field);
+                field.extend(cell.iter().cloned());
+                lines.extend(wrap_table_cell(&field, width, offset, label));
+                offset += scalar_count(cell) + 1;
+            }
+            return lines;
+        }
+        // Cap long columns evenly, allowing naturally short columns to keep their width.
+        let mut low = 3;
+        let mut high = *self.widths.iter().max().unwrap_or(&3);
+        while low < high {
+            let mid = low + (high - low).div_ceil(2);
+            if self.widths.iter().map(|w| (*w).min(mid)).sum::<usize>() <= budget {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        let mut widths: Vec<_> = self.widths.iter().map(|w| (*w).min(low)).collect();
+        let mut spare = budget - widths.iter().sum::<usize>();
+        for (width, max) in widths.iter_mut().zip(self.widths.iter()) {
+            if spare > 0 && *width < *max {
+                *width += 1;
+                spare -= 1;
+            }
+        }
+        match &self.content {
+            TableRowContent::Border(a, b, c) => vec![TableFragment {
+                segments: table_border_line(*a, *b, *c, &widths),
+                offsets: Vec::new(),
+            }],
+            TableRowContent::Cells(cells) => {
+                let mut offset = 0;
+                let columns: Vec<_> = cells
+                    .iter()
+                    .zip(&widths)
+                    .map(|(cell, w)| {
+                        let parts = wrap_table_cell(cell, *w, offset, 0);
+                        offset += scalar_count(cell) + 1;
+                        parts
+                    })
+                    .collect();
+                let height = columns.iter().map(Vec::len).max().unwrap_or(1);
+                (0..height)
+                    .map(|index| {
+                        let mut row = TableFragment::default();
+                        row.decorate(table_border_segment("│"));
+                        for (column, w) in widths.iter().enumerate() {
+                            row.decorate(HistorySegment::raw(" "));
+                            let mut used = 0;
+                            if let Some(part) = columns.get(column).and_then(|c| c.get(index)) {
+                                used = history_segments_width(&part.segments);
+                                row.segments.extend(part.segments.iter().cloned());
+                                row.offsets.extend_from_slice(&part.offsets);
+                            }
+                            row.decorate(HistorySegment::raw(
+                                " ".repeat(w.saturating_sub(used) + 1),
+                            ));
+                            row.decorate(table_border_segment("│"));
+                        }
+                        row
+                    })
+                    .collect()
+            }
+        }
+    }
+
+    pub(crate) fn logical_text(&self) -> Option<String> {
+        match &self.content {
+            TableRowContent::Cells(cells) => Some(
+                cells
+                    .iter()
+                    .map(|cell| cell_text(cell))
+                    .collect::<Vec<_>>()
+                    .join("\t"),
+            ),
+            TableRowContent::Border(..) => None,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct TableFragment {
+    pub(crate) segments: Vec<HistorySegment>,
+    pub(crate) offsets: Vec<Option<std::ops::Range<usize>>>,
+}
+
+impl TableFragment {
+    fn decorate(&mut self, segment: HistorySegment) {
+        self.offsets
+            .resize(self.offsets.len() + segment.text.chars().count(), None);
+        self.segments.push(segment);
+    }
+}
+
+fn scalar_count(cell: &[HistorySegment]) -> usize {
+    cell.iter().map(|s| s.text.chars().count()).sum()
+}
+
+fn cell_text(cell: &[HistorySegment]) -> String {
+    cell.iter().map(|segment| segment.text.as_str()).collect()
+}
+
+fn wrap_table_cell(
+    cell: &[HistorySegment],
+    width: usize,
+    offset: usize,
+    label: usize,
+) -> Vec<TableFragment> {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let width = width.max(1);
+    let mut lines = Vec::new();
+    let mut line = TableFragment::default();
+    let mut source = 0usize;
+    let mut used = 0;
+    for segment in cell {
+        for cluster in segment.text.graphemes(true) {
+            let size = cluster.width();
+            let (text, size) = if size > width {
+                ("…", 1)
+            } else {
+                (cluster, size)
+            };
+            if used + size > width {
+                lines.push(std::mem::take(&mut line));
+                used = 0;
+            }
+            let length = cluster.chars().count();
+            let start = offset + source.saturating_sub(label);
+            if source < label {
+                line.offsets
+                    .extend(std::iter::repeat_n(None, text.chars().count()));
+            } else if text != cluster {
+                line.offsets.push(Some(start..start + length));
+            } else {
+                line.offsets
+                    .extend((start..start + length).map(|i| Some(i..i + 1)));
+            }
+            source += length;
+            if let Some(last) = line.segments.last_mut()
+                && last.attrs == segment.attrs
+                && last.fg == segment.fg
+            {
+                last.text.push_str(text);
+            } else {
+                line.segments
+                    .push(HistorySegment::styled(text, segment.fg, segment.attrs));
+            }
+            used += size;
+        }
+    }
+    lines.push(line);
+    lines
+}
+
+pub(crate) fn render_table_block(lines: &[String]) -> Option<Vec<TableRow>> {
     if lines.len() < 2 || !is_table_separator_line(&lines[1]) {
         return None;
     }
@@ -254,16 +447,22 @@ pub(crate) fn render_table_block(lines: &[String]) -> Option<Vec<Vec<HistorySegm
         }
     }
 
-    let mut rendered = Vec::new();
-    rendered.push(table_border_line('╭', '┬', '╮', &widths));
-
-    for (row_index, row) in body_rows.iter().enumerate() {
-        if row_index == 1 {
-            rendered.push(table_border_line('├', '┼', '┤', &widths));
+    let widths = std::sync::Arc::from(widths);
+    let headers = std::sync::Arc::from(body_rows[0].clone());
+    let row = |content, header| TableRow {
+        header,
+        widths: std::sync::Arc::clone(&widths),
+        headers: std::sync::Arc::clone(&headers),
+        content,
+    };
+    let mut rendered = vec![row(TableRowContent::Border('╭', '┬', '╮'), false)];
+    for (index, cells) in body_rows.into_iter().enumerate() {
+        if index == 1 {
+            rendered.push(row(TableRowContent::Border('├', '┼', '┤'), false));
         }
-        rendered.push(table_content_line(row, &widths));
+        rendered.push(row(TableRowContent::Cells(cells), index == 0));
     }
-    rendered.push(table_border_line('╰', '┴', '╯', &widths));
+    rendered.push(row(TableRowContent::Border('╰', '┴', '╯'), false));
     Some(rendered)
 }
 

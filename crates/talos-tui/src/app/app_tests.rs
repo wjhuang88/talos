@@ -696,6 +696,62 @@ fn stream_render_state_holds_table_and_flushes_aligned_rows() {
 }
 
 #[test]
+fn streamed_chinese_table_reflows_inside_cells_when_terminal_resizes() {
+    use crate::history_projection::{HistoryProjectionCache, HistoryScrollState};
+    use crate::transcript::{TranscriptBlock, TranscriptStore};
+    use unicode_width::UnicodeWidthStr;
+
+    let mut state = StreamRenderState::default();
+    state.start(MessageSource::Assistant);
+    let mut lines = state.push_chunk("| 计划中的能力 | 用途 |\n|---|---|\n| `git_rebase` | 把当前分支的提交重放到新的基线上，遇到冲突时保留现场。 |\n");
+    lines.extend(state.finish());
+    let mut transcript = TranscriptStore::default();
+    for line in lines {
+        transcript.append(TranscriptBlock::StyledLine(line));
+    }
+    let mut cache = HistoryProjectionCache::default();
+    let mut frame = |width| {
+        cache
+            .project(&transcript, width, 80, &HistoryScrollState::follow_tail())
+            .rows
+            .into_iter()
+            .map(|row| row.line.text)
+            .collect::<Vec<_>>()
+    };
+    let wide = frame(100);
+    let narrow = frame(33);
+    let body = narrow
+        .iter()
+        .position(|row| row.contains("git_rebase"))
+        .expect("command");
+    let content: Vec<_> = narrow[body..]
+        .iter()
+        .take_while(|row| row.contains('│'))
+        .collect();
+    assert!(content.len() > 1);
+    for row in &content {
+        assert!(row.width() <= 33);
+        assert_eq!(row.matches('│').count(), 3);
+        assert_eq!(
+            row.split('│').take(2).map(str::width).sum::<usize>(),
+            content[0].split('│').take(2).map(str::width).sum::<usize>()
+        );
+    }
+    assert!(
+        content[1]
+            .split('│')
+            .nth(1)
+            .expect("first cell")
+            .trim()
+            .is_empty()
+    );
+    let tiny = frame(14);
+    assert!(tiny.iter().all(|row| row.width() <= 14));
+    assert!(tiny.iter().all(|row| !row.contains('│')));
+    assert_eq!(frame(100), wide);
+}
+
+#[test]
 fn markdown_hold_preview_animates_text_and_color() {
     let status = HoldStatus {
         kind: MarkdownBlockKind::Table,
