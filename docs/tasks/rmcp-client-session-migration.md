@@ -1,4 +1,4 @@
-# MCP client transport migration to rmcp
+# MCP-003: MCP client transport migration to rmcp
 
 **Status**: Active upon claim merge
 
