@@ -222,6 +222,7 @@ pub(crate) fn render_table_history_line(line: &str, row_index: usize) -> Vec<His
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TableRow {
     header: bool,
+    record_separator: bool,
     widths: std::sync::Arc<[usize]>,
     headers: std::sync::Arc<[Vec<HistorySegment>]>,
     content: TableRowContent,
@@ -245,6 +246,24 @@ impl TableRow {
         let count = self.widths.len();
         let budget = width.saturating_sub(count * 3 + 1);
         if budget < count * 3 {
+            if let TableRowContent::Border(_, separator, _) = &self.content {
+                let (left, right, stroke) = match separator {
+                    '╪' => ('╞', '╡', '═'),
+                    '┼' => ('├', '┤', '─'),
+                    '┬' => ('╭', '╮', '─'),
+                    '┴' => ('╰', '╯', '─'),
+                    _ => return Vec::new(),
+                };
+                let text = if width >= 2 {
+                    format!("{left}{}{right}", stroke.to_string().repeat(width - 2))
+                } else {
+                    stroke.to_string().repeat(width)
+                };
+                return vec![TableFragment {
+                    segments: vec![table_border_segment(text)],
+                    offsets: Vec::new(),
+                }];
+            }
             let TableRowContent::Cells(cells) = &self.content else {
                 return Vec::new();
             };
@@ -449,20 +468,26 @@ pub(crate) fn render_table_block(lines: &[String]) -> Option<Vec<TableRow>> {
 
     let widths = std::sync::Arc::from(widths);
     let headers = std::sync::Arc::from(body_rows[0].clone());
-    let row = |content, header| TableRow {
+    let row = |content, header, record_separator| TableRow {
         header,
+        record_separator,
         widths: std::sync::Arc::clone(&widths),
         headers: std::sync::Arc::clone(&headers),
         content,
     };
-    let mut rendered = vec![row(TableRowContent::Border('╭', '┬', '╮'), false)];
+    let mut rendered = vec![row(TableRowContent::Border('╭', '┬', '╮'), false, false)];
     for (index, cells) in body_rows.into_iter().enumerate() {
-        if index == 1 {
-            rendered.push(row(TableRowContent::Border('├', '┼', '┤'), false));
+        if index > 0 {
+            let separator = if index == 1 {
+                TableRowContent::Border('╞', '╪', '╡')
+            } else {
+                TableRowContent::Border('├', '┼', '┤')
+            };
+            rendered.push(row(separator, false, index > 1));
         }
-        rendered.push(row(TableRowContent::Cells(cells), index == 0));
+        rendered.push(row(TableRowContent::Cells(cells), index == 0, false));
     }
-    rendered.push(row(TableRowContent::Border('╰', '┴', '╯'), false));
+    rendered.push(row(TableRowContent::Border('╰', '┴', '╯'), false, false));
     Some(rendered)
 }
 
@@ -479,7 +504,8 @@ fn table_border_line(
         if i > 0 {
             text.push(separator);
         }
-        text.push_str(&"─".repeat(width + 2));
+        let stroke = if separator == '╪' { "═" } else { "─" };
+        text.push_str(&stroke.repeat(width + 2));
     }
     text.push(right);
     vec![HistorySegment::styled(

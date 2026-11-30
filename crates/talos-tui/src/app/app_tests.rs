@@ -675,9 +675,9 @@ fn stream_render_state_holds_table_and_flushes_aligned_rows() {
     assert!(state.push_chunk("| x | yy |\n").is_empty());
 
     let lines = state.finish();
-    assert_eq!(lines.len(), 5, "header + sep + 2 rows + footer");
+    assert_eq!(lines.len(), 5, "top + header + header rule + row + footer");
     assert!(lines[0].text.contains("╭"), "rounded top border");
-    assert!(lines[2].text.contains("┼"), "separator");
+    assert!(lines[2].text.contains("╪"), "distinct header rule");
     assert!(lines[4].text.contains("╰"), "rounded bottom border");
     assert!(
         lines[1]
@@ -703,7 +703,7 @@ fn streamed_chinese_table_reflows_inside_cells_when_terminal_resizes() {
 
     let mut state = StreamRenderState::default();
     state.start(MessageSource::Assistant);
-    let mut lines = state.push_chunk("| 计划中的能力 | 用途 |\n|---|---|\n| `git_rebase` | 把当前分支的提交重放到新的基线上，遇到冲突时保留现场。 |\n");
+    let mut lines = state.push_chunk("| 计划中的能力 | 用途 |\n|---|---|\n| `git_rebase` | 把当前分支的提交重放到新的基线上，遇到冲突时保留现场。 |\n| `git_pull` | 拉取远端更新 |\n");
     lines.extend(state.finish());
     let mut transcript = TranscriptStore::default();
     for line in lines {
@@ -745,9 +745,17 @@ fn streamed_chinese_table_reflows_inside_cells_when_terminal_resizes() {
             .trim()
             .is_empty()
     );
+    for rows in [&wide, &narrow] {
+        let header_rule = rows.iter().find(|row| row.contains("═╪═"));
+        assert!(header_rule.is_some(), "header uses a distinct rule");
+        let separators: Vec<_> = rows.iter().filter(|row| row.contains('┼')).collect();
+        assert_eq!(separators.len(), 1, "data rows have their own separator");
+    }
     let tiny = frame(14);
     assert!(tiny.iter().all(|row| row.width() <= 14));
     assert!(tiny.iter().all(|row| !row.contains('│')));
+    assert_eq!(tiny.iter().filter(|row| row.contains('╞')).count(), 1);
+    assert_eq!(tiny.iter().filter(|row| row.contains('├')).count(), 1);
     assert_eq!(frame(100), wide);
 }
 
