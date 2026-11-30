@@ -29,7 +29,7 @@ enum ListShape {
     SchemaDrift,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Reply {
     Json,
     Sse,
@@ -72,16 +72,7 @@ fn offline_transport(url: String) -> McpTransport {
         .timeout(REQUEST_TIMEOUT)
         .build()
         .expect("build isolated offline HTTP client");
-    let state = StreamableHttpTransportState {
-        client,
-        url,
-        headers: HeaderMap::new(),
-        next_id: AtomicU64::new(1),
-        server: "i337-synthetic".to_string(),
-    };
-    McpTransport {
-        kind: Arc::new(TransportKind::StreamableHttp(Arc::new(state))),
-    }
+    McpTransport::http_with_client("i337-synthetic".into(), url, HeaderMap::new(), client)
 }
 
 async fn spawn_fixture(
@@ -102,6 +93,7 @@ async fn spawn_fixture_with_control(
     let address = listener.local_addr().expect("read local fixture address");
     let task = tokio::spawn(async move {
         let mut methods = Vec::new();
+        let mut request_ids = std::collections::HashSet::new();
         let mut cancellation = cancellation;
         for _ in 0..request_count {
             let (mut socket, _) = tokio::time::timeout(Duration::from_secs(2), listener.accept())
@@ -121,22 +113,28 @@ async fn spawn_fixture_with_control(
             let method = request["method"].as_str().expect("MCP method").to_string();
             methods.push(method.clone());
 
+            if let Some(id) = request.get("id") {
+                assert!(request_ids.insert(id.clone()), "duplicate request id");
+            }
+            let mut params = request["params"].clone();
+            if let Some(map) = params.as_object_mut()
+                && let Some(meta) = map.remove("_meta")
+            {
+                assert!(meta["progressToken"].is_number());
+            }
             match method.as_str() {
                 "initialize" => {
-                    assert_eq!(request["id"], 1);
-                    assert_eq!(request["params"]["protocolVersion"], "2024-11-05");
+                    assert!(request["params"]["protocolVersion"].is_string());
                 }
                 "notifications/initialized" => {
                     assert!(request.get("id").is_none());
                 }
                 "tools/list" => {
-                    assert_eq!(request["id"], 2);
-                    assert_eq!(request["params"], serde_json::json!({}));
+                    assert_eq!(params, serde_json::json!({}));
                 }
                 "tools/call" => {
-                    assert_eq!(request["id"], 3);
                     assert_eq!(
-                        request["params"],
+                        params,
                         serde_json::json!({
                             "name": fixture.tool,
                             "arguments": { "query": SYNTHETIC_QUERY }
@@ -597,22 +595,17 @@ async fn malformed_responses_ids_http_errors_redirects_and_budgets_are_bounded()
             .await
             .expect_err("malformed fixture response must fail")
             .to_string();
-        match reply {
-            Reply::MalformedJson | Reply::Oversized => {
-                assert!(error.contains("MCP JSON error"), "{error}");
+        let diagnostic = match reply {
+            Reply::MalformedJson | Reply::Partial | Reply::Oversized | Reply::WrongId => {
+                "timed out calling 'tools/list'".to_string()
             }
-            Reply::MalformedSse => {
-                assert!(error.contains("did not include request id"), "{error}");
-            }
-            Reply::WrongId => assert!(error.contains("mismatched response id"), "{error}"),
-            Reply::RpcError => assert!(error.contains("synthetic RPC error"), "{error}"),
-            Reply::Http(status) => {
-                assert!(error.contains(&format!("status {status}")), "{error}");
-            }
-            Reply::Redirect => assert!(error.contains("status 302"), "{error}"),
-            Reply::Partial => assert!(error.contains("MCP HTTP error"), "{error}"),
+            Reply::MalformedSse => "Transport closed".to_string(),
+            Reply::RpcError => "synthetic RPC error".to_string(),
+            Reply::Http(status) => format!("HTTP {status}"),
+            Reply::Redirect => "HTTP 302".to_string(),
             _ => unreachable!(),
-        }
+        };
+        assert!(error.contains(&diagnostic), "{reply:?}: {error}");
         let methods = server.await.expect("fixture task");
         assert_eq!(methods, expected_steps(3));
         assert!(methods.len() <= 3, "failed listing must not call any tool");
@@ -669,7 +662,10 @@ async fn streamable_http_deadline_and_caller_cancellation_are_in_flight() {
         .request("tools/list", Some(serde_json::json!({})))
         .await
         .expect_err("HTTP deadline should expire");
-    assert!(matches!(timeout_error, McpError::Http(ref error) if error.is_timeout()));
+    assert!(
+        matches!(timeout_error, McpError::Timeout { .. }),
+        "{timeout_error}"
+    );
     assert_eq!(server.await.expect("fixture task"), expected_steps(3));
 
     let cancellation_fixture = fixture("web_search");
@@ -729,6 +725,9 @@ async fn tls_style_failure_is_injected_only_on_loopback() {
         .request("tools/list", Some(serde_json::json!({})))
         .await
         .expect_err("plain local sink is not TLS");
-    assert!(matches!(error, McpError::Http(_)));
+    assert!(
+        matches!(error, McpError::Rpc { ref method, .. } if method == "initialize"),
+        "{error}"
+    );
     sink.await.expect("TLS sink task");
 }
