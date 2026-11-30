@@ -2,9 +2,9 @@
 
 [TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic. [TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Ready / Unclaimed, 30-day CI failure census and taxonomy. No iteration selected, no implementation/CI gate changes; coordinate existing TEST-001/003 and other owners.
 
-## PROVIDER-TEMPERATURE-001 / #1046 — Intake / Unclaimed
+## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
-[Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; separate Codex claim #1047 remains proposed. Registration only, no implementation or activation.
+[Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; Codex claim #1047 proposed, effective only upon its merge. No implementation before effective claim.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
 
