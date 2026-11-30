@@ -1,6 +1,6 @@
 # MCP-003: MCP client transport migration to rmcp
 
-**Status**: Active upon claim merge
+**Status**: Review
 
 The session integration delivered by MCP-001 discovers tools through the existing
 permission and provenance pipeline. This follow-up addresses the wire protocol
@@ -25,6 +25,17 @@ can currently reject subsequent requests.
    behavior. Run cargo test --locked -p talos-mcp and workspace preflight.
    Record implementation commits and native test evidence before closure.
 
+## Validation evidence
+
+Implementation commit `f91673ae` routes the client manager through rmcp and
+preserves the stdio and legacy SSE method-not-found compatibility path.
+The manager loopback fixture reproduced the missing session ID before migration.
+Both client sessions now complete discovery and tool calls through the public
+manager. The legacy fixture exercised explicit and discovered endpoints, malformed
+endpoint rejection and disconnect during discovery. All 96 talos-mcp tests passed.
+The initial workspace preflight failed the CLI quiesced-preparation regression.
+Its isolated rerun passed. Workspace and native CI evidence is pending.
+
 ## Collaboration Claim
 
 | Field | Value |
@@ -38,6 +49,6 @@ can currently reject subsequent requests.
 | Governance Claim PR | #1078 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested planning and implementation. Exact-head merge approval pending. |
-| Implementation PR | Not started |
+| Implementation PR | #1080 |
 | Last Updated | 2026-11-30 |
 | Handoff / Release Condition | Native transport compatibility tests, workspace preflight and reviewed implementation on main |

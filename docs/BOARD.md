@@ -1,6 +1,6 @@
 ## MCP client transport migration / #1079
 
-[Owner](tasks/rmcp-client-session-migration.md). Proposed claim #1078 covers SDK-managed sessions and legacy SSE compatibility. Effective upon merge.
+[Owner](tasks/rmcp-client-session-migration.md). Review. Implementation #1080 covers SDK-managed sessions and legacy SSE compatibility under claim #1078.
 
 ## TEST-005 / #1069 — deterministic testing and CI reliability
 
