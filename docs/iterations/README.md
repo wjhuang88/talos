@@ -1,3 +1,5 @@
+[I347: Reproducibility qualification](I347-test-reproducibility-qualification.md) — #1111.
+
 [I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — #1106, active on claim publication.
 
 [I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — #1103, active on #1104 publication.
