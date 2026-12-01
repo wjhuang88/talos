@@ -19,10 +19,10 @@
 | Source Issue | #1063 |
 | Governance Claim PR | #1064 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Maintainer delegated C and parallel governance-only claim preparation; main session owns independent technical/security review and separate maintainer decision on the exact finalized head required; no approval yet and no prior authorization inherited. |
+| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected candidate review and separate scoped maintainer decision pending; no prior authorization inherited. |
 | Implementation PR | Not started |
-| Last Updated | 2026-11-29 |
-| Handoff / Release Condition | No implementation before effective main claim; execution session stops at independent review, with exact-head CI and CAS before merge. |
+| Last Updated | 2026-12-01 |
+| Handoff / Release Condition | Claim merged; implementation gate pending independent disposition of the corrected governance candidate and separate scoped maintainer decision. Product changes require their own exact-head CI, protected review and CAS. |
 
 ## Published Baseline
 
@@ -62,6 +62,18 @@ Pre-activation: both governance validators, whitespace, remote Issue/owner recon
 | 2026-11-29 | Proposed atomic claim + activation | #1064, source #1063; effective ONLY on target-main merge. No implementation. |
 | 2026-11-29 | Source inspection | Exact base and accepted B handoff; local DNS blocked, controlled HTTP scenarios planned only. |
 | 2026-11-29 | Authorization | Main-session independent review and C-specific separate maintainer exact-head decision required; #1021/#1025/#1034/#1060 authorization not inherited. |
+
+## Review reconciliation and acceptance clarification (2026-12-01)
+
+| Finding | In-scope correction (CHANGE-CONTROL.md) |
+|---|---|
+| [OpenAI redirect inventory](https://github.com/wjhuang88/talos/pull/1064#discussion_r4741287190) | Ordinary Anthropic, Chat and Responses default/custom clients all need explicit redirect checks in C02; Azure/Copilot builders remain distinct. |
+| [Legacy loopback](https://github.com/wjhuang88/talos/pull/1064#discussion_r4741287285) | Preserve existing static configured HTTP-loopback endpoint path with C09 positive wire evidence; dynamic-lease production destinations remain HTTPS-only, with test-only loopback harness. No new transport permission. |
+| [Runtime gate](https://github.com/wjhuang88/talos/pull/1064#discussion_r4741287368) | Actual `talos` binary acceptance required for changed legacy behavior, not just library tests; dynamic lease/replay is an explicitly library-only sub-deliverable, with D–G runtime integration residuals and parent #132 Open. |
+
+The linked owner specifies executable CLI fixture commands, positive/redirect-negative wire observations, isolation, exit status and evidence requirements. Use the existing I168 fixture pattern or a Rust integration test driving `CARGO_BIN_EXE_talos`. Record command, exact implementation SHA, named binary fixture, observed stdout/stderr (redacted), exit status and A/B counts in Verification before completion. No binary test executed in this governance correction. Published objective, exclusions and C01–C10 remain unchanged; no dynamic config or vendor activation added. The separate dynamic runtime integration residual belongs to D–G under #132; any newly discovered common host wiring must be tracked in the parent before C closeout.
+
+#1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 exact claim head passed (5 success, 6 docs-only skips, 0 failures; both validators, remote reconciliation and whitespace). Independent Copilot review [6114935306](https://github.com/wjhuang88/talos/pull/1064#pullrequestreview-6114935306) returned changes recommended. No retroactive approval or implementation authorization inferred; corrected governance candidate must pass CI, independent re-review and separate scoped maintainer decision before implementation. No ADR amendment presumed; if policy changes beyond accepted ADR-108/static contract are required, use separate Proposed/Accepted decision.
 
 ## Verification Evidence / Residuals
 
