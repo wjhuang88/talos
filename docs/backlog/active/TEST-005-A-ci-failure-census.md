@@ -1,6 +1,6 @@
 # TEST-005-A: CI Failure Census and Evidence Taxonomy
 
-**Status**: Claim Pending
+**Status**: Active / Claimed
 **Type**: Governance / Research Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
@@ -16,7 +16,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claim Pending |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-A 30-day CI failure census and evidence taxonomy |
