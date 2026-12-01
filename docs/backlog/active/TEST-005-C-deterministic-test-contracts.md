@@ -1,6 +1,6 @@
 # TEST-005-C: Deterministic Test Contracts and Review Criteria
 
-**Status**: Active / Claimed on #1100 publication
+**Status**: Complete / Closed on closeout publication
 **Type**: Governance Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
@@ -16,7 +16,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-C / #1097 deterministic testing SOP and review criteria |
@@ -104,15 +104,15 @@ or unknown causes as established defects.
 
 ## Acceptance For I344 Implementation
 
-- [ ] `docs/sop/TESTING.md` and its test-review criteria define the L1–L4 contracts and
+- [x] `docs/sop/TESTING.md` and its test-review criteria define the L1–L4 contracts and
   deterministic practices above, with evidence traceable to A and completed B findings.
-- [ ] The SOP distinguishes `current_thread` scheduling from timeout/watchdog behavior and states
+- [x] The SOP distinguishes `current_thread` scheduling from timeout/watchdog behavior and states
   when real elapsed-time/SLA checks remain appropriate.
-- [ ] Negative-test criteria require a reachable target behavior and precise outcome/state/effect
+- [x] Negative-test criteria require a reachable target behavior and precise outcome/state/effect
   checks; diagnostic criteria preserve useful sanitized failure evidence.
-- [ ] Exceptions have rationale, owner, evidence, and review routing; existing CI/security/release
+- [x] Exceptions have rationale, owner, evidence, and review routing; existing CI/security/release
   gates remain intact unless separately authorized.
-- [ ] The claimed implementation passes applicable documentation and governance validation; no
+- [x] The claimed implementation passes applicable documentation and governance validation; no
   product behavior is claimed.
 
 ## State / Status Owners
@@ -125,3 +125,9 @@ iteration owners retain their own status and evidence.
 
 Future C implementation updates the developer-facing [Testing SOP](../../sop/TESTING.md), including
 its test-review criteria. This registration makes no documentation policy change.
+
+## Completion evidence
+
+Completion Commit: `b79880e06fbcdf897ba0c4f0d3bd125988483629`
+
+[#1101](https://github.com/wjhuang88/talos/pull/1101) published the [testing SOP](../../sop/TESTING.md) after independent review of a74d8c79 and successful applicable CI. The SOP specifies L1–L4 contracts, watchdog behavior, isolation, negative cases and diagnostic routing. The open Epic retains infrastructure, remediation and qualification work.

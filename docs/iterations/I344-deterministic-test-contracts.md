@@ -1,12 +1,12 @@
 # I344: Deterministic test contracts
 
-Status: Active on publication of #1100. Infrastructure-only documentation deliverable.
+Status: Complete / Closed on closeout publication. Infrastructure-only documentation deliverable.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-C / #1097 deterministic testing SOP and review criteria |
@@ -32,3 +32,9 @@ exception/review routing. Explain the difference between current_thread and an a
 Verify the criteria against published A/B cases, review the documentation diff and run both
 governance validators and applicable CI. Existing native, release and security gates apply.
 Implementation excludes product changes and test remediation.
+
+## Completion evidence
+
+Completion Commit: `b79880e06fbcdf897ba0c4f0d3bd125988483629`
+
+[#1101](https://github.com/wjhuang88/talos/pull/1101) published the [testing SOP](../sop/TESTING.md) after independent review of a74d8c79 and successful applicable CI. The SOP specifies L1–L4 contracts, watchdog behavior, isolation, negative cases and diagnostic routing. The open Epic retains infrastructure, remediation and qualification work.
