@@ -9,7 +9,7 @@
 | Story ID | TEST-005-A |
 | Priority | P1 (proposed; scheduling not selected) |
 | Source Issue | [#1070](https://github.com/wjhuang88/talos/issues/1070) |
-| Selected Iteration | None |
+| Selected Iteration | [I342](../../iterations/I342-ci-failure-census.md), effective on merge of #1087 |
 | Depends On | GitHub Actions history and available logs/artifacts; parent evidence and existing owner inventory |
 
 ## Collaboration Claim
