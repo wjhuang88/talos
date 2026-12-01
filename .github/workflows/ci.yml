@@ -535,10 +535,25 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # Keep cold compilation outside the workspace execution watchdog. The
+      # full checkpoint uses its package feature set, which can produce a
+      # different agent binary from the workspace-unified test build.
+      - name: Build Windows workspace test binaries
+        id: windows_test_build
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
+            cargo test --locked -p talos-agent --lib --no-run
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          cargo test --workspace --locked --no-run
+
       - name: Test workspace
         # Preserve cross-crate evidence after an independent Desktop/guard failure.
         # This does not suppress the earlier failure or run after cancellation.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.windows_test_build.outcome == 'success' }}
         timeout-minutes: 20
         shell: pwsh
         run: |
