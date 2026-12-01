@@ -6,7 +6,7 @@
 
 [TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic. [TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Active / Claimed in I342 upon merge of #1087, 30-day CI failure census and taxonomy. Read-only audit only; no implementation or CI gate changes; coordinate existing TEST-001/003 and other owners.
 
-[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Refinement / Unclaimed, repository-wide oracle audit scope; no iteration, claim, or implementation authority. A/#1070 close independently.
+[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): In Progress / Claimed **proposed** for Codex in [I343](iterations/I343-repository-wide-oracle-audit.md) via #1093; claim and activation ineffective until main merge. Read-only oracle audit execution additionally requires published A evidence from #1090 on main. No audit implementation here; primary Codex retains execution and A/#1070 closure independently.
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
