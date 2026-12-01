@@ -85,8 +85,8 @@ workflow input equivalence require individual verification before attributing a 
 in outcome to a flaky test.
 
 The [attempt evidence](TEST-005-A-attempt-evidence.tsv) includes the API head SHA and
-start time for rerun attempts. Job rows combine abnormal rerun jobs with 483 individually
-verified latest-job records from the failure/action-required cohort. A step name identifies
+start time for rerun attempts. The deduplicated job table contains 655 records (622 failed and 33 cancelled).
+The 483 individually verified latest-job records were one input to this table. A step name identifies
 where Actions observed failure. Job rows do not cover all single-attempt cancellations.
 
 ### Failed attempts with no job evidence
@@ -130,3 +130,15 @@ tests cannot establish a flaky-test rate. For TEST-005-B, prioritize the checkpo
 budget and Git discovery cases where an upstream failure changes a downstream
 business assertion, then the negative fixtures where an earlier rejection can
 mask a missing target check. Audit the platform step-budget cases separately.
+
+### Representative retries checked against logs
+
+| Run and job pair | Direct observation | Remaining uncertainty |
+|---|---|---|
+| 45653152919, Windows jobs 139342835881 and 139615264448 | Both attempts report head 26620ebc and runner image version 20261116.315.1. Git configuration path discovery failed on the first attempt. The second attempt passed. | The logs do not establish identical Git discovery inputs. |
+| 46282210858, macOS jobs 141407608785 and 141558582694 | Both checkout logs report 99c2e9f38999c6dd4181e587e8cc00eb5a469545 and image version 20261123.0558.1. Both plugin steps exhausted the recorded 15-minute budget. | Per-test timing and runner load can differ. No named assertion is established as the cause. |
+| 46544339348, Windows jobs 142296149729 and 142315000053 | Attempts 3 and 4 report head b1d56d64 and image version 20261123.321.1. The workspace step failed then passed. Earlier attempts 1 and 2 failed remote reconciliation. | External governance state and runner load were uncontrolled. |
+
+Use the run and job identifiers above with the Actions job logs endpoint. Image versions refer
+to the hosted image, not an identical runner instance. Only the macOS pair has an independently
+extracted checkout SHA in this sample.
