@@ -32,8 +32,7 @@
 ## Identity / Goal / Value
 
 Give Talos maintainers and test authors a reviewable, evidence-based definition of deterministic
-test contracts. This Story is registered for refinement only; this registration does not change the
-testing SOP or authorize implementation.
+test contracts. #1098 registered this Story. Publication of #1100 activates I344 for the testing SOP and review criteria.
 
 ## Scope
 
@@ -75,9 +74,7 @@ or unknown causes as established defects.
   substitute for reviewing the evidence.
 - B / #1092 remains an independent read-only audit under I343. Its audit evidence is published in #1096. Governance closeout of #1092 is independent. C does
   not close, alter, or take ownership of B.
-- The initial registration was Refinement / Unclaimed. #1100 selects I344 on merge. Any SOP or review-criteria
-  implementation requires a new effective claim on the target branch and a separately selected
-  iteration.
+- The initial registration was Refinement / Unclaimed. #1100 selects I344 on merge. Publication of this claim satisfies the execution prerequisite.
 - Existing safety and release gates remain binding. If refinement identifies a proposed gate
   change, route it as separately authorized scope rather than embedding it in this Story.
 
@@ -94,18 +91,18 @@ or unknown causes as established defects.
   [Agent Collaboration](../../sop/AGENT-COLLABORATION.md), [Board](../../BOARD.md), and
   [Product Backlog](../PRODUCT-BACKLOG.md).
 
-## Acceptance For This Governance Registration
+## Historical registration acceptance (#1098, merged)
 
-- [ ] This owner records TEST-005-C / #1097 as Refinement / Unclaimed, with bounded scope,
+- [x] This owner records TEST-005-C / #1097 as Refinement / Unclaimed, with bounded scope,
   evidence inputs, future acceptance, explicit limits, and no active claim or iteration.
-- [ ] The Epic, Product Backlog, Board, and rolling open Issue register link to this owner and
+- [x] The Epic, Product Backlog, Board, and rolling open Issue register link to this owner and
   consistently show the registration as Refinement / Unclaimed.
-- [ ] A and B remain independently owned; no A/B closeout or implementation state is changed by
+- [x] A and B remain independently owned; no A/B closeout or implementation state is changed by
   this registration.
-- [ ] Project governance and Collaboration Claim validators pass, and the documentation diff is
+- [x] Project governance and Collaboration Claim validators pass, and the documentation diff is
   reviewed for scope and consistency.
 
-## Acceptance For Future C Implementation
+## Acceptance For I344 Implementation
 
 - [ ] `docs/sop/TESTING.md` and its test-review criteria define the L1–L4 contracts and
   deterministic practices above, with evidence traceable to A and completed B findings.
