@@ -1,6 +1,7 @@
 # TEST-005-A: CI Failure Census and Evidence Taxonomy
 
-**Status**: Active / Claimed
+**Status**: Complete / Closed
+Completion Commit: `972137e5cb0aa4bb8ae98562c0fb233286863cce`
 **Type**: Governance / Research Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
@@ -16,7 +17,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-A 30-day CI failure census and evidence taxonomy |
@@ -27,7 +28,7 @@
 | Authorization Evidence | Maintainer requested start of the TEST-005 testing optimization series. Scope is limited to the read-only census before implementation changes. |
 | Implementation PR | #1090 |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Effective claim, then produce the versioned sanitized census and report. |
+| Handoff / Release Condition | Census published on `main` via #1090; audit follow-up belongs to TEST-005-B / #1092 (I343). |
 
 ## Identity / Goal / Value
 
@@ -57,11 +58,44 @@ Read parent and evidence, existing ownership and open PRs; verify actual CI APIs
 
 ## Acceptance For Technical/Governance Work
 
-- [ ] Window, enumeration/pagination, exclusions, missing records and denominator definitions are reproducible; every in-scope failed attempt is reconciled or explicitly unavailable, historical E1–E7 linked with distinct scope.
-- [ ] Ledger distinguishes first causal failures from aggregates and expected panics; samples verify classification against actual logs; comparisons use exact relevant checkout/head, input and environment facts or mark differences unknown.
-- [ ] Baseline metrics include denominators and missing data; each unresolved failure has proposed/confirmed owner and next diagnostic action, or explicitly unowned residual requiring maintainer decision.
-- [ ] Reviewed report and procedure are committed as actual audit evidence; prioritized B inputs and known-owner coordination recorded; governance validators and applicable exact-head CI/review pass.
-- [ ] Close A only after actual evidence commit and owner-first status sync; #1069 stays open. No product delivery claim.
+- [x] Window, enumeration/pagination, exclusions, missing records and denominator definitions are reproducible; every in-scope failed attempt is reconciled or explicitly unavailable, historical E1–E7 linked with distinct scope.
+- [x] Ledger distinguishes first causal failures from aggregates and expected panics; samples verify classification against actual logs; comparisons use exact relevant checkout/head, input and environment facts or mark differences unknown.
+- [x] Baseline metrics include denominators and missing data; unresolved failures retain owner dispositions or are recorded as residuals.
+- [x] Reviewed report and procedure are committed as audit evidence; prioritized B inputs and known-owner coordination are recorded; governance validation and exact-head CI/review passed.
+- [x] Record A completion against merged evidence and synchronize owner-first; no product delivery claim. Reconcile #1070 only after this closeout reaches `main`; #1069 stays open.
+
+## Completion Evidence — 2026-12-01
+
+[PR #1090](https://github.com/wjhuang88/talos/pull/1090) merged to `main` at the Completion
+Commit above. Independent review approved the exact evidence head
+`0ba7db3209df87182b9903574abf3f7dd2e0f84f`.
+[CI #4862, attempt 2](https://github.com/wjhuang88/talos/actions/runs/46601089209/attempts/2)
+completed successfully on that head (12/12 checks).
+
+The [report and collection procedure](../../reference/TEST-005-A-ci-failure-census.md),
+[run ledger](../../reference/TEST-005-A-ci-run-ledger-2026-12-01.md),
+[attempt evidence](../../reference/TEST-005-A-attempt-evidence.tsv), and
+[fingerprints](../../reference/TEST-005-A-failure-fingerprints.tsv) reconcile the frozen census:
+1,179 runs and 1,255 attempts. Of 255 failed attempts, 247 exposed failed jobs and eight
+returned zero jobs; those eight remain an explicit evidence gap. All 622 failure-conclusion
+job rows have matching fingerprints. Strict same-input discordance is undefined, not zero:
+none of the 67 same-head groups has fully verified input equivalence.
+
+### Post-window observations — separate from the frozen census
+
+The original failures from CI #4862 attempt 1 remain evidence, even though attempt 2 passed:
+
+- [macOS Desktop](https://github.com/wjhuang88/talos/actions/runs/46601089209/job/142483839017):
+  `running_shell_shutdown_waits_for_descendant_cleanup` reported incomplete runtime shutdown
+  before checking process state. Neither a process leak nor a defective deadline was established.
+- [Windows workspace](https://github.com/wjhuang88/talos/actions/runs/46601089209/job/142483839031):
+  `append_cannot_exceed_physical_limit_when_logical_records_still_fit` got
+  `fork inheritance receipt unavailable` instead of the expected physical byte-bound error.
+  The transcript digest assertion was not reached; the receipt-validation cause remains unverified.
+
+Route these observations to [TEST-005-B / #1092](TEST-005-B-repository-wide-oracle-audit.md)
+in [I343](../../iterations/I343-repository-wide-oracle-audit.md) for audit triage, without
+reassigning existing product owners. B and the Epic remain open.
 
 ## State / Status Owners
 

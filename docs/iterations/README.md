@@ -1,6 +1,6 @@
-[I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) - TEST-005-B / #1092, proposed Active / Claimed for Codex via #1093; ineffective until main merge, execution gated on published A evidence from #1090. Selection inventory and dispositions are in I343; A closure remains independent.
+[I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) - TEST-005-B / #1092 remains open, Active / Claimed for Codex via merged #1093. A evidence is published via #1090; A closure remains independent.
 
-[I342: CI failure census](I342-ci-failure-census.md) - TEST-005-A / #1070, active upon merge of #1087.
+[I342: CI failure census](I342-ci-failure-census.md) - TEST-005-A / #1070, Complete / Closed on closeout publication; #1090 evidence merged at `972137e5cb0aa4bb8ae98562c0fb233286863cce`.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
 
