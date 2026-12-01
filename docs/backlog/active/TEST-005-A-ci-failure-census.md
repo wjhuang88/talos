@@ -1,6 +1,6 @@
 # TEST-005-A: CI Failure Census and Evidence Taxonomy
 
-**Status**: Active / Claimed
+**Status**: Claim Pending
 **Type**: Governance / Research Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
@@ -16,14 +16,14 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Claim Pending |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-A 30-day CI failure census and evidence taxonomy |
 | Claimed At | 2026-12-01 |
 | Source Issue | #1070 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Maintainer direct authorization |
+| Governance Claim PR | #1087 |
+| Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested start of the TEST-005 testing optimization series. Scope is limited to the read-only census before implementation changes. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-01 |
