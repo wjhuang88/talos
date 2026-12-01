@@ -359,3 +359,57 @@ hasconfig, path aliases, linked worktree, explicit empty override variable,
 missing HOME or Windows known-folder/ProgramData proof. It does not convert
 origin absence into a negative filesystem witness. Preserve strict D1 and
 all existing admission/identity/budget requirements; #919 stays Open.
+
+
+## 2026-11-29 B system-root and historical ProgramData distinction
+
+#1058 merged `f82f81bc8a63bca6e92b5bb40cbab234079cd04d`; exact head
+`37795018d45b337748118625c53f3ccffc17634a`, CI #4753 attempt 2 success
+11/11, 42/42 source-only rows, both governance validators and remote
+reconciliation passed, [independent APPROVE](https://github.com/wjhuang88/talos/pull/1058#issuecomment-7241415915).
+First-attempt macOS binding deadline failure remains recorded in
+[#612](https://github.com/wjhuang88/talos/issues/612#issuecomment-7241697831).
+Rerun success is not a root-cause fix.
+
+**Source correction hypothesis:** The original
+[Git for Windows 2.24.0 announcement, 2019-11-04](https://groups.google.com/g/git-for-windows/c/YwRMIxDFihk/m/_8yzNqxGEwAJ)
+explicitly records the move from split mingw64/etc and ProgramData system
+configuration to installation-root etc/gitconfig and etc/gitattributes.
+Direct inspection of pinned
+[2.36.1 config.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/config.c#L2041-L2122)
+and [2.47.1 config.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/config.c#L2003-L2095)
+shows one system config root from GIT_CONFIG_SYSTEM or system_path(ETC_GITCONFIG),
+followed by global/local roots; see
+[2.36.1 runtime prefix](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/exec-cmd.c#L40-L60),
+[2.47.1 runtime prefix](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/exec-cmd.c#L46-L66)
+and the pinned Makefiles. The native startup environment functions in
+compat/mingw.c have HOME fallback logic, not a ProgramData config lookup.
+Consequently ProgramData may be an obsolete unconditional-root requirement
+for these exact versions, rather than a new Known Folder implementation
+requirement. Prior negative env-marker observations alone did not establish
+this; do not reinterpret them as proof. Explicitly configured ProgramData
+paths/includes still require normal exact admission and source validation.
+A revised source contract requires independent review and acceptance.
+
+Candidate adds nine cases per pinned MinGit version (18 new, 60 cumulative):
+default root with conflicting legacy-root and synthetic ProgramData
+markers, independently disabled system config/attributes, empty/missing
+default roots, populated/empty/missing explicit system config override,
+and positive explicit include of the synthetic ProgramData file.
+Compare exact ordered marker origins and values plus all nonempty config
+origins (no values logged), ordinary attribute consumption and newer
+enabled var root outputs. The disabled var exit status is not tested.
+Use .NET CommonApplicationData folder lookup with DoNotVerify to distinguish
+the real OS location from the synthetic PROGRAMDATA/ALLUSERSPROFILE
+environment; no harness file read/write targets the actual Known Folder
+or installed Git. This is not a direct trace of child filesystem reads
+or a proof of negative source absence. Empty/absent extra sources and actual
+host Known Folder file consumption remain untested by the oracle; source
+review is required to support the correction. All writes stay within the
+disposable extracted package/repository. Preserve exact hashes, prior 42
+cases, existing process and step timeouts. Native CI and independent review
+pending; no local Windows/PowerShell execution claimed.
+
+Strict D1 remains effective. No production authority, generalized Windows
+source trust, installed Scoop equivalence, or runtime activation. This
+experiment is not proof of complete loader/search closure.
