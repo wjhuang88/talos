@@ -8,7 +8,7 @@
 
 [TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md) on closeout publication. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes. Reconcile #1070 only after the closeout reaches `main`.
 
-[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): In Progress / Claimed by Codex in [I343](iterations/I343-repository-wide-oracle-audit.md) via merged #1093; remains open. A evidence is published via #1090 for B's read-only audit; this closeout makes no B delivery claim.
+[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 remains separate and open.
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
