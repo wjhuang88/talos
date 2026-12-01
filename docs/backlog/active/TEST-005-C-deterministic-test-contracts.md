@@ -25,7 +25,7 @@
 | Governance Claim PR | #1100 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
-| Implementation PR | None |
+| Implementation PR | #1101 |
 | Last Updated | 2026-12-01 |
 | Handoff / Release Condition | Effective on #1100 merge. Publish reviewed SOP and trace its criteria to A and B. |
 
