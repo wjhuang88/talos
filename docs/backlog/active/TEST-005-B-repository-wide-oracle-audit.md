@@ -1,6 +1,7 @@
 # TEST-005-B: Repository-Wide Test Oracle Audit
 
-**Status**: In Progress / Claimed (proposed; effective only on #1093 merge; audit execution gated below)
+**Status**: Complete / Closed on closeout publication
+Completion Commit: `5138771cf6dc21c89aa089072bb556672f8d86d2`
 **Type**: Governance / Research Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
@@ -16,7 +17,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-B / #1092: read-only repository-wide test oracle audit, manually verified findings and crate × feature × native-platform coverage matrix; no remediation or A closure |
@@ -27,13 +28,12 @@
 | Authorization Evidence | Maintainer requested progression of Epic #1069 and this governance-only B claim/iteration selection. Exact-head independent review, applicable CI, both governance validators and merge-time CAS remain required; no approval or merge authorization is claimed here. |
 | Implementation PR | #1096 |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Primary Codex agent starts the audit only from #1093 merge or later main after verifying published A evidence from #1090; retain A/#1070 closure and all remediation with their existing owners. |
+| Handoff / Release Condition | Audit evidence published on `main` via #1096; remediation remains with existing owners or requires separate authorization. Reconcile #1092 after this closeout reaches `main`. |
 
-Claim and I343 activation are proposed atomically and ineffective until #1093 reaches main.
-This PR prepares governance only; it performs no audit implementation. The maintainer's request
+At selection, claim and I343 activation were proposed atomically, ineffective until #1093 reached
+main. That PR prepared governance only and performed no audit implementation. The maintainer's request
 selects B as a separately owned, non-overlapping child alongside existing work, not the Epic itself.
-If A evidence is not published when the claim merges, retain the execution gate and record Blocked
-before audit execution; a separate activation PR is unnecessary.
+The execution gate required A evidence before audit execution; #1090 subsequently published it.
 
 ## Identity / Goal / Value
 
@@ -199,6 +199,35 @@ The [I343 selection inventory](../../iterations/I343-repository-wide-oracle-audi
 records existing iterations, concurrent claims and the unused ID check. Scope, evidence rules,
 ranked inputs, remediation exclusions and technical acceptance from registration are preserved.
 No finding, coverage result, Completion Commit or A status change is delivered by this claim.
+
+## Closeout evidence and residuals — 2026-12-01
+
+The read-only [inventory and assertion traces](../../reference/TEST-005-B-workspace-oracle-inventory.md)
+and [platform matrix](../../reference/TEST-005-B-platform-coverage.md) were published by
+[#1096](https://github.com/wjhuang88/talos/pull/1096) at the Completion Commit above.
+Independent technical review approved evidence head `dc9f94f7dd24b409e3bbe2ce522576bea246d540`;
+[applicable CI](https://github.com/wjhuang88/talos/actions/runs/46617212648) passed; full
+native workspace and Desktop jobs were skipped under the documentation scope. This closeout claims
+no new test or mutation execution. Historical native observations and their limits are recorded
+separately in the reports.
+
+The inventory covers 23 workspace members; eight named test functions were manually assertion
+traced across Agent, Desktop, Session, Tools and Provider. The other 18 members have target and
+platform inventories only, not manual assertion coverage. Feature-specific assertions and native
+branches remain unknown where not evidenced; Linux has no workspace-wide CI lane. This is sampled
+review, not a claim that every test or platform branch was audited.
+
+- **P1:** Desktop/runtime shutdown stage diagnostics and Session receipt-bound refusal diagnostics;
+  Agent/Session checkpoint refusal and Git discovery diagnostics, the latter with #919 / I324.
+- **P2:** Desktop sandbox error specificity and CI platform step-budget diagnostics.
+- Retain the source-binding, provider-deadline and coherent Git-attributes regressions with their
+  existing owners. #316, #717, #768, #919 and the other existing owner boundaries above are
+  unchanged; no remediation or root-cause resolution is claimed.
+
+Further assertion review of inventory-only surfaces and unknown feature/platform coverage remains
+uncompleted follow-up for maintainer disposition, not a verified clean bill of health. TEST-005-C
+registration [#1098](https://github.com/wjhuang88/talos/pull/1098) has merged;
+Epic #1069 remains open. Close #1092 only after this closeout reaches `main`.
 
 ## State / Status Owners
 

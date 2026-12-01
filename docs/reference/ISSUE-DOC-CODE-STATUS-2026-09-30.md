@@ -11,7 +11,7 @@ Bounded offline T3a / #957 implementation [PR #959](https://github.com/wjhuang88
 
 ## TEST-005-B / #1092 registration — 2026-12-01
 
-Registered [#1092](https://github.com/wjhuang88/talos/issues/1092) to [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) under Epic [#1069](https://github.com/wjhuang88/talos/issues/1069) via merged [#1091](https://github.com/wjhuang88/talos/pull/1091). Governance-only [#1093](https://github.com/wjhuang88/talos/pull/1093) merged and established the separate I343 claim for Codex. Its A evidence dependency was published via #1090; B remains open.
+Registered [#1092](https://github.com/wjhuang88/talos/issues/1092) to [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) under Epic [#1069](https://github.com/wjhuang88/talos/issues/1069) via merged [#1091](https://github.com/wjhuang88/talos/pull/1091). #1093 established the I343 claim; evidence #1096 merged as `5138771cf6dc21c89aa089072bb556672f8d86d2`. B is Complete / Closed on closeout publication; #1092 remains open until that reaches main. Eight tests across five crates were traced; the remaining 18 crates have inventory-only coverage. C registration #1098 has merged; Epic #1069 remains open.
 
 ## TEST-005-A / #1070 owner-first closeout — 2026-12-01
 
@@ -30,8 +30,8 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination remains open; A/I342 closeout and the open B/I343 audit are independent. |
-| [#1092](https://github.com/wjhuang88/talos/issues/1092) | Repository-wide test oracle audit | [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) | In Progress / Claimed | I343 / Codex via merged #1093; open for the separate audit using published A evidence from #1090. |
+| [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination remains open; A/I342 and B/I343 closeouts are independent. |
+| [#1092](https://github.com/wjhuang88/talos/issues/1092) | Repository-wide test oracle audit | [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) | Complete / Closed on closeout publication | I343 evidence #1096 merged; close Issue only after closeout reaches main. Residuals remain with existing owners. |
 | [#1097](https://github.com/wjhuang88/talos/issues/1097) | Define deterministic test contracts and review criteria | [TEST-005-C](../backlog/active/TEST-005-C-deterministic-test-contracts.md) | Refinement / Unclaimed | Governance-only registration; A evidence is published, B findings were published in #1096; SOP implementation requires a separate effective claim and iteration. |
 | [#1063](https://github.com/wjhuang88/talos/issues/1063) | Final sealed request authorization and bounded authentication replay | [PROVIDER-003-C](../backlog/active/PROVIDER-003-C-final-request-authorization.md) | In Progress / Claimed PROPOSED | I340 / #1064 atomic governance claim; ineffective until main merge; no implementation. |
 | [#1079](https://github.com/wjhuang88/talos/issues/1079) | MCP client transport migration | [MCP-003](../tasks/rmcp-client-session-migration.md) | Complete | #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered. |

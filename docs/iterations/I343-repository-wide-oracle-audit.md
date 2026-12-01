@@ -1,6 +1,6 @@
 # Iteration I343: Repository-wide test oracle audit
 
-> Document status: Active (proposed; effective only on #1093 merge; execution gated on published A evidence)
+> Document status: Complete / Closed on closeout publication
 > Published plan date: 2026-12-01
 > Baseline: main `ea4c8f775a85cf1bca444d0c59cf486a877edb5b` (#1091 registration)
 > Planned objective: execute TEST-005-B / #1092 as a read-only, manually verified repository-wide test oracle audit under Epic #1069.
@@ -15,7 +15,7 @@ tests, fixtures, contracts and execution evidence; source inspection is not test
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-B / #1092: read-only repository-wide test oracle audit, manually verified findings and crate × feature × native-platform coverage matrix; no remediation or A closure |
@@ -24,13 +24,13 @@ tests, fixtures, contracts and execution evidence; source inspection is not test
 | Governance Claim PR | #1093 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested progression of Epic #1069 and this governance-only B claim/iteration selection. Exact-head independent review, applicable CI, both governance validators and merge-time CAS remain required; no approval or merge authorization is claimed here. |
-| Implementation PR | Not started |
+| Implementation PR | #1096 |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Primary Codex agent starts the audit only from #1093 merge or later main after verifying published A evidence from #1090; retain A/#1070 closure and all remediation with their existing owners. |
+| Handoff / Release Condition | Evidence published by #1096; retain remediation with existing owners and reconcile #1092 after closeout reaches main. |
 
 This mirrors the [Story claim](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md):
-one child scope and claimant, not a second delegation. Claim and activation are ineffective until
-the finalized #1093 record reaches main. This candidate contains governance only.
+one child scope and claimant, not a second delegation. Claim and activation became effective
+when #1093 reached main; that candidate contained governance only.
 
 ## Published Baseline
 
@@ -144,6 +144,18 @@ completed merge-time CAS or approval.
 | Date | Type | Record |
 |---|---|---|
 | 2026-12-01 | Proposed atomic claim and activation | #1093 selects I343 / TEST-005-B for Codex; effective only on main merge, then execution gated on published A evidence. No audit performed. |
+| 2026-12-01 | Evidence and closeout | #1096 merged the read-only inventory, manual traces and platform matrix. See the owner for evidence limits and residual routing. |
+
+## Closeout — 2026-12-01
+
+Completion Commit: `5138771cf6dc21c89aa089072bb556672f8d86d2`
+
+The [owner](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md#closeout-evidence-and-residuals--2026-12-01)
+records eight manually traced tests in five crates, and inventory-only coverage for the other
+18 of 23 workspace members. The evidence does not establish exhaustive assertion or native
+platform coverage. Existing owners retain the P1/P2 diagnostic follow-ups; no remediation or
+testing SOP change is delivered. #1092 is to be reconciled only after closeout reaches main;
+the C registration #1098 has merged; Epic #1069 remains open.
 
 ## Verification evidence / residuals
 
@@ -155,6 +167,9 @@ completed merge-time CAS or approval.
   BLOCKED by sandbox DNS monitoring proxy, GitHub API HTTP 403. Remote reconciliation remains
   unverified and must pass in the authorized CI environment before governance merge.
 
-Exact-head remote CI, independent review and merge-time CAS remain merge gates. Audit report/matrix
-and execution evidence are not delivered here. No Completion Commit. Primary Codex retains audit
-execution and A closure; Epic #1069, A/#1070 and B/#1092 remain open.
+The preceding results describe the original #1093 claim candidate, not this closeout. Exact-head
+CI and applicable review remain gates for this closeout candidate.
+
+Closeout validation: `scripts/validate_project_governance.sh .` passed with no warnings;
+`bash scripts/validate_collaboration_claims.sh .` passed with two existing SEARCH-001-D3 and
+D3-G0 warnings; `git diff --check` passed.
