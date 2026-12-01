@@ -8,7 +8,7 @@
 |---|---|
 | Story ID | TEST-005-B |
 | Priority | P1 (proposed; scheduling not selected) |
-| Source Issue | #1069 (Epic intake; a separately scoped B issue is not yet registered) |
+| Source Issue | [#1092](https://github.com/wjhuang88/talos/issues/1092) |
 | Selected Iteration | None |
 | Depends On | TEST-005 Epic evidence; published TEST-005-A census and ranked inputs, refreshed at B execution |
 
@@ -21,7 +21,7 @@
 | Executing Agent | Not assigned |
 | Work Slice | Not assigned |
 | Claimed At | Not applicable |
-| Source Issue | #1069 |
+| Source Issue | #1092 |
 | Governance Claim PR | Not applicable |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
@@ -180,10 +180,10 @@ host paths.
 
 ## State / Status Owners
 
-This file owns B scope and status. TEST-005 is the Epic; #1069 is the intake/coordinating Issue.
-A separately registered B Issue, if required for execution, is linked only after maintainer
-approval. `docs/backlog/PRODUCT-BACKLOG.md` and `docs/BOARD.md` are derived views. TEST-005-A/#1070
-and all existing owner documents retain their own status and evidence.
+This file owns B scope and status. TEST-005 is the Epic; #1092 is the Story intake Issue under
+#1069. The Issue does not establish a claim or authorize implementation.
+`docs/backlog/PRODUCT-BACKLOG.md` and `docs/BOARD.md` are derived views. TEST-005-A/#1070 and all
+existing owner documents retain their own status and evidence.
 
 ## User-Facing Documentation
 

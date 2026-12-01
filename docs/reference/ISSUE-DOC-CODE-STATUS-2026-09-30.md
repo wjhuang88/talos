@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-11-29 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-12-01 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -9,12 +9,17 @@
 
 Bounded offline T3a / #957 implementation [PR #959](https://github.com/wjhuang88/talos/pull/959) merged as existing target-main **Completion Commit `18c3ce58553b8e2c4b6ac37f056e536aa2cc2e8a`**, exact-head CI #4333 8/8 SUCCESS and independent exact-head technical APPROVE. T3b production activation remains BLOCKED/Unclaimed; Issue #957 remains Open, as do #937/#624. This is a rolling-register closeout event, not an amendment of the historical September baseline.
 
+## TEST-005-B / #1092 registration — 2026-12-01
+
+Registered [#1092](https://github.com/wjhuang88/talos/issues/1092) to [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) under Epic [#1069](https://github.com/wjhuang88/talos/issues/1069). B remains Refinement / Unclaimed; draft registration PR [#1091](https://github.com/wjhuang88/talos/pull/1091) does not activate a claim or authorize implementation or iteration selection. TEST-005-A / #1070 remains independently owned and closes separately.
+
 ## Open Issue Matrix
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination; first child #1070; no active iteration or implementation authority. |
+| [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination; children #1070 (A) and #1092 (B); no active iteration or implementation authority for B. |
 | [#1070](https://github.com/wjhuang88/talos/issues/1070) | CI failure census and evidence taxonomy | [TEST-005-A](../backlog/active/TEST-005-A-ci-failure-census.md) | Active / Claimed | I342 read-only census preserves existing owners and failure history. |
+| [#1092](https://github.com/wjhuang88/talos/issues/1092) | Repository-wide test oracle audit | [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) | Refinement / Unclaimed | Story under #1069; coverage audit scope only. No iteration, claim, or implementation authority; A/#1070 close independently. |
 | [#1063](https://github.com/wjhuang88/talos/issues/1063) | Final sealed request authorization and bounded authentication replay | [PROVIDER-003-C](../backlog/active/PROVIDER-003-C-final-request-authorization.md) | In Progress / Claimed PROPOSED | I340 / #1064 atomic governance claim; ineffective until main merge; no implementation. |
 | [#1079](https://github.com/wjhuang88/talos/issues/1079) | MCP client transport migration | [MCP-003](../tasks/rmcp-client-session-migration.md) | Complete | #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered. |
 | [#1046](https://github.com/wjhuang88/talos/issues/1046) | OpenAI Chat Completions sampling temperature | [PROVIDER-TEMPERATURE-001](../tasks/openai-chat-sampling-temperature.md) | Review | Claim #1047 merged. Implementation #1085 adds the provider API and HTTP request tests. |

@@ -88,7 +88,7 @@
 | Slice | Deliverable | Acceptance / dependencies |
 |---|---|---|
 | [TEST-005-A](TEST-005-A-ci-failure-census.md) — CI failure census / Spike | 最近 30 天（执行时固定窗口）的 CI run / attempt / job / test 失败指纹台账，覆盖 main 和 PR；保留首轮及重跑、取消/跳过、编译和治理等非测试失败 | 逐条可回溯 SHA/run ID/attempt/job/step/test/platform/toolchain/features、失败原因、首个异常、对照与 owner；注明缺失或过期日志；已知 E1–E7 全纳入，形成首批可执行审计基线 |
-| [TEST-005-B](TEST-005-B-repository-wide-oracle-audit.md) — Repository-wide oracle audit | 按 Cargo workspace、原生平台及 feature matrix 清点测试源码、集成 fixture、脚本及 CI 验收 oracle；静态候选 + 人工验证 | 对每条记录路径/具名测试、真实契约、触发机制、证据、严重性、层级、归属、修复建议；区分已证实/疑似/排除；每 crate 覆盖范围可核对；不得仅 grep 后宣称缺陷 |
+| [TEST-005-B](TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092) — Repository-wide oracle audit | 按 Cargo workspace、原生平台及 feature matrix 清点测试源码、集成 fixture、脚本及 CI 验收 oracle；静态候选 + 人工验证 | 对每条记录路径/具名测试、真实契约、触发机制、证据、严重性、层级、归属、修复建议；区分已证实/疑似/排除；每 crate 覆盖范围可核对；不得仅 grep 后宣称缺陷 |
 | TEST-005-C — Test contract and governance | 增补 docs/sop/TESTING.md、必要 ADR/审查清单；统一四层测试模型、时钟/并发/隔离/oracle/诊断规范、例外与 gate 路由 | A/B 支撑决策；修正现 SOP 中 current_thread flavor 并非 timeout 的歧义；保留所有现有安全和 release gates，任何 gate 变更需单独授权及 classifier 回归 |
 | TEST-005-D — Shared test infrastructure | 先盘点现有 helpers 与 Cargo feature/依赖；按真实重复需求收敛 test-only 时钟、同步 gate、workspace/env、process、transport、事件记录、故障注入及诊断能力 | C 后实施；避免新建万能 crate/重复框架、生产 API 扩张和循环依赖；具名 fixture 证明时钟控制、并发可控、隔离、清理和 typed failure；必要的生产注入边界需设计审查 |
 | TEST-005-E — Prioritized remediation | 先 Agent/Session/Checkpoint、Git/permission、config/CLI、Windows process、MCP/Tools/Search，再 Provider/Runtime/TUI/Desktop/SDK/其余 workspace；按实际风险排序 | A/B 后按 owner/非重叠 slice 分批；D 的对应设施可用后复用；已归属 #316/#717/#768/#919 等由原 owner 修复或显式移交；每项保留旧失败证据、新 regression、原生验收；真实产品缺陷单独归属 |
@@ -140,4 +140,4 @@ State ownership: 正式 owner 文档为 scope/status 权威，Issue 为需求/�
 
 本 Issue 不授权重复完成 #1054 / I338，不抢占 #316 / #717 / #768 / #919 等现有任务，不改变现有 release/security gate 或正在推进的其他工作。
 
-B–G IDs are planning identifiers only; each becomes executable only after owner refinement, non-overlap review and effective claim. A is the first independently selectable child; B now has a refinement owner but remains Unclaimed, with no iteration or implementation authority. A and #1070 close independently. The historical baseline is `4e41e6bf8bc10ec88b62e5d7f60e20ae4e4fd627`; refresh at audit execution. No implementation, gate, iteration or closure is authorized by this registration.
+B–G IDs are planning identifiers only; each becomes executable only after owner refinement, non-overlap review and effective claim. A / #1070 is the first independently selectable child; B / #1092 has a refinement owner but remains Unclaimed, with no iteration or implementation authority. A and #1070 close independently. The historical baseline is `4e41e6bf8bc10ec88b62e5d7f60e20ae4e4fd627`; refresh at audit execution. No implementation, gate, iteration or closure is authorized by this registration.
