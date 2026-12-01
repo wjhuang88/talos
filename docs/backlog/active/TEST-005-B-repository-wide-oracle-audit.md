@@ -1,33 +1,39 @@
 # TEST-005-B: Repository-Wide Test Oracle Audit
 
-**Status**: Refinement / Unclaimed
+**Status**: In Progress / Claimed (proposed; effective only on #1093 merge; audit execution gated below)
 **Type**: Governance / Research Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
 | Field | Value |
 |---|---|
 | Story ID | TEST-005-B |
-| Priority | P1 (proposed; scheduling not selected) |
+| Priority | P1 (selected for I343, proposed in #1093) |
 | Source Issue | [#1092](https://github.com/wjhuang88/talos/issues/1092) |
-| Selected Iteration | None |
-| Depends On | TEST-005 Epic evidence; published TEST-005-A census and ranked inputs, refreshed at B execution |
+| Selected Iteration | [I343](../../iterations/I343-repository-wide-oracle-audit.md), effective only on #1093 merge |
+| Depends On | TEST-005 Epic evidence; published TEST-005-A attempt evidence, census and ranked inputs from #1090 on main, refreshed before B execution; A closure is not required |
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | TEST-005-B / #1092: read-only repository-wide test oracle audit, manually verified findings and crate × feature × native-platform coverage matrix; no remediation or A closure |
+| Claimed At | 2026-12-01 |
 | Source Issue | #1092 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1093 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Maintainer requested progression of Epic #1069 and this governance-only B claim/iteration selection. Exact-head independent review, applicable CI, both governance validators and merge-time CAS remain required; no approval or merge authorization is claimed here. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Refine the audit inventory and acceptance with maintainers; establish a separate effective claim and iteration before execution. |
+| Handoff / Release Condition | Primary Codex agent starts the audit only from #1093 merge or later main after verifying published A evidence from #1090; retain A/#1070 closure and all remediation with their existing owners. |
+
+Claim and I343 activation are proposed atomically and ineffective until #1093 reaches main.
+This PR prepares governance only; it performs no audit implementation. The maintainer's request
+selects B as a separately owned, non-overlapping child alongside existing work, not the Epic itself.
+If A evidence is not published when the claim merges, retain the execution gate and record Blocked
+before audit execution; a separate activation PR is unnecessary.
 
 ## Identity / Goal / Value
 
@@ -121,7 +127,9 @@ host paths.
   serialization, or changes to security/release validation.
 - No implementation, reassignment, closure, or status change for TEST-005-A, #1070, or existing
   owner scopes. The A census and #1070 closeout proceed independently.
-- No TEST-005 Epic closure, iteration selection, claim activation, or implementation authority.
+- No TEST-005 Epic closure or authority outside B's read-only audit. The #1091 intake did not
+  authorize iteration selection or activation; the subsequent #1093 proposal below does so only
+  on target-branch merge and subject to its execution gate.
 - No root-cause, flaky-rate, or full-coverage claim based only on static search, job counts, or
   unverified platform/feature labels.
 
@@ -131,6 +139,12 @@ host paths.
   records, and the effective TEST-005-A report/ledger when B is claimed. PR #1090 and its
   post-window comment are candidate inputs until their evidence is available on the target branch.
 - A may proceed or close independently; B does not require changing #1070 or its owner status.
+- Execution gate for I343: the initial report and run ledger already on main are preliminary,
+  not sufficient substitutes for the attempt-level evidence and ranked inputs proposed in #1090
+  (observed head `0ba7db3209df87182b9903574abf3f7dd2e0f84f`). Before starting, the primary Codex
+  agent must verify the published report, attempt evidence and fingerprints on main, record their
+  exact revision, refresh owner boundaries and preserve the frozen-window/post-window distinction.
+  Publication, not A's Complete state or #1070 closure, satisfies this dependency.
 - Coverage and audit classifications are revision-sensitive. Record the audited revision and
   report inaccessible history, missing logs, unrun native targets, and unresolved causes instead
   of substituting assumptions.
@@ -174,9 +188,17 @@ host paths.
 - [ ] Maintainer-reviewed report and matrix are published under `docs/reference/`; governance
   validators and applicable documentation checks pass. Any implementation follow-up has a separate
   owner, effective claim, and authorization.
-- [ ] This Story remains Unclaimed until a subsequent effective claim/iteration selection. Update
-  this owner first, then backlog/Board and any separately registered B Issue; do not close A, #1070,
-  or #1069 as part of B intake.
+- [ ] Preserve the intake's claim-first boundary: #1093 proposes the subsequent effective
+  claim/iteration selection, with no execution before merge and publication of A evidence.
+  Update this owner first, then backlog/Board and #1092; do not close A, #1070 or #1069 here.
+
+## Selection Record — 2026-12-01
+
+Registration #1091 is effective at main `ea4c8f775a85cf1bca444d0c59cf486a877edb5b`.
+The [I343 selection inventory](../../iterations/I343-repository-wide-oracle-audit.md#selection-inventory-and-disposition)
+records existing iterations, concurrent claims and the unused ID check. Scope, evidence rules,
+ranked inputs, remediation exclusions and technical acceptance from registration are preserved.
+No finding, coverage result, Completion Commit or A status change is delivered by this claim.
 
 ## State / Status Owners
 
