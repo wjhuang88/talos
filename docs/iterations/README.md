@@ -1,3 +1,5 @@
+[I342: CI failure census](I342-ci-failure-census.md) - TEST-005-A / #1070, active upon merge of #1087.
+
 ## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
 
 [I339](I339-search-mcp-bounded-execution.md) / [Owner](../backlog/active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Active / Claimed PROPOSED via #1040**; bounded MCP search execution, I337 terminal; no default admission or supplier calls. Claim and activation ineffective until #1040 merges.

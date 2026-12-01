@@ -1,6 +1,6 @@
 # TEST-005-A: CI Failure Census and Evidence Taxonomy
 
-**Status**: Ready / Unclaimed
+**Status**: Active / Claimed
 **Type**: Governance / Research Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
@@ -9,25 +9,25 @@
 | Story ID | TEST-005-A |
 | Priority | P1 (proposed; scheduling not selected) |
 | Source Issue | [#1070](https://github.com/wjhuang88/talos/issues/1070) |
-| Selected Iteration | None |
+| Selected Iteration | [I342](../../iterations/I342-ci-failure-census.md), effective on merge of #1087 |
 | Depends On | GitHub Actions history and available logs/artifacts; parent evidence and existing owner inventory |
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | TEST-005-A 30-day CI failure census and evidence taxonomy |
+| Claimed At | 2026-12-01 |
 | Source Issue | #1070 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1087 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested start of the TEST-005 testing optimization series. Scope is limited to the read-only census before implementation changes. |
 | Implementation PR | Not started |
-| Last Updated | 2026-11-29 |
-| Handoff / Release Condition | Select a bounded child and establish an effective claim before execution; preserve separately owned residuals. |
+| Last Updated | 2026-12-01 |
+| Handoff / Release Condition | Effective claim, then produce the versioned sanitized census and report. |
 
 ## Identity / Goal / Value
 
