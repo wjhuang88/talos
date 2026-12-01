@@ -31,7 +31,7 @@ Define the testing strategy and requirements for the Talos project.
 - Use `#[tokio::test]` for async test functions.
 - `current_thread` selects a single-thread scheduler. For an operation that can hang, apply an explicit watchdog and report the last completed stage on expiry. A Tokio timeout requires the runtime to make progress; use a process-level watchdog for blocking native work.
 - Use `CancellationToken` for graceful test cleanup.
-- Mock external services (LLM providers, filesystem) with test doubles.
+- For L1 and L2 tests, use test doubles for dependencies outside the contract under test. Exercise the actual native dependency when its behavior is the L3 contract.
 
 ## Contracts and review criteria
 
@@ -51,7 +51,7 @@ System time, blocking I/O and child processes use their own time sources. Use a 
 before interrupting an operation; sleeping for an estimated duration cannot establish readiness.
 Validate the required partial order when several event orders satisfy the contract.
 
-Give each test its own workspace, database, port allocation and subprocess environment. Pass
+Isolate the resources a test uses, including its workspace, database, port allocation or subprocess environment. Pass
 HOME, PATH and Git configuration to the child when possible. Document and guard unavoidable
 process-wide mutations, restore them on failure, and verify cleanup before disposing of the
 fixture. Record the seed and minimized input for a randomized failure.
