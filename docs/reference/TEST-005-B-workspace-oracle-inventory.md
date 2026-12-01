@@ -64,3 +64,18 @@ distinguish a missing sandbox from another sandbox error. This is a suspected
 diagnostic weakness for the Desktop owner to evaluate against a typed execution
 reason. The earlier 11 failed-job observations do not identify this branch as their
 cause. [Fixture](../../crates/talos-desktop/src/runtime_host/auto_tests.rs)
+
+## Disposition and follow-up order
+
+The inventory contains 23 workspace members. Eight named test functions received
+manual assertion traces across five members (Agent, Desktop, Session, Tools and
+Provider). The other 18 members have target and platform inventories only.
+The workflow budget observation is counted separately. These counts describe
+sampling coverage; the total number of executed assertions was not measured.
+
+| Diagnostic priority | Finding | Reason and next owner action |
+|---|---|---|
+| P1 | Desktop shutdown and Windows receipt bound | Native failures preempted cleanup or integrity checks. Desktop/runtime should capture shutdown-stage outcomes. Session should identify the receipt refusal before checking file integrity. |
+| P1 | Agent checkpoint and Git review | The terminal assertion hides an earlier rejection, and recurrence is documented. Session/Agent and I324 should isolate admission and discovery diagnostics respectively. |
+| P2 | Desktop sandbox text and platform time budgets | The error branch or suite watchdog yields limited causal detail. Desktop and CI owners should identify the execution stage before selecting remediation. |
+| Retain | Source binding, provider deadline and coherent Git attributes | State, ordering and reason-specific assertions are reachable in the reviewed source. Existing owners retain these regressions. |

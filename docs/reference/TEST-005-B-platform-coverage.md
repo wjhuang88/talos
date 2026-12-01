@@ -112,3 +112,15 @@ same head:
 
 These are observed results for #1090 only. They do not establish a general pass rate, prove
 platform-wide assertion completeness, or turn the missing Linux workspace-wide lane into coverage.
+
+### Feature-level interpretation
+
+For each row, macOS and Windows workspace test commands select that package's
+default closure. Feature selections named explicitly in a platform lane apply
+only to the named command. A clippy or check invocation establishes compilation
+coverage; only the corresponding test invocation establishes test-target execution.
+For every declared feature without a named lane or default activation, transitive
+activation and feature-specific assertion coverage are unknown on that platform.
+Linux coverage outside the explicit Desktop and sandbox selections is unknown.
+In particular, tools/search-integration-test, tools/image and runtime/language-provider
+have no independently verified feature-specific assertion run in this audit.
