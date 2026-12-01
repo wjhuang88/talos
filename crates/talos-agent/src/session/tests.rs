@@ -6605,6 +6605,66 @@ fn assert_recovery_receipts_verify(durable: &talos_session::DurableSession, expe
     }
 }
 
+// Report only fixture-owned stage names and typed outcomes. Tool payloads and
+// provider error messages can contain transcript text.
+fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
+    let status = match events.iter().find_map(completed_status) {
+        Some(TurnCompletionStatus::Success { .. }) => return None,
+        Some(TurnCompletionStatus::Error { .. }) => "error",
+        Some(TurnCompletionStatus::Cancelled) => "cancelled",
+        None => "missing completion",
+    };
+    let first = events.iter().find_map(|event| {
+        if let Some(AgentEvent::ToolResult { result, .. }) = progress_event(event)
+            && result.is_error
+        {
+            let stage = match result.tool_use_id.as_str() {
+                "recover-user-5" | "recover-user-9" => "history_search(user)",
+                "recover-omitted" | "recover-omitted-reopened" => "history_search(omitted)",
+                _ => "tool execution",
+            };
+            return Some(stage.to_owned());
+        }
+        if let SessionEvent::ModelCheckpointTerminal {
+            operation_id,
+            outcome,
+            ..
+        } = event
+            && !matches!(outcome, talos_core::session::CompactOutcome::Applied { .. })
+        {
+            return Some(format!("checkpoint {operation_id}: {outcome:?}"));
+        }
+        None
+    });
+    Some(format!(
+        "turn={status}, first refusal={}",
+        first.as_deref().unwrap_or("unobserved")
+    ))
+}
+
+#[test]
+fn checkpoint_failure_reports_first_refused_stage_without_tool_payload() {
+    let events = ["recover-user-5", "recover-omitted"].map(|id| SessionEvent::TurnEvent {
+        session_id: "fixture".into(),
+        turn_id: "turn".into(),
+        sequence: 0,
+        payload: TurnEventPayload::Progress {
+            event: AgentEvent::ToolResult {
+                result: talos_core::message::MessageToolResult {
+                    tool_use_id: id.into(),
+                    is_error: true,
+                    content: "private history".into(),
+                },
+                todo_presentation: None,
+            },
+        },
+    });
+    assert_eq!(
+        checkpoint_turn_failure(&events).as_deref(),
+        Some("turn=missing completion, first refusal=history_search(user)")
+    );
+}
+
 #[tokio::test]
 async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor() {
     use talos_core::tool::ToolNature;
@@ -7808,10 +7868,9 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             task.is_finished(),
         )
     });
-    assert!(captured.iter().any(|event| matches!(
-        completed_status(event),
-        Some(TurnCompletionStatus::Success { .. })
-    )));
+    if let Some(failure) = checkpoint_turn_failure(&captured) {
+        panic!("second checkpoint submission: {failure}");
+    }
     let terminals: Vec<_> = captured
         .iter()
         .filter_map(|event| match event {

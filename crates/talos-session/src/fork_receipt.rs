@@ -1804,16 +1804,15 @@ mod tests {
         receipt.publish(&head, deadline()).expect("publish");
         let expected = crate::compaction_locator::digest(&bytes);
         drop(bytes);
-        let error = crate::CompactTextSessionStore
-            .append_entry(&head, &decode(&suffix).expect("suffix"))
-            .expect_err("physical limit rejects before publication");
+        let result =
+            crate::CompactTextSessionStore.append_entry(&head, &decode(&suffix).expect("suffix"));
+        let unchanged = crate::compaction_locator::digest(
+            &std::fs::read(&head).expect("read head after append attempt"),
+        ) == expected;
         assert!(
-            error.to_string().contains("physical transcript byte bound"),
-            "{error}"
-        );
-        assert_eq!(
-            crate::compaction_locator::digest(&std::fs::read(&head).expect("unchanged head")),
-            expected
+            matches!(&result, Err(SessionError::DurableTurn(reason)) if reason == "fork physical transcript byte bound exceeded")
+                && unchanged,
+            "physical limit must reject without mutation: result={result:?}, unchanged={unchanged}"
         );
     }
 
