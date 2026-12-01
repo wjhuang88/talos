@@ -10,7 +10,7 @@
 
 [TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 has merged.
 
-[TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Active / Claimed on #1100 publication; I344 selects the testing SOP and review criteria for Codex.
+[TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Complete / Closed on closeout publication; I344 selects the testing SOP and review criteria for Codex.
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
