@@ -12,12 +12,12 @@ Status: Active on claim publication.
 | Work Slice | TEST-005-F / #1111 reproducibility qualification |
 | Claimed At | 2026-12-01 |
 | Source Issue | #1111 |
-| Governance Claim PR | PR_PENDING |
+| Governance Claim PR | #1112 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
 | Implementation PR | Pending |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Effective on PR_PENDING merge. Publish exact-revision qualification evidence and original attempts. |
+| Handoff / Release Condition | Effective on #1112 merge. Publish exact-revision qualification evidence and original attempts. |
 
 ## Selection and acceptance
 
