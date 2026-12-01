@@ -1,0 +1,343 @@
+run	attempt	job	observation	failed_test_names
+41281303499	1	124773979382	test failure observed	runtime_host::auto_tests::enabled_auto_allow_once_reports_without_manual_approval
+41281303499	1	124778541017	downstream aggregate	-
+41286114847	1	124787640382	remote governance check	-
+41286114847	2	124788735146	remote governance check	-
+41286593798	1	124789036394	remote governance check	-
+41323073231	1	124897210030	remote governance check	-
+41323073231	2	124897488827	remote governance check	-
+41387946490	1	125092839632	remote governance check	-
+41387946490	1	125092886180	unknown	-
+41387946490	1	125092886203	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor,sqlite::recovery::tests::actual_source_pages_rebuild_beyond_single_page_limits
+41387946490	1	125097868036	downstream aggregate	-
+41392118766	1	125105580354	remote governance check	-
+41392118766	1	125105619883	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41392118766	1	125105619885	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41392118766	1	125110509453	downstream aggregate	-
+41395945401	1	125117171631	remote governance check	-
+41395945401	1	125117216814	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41395945401	1	125117216878	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41395945401	1	125122938457	downstream aggregate	-
+41399661902	1	125128514904	remote governance check	-
+41399661902	1	125128559698	test failure observed	session::tests::completion_timeout_reports_awaiting_phase_without_event_content,session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41399661902	1	125128559871	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41397974111	1	125129175751	remote governance check	-
+41397974111	1	125129225344	test failure observed	gemini_auth::refresh_tests::dropping_inflight_refresh_closes_connection_and_releases_lock
+41399661902	1	125133776388	downstream aggregate	-
+41409161521	1	125158026170	unknown	-
+41409161521	1	125158026239	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41409161521	1	125165048014	downstream aggregate	-
+41412687262	1	125169246428	test failure observed	session::tests::fork_worker_busy_compact_receipt_and_interrupt_are_observed
+41412687262	1	125175476804	downstream aggregate	-
+41418548863	1	125196764203	test failure observed	recovery_seal::process_resume_tests::restored_scan_retains_new_lease_until_dropped,recovery_stamp::windows_stored_version_tests::released_version_rejects_same_length_overwrite_and_truncate_rewrite
+41418548863	1	125205613169	downstream aggregate	-
+41429447213	1	125224142584	test failure observed	runtime_host::auto_tests::enabled_auto_allow_once_reports_without_manual_approval,runtime_host::tests::configured_host_persists_transcript_to_workspace_session,runtime_host::tests::durable_runtime_host_dispatches_todo_into_bound_session,runtime_host::tests::interrupted_durable_task_resume_restores_history_without_replaying_write
+41434712578	1	125241617407	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+41429447213	1	125243313224	downstream aggregate	-
+41434712578	1	125247919068	downstream aggregate	-
+41442961785	1	125269268884	format difference	-
+41442961785	1	125269268963	format difference	-
+41442961785	1	125273515699	downstream aggregate	-
+41568183699	1	125694692293	format difference	-
+41568183699	1	125694692366	format difference	-
+41568183699	1	125698753625	downstream aggregate	-
+41624045648	1	125876765507	remote governance check	-
+41624045648	1	125876840079	unknown	-
+41624560966	1	125878538604	remote governance check	-
+41624560966	1	125878611526	unknown	-
+41624560966	1	125878611681	format difference	-
+41624560966	1	125886640886	downstream aggregate	-
+41644693318	1	125946853357	remote governance check	-
+41644693318	2	125948725267	remote governance check	-
+41646046671	1	125951612165	unknown	-
+41659631608	1	126001543811	unknown	-
+41659631608	1	126001543896	format difference	-
+41659631608	1	126001544048	unknown	-
+41659631608	1	126001544073	format difference	-
+41659631608	1	126005826520	downstream aggregate	-
+41663411803	1	126012381193	compiler diagnostic	-
+41663411803	1	126012381298	unknown	-
+41663411803	1	126012381384	unknown	-
+41663411803	1	126012381543	unknown	-
+41663411803	1	126019153491	downstream aggregate	-
+41789775260	1	126440194957	remote governance check	-
+41789775260	1	126440246187	test failure observed	actor_and_provider_dispatch_share_the_sealed_plan
+41789775260	1	126448014497	downstream aggregate	-
+41839654389	1	126607534267	remote governance check	-
+41839654389	1	126607611621	test failure observed	git::git_write::prepared_add::tests::checkout_tracking_prediction_matches_native_mode_matrix
+41839654389	1	126624481177	downstream aggregate	-
+41839654389	2	126628197704	remote governance check	-
+41846789289	1	126646987174	test failure observed	durable::tests::fork_recovery_skips_active_lock_and_retires_only_unpublished_intent
+41854837938	1	126660530545	remote governance check	-
+41856629762	1	126666922029	remote governance check	-
+41856629762	1	126667143580	unknown	-
+41945976190	1	126978146571	remote governance check	-
+41945976190	1	126978201060	unknown	-
+41948342857	1	126994474313	unknown	-
+41959698814	1	127029674535	unknown	-
+42017547326	1	127211806309	unknown	-
+42017547326	1	127211806354	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor,tests::ordinary_auto::real_shell_and_exec_auto_control_effects
+42017547326	1	127218896221	downstream aggregate	-
+42175790672	1	127753818857	remote governance check	-
+42175790672	1	127753863526	unknown	-
+42222681087	1	127908378081	test failure observed	git::git_write::prepared_add::tests::checkout_existing_local_branch_preserves_onbranch_configuration
+42350079195	1	128336141905	remote governance check	-
+42350079195	1	128336172321	unknown	-
+42354080629	1	128353750872	remote governance check	-
+42354080629	2	128422433637	remote governance check	-
+42393399419	1	128466696760	test failure observed	git::git_write::prepared_add::tests::cancelled_push_closes_transport_and_confirms_cleanup
+42396273664	1	128474243881	test failure observed	durable::tests::fork_recovery_skips_active_lock_and_retires_only_unpublished_intent
+42439924758	1	128609894855	test failure observed	session::tests::actor_interrupt_and_shutdown_release_recovery_source_before_persistence
+42439924758	1	128609894858	test failure observed	runtime_host::auto_tests::enabled_auto_allow_once_reports_without_manual_approval
+42439924758	1	128613106432	downstream aggregate	-
+42452672982	1	128648973530	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+42452672982	1	128651892142	downstream aggregate	-
+42471948649	1	128704578480	unknown	-
+42486467178	1	128749364918	test failure observed	session::tests::cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired,session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor,tests::write_auto::workspace_defaults_and_external_auto_fallback_reach_real_write
+42486467178	1	128749364949	test failure observed	session_worktrees::tests::owned_creation_registers_resumes_and_rejects_replacement,tests::ordinary_workspace_default_preserves_explicit_policy_and_external_boundary,tests::write_auto::approved_shell_worktree_creation_admits_next_native_write,tests::write_auto::workspace_defaults_and_external_auto_fallback_reach_real_write
+42486467178	1	128754388922	downstream aggregate	-
+42489153120	1	128757528739	test failure observed	session_worktrees::tests::owned_creation_registers_resumes_and_rejects_replacement,tests::write_auto::approved_shell_worktree_creation_admits_next_native_write
+42489153120	1	128762847767	downstream aggregate	-
+42491958086	1	128766090122	test failure observed	session_worktrees::tests::owned_creation_registers_resumes_and_rejects_replacement
+42491958086	1	128771321648	downstream aggregate	-
+42494047202	1	128772384345	test failure observed	checkpoint_history::windows_lease_tests::prepared_history_releases_source_before_next_durable_turn
+42494047202	1	128776993468	downstream aggregate	-
+42643880498	1	129251862547	test failure observed	runtime_host::auto_tests::enabled_auto_allow_once_reports_without_manual_approval,runtime_host::tests::configured_host_persists_transcript_to_workspace_session,runtime_host::tests::interrupted_durable_task_resume_restores_history_without_replaying_write
+42643880498	1	129270207175	downstream aggregate	-
+42653534315	1	129285963114	unknown	-
+42655293757	1	129292144723	unknown	-
+42775135099	1	129691811096	unknown	-
+42780651239	1	129709804510	test failure observed	git::git_write::prepared_add::tests::checkout_and_commit_support_tracked_content_over_16_mib
+42780651239	1	129709804582	unknown	-
+42780651239	1	129717478726	downstream aggregate	-
+42786597951	1	129730110576	unknown	-
+42789107562	1	129743922275	format difference	-
+42789107562	1	129743922327	format difference	-
+42789107562	1	129743922329	compiler diagnostic	-
+42789107562	1	129743922396	compiler diagnostic	-
+42789107562	1	129745848742	downstream aggregate	-
+42792001107	1	129753636635	format difference	-
+42792001107	1	129753636660	format difference	-
+42793816868	1	129759065252	unknown	-
+42793816868	1	129759065265	format difference	-
+42793816868	1	129759065266	unknown	-
+42793816868	1	129759065397	unknown	-
+42793816868	1	129762785439	downstream aggregate	-
+42792001107	1	129763228409	downstream aggregate	-
+42848096036	1	129941035252	unknown	-
+42848096036	1	129941035268	unknown	-
+42848096036	1	129941035273	unknown	-
+42848096036	1	129941035290	unknown	-
+42848096036	1	129942389125	downstream aggregate	-
+42948843781	1	130288186581	unknown	-
+42949489671	1	130305290741	test failure observed	session::tests::actor_interrupt_and_shutdown_release_recovery_source_before_persistence
+42949489671	1	130305290751	unknown	-
+42949489671	1	130311346637	downstream aggregate	-
+42968965357	1	130363919032	format difference	-
+42968965357	1	130363919054	format difference	-
+42968965357	1	130370812094	downstream aggregate	-
+43055287702	1	130656507739	remote governance check	-
+43055287702	1	130656602802	test failure observed	durable::tests::external_id_rejects_path_traversal_and_concurrent_opens_share_one_uuid,session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+43055287702	1	130656602835	unknown	-
+43055287702	1	130665721176	downstream aggregate	-
+43133101751	1	130901786402	remote governance check	-
+43138294146	1	130918845930	remote governance check	-
+43138294146	1	130918904373	test failure observed	session::tests::actor_interrupt_and_shutdown_release_recovery_source_before_persistence,store::recovery_writer_wait_tests::durable_atomic_commit_waits_for_recovery_lease_and_reopens_once
+43138294146	1	130918904400	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+43138294146	1	130926371665	downstream aggregate	-
+43141073000	1	130927916375	remote governance check	-
+43141073000	1	130927963967	test failure observed	store::recovery_writer_wait_tests::durable_atomic_commit_waits_for_recovery_lease_and_reopens_once
+43141073000	1	130927964019	test failure observed	durable::tests::open_bindings_wal_schema_contention_does_not_inherit_driver_busy_timeout
+43141073000	1	130936335726	downstream aggregate	-
+43145317842	1	130941642647	remote governance check	-
+43145317842	1	130941707853	test failure observed	durable::tests::open_bindings_wal_schema_contention_does_not_inherit_driver_busy_timeout
+43133101751	2	131091757415	remote governance check	-
+43194209984	1	131105662677	test failure observed	durable::tests::fork_recovery_skips_active_lock_and_retires_only_unpublished_intent
+43248967835	1	131289343903	unknown	-
+43252057284	1	131319714239	remote governance check	-
+43252057284	1	131319816296	test failure observed	git::git_write::gix_preflight_candidate_tests::gix_branch_name_validation_requires_no_git_child
+43252057284	1	131319816462	test failure observed	git::git_write::gix_preflight_candidate_tests::gix_branch_name_validation_requires_no_git_child
+43252057284	1	131334041135	downstream aggregate	-
+43341349202	1	131610165834	remote governance check	-
+43341349202	1	131610217702	test failure observed	session::tests::cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired
+43344985889	1	131622109478	unknown	-
+43344269158	1	131629421694	format difference	-
+43344269158	1	131629422066	test failure observed	recovery_marker_written_before_second_crash_finishes_without_duplicate_note
+43344269158	1	131635245434	downstream aggregate	-
+43357420369	1	131662725729	unknown	-
+43362903530	1	131685968094	remote governance check	-
+43362903530	1	131686018869	format difference	-
+43362903530	1	131686018902	format difference	-
+43362903530	1	131692797983	downstream aggregate	-
+43364984307	1	131693610240	remote governance check	-
+43364984307	1	131693676499	test failure observed	durable::tests::fork_recovery_skips_active_lock_and_retires_only_unpublished_intent
+43371292224	1	131707422205	remote governance check	-
+43371292224	1	131707462051	test failure observed	session::tests::cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired
+43425518451	1	131886368007	remote governance check	-
+43425518451	1	131886434432	unknown	-
+43425955280	1	131888091993	remote governance check	-
+43425955280	1	131888171626	unknown	-
+43428475422	1	131895695698	remote governance check	-
+43458496161	1	131998857369	remote governance check	-
+43458496161	1	131998944152	unknown	-
+43459086601	1	132000999908	unknown	-
+43465355386	1	132032810514	test failure observed	durable::tests::fork_recovery_skips_active_lock_and_retires_only_unpublished_intent
+43555665574	1	132329912937	unknown	-
+43700095508	1	132769125075	remote governance check	-
+43700095508	1	132769163159	test failure observed	durable::tests::external_id_rejects_path_traversal_and_concurrent_opens_share_one_uuid,tests::batch_limit_rejects_second_read_image_before_execution,tests::continuation_image_appears_once_in_next_provider_request,tests::continuation_image_consumed_after_second_call,tests::continuation_image_consumed_on_provider_failure,tests::continuation_image_safe_summary_persisted_in_tool_result,tests::invalid_json_lines_are_skipped,tests::model_private_projection_reaches_model_but_not_events_or_returned_history,tests::test_sandbox_execution_for_bash_tool
+43700095508	1	132769163189	test failure observed	checkpoint_history::tests::archived_preparation_distinguishes_index_failure_from_valid_evidence,checkpoint_history::tests::archived_preparation_distinguishes_stopped_and_corrupt_evidence,checkpoint_history::tests::archived_queries_preserve_legacy_parents_page_and_revoke_on_source_or_scope_change,checkpoint_history::tests::idle_archived_cache_allows_retirement_then_refuses_search_and_detail,checkpoint_history::tests::keep_zero_archived_queries_page_detail_and_revoke_on_source_or_scope_change,checkpoint_history::tests::keep_zero_missing_archive_cannot_become_empty_linear_history,checkpoint_history::tests::keep_zero_old_completed_continuation_requires_archive_recovery,checkpoint_history::tests::receipt_bound_child_history_queries_include_inherited_originals,checkpoint_history::tests::receipt_history_ledger_handles_large_heads_and_large_logical_corpora,session::tests::archived_cli_history_search_and_detail_reach_real_provider_continuation,session::tests::archived_history_does_not_hold_other_session_writes_during_provider_await,session::tests::cli_persistence_history_search_and_detail_reach_real_provider_continuation,session::tests::history_fork_worker_interrupt_preserves_source_and_allows_retry,session::tests::idle_actor_publishes_archived_history_under_its_runtime_lease,session::tests::ordinary_fork_capture_excludes_turns_and_compaction_and_can_retry_cancel
+43700095508	1	132774667968	downstream aggregate	-
+43731413997	1	132864443397	remote governance check	-
+43731413997	1	132864481177	test failure observed	durable::tests::external_id_rejects_path_traversal_and_concurrent_opens_share_one_uuid
+43732418268	1	132867589387	remote governance check	-
+43731975088	1	132868349002	format difference	-
+43731975088	1	132868349014	format difference	-
+43731413997	1	132870127537	downstream aggregate	-
+43733983197	1	132872503661	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+43731975088	1	132874020090	downstream aggregate	-
+43736557789	1	132880336970	remote governance check	-
+43736557789	1	132880375547	test failure observed	fork_receipt::tests::private_receipt_survives_parent_retirement_but_not_child_retirement
+43792234396	1	133053062735	remote governance check	-
+43792234396	1	133053105261	test failure observed	durable::tests::external_id_rejects_path_traversal_and_concurrent_opens_share_one_uuid
+43792287830	1	133053282545	test failure observed	durable::tests::fork_recovery_pages_past_bad_records_and_preserves_published_child
+43792971125	1	133056020977	unknown	-
+43792234396	1	133060460917	downstream aggregate	-
+43795536820	1	133064337020	remote governance check	-
+43795536820	1	133064375547	unknown	-
+43796572490	1	133068070308	remote governance check	-
+43796572490	1	133068283469	format difference	-
+43796572490	1	133068283509	format difference	-
+43794160611	1	133068837506	remote governance check	-
+43794160611	1	133068880632	test failure observed	durable::tests::fork_recovery_skips_active_lock_and_retires_only_unpublished_intent
+43796572490	1	133075277116	downstream aggregate	-
+43804046045	1	133090633186	unknown	-
+43804728962	1	133103708514	remote governance check	-
+43804728962	1	133103766173	unknown	-
+43804728962	1	133103766223	test failure observed	session::tests::actor_interrupt_and_shutdown_release_recovery_source_before_persistence
+43804728962	1	133109855072	downstream aggregate	-
+43823562905	1	133158934467	format difference	-
+43823562905	1	133158934494	format difference	-
+43823562905	1	133171595245	downstream aggregate	-
+43831086966	1	133176325836	remote governance check	-
+43831086966	1	133176393081	unknown	-
+43830156419	1	133181632718	test failure observed	checkpoint_history::windows_lease_tests::expired_preparation_drops_pending_lease_before_normal_persistence
+43830156419	1	133190490424	downstream aggregate	-
+43835669015	1	133191629640	format difference	-
+43835669015	1	133191629705	format difference	-
+43835669015	1	133202419729	downstream aggregate	-
+43843060256	1	133216276075	remote governance check	-
+43843060256	1	133216359416	test failure observed	process_boundary::native_inventory::checkout_crlf_preserves_reviewed_native_inventory,process_boundary::native_inventory::reviewed_native_sites_and_instrumentation_are_unchanged
+43843060256	1	133216359467	test failure observed	document_extract::tests::test_extract_truncates_large_file,process_boundary::native_inventory::checkout_crlf_preserves_reviewed_native_inventory,process_boundary::native_inventory::reviewed_native_sites_and_instrumentation_are_unchanged
+43843060256	1	133234224527	downstream aggregate	-
+43863385583	1	133300727836	test failure observed	local_storage::tests::learned_query_rejects_non_utf8_paths_without_substituting_a_database
+43872130387	1	133315835715	test failure observed	runtime_host::auto_tests::enabled_auto_allow_once_reports_without_manual_approval,runtime_host::tests::configured_host_persists_transcript_to_workspace_session,runtime_host::tests::durable_runtime_host_dispatches_todo_into_bound_session,runtime_host::tests::interrupted_durable_task_resume_restores_history_without_replaying_write
+43872130387	1	133328164155	downstream aggregate	-
+43946467676	1	133577435015	test failure observed	git_watch::tests::missing_watch_root_reports_failure
+43946467676	1	133591343416	downstream aggregate	-
+43989846640	1	133727402891	unknown	-
+43989846640	1	133727402919	test failure observed	runtime_host::auto_tests::enabled_auto_allow_once_reports_without_manual_approval
+43992079353	1	133735026423	unknown	-
+43989846640	1	133739646167	downstream aggregate	-
+43994859879	1	133744347337	test failure observed	durable::tests::external_id_rejects_path_traversal_and_concurrent_opens_share_one_uuid
+43992079353	1	133750128391	downstream aggregate	-
+43994859879	1	133756538206	downstream aggregate	-
+44000413400	1	133762823809	compiler diagnostic	-
+44000413400	1	133762823909	compiler diagnostic	-
+43999524846	1	133764596441	compiler diagnostic	-
+43999524846	1	133764596449	compiler diagnostic	-
+43999524846	1	133769548708	downstream aggregate	-
+44000413400	1	133771749594	downstream aggregate	-
+44007987248	1	133787885665	format difference	-
+44007987248	1	133787885723	format difference	-
+44007987248	1	133793766652	downstream aggregate	-
+44010313752	1	133795527923	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44034894746	1	133875377386	test failure observed	fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit
+44034894746	1	133884588747	downstream aggregate	-
+44041420896	1	133896659382	remote governance check	-
+44041420896	1	133896762903	unknown	-
+44075147225	1	134020683930	format difference	-
+44075147225	1	134020684146	format difference	-
+44075147225	1	134032734861	downstream aggregate	-
+44085196365	1	134045770892	format difference	-
+44085196365	1	134045770928	format difference	-
+44085196365	1	134058382698	downstream aggregate	-
+44121317832	1	134173237974	unknown	-
+44210479704	1	134487344416	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44210479704	2	134499555357	unknown	-
+44252579821	1	134627296464	unknown	-
+44253925717	1	134631000015	test failure observed	tests::explicit_host_storage_binding_reuses_selected_session_without_optional_database_creation
+44252604956	1	134637257481	unknown	-
+44256828923	1	134644144736	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44257443345	1	134650362775	format difference	-
+44257443345	1	134650362826	test failure observed	git::git_write::gix_preflight_candidate_tests::gix_hasconfig_remote_url_lookahead_is_bounded_to_admitted_source_bytes
+44257443345	1	134660058037	downstream aggregate	-
+44267118399	1	134674375700	test failure observed	checkpoint_tools::tests::cooperative_discovery_accepts_long_bound_history
+44270809376	1	134686719830	unknown	-
+44314430055	1	134836846093	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44314430055	1	134836846547	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44314430055	1	134852039785	downstream aggregate	-
+44338719167	1	134922569301	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44338719167	1	134939317807	downstream aggregate	-
+44479055853	1	135406558711	remote governance check	-
+44479055853	1	135406656074	unknown	-
+44481236810	1	135416513302	remote governance check	-
+44481236810	1	135416589089	format difference	-
+44481236810	1	135416589098	unknown	-
+44481236810	1	135428384685	downstream aggregate	-
+44653574288	1	136014457147	remote governance check	-
+44655152162	1	136019487928	test failure observed	process_boundary::windows_foreground::tests::foreground_finite_binary_input_reaches_eof_and_returns_exact_output
+44655152162	1	136027533643	downstream aggregate	-
+44668793806	1	136064575946	unknown	-
+44669577122	1	136067056662	remote governance check	-
+44669577122	1	136067151978	unknown	-
+44666599627	1	136073539961	remote governance check	-
+44669193939	1	136077920158	remote governance check	-
+44671687277	1	136082170814	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44672129057	1	136082662474	format difference	-
+44672129057	1	136082662851	format difference	-
+44666599627	1	136089932456	downstream aggregate	-
+44672129057	1	136090395714	downstream aggregate	-
+44669193939	1	136094101933	downstream aggregate	-
+44666599627	2	136094382189	remote governance check	-
+44671687277	1	136095501887	downstream aggregate	-
+44686429486	1	136121837610	test failure observed	checkpoint_tools::tests::cooperative_discovery_accepts_long_bound_history
+44669193939	2	136122093797	remote governance check	-
+44669193939	2	136139173575	downstream aggregate	-
+44688381175	1	136139279851	format difference	-
+44688381175	1	136139279941	format difference	-
+44689343313	1	136143956721	format difference	-
+44689343313	1	136143956726	format difference	-
+44688381175	1	136152882830	downstream aggregate	-
+44689343313	1	136155901575	downstream aggregate	-
+44726217198	1	136254273889	test failure observed	session::tests::cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired
+44686429486	2	136254887958	test failure observed	session::tests::cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired
+44727340818	1	136279999484	unknown	-
+44727340818	1	136292529626	downstream aggregate	-
+44864246287	1	136730826422	unknown	-
+44864246287	1	136738214540	downstream aggregate	-
+44868769900	1	136738378113	test failure observed	fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit
+44868769900	1	136747507181	downstream aggregate	-
+44876731534	1	136762985837	unknown	-
+44879047024	1	136772347165	format difference	-
+44879047024	1	136772347197	format difference	-
+44879047024	1	136780317886	downstream aggregate	-
+44868769900	2	136782632300	downstream aggregate	-
+44868769900	3	136783375646	unknown	-
+44868769900	3	136790597979	downstream aggregate	-
+44883834164	1	136794832335	format difference	-
+44883834164	1	136794832364	format difference	-
+44883834164	1	136803238139	downstream aggregate	-
+44939319596	1	136961780455	test failure observed	session::tests::cooperative_recovered_sources_bind_long_history_and_refuse_foreign_or_expired,session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44939617026	1	136965904456	unknown	-
+44989666885	1	137112725741	test failure observed	fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit
+44989666885	1	137118185306	downstream aggregate	-
+44997168694	1	137138540074	remote governance check	-
+44997168694	1	137138578920	test failure observed	session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor
+44996699195	1	137138869910	remote governance check	-
+44996699195	1	137138902127	test failure observed	checkpoint_tools::tests::cooperative_discovery_accepts_long_bound_history
+45001704083	1	137144490972	test failure observed	durable::tests::external_id_rejects_path_traversal_and_concurrent_opens_share_one_uuid
+45001704083	1	137149884243	downstream aggregate	-
+45003325391	1	137151015221	format difference	-
+45003325391	1	137151015239	format difference	-
+45003325391	1	137155765407	downstream aggregate	-
+45105627338	1	137466163961	format difference	-

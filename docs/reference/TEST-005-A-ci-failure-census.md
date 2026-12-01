@@ -88,3 +88,19 @@ The [attempt evidence](TEST-005-A-attempt-evidence.tsv) includes the API head SH
 start time for rerun attempts. Job rows combine abnormal rerun jobs with 483 individually
 verified latest-job records from the failure/action-required cohort. A step name identifies
 where Actions observed failure. Job rows do not cover all single-attempt cancellations.
+
+### Failed attempts with no job evidence
+
+Across 1,255 attempts (1,112 single-attempt runs plus 143 attempts on rerun runs),
+255 attempts concluded failure. Joining on both run ID and attempt number located a
+failed job for 247 of those attempts. Direct queries to the attempt-1 jobs endpoint
+returned HTTP success and zero jobs for the other eight runs:
+
+| Run IDs (all attempt 1) | Disposition |
+|---|---|
+| 41285526169, 41285913102, 41286469949, 41286518159 | Unknown before any job visible to the API |
+| 41324624302, 41324741507, 43009089392, 45312697628 | Unknown before any job visible to the API |
+
+The proposed diagnostic owner is CI maintenance. Inspect the check suite annotations
+and workflow at each event revision before assigning a workflow or infrastructure cause.
+Exclude these eight from test-level counts and retain them in the failed-attempt denominator.
