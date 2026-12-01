@@ -1,9 +1,11 @@
 # TUI-PERF-001：TUI 事件驱动渲染与资源优化
 
-> Document status: Review / Claimed — implementation stage merged; acceptance pending #923
+> Document status: Complete / Closed. Windows Terminal acceptance merged in #1068.
+>
+> Completion Commit: 71655af8, a8dc7fb0, 3b1b1f67
 > Created: 2026-11-10
 > Owner: 本文；Board 仅为派生入口。
-> 实现阶段及性能跟进已合并至主分支（#922，71655af8；#929，a8dc7fb0）；Git 变更通知阶段 #960 已合并（3b1b1f67）；完整验收未完成，剩余项跟踪于 #923。下文原计划保留，执行记录见末尾。
+> 实现与性能跟进见 #922、#929 和 #960。#1068 补齐 Windows 原生验收，现场记录和采样见文末。第二终端沿用维护者豁免；历史 479 ms 样本保留，复验结论见 #970。
 
 ## 1. 目标与交付边界
 
@@ -325,7 +327,7 @@ measure baseline and freeze budgets before P1.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / gpt-6 |
 | Work Slice | TUI-PERF-001 P0 measurements, P1 event scheduling, P2 Git snapshots, P3 dependency caches, evidence-based P4 decision and full acceptance |
@@ -334,8 +336,8 @@ measure baseline and freeze budgets before P1.
 | Governance Claim PR | #910 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Claim #910 merged as d355dd68; user authorized stage delivery 2026-11-12; exact-head Agent review APPROVE at 14a274ed; code CI43150963692 passed; stage decision recorded in #922 and #923 |
-| Implementation PR | #922 (71655af8); #929 (a8dc7fb0); #960 (3b1b1f67); remaining acceptance #923 |
-| Last Updated | 2026-11-16 |
+| Implementation PR | #922 (71655af8); #929 (a8dc7fb0); #960 (3b1b1f67); Windows acceptance #1068 |
+| Last Updated | 2026-11-30 |
 | Handoff / Release Condition | Full published acceptance including native terminal evidence; incomplete platforms remain Review |
 
 ### P0 execution checkpoint — 2026-11-11
