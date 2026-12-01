@@ -1,0 +1,799 @@
+run	attempt	kind	id	conclusion	detail
+41839654389	1	attempt	abae7183a99dc9e4f0be733d5031cd6b2127916d	failure	2026-11-04T13:36:31Z
+41839654389	2	attempt	abae7183a99dc9e4f0be733d5031cd6b2127916d	success	2026-11-04T14:14:39Z
+41644693318	1	attempt	cb22c269e6375f6e5f039d3290480399fcb33fed	success	2026-11-03T13:28:53Z
+41644693318	2	attempt	cb22c269e6375f6e5f039d3290480399fcb33fed	success	2026-11-03T13:32:29Z
+41644693318	3	attempt	cb22c269e6375f6e5f039d3290480399fcb33fed	success	2026-11-03T13:35:46Z
+41324242578	1	attempt	70e4e686e7f56abd453b7bb054b97c4b9bfc668f	cancelled	2026-11-01T16:02:28Z
+41324242578	2	attempt	70e4e686e7f56abd453b7bb054b97c4b9bfc668f	cancelled	2026-11-01T16:04:07Z
+41323574970	1	attempt	792154689647b2ee6880821f95c30a07a8acf374	cancelled	2026-11-01T15:54:31Z
+41323574970	2	attempt	792154689647b2ee6880821f95c30a07a8acf374	cancelled	2026-11-01T15:55:27Z
+41323073231	1	attempt	792154689647b2ee6880821f95c30a07a8acf374	cancelled	2026-11-01T15:48:23Z
+41323073231	2	attempt	792154689647b2ee6880821f95c30a07a8acf374	cancelled	2026-11-01T15:49:30Z
+41323073231	3	attempt	792154689647b2ee6880821f95c30a07a8acf374	cancelled	2026-11-01T15:50:27Z
+41323073231	4	attempt	792154689647b2ee6880821f95c30a07a8acf374	cancelled	2026-11-01T15:51:28Z
+41286593798	1	attempt	a5c6382b0cece5d276e78adc0a66894b5c66f688	success	2026-11-01T07:53:53Z
+41286593798	2	attempt	a5c6382b0cece5d276e78adc0a66894b5c66f688	success	2026-11-01T07:56:59Z
+41286114847	1	attempt	d2aeceb70b599ad94a1af8efcbeeb9223ecd451e	cancelled	2026-11-01T07:46:27Z
+41286114847	2	attempt	d2aeceb70b599ad94a1af8efcbeeb9223ecd451e	success	2026-11-01T07:49:33Z
+41281303499	1	attempt	712dddcbc519b0f45e0f49b582595e8832643c6a	failure	2026-11-01T06:33:21Z
+41281303499	2	attempt	712dddcbc519b0f45e0f49b582595e8832643c6a	success	2026-11-01T07:26:23Z
+42494047202	1	attempt	bb75b0b26ff33acd80109fa09929b3c3f65c2ba9	failure	2026-11-08T15:17:26Z
+42494047202	2	attempt	bb75b0b26ff33acd80109fa09929b3c3f65c2ba9	success	2026-11-09T12:25:38Z
+42396273664	1	attempt	abd07c11cc224b0158aa80b49b0f07ba7ade97f8	failure	2026-11-07T17:25:54Z
+42396273664	2	attempt	abd07c11cc224b0158aa80b49b0f07ba7ade97f8	success	2026-11-08T01:42:25Z
+42354080629	1	attempt	d3086eeee4a13d0feb63ba3f89b5b85ece8a5f49	success	2026-11-07T08:06:56Z
+42354080629	2	attempt	d3086eeee4a13d0feb63ba3f89b5b85ece8a5f49	success	2026-11-07T13:53:10Z
+42354080629	3	attempt	d3086eeee4a13d0feb63ba3f89b5b85ece8a5f49	success	2026-11-07T13:54:47Z
+43792287830	1	attempt	a6ab6914c9c9ca3687c8c19e997b1c20eb77cd3e	failure	2026-11-16T02:27:35Z
+43792287830	2	attempt	a6ab6914c9c9ca3687c8c19e997b1c20eb77cd3e	success	2026-11-16T03:01:28Z
+43732418268	1	attempt	79df45f37de597657fa175dd450df07bab2fac05	success	2026-11-15T15:53:55Z
+43732418268	2	attempt	79df45f37de597657fa175dd450df07bab2fac05	success	2026-11-15T16:02:06Z
+43465355386	1	attempt	ee1265c35685481d8eb9e753cd962975bd153bc0	failure	2026-11-13T16:42:08Z
+43465355386	2	attempt	ee1265c35685481d8eb9e753cd962975bd153bc0	success	2026-11-14T03:27:39Z
+43428475422	1	attempt	a9d752b51929a81102fd303f6b3cebaac7164de0	success	2026-11-13T12:49:46Z
+43428475422	2	attempt	a9d752b51929a81102fd303f6b3cebaac7164de0	success	2026-11-13T12:54:39Z
+43194209984	1	attempt	79176bbdedaf8a50fb55d933ebab0f52cde2f9c2	failure	2026-11-12T09:45:01Z
+43194209984	2	attempt	79176bbdedaf8a50fb55d933ebab0f52cde2f9c2	cancelled	2026-11-12T15:24:32Z
+43133101751	1	attempt	0c5e2fd4fc9a0b9b9181207f742132bcf0bdd521	success	2026-11-12T01:14:19Z
+43133101751	2	attempt	0c5e2fd4fc9a0b9b9181207f742132bcf0bdd521	success	2026-11-12T09:26:42Z
+44726217198	1	attempt	5bae0f5b84ffdc7b0ea6287dc962b7bb3375a6e0	failure	2026-11-20T11:16:17Z
+44726217198	2	attempt	5bae0f5b84ffdc7b0ea6287dc962b7bb3375a6e0	success	2026-11-21T05:11:09Z
+44686429486	1	attempt	ebd69b6ea65aa65eb2026540c1c2dfd682dada23	failure	2026-11-20T06:14:43Z
+44686429486	2	attempt	ebd69b6ea65aa65eb2026540c1c2dfd682dada23	failure	2026-11-20T11:17:47Z
+44669193939	1	attempt	acfe0c97defff759c68f1952d0915d7386a68d7f	cancelled	2026-11-20T03:39:22Z
+44669193939	2	attempt	acfe0c97defff759c68f1952d0915d7386a68d7f	cancelled	2026-11-20T06:15:37Z
+44666599627	1	attempt	3014694062ed5e59548f84a20e22909cd47efa72	cancelled	2026-11-20T03:16:31Z
+44666599627	2	attempt	3014694062ed5e59548f84a20e22909cd47efa72	success	2026-11-20T04:59:24Z
+44653574288	1	attempt	6c9df0566c8ac2bbaafd05b37f14b345b33bdf24	success	2026-11-20T01:25:57Z
+44653574288	2	attempt	6c9df0566c8ac2bbaafd05b37f14b345b33bdf24	success	2026-11-20T01:36:27Z
+44210479704	1	attempt	6201e7de626867225db77252c178ac0367758dff	failure	2026-11-18T00:45:52Z
+44210479704	2	attempt	6201e7de626867225db77252c178ac0367758dff	failure	2026-11-18T01:13:25Z
+44010313752	1	attempt	c42b58c9ad04568428e12c569e487f8f89fe7387	failure	2026-11-17T03:27:14Z
+44010313752	2	attempt	c42b58c9ad04568428e12c569e487f8f89fe7387	cancelled	2026-11-17T07:48:49Z
+43872130387	1	attempt	0c88e2f08faffa5d1f8d5a6abfeb206f9a063874	failure	2026-11-16T13:03:16Z
+43872130387	2	attempt	0c88e2f08faffa5d1f8d5a6abfeb206f9a063874	success	2026-11-16T14:38:17Z
+43830156419	1	attempt	5cdf7fdf106e8857054a7a793c80da5e3ed38d41	failure	2026-11-16T08:18:23Z
+43830156419	2	attempt	5cdf7fdf106e8857054a7a793c80da5e3ed38d41	success	2026-11-16T09:48:54Z
+45654960971	1	attempt	17833fc6bb606b04201e0ea98c7c1a09b29b3871	failure	2026-11-25T16:32:22Z
+45654960971	2	attempt	17833fc6bb606b04201e0ea98c7c1a09b29b3871	success	2026-11-25T17:03:26Z
+45653152919	1	attempt	26620ebc00f7323aff1c9a22481654997211a4ac	failure	2026-11-25T16:22:33Z
+45653152919	2	attempt	26620ebc00f7323aff1c9a22481654997211a4ac	success	2026-11-26T00:51:58Z
+45568780129	1	attempt	d5f0202feebe4047d9ba362db2c760fc92b03de4	failure	2026-11-25T07:31:16Z
+45568780129	2	attempt	d5f0202feebe4047d9ba362db2c760fc92b03de4	success	2026-11-25T08:50:57Z
+45332721289	1	attempt	4f87bffbaa753390266656aa19b013af1c6a0d1f	action_required	2026-11-24T05:21:16Z
+45332721289	2	attempt	4f87bffbaa753390266656aa19b013af1c6a0d1f	cancelled	2026-11-24T05:34:00Z
+45315789888	1	attempt	6d3a4d5394b857b2ceb02fc4fc5e33e20019f55e	action_required	2026-11-24T02:54:52Z
+45315789888	2	attempt	6d3a4d5394b857b2ceb02fc4fc5e33e20019f55e	success	2026-11-24T03:03:33Z
+45311187379	1	attempt	8245a286d4ca8ddd4f772a72bc08f75f117c5b16	failure	2026-11-24T02:16:42Z
+45311187379	2	attempt	8245a286d4ca8ddd4f772a72bc08f75f117c5b16	failure	2026-11-24T03:35:45Z
+45204072650	1	attempt	9db04b612071f59720484d455a4b58c1c53f7ee0	success	2026-11-23T15:20:12Z
+45204072650	2	attempt	9db04b612071f59720484d455a4b58c1c53f7ee0	success	2026-11-23T15:25:30Z
+45204072650	3	attempt	9db04b612071f59720484d455a4b58c1c53f7ee0	success	2026-11-23T15:26:25Z
+45200188093	1	attempt	b8115b99f05cfd4a5903941b8a87b8b27044a6e5	failure	2026-11-23T14:59:39Z
+45200188093	2	attempt	b8115b99f05cfd4a5903941b8a87b8b27044a6e5	cancelled	2026-11-23T15:47:58Z
+45158031976	1	attempt	df060931d4a9e03affdbefc766678376bd570e1f	failure	2026-11-23T10:39:01Z
+45158031976	2	attempt	df060931d4a9e03affdbefc766678376bd570e1f	success	2026-11-23T11:49:54Z
+45143966936	1	attempt	6d5998a22d565c9c351a128a11fa8b908abbc9d6	failure	2026-11-23T09:05:50Z
+45143966936	2	attempt	6d5998a22d565c9c351a128a11fa8b908abbc9d6	success	2026-11-23T09:57:42Z
+45116518959	1	attempt	838f1c5c638a1162f8ea10aa18e70172be7f1cdf	failure	2026-11-23T05:14:28Z
+45116518959	2	attempt	838f1c5c638a1162f8ea10aa18e70172be7f1cdf	cancelled	2026-11-23T08:57:18Z
+44997168694	1	attempt	30043f3fd8034415cc5c5a094a6490e34bba9e74	failure	2026-11-22T07:12:28Z
+44997168694	2	attempt	30043f3fd8034415cc5c5a094a6490e34bba9e74	cancelled	2026-11-23T03:40:33Z
+44996699195	1	attempt	c0c76db3b6d4ff611b2142217e605adb9bc3ff1b	failure	2026-11-22T07:06:21Z
+44996699195	2	attempt	c0c76db3b6d4ff611b2142217e605adb9bc3ff1b	cancelled	2026-11-23T03:26:16Z
+44989666885	1	attempt	4361155b35fd4384ecd3c3f25ca65dbd6b240f51	failure	2026-11-22T05:30:07Z
+44989666885	2	attempt	4361155b35fd4384ecd3c3f25ca65dbd6b240f51	cancelled	2026-11-22T07:09:55Z
+44939319596	1	attempt	bf29582857cd4be0c5520489d70fa2c5025f6786	failure	2026-11-21T19:08:29Z
+44939319596	2	attempt	bf29582857cd4be0c5520489d70fa2c5025f6786	cancelled	2026-11-22T06:16:38Z
+44868769900	1	attempt	bcc1014186d0ae883da7474c93a1597b989f9988	failure	2026-11-21T05:00:16Z
+44868769900	2	attempt	bcc1014186d0ae883da7474c93a1597b989f9988	cancelled	2026-11-21T07:19:30Z
+44868769900	3	attempt	bcc1014186d0ae883da7474c93a1597b989f9988	failure	2026-11-21T08:07:38Z
+44868769900	4	attempt	bcc1014186d0ae883da7474c93a1597b989f9988	success	2026-11-21T19:04:57Z
+46578968743	1	attempt	04b311477b1efcd8f91174c540f6f7655c1c64c2	cancelled	2026-12-01T04:53:19Z
+46578968743	2	attempt	04b311477b1efcd8f91174c540f6f7655c1c64c2	success	2026-12-01T04:56:59Z
+46578428467	1	attempt	32b561a6046b117af246fb7ffe9e47862c2d98d3	failure	2026-12-01T04:48:49Z
+46578428467	2	attempt	32b561a6046b117af246fb7ffe9e47862c2d98d3	cancelled	2026-12-01T04:54:44Z
+46544339348	1	attempt	b1d56d640565a74525a7be42c52ebbbe9882f673	failure	2026-12-01T00:20:08Z
+46544339348	2	attempt	b1d56d640565a74525a7be42c52ebbbe9882f673	failure	2026-12-01T00:25:46Z
+46544339348	3	attempt	b1d56d640565a74525a7be42c52ebbbe9882f673	failure	2026-12-01T00:27:56Z
+46544339348	4	attempt	b1d56d640565a74525a7be42c52ebbbe9882f673	success	2026-12-01T01:11:04Z
+46426955195	1	attempt	06a6dfe0873bb71fc2bfb5966074802a91cd2a16	failure	2026-11-30T13:17:46Z
+46426955195	2	attempt	06a6dfe0873bb71fc2bfb5966074802a91cd2a16	success	2026-11-30T13:45:15Z
+46382730808	1	attempt	10ea5be1dd5ca5112b291137136a812c20f93133	failure	2026-11-30T08:33:32Z
+46382730808	2	attempt	10ea5be1dd5ca5112b291137136a812c20f93133	success	2026-11-30T09:20:05Z
+46374028715	1	attempt	38e75cf021a76c8d1bd583e2a0b6e51a1e3f6d0b	failure	2026-11-30T07:28:50Z
+46374028715	2	attempt	38e75cf021a76c8d1bd583e2a0b6e51a1e3f6d0b	failure	2026-11-30T07:32:57Z
+46282210858	1	attempt	99c2e9f38999c6dd4181e587e8cc00eb5a469545	failure	2026-11-29T16:07:22Z
+46282210858	2	attempt	99c2e9f38999c6dd4181e587e8cc00eb5a469545	failure	2026-11-30T00:41:12Z
+46282117708	1	attempt	e14f82f886e182a1e6a29ab7a84e0c2eeb06a0f2	failure	2026-11-29T16:06:22Z
+46282117708	2	attempt	e14f82f886e182a1e6a29ab7a84e0c2eeb06a0f2	success	2026-11-30T02:42:56Z
+46282020376	1	attempt	257a925dd4970b0c06a459b7279dfb2fe76561e8	failure	2026-11-29T16:05:21Z
+46282020376	2	attempt	257a925dd4970b0c06a459b7279dfb2fe76561e8	success	2026-11-30T00:37:48Z
+46281010532	1	attempt	f3ab52ba52c31533f043b2ab90f1088801404fa3	failure	2026-11-29T15:54:26Z
+46281010532	2	attempt	f3ab52ba52c31533f043b2ab90f1088801404fa3	success	2026-11-29T15:55:39Z
+46278227192	1	attempt	486cc5bc1917e8cb7fae2c12597d4f831168966c	failure	2026-11-29T15:24:17Z
+46278227192	2	attempt	486cc5bc1917e8cb7fae2c12597d4f831168966c	cancelled	2026-11-29T15:54:47Z
+46258794510	1	attempt	d4de6d20a56bb0b1115181f669441966c19bf263	failure	2026-11-29T11:45:20Z
+46258794510	2	attempt	d4de6d20a56bb0b1115181f669441966c19bf263	success	2026-11-29T12:01:23Z
+46243011780	1	attempt	df57ec5e1c4413800e4f830e1896a5d3a780c5ef	failure	2026-11-29T08:31:30Z
+46243011780	2	attempt	df57ec5e1c4413800e4f830e1896a5d3a780c5ef	success	2026-11-29T10:28:50Z
+46238993552	1	attempt	50bc10563e734e97d0dd2bcfc967e76581630bfc	failure	2026-11-29T07:39:27Z
+46238993552	2	attempt	50bc10563e734e97d0dd2bcfc967e76581630bfc	success	2026-11-29T07:42:30Z
+46225452697	1	attempt	21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6	success	2026-11-29T04:35:08Z
+46225452697	2	attempt	21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6	success	2026-11-29T05:38:54Z
+46168170020	1	attempt	26b0df5a3371e126ff0a02cec2b36afc1ff9abcf	failure	2026-11-28T17:00:44Z
+46168170020	2	attempt	26b0df5a3371e126ff0a02cec2b36afc1ff9abcf	success	2026-11-29T04:43:01Z
+46159269782	1	attempt	37795018d45b337748118625c53f3ccffc17634a	failure	2026-11-28T15:19:38Z
+46159269782	2	attempt	37795018d45b337748118625c53f3ccffc17634a	success	2026-11-28T16:14:04Z
+46137747725	1	attempt	1033f3df5ce159f2506dbac3fea9635a3fe832fc	failure	2026-11-28T10:59:56Z
+46137747725	2	attempt	1033f3df5ce159f2506dbac3fea9635a3fe832fc	success	2026-11-28T13:03:15Z
+46137127127	1	attempt	41749c882e632ecdcce3ac925623550a903aca2c	failure	2026-11-28T10:51:21Z
+46137127127	2	attempt	41749c882e632ecdcce3ac925623550a903aca2c	success	2026-11-28T12:22:57Z
+46131114201	1	attempt	a39181fa4eb291675e3565f85f6d342d6b39ff81	failure	2026-11-28T09:34:36Z
+46131114201	2	attempt	a39181fa4eb291675e3565f85f6d342d6b39ff81	success	2026-11-28T10:13:53Z
+46104398733	1	attempt	a9eca79c0b2d86f2e853ed586f95d5caead08988	failure	2026-11-28T03:45:56Z
+46104398733	2	attempt	a9eca79c0b2d86f2e853ed586f95d5caead08988	cancelled	2026-11-28T04:52:00Z
+46039173292	1	attempt	1d960280da0c34c87a5ec4f752e1726cf38a43a2	failure	2026-11-27T17:06:38Z
+46039173292	2	attempt	1d960280da0c34c87a5ec4f752e1726cf38a43a2	success	2026-11-28T02:08:29Z
+45984776357	1	attempt	bf895f5e20f982773f01d5ce585f83fa2880824c	failure	2026-11-27T10:45:28Z
+45984776357	2	attempt	bf895f5e20f982773f01d5ce585f83fa2880824c	failure	2026-11-27T13:07:09Z
+45942616688	1	attempt	f57ea8c9021bbcfe6990b7d346fede8bb1c1b952	failure	2026-11-27T04:54:15Z
+45942616688	2	attempt	f57ea8c9021bbcfe6990b7d346fede8bb1c1b952	failure	2026-11-27T05:51:55Z
+45795321470	1	attempt	4bd10355d4b2fae26dbbdf19780b383a0ec21d7a	failure	2026-11-26T09:48:01Z
+45795321470	2	attempt	4bd10355d4b2fae26dbbdf19780b383a0ec21d7a	success	2026-11-26T10:22:18Z
+41281303499	1	job	124773979382	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+41281303499	1	job	124778541017	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41286114847	1	job	124787640382	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41286114847	2	job	124788735146	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41286593798	1	job	124789036394	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41323073231	1	job	124897210030	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41323073231	1	job	124897254353	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41323073231	2	job	124897488827	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41323073231	2	job	124897489263	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41323073231	3	job	124897721453	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41323073231	4	job	124897976555	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41323574970	1	job	124898752682	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41323574970	2	job	124898953114	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41324242578	1	job	124900746390	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41324242578	2	job	124901151951	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41387946490	1	job	125092839632	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41387946490	1	job	125092886180	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+41387946490	1	job	125092886203	failure	Windows workspace validation | 6 Probe native recovery writable mapping boundary, 14 Test workspace
+41387946490	1	job	125097868036	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41392118766	1	job	125105580354	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41392118766	1	job	125105619883	failure	Format + Check + Clippy + Test | 8 Release preflight
+41392118766	1	job	125105619885	failure	Windows workspace validation | 14 Test workspace
+41392118766	1	job	125110509453	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41395945401	1	job	125117171631	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41395945401	1	job	125117216814	failure	Format + Check + Clippy + Test | 8 Release preflight
+41395945401	1	job	125117216878	failure	Windows workspace validation | 14 Test workspace
+41395945401	1	job	125122938457	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41399661902	1	job	125128514904	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41399661902	1	job	125128559698	failure	Windows workspace validation | 14 Test workspace
+41399661902	1	job	125128559871	failure	Format + Check + Clippy + Test | 8 Release preflight
+41397974111	1	job	125129175751	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41397974111	1	job	125129225344	failure	Format + Check + Clippy + Test | 8 Release preflight
+41399661902	1	job	125133776388	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41409161521	1	job	125158026170	failure	Format + Check + Clippy + Test | 10 Real CLI and TUI Auto locale acceptance
+41409161521	1	job	125158026239	failure	Windows workspace validation | 14 Test workspace
+41409161521	1	job	125165048014	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41412687262	1	job	125169246428	failure	Windows workspace validation | 14 Test workspace
+41412687262	1	job	125175476804	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41418548863	1	job	125196764203	failure	Windows workspace validation | 14 Test workspace
+41418548863	1	job	125205613169	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41429447213	1	job	125224142584	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+41434712578	1	job	125241617407	failure	Windows workspace validation | 14 Test workspace
+41429447213	1	job	125243313224	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41434712578	1	job	125247919068	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41442961785	1	job	125269268884	failure	Format + Check + Clippy + Test | 8 Release preflight
+41442961785	1	job	125269268963	failure	Windows workspace validation | 6 Format, 13 Test workspace
+41442961785	1	job	125273515699	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41568183699	1	job	125694692293	failure	Format + Check + Clippy + Test | 8 Release preflight
+41568183699	1	job	125694692366	failure	Windows workspace validation | 6 Format
+41568183699	1	job	125698753625	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41624045648	1	job	125876765507	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41624045648	1	job	125876840079	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+41624560966	1	job	125878538604	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41624560966	1	job	125878611526	failure	Windows workspace validation | 6 Probe native recovery writable mapping boundary
+41624560966	1	job	125878611681	failure	Format + Check + Clippy + Test | 8 Release preflight
+41624560966	1	job	125886640886	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41644693318	1	job	125946853357	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41644693318	2	job	125948725267	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41646046671	1	job	125951612165	failure	Format + Check + Clippy + Test | 8 Release preflight
+41659631608	1	job	126001543811	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+41659631608	1	job	126001543896	failure	Windows workspace validation | 7 Format, 14 Test workspace
+41659631608	1	job	126001544048	failure	Linux Desktop explicit feature | 7 Desktop explicit feature validation
+41659631608	1	job	126001544073	failure	Format + Check + Clippy + Test | 8 Release preflight
+41659631608	1	job	126005826520	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41663411803	1	job	126012381193	failure	Windows workspace validation | 9 Clippy workspace, 14 Test workspace
+41663411803	1	job	126012381298	failure	Format + Check + Clippy + Test | 8 Release preflight
+41663411803	1	job	126012381384	failure	Linux Desktop explicit feature | 7 Desktop explicit feature validation
+41663411803	1	job	126012381543	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+41663411803	1	job	126019153491	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41789775260	1	job	126440194957	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41789775260	1	job	126440246187	failure	Windows workspace validation | 14 Test workspace
+41789775260	1	job	126448014497	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41839654389	1	job	126607534267	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41839654389	1	job	126607611621	failure	Windows workspace validation | 14 Test workspace
+41839654389	1	job	126624481177	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+41839654389	2	job	126628197704	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41846789289	1	job	126646987174	failure	Format + Check + Clippy + Test | 8 Release preflight
+41854837938	1	job	126660530545	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41854837938	1	job	126660633603	cancelled	Format + Check + Clippy + Test | no abnormal step reported
+41856629762	1	job	126666922029	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41856629762	1	job	126667143580	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+41945976190	1	job	126978146571	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+41945976190	1	job	126978201060	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+41948342857	1	job	126994474313	failure	Format + Check + Clippy + Test | 8 Release preflight
+41959698814	1	job	127029674535	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42017547326	1	job	127211806309	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+42017547326	1	job	127211806354	failure	Windows workspace validation | 9 Clippy workspace, 15 Test workspace
+42017547326	1	job	127218896221	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42175790672	1	job	127753818857	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+42175790672	1	job	127753863526	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42222681087	1	job	127908378081	failure	Format + Check + Clippy + Test | 8 Release preflight
+42350079195	1	job	128336141905	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+42350079195	1	job	128336172321	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42354080629	1	job	128353750872	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+42354080629	2	job	128422433637	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+42393399419	1	job	128466696760	failure	Format + Check + Clippy + Test | 8 Release preflight
+42396273664	1	job	128474243881	failure	Format + Check + Clippy + Test | 8 Release preflight
+42439924758	1	job	128609894855	failure	Windows workspace validation | 15 Test workspace
+42439924758	1	job	128609894858	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+42439924758	1	job	128613106432	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42452672982	1	job	128648973530	failure	Windows workspace validation | 15 Test workspace
+42452672982	1	job	128651892142	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42471948649	1	job	128704578480	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42486467178	1	job	128749364918	failure	Format + Check + Clippy + Test | 8 Release preflight
+42486467178	1	job	128749364949	failure	Windows workspace validation | 15 Test workspace
+42486467178	1	job	128754388922	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42489153120	1	job	128757528739	failure	Windows workspace validation | 15 Test workspace
+42489153120	1	job	128762847767	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42491958086	1	job	128766090122	failure	Windows workspace validation | 15 Test workspace
+42491958086	1	job	128771321648	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42494047202	1	job	128772384345	failure	Windows workspace validation | 15 Test workspace
+42494047202	1	job	128776993468	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42643880498	1	job	129251862547	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+42643880498	1	job	129270207175	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42653534315	1	job	129285963114	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42655293757	1	job	129292144723	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42775135099	1	job	129691811096	failure	Format + Check + Clippy + Test | 10 Real CLI and TUI Auto locale acceptance
+42780651239	1	job	129709804510	failure	Windows workspace validation | 15 Test workspace
+42780651239	1	job	129709804582	failure	Format + Check + Clippy + Test | 10 Real CLI and TUI Auto locale acceptance
+42780651239	1	job	129717478726	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42786597951	1	job	129730110576	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+42789107562	1	job	129743922275	failure	Windows workspace validation | 7 Format, 11 Structured Git executable and path identity guard tests, 15 Test workspace
+42789107562	1	job	129743922327	failure	Format + Check + Clippy + Test | 8 Release preflight
+42789107562	1	job	129743922329	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+42789107562	1	job	129743922396	failure	Linux Desktop explicit feature | 7 Desktop explicit feature validation
+42789107562	1	job	129745848742	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42792001107	1	job	129753636635	failure	Format + Check + Clippy + Test | 8 Release preflight
+42792001107	1	job	129753636660	failure	Windows workspace validation | 7 Format
+42793816868	1	job	129759065252	failure	Format + Check + Clippy + Test | 8 Release preflight
+42793816868	1	job	129759065265	failure	Windows workspace validation | 7 Format, 15 Test workspace
+42793816868	1	job	129759065266	failure	Linux Desktop explicit feature | 7 Desktop explicit feature validation
+42793816868	1	job	129759065397	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+42793816868	1	job	129762785439	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42792001107	1	job	129763228409	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42848096036	1	job	129941035252	failure	Linux Desktop explicit feature | 6 Native Bubblewrap isolation regressions
+42848096036	1	job	129941035268	failure	Format + Check + Clippy + Test | 8 Release preflight
+42848096036	1	job	129941035273	failure	Windows workspace validation | 8 Check workspace, 10 Native model validation lifecycle tests, 11 Structured Git executable and path identity guard tests, 15 Test workspace
+42848096036	1	job	129941035290	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+42848096036	1	job	129942389125	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42948843781	1	job	130288186581	failure	Format + Check + Clippy + Test | 4 Diff whitespace validation
+42949489671	1	job	130305290741	failure	Windows workspace validation | 15 Test workspace
+42949489671	1	job	130305290751	failure	Format + Check + Clippy + Test | 8 Release preflight
+42949489671	1	job	130311346637	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+42968965357	1	job	130363919032	failure	Format + Check + Clippy + Test | 8 Release preflight
+42968965357	1	job	130363919054	failure	Windows workspace validation | 7 Format
+42968965357	1	job	130370812094	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43055287702	1	job	130656507739	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43055287702	1	job	130656602802	failure	Windows workspace validation | 15 Test workspace
+43055287702	1	job	130656602835	failure	Linux Desktop explicit feature | 5 Native display and font development dependencies
+43055287702	1	job	130665721176	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43133101751	1	job	130901786402	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43138294146	1	job	130918845930	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43138294146	1	job	130918904373	failure	Windows workspace validation | 15 Test workspace
+43138294146	1	job	130918904400	failure	Format + Check + Clippy + Test | 8 Release preflight
+43138294146	1	job	130926371665	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43141073000	1	job	130927916375	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43141073000	1	job	130927963967	failure	Windows workspace validation | 15 Test workspace
+43141073000	1	job	130927964019	failure	Format + Check + Clippy + Test | 8 Release preflight
+43141073000	1	job	130936335726	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43145317842	1	job	130941642647	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43145317842	1	job	130941707853	failure	Format + Check + Clippy + Test | 8 Release preflight
+43133101751	2	job	131091757415	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43194209984	1	job	131105662677	failure	Format + Check + Clippy + Test | 8 Release preflight
+43248967835	1	job	131289343903	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43252057284	1	job	131319714239	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43252057284	1	job	131319816296	failure	Format + Check + Clippy + Test | 8 Release preflight
+43252057284	1	job	131319816462	failure	Windows workspace validation | 15 Test workspace
+43252057284	1	job	131334041135	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43341349202	1	job	131610165834	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43341349202	1	job	131610217702	failure	Format + Check + Clippy + Test | 8 Release preflight
+43344985889	1	job	131622109478	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43344269158	1	job	131629421694	failure	Format + Check + Clippy + Test | 8 Release preflight
+43344269158	1	job	131629422066	failure	Windows workspace validation | 7 Format, 15 Test workspace
+43344269158	1	job	131635245434	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43357420369	1	job	131662725729	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43362903530	1	job	131685968094	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43362903530	1	job	131686018869	failure	Format + Check + Clippy + Test | 8 Release preflight
+43362903530	1	job	131686018902	failure	Windows workspace validation | 7 Format
+43362903530	1	job	131692797983	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43364984307	1	job	131693610240	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43364984307	1	job	131693676499	failure	Format + Check + Clippy + Test | 8 Release preflight
+43371292224	1	job	131707422205	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43371292224	1	job	131707462051	failure	Format + Check + Clippy + Test | 8 Release preflight
+43425518451	1	job	131886368007	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43425518451	1	job	131886434432	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43425955280	1	job	131888091993	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43425955280	1	job	131888171626	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43428475422	1	job	131895695698	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43458496161	1	job	131998857369	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43458496161	1	job	131998944152	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43459086601	1	job	132000999908	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43465355386	1	job	132032810514	failure	Format + Check + Clippy + Test | 8 Release preflight
+43555665574	1	job	132329912937	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43700095508	1	job	132769125075	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43700095508	1	job	132769163159	failure	Windows workspace validation | 15 Test workspace
+43700095508	1	job	132769163189	failure	Format + Check + Clippy + Test | 8 Release preflight
+43700095508	1	job	132774667968	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43731413997	1	job	132864443397	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43731413997	1	job	132864481177	failure	Windows workspace validation | 15 Test workspace
+43732418268	1	job	132867589387	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43731975088	1	job	132868349002	failure	Windows workspace validation | 7 Format
+43731975088	1	job	132868349014	failure	Format + Check + Clippy + Test | 8 Release preflight
+43731413997	1	job	132870127537	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43733983197	1	job	132872503661	failure	Format + Check + Clippy + Test | 8 Release preflight
+43731975088	1	job	132874020090	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43736557789	1	job	132880336970	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43736557789	1	job	132880375547	failure	Format + Check + Clippy + Test | 8 Release preflight
+43792234396	1	job	133053062735	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43792234396	1	job	133053105261	failure	Windows workspace validation | 15 Test workspace
+43792287830	1	job	133053282545	failure	Format + Check + Clippy + Test | 8 Release preflight
+43792971125	1	job	133056020977	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43792234396	1	job	133060460917	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43795536820	1	job	133064337020	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43795536820	1	job	133064375547	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43796572490	1	job	133068070308	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43796572490	1	job	133068283469	failure	Windows workspace validation | 7 Format
+43796572490	1	job	133068283509	failure	Format + Check + Clippy + Test | 8 Release preflight
+43794160611	1	job	133068837506	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43794160611	1	job	133068880632	failure	Format + Check + Clippy + Test | 8 Release preflight
+43796572490	1	job	133075277116	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43804046045	1	job	133090633186	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+43804728962	1	job	133103708514	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43804728962	1	job	133103766173	failure	Format + Check + Clippy + Test | 8 Release preflight
+43804728962	1	job	133103766223	failure	Windows workspace validation | 15 Test workspace
+43804728962	1	job	133109855072	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43823562905	1	job	133158934467	failure	Format + Check + Clippy + Test | 8 Release preflight
+43823562905	1	job	133158934494	failure	Windows workspace validation | 7 Format
+43823562905	1	job	133171595245	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43831086966	1	job	133176325836	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43831086966	1	job	133176393081	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+43830156419	1	job	133181632718	failure	Windows workspace validation | 15 Test workspace
+43830156419	1	job	133190490424	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43835669015	1	job	133191629640	failure	Windows workspace validation | 7 Format
+43835669015	1	job	133191629705	failure	Format + Check + Clippy + Test | 8 Release preflight
+43835669015	1	job	133202419729	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43843060256	1	job	133216276075	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+43843060256	1	job	133216359416	failure	Windows workspace validation | 15 Test workspace
+43843060256	1	job	133216359467	failure	Format + Check + Clippy + Test | 8 Release preflight
+43843060256	1	job	133234224527	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43863385583	1	job	133300727836	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+43872130387	1	job	133315835715	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+43872130387	1	job	133328164155	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43946467676	1	job	133577435015	failure	Windows workspace validation | 15 Test workspace
+43946467676	1	job	133591343416	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43989846640	1	job	133727402891	failure	Windows workspace validation | 16 Diagnose concurrent SQLite WAL path spelling
+43989846640	1	job	133727402919	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+43992079353	1	job	133735026423	failure	Windows workspace validation | 16 Diagnose concurrent SQLite WAL path spelling
+43989846640	1	job	133739646167	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43994859879	1	job	133744347337	failure	Windows workspace validation | 15 Test workspace
+43992079353	1	job	133750128391	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+43994859879	1	job	133756538206	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44000413400	1	job	133762823809	failure	Format + Check + Clippy + Test | 8 Release preflight
+44000413400	1	job	133762823909	failure	Windows workspace validation | 15 Test workspace
+43999524846	1	job	133764596441	failure	Windows workspace validation | 15 Test workspace
+43999524846	1	job	133764596449	failure	Format + Check + Clippy + Test | 8 Release preflight
+43999524846	1	job	133769548708	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44000413400	1	job	133771749594	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44007987248	1	job	133787885665	failure	Format + Check + Clippy + Test | 8 Release preflight
+44007987248	1	job	133787885723	failure	Windows workspace validation | 7 Format, 16 Diagnose concurrent SQLite WAL path spelling
+44007987248	1	job	133793766652	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44010313752	1	job	133795527923	failure	Format + Check + Clippy + Test | 8 Release preflight
+44034894746	1	job	133875377386	failure	Windows workspace validation | 15 Test workspace
+44034894746	1	job	133884588747	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44041420896	1	job	133896659382	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44041420896	1	job	133896762903	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+44075147225	1	job	134020683930	failure	Windows workspace validation | 7 Format
+44075147225	1	job	134020684146	failure	Format + Check + Clippy + Test | 8 Release preflight
+44075147225	1	job	134032734861	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44085196365	1	job	134045770892	failure	Windows workspace validation | 7 Format
+44085196365	1	job	134045770928	failure	Format + Check + Clippy + Test | 8 Release preflight
+44085196365	1	job	134058382698	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44121317832	1	job	134173237974	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+44210479704	1	job	134487344416	failure	Format + Check + Clippy + Test | 8 Release preflight
+44210479704	2	job	134499555357	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+44252579821	1	job	134627296464	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+44253925717	1	job	134631000015	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+44252604956	1	job	134637257481	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+44256828923	1	job	134644144736	failure	Format + Check + Clippy + Test | 8 Release preflight
+44257443345	1	job	134650362775	failure	Format + Check + Clippy + Test | 8 Release preflight
+44257443345	1	job	134650362826	failure	Windows workspace validation | 7 Format, 15 Test workspace
+44257443345	1	job	134660058037	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44267118399	1	job	134674375700	failure	Format + Check + Clippy + Test | 8 Release preflight
+44270809376	1	job	134686719830	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+44314430055	1	job	134836846093	failure	Format + Check + Clippy + Test | 8 Release preflight
+44314430055	1	job	134836846547	failure	Windows workspace validation | 15 Test workspace
+44314430055	1	job	134852039785	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44338719167	1	job	134922569301	failure	Windows workspace validation | 15 Test workspace
+44338719167	1	job	134939317807	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44479055853	1	job	135406558711	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44479055853	1	job	135406656074	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+44481236810	1	job	135416513302	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44481236810	1	job	135416589089	failure	Windows workspace validation | 7 Format
+44481236810	1	job	135416589098	failure	Format + Check + Clippy + Test | 8 Release preflight
+44481236810	1	job	135428384685	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44653574288	1	job	136014457147	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44655152162	1	job	136019487928	failure	Windows workspace validation | 11 Structured Git executable and path identity guard tests
+44655152162	1	job	136027533643	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44668793806	1	job	136064575946	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+44669577122	1	job	136067056662	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44669577122	1	job	136067151978	failure	Format + Check + Clippy + Test | 4 Diff whitespace validation
+44666599627	1	job	136073539961	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44666599627	1	job	136073585512	cancelled	Windows workspace validation | 45 Post Run Swatinem/rust-cache@v2
+44669193939	1	job	136077920158	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44669193939	1	job	136077993685	cancelled	Windows workspace validation | 45 Post Run Swatinem/rust-cache@v2
+44671687277	1	job	136082170814	failure	Windows workspace validation | 15 Test workspace
+44672129057	1	job	136082662474	failure	Windows workspace validation | 7 Format
+44672129057	1	job	136082662851	failure	Format + Check + Clippy + Test | 8 Release preflight
+44666599627	1	job	136089932456	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44672129057	1	job	136090395714	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44669193939	1	job	136094101933	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44666599627	2	job	136094382189	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44671687277	1	job	136095501887	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44686429486	1	job	136121837610	failure	Format + Check + Clippy + Test | 8 Release preflight
+44669193939	2	job	136122092304	cancelled	Windows workspace validation | 45 Post Run Swatinem/rust-cache@v2
+44669193939	2	job	136122093797	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44669193939	2	job	136139173575	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44688381175	1	job	136139279851	failure	Windows workspace validation | 7 Format
+44688381175	1	job	136139279941	failure	Format + Check + Clippy + Test | 8 Release preflight
+44689343313	1	job	136143956721	failure	Format + Check + Clippy + Test | 8 Release preflight
+44689343313	1	job	136143956726	failure	Windows workspace validation | 7 Format
+44688381175	1	job	136152882830	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44689343313	1	job	136155901575	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44726217198	1	job	136254273889	failure	Format + Check + Clippy + Test | 8 Release preflight
+44686429486	2	job	136254887958	failure	Format + Check + Clippy + Test | 8 Release preflight
+44727340818	1	job	136279999484	failure	Windows workspace validation | 6 I324 pinned Git 2.36 query compatibility
+44727340818	1	job	136292529626	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44864246287	1	job	136730826422	failure	Windows workspace validation | 6 I324 pinned Git 2.36 query compatibility
+44864246287	1	job	136738214540	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44868769900	1	job	136738378113	failure	Windows workspace validation | 15 Test workspace
+44868769900	1	job	136747507181	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44876731534	1	job	136762985837	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+44868769900	2	job	136772096076	cancelled	Windows workspace validation | 45 Post Run Swatinem/rust-cache@v2
+44879047024	1	job	136772347165	failure	Format + Check + Clippy + Test | 8 Release preflight
+44879047024	1	job	136772347197	failure	Windows workspace validation | 8 Format
+44879047024	1	job	136780317886	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44868769900	2	job	136782632300	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44868769900	3	job	136783375646	failure	Windows workspace validation | 16 Diagnose concurrent SQLite WAL path spelling
+44868769900	3	job	136790597979	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44883834164	1	job	136794832335	failure	Windows workspace validation | 8 Format
+44883834164	1	job	136794832364	failure	Format + Check + Clippy + Test | 8 Release preflight
+44883834164	1	job	136803238139	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44939319596	1	job	136961780455	failure	Format + Check + Clippy + Test | 8 Release preflight
+44939617026	1	job	136965904456	failure	Format + Check + Clippy + Test | 8 Release preflight
+44989666885	1	job	137112725741	failure	Windows workspace validation | 15 Test workspace
+44989666885	1	job	137118185306	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44997168694	1	job	137138540074	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44997168694	1	job	137138578920	failure	Format + Check + Clippy + Test | 8 Release preflight
+44996699195	1	job	137138869910	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+44996699195	1	job	137138902127	failure	Format + Check + Clippy + Test | 8 Release preflight
+45001704083	1	job	137144490972	failure	Windows workspace validation | 15 Test workspace, 16 Diagnose concurrent SQLite WAL path spelling
+45001704083	1	job	137149884243	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45003325391	1	job	137151015221	failure	Format + Check + Clippy + Test | 8 Release preflight
+45003325391	1	job	137151015239	failure	Windows workspace validation | 7 Format
+45003325391	1	job	137155765407	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45105627338	1	job	137466163961	failure	Format + Check + Clippy + Test | 8 Release preflight
+45105627338	1	job	137466163982	failure	Windows workspace validation | 7 Format
+44996699195	2	job	137467223183	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45105627338	1	job	137471458695	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+44997168694	2	job	137471689170	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45106143277	1	job	137476379139	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45106143277	1	job	137476432641	failure	Format + Check + Clippy + Test | 8 Release preflight
+45116518959	1	job	137500575542	failure	Windows workspace validation | 15 Test workspace
+45116518959	1	job	137508697372	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45143966936	1	job	137600145017	failure	Format + Check + Clippy + Test | 8 Release preflight
+45143966936	1	job	137600145101	failure	Windows workspace validation | 15 Test workspace
+45143966936	1	job	137609046332	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45158031976	1	job	137636040435	failure	Windows workspace validation | 16 Test workspace
+45158031976	1	job	137648903688	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45166785589	1	job	137665760592	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+45166785589	1	job	137681436800	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45191837579	1	job	137755728540	failure	Windows workspace validation | 8 Format
+45191837579	1	job	137755728666	failure	Format + Check + Clippy + Test | 8 Release preflight
+45196667676	1	job	137768931490	failure	Format + Check + Clippy + Test | 5 Reduced documentation validation
+45191837579	1	job	137769583183	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45200188093	1	job	137781407541	failure	Format + Check + Clippy + Test | 8 Release preflight
+45204072650	1	job	137794920527	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45204072650	2	job	137798492529	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45200188093	2	job	137813298591	failure	Format + Check + Clippy + Test | 8 Release preflight
+45212462169	1	job	137825146053	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45212462169	1	job	137825247940	failure	Windows workspace validation | 16 Test workspace
+45212462169	1	job	137837062306	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45299267817	1	job	138141380560	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45299267817	1	job	138141445373	failure	Format + Check + Clippy + Test | 8 Release preflight
+45311187379	1	job	138167130093	failure	Windows workspace validation | 16 Test workspace
+45311187379	1	job	138177015200	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45317938961	1	job	138189297005	failure	Windows workspace validation | 7 I324 official MinGit writer provenance
+45311187379	2	job	138197946325	failure	Windows workspace validation | 16 Test workspace
+45317938961	1	job	138198446846	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45311187379	2	job	138204342832	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45332721289	2	job	138242364154	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45336113758	1	job	138248862176	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45336113758	1	job	138248912661	failure	Format + Check + Clippy + Test | 4 Diff whitespace validation
+45336802422	1	job	138255097793	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45336802422	1	job	138255209104	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+45336802422	1	job	138266813297	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45367263532	1	job	138370591358	failure	Windows workspace validation | 18 Test workspace
+45367263532	1	job	138383991029	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45399614366	1	job	138482601063	failure	Windows workspace validation | 11 Format
+45399614366	1	job	138482601154	failure	Format + Check + Clippy + Test | 8 Release preflight
+45399614366	1	job	138495671979	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45414931691	1	job	138518585300	failure	Format + Check + Clippy + Test | 8 Release preflight
+45414931691	1	job	138518585359	failure	Windows workspace validation | 9 I324 pinned PE import differential
+45414931691	1	job	138532211603	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45424235369	1	job	138551872761	failure	Windows workspace validation | 19 Test workspace
+45424235369	1	job	138570894160	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45431821320	1	job	138579085308	failure	Format + Check + Clippy + Test | 8 Release preflight
+45431821320	1	job	138579085414	failure	Windows workspace validation | 10 Format
+45431821320	1	job	138596071993	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45430965500	1	job	138600738486	failure	Format + Check + Clippy + Test | 8 Release preflight
+45545771105	1	job	138974957124	failure	Windows workspace validation | 18 Test workspace
+45545771105	1	job	138981283025	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45568780129	1	job	139064095284	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+45568780129	1	job	139076636334	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45652651797	1	job	139341010253	failure	Format + Check + Clippy + Test | 8 Release preflight
+45653152919	1	job	139342835881	failure	Windows workspace validation | 19 Test workspace
+45654960971	1	job	139350042222	failure	Format + Check + Clippy + Test | 8 Release preflight
+45653152919	1	job	139356450262	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45731708823	1	job	139615126973	failure	Windows workspace validation | 11 Format
+45731708823	1	job	139615127026	failure	Format + Check + Clippy + Test | 8 Release preflight
+45731708823	1	job	139624194555	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45793718120	1	job	139818896236	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45793718120	1	job	139818992169	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+45793718120	1	job	139818992255	failure	Format + Check + Clippy + Test | 8 Release preflight
+45793718120	1	job	139818993837	failure	Windows workspace validation | 11 Format, 19 Test workspace
+45795321470	1	job	139824376398	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45795321470	1	job	139824456734	failure	Windows workspace validation | 19 Test workspace
+45793718120	1	job	139830051038	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45795321470	1	job	139837667043	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45795321470	2	job	139842847682	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45932522670	1	job	140291900088	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45932522670	1	job	140291953924	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45932522670	1	job	140291954016	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45934597558	1	job	140294776270	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45934597558	1	job	140294843583	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45934597558	1	job	140294843609	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45932522670	1	job	140298557832	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45934597558	1	job	140300310878	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45940681123	1	job	140314027010	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45940681123	1	job	140314105949	failure	Windows workspace validation | 11 Format, 15 Structured Git executable and path identity guard tests
+45940681123	1	job	140314105972	failure	Format + Check + Clippy + Test | 8 Release preflight
+45940681123	1	job	140319625407	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45942616688	1	job	140322136411	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests, 19 Test workspace
+45942616688	1	job	140322136488	failure	Format + Check + Clippy + Test | 8 Release preflight
+45940742085	1	job	140322912548	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45940742085	1	job	140322912644	failure	Format + Check + Clippy + Test | 8 Release preflight
+45942616688	1	job	140328475000	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45940742085	1	job	140330149750	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45942616688	2	job	140338043687	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45942616688	2	job	140338045187	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45942616688	2	job	140338045198	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests, 19 Test workspace
+45951728334	1	job	140348944112	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45951728334	1	job	140348944182	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45951728334	1	job	140356526918	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45954676386	1	job	140358340250	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45954676386	1	job	140358340264	failure	Format + Check + Clippy + Test | 8 Release preflight
+45954676386	1	job	140363403070	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45970734134	1	job	140410258427	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45970734134	1	job	140410310498	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45970734134	1	job	140410310503	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45972431290	1	job	140415849623	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45972431290	1	job	140415953727	failure	Windows workspace validation | 16 Structured Git executable and path identity guard tests
+45972431290	1	job	140415953826	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45970734134	1	job	140420416309	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45972431290	1	job	140423225855	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45972203468	1	job	140423605279	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45972203468	1	job	140423668233	failure	Format + Check + Clippy + Test | 8 Release preflight
+45972203468	1	job	140423668259	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45972203468	1	job	140431262734	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45984776357	1	job	140461424256	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45984776357	1	job	140461504790	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45984776357	1	job	140461504798	failure	Format + Check + Clippy + Test | 8 Release preflight
+45984776357	1	job	140472274466	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+45984776357	2	job	140523641596	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+45984776357	2	job	140523642406	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+45984776357	2	job	140523642432	failure	Format + Check + Clippy + Test | 9 STORE-002 E explicit local-storage feature validation
+45984776357	2	job	140533133494	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46013360650	1	job	140554285322	failure	Format + Check + Clippy + Test | 8 Release preflight
+46013360650	1	job	140554285479	failure	Windows workspace validation | 15 Structured Git executable and path identity guard tests
+46013360650	1	job	140565032730	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46039173292	1	job	140643933110	failure	Windows workspace validation | 19 Test workspace
+46039173292	1	job	140654779232	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46103070117	1	job	140849705742	failure	Format + Check + Clippy + Test | 8 Release preflight
+46103070117	1	job	140849705755	failure	Windows workspace validation | 11 Format, 19 Test workspace
+46103070117	1	job	140855216008	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46105567268	1	job	140857451481	failure	Format + Check + Clippy + Test | 8 Release preflight
+46104398733	1	job	140861548388	failure	Windows workspace validation | 19 Test workspace
+46104398733	1	job	140867350067	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46118283216	1	job	140896945223	failure	Windows workspace validation | 19 Test workspace
+46118283216	1	job	140899594013	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46127704202	1	job	140925895834	failure	macOS workspace preflight | 5 Reduced documentation validation
+46127704202	1	job	140926670644	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46129686432	1	job	140931928334	failure	macOS workspace preflight | 8 Release preflight
+46129686432	1	job	140935207165	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46131114201	1	job	140937685201	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46131114201	1	job	140942829173	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46137127127	1	job	140954834884	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46137127127	1	job	140954834904	failure	macOS workspace preflight | 8 Release preflight
+46137747725	1	job	140956806562	failure	macOS workspace preflight | 8 Release preflight
+46137747725	1	job	140956806567	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46137127127	1	job	140958656728	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46137747725	1	job	140958989154	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46137747725	1	job	140961256557	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46147545002	1	job	140986823622	failure	macOS workspace preflight | 8 Release preflight
+46147545002	1	job	140990324121	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46158894717	1	job	141021572851	failure	Windows workspace validation | 11 Format
+46158894717	1	job	141021572857	failure	macOS workspace preflight | 8 Release preflight
+46159269782	1	job	141022746982	failure	macOS workspace preflight | 8 Release preflight
+46159116386	1	job	141023026357	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46159116386	1	job	141023026413	failure	Windows workspace validation | 16 Structured Git executable and path identity guard tests
+46159116386	1	job	141023026417	failure	macOS workspace preflight | 8 Release preflight
+46158894717	1	job	141024478758	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46159269782	1	job	141025955583	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46159116386	1	job	141027705440	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46158894717	1	job	141028299486	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46159116386	1	job	141028717082	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46165156747	1	job	141040967065	failure	macOS workspace preflight | 8 Release preflight
+46165156747	1	job	141040967132	failure	Windows workspace validation | 20 Test workspace
+46165156747	1	job	141043364570	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46165156747	1	job	141046215069	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46167636330	1	job	141048652703	failure	macOS workspace preflight | 8 Release preflight
+46168170020	1	job	141050349310	failure	Windows workspace validation | 16 Structured Git executable and path identity guard tests
+46167636330	1	job	141053877656	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46167762215	1	job	141053895972	failure	macOS workspace preflight | 8 Release preflight
+46168170020	1	job	141056196805	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46167762215	1	job	141058983876	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46225452697	1	job	141230026338	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46226754162	1	job	141233434864	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46226754162	1	job	141233468607	failure	Windows workspace validation | 12 Format
+46226754162	1	job	141233468627	failure	macOS workspace preflight | 8 Release preflight
+46226976543	1	job	141235185150	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46226976543	1	job	141235215960	failure	macOS workspace preflight | 8 Release preflight
+46226754162	1	job	141236462581	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46226754162	1	job	141237249416	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46226976543	1	job	141239082345	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46229625734	1	job	141242308358	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46229625734	1	job	141242343566	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46229625734	1	job	141242343597	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46230618969	1	job	141245389497	failure	macOS workspace preflight | 8 Release preflight
+46230618969	1	job	141248629126	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46236016308	1	job	141262770778	failure	Windows workspace validation | 20 Test workspace
+46236016308	1	job	141268697940	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46238993552	1	job	141271303482	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46238993552	1	job	141271434997	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46239889266	1	job	141274631359	failure	macOS workspace preflight | 8 Release preflight
+46239889266	1	job	141278042881	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46242856760	1	job	141283365064	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46242856760	1	job	141283405283	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46242856760	1	job	141283405304	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46243011780	1	job	141284552525	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46243011780	1	job	141286767632	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46257140071	1	job	141328983596	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46257140071	1	job	141331528412	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46258794510	1	job	141334079223	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46258794510	1	job	141334079236	failure	macOS workspace preflight | 8 Release preflight
+46258794510	1	job	141336381565	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46258794510	1	job	141337354401	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46278227192	1	job	141395011534	failure	macOS workspace preflight | 8 Release preflight
+46278227192	1	job	141398872755	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46281010532	1	job	141402945033	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46278227192	2	job	141403049387	cancelled	macOS workspace preflight | 8 Release preflight
+46281010532	1	job	141403175630	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46281451023	1	job	141405055591	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46281451023	1	job	141405055638	failure	Windows workspace validation | 20 Test workspace
+46278227192	2	job	141406514516	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46282020376	1	job	141406957155	failure	Windows workspace validation | 20 Test workspace
+46282117708	1	job	141407367193	failure	Windows workspace validation | 20 Test workspace
+46282210858	1	job	141407608785	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46282020376	1	job	141412402475	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46281451023	1	job	141412611662	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46281451023	1	job	141412655359	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46282117708	1	job	141414361658	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46282210858	1	job	141421534645	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46282210858	2	job	141558582694	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46282210858	2	job	141563584006	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46337642927	1	job	141582384727	failure	macOS workspace preflight | 8 Release preflight
+46337642927	1	job	141587786954	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46347821494	1	job	141615092165	failure	macOS language plugins | 5 Optional language Plugin acceptance
+46347821494	1	job	141623305146	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46373014312	1	job	141694962149	failure	macOS workspace preflight | 8 Release preflight
+46373014312	1	job	141694962150	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46374028715	1	job	141697247482	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46374028715	1	job	141697362559	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46374028715	2	job	141698974833	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46374028715	2	job	141699033490	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46373014312	1	job	141700255592	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46375336063	1	job	141701645551	failure	Project governance and claim registration | 4 Validate collaboration claims
+46373014312	1	job	141701916694	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46375336063	1	job	141702464830	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46376100480	1	job	141704095753	failure	Project governance and claim registration | 4 Validate collaboration claims
+46376100480	1	job	141704857574	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46377641510	1	job	141709843805	failure	macOS workspace preflight | 8 Release preflight
+46377641510	1	job	141709843849	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46377641510	1	job	141714061579	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46377641510	1	job	141717466101	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46382730808	1	job	141726595928	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46382730808	1	job	141731263864	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46395452989	1	job	141768369217	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46395452989	1	job	141768648869	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46396578742	1	job	141773978410	failure	Windows workspace validation | 20 Test workspace
+46396578742	1	job	141786799025	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46426955195	1	job	141878301644	failure	Linux Desktop explicit feature | 5 Native display and font development dependencies
+46426955195	1	job	141878301686	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46426955195	1	job	141883401997	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46443808627	1	job	141937734013	failure	Windows workspace validation | 20 Test workspace, 21 Diagnose concurrent SQLite WAL path spelling
+46443808627	1	job	141944547887	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46445959691	1	job	141945408107	failure	Windows workspace validation | 12 Format, 20 Test workspace
+46445959691	1	job	141945408205	failure	macOS workspace preflight | 8 Release preflight
+46445959691	1	job	141951715818	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46445959691	1	job	141957404823	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46457278190	1	job	141985845782	failure	Windows workspace validation | 20 Test workspace
+46457278190	1	job	141993194947	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46474542982	1	job	142045434350	failure	Project governance and claim registration | 4 Validate collaboration claims
+46474542982	1	job	142046763883	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46474542982	1	job	142046763908	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46535183495	1	job	142260829528	failure	Windows Desktop explicit feature | 5 Desktop explicit feature validation
+46535183495	1	job	142260829647	cancelled	Windows workspace validation | 55 Post Run Swatinem/rust-cache@v2
+46535183495	1	job	142283596295	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46544339348	1	job	142291151660	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46544339348	1	job	142291436895	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46544339348	1	job	142291436954	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46544339348	2	job	142293707895	failure	Remote issue / owner reconciliation | 3 Validate open Issue ownership and synchronization comments
+46544339348	2	job	142293967666	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46544339348	2	job	142293967676	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46544339348	3	job	142296149729	failure	Windows workspace validation | 20 Test workspace
+46544339348	3	job	142313919229	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46557249631	1	job	142336527240	failure	Windows workspace validation | 20 Test workspace
+46557249631	1	job	142353556393	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46562995097	1	job	142356063389	failure	Windows workspace validation | 20 Test workspace
+46562995097	1	job	142372040117	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46571914611	1	job	142385815768	failure	Windows workspace validation | 20 Test workspace
+46571914611	1	job	142401131734	failure	Windows Rust workspace | 2 Require both native Windows validation jobs
+46577991729	1	job	142405459634	failure	Project governance and claim registration | 4 Validate collaboration claims
+46577991729	1	job	142406368862	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46578428467	1	job	142406865456	failure	Project governance and claim registration | 4 Validate collaboration claims
+46578428467	1	job	142407635989	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46578968743	1	job	142408664834	cancelled	Project governance and claim registration | 3 Validate project governance
+46578968743	1	job	142409096172	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46578968743	1	job	142409096923	cancelled	Windows workspace validation | no abnormal step reported
+46578968743	1	job	142409096937	cancelled	Windows Desktop explicit feature | no abnormal step reported
+46578968743	1	job	142409097247	cancelled	Linux Desktop explicit feature | no abnormal step reported
+46578968743	1	job	142409097274	cancelled	macOS Desktop explicit feature | no abnormal step reported
+46578968743	1	job	142409097285	cancelled	Windows installer fixture | no abnormal step reported
+46578968743	1	job	142409097440	cancelled	macOS workspace preflight | no abnormal step reported
+46578968743	1	job	142409097637	cancelled	Windows Rust workspace | no abnormal step reported
+46578968743	1	job	142409097721	cancelled	macOS language plugins | no abnormal step reported
+46578428467	2	job	142409125952	cancelled	Project governance and claim registration | 4 Validate collaboration claims
+46578428467	2	job	142409934709	failure	Format + Check + Clippy + Test | 2 Require applicable macOS checks
+46578428467	2	job	142409935321	cancelled	macOS language plugins | no abnormal step reported
+46578428467	2	job	142409935365	cancelled	Windows workspace validation | no abnormal step reported
+46578428467	2	job	142409935492	cancelled	macOS workspace preflight | no abnormal step reported
+46578428467	2	job	142409935530	cancelled	Linux Desktop explicit feature | no abnormal step reported
+46578428467	2	job	142409935535	cancelled	Windows installer fixture | no abnormal step reported
+46578428467	2	job	142409935655	cancelled	Windows Desktop explicit feature | no abnormal step reported
+46578428467	2	job	142409935797	cancelled	Windows Rust workspace | no abnormal step reported
+46578428467	2	job	142409936554	cancelled	macOS Desktop explicit feature | no abnormal step reported

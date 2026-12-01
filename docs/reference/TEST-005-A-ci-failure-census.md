@@ -63,3 +63,28 @@ Collection method: GitHub Actions workflow API, five-day pagination slices, then
 2. Deduplicate aggregate failures against prerequisite jobs and classify timeout, compile/format, governance drift, environment/oracle, product defect, or unknown.
 3. Record same-SHA rerun comparisons only when checkout SHA, workflow inputs and runner facts are comparable.
 4. Add denominator and age fields before selecting TEST-005-B oracle audit or implementation remediation.
+
+## First-attempt outcomes
+
+The 1,179 runs include 67 with multiple attempts. For these, enumerate attempts 1 through
+the recorded latest attempt using GET /repos/wjhuang88/talos/actions/runs/{run}/attempts/{n}
+and its paginated jobs endpoint. For the remaining runs the ledger already records attempt 1.
+All 143 requested attempts returned matching run and attempt identifiers.
+
+| First outcome | Runs |
+|---|---:|
+| Success | 455 |
+| Failure | 245 |
+| Cancelled | 470 |
+| Action required | 9 |
+
+First-attempt success was 455/1,179 (38.6%) across all runs and 455/700 (65.0%) among
+runs initially concluding success or failure. Of the 245 initial failures, 203 finished
+failed, 31 finished successful and 11 finished cancelled. Runner image, checkout and
+workflow input equivalence require individual verification before attributing a change
+in outcome to a flaky test.
+
+The [attempt evidence](TEST-005-A-attempt-evidence.tsv) includes the API head SHA and
+start time for rerun attempts. Job rows combine abnormal rerun jobs with 483 individually
+verified latest-job records from the failure/action-required cohort. A step name identifies
+where Actions observed failure. Job rows do not cover all single-attempt cancellations.
