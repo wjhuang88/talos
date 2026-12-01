@@ -67,6 +67,17 @@ async fn running_shell_is_cleaned_up(shutdown: bool) {
                 .args(["-p", &pid.to_string(), "-o", "stat="])
                 .output()
                 .expect("native process state inspection");
+            // ps exits 1 when the selected PID no longer exists. A failed
+            // inspection must not pass as evidence of cleanup.
+            assert!(
+                state.status.success()
+                    || (state.status.code() == Some(1)
+                        && state.stdout.is_empty()
+                        && state.stderr.is_empty()),
+                "could not inspect {name}: status={}, stderr={}",
+                state.status,
+                String::from_utf8_lossy(&state.stderr),
+            );
             let state = String::from_utf8_lossy(&state.stdout);
             assert!(
                 state.trim().is_empty() || state.trim().starts_with('Z'),
