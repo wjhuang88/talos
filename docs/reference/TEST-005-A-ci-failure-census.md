@@ -140,5 +140,71 @@ mask a missing target check. Audit the platform step-budget cases separately.
 | 46544339348, Windows jobs 142296149729 and 142315000053 | Attempts 3 and 4 report head b1d56d64 and image version 20261123.321.1. The workspace step failed then passed. Earlier attempts 1 and 2 failed remote reconciliation. | External governance state and runner load were uncontrolled. |
 
 Use the run and job identifiers above with the Actions job logs endpoint. Image versions refer
-to the hosted image, not an identical runner instance. Only the macOS pair has an independently
-extracted checkout SHA in this sample.
+to the hosted image, not an identical runner instance. The Windows checkout logs also agree
+within each pair: Git discovery used `26620ebc00f7323aff1c9a22481654997211a4ac` and the
+workspace budget case used `b1d56d640565a74525a7be42c52ebbbe9882f673`.
+
+### Retry comparability, recurrence and age
+
+Group attempt rows by run ID and compare all recorded conclusions within each group.
+All 67 rerun groups retained one API head SHA. In 47/67 groups at least two attempts
+had different conclusions (70.1%, including cancellation and governance outcomes).
+Zero groups have verified equivalence across all relevant external inputs, runner state
+and test settings. The strict same-input discordance rate is therefore undefined.
+
+Counting each named test at most once per failed job, the checkpoint discovery/admission
+test occurred in 54 jobs and the recovered-source binding test in 25. The auto-allow-once
+runtime test occurred in 11. These are job occurrences across revisions. Aggregate-only
+rows contribute no named tests. Use the full names in the fingerprint table to reproduce
+the counts before comparing a particular fix against its parent.
+
+For the 69 unknown job observations, age is measured from parent run creation to the
+window cutoff, 2026-12-01 05:00 UTC. Their runs were created between 2026-11-02 04:20 UTC
+and 2026-11-30 13:17 UTC (approximately 16 hours to 29 days). This measures the age of
+unexplained observations, not how long a product defect persisted.
+
+### Platform and contract coverage
+
+Among 622 observed failed jobs, explicit Windows lanes account for 305, macOS for 28
+and Linux for 7. The remaining 282 have no OS prefix in the job name. Named failed
+tests occur in 89 Windows, 17 macOS and 53 OS-unspecified jobs. Platform is assigned
+from the job name only. Among the 159 named-test jobs the E1 checkpoint fixture
+exercises native storage and the actor boundary (L3). E2 mixes component binding
+(L2) with native history recovery (L3). The evidence cannot assign an exclusive
+L1–L4 level to a mixed workspace job. Seed, parallelism, resolved features and
+toolchain were not extracted systematically. Exact checkout and hosted image
+comparisons cover the six job logs listed above.
+
+### Historical cases and ownership
+
+These references retain their original evidence scope. Only runs enumerated in the
+frozen ledger contribute to window metrics.
+
+| Case | Evidence and routing |
+|---|---|
+| E1 | [CI4728](https://github.com/wjhuang88/talos/actions/runs/46118283216) falls within the window. Session/checkpoint maintainers should compare recurrence across the #1054 fix. |
+| E2 | [Clock isolation change](https://github.com/wjhuang88/talos/commit/153971bcab215130bf09f281ee555894e24cbf36) provides historical implementation context for the 25 named job occurrences. Route to Agent/Session. |
+| E3 | [CI4657](https://github.com/wjhuang88/talos/actions/runs/45653152919) is the Windows Git pair above. Coordinate with #919/I324. |
+| E4 | [I338 deadline fix](https://github.com/wjhuang88/talos/commit/afc4a5b1db419b290adec19bb15f1f630e75bbdc) is historical Red/Green evidence under its existing owner. |
+| E5 | [PR #928 review](https://github.com/wjhuang88/talos/pull/928#discussion_r4666109888) records a false-green fixture. TEST-005-B should audit the target rejection stage. |
+| E6 | Existing isolation, socket and handle investigations belong to [#316](https://github.com/wjhuang88/talos/issues/316), [#768](https://github.com/wjhuang88/talos/issues/768) and [#717](https://github.com/wjhuang88/talos/issues/717). These historical references are outside the run-counting procedure. |
+| E7 | Historical format, missing-feature and governance examples are listed in [the Epic evidence](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md). Route formatter and compiler failures to the change author, reconciliation to governance. |
+
+### Repeating collection
+
+Query GET /repos/wjhuang88/talos/actions/workflows/ci.yml/runs with per_page=100
+and created=start..end in consecutive five-day UTC ranges. End each inclusive
+range one second before the next range begins. Follow every Link rel=next, retain
+pull_request or push with head_branch=main, and deduplicate by run ID. Use the
+frozen ledger for the snapshot of latest attempt, since subsequent retries can
+change the live API. Retrieve jobs from the attempt-specific endpoint for every
+multi-attempt run. Inspect default jobs for the final failure/action-required
+cohort. Join by run, attempt and job ID. Download individual job logs through
+GET /repos/wjhuang88/talos/actions/jobs/{job}/logs and retain sanitized observations.
+
+Assign the first matching observation in this order: missing log, downstream
+requirement step, remote issue check, claim validation, timeout signal, named
+failed test, format difference, Rust compiler diagnostic, unknown. Names come
+from terminal failed-test output. An injected panic alone does not qualify.
+The ordering can hide additional signals from one job and does not establish
+which signal caused the first failure.
