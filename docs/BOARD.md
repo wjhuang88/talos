@@ -6,9 +6,11 @@
 
 [TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic; remains open.
 
-[TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md) on closeout publication. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes. Reconcile #1070 only after the closeout reaches `main`.
+[TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md); the #1094 owner-first closeout merged and #1070 is closed. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes.
 
-[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 remains separate and open.
+[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 has merged.
+
+[TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Refinement / Unclaimed; registration only. SOP and test-review criteria remain unmodified until a separate effective claim and iteration selection.
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 

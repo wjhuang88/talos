@@ -226,7 +226,7 @@ review, not a claim that every test or platform branch was audited.
 
 Further assertion review of inventory-only surfaces and unknown feature/platform coverage remains
 uncompleted follow-up for maintainer disposition, not a verified clean bill of health. TEST-005-C
-registration [#1098](https://github.com/wjhuang88/talos/pull/1098) is separate and open;
+registration [#1098](https://github.com/wjhuang88/talos/pull/1098) has merged;
 Epic #1069 remains open. Close #1092 only after this closeout reaches `main`.
 
 ## State / Status Owners

@@ -155,7 +155,7 @@ records eight manually traced tests in five crates, and inventory-only coverage 
 18 of 23 workspace members. The evidence does not establish exhaustive assertion or native
 platform coverage. Existing owners retain the P1/P2 diagnostic follow-ups; no remediation or
 testing SOP change is delivered. #1092 is to be reconciled only after closeout reaches main;
-the C registration #1098 and Epic #1069 remain open.
+the C registration #1098 has merged; Epic #1069 remains open.
 
 ## Verification evidence / residuals
 
