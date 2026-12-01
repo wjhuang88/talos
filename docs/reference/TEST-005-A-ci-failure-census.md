@@ -104,3 +104,29 @@ returned HTTP success and zero jobs for the other eight runs:
 The proposed diagnostic owner is CI maintenance. Inspect the check suite annotations
 and workflow at each event revision before assigning a workflow or infrastructure cause.
 Exclude these eight from test-level counts and retain them in the failed-attempt denominator.
+
+### Log observations and diagnostic routing
+
+The [fingerprint table](TEST-005-A-failure-fingerprints.tsv) joins one-to-one to
+all 622 failure-conclusion job rows in the attempt evidence on (run, attempt,
+job ID). The log endpoint returned content for the collector to inspect on all
+622 requests. Jobs can fail during attempts that ultimately conclude cancelled.
+The job denominator therefore differs from the 255 failure-conclusion attempts.
+Classification records one observation per job. Multiple anomalies may occur in one log.
+
+| Observation | Jobs | Proposed diagnostic owner and next action |
+|---|---:|---|
+| Downstream aggregate | 195 | CI maintenance: inspect prerequisite jobs at the same attempt. Exclude aggregate failures from test recurrence. |
+| Test failure observed | 159 | Owning crate: inspect the named test and its earliest failed precondition before assigning a product or fixture defect. |
+| Remote governance check | 94 | Governance: compare the Issue snapshot and owner revision used by that attempt. |
+| Unknown | 69 | CI maintenance: open the failed step, locate the earliest abnormal event and route to a crate or runner owner. |
+| Format difference | 64 | Change author: check the pinned formatter against the historical checkout. |
+| Compiler diagnostic | 25 | Owning crate: reproduce with the logged feature selection and target. |
+| Timeout signal | 11 | Workflow and crate owners: distinguish the outer job or step watchdog from an inner timeout or diagnostic message. |
+| Claim validation | 5 | Governance: compare the historical claim and validator revision. |
+
+These are automated log observations. In particular, 159 jobs with named failing
+tests cannot establish a flaky-test rate. For TEST-005-B, prioritize the checkpoint
+budget and Git discovery cases where an upstream failure changes a downstream
+business assertion, then the negative fixtures where an earlier rejection can
+mask a missing target check. Audit the platform step-budget cases separately.
