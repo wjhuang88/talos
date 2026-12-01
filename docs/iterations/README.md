@@ -1,3 +1,5 @@
+[I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — #1103, active on #1104 publication.
+
 [I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — #1097, complete, evidence #1101.
 
 [I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) - TEST-005-B / #1092 Complete / Closed on closeout publication; #1096 evidence merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`. Reconcile #1092 after closeout reaches main.
