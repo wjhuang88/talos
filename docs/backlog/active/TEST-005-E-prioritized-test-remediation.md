@@ -12,12 +12,12 @@ Status: Active / Claimed on claim publication.
 | Work Slice | TEST-005-E / #1106 prioritized test remediation |
 | Claimed At | 2026-12-01 |
 | Source Issue | #1106 |
-| Governance Claim PR | PR_PENDING |
+| Governance Claim PR | #1107 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
 | Implementation PR | Pending |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Effective on PR_PENDING merge. Deliver named regressions, native results and owner dispositions. |
+| Handoff / Release Condition | Effective on #1107 merge. Deliver named regressions, native results and owner dispositions. |
 
 Child of #1069. Deliver prioritized test remediation from the A census and B oracle inventory. Preserve the original failure and same-head rerun evidence. Track affected cases individually, retain their product owners, and require native execution where platform behavior is implicated.
 
