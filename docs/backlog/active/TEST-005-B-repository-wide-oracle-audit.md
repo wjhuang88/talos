@@ -25,7 +25,7 @@
 | Governance Claim PR | #1093 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested progression of Epic #1069 and this governance-only B claim/iteration selection. Exact-head independent review, applicable CI, both governance validators and merge-time CAS remain required; no approval or merge authorization is claimed here. |
-| Implementation PR | Not started |
+| Implementation PR | #1096 |
 | Last Updated | 2026-12-01 |
 | Handoff / Release Condition | Primary Codex agent starts the audit only from #1093 merge or later main after verifying published A evidence from #1090; retain A/#1070 closure and all remediation with their existing owners. |
 
@@ -67,7 +67,7 @@ candidates, but are not evidence that a defect exists or that the repository is 
 ## Ranked Inputs From TEST-005-A / PR #1090
 
 These are audit priorities, not confirmed defects. They follow the [A report in PR #1090](https://github.com/wjhuang88/talos/pull/1090),
-which is still open; refresh evidence against the effective target branch and retain the original
+merged to main at 972137e5; retain the original
 links and uncertainty.
 
 | Rank | Input | Audit focus and boundary |

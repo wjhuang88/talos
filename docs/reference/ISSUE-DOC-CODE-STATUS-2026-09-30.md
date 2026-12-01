@@ -23,7 +23,7 @@ Registered [#1097](https://github.com/wjhuang88/talos/issues/1097) as
 [TEST-005-C](../backlog/active/TEST-005-C-deterministic-test-contracts.md) under Epic
 [#1069](https://github.com/wjhuang88/talos/issues/1069). The Story is Refinement / Unclaimed:
 the published A census from #1070 and the separate B audit scope/findings from #1092 are evidence
-inputs; B findings remain pending. This is governance-only. The TESTING SOP and review criteria
+inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
 ## Open Issue Matrix
@@ -31,9 +31,8 @@ are unchanged until a separate effective claim and iteration selection.
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
 | [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination remains open; A/I342 closeout and the open B/I343 audit are independent. |
-| [#1070](https://github.com/wjhuang88/talos/issues/1070) | CI failure census and evidence taxonomy | [TEST-005-A](../backlog/active/TEST-005-A-ci-failure-census.md) | Complete / Closed | I342 evidence merged via #1090; owner-first closeout merged via #1094 and the Issue is closed. |
 | [#1092](https://github.com/wjhuang88/talos/issues/1092) | Repository-wide test oracle audit | [TEST-005-B](../backlog/active/TEST-005-B-repository-wide-oracle-audit.md) | In Progress / Claimed | I343 / Codex via merged #1093; open for the separate audit using published A evidence from #1090. |
-| [#1097](https://github.com/wjhuang88/talos/issues/1097) | Define deterministic test contracts and review criteria | [TEST-005-C](../backlog/active/TEST-005-C-deterministic-test-contracts.md) | Refinement / Unclaimed | Governance-only registration; A evidence is published, B audit findings remain pending; SOP implementation requires a separate effective claim and iteration. |
+| [#1097](https://github.com/wjhuang88/talos/issues/1097) | Define deterministic test contracts and review criteria | [TEST-005-C](../backlog/active/TEST-005-C-deterministic-test-contracts.md) | Refinement / Unclaimed | Governance-only registration; A evidence is published, B findings were published in #1096; SOP implementation requires a separate effective claim and iteration. |
 | [#1063](https://github.com/wjhuang88/talos/issues/1063) | Final sealed request authorization and bounded authentication replay | [PROVIDER-003-C](../backlog/active/PROVIDER-003-C-final-request-authorization.md) | In Progress / Claimed PROPOSED | I340 / #1064 atomic governance claim; ineffective until main merge; no implementation. |
 | [#1079](https://github.com/wjhuang88/talos/issues/1079) | MCP client transport migration | [MCP-003](../tasks/rmcp-client-session-migration.md) | Complete | #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered. |
 | [#1046](https://github.com/wjhuang88/talos/issues/1046) | OpenAI Chat Completions sampling temperature | [PROVIDER-TEMPERATURE-001](../tasks/openai-chat-sampling-temperature.md) | Review | Claim #1047 merged. Implementation #1085 adds the provider API and HTTP request tests. |

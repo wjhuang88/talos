@@ -10,7 +10,7 @@
 | Priority | P1 (proposed; scheduling not selected) |
 | Source Issue | [#1097](https://github.com/wjhuang88/talos/issues/1097) |
 | Selected Iteration | None |
-| Evidence inputs | Published TEST-005-A census from #1070; TEST-005-B audit scope and findings from #1092 when available |
+| Evidence inputs | Published TEST-005-A census from #1070; TEST-005-B findings published in #1096 (5138771c) |
 
 ## Collaboration Claim
 
@@ -50,15 +50,13 @@ test-review criteria to define:
 - Existing CI, security, permission fail-closed, cross-platform, and release gates that remain
   unchanged absent separately authorized work.
 
-Use the published A census as historical failure and evidence-taxonomy input. Use B's audit scope
-and, when available, its reviewed findings to refine the contracts; #1092 is currently a separate
-claimed audit, not a completed source of findings. Do not treat occurrence counts, suspected cases,
+Use the published A census as historical failure and evidence-taxonomy input. Use the reviewed B findings published in #1096 to refine the contracts. Do not treat occurrence counts, suspected cases,
 or unknown causes as established defects.
 
 ### Registered evidence inputs
 
 - **A / #1070**: The census and attempt evidence were published through [#1090](https://github.com/wjhuang88/talos/pull/1090), with owner Completion Commit `972137e5cb0aa4bb8ae98562c0fb233286863cce`. The report reconciles 1,179 runs and 1,255 attempts; eight failed attempts had no job evidence, and strict same-input rerun discordance is undefined because input equivalence was not established. Use its taxonomy and ranked oracle candidates as evidence, not as a blanket flaky-test rate or proven root-cause list.
-- **B / #1092**: The registered B owner and I343 define a manual audit of test contracts, preconditions, assertion reachability, effects, and crate/feature/platform coverage. B is separately claimed and its findings are pending; its plan and candidate list are refinement inputs, not verified audit results. Incorporate published findings and confidence limits when available.
+- **B / #1092**: The registered B owner and I343 define a manual audit of test contracts, preconditions, assertion reachability, effects, and crate/feature/platform coverage. Use the [audit report](../../reference/TEST-005-B-workspace-oracle-inventory.md) and [platform matrix](../../reference/TEST-005-B-platform-coverage.md) published at 5138771c with their stated confidence limits.
 
 ## Exclusions
 
@@ -75,8 +73,7 @@ or unknown causes as established defects.
 - A's census and attempt-level evidence were published through #1090; TEST-005-A / #1070 was
   independently closed after its owner-first closeout merged via #1094. A closure is not a
   substitute for reviewing the evidence.
-- B / #1092 remains an independent read-only audit under I343. Its audit findings are not yet
-  available as C evidence; refresh its owner and published results before implementing C. C does
+- B / #1092 remains an independent read-only audit under I343. Its audit evidence is published in #1096. Governance closeout of #1092 is independent. C does
   not close, alter, or take ownership of B.
 - This owner remains Refinement / Unclaimed with no selected iteration. Any SOP or review-criteria
   implementation requires a new effective claim on the target branch and a separately selected
@@ -91,7 +88,7 @@ or unknown causes as established defects.
   [census report](../../reference/TEST-005-A-ci-failure-census.md), attempt evidence, and
   [#1090](https://github.com/wjhuang88/talos/pull/1090).
 - [TEST-005-B owner](TEST-005-B-repository-wide-oracle-audit.md), #1092, and [I343](../../iterations/I343-repository-wide-oracle-audit.md);
-  treat planned or suspected findings as unverified until the audit publishes evidence.
+  retain the confidence classifications of the published audit.
 - [AGENTS.md](../../../AGENTS.md), [Testing SOP](../../sop/TESTING.md),
   [Requirement Intake](../../sop/REQUIREMENT-INTAKE.md),
   [Agent Collaboration](../../sop/AGENT-COLLABORATION.md), [Board](../../BOARD.md), and
