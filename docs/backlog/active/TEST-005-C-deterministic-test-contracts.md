@@ -1,33 +1,33 @@
 # TEST-005-C: Deterministic Test Contracts and Review Criteria
 
-**Status**: Refinement
+**Status**: Active / Claimed on #1100 publication
 **Type**: Governance Story
 **Parent Epic**: [TEST-005 / #1069](TEST-005-deterministic-testing-ci-reliability.md)
 
 | Field | Value |
 |---|---|
 | Story ID | TEST-005-C |
-| Priority | P1 (proposed; scheduling not selected) |
+| Priority | P1 (I344) |
 | Source Issue | [#1097](https://github.com/wjhuang88/talos/issues/1097) |
-| Selected Iteration | None |
+| Selected Iteration | [I344](../../iterations/I344-deterministic-test-contracts.md) |
 | Evidence inputs | Published TEST-005-A census from #1070; TEST-005-B findings published in #1096 (5138771c) |
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | None — available for a separate effective claim |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | TEST-005-C / #1097 deterministic testing SOP and review criteria |
+| Claimed At | 2026-12-01 |
 | Source Issue | #1097 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1100 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
 | Implementation PR | None |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Refine the documentation scope from A evidence and B audit findings; implementation starts only after a separate effective claim and iteration selection. |
+| Handoff / Release Condition | Effective on #1100 merge. Publish reviewed SOP and trace its criteria to A and B. |
 
 ## Identity / Goal / Value
 
@@ -75,7 +75,7 @@ or unknown causes as established defects.
   substitute for reviewing the evidence.
 - B / #1092 remains an independent read-only audit under I343. Its audit evidence is published in #1096. Governance closeout of #1092 is independent. C does
   not close, alter, or take ownership of B.
-- This owner remains Refinement / Unclaimed with no selected iteration. Any SOP or review-criteria
+- The initial registration was Refinement / Unclaimed. #1100 selects I344 on merge. Any SOP or review-criteria
   implementation requires a new effective claim on the target branch and a separately selected
   iteration.
 - Existing safety and release gates remain binding. If refinement identifies a proposed gate
