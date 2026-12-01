@@ -50,3 +50,17 @@ The following traces use revision 972137e5. They record source inspection. Execu
 | [E5 captured Git attributes](../../crates/talos-tools/src/git_write/gix_preflight_candidate_tests.rs), gix_supplied_target_tree_nested_attributes_respect_git_precedence, L3 | The malformed byte fixture recomputes its blob OID. Independent cases restore coherent entries before removing bytes or adding a traversal source with its matching OID. Assertions match InvalidInput and different reasons for parser, completeness and path checks. | Historical false-green concern addressed for these cases. Keep with Tools/Git. No new mutation run in I343. |
 | [E4 provider deadline](../../crates/talos-provider/src/credential_lifecycle/tests.rs), producer_rechecks_deadline_after_completion_clock_sample, L2 | The test pauses the publication sample, advances the clock past the producer deadline while the caller remains eligible, then releases the sample. It checks Deadline, absence of a cached credential, drained producer state and fresh source invocation on retry. | Retain as a controlled race regression under I338. The explicit ordering isolates the late publication from caller expiry. |
 | Platform budgets in CI4790 and run 46544339348 on Windows, workflow watchdog | The same macOS checkout exhausted the plugin step twice. That step wraps a suite and does not identify a particular test as the failing oracle. The Windows workspace step runs a different command and has a separate budget. | Workflow owner should compare per-test progress at cutoff. Preserve the step limit and causal uncertainty. See the [attempt-level evidence](TEST-005-A-ci-failure-census.md). |
+
+The [platform matrix](TEST-005-B-platform-coverage.md) maps each manifest to configured
+native lanes, conditional exclusions and the observations from #1090.
+
+In the Desktop fixture enabled_auto_allow_once_reports_without_manual_approval,
+exercise_auto counts manual prompts, assessments, validated review payloads and tool
+results. It also requires the before_tool_call observation. On success it compares
+the command output with the canonical workspace. On execution error it accepts a
+message containing “sandbox”. Thus the allow scenario can cover permission review
+without establishing successful native execution. The error-text check cannot
+distinguish a missing sandbox from another sandbox error. This is a suspected
+diagnostic weakness for the Desktop owner to evaluate against a typed execution
+reason. The earlier 11 failed-job observations do not identify this branch as their
+cause. [Fixture](../../crates/talos-desktop/src/runtime_host/auto_tests.rs)
