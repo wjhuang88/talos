@@ -45,6 +45,7 @@ pub struct OpenAIProvider {
     reasoning: Option<ReasoningOptions>,
     reasoning_disabled: bool,
     output_limit: Option<u32>,
+    temperature: Option<f64>,
     timeout_config: ProviderTimeoutConfig,
 }
 
@@ -67,7 +68,8 @@ impl OpenAIProvider {
         let mut isolated = self.clone();
         isolated.timeout_config.max_attempts =
             limits.max_retries.min(self.timeout_config.max_attempts);
-        let mut body = self.request_body(
+        isolated.temperature = None;
+        let mut body = isolated.request_body(
             &self.model,
             messages,
             &[],
@@ -115,6 +117,7 @@ impl OpenAIProvider {
             reasoning: None,
             reasoning_disabled: false,
             output_limit: None,
+            temperature: None,
             timeout_config: ProviderTimeoutConfig::default(),
         }
     }
@@ -158,7 +161,28 @@ impl OpenAIProvider {
         output_limit: Option<u32>,
     ) -> serde_json::Value {
         let messages = crate::reasoning_request_messages(messages, self.reasoning_disabled);
-        build_request_body(model, &messages, tools, reasoning, output_limit)
+        let mut body = build_request_body(model, &messages, tools, reasoning, output_limit);
+        if let Some(temperature) = self.temperature {
+            body["temperature"] = json!(temperature);
+        }
+        body
+    }
+
+    /// Set OpenAI-compatible sampling temperature for ordinary requests.
+    /// By default the request omits this field. Decision and permission-review
+    /// requests always omit the conversation temperature.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for values outside the inclusive range 0–2 or for NaN.
+    pub fn with_temperature(mut self, temperature: f64) -> ProviderResult<Self> {
+        if !(0.0..=2.0).contains(&temperature) {
+            return Err(ProviderError::InvalidResponse(
+                "OpenAI temperature must be finite and between 0 and 2".into(),
+            ));
+        }
+        self.temperature = Some(temperature);
+        Ok(self)
     }
 
     /// Set per-model reasoning and output token configuration.
@@ -777,4 +801,92 @@ pub fn openai_request_debug_snapshot(
         },
         "body": build_request_body(model, &messages, &[], None, None),
     })
+}
+
+#[cfg(test)]
+mod temperature_tests {
+    use super::*;
+
+    #[test]
+    fn sampling_temperature_is_explicit_and_bounded() {
+        let provider = OpenAIProvider::new("example", "example");
+        assert!(
+            provider.request_preview(&[]).unwrap()["body"]
+                .get("temperature")
+                .is_none()
+        );
+        let provider = provider.with_temperature(0.2).unwrap();
+        assert_eq!(
+            provider.request_preview(&[]).unwrap()["body"]["temperature"],
+            json!(0.2)
+        );
+        for endpoint in [0.0, 2.0] {
+            let configured = provider.clone().with_temperature(endpoint).unwrap();
+            assert_eq!(
+                configured.request_preview(&[]).unwrap()["body"]["temperature"],
+                json!(endpoint)
+            );
+        }
+        for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.1, 2.1] {
+            assert!(provider.clone().with_temperature(invalid).is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn standard_stream_sends_configured_temperature() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/chat/completions")
+            .match_body(mockito::Matcher::PartialJson(json!({"temperature": 0.2})))
+            .with_status(200)
+            .with_header("content-type", "text/event-stream")
+            .with_body("data: [DONE]\n\n")
+            .create_async()
+            .await;
+        let provider = OpenAIProvider::new("example", "example")
+            .with_base_url(server.url())
+            .with_temperature(0.2)
+            .unwrap();
+        let _events = provider
+            .stream(&[Message::User {
+                content: "hello".into(),
+            }])
+            .await
+            .unwrap();
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn isolated_decision_and_permission_review_omit_conversation_temperature() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/chat/completions")
+            .match_request(|request| {
+                let body: Value = serde_json::from_slice(request.body().unwrap()).unwrap();
+                body.get("temperature").is_none() && body["max_completion_tokens"] == 32
+            })
+            .expect(2)
+            .with_status(200)
+            .with_header("content-type", "text/event-stream")
+            .with_body("data: [DONE]\n\n")
+            .create_async()
+            .await;
+        let provider = OpenAIProvider::new("example", "example")
+            .with_base_url(server.url())
+            .with_temperature(0.2)
+            .unwrap();
+        let messages = [Message::User {
+            content: "review".into(),
+        }];
+        let limits = talos_core::provider::DecisionRequestLimits {
+            max_output_tokens: 32,
+            max_retries: 0,
+        };
+        provider.stream_decision(&messages, limits).await.unwrap();
+        provider
+            .stream_auto_review(&messages, limits)
+            .await
+            .unwrap();
+        mock.assert_async().await;
+    }
 }

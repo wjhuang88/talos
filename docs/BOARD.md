@@ -8,7 +8,7 @@
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
-[Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; Codex claim #1047 proposed, effective only upon its merge. No implementation before effective claim.
+[Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
 

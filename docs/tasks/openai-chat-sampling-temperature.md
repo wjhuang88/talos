@@ -1,6 +1,6 @@
 # PROVIDER-TEMPERATURE-001 OpenAI chat sampling temperature
 
-Status: Active upon merge. Source [Issue #1046](https://github.com/wjhuang88/talos/issues/1046).
+Status: Review. Source [Issue #1046](https://github.com/wjhuang88/talos/issues/1046).
 
 ## Scope and acceptance
 
@@ -21,6 +21,8 @@ Validate with `cargo test --locked -p talos-provider`, the governance validators
 | Governance Claim PR | #1047 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer authorized submitting the tested upstream change. Review and CI are pending. |
-| Implementation PR | Not started |
-| Last Updated | 2026-11-28 |
+| Implementation PR | #1085 |
+| Last Updated | 2026-12-01 |
 | Handoff / Release Condition | Effective claim, reviewed implementation, and a compatible published release |
+
+Implementation commit `646c9228` passed `cargo test --locked -p talos-provider`, including ordinary streaming and isolated decision and permission-review HTTP requests. Compatible registry publication remains pending.
