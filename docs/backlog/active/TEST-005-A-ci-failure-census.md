@@ -25,7 +25,7 @@
 | Governance Claim PR | #1087 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested start of the TEST-005 testing optimization series. Scope is limited to the read-only census before implementation changes. |
-| Implementation PR | Not started |
+| Implementation PR | #1090 |
 | Last Updated | 2026-12-01 |
 | Handoff / Release Condition | Effective claim, then produce the versioned sanitized census and report. |
 
