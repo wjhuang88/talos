@@ -6,6 +6,10 @@ use talos_provider::mock::MockProvider;
 
 async fn running_shell_is_cleaned_up(shutdown: bool) {
     if !talos_sandbox::create_sandbox().is_available() {
+        assert!(
+            std::env::var_os("TALOS_REQUIRE_NATIVE_SHELL_CLEANUP").is_none(),
+            "native sandbox unavailable on the required acceptance runner"
+        );
         eprintln!("native sandbox unavailable; running-shell acceptance is not verified here");
         return;
     }
