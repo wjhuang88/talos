@@ -6,9 +6,11 @@
 
 [TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic; remains open.
 
-[TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md) on closeout publication. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes. Reconcile #1070 only after the closeout reaches `main`.
+[TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md); the #1094 owner-first closeout merged and #1070 is closed. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes.
 
 [TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): In Progress / Claimed by Codex in [I343](iterations/I343-repository-wide-oracle-audit.md) via merged #1093; remains open. A evidence is published via #1090 for B's read-only audit; this closeout makes no B delivery claim.
+
+[TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Refinement / Unclaimed; registration only. SOP and test-review criteria remain unmodified until a separate effective claim and iteration selection.
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
