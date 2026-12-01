@@ -1,3 +1,5 @@
+[I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — #1097, effective on #1100 merge.
+
 [I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) - TEST-005-B / #1092 Complete / Closed on closeout publication; #1096 evidence merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`. Reconcile #1092 after closeout reaches main.
 
 [I342: CI failure census](I342-ci-failure-census.md) - TEST-005-A / #1070, Complete / Closed on closeout publication; #1090 evidence merged at `972137e5cb0aa4bb8ae98562c0fb233286863cce`.
