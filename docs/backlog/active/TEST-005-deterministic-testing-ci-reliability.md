@@ -140,8 +140,10 @@ State ownership: 正式 owner 文档为 scope/status 权威，Issue 为需求/�
 
 本 Issue 不授权重复完成 #1054 / I338，不抢占 #316 / #717 / #768 / #919 等现有任务，不改变现有 release/security gate 或正在推进的其他工作。
 
-B–G remain separately owned child scopes. A / #1070 completed in I342; its owner-first closeout merged via #1094 after evidence publication through #1090. B / #1092 is a separate claimed read-only audit in I343 via merged #1093; its findings were published in #1096 and B is Complete / Closed on closeout publication. C / #1097 is registered as Complete / Closed on closeout publication; its SOP and review criteria were published by #1101. F–G remain planning identifiers. The historical baseline is `4e41e6bf8bc10ec88b62e5d7f60e20ae4e4fd627`; refresh for any future audit or implementation. This Epic registration authorizes no implementation, gate change, or closure.
+B–G remain separately owned child scopes. A / #1070 completed in I342; its owner-first closeout merged via #1094 after evidence publication through #1090. B / #1092 is a separate claimed read-only audit in I343 via merged #1093; its findings were published in #1096 and B is Complete / Closed on closeout publication. C / #1097 is registered as Complete / Closed on closeout publication; its SOP and review criteria were published by #1101. G remains a planning identifier. The historical baseline is `4e41e6bf8bc10ec88b62e5d7f60e20ae4e4fd627`; refresh for any future audit or implementation. This Epic registration authorizes no implementation, gate change, or closure.
 
 The [D owner](TEST-005-D-shared-test-infrastructure.md) records #1103 and the I345 claim effective on #1104 merge.
 
 The [E owner](TEST-005-E-prioritized-test-remediation.md) records #1106 scope, prioritized cases and I346 acceptance.
+
+The [F owner](TEST-005-F-test-reproducibility-qualification.md) records #1111 and the I347 sampling plan.

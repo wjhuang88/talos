@@ -10,6 +10,8 @@
 
 [TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 has merged.
 
+[TEST-005-F](backlog/active/TEST-005-F-test-reproducibility-qualification.md) / #1111 — I347, Active / Claimed on claim publication.
+
 [TEST-005-E](backlog/active/TEST-005-E-prioritized-test-remediation.md) / #1106 — I346, Active / Claimed on claim publication.
 
 [TEST-005-D](backlog/active/TEST-005-D-shared-test-infrastructure.md) / #1103: I345 Active / Claimed on #1104 merge.
