@@ -84,7 +84,7 @@ fn result(messages: &[Message], id: &str) -> Value {
             _ => None,
         })
         .expect("real tool result");
-    assert!(!result.is_error, "{id}: {}", result.content);
+    assert!(!result.is_error, "fixture tool call {id} rejected");
     serde_json::from_str(&result.content).expect("JSON result")
 }
 struct CodingModel {
@@ -106,7 +106,22 @@ impl LanguageModel for CodingModel {
                     }
                     _ => None,
                 })
-                .expect("registered checkpoint installed");
+                .unwrap_or_else(|| {
+                    let id = format!("compact-{}", step - 1);
+                    let admission = messages.iter().rev().find_map(|message| match message {
+                        Message::Tool { result } if result.tool_use_id == id => Some(if result.is_error {
+                            match result.content.as_str() {
+                                "stale checkpoint snapshot" => "stale snapshot",
+                                "stale checkpoint source" => "stale source",
+                                "history/checkpoint execution unavailable" => "execution unavailable",
+                                "checkpoint admission rejected or unavailable" => "admission unavailable",
+                                _ => "other rejection",
+                            }
+                        } else { "tool returned success" }),
+                        _ => None,
+                    });
+                    panic!("missing installed projection at provider step {step}: {id} status={admission:?}");
+                });
             // Runtime resolves model aliases to authoritative source identities before
             // rendering. Test canonical bytes at that installed boundary.
             let payload = actual
