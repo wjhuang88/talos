@@ -29,9 +29,54 @@ Define the testing strategy and requirements for the Talos project.
 ### Async Tests
 
 - Use `#[tokio::test]` for async test functions.
-- Always set a timeout: `#[tokio::test(flavor = "current_thread")]` or explicit timeout.
+- `current_thread` selects a single-thread scheduler. For an operation that can hang, apply an explicit watchdog and report the last completed stage on expiry. A Tokio timeout requires the runtime to make progress; use a process-level watchdog for blocking native work.
 - Use `CancellationToken` for graceful test cleanup.
-- Mock external services (LLM providers, filesystem) with test doubles.
+- For L1 and L2 tests, use test doubles for dependencies outside the contract under test. Exercise the actual native dependency when its behavior is the L3 contract.
+
+## Contracts and review criteria
+
+Classify each new or changed test by the behavior its assertions establish. A mixed integration
+fixture may exercise several layers. Name its primary contract and identify the native or timing
+dependencies separately.
+
+| Layer | Contract | Required evidence |
+|---|---|---|
+| L1 deterministic logic | A parser, policy decision or state transition maps controlled inputs to an expected result. | Exercise positive and negative cases. Assert the decision, typed rejection or state transition. |
+| L2 deterministic component | Cooperating actors honor ordering, expiry, cancellation and publication rules. | Establish ordering with a barrier, channel or explicit poll point. Control time and inspect the resulting state and side effects. |
+| L3 native integration | The real OS, Git, filesystem, database or transport satisfies its platform contract. | Isolate resources per test. Record platform, features, reached stage and cleanup outcome. Check the externally visible effect on the target platform. |
+| L4 performance or stress | A documented resource or elapsed-time budget holds for a specified workload. | Record the budget source, native platform, load, fixture size, sample count and measurement method. Report watchdog expiry separately from a measured SLA violation. |
+
+For logic deadlines, inject a clock or use paused Tokio time and advance it at a known stage.
+System time, blocking I/O and child processes use their own time sources. Use a readiness signal
+before interrupting an operation; sleeping for an estimated duration cannot establish readiness.
+Validate the required partial order when several event orders satisfy the contract.
+
+Isolate the resources a test uses, including its workspace, database, port allocation or subprocess environment. Pass
+HOME, PATH and Git configuration to the child when possible. Document and guard unavoidable
+process-wide mutations, restore them on failure, and verify cleanup before disposing of the
+fixture. Record the seed and minimized input for a randomized failure.
+
+### Reviewing assertions and failures
+
+1. Identify the operation, the stage under test and its prerequisites. Trace how the fixture
+   reaches that stage. For negative cases, provide a coherent fixture and assert the specific
+   rejection plus the relevant unchanged state, absent side effect or invocation count.
+2. Check that the test would detect removal of the target behavior. For a high-risk refusal or
+   race, retain a red-first regression, a bounded mutation check or equivalent direct evidence.
+   In the Git attributes fixture, matching bytes and object IDs lets the malformed input reach
+   the parser. In the producer deadline fixture, a controlled clock crossing and an empty cache
+   together establish that a late credential was refused.
+3. On failure, preserve the original run, attempt, checkout, command, features, platform and
+   earliest abnormal stage. Record sanitized typed reasons and the assertions left unreached.
+   A failed prerequisites summary adds no independent failure. A same-head rerun is diagnostic;
+   compare inputs and environment before classifying discordance.
+4. Route an exception to the fixture or subsystem owner with rationale, evidence, residual risk
+   and a condition for removal. Security and permission cases retain independent security review.
+   Route proposed CI classifier, native gate or release changes through their own authorized work
+   slice with regression evidence.
+
+For reviewed examples and sampling limits, see the [CI failure census](../reference/TEST-005-A-ci-failure-census.md)
+and the [workspace oracle audit](../reference/TEST-005-B-workspace-oracle-inventory.md).
 
 ## Coverage Requirements
 
