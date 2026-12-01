@@ -6,7 +6,7 @@
     <title>Capabilities — Talos</title>
     <meta
       name="description"
-      content="Built-in coding tools, slash commands, runtime Skills, MCP transports, and the talos-runtime embeddable facade that ship with Talos v0.11.1."
+      content="Built-in coding tools, slash commands, runtime Skills, MCP transports, and the talos-runtime embeddable facade that ship with Talos v0.11.2."
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
@@ -40,7 +40,7 @@
       <header class="talos-lead">
         <h1>Capabilities</h1>
         <p>
-          What ships in Talos v0.11.1 today: built-in coding tools, parameterless
+          What ships in Talos v0.11.2 today: built-in coding tools, parameterless
           provider/model pickers, explicit local image attachments for confirmed
           vision-capable models, runtime Skills, MCP stdio tools, a read-only loopback
           dashboard, and the <code>talos-runtime</code> embeddable facade.
@@ -232,8 +232,8 @@ env = {}</code></pre>
         <h2>Embedding Talos in Rust</h2>
         <p>Add the published facade as your only direct Talos dependency:</p>
         <div class="talos-codeblock"><pre><code>[dependencies]
-talos-runtime = "0.11.1"</code></pre></div>
-        <p>Use <a href="https://github.com/wjhuang88/talos/blob/v0.11.1/crates/talos-runtime/examples/quickstart.rs" rel="noopener">the quickstart example</a> for a custom provider and <a href="https://github.com/wjhuang88/talos/blob/v0.11.1/docs/reference/I280-RUNTIME-FACADE-MIGRATION.md" rel="noopener">the facade migration guide</a> for re-exported types. This remains a pre-1.0 API.</p>
+talos-runtime = "0.11.2"</code></pre></div>
+        <p>Use <a href="https://github.com/wjhuang88/talos/blob/v0.11.2/crates/talos-runtime/examples/quickstart.rs" rel="noopener">the quickstart example</a> for a custom provider and <a href="https://github.com/wjhuang88/talos/blob/v0.11.2/docs/reference/I280-RUNTIME-FACADE-MIGRATION.md" rel="noopener">the facade migration guide</a> for re-exported types. This remains a pre-1.0 API.</p>
         <p>
           Rust applications can depend on the <code>talos-runtime</code>
           crate to embed the core agent loop without linking Talos CLI or
