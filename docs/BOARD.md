@@ -6,6 +6,8 @@
 
 [TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic. [TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Active / Claimed in I342 upon merge of #1087, 30-day CI failure census and taxonomy. Read-only audit only; no implementation or CI gate changes; coordinate existing TEST-001/003 and other owners.
 
+[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md): Refinement / Unclaimed, draft repository-wide oracle audit scope; no Issue, iteration, claim, or implementation authority yet. A/#1070 close independently.
+
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
 [Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
