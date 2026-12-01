@@ -6605,8 +6605,57 @@ fn assert_recovery_receipts_verify(durable: &talos_session::DurableSession, expe
     }
 }
 
+// Report only fixture-owned stage names and typed outcomes. Tool payloads and
+// provider error messages can contain transcript text.
+fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
+    let status = match events.iter().find_map(completed_status) {
+        Some(TurnCompletionStatus::Success { .. }) => "success",
+        Some(TurnCompletionStatus::Error { .. }) => "error",
+        Some(TurnCompletionStatus::Cancelled) => "cancelled",
+        None => "missing completion",
+    };
+    let first = events.iter().find_map(|event| {
+        if let Some(AgentEvent::ToolResult { result, .. }) = progress_event(event)
+            && result.is_error
+        {
+            let stage = match result.tool_use_id.as_str() {
+                "recover-user-5" | "recover-user-9" => "history_search(user)",
+                "recover-omitted" | "recover-omitted-reopened" => "history_search(omitted)",
+                _ => "tool execution",
+            };
+            return Some(stage.to_owned());
+        }
+        if let SessionEvent::ModelCheckpointTerminal {
+            operation_id,
+            outcome,
+            ..
+        } = event
+            && !matches!(outcome, talos_core::session::CompactOutcome::Applied { .. })
+        {
+            return Some(format!("checkpoint {operation_id}: {outcome:?}"));
+        }
+        None
+    });
+    if status == "success" && first.is_none() {
+        return None;
+    }
+    Some(format!(
+        "turn={status}, first refusal={}",
+        first.as_deref().unwrap_or("unobserved")
+    ))
+}
+
+#[tokio::test]
+async fn checkpoint_failure_reports_first_refused_stage_without_tool_payload() {
+    run_checkpoint_actor_fixture(true).await;
+}
+
 #[tokio::test]
 async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor() {
+    run_checkpoint_actor_fixture(false).await;
+}
+
+async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
     use talos_core::tool::ToolNature;
     use talos_permission::{PermissionDecision, PermissionEngine, PermissionRule};
     const TASK_STATE: &str = r#"{"completed":"baseline scan done","in_progress":"local recount active","pending":"final report pending","open_loops":"missing-source.json unavailable; do not retry","facts":"local count verified as 42","assumptions":"recount may be necessary; unverified","next_step":"verify final total locally"}"#;
@@ -6743,7 +6792,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                 _ => None,
             })
             .expect("actual next-step result");
-        assert!(!result.is_error, "{}", result.content);
+        assert!(!result.is_error, "checkpoint fixture tool rejected");
         let report: serde_json::Value = serde_json::from_str(&result.content).expect("report");
         assert_eq!(report["verified_total"], 42);
         assert_eq!(report["observations"], 5);
@@ -6753,6 +6802,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         ))
     }
     struct CheckpointModel {
+        refuse_user_search: bool,
         step: AtomicUsize,
         recent_tail: std::sync::Mutex<Option<Vec<Message>>>,
         stable_prefix_hash: std::sync::Mutex<Option<Vec<u8>>>,
@@ -6866,12 +6916,12 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             if let Message::Tool { result } = message
                                 && result.tool_use_id == format!("checkpoint-{}", step - 1)
                             {
-                                return Some((&result.content, result.is_error));
+                                return Some(result.is_error);
                             }
                             None
                         });
                         panic!(
-                            "installed checkpoint missing in provider step {step}; submission: {submission:?}; terminal outcomes: {outcomes:?}"
+                            "installed checkpoint missing in provider step {step}; submission error flag: {submission:?}; terminal count: {}", outcomes.len()
                         );
                     });
                 assert_task_state(&checkpoint);
@@ -6893,7 +6943,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                                 _ => None,
                             })
                             .expect("discovery result in real continuation");
-                        assert!(!result.is_error, "{}", result.content);
+                        assert!(!result.is_error, "checkpoint fixture tool rejected");
                         let discovery: serde_json::Value =
                             serde_json::from_str(&result.content).expect("discovery JSON");
                         let checkpoint = task_checkpoint(
@@ -7066,7 +7116,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                                         "rediscover-b"
                                     } =>
                             {
-                                assert!(!result.is_error, "{}", result.content);
+                                assert!(!result.is_error, "checkpoint fixture tool rejected");
                                 serde_json::from_str::<serde_json::Value>(&result.content).ok()
                             }
                             _ => None,
@@ -7077,7 +7127,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             call: talos_core::message::ToolCall {
                                 id: format!("recover-user-{step}"),
                                 name: "history_search".into(),
-                                input: serde_json::json!({"mode":"search", "snapshot":discovery["snapshot"], "query":"userconstraintfact"}),
+                                input: serde_json::json!({"mode":"search", "snapshot": if self.refuse_user_search { serde_json::json!("invalid-fixture-snapshot") } else { discovery["snapshot"].clone() }, "query":"userconstraintfact"}),
                             },
                             provenance: talos_core::tool::ToolProvenance::Native,
                             summary_fields: vec![],
@@ -7102,6 +7152,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                         },
                     ]
                 }
+                6 if self.refuse_user_search => success_events("finished after refused search"),
                 6 | 10 => {
                     let user_result = messages
                         .iter()
@@ -7115,7 +7166,10 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("old user search result");
-                    assert!(!user_result.is_error, "{}", user_result.content);
+                    assert!(
+                        !user_result.is_error,
+                        "checkpoint fixture user search rejected"
+                    );
                     let user_found: serde_json::Value =
                         serde_json::from_str(&user_result.content).expect("user search JSON");
                     // After restart, prior search/detail outputs are also valid
@@ -7147,7 +7201,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("recovery result");
-                    assert!(!result.is_error, "{}", result.content);
+                    assert!(!result.is_error, "checkpoint fixture tool rejected");
                     let found: serde_json::Value =
                         serde_json::from_str(&result.content).expect("found");
                     assert!(
@@ -7216,7 +7270,10 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("old user detail result");
-                    assert!(!user_result.is_error, "{}", user_result.content);
+                    assert!(
+                        !user_result.is_error,
+                        "checkpoint fixture user search rejected"
+                    );
                     let user_detail: serde_json::Value =
                         serde_json::from_str(&user_result.content).expect("user detail JSON");
                     assert_eq!(
@@ -7240,7 +7297,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("detail result");
-                    assert!(!result.is_error, "{}", result.content);
+                    assert!(!result.is_error, "checkpoint fixture tool rejected");
                     let detail: serde_json::Value =
                         serde_json::from_str(&result.content).expect("detail");
                     assert!(
@@ -7317,6 +7374,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             PermissionDecision::Allow,
         ));
         let restarted_model = Arc::new(CheckpointModel {
+            refuse_user_search: false,
             step: AtomicUsize::new(8),
             recent_tail: std::sync::Mutex::new(None),
             stable_prefix_hash: std::sync::Mutex::new(None),
@@ -7531,8 +7589,8 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         .collect();
     // Exceed the former total-history source limit while retaining enough
     // request budget to exercise voluntary model checkpointing, not rejection.
-    let compact_fixture =
-        std::env::var("TALOS_TEST_CHECKPOINT_FIXTURE").as_deref() == Ok("compact");
+    let compact_fixture = refuse_user_search
+        || std::env::var("TALOS_TEST_CHECKPOINT_FIXTURE").as_deref() == Ok("compact");
     let filler_records = if compact_fixture { 128 } else { 8300 };
     raw.extend((0..filler_records).map(|i| Message::User {
         content: format!("prior {i}: {}", "x".repeat(256)),
@@ -7722,6 +7780,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
     .expect("original export JSON");
     let original_markdown = talos_session::export_markdown(&original_entries);
     let model = Arc::new(CheckpointModel {
+        refuse_user_search,
         step: AtomicUsize::new(100),
         recent_tail: std::sync::Mutex::new(None),
         stable_prefix_hash: std::sync::Mutex::new(None),
@@ -7808,10 +7867,23 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             task.is_finished(),
         )
     });
-    assert!(captured.iter().any(|event| matches!(
-        completed_status(event),
-        Some(TurnCompletionStatus::Success { .. })
-    )));
+    if refuse_user_search {
+        let failure = checkpoint_turn_failure(&captured);
+        handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("shutdown");
+        task.await.expect("actor stopped");
+        assert_eq!(
+            failure.as_deref(),
+            Some("turn=success, first refusal=history_search(user)")
+        );
+        return;
+    }
+    if let Some(failure) = checkpoint_turn_failure(&captured) {
+        panic!("second checkpoint submission: {failure}");
+    }
     let terminals: Vec<_> = captured
         .iter()
         .filter_map(|event| match event {
