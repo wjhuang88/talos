@@ -194,3 +194,6 @@ pub(crate) fn workspace_relative_display(path: &std::path::Path, root: &std::pat
 
 #[cfg(all(feature = "git", feature = "shell"))]
 pub mod session_worktrees;
+
+#[cfg(all(test, feature = "network"))]
+mod http_test_support;

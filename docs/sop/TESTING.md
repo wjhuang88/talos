@@ -161,3 +161,32 @@ python3 scripts/test_ci_change_classifier.py
 - No deleting failing tests to "pass". Fix the code or fix the test.
 - New public APIs must have at least one test demonstrating usage.
 - Security-sensitive code (sandbox, permission) must include adversarial test cases.
+
+### Shared fixtures for HTTP tool tests
+
+The network-enabled unit tests in `talos-tools` share
+`http_test_support::read_request_headers`. Use it when a loopback server must
+receive a complete request before sending a response or injecting a recovery
+action. It consumes through the first header terminator and leaves the body for
+the caller. Its errors distinguish premature EOF, the 16 KiB limit and the
+five-second watchdog. Validate the helper with in-memory streams and Tokio's
+paused clock. Run the consumers over loopback to exercise reqwest and framing.
+
+```sh
+cargo test --locked -p talos-tools --features network,file-write --lib http_test_support
+cargo test --locked -p talos-tools --features network,file-write --lib
+```
+
+The I345 fixture inventory determined the following reuse boundaries.
+
+| Capability | Existing consumer and boundary |
+|---|---|
+| Time and ordering | Tokio's dev-only `test-util` supports paused time. The chunked-body tests in `http_request/body_limit_tests.rs` and `save_url/tests.rs` release the server with a oneshot after observing the reader result. |
+| Workspace and environment | Tools tests use the existing `tempfile` dev dependency. The CLI's `test_support::HOME_ENV_MUTEX` coordinates process-wide changes within its test binary. #316 owns HOME isolation. |
+| Process lifetime | CLI `i255_plugin_e2e` starts the built CLI executable. Agent checkpoint tests spawn their own test binary. Each owns a distinct child protocol. #717 retains its existing scope. |
+| Transport and faults | HTTP request, save and recovery tests share the bounded header reader. The recovery fixture invokes its action after receiving headers. Socket behavior and recovery callbacks remain local to their callers. |
+| Events and diagnostics | Agent scheduler tests observe typed events through their queue receiver. HTTP fixtures report I/O error kinds with operation-specific context at the caller. |
+
+The shared module compiles under `cfg(all(test, feature = "network"))`. Save
+consumers also require `file-write`. The fixture uses the existing Tokio
+dependency and exposes no production API.

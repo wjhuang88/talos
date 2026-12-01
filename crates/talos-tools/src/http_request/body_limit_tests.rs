@@ -11,7 +11,9 @@ async fn response(
     let address = listener.local_addr().expect("address");
     let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.expect("accept");
-        super::test_support::read_request_headers(&mut stream).await;
+        crate::http_test_support::read_request_headers(&mut stream)
+            .await
+            .expect("fixture request headers");
         stream
             .write_all(
                 format!(
@@ -68,7 +70,9 @@ async fn oversized_chunked_body_does_not_wait_for_end_of_stream() {
     let (finish, finished) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.expect("accept");
-        super::test_support::read_request_headers(&mut stream).await;
+        crate::http_test_support::read_request_headers(&mut stream)
+            .await
+            .expect("fixture request headers");
         stream
             .write_all(
                 b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n3\r\ndef\r\n",
