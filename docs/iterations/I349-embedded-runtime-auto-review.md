@@ -12,7 +12,7 @@ Status: Active on claim publication.
 | Work Slice | #623 / I349 host-configured embedded Auto review under ADR-109 |
 | Claimed At | 2026-12-02 |
 | Source Issue | #623 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1141 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Requires exact-head independent API/security review and CI before merge. |
 | Implementation PR | Pending |
