@@ -3534,11 +3534,22 @@ impl AddPlan {
             .args(["--no-pager", "var", variable])
             .env_clear()
             .envs(&self.environment);
-        let output = self.run_command(command, std::time::Duration::from_secs(10), 16 * 1024).await
+        let output = self
+            .run_command_output(command, std::time::Duration::from_secs(10), 16 * 1024)
+            .await
             .map_err(|error| match error {
                 GitToolError::InvalidInput(_) => error,
-                _ => GitToolError::InvalidInput("Git configuration path discovery unavailable; use a separately authorized invocation".into()),
+                _ => GitToolError::InvalidInput(format!(
+                    "Git configuration path discovery unavailable ({variable}, runner failure); use a separately authorized invocation"
+                )),
             })?;
+        if !output.status.success() {
+            return Err(GitToolError::InvalidInput(format!(
+                "Git configuration path discovery unavailable ({variable}, exit code {:?}); use a separately authorized invocation",
+                output.status.code()
+            )));
+        }
+        let output = output.stdout;
         if output.is_empty() {
             return Ok(Vec::new());
         }
