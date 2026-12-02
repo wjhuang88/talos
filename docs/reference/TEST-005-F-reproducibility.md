@@ -1,0 +1,97 @@
+# TEST-005-F qualification evidence
+
+I347 records observations per revision, platform and fixture. A changed base or
+a changed test starts a new sample. A single native pass demonstrates execution
+on that runner. It cannot determine the historical cause of an intermittent failure.
+
+## Agent and Session native qualification
+
+Revision `18d031af8bd3621cf0d8b37a2c25388670947668` is the reviewed
+implementation head of #1108, merged as `03b4ca853a0c17e5eacbaf8d5786a5f98dbadd91`.
+[Windows workspace](https://github.com/wjhuang88/talos/actions/runs/46682405867/job/142768948844)
+and [macOS preflight](https://github.com/wjhuang88/talos/actions/runs/46682405867/job/142768948773)
+each logged passes for the following named tests in run 46682405867, attempt 1.
+The Windows image was windows-2025-vs2026 version 20261123.321.1. The macOS
+image was macos-15-arm64 version 20261123.0558.1. The repository pins Rust
+1.99.0. SHA-256 of Cargo.lock at the checked revision is
+`0abc3ba8d53eee912b157692499de661de4adbec48f50d52418c702f05326240`.
+
+| Crate | Test | Windows observed passes | macOS observed passes |
+|---|---|---:|---:|
+| talos-agent | session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor | 1 | 1 |
+| talos-agent | session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload | 1 | 1 |
+| talos-session | fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit | 1 | 1 |
+| talos-runtime | checkpoint_coding_tests::runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery | 1 | 2 |
+
+The Windows job logged `TALOS_TEST_CHECKPOINT_FIXTURE=full` and selected the
+actor success case with `cargo test --locked -p talos-agent --lib` and its exact
+test name. Its workspace command ran the remaining cases with workspace-unified
+features. The macOS job logged `TALOS_TEST_CHECKPOINT_FIXTURE=compact` and ran
+the locked workspace selection in release preflight. The job links above contain
+the environment and commands. Transitive feature lists were not captured.
+
+The two macOS Runtime invocations came from one preflight. The earlier
+[macOS failure](https://github.com/wjhuang88/talos/actions/runs/46676055483/job/142746044764)
+on bed0c3282 first reported a missing installed projection, followed by a
+turn-completion assertion. The later revision added admission diagnostics.
+These runs establish no cause for the earlier missing projection.
+
+## Linux evidence collected during remediation
+
+At `bed0c3282077ba6f9c7b7b09de4b80a39bb6ca7f`, locked default features and
+rustc 1.99.0, the Agent refusal case passed 20 isolated invocations and 10 pairs
+of concurrent processes (20 executions). The actor success case and Session
+receipt case each passed 20 isolated invocations. Each command selected exactly
+one named library test. Linux shell environment overrides for the actor fixture were not recorded; its effective size in those cohorts is unknown. The controlled refusal selects its compact fixture in code. Preserve the original revision when reproducing:
+
+```sh
+cargo test --locked -p talos-agent --lib session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload -- --exact
+cargo test --locked -p talos-agent --lib session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor -- --exact
+cargo test --locked -p talos-session --lib fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit -- --exact
+```
+
+[Refusal execution record](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7315751946)
+and [isolated success/receipt record](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7316016716).
+
+## Desktop evidence
+
+At `87c3e48cea3db5fc11e2bc3093604a492882196b`, the Linux shutdown test passed
+20 isolated executions. Shutdown and interrupt then passed in 20 two-thread
+batches. Each invocation checked the named result and the absence of the
+sandbox-unavailable message under `--nocapture`.
+[Linux execution record](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7315676232).
+
+The initial macOS suite at that revision captured stderr on success, so the
+sandbox availability branch could not be distinguished. At
+`b54cbb0e8cdc11d4ecae2f65c314ec6a61f74425`, the native job explicitly set
+`TALOS_REQUIRE_NATIVE_SHELL_CLEANUP=1` and logged both named tests passing.
+An unavailable sandbox would have failed this run. The original shutdown
+failure remains documented in the B audit.
+[Strict macOS run](https://github.com/wjhuang88/talos/actions/runs/46679042856/job/142757617518).
+
+## Concurrent Linux qualification at 18d031af8
+
+The actor success, receipt boundary and Runtime recovery tests each passed 20/20
+executions. Each batch launched two independent Cargo processes for the same
+named test, with separate temporary session directories, and waited for both
+before launching the next pair. All 30 pairs passed on their first attempt.
+The two default-feature commands appear above. The Runtime command was:
+
+```sh
+cargo test --locked -p talos-runtime --features shared-composition --lib checkpoint_coding_tests::runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery -- --exact
+```
+
+The same Runtime command also passed 20/20 consecutive isolated invocations at
+18d031af8. Each invocation required the qualified test name and a successful
+process exit. All concurrent batches finished before this isolated cohort began.
+
+The diff from bed0c3282 to 18d031af8 changes only the Runtime test source.
+Agent and Session cohorts above retain their actual revisions. The Linux host
+and GitHub-hosted runners are distinct environments. No cross-platform or
+cross-revision discordance rate is inferred from these observations.
+
+## Residuals
+
+I346 owns unresolved causes and any additional fixes. G consumes the recorded
+denominators and attempt links. Requalify changed test behavior at its new
+revision before adding results to any of these cohorts.

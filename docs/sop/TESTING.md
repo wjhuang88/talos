@@ -75,8 +75,9 @@ fixture. Record the seed and minimized input for a randomized failure.
    Route proposed CI classifier, native gate or release changes through their own authorized work
    slice with regression evidence.
 
-For reviewed examples and sampling limits, see the [CI failure census](../reference/TEST-005-A-ci-failure-census.md)
-and the [workspace oracle audit](../reference/TEST-005-B-workspace-oracle-inventory.md).
+For reviewed examples and sampling limits, see the [CI failure census](../reference/TEST-005-A-ci-failure-census.md),
+the [workspace oracle audit](../reference/TEST-005-B-workspace-oracle-inventory.md)
+and the [revision-specific qualification report](../reference/TEST-005-F-reproducibility.md).
 
 ## Coverage Requirements
 
