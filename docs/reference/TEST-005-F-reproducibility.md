@@ -23,6 +23,13 @@ image was macos-15-arm64 version 20261123.0558.1. The repository pins Rust
 | talos-session | fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit | 1 | 1 |
 | talos-runtime | checkpoint_coding_tests::runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery | 1 | 2 |
 
+The Windows job logged `TALOS_TEST_CHECKPOINT_FIXTURE=full` and selected the
+actor success case with `cargo test --locked -p talos-agent --lib` and its exact
+test name. Its workspace command ran the remaining cases with workspace-unified
+features. The macOS job logged `TALOS_TEST_CHECKPOINT_FIXTURE=compact` and ran
+the locked workspace selection in release preflight. The job links above contain
+the environment and commands. Transitive feature lists were not captured.
+
 The two macOS Runtime invocations came from one preflight. The earlier
 [macOS failure](https://github.com/wjhuang88/talos/actions/runs/46676055483/job/142746044764)
 on bed0c3282 first reported a missing installed projection, followed by a
@@ -33,9 +40,9 @@ These runs establish no cause for the earlier missing projection.
 
 At `bed0c3282077ba6f9c7b7b09de4b80a39bb6ca7f`, locked default features and
 rustc 1.99.0, the Agent refusal case passed 20 isolated invocations and 10 pairs
-of concurrent processes (20 executions). The full actor success case and Session
+of concurrent processes (20 executions). The actor success case and Session
 receipt case each passed 20 isolated invocations. Each command selected exactly
-one named library test. Preserve the original revision when reproducing:
+one named library test. Linux shell environment overrides for the actor fixture were not recorded; its effective size in those cohorts is unknown. The controlled refusal selects its compact fixture in code. Preserve the original revision when reproducing:
 
 ```sh
 cargo test --locked -p talos-agent --lib session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload -- --exact
@@ -64,7 +71,7 @@ failure remains documented in the B audit.
 
 ## Concurrent Linux qualification at 18d031af8
 
-The full actor, receipt boundary and Runtime recovery tests each passed 20/20
+The actor success, receipt boundary and Runtime recovery tests each passed 20/20
 executions. Each batch launched two independent Cargo processes for the same
 named test, with separate temporary session directories, and waited for both
 before launching the next pair. All 30 pairs passed on their first attempt.
