@@ -66,9 +66,17 @@ pub(crate) mod tests {
                     format!("{}/target", origin.url())
                 };
                 let forbidden_get = target.mock("GET", "/target").expect(0).create_async().await;
-                let forbidden_post = target.mock("POST", "/target").expect(0).create_async().await;
+                let forbidden_post = target
+                    .mock("POST", "/target")
+                    .expect(0)
+                    .create_async()
+                    .await;
                 let same_get = origin.mock("GET", "/target").expect(0).create_async().await;
-                let same_post = origin.mock("POST", "/target").expect(0).create_async().await;
+                let same_post = origin
+                    .mock("POST", "/target")
+                    .expect(0)
+                    .create_async()
+                    .await;
                 let redirect = origin
                     .mock("POST", path)
                     .match_header(header, value)
