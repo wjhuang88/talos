@@ -84,8 +84,7 @@ pub(crate) async fn dispatch(
     if expires.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
         return Err(invalid("Bedrock ephemeral image expired before dispatch"));
     }
-    client
-        .execute(request)
+    crate::inference_http::execute(&client, request)
         .await
         .map_err(|_| ProviderError::NetworkError("Bedrock dispatch failed".into()))
 }

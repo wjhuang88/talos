@@ -314,7 +314,7 @@ impl OpenAIResponsesClient {
                     .header("Content-Type", "application/json")
                     .json(body)
             };
-            let request = builder.send();
+            let request = crate::inference_http::send(client, builder);
 
             let response = match tokio::time::timeout(dispatch_timeout, request).await {
                 Ok(result) => result,

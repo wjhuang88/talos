@@ -139,8 +139,7 @@ impl GeminiTransport {
             if Instant::now() >= deadline {
                 return Err(invalid("Gemini dispatch timed out"));
             }
-            let response = request
-                .send()
+            let response = crate::inference_http::send(&self.client, request)
                 .await
                 .map_err(|_| ProviderError::NetworkError("Gemini request failed".into()))?;
             if !response.status().is_success() {

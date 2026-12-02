@@ -318,7 +318,7 @@ impl OpenAIProvider {
                     .header("Content-Type", "application/json")
                     .json(&body)
             };
-            let request_fut = builder.send();
+            let request_fut = crate::inference_http::send(client, builder);
 
             let remaining = deadline
                 .map(|expires| expires.saturating_duration_since(std::time::Instant::now()));

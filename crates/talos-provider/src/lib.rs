@@ -344,11 +344,11 @@ impl AnthropicProvider {
             } else {
                 request.bearer_auth(&self.api_key)
             };
-            let request_fut = request
+            let request = request
                 .header("anthropic-version", ANTHROPIC_VERSION)
                 .header("content-type", "application/json")
-                .json(&body)
-                .send();
+                .json(&body);
+            let request_fut = crate::inference_http::send(client, request);
 
             let remaining = deadline
                 .map(|expires| expires.saturating_duration_since(std::time::Instant::now()));

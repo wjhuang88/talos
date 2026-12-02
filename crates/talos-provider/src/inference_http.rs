@@ -1,6 +1,6 @@
 //! Inference HTTP policy. Provider retry loops, not the HTTP client, own dispatch credit.
 
-use reqwest::{Client, ClientBuilder};
+use reqwest::{Client, ClientBuilder, Request, RequestBuilder, Response};
 use talos_core::provider::{ProviderError, ProviderResult};
 
 pub(crate) fn client_builder() -> ClientBuilder {
@@ -15,6 +15,35 @@ pub(crate) fn initialized(client: &Option<Client>) -> ProviderResult<&Client> {
     client.as_ref().ok_or_else(|| {
         ProviderError::InvalidResponse("inference HTTP client initialization failed".into())
     })
+}
+
+// I340's dynamic lease path is an explicitly library-only sub-deliverable.
+// D–G supply trusted enrollment and runtime wiring; keep the private API compiled.
+#[cfg_attr(not(test), allow(dead_code, reason = "I340 library-only dynamic admission; D–G host wiring pending"))]
+mod dynamic;
+
+// The only final inference handoff. Ownership prevents mutation after sealing.
+// Legacy adapters retain their existing endpoint, header and signing semantics.
+struct SealedRequest(Request);
+
+impl SealedRequest {
+    async fn dispatch(self, client: &Client) -> Result<Response, reqwest::Error> {
+        client.execute(self.0).await
+    }
+}
+
+pub(crate) async fn send(
+    client: &Client,
+    builder: RequestBuilder,
+) -> Result<Response, reqwest::Error> {
+    execute(client, builder.build()?).await
+}
+
+pub(crate) async fn execute(
+    client: &Client,
+    request: Request,
+) -> Result<Response, reqwest::Error> {
+    SealedRequest(request).dispatch(client).await
 }
 
 pub(crate) fn redirect_error() -> ProviderError {
