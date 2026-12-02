@@ -451,3 +451,34 @@ boundary here; aliases, linked worktree, absent HOME, direct child-read
 and negative-absence proof, and original Scoop acceptance remain unresolved.
 Strict D1 remains operative. No production activation, permission change,
 new dependency, user-facing behavior change or #919 closure.
+
+
+## 2026-12-02 B decision checkpoint after native matrix
+
+#1133 merged `f669daa2fdf477bf030b27bb03886da5e044f4d2`; exact head
+`ece8f4390a61fc2c0bfb8c82a9132ae7be560a6b`, CI #4989 12/12 success,
+76/76 native source-only rows, both governance checks and independent
+APPROVE [7339529032](https://github.com/wjhuang88/talos/pull/1133#issuecomment-7339529032).
+All four expected refusal receipts passed; no rebound/Scoop equivalence,
+child I/O or absence proof. Prior published plan and scope unchanged.
+
+The [option B decision checkpoint](../proposals/i324-b-source-specific-trust-contract.md#2026-12-02--bounded-decision-after-76-native-source-rows)
+now maps the actual Accepted ADR-089 and source code to A (strict D1) and
+B1 (conditional trusted installation with an independently established
+enforcing boundary). B1 is proposed exact policy text, not accepted;
+ordinary Scoop enforcement remains unidentified. Require independent
+security/API disposition of concrete alternatives and any resolver-source
+extension before a binding decision. Do not expand the matrix by default.
+No runtime code or permission changes. D1 remains the conservative gate,
+existing accepted missing-query refusal remains operative, #919 stays Open.
+
+Independent review [7341676628](https://github.com/wjhuang88/talos/pull/1135#issuecomment-7341676628)
+selected A, rejected B1 runtime activation, and requested documentation
+changes for overlapping repository/loader namespace control (worktree cwd).
+Revised B1 text retains repository/config/input attackers in scope and
+requires independent enforcement of separation; no such mechanism is
+identified. CI #5005 passed all six applicable jobs, six scope-skipped;
+review remains a separate gate. Bounded pure supplied-input lexical
+nomination may be developed as non-activating evidence, not production
+permission. No Accepted ADR or product change. Re-review and fresh CI
+required on the revised head.
