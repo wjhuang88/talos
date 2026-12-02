@@ -6619,7 +6619,8 @@ fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
             && result.is_error
         {
             let stage = match result.tool_use_id.as_str() {
-                "recover-user-5" | "recover-user-9" => "history_search(user)",
+                "recover-user-5" => "history_search(user, step 5)",
+                "recover-user-9" => "history_search(user, step 9)",
                 "recover-omitted" | "recover-omitted-reopened" => "history_search(omitted)",
                 _ => "tool execution",
             };
@@ -7877,7 +7878,7 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         task.await.expect("actor stopped");
         assert_eq!(
             failure.as_deref(),
-            Some("turn=success, first refusal=history_search(user)")
+            Some("turn=success, first refusal=history_search(user, step 5)")
         );
         return;
     }
