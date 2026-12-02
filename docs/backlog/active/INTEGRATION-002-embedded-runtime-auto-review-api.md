@@ -40,7 +40,7 @@ the host to depend on `talos-cli`/`talos-tui` or construct internal actors.
 ## Exclusions
 
 No default authorization, CLI global-config loading, new permission policy, browser/MCP/business
-operation expansion, implicit durable grants, recursive tool calls..
+operation expansion, implicit durable grants, recursive tool calls.
 
 ## Dependencies And Decisions
 
