@@ -22,9 +22,9 @@ Registration merged in #1114. I348 starts on publication of this claim. F qualif
 | Work Slice | TEST-005-G / #1113 continuous CI quality |
 | Claimed At | 2026-12-02 |
 | Source Issue | #1113 |
-| Governance Claim PR | PR_PENDING |
+| Governance Claim PR | #1117 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
 | Implementation PR | Pending |
 | Last Updated | 2026-12-02 |
-| Handoff / Release Condition | Effective on PR_PENDING merge. Publish the executable reporter, review route and verified run evidence. |
+| Handoff / Release Condition | Effective on #1117 merge. Publish the executable reporter, review route and verified run evidence. |
