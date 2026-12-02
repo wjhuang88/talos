@@ -388,7 +388,20 @@ async fn cancelled_plan_receipt_prevents_descendant_delayed_write() {
     let mut command = tokio::process::Command::new("sh");
     command.current_dir(root.path()).args([
         "-c",
-        "sh -c 'echo $$ > descendant; touch ready; while test ! -f release; do sleep 0.1; done; printf forbidden > delayed' & wait",
+        r#"sh -c '
+            echo $$ > descendant && touch ready || exit 1
+            attempts=0
+            while test ! -f release; do
+                test -f ready || exit 1
+                if test "$attempts" -ge 200; then
+                    touch fixture-expired
+                    exit 1
+                fi
+                attempts=$((attempts + 1))
+                sleep 0.1
+            done
+            printf forbidden > delayed
+        ' & wait"#,
     ]);
     let task = tokio::spawn(async move {
         plan.run_command(command, std::time::Duration::from_secs(10), 1024)
@@ -419,6 +432,7 @@ async fn cancelled_plan_receipt_prevents_descendant_delayed_write() {
             || (observed.status.success() && String::from_utf8_lossy(&observed.stdout).trim().starts_with('Z'))),
         "descendant still live or observation failed: {observed:?}"
     );
+    assert!(!root.path().join("fixture-expired").exists());
     assert!(!root.path().join("delayed").exists());
 }
 
