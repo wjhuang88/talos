@@ -23,7 +23,7 @@ Acceptance requires distinguishing the first failed operation and sanitized refu
 | Work Slice | TEST-005-E-RECEIPT / #1127 Windows fork receipt failure during append |
 | Claimed At | 2026-12-02 |
 | Source Issue | #1127 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1131 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requires repair and native verification before #1069 closes. |
 | Implementation PR | Pending |
