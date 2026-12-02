@@ -28,3 +28,46 @@ Continue with the Windows receipt bound and Desktop descendant shutdown observat
 Source evidence: docs/reference/TEST-005-B-workspace-oracle-inventory.md and docs/backlog/active/TEST-005-deterministic-testing-ci-reliability.md. Implementation begins after the collaboration claim is published.
 
 Selected iteration: [I346](../../iterations/I346-prioritized-test-remediation.md).
+
+## Remediation evidence and remaining ownership
+
+The [B oracle inventory](../../reference/TEST-005-B-workspace-oracle-inventory.md)
+traced eight functions across Agent, Desktop, Session, Tools and Provider. The
+other 18 workspace members have target and platform inventories. Runtime received
+additional named recovery qualification after the original audit. The inventory
+establishes the sampling boundary for this disposition.
+
+| Evidence group | Verified behavior or disposition |
+|---|---|
+| E1 checkpoint actor | #1108 added a controlled actor refusal and retained successful operation-ID and durable-state assertions. F records matched Linux observations and separate native samples. CI4728 remains the original Windows failure with unconfirmed cause. |
+| E2 recovered-source binding | The traced test controls expiry and cancellation, checks foreign and changed content and inspects durable IDs. Retain this regression under Agent/Session. |
+| E3 Git auto-review | CI4657 failed at discovery before later auto-review assertions. The original I324/#919 owner is open. That P1 discovery residual requires separate acceptance before Epic closure if still unresolved. |
+| E4 provider deadline | The reviewed fixture controls publication ordering and checks deadline rejection, cache state and producer retry. Retain the I338 regression. |
+| E5 Git attributes | #928 corrected fixture object identity and differentiated parser, completeness and path failures. The B trace verified the resulting assertions. |
+| E6 existing owners | #316 remains open for process HOME isolation and #717 remains open for Windows handle ownership. #768 closed through the socket fixture remediation. TEST-002/I227 remains completed. |
+| E7 non-test failures | The A census separates format, feature compilation and governance failures from named tests. #1110 separated Windows test build and execution budgets. Retain the original suite timeout even after a successful native run. |
+
+The Windows receipt regression in #1108 checks the typed refusal and durable
+file digest. The macOS Desktop regressions in #1109 require native sandbox
+execution and verify descendant cleanup after successful shutdown. The
+[qualification report](../../reference/TEST-005-F-reproducibility.md) identifies
+each tested revision and native job. The separate Desktop auto-review sandbox
+error-text branch remains a P2 diagnostic concern for Desktop. Native shutdown
+acceptance does not exercise that branch.
+
+### Open causal investigations
+
+I346/#1106 retains the following observations until a narrower issue assumes
+ownership or the subsystem supplies causal evidence. Passing later revisions and
+the F sample counts establish the tested behavior at their recorded revisions.
+
+| Observation | Evidence still needed for closure | Responsible subsystem |
+|---|---|---|
+| P1 Windows receipt unavailable, run 46601089209 | Capture the first refusal on the native failing path, identify the responsible operation and verify the correction against both the physical limit and persisted receipt. #1108 improves that diagnostic. | Session, #1106 |
+| P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. Capture the failing shutdown phase and descendant state on macOS, then verify a correction using the strict native fixture. #1109 exercises the successful cleanup path. | Desktop/runtime, #1106 |
+| P1 Windows actor checkpoint unavailable, CI4728 | Correlate the original second submit with its typed terminal or reproduce the same refusal with a controlled input, then verify the correction on Windows. The controlled refusal and successful F samples establish separate paths. | Agent/Session, #1106 |
+| Missing installed projection, macOS at bed0c3282 | Identify the first divergence between checkpoint publication and recovery; verify the resulting regression on macOS. F records the failed attempt and later recovery passes. | Runtime, #1106 |
+| P2 macOS plugin budget, CI4790 | Two attempts reached the 15-minute watchdog. Capture phase or per-test timing on macOS to locate the first delay and qualify any correction under that job budget. | Plugin/CI, #1106 |
+
+Each open P1 needs a verified fix or explicit maintainer acceptance with a
+separately tracked owner before Epic closure.
