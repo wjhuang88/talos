@@ -220,7 +220,12 @@ fn explicit_attribute_values_do_not_change_config_order() {
         let mut roots = default.clone();
         roots.global_attributes = expected.into();
         assert_eq!(
-            nominate(LEGACY, TOP, ENV, EffectiveAttribute::Value(value.as_bytes())),
+            nominate(
+                LEGACY,
+                TOP,
+                ENV,
+                EffectiveAttribute::Value(value.as_bytes())
+            ),
             Ok(roots)
         );
     }
@@ -298,7 +303,12 @@ fn ambiguous_paths_and_unresolved_configuration_refuse() {
         "~/../attrs",
     ] {
         assert_eq!(
-            nominate(LEGACY, TOP, ENV, EffectiveAttribute::Value(value.as_bytes())),
+            nominate(
+                LEGACY,
+                TOP,
+                ENV,
+                EffectiveAttribute::Value(value.as_bytes())
+            ),
             Err(Unsupported::Path),
             "{value:?}"
         );
