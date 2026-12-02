@@ -28,3 +28,20 @@ Registration merged in #1114. I348 starts on publication of this claim. F qualif
 | Implementation PR | Pending |
 | Last Updated | 2026-12-02 |
 | Handoff / Release Condition | Effective on #1117 merge. Publish the executable reporter, review route and verified run evidence. |
+
+
+## Implementation evidence
+
+Local API verification used the same collector and reporter for both windows.
+The [November 4 run](https://github.com/wjhuang88/talos/actions/runs/41839654389)
+had zero successes in one eligible first attempt. Its second attempt succeeded,
+with a failed reconciliation job. The ledger retained both attempts, four failed
+jobs and the downstream aggregate. The three upstream observations comprise two
+governance steps on Linux and one Windows test execution step. The comparable
+retry denominator was zero because equivalent inputs could not be established.
+
+The [December 2 run](https://github.com/wjhuang88/talos/actions/runs/46788392946)
+had one success in one eligible first attempt, six successful jobs and six skipped
+jobs. These single-run verification windows exercise the metric definitions. A
+project-wide trend requires the daily workflow artifacts. Reproduction commands
+and the evidence format are in the [testing SOP](../../sop/TESTING.md).

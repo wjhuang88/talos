@@ -1,0 +1,41 @@
+name: CI quality report
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Collect and compare the last two complete UTC days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir ci-quality
+          today=$(date -u +%F)
+          for period in baseline followup; do
+            if [ "$period" = baseline ]; then offset=2; else offset=1; fi
+            day=$(date -u -d "$today $offset days ago" +%F)
+            python3 scripts/collect_ci_attempts.py "${day}T00:00:00Z" "${day}T23:59:59Z" \
+              --repo "$GITHUB_REPOSITORY" > "ci-quality/$day.jsonl"
+            python3 scripts/report_ci_attempts.py "ci-quality/$day.jsonl" > "ci-quality/$day.json"
+            {
+              echo "### $period ($day UTC)"
+              echo '~~~json'
+              cat "ci-quality/$day.json"
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-quality-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-quality/

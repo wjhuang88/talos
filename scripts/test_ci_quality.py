@@ -1,0 +1,45 @@
+"""Regression cases for attempt denominators and failure accounting."""
+
+import unittest
+
+from report_ci_attempts import INPUT_FIELDS, summarize
+
+
+def attempt(number, result, **fields):
+    return dict(run=12, attempt=number, run_sha="same", status="completed",
+                conclusion=result, jobs=[], url=f"attempt/{number}", **fields)
+
+
+class QualityReportTests(unittest.TestCase):
+    def test_first_failure_retained_after_comparable_retry(self):
+        inputs = dict.fromkeys(INPUT_FIELDS, "controlled-fixture")
+        report = summarize([attempt(1, "failure", verified_inputs=inputs, input_evidence_url="fixture://run"),
+                            attempt(2, "success", verified_inputs=inputs, input_evidence_url="fixture://run")])
+        self.assertEqual(report["first_attempt"], {"success": 0, "eligible": 1})
+        self.assertEqual(report["attempt_outcomes"], {"failure": 1, "success": 1})
+        self.assertEqual(report["adjacent_retry_pairs"]["discordant"], 1)
+
+    def test_missing_first_and_unverified_environment(self):
+        report = summarize([attempt(2, "failure"), attempt(3, "success")])
+        self.assertEqual(report["missing_attempt_numbers"], [[12, 1]])
+        self.assertEqual(report["first_attempt"]["eligible"], 0)
+        self.assertEqual(report["adjacent_retry_pairs"]["excluded"], 2)
+
+    def test_partial_evidence_does_not_establish_equivalence(self):
+        proof = {"verified_inputs": {"fixture": "full"}, "input_evidence_url": "fixture://run"}
+        report = summarize([attempt(1, "failure", **proof), attempt(2, "success", **proof)])
+        self.assertEqual(report["adjacent_retry_pairs"], {"excluded": 1, "comparable": 0, "discordant": 0})
+
+    def test_governance_and_downstream_gate(self):
+        row = attempt(1, "failure")
+        for index, stage in enumerate(["Validate project governance", "Require applicable macOS checks"]):
+            row["jobs"].append({"id": index, "url": "job", "conclusion": "failure",
+                                "steps": [{"number": 1, "name": stage, "conclusion": "failure"}]})
+        report = summarize([row])
+        self.assertEqual(len(report["failed_jobs"]), 2)
+        self.assertEqual(report["nonaggregate_failure_counts"], {"governance": 1})
+        self.assertEqual(report["nonaggregate_failures_by_layer"], {"not applicable": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()
