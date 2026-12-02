@@ -51,7 +51,9 @@ fn boundary<T>(f: impl FnOnce() -> Result<T, SessionError>) -> Result<T, Session
 
 fn check(deadline: Instant) -> Result<(), SessionError> {
     if Instant::now() >= deadline {
-        Err(invalid())
+        Err(SessionError::ParseError(
+            "fork receipt deadline exceeded".into(),
+        ))
     } else {
         Ok(())
     }
@@ -1762,6 +1764,44 @@ mod tests {
                 archive_bytes
             );
         }
+    }
+
+    #[test]
+    fn altered_inherited_head_reports_first_failed_receipt_operation() {
+        let root = tempfile::tempdir().expect("root");
+        let (head, receipt, bytes, _) = fixture(root.path());
+        receipt.record_intent(&head, deadline()).expect("intent");
+        write_synced(&head, &bytes);
+        receipt.publish(&head, deadline()).expect("publish");
+        let store = crate::CompactTextSessionStore;
+        let prior = store.read_entries(&head).expect("published receipt");
+        let suffix = decode(&raw("next", Some("c"), "suffix")).expect("suffix");
+        let mut altered = bytes;
+        let offset = altered
+            .windows(5)
+            .position(|part| part == b"three")
+            .expect("fixture content");
+        altered[offset] = b'T';
+        std::fs::write(&head, &altered).expect("alter inherited content");
+        let read = store
+            .append_entry(&head, &suffix)
+            .expect_err("reject before rewrite");
+        assert!(
+            matches!(read, SessionError::ParseError(ref reason) if reason == "read validation: fork inheritance receipt unavailable"),
+            "{read}"
+        );
+        assert_eq!(std::fs::read(&head).expect("after read refusal"), altered);
+        let rewrite =
+            crate::compact_text::rewrite_preserving_records(&head, &prior, 0, &[], &[suffix])
+                .expect_err("reject before replacement");
+        assert!(
+            matches!(rewrite, SessionError::ParseError(ref reason) if reason == "rewrite validation: fork inheritance receipt unavailable"),
+            "{rewrite}"
+        );
+        assert_eq!(
+            std::fs::read(&head).expect("after rewrite refusal"),
+            altered
+        );
     }
 
     #[test]
