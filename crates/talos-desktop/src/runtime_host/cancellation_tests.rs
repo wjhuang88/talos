@@ -66,30 +66,30 @@ async fn running_shell_is_cleaned_up(shutdown: bool) {
         // The receipt must precede the visible terminal. A zombie has stopped
         // executing; only its OS parent can reap an orphaned grandchild.
         for name in ["leader.pid", "descendant.pid"] {
-            let pid = std::fs::read_to_string(workspace.0.join(name)).expect("fixture PID");
-            let pid = pid.trim().parse::<u32>().expect("numeric PID");
-            let state = std::process::Command::new("ps")
-                .args(["-p", &pid.to_string(), "-o", "stat="])
-                .output()
-                .expect("native process state inspection");
-            // ps exits 1 when the selected PID no longer exists. A failed
-            // inspection must not pass as evidence of cleanup.
-            assert!(
-                state.status.success()
-                    || (state.status.code() == Some(1)
-                        && state.stdout.is_empty()
-                        && state.stderr.is_empty()),
-                "could not inspect {name}: status={}, stderr={}",
-                state.status,
-                String::from_utf8_lossy(&state.stderr),
-            );
-            let state = String::from_utf8_lossy(&state.stdout);
-            observations.push((name, state.trim().to_owned()));
+            let state = (|| -> std::io::Result<String> {
+                let pid = std::fs::read_to_string(workspace.0.join(name))?;
+                let pid = pid.trim().parse::<u32>().map_err(std::io::Error::other)?;
+                let output = std::process::Command::new("ps")
+                    .args(["-p", &pid.to_string(), "-o", "stat="])
+                    .output()?;
+                let state = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+                if output.status.success() && !state.is_empty() {
+                    return Ok(state);
+                }
+                if output.status.code() == Some(1)
+                    && output.stdout.is_empty()
+                    && output.stderr.is_empty()
+                {
+                    return Ok(String::new());
+                }
+                Err(std::io::Error::other(format!("unexpected ps result: {}", output.status)))
+            })();
+            observations.push((name, state));
         }
         let late = workspace.0.join("late").exists();
         assert!(
             terminal_error.is_none()
-                && observations.iter().all(|(_, state)| state.is_empty() || state.starts_with('Z'))
+                && observations.iter().all(|(_, state)| state.as_ref().is_ok_and(|s| s.is_empty() || s.starts_with('Z')))
                 && !late,
             "cleanup not confirmed: terminal={terminal_error:?}, processes={observations:?}, late={late}"
         );
