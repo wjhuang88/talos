@@ -482,3 +482,38 @@ review remains a separate gate. Bounded pure supplied-input lexical
 nomination may be developed as non-activating evidence, not production
 permission. No Accepted ADR or product change. Re-review and fresh CI
 required on the revised head.
+
+
+## 2026-12-02 bounded supplied-input lexical root candidate
+
+#1135 merged `519f756d6f0f62b1b650beedbd269936dff54fe7`; exact head
+`6f6653af37b62bfe083f4e2553896639bc202b0a`, CI #5013 SUCCESS (six
+applicable jobs, six scope-skipped), independent
+[publication APPROVE](https://github.com/wjhuang88/talos/pull/1135#issuecomment-7347480940).
+A retained; B1 and runtime activation NOT APPROVED. Accepted ADR unchanged.
+
+The next candidate is one isolated Rust integration-test target
+`crates/talos-tools/tests/i324_lexical_roots.rs`, with no production module,
+call site, dependency or permission change. Its supplied synthetic legacy
+source model and prefix do not identify or authenticate any actual writer.
+Source basis: exact Git for Windows 2.36.1
+[path.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/path.c#L1562-L1583),
+[config.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/config.c#L2041-L2064)
+and [attr.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/attr.c#L841-L856).
+It derives four root-query candidates (two ordered global config roots) from
+explicit prefix, HOME/XDG and caller-supplied effective attribute value,
+without observing filesystem existence. Missing/empty files are not omitted.
+For the old model only, APPDATA does not select XDG roots. The model does not
+parse or attest the effective configuration/include chain, apply modern
+APPDATA selection, select a writer or infer trusted prefix. Deliberately
+restrict input to unambiguous slash-spelled drive-absolute lexical forms
+and simple HOME expansion; reject relative/unsupported forms, ambiguous
+environment, Git override variables, unknown model, unresolved config and
+child/target contexts. Do not interpret refusal as an upstream Git limitation.
+Nine named test groups exercise success/order and rejection; no host access,
+ambient environment, child process, gix repository open, permission token or
+runtime invocation. No local Rust toolchain available; exact-head CI must
+compile and execute the tests, and independent technical/security review is
+required. CI must not be treated as native writer or 17 MiB product acceptance.
+The separate #4657 current-Git residual is deferred from this slice, not
+formally transferred or resolved. #919 stays Open.
