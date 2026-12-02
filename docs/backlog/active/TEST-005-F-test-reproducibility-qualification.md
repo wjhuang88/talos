@@ -34,5 +34,6 @@ Selected iteration: [I347](../../iterations/I347-test-reproducibility-qualificat
 ## Completion evidence
 
 Completion Commit: `c9fb72407f3399d0c7ba25ceac89ce253078b237`
+Supplemental qualification commit: `69a0b645caf8c76a4f838cf273fb94b96bd9c0f9` (#1120), including 60 matched Linux observations.
 
 #1116 published the reproducibility report and the testing SOP entry point. The report identifies native runner images, actual fixture selections where known, first failures, revision-specific Linux denominators and remaining causal uncertainty. E owns further remediation and G consumes the reported baselines.
