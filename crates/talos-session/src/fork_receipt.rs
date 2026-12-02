@@ -1768,19 +1768,21 @@ mod tests {
     fn append_cannot_exceed_physical_limit_when_logical_records_still_fit() {
         let root = tempfile::tempdir().expect("root");
         let (head, template, _, _) = fixture(root.path());
-        let suffix = raw("next", Some("large"), "small suffix");
+        // Keep the inherited head small so reading and validating it does not
+        // consume the native I/O budget before the append bound is reached.
+        let records = vec![raw("base", None, "small head")];
         let header = b"TALOS\t1\t123\n";
         let overhead = ENVELOPE.len() + header.len();
-        let target_raw_len = MAX_BYTES - suffix.len() - overhead / 2;
-        let mut content = "x".repeat(target_raw_len);
-        let initial = raw("large", None, &content);
-        content.truncate(content.len() - (initial.len() - target_raw_len));
-        drop(initial);
-        let records = vec![raw("large", None, &content)];
-        drop(content);
-        assert_eq!(records[0].len(), target_raw_len);
-        assert!(target_raw_len + suffix.len() <= MAX_BYTES);
-        assert!(target_raw_len + overhead + suffix.len() > MAX_BYTES);
+        let target = MAX_BYTES - records[0].len() - overhead / 2;
+        let mut suffix = decode(&raw("next", Some("base"), "")).expect("suffix");
+        // encode_entry includes the decimal content length; at this boundary
+        // it has the same digit count as the target record size.
+        let empty_size = crate::compact_text::encode_entry(&suffix).len();
+        suffix.content = "x".repeat(target - empty_size - (target.to_string().len() - 1));
+        let suffix_size = crate::compact_text::encode_entry(&suffix).len();
+        assert_eq!(suffix_size, target);
+        assert!(records[0].len() + suffix_size <= MAX_BYTES);
+        assert!(records[0].len() + overhead + suffix_size > MAX_BYTES);
         let (receipt, bytes) = Receipt::capture(
             (
                 template.parent,
@@ -1804,8 +1806,7 @@ mod tests {
         receipt.publish(&head, deadline()).expect("publish");
         let expected = crate::compaction_locator::digest(&bytes);
         drop(bytes);
-        let result =
-            crate::CompactTextSessionStore.append_entry(&head, &decode(&suffix).expect("suffix"));
+        let result = crate::CompactTextSessionStore.append_entry(&head, &suffix);
         let unchanged = crate::compaction_locator::digest(
             &std::fs::read(&head).expect("read head after append attempt"),
         ) == expected;
