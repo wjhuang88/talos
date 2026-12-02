@@ -146,6 +146,6 @@ The [D owner](TEST-005-D-shared-test-infrastructure.md) records I345 completion 
 
 The [E owner](TEST-005-E-prioritized-test-remediation.md) records #1106 scope, prioritized cases and I346 acceptance.
 
-The [F owner](TEST-005-F-test-reproducibility-qualification.md) records #1111 and the I347 sampling plan.
+The [F owner](TEST-005-F-test-reproducibility-qualification.md) records #1111 and I347 completion evidence from #1116.
 
 The [G owner](TEST-005-G-continuous-ci-quality.md) records I348, #1113 and operational acceptance.

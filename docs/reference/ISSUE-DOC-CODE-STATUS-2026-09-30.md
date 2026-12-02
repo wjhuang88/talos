@@ -31,7 +31,7 @@ are unchanged until a separate effective claim and iteration selection.
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
 | [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination remains open; A/I342 and B/I343 closeouts are independent. |
-| [#1111](https://github.com/wjhuang88/talos/issues/1111) | Reproducibility qualification | [TEST-005-F](../backlog/active/TEST-005-F-test-reproducibility-qualification.md) | Active / Claimed | Effective on I347 claim publication. |
+| [#1111](https://github.com/wjhuang88/talos/issues/1111) | Reproducibility qualification | [TEST-005-F](../backlog/active/TEST-005-F-test-reproducibility-qualification.md) | Complete / Closed on closeout publication | Report merged in #1116. |
 | [#1113](https://github.com/wjhuang88/talos/issues/1113) | Continuous CI quality | [TEST-005-G](../backlog/active/TEST-005-G-continuous-ci-quality.md) | Active / Claimed | I348 effective on claim publication. |
 | [#1106](https://github.com/wjhuang88/talos/issues/1106) | Prioritized test remediation | [TEST-005-E](../backlog/active/TEST-005-E-prioritized-test-remediation.md) | Active / Claimed | Effective on I346 claim publication. |
 | [#1063](https://github.com/wjhuang88/talos/issues/1063) | Final sealed request authorization and bounded authentication replay | [PROVIDER-003-C](../backlog/active/PROVIDER-003-C-final-request-authorization.md) | In Progress / Claimed PROPOSED | I340 / #1064 atomic governance claim; ineffective until main merge; no implementation. |
