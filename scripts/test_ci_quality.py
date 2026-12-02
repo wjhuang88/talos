@@ -1,6 +1,7 @@
 """Regression cases for attempt denominators and failure accounting."""
 
 import unittest
+from datetime import datetime, timezone
 
 from report_ci_attempts import INPUT_FIELDS, summarize
 
@@ -40,6 +41,18 @@ class QualityReportTests(unittest.TestCase):
         self.assertEqual(report["repeated_reviewed_failures"], {"controlled-A": 2})
         self.assertEqual(list(report["repeated_stage_fingerprints"].values()), [3])
         self.assertEqual(report["nonaggregate_failure_counts"], {"test execution": 3})
+
+    def test_named_assertion_without_confirmed_cause_keeps_age(self):
+        row = attempt(1, "failure", started="2026-11-04T13:36:31Z")
+        row["jobs"] = [{"id": 126607611621, "url": "job", "conclusion": "failure",
+                        "steps": [], "reviewed": {"signature": "named assertion", "url": "job"}}]
+        report = summarize([row], datetime(2026, 11, 6, 14, tzinfo=timezone.utc))
+        self.assertEqual(report["unattributed_failures"], 1)
+        self.assertEqual(report["failed_jobs"][0]["unknown_age_days"], 2)
+        row["jobs"][0]["reviewed"]["confirmed_cause"] = "controlled fixture mismatch"
+        confirmed = summarize([row])
+        self.assertEqual(confirmed["unattributed_failures"], 0)
+        self.assertIsNone(confirmed["failed_jobs"][0]["unknown_age_days"])
 
     def test_governance_and_downstream_gate(self):
         row = attempt(1, "failure")

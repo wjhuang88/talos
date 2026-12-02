@@ -65,6 +65,7 @@ def summarize(rows, as_of=None):
     fingerprints = Counter()
     known_failures = Counter()
     input_records = []
+    unattributed = 0
     by_os = Counter()
     by_layer = Counter()
     for row in rows:
@@ -98,11 +99,14 @@ def summarize(rows, as_of=None):
                     by_layer[layer] += 1
                     categories[category] += 1
                 age = None
-                if not known and category != "aggregate" and row.get("started"):
+                cause = attribution.get("confirmed_cause") if attribution.get("url") else None
+                if category != "aggregate" and not cause:
+                    unattributed += 1
+                if not cause and category != "aggregate" and row.get("started"):
                     observed = datetime.fromisoformat(row["started"].replace("Z", "+00:00"))
                     age = (as_of - observed).days
                 failures.append({"triage_owner": attribution.get("owner", "@wjhuang88"),
-                                 "signature": known, "evidence": attribution.get("url"),
+                                 "confirmed_cause": cause, "signature": known, "evidence": attribution.get("url"),
                                  "disposition": attribution.get("disposition",
                                       "downstream gate" if category == "aggregate" else "needs triage"),
                                  "fingerprint": fingerprint, "os": platform, "layer": layer,
@@ -144,7 +148,7 @@ def summarize(rows, as_of=None):
             "attempt_outcomes": dict(results), "job_outcomes": dict(jobs),
             "repeated_stage_fingerprints": {key: n for key, n in fingerprints.items() if n > 1},
             "nonaggregate_failures_by_os": dict(by_os), "nonaggregate_failures_by_layer": dict(by_layer),
-            "failed_jobs": failures, "nonaggregate_failure_counts": dict(categories),
+            "unattributed_failures": unattributed, "failed_jobs": failures, "nonaggregate_failure_counts": dict(categories),
             "missing_attempt_numbers": absent, "incomplete_records": missing}
 
 

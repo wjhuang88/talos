@@ -98,7 +98,7 @@ contains a snapshot. Identify unique attempts by run ID and attempt number.
 Scheduled and retry reports load `docs/reference/TEST-005-G-reviewed-inputs.json`.
 To record reviewed job attribution, add a `jobs` map under the run/attempt entry,
 keyed by job ID. Link the evidence in `url` and record the sanitized `signature`,
-`owner`, `layer` and `disposition` where established. The stage fingerprint
+`owner`, `layer` and `disposition` where established. Record a verified root cause in `confirmed_cause` with an evidence URL. An observed signature alone keeps the job in the unattributed count and age series. The stage fingerprint
 groups observations of the same step. The signature groups reviewed failures.
 
 For audited reruns, pass `--evidence reviewed-inputs.json` to the reporter.
