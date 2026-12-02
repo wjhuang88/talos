@@ -63,7 +63,7 @@ the F sample counts establish the tested behavior at their recorded revisions.
 
 | Observation | Evidence still needed for closure | Responsible subsystem |
 |---|---|---|
-| P1 Windows receipt unavailable, run 46601089209 | Capture the first refusal on the native failing path, identify the responsible operation and verify the correction against both the physical limit and persisted receipt. #1108 improves that diagnostic. | Session, #1106 |
+| P1 Windows receipt unavailable, run 46601089209 | Capture the first refusal on the native failing path, identify the responsible operation and verify the correction against both the physical limit and persisted receipt. #1108 improves that diagnostic. | Session, [#1127 follow-up](../../tasks/windows-fork-receipt-diagnostics.md) |
 | P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. Capture the failing shutdown phase and descendant state on macOS, then verify a correction using the strict native fixture. #1109 exercises the successful cleanup path. | Desktop/runtime, #1106 |
 | P1 Windows actor checkpoint unavailable, CI4728 | Correlate the original second submit with its typed terminal or reproduce the same refusal with a controlled input, then verify the correction on Windows. The controlled refusal and successful F samples establish separate paths. | Agent/Session, #1106 |
 | Missing installed projection, macOS at bed0c3282 | Identify the first divergence between checkpoint publication and recovery; verify the resulting regression on macOS. F records the failed attempt and later recovery passes. | Runtime, #1106 |
