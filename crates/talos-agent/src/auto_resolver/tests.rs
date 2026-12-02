@@ -3159,3 +3159,21 @@ impl ApprovalResolver for CountingPriorFallback {
         Ok(ApprovalChoice::Deny)
     }
 }
+
+#[test]
+fn concurrent_provider_dispatches_share_the_configured_budget() {
+    let assessor = ProviderAutoPermissionAssessor::new(Arc::new(ToolCallingModel))
+        .with_assessment_budget(2);
+    let admitted = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| assessor.provider_for_dispatch(None).is_ok()))
+            .collect();
+        workers
+            .into_iter()
+            .map(|worker| worker.join().expect("dispatch worker"))
+            .filter(|admitted| *admitted)
+            .count()
+    });
+    assert_eq!(admitted, 2);
+    assert!(assessor.provider_for_dispatch(None).is_err());
+}

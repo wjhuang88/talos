@@ -656,7 +656,19 @@ pub mod composition;
 #[cfg(feature = "local-storage")]
 pub mod local_storage;
 
-pub use talos_agent::auto_resolver::AutoDecisionReport;
+pub use talos_agent::auto_resolver::{AutoDecisionReport, AutoRiskClass};
+
+/// Host policy for the dedicated, tool-free permission assessment model.
+pub struct RuntimeAutoEvaluator {
+    /// Dedicated evaluator chosen by the embedding host.
+    pub model: Arc<dyn LanguageModel>,
+    /// Maximum elapsed time for a single assessment.
+    pub timeout: std::time::Duration,
+    /// Maximum dispatches across this runtime, including failed attempts.
+    pub max_assessments: u64,
+    /// Locally classified risk classes eligible for model evaluation.
+    pub allowed_risks: Vec<AutoRiskClass>,
+}
 pub use talos_agent::evaluator::{
     EvaluatorAdmission, EvaluatorAssessor, EvaluatorError, EvaluatorFailure, EvaluatorOutcome,
     EvaluatorRequest, IndependentEvaluator, ProviderEvaluatorAssessor, ValidationEvidence,
@@ -1188,7 +1200,7 @@ pub struct RuntimeBuilder {
     model_context_limit: u32,
     approval_handler: Option<Arc<dyn ApprovalHandler>>,
     auto_assistance: bool,
-    auto_evaluator: Option<(Arc<dyn LanguageModel>, std::time::Duration)>,
+    auto_evaluator: Option<RuntimeAutoEvaluator>,
     permission_mode: PermissionMode,
     auto_report_sink: Option<Arc<dyn Fn(AutoDecisionReport) + Send + Sync>>,
     custom_prompt: Option<String>,
@@ -1445,17 +1457,18 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Selects a separate model and time cap for permission assessment.
+    /// Selects a separate model, timeout and maximum dispatch count for permission assessment.
+    /// Zero dispatches routes eligible requests through manual fallback.
     /// Enabling assistance and configuring manual fallback remain explicit.
     pub fn auto_evaluator(
         mut self,
-        model: Arc<dyn LanguageModel>,
-        timeout: std::time::Duration,
+        evaluator: RuntimeAutoEvaluator,
     ) -> Result<Self, &'static str> {
+        let timeout = evaluator.timeout;
         if timeout < std::time::Duration::from_millis(1) || timeout == std::time::Duration::MAX {
             return Err("Auto assessment requires a finite timeout of at least one millisecond");
         }
-        self.auto_evaluator = Some((model, timeout));
+        self.auto_evaluator = Some(evaluator);
         Ok(self)
     }
 
@@ -1751,9 +1764,18 @@ impl RuntimeBuilder {
                 inner: handler.clone(),
             }) as Arc<dyn SandboxFallbackHandler>
         });
-        let (provider_for_auto, assessment_timeout) = self
-            .auto_evaluator
-            .unwrap_or_else(|| (provider.clone(), std::time::Duration::MAX));
+        let (auto_assessor, assessment_timeout) = match self.auto_evaluator {
+            Some(config) => (
+                ProviderAutoPermissionAssessor::new(config.model)
+                    .with_assessment_budget(config.max_assessments)
+                    .with_allowed_risks(config.allowed_risks),
+                config.timeout,
+            ),
+            None => (
+                ProviderAutoPermissionAssessor::new(provider.clone()),
+                std::time::Duration::MAX,
+            ),
+        };
         if let Some(receipt) = self
             .sandbox
             .as_ref()
@@ -1812,7 +1834,7 @@ impl RuntimeBuilder {
                     }
                 };
                 let resolver = AutoPermissionResolver::new(
-                    Arc::new(ProviderAutoPermissionAssessor::new(provider_for_auto)),
+                    Arc::new(auto_assessor),
                     fallback,
                     lease,
                     assessment_timeout,

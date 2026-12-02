@@ -122,7 +122,7 @@ impl ProviderAutoPermissionAssessor {
         }
         let payload = rolling_history::serialize_request(&payload, true)?;
         crate::bounded_model::invoke_auto_review(
-            self.provider.as_ref(),
+            self.provider_for_dispatch(None)?,
             &[
                 Message::System {
                     content: rolling_history::system_prompt(prompt),

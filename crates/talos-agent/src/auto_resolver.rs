@@ -962,6 +962,8 @@ pub trait AutoPermissionAssessor: Send + Sync {
 pub struct ProviderAutoPermissionAssessor {
     provider: Arc<dyn LanguageModel>,
     identity: String,
+    assessment_budget: Option<AtomicU64>,
+    allowed_risks: Option<Vec<AutoRiskClass>>,
 }
 
 impl ProviderAutoPermissionAssessor {
@@ -971,7 +973,40 @@ impl ProviderAutoPermissionAssessor {
         Self {
             provider,
             identity: "configured-model".to_owned(),
+            assessment_budget: None,
+            allowed_risks: None,
         }
+    }
+
+    /// Caps model dispatches across all review classes for this assessor's lifetime.
+    #[must_use]
+    pub fn with_assessment_budget(mut self, limit: u64) -> Self {
+        self.assessment_budget = Some(AtomicU64::new(limit));
+        self
+    }
+
+    /// Restricts dispatch to requests carrying one of these locally classified risks.
+    #[must_use]
+    pub fn with_allowed_risks(mut self, risks: Vec<AutoRiskClass>) -> Self {
+        self.allowed_risks = Some(risks);
+        self
+    }
+
+    fn provider_for_dispatch(
+        &self,
+        risk: Option<AutoRiskClass>,
+    ) -> Result<&dyn LanguageModel, String> {
+        if let Some(allowed) = &self.allowed_risks
+            && !risk.is_some_and(|class| allowed.contains(&class))
+        {
+            return Err("risk_outside_host_policy".to_owned());
+        }
+        if let Some(budget) = &self.assessment_budget {
+            budget
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| left.checked_sub(1))
+                .map_err(|_| "assessment_budget_exhausted".to_owned())?;
+        }
+        Ok(self.provider.as_ref())
     }
 
     /// Overrides the redacted identity reported in audit/status surfaces.
@@ -1143,7 +1178,7 @@ impl ProviderAutoPermissionAssessor {
             },
         ];
         crate::bounded_model::invoke_auto_review(
-            self.provider.as_ref(),
+            self.provider_for_dispatch(Some(request.risk_class))?,
             &messages,
             remaining,
             MAX_AUTO_ASSESSOR_OUTPUT_BYTES,
