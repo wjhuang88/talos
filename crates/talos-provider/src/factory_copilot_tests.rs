@@ -261,12 +261,20 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
                 .await;
             assert!(result.is_err(), "{protocol:?}/{status}");
             let error = result.expect_err("refusal");
-            if status == 401 {
+            if status == 307 {
+                assert!(matches!(error, ProviderError::InvalidResponse(_)));
+                assert_eq!(
+                    error.to_string(),
+                    crate::inference_http::redirect_error().to_string()
+                );
+                assert!(!error.to_string().contains("controlled refusal"));
+                assert!(!error.to_string().contains("Bearer"));
+            } else {
                 assert!(matches!(error, ProviderError::AuthenticationFailed(_)));
+                assert!(error.to_string().contains("controlled refusal"));
+                assert!(error.to_string().contains("Bearer ***"));
             }
             assert!(!error.to_string().contains(KEY));
-            assert!(error.to_string().contains("controlled refusal"));
-            assert!(error.to_string().contains("Bearer ***"));
             response.assert_async().await;
             forbidden.assert_async().await;
         }
