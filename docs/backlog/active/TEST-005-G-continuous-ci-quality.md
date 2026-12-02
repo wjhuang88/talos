@@ -1,6 +1,6 @@
 # TEST-005-G: Continuous CI quality
 
-**Status**: Active / Claimed on claim publication
+**Status**: Complete / Closed on closeout publication
 
 **Source Issue**: [#1113](https://github.com/wjhuang88/talos/issues/1113)
 
@@ -16,7 +16,7 @@ Registration merged in #1114. I348 starts on publication of this claim. F qualif
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-G / #1113 continuous CI quality |
@@ -45,3 +45,7 @@ had one success in one eligible first attempt, six successful jobs and six skipp
 jobs. These single-run verification windows exercise the metric definitions. A
 project-wide trend requires the daily workflow artifacts. Reproduction commands
 and the evidence format are in the [testing SOP](../../sop/TESTING.md).
+
+Completion Commit: c5659ed7d2267556bbecbbe0ede9c49e908b2c53
+
+The main workflow published two daily ledgers. November 30 had 15 successful first attempts among 31 eligible runs. December 1 had 24 among 40, with 53 unavailable attempt records. The respective 3 and 13 adjacent retries lacked comparable inputs. The discordance rate is undefined in both windows. [Workflow artifact](https://github.com/wjhuang88/talos/actions/runs/46814395204) · [Independent ledger counts](https://github.com/wjhuang88/talos/issues/1113#issuecomment-7335911238)
