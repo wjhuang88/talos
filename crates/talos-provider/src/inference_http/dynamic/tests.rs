@@ -283,8 +283,10 @@ async fn dynamic_rejections_never_send() {
         };
         // Preexisting authority/credential headers also fail before B or HTTP.
         if case == 0 {
-            req.headers_mut()
-                .insert(header::HOST, header::HeaderValue::from_static("other.invalid"));
+            req.headers_mut().insert(
+                header::HOST,
+                header::HeaderValue::from_static("other.invalid"),
+            );
             let result = sender
                 .send(resolver, fixture.binding, lease, req, expires, signal.clone())
                 .await;
@@ -357,20 +359,8 @@ fn policy(permission: ReplayPermission, max_retries: u32) -> RetryPolicy {
 #[tokio::test]
 async fn auth_and_transport_share_one_wire_budget() {
     for (statuses, max_retries, permission, expected_status, acquisitions) in [
-        (
-            vec![401, 200],
-            1,
-            ReplayPermission::AdapterVerified,
-            200,
-            2,
-        ),
-        (
-            vec![401, 401],
-            2,
-            ReplayPermission::AdapterVerified,
-            401,
-            2,
-        ),
+        (vec![401, 200], 1, ReplayPermission::AdapterVerified, 200, 2),
+        (vec![401, 401], 2, ReplayPermission::AdapterVerified, 401, 2),
         (vec![403], 2, ReplayPermission::AdapterVerified, 403, 1),
         (vec![401], 0, ReplayPermission::AdapterVerified, 401, 1),
         (vec![401], 2, ReplayPermission::Never, 401, 1),
@@ -389,27 +379,9 @@ async fn auth_and_transport_share_one_wire_budget() {
             200,
             2,
         ),
-        (
-            vec![500, 401],
-            1,
-            ReplayPermission::AdapterVerified,
-            401,
-            1,
-        ),
-        (
-            vec![401, 500],
-            1,
-            ReplayPermission::AdapterVerified,
-            500,
-            2,
-        ),
-        (
-            vec![429, 200],
-            1,
-            ReplayPermission::AdapterVerified,
-            200,
-            1,
-        ),
+        (vec![500, 401], 1, ReplayPermission::AdapterVerified, 401, 1),
+        (vec![401, 500], 1, ReplayPermission::AdapterVerified, 500, 2),
+        (vec![429, 200], 1, ReplayPermission::AdapterVerified, 200, 1),
     ] {
         let fixture = Fixture::new();
         let lease = fixture.lease().await;
@@ -463,7 +435,7 @@ async fn auth_and_transport_share_one_wire_budget() {
             mock.assert_async().await;
         }
         assert_eq!(fixture.source.0.load(Ordering::SeqCst), acquisitions);
-        assert!(statuses.len() as u64 <= u64::from(max_retries) + 1);
+        assert!(statuses.len() <= max_retries as usize + 1);
     }
 }
 
@@ -543,14 +515,7 @@ async fn late_401_revision_recovery_preserves_replacement() {
         .resolver
         .revoke_profile(fixture.spec.profile)
         .expect("revoke enrollment");
-    let result = recover(
-        &fixture.resolver,
-        fixture.binding,
-        l1,
-        deadline(),
-        signal,
-    )
-    .await;
+    let result = recover(&fixture.resolver, fixture.binding, l1, deadline(), signal).await;
     assert!(matches!(
         result,
         Err(AdmissionError::Credential(CredentialError::Revoked))

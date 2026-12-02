@@ -79,7 +79,7 @@ impl Destination {
     }
 
     fn seal(&self, binding: Binding, request: Request) -> Result<SealedRequest> {
-        if self.binding != binding || request.method() != &self.method || request.url() != &self.url
+        if self.binding != binding || request.method() != self.method || request.url() != &self.url
         {
             return Err(AdmissionError::Destination);
         }
@@ -155,7 +155,14 @@ impl Sender {
         let mut recovered = false;
         loop {
             let outcome = self
-                .send(resolver, binding, lease, next, deadline, cancellation.clone())
+                .send(
+                    resolver,
+                    binding,
+                    lease,
+                    next,
+                    deadline,
+                    cancellation.clone(),
+                )
                 .await;
             check_live(deadline, &cancellation)?;
             let failure = match outcome {
