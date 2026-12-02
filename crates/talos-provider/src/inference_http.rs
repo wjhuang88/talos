@@ -19,11 +19,17 @@ pub(crate) fn initialized(client: &Option<Client>) -> ProviderResult<&Client> {
 
 // I340's dynamic lease path is an explicitly library-only sub-deliverable.
 // D–G supply trusted enrollment and runtime wiring; keep the private API compiled.
-#[cfg_attr(not(test), allow(dead_code, reason = "I340 library-only dynamic admission; D–G host wiring pending"))]
+#[cfg_attr(
+    not(test),
+    allow(
+        dead_code,
+        reason = "I340 library-only dynamic admission; D–G host wiring pending"
+    )
+)]
 mod dynamic;
 
-// The only final inference handoff. Ownership prevents mutation after sealing.
-// Legacy adapters retain their existing endpoint, header and signing semantics.
+// The final inference handoff consumes the request. Dynamic admission may attach
+// credentials before this point; legacy adapters retain endpoint/header/signing semantics.
 struct SealedRequest(Request);
 
 impl SealedRequest {
@@ -32,17 +38,11 @@ impl SealedRequest {
     }
 }
 
-pub(crate) async fn send(
-    client: &Client,
-    builder: RequestBuilder,
-) -> Result<Response, reqwest::Error> {
+pub(crate) async fn send(client: &Client, builder: RequestBuilder) -> Result<Response, reqwest::Error> {
     execute(client, builder.build()?).await
 }
 
-pub(crate) async fn execute(
-    client: &Client,
-    request: Request,
-) -> Result<Response, reqwest::Error> {
+pub(crate) async fn execute(client: &Client, request: Request) -> Result<Response, reqwest::Error> {
     SealedRequest(request).dispatch(client).await
 }
 

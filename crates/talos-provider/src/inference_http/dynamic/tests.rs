@@ -20,13 +20,19 @@ const PAYLOAD: &str = r#"{"model":"fixture"}"#;
 #[derive(Default)]
 struct Clock {
     elapsed: AtomicU64,
-    cancel_on_sample: Mutex<Option<tokio::sync::watch::Sender<bool>>>,
+    cancel_on_sample: Mutex<Option<(usize, tokio::sync::watch::Sender<bool>)>>,
 }
 
 impl CredentialClock for Clock {
     fn sample(&self) -> CredentialResult<ClockSample> {
-        if let Some(sender) = self.cancel_on_sample.lock().expect("clock gate").take() {
-            sender.send_replace(true);
+        let mut gate = self.cancel_on_sample.lock().expect("clock gate");
+        if let Some((skip, sender)) = gate.as_mut() {
+            if *skip == 0 {
+                sender.send_replace(true);
+                *gate = None;
+            } else {
+                *skip -= 1;
+            }
         }
         let elapsed = self.elapsed.load(Ordering::SeqCst);
         Ok(ClockSample {
@@ -171,7 +177,8 @@ async fn dynamic_wire_positive_and_destination_substitution() {
     let mut a = mockito::Server::new_async().await;
     let mut b = mockito::Server::new_async().await;
     let expected = a
-        .mock("POST", "/inference?wire=one")
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
         .match_header("authorization", "Bearer i340-synthetic-bearer")
         .match_body(PAYLOAD)
         .with_status(200)
@@ -215,7 +222,7 @@ async fn dynamic_wire_positive_and_destination_substitution() {
 
 #[tokio::test]
 async fn dynamic_rejections_never_send() {
-    for case in 0..7 {
+    for case in 0..9 {
         let fixture = Fixture::new();
         let lease = fixture.lease().await;
         let mut a = mockito::Server::new_async().await;
@@ -255,9 +262,17 @@ async fn dynamic_rejections_never_send() {
                     .unwrap();
                 CredentialError::Stale
             }
-            5 => {
-                *fixture.clock.cancel_on_sample.lock().unwrap() = Some(cancel.clone());
+            5 | 6 => {
+                *fixture.clock.cancel_on_sample.lock().expect("clock gate") =
+                    Some((case - 5, cancel.clone()));
                 CredentialError::Cancelled
+            }
+            7 => {
+                fixture
+                    .resolver
+                    .replace_profile(fixture.spec.profile, &[fixture.spec])
+                    .expect("replace generation");
+                CredentialError::Revoked
             }
             _ => {
                 resolver = &other.resolver;
@@ -279,7 +294,7 @@ async fn dynamic_rejections_never_send() {
             .await;
         assert!(
             matches!(result, Err(AdmissionError::Credential(error)) if error == expected),
-            "case {case}: {result:?}"
+            "case {case}: unexpected admission outcome"
         );
         forbidden.assert_async().await;
         assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
@@ -298,7 +313,8 @@ async fn dynamic_redirect_does_not_forward_bearer_or_read_body() {
         .create_async()
         .await;
     let redirect = a
-        .mock("POST", "/inference?wire=one")
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
         .match_header("authorization", "Bearer i340-synthetic-bearer")
         .with_status(307)
         .with_header("Location", endpoint(&b).as_str())

@@ -71,9 +71,7 @@ impl Destination {
     }
 
     fn seal(&self, binding: Binding, request: Request) -> Result<SealedRequest> {
-        if self.binding != binding
-            || request.method() != &self.method
-            || request.url() != &self.url
+        if self.binding != binding || request.method() != &self.method || request.url() != &self.url
         {
             return Err(AdmissionError::Destination);
         }
@@ -139,8 +137,8 @@ impl Sender {
         // handed to the network. This is not a physical wire atomicity guarantee.
         let response = tokio::select! {
             biased;
-            () = cancellation.cancelled() => Err(CredentialError::Cancelled.into()),
-            () = tokio::time::sleep_until(deadline) => Err(CredentialError::Deadline.into()),
+            () = cancellation.cancelled() => Err(AdmissionError::Credential(CredentialError::Cancelled)),
+            () = tokio::time::sleep_until(deadline) => Err(AdmissionError::Credential(CredentialError::Deadline)),
             response = sealed.dispatch(&self.client) => response.map_err(|_| AdmissionError::Transport),
         }?;
         if response.status().is_redirection() {
@@ -161,11 +159,7 @@ fn check_live(deadline: Instant, cancellation: &Cancellation) -> Result<()> {
 }
 
 fn bearer(material: &[u8]) -> Result<header::HeaderValue> {
-    if material.is_empty()
-        || material
-            .iter()
-            .any(|byte| !matches!(byte, b'!'..=b'~'))
-    {
+    if material.is_empty() || material.iter().any(|byte| !matches!(*byte, b'!'..=b'~')) {
         return Err(AdmissionError::Material);
     }
     let mut bytes = Vec::with_capacity(7 + material.len());
