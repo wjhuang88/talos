@@ -1188,6 +1188,7 @@ pub struct RuntimeBuilder {
     model_context_limit: u32,
     approval_handler: Option<Arc<dyn ApprovalHandler>>,
     auto_assistance: bool,
+    auto_evaluator: Option<(Arc<dyn LanguageModel>, std::time::Duration)>,
     permission_mode: PermissionMode,
     auto_report_sink: Option<Arc<dyn Fn(AutoDecisionReport) + Send + Sync>>,
     custom_prompt: Option<String>,
@@ -1266,6 +1267,7 @@ impl RuntimeBuilder {
             model_context_limit: 128_000,
             approval_handler: None,
             auto_assistance: false,
+            auto_evaluator: None,
             permission_mode: PermissionMode::Headless,
             auto_report_sink: None,
             custom_prompt: None,
@@ -1441,6 +1443,20 @@ impl RuntimeBuilder {
     pub fn auto_assistance(mut self, enabled: bool) -> Self {
         self.auto_assistance = enabled;
         self
+    }
+
+    /// Selects a separate model and time cap for permission assessment.
+    /// Enabling assistance and configuring manual fallback remain explicit.
+    pub fn auto_evaluator(
+        mut self,
+        model: Arc<dyn LanguageModel>,
+        timeout: std::time::Duration,
+    ) -> Result<Self, &'static str> {
+        if timeout < std::time::Duration::from_millis(1) || timeout == std::time::Duration::MAX {
+            return Err("Auto assessment requires a finite timeout of at least one millisecond");
+        }
+        self.auto_evaluator = Some((model, timeout));
+        Ok(self)
     }
 
     /// Selects the permission evaluation mode; defaults to `Headless`.
@@ -1735,7 +1751,9 @@ impl RuntimeBuilder {
                 inner: handler.clone(),
             }) as Arc<dyn SandboxFallbackHandler>
         });
-        let provider_for_auto = provider.clone();
+        let (provider_for_auto, assessment_timeout) = self
+            .auto_evaluator
+            .unwrap_or_else(|| (provider.clone(), std::time::Duration::MAX));
         if let Some(receipt) = self
             .sandbox
             .as_ref()
@@ -1797,7 +1815,7 @@ impl RuntimeBuilder {
                     Arc::new(ProviderAutoPermissionAssessor::new(provider_for_auto)),
                     fallback,
                     lease,
-                    std::time::Duration::MAX,
+                    assessment_timeout,
                     AutoPermissionControl::new(true),
                 );
                 let resolver = match self.auto_report_sink.clone() {
