@@ -1,10 +1,12 @@
 //! Private, explicit dynamic bearer admission. No vendor source or host enrollment.
+use std::{sync::Arc, time::Duration};
+
 use reqwest::{Client, Method, Request, Response, Url, header};
 use tokio::time::Instant;
 
 use super::{SealedRequest, client_builder};
 use crate::credential_lifecycle::{
-    Binding, Cancellation, CredentialError, CredentialResolver, LeaseRef,
+    Binding, Cancellation, CredentialError, CredentialResolver, Invalidation, LeaseRef,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +25,12 @@ enum AdmissionError {
     Transport,
     #[error("inference HTTP redirect rejected")]
     Redirect,
+    #[error("inference authentication rejected")]
+    Unauthorized,
+    #[error("inference authorization forbidden")]
+    Forbidden,
+    #[error("inference upstream status {0}")]
+    Status(u16),
 }
 
 type Result<T> = std::result::Result<T, AdmissionError>;
@@ -89,6 +97,22 @@ impl Destination {
     }
 }
 
+// Replay authorization is supplied by a trusted adapter, not inferred from JSON,
+// HTTP method, cloneability or a project setting. No vendor adapter grants it yet.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum ReplayPermission {
+    Never,
+    AdapterVerified,
+}
+
+#[derive(Clone, Copy)]
+struct RetryPolicy {
+    permission: ReplayPermission,
+    max_retries: u32,
+    backoff_base_ms: u64,
+    backoff_max_ms: u64,
+}
+
 struct Sender {
     destination: Destination,
     client: Client,
@@ -105,6 +129,80 @@ impl Sender {
             destination,
             client,
         })
+    }
+
+    // One logical inference owns one budget. The initial attempt is separate
+    // from the remaining retry count, so even u32::MAX needs no addition.
+    // Nothing is replayed after a response is returned to the stream consumer.
+    async fn send_with_replay(
+        &self,
+        resolver: &Arc<CredentialResolver>,
+        mut lease: LeaseRef,
+        request: Request,
+        policy: RetryPolicy,
+        deadline: Instant,
+        mut cancellation: Cancellation,
+    ) -> Result<Response> {
+        let binding = self.destination.binding;
+        let mut remaining = policy.max_retries;
+        let mut template =
+            if policy.permission == ReplayPermission::AdapterVerified && remaining > 0 {
+                request.try_clone()
+            } else {
+                None
+            };
+        let mut next = request;
+        let mut recovered = false;
+        loop {
+            let outcome = self
+                .send(resolver, binding, lease, next, deadline, cancellation.clone())
+                .await;
+            check_live(deadline, &cancellation)?;
+            let failure = match outcome {
+                Ok(response) => match response.status().as_u16() {
+                    200..=299 => return Ok(response),
+                    401 => AdmissionError::Unauthorized,
+                    403 => AdmissionError::Forbidden,
+                    status => AdmissionError::Status(status),
+                },
+                Err(error) => error,
+            };
+            if remaining == 0 || template.is_none() {
+                return Err(failure);
+            }
+            match failure {
+                AdmissionError::Unauthorized if !recovered => {
+                    // Spend the single authentication opportunity before acquisition.
+                    // A late L1 response cannot remove a current L2.
+                    recovered = true;
+                    lease =
+                        recover(resolver, binding, lease, deadline, cancellation.clone()).await?;
+                }
+                AdmissionError::Status(408 | 409 | 425 | 429 | 500..=599)
+                | AdmissionError::Transport => {
+                    let delay = crate::retry::backoff_delay_ms_with_bounds(
+                        policy.max_retries - remaining,
+                        policy.backoff_base_ms,
+                        policy.backoff_max_ms,
+                    );
+                    tokio::select! {
+                        biased;
+                        () = cancellation.cancelled() => return Err(CredentialError::Cancelled.into()),
+                        () = tokio::time::sleep_until(deadline) => return Err(CredentialError::Deadline.into()),
+                        () = tokio::time::sleep(Duration::from_millis(delay)) => {}
+                    }
+                }
+                _ => return Err(failure),
+            }
+            check_live(deadline, &cancellation)?;
+            // The unauthenticated template is never exposed or mutated. Every
+            // attempt is freshly sealed and reauthorized; never clone a bearer.
+            next = template.take().ok_or(AdmissionError::Request)?;
+            remaining -= 1;
+            if remaining > 0 {
+                template = next.try_clone();
+            }
+        }
     }
 
     async fn send(
@@ -146,6 +244,24 @@ impl Sender {
         }
         Ok(response)
     }
+}
+
+// CAS against the lease actually used on the wire. Stale is a valid reason to
+// consult B again, not to invalidate the replacement or force a source refresh.
+async fn recover(
+    resolver: &Arc<CredentialResolver>,
+    binding: Binding,
+    used: LeaseRef,
+    deadline: Instant,
+    cancellation: Cancellation,
+) -> Result<LeaseRef> {
+    check_live(deadline, &cancellation)?;
+    match resolver.invalidate_if_current(binding, used)? {
+        Invalidation::Revoked => return Err(CredentialError::Revoked.into()),
+        Invalidation::Invalidated | Invalidation::Stale => {}
+    }
+    check_live(deadline, &cancellation)?;
+    Ok(resolver.acquire(binding, deadline, cancellation).await?)
 }
 
 fn check_live(deadline: Instant, cancellation: &Cancellation) -> Result<()> {
