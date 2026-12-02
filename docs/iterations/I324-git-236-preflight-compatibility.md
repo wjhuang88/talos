@@ -413,3 +413,41 @@ pending; no local Windows/PowerShell execution claimed.
 Strict D1 remains effective. No production authority, generalized Windows
 source trust, installed Scoop equivalence, or runtime activation. This
 experiment is not proof of complete loader/search closure.
+
+
+## 2026-12-02 B nested include and conditional URL source matrix
+
+#1062 merged `7ca4328496526f4a23bab14706d53c4ef08a2085` after exact head
+`abb183d4e80ee23809cbff04e5e9ac9fb13dfbfc`, [CI #4976](https://github.com/wjhuang88/talos/actions/runs/46817174523)
+12/12 success, 60/60 native source-only rows, both governance checks and
+[independent APPROVE](https://github.com/wjhuang88/talos/pull/1062#issuecomment-7335973382).
+Prior Windows workspace and macOS plugin timeout receipts remain historical,
+not root-cause fixes. The ProgramData source hypothesis remains bounded to the
+pinned native binary and fixture; no Scoop or loader equivalence follows.
+
+This test-only candidate extends the same checksum-pinned MinGit oracle by
+eight rows per version (16 new, 76 cumulative). Relative nested includes
+resolve against the including config; test populated, empty and missing
+grandchild files. `hasconfig:remote.*.url` matches a later local URL, does
+not match a different URL, and does not match an absent URL. Direct and
+nested URL declarations in conditionally included files must fail with
+exit 128 and the exact diagnostic fragment. The ordinary oracle still
+requires exit zero; negative cases specify both exit and diagnostic, never
+reinterpret arbitrary failures. Successful rows retain ordered NUL-framed
+marker origin/value assertions and reference-version root-only checks.
+Restore the local sentinel-only config before the unchanged system rows.
+All URLs use example.invalid; no remote action or network query added.
+All writes stay in the disposable fixture; pinned versions and existing
+process/step timeouts are unchanged.
+
+Exact-tag source: [2.36.1 config.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/config.c#L141-L443)
+and [2.47.1 config.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/config.c#L144-L451).
+Local Git 2.47.3 Linux semantic smoke on disposable fixtures: 8/8 and
+cleanup sentinel passed, ordered origin/value pairs and two refusal diagnostics
+checked. This is not execution of the PowerShell script or pinned Windows
+binaries. Native exact-head CI and independent review are pending. The
+10-level upstream include bound is source evidence only, not a tested
+boundary here; aliases, linked worktree, absent HOME, direct child-read
+and negative-absence proof, and original Scoop acceptance remain unresolved.
+Strict D1 remains operative. No production activation, permission change,
+new dependency, user-facing behavior change or #919 closure.
