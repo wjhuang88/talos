@@ -90,6 +90,19 @@ Agent and Session cohorts above retain their actual revisions. The Linux host
 and GitHub-hosted runners are distinct environments. No cross-platform or
 cross-revision discordance rate is inferred from these observations.
 
+## Matched Linux evidence at 18d031af8
+
+The supplemental campaign pinned rustc 1.99.0, default Cargo features, Linux
+x86_64 and `TALOS_TEST_CHECKPOINT_FIXTURE=full` for every invocation. At
+`18d031af8bd3621cf0d8b37a2c25388670947668`, the actor success case passed
+20/20 sequential invocations and 20/20 invocations submitted in ten concurrent
+pairs. The Session receipt boundary passed 20/20 sequential invocations on that
+same checkout. Its 20 concurrent observations above exercise the physical
+record limit independently of the checkpoint fixture selector. Each process ran
+the named exact test and exited successfully. No retries or exclusions occurred
+in these 60 additional observations.
+[Supplemental run record](https://github.com/wjhuang88/talos/issues/1111#issuecomment-7332573228).
+
 ## Residuals
 
 I346 owns unresolved causes and any additional fixes. G consumes the recorded
