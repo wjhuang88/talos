@@ -263,6 +263,7 @@ jobs:
         timeout-minutes: 20
         shell: bash
         env:
+          TALOS_REQUIRE_NATIVE_SHELL_CLEANUP: "1"
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_INCREMENTAL: '0'
         run: |

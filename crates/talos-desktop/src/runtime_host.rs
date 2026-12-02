@@ -1652,6 +1652,17 @@ async fn run_host(
 async fn stop_host(handle: RuntimeHandle) -> RuntimeOutput {
     match handle.shutdown().await {
         Ok(()) => RuntimeOutput::Stopped,
+        #[cfg(test)]
+        Err(talos_runtime::RuntimeError::ShutdownIncomplete { report }) => {
+            RuntimeOutput::Error(format!(
+                "runtime shutdown incomplete: active_turn={:?}, durable={:?}, finalizers={:?}, actor={:?}, deadline_exhausted={}",
+                report.active_turn(),
+                report.durable_reconciliation(),
+                report.finalizers(),
+                report.actor(),
+                report.deadline_exhausted(),
+            ))
+        }
         Err(error) => RuntimeOutput::Error(format!("runtime shutdown failed: {error}")),
     }
 }

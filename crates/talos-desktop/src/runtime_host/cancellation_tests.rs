@@ -6,6 +6,10 @@ use talos_provider::mock::MockProvider;
 
 async fn running_shell_is_cleaned_up(shutdown: bool) {
     if !talos_sandbox::create_sandbox().is_available() {
+        assert!(
+            std::env::var_os("TALOS_REQUIRE_NATIVE_SHELL_CLEANUP").is_none(),
+            "native sandbox unavailable on the required acceptance runner"
+        );
         eprintln!("native sandbox unavailable; running-shell acceptance is not verified here");
         return;
     }
@@ -67,6 +71,17 @@ async fn running_shell_is_cleaned_up(shutdown: bool) {
                 .args(["-p", &pid.to_string(), "-o", "stat="])
                 .output()
                 .expect("native process state inspection");
+            // ps exits 1 when the selected PID no longer exists. A failed
+            // inspection must not pass as evidence of cleanup.
+            assert!(
+                state.status.success()
+                    || (state.status.code() == Some(1)
+                        && state.stdout.is_empty()
+                        && state.stderr.is_empty()),
+                "could not inspect {name}: status={}, stderr={}",
+                state.status,
+                String::from_utf8_lossy(&state.stderr),
+            );
             let state = String::from_utf8_lossy(&state.stdout);
             assert!(
                 state.trim().is_empty() || state.trim().starts_with('Z'),
