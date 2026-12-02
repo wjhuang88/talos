@@ -6619,7 +6619,8 @@ fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
             && result.is_error
         {
             let stage = match result.tool_use_id.as_str() {
-                "recover-user-5" | "recover-user-9" => "history_search(user)",
+                "recover-user-5" => "history_search(user, step 5)",
+                "recover-user-9" => "history_search(user, step 9)",
                 "recover-omitted" | "recover-omitted-reopened" => "history_search(omitted)",
                 _ => "tool execution",
             };
@@ -7152,7 +7153,9 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
                         },
                     ]
                 }
-                6 if self.refuse_user_search => success_events("finished after refused search"),
+                6 | 10 if self.refuse_user_search => {
+                    success_events("finished after refused search")
+                }
                 6 | 10 => {
                     let user_result = messages
                         .iter()
@@ -7374,7 +7377,7 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
             PermissionDecision::Allow,
         ));
         let restarted_model = Arc::new(CheckpointModel {
-            refuse_user_search: false,
+            refuse_user_search: identity == "checkpoint-refusal",
             step: AtomicUsize::new(8),
             recent_tail: std::sync::Mutex::new(None),
             stable_prefix_hash: std::sync::Mutex::new(None),
@@ -7455,10 +7458,15 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
             "checkpoint_restart identity={identity} elapsed_ms={}",
             recovery_started.elapsed().as_millis()
         );
-        assert!(events.iter().any(|event| matches!(
-            completed_status(event),
-            Some(TurnCompletionStatus::Success { .. })
-        )));
+        let failure = checkpoint_turn_failure(&events);
+        if restarted_model.refuse_user_search {
+            assert_eq!(
+                failure.as_deref(),
+                Some("turn=success, first refusal=history_search(user, step 9)")
+            );
+        } else if let Some(failure) = failure {
+            panic!("restart checkpoint submission: {failure}");
+        }
         assert!(
             !events
                 .iter()
@@ -7477,7 +7485,11 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         );
         assert_eq!(
             restarted_model.step.load(Ordering::SeqCst),
-            12,
+            if restarted_model.refuse_user_search {
+                11
+            } else {
+                12
+            },
             "fresh recovery reuses completed verification without another checkpoint"
         );
         assert!(
@@ -7877,7 +7889,7 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         task.await.expect("actor stopped");
         assert_eq!(
             failure.as_deref(),
-            Some("turn=success, first refusal=history_search(user)")
+            Some("turn=success, first refusal=history_search(user, step 5)")
         );
         return;
     }
@@ -7916,30 +7928,32 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
             );
         }
     }
-    let (fork_receipt, mut fork_result) = mpsc::unbounded_channel();
-    handle
-        .sq_tx
-        .send(SessionOp::ForkDurable {
-            external_id: "checkpoint-child".into(),
-            receipt_tx: Some(fork_receipt),
-        })
-        .await
-        .expect("fork after Applied A and B");
-    let child_id = tokio::time::timeout(Duration::from_secs(10), fork_result.recv())
-        .await
-        .expect("fork deadline")
-        .expect("receipt")
-        .expect("fork accepted");
-    let forked = talos_session::DurableSession::open_existing(root.path(), "checkpoint-child")
-        .expect("child lookup")
-        .expect("child");
-    assert_eq!(child_id, forked.id().to_string());
-    assert_ne!(forked.id(), durable.id());
-    assert_eq!(
-        std::fs::read(forked.file_path()).expect("fork bytes"),
-        std::fs::read(durable.file_path()).expect("parent bytes")
-    );
-    drop(forked);
+    for identity in ["checkpoint-child", "checkpoint-refusal"] {
+        let (fork_receipt, mut fork_result) = mpsc::unbounded_channel();
+        handle
+            .sq_tx
+            .send(SessionOp::ForkDurable {
+                external_id: identity.into(),
+                receipt_tx: Some(fork_receipt),
+            })
+            .await
+            .expect("fork after Applied A and B");
+        let child_id = tokio::time::timeout(Duration::from_secs(10), fork_result.recv())
+            .await
+            .expect("fork deadline")
+            .expect("receipt")
+            .expect("fork accepted");
+        let forked = talos_session::DurableSession::open_existing(root.path(), identity)
+            .expect("child lookup")
+            .expect("child");
+        assert_eq!(child_id, forked.id().to_string());
+        assert_ne!(forked.id(), durable.id());
+        assert_eq!(
+            std::fs::read(forked.file_path()).expect("fork bytes"),
+            std::fs::read(durable.file_path()).expect("parent bytes")
+        );
+        drop(forked);
+    }
     handle
         .sq_tx
         .send(SessionOp::Shutdown)
@@ -8033,7 +8047,11 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
     // this boundary. Join shutdown before starting it so committed bytes are final.
     drop(actor);
     drop(durable);
-    for identity in ["checkpoint-recovery", "checkpoint-child"] {
+    for identity in [
+        "checkpoint-recovery",
+        "checkpoint-child",
+        "checkpoint-refusal",
+    ] {
         let mut child = tokio::process::Command::new(std::env::current_exe().expect("test binary"));
         child.args(["--exact", "session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor", "--nocapture"])
         .env("TALOS_TEST_CHECKPOINT_RESTART_ROOT", root.path())
