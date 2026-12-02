@@ -22,8 +22,11 @@ as a build error.
 Expose session status and enable/disable operations on RuntimeHandle. Each configuration
 belongs to one Runtime instance and session generation. Disable, identity or policy
 replacement, session rebind and shutdown invalidate prior generations. Host account changes
-must synchronously revoke the old binding before exposing the replacement. A final
-permission admission check must compare the captured generation before consuming a permit.
+must synchronously revoke the old binding before exposing the replacement. Revocation and final permission admission share one linearization point. Within the
+same critical section, admission validates the session, identity, policy generation
+and exact invocation, consumes its one-shot permit and commits admission. Revocation
+ordered first prevents execution. Admission ordered first permits at most that one
+execution. No lock is held across tool execution or model or human callbacks.
 Never convert a stale model response into execution. Charge budget at dispatch, including
 timeouts, using the same session binding across concurrent requests.
 
@@ -47,3 +50,5 @@ assessment and admission to cover disable/re-enable, session/account replacement
 shutdown. Run shared fixtures through interactive and embedded adapters. Ship an SDK
 example with typed events and human fallback. Record the first verified published
 talos-runtime version in the SDK contract after release.
+
+Use deterministic barriers to exercise both orderings. Assert zero tool executions when revocation wins and at most one when admission wins, including duplicate delivery.
