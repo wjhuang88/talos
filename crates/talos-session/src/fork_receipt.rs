@@ -1767,6 +1767,33 @@ mod tests {
     }
 
     #[test]
+    fn append_reports_expired_receipt_stage_without_mutation() {
+        let root = tempfile::tempdir().expect("root");
+        let (head, receipt, bytes, _) = fixture(root.path());
+        receipt.record_intent(&head, deadline()).expect("intent");
+        write_synced(&head, &bytes);
+        receipt.publish(&head, deadline()).expect("publish");
+        let suffix = decode(&raw("next", Some("c"), "suffix")).expect("suffix");
+        for stage in ["read", "rewrite"] {
+            crate::compact_text::EXPIRE_RECEIPT_STAGE.with(|next| next.set(Some(stage)));
+            let error = crate::CompactTextSessionStore
+                .append_entry(&head, &suffix)
+                .expect_err("expired stage");
+            let SessionError::ParseError(reason) = error else {
+                panic!("unexpected error: {error}");
+            };
+            assert_eq!(
+                reason,
+                format!("{stage} load: fork receipt deadline exceeded")
+            );
+            assert_eq!(std::fs::read(&head).expect("head after refusal"), bytes);
+        }
+        crate::CompactTextSessionStore
+            .append_entry(&head, &suffix)
+            .expect("valid retry");
+    }
+
+    #[test]
     fn altered_inherited_head_reports_first_failed_receipt_operation() {
         let root = tempfile::tempdir().expect("root");
         let (head, receipt, bytes, _) = fixture(root.path());

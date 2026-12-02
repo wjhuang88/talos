@@ -220,6 +220,28 @@ pub(crate) fn rewrite_archived_records(
     )
 }
 
+#[cfg(test)]
+thread_local! {
+    // Consumed once by synchronous append on the current test thread.
+    pub(crate) static EXPIRE_RECEIPT_STAGE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+fn receipt_deadline(_stage: &'static str) -> std::time::Instant {
+    let now = std::time::Instant::now();
+    #[cfg(test)]
+    if EXPIRE_RECEIPT_STAGE.with(|stage| {
+        if stage.get() == Some(_stage) {
+            stage.set(None);
+            true
+        } else {
+            false
+        }
+    }) {
+        return now;
+    }
+    now + std::time::Duration::from_secs(5)
+}
+
 // Add the operation only to the receipt module's fixed diagnostic strings.
 // Other errors retain their original type and handling.
 fn receipt_operation(error: SessionError, operation: &'static str) -> SessionError {
@@ -262,7 +284,7 @@ fn rewrite_records(
         (&mut source)
             .take(64 * 1024 * 1024 + 1)
             .read_to_end(&mut original)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let deadline = receipt_deadline("rewrite");
         let receipt = crate::fork_receipt::load(path, deadline)
             .map_err(|error| receipt_operation(error, "rewrite load"))?;
         let records = receipt
@@ -561,7 +583,7 @@ fn read_tlog_entries(path: &Path) -> Result<Vec<SessionEntry>, SessionError> {
     if prefix == crate::fork_receipt::ENVELOPE {
         let mut data = Vec::new();
         file.take(64 * 1024 * 1024 + 1).read_to_end(&mut data)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let deadline = receipt_deadline("read");
         let receipt = crate::fork_receipt::load(path, deadline)
             .map_err(|error| receipt_operation(error, "read load"))?;
         receipt
