@@ -15,6 +15,7 @@ use crate::credential_lifecycle::{
 use uuid::Uuid;
 
 const CANARY: &[u8] = b"i340-synthetic-bearer";
+const CANARY_L2: &[u8] = b"i340-synthetic-replacement";
 const PAYLOAD: &str = r#"{"model":"fixture"}"#;
 
 #[derive(Default)]
@@ -53,9 +54,10 @@ impl CredentialSource for SyntheticSource {
         _cancellation: Cancellation,
         _deadline: Instant,
     ) -> CredentialResult<AcquiredCredential> {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        let revision = self.0.fetch_add(1, Ordering::SeqCst);
+        let material = if revision == 0 { CANARY } else { CANARY_L2 };
         Ok(AcquiredCredential {
-            material: CredentialMaterial::new(CANARY)?,
+            material: CredentialMaterial::new(material)?,
             ttl: Some(Duration::from_secs(100)),
             absolute_expiry: None,
         })
@@ -339,4 +341,261 @@ async fn dynamic_redirect_does_not_forward_bearer_or_read_body() {
     assert_eq!(error.to_string(), "inference HTTP redirect rejected");
     redirect.assert_async().await;
     forbidden.assert_async().await;
+}
+
+fn policy(permission: ReplayPermission, max_retries: u32) -> RetryPolicy {
+    RetryPolicy {
+        permission,
+        max_retries,
+        backoff_base_ms: 0,
+        backoff_max_ms: 0,
+    }
+}
+
+// All statuses are tied to the exact observed revision header and body.
+// Each separate scenario owns its server, lease context, and request budget.
+#[tokio::test]
+async fn auth_and_transport_share_one_wire_budget() {
+    for (statuses, max_retries, permission, expected_status, acquisitions) in [
+        (
+            vec![401, 200],
+            1,
+            ReplayPermission::AdapterVerified,
+            200,
+            2,
+        ),
+        (
+            vec![401, 401],
+            2,
+            ReplayPermission::AdapterVerified,
+            401,
+            2,
+        ),
+        (vec![403], 2, ReplayPermission::AdapterVerified, 403, 1),
+        (vec![401], 0, ReplayPermission::AdapterVerified, 401, 1),
+        (vec![401], 2, ReplayPermission::Never, 401, 1),
+        (vec![500], 2, ReplayPermission::Never, 500, 1),
+        (
+            vec![500, 401, 200],
+            2,
+            ReplayPermission::AdapterVerified,
+            200,
+            2,
+        ),
+        (
+            vec![401, 500, 200],
+            2,
+            ReplayPermission::AdapterVerified,
+            200,
+            2,
+        ),
+        (
+            vec![500, 401],
+            1,
+            ReplayPermission::AdapterVerified,
+            401,
+            1,
+        ),
+        (
+            vec![401, 500],
+            1,
+            ReplayPermission::AdapterVerified,
+            500,
+            2,
+        ),
+        (
+            vec![429, 200],
+            1,
+            ReplayPermission::AdapterVerified,
+            200,
+            1,
+        ),
+    ] {
+        let fixture = Fixture::new();
+        let lease = fixture.lease().await;
+        let mut server = mockito::Server::new_async().await;
+        let mut mocks = Vec::new();
+        let mut replaced = false;
+        for &status in &statuses {
+            let credential = if replaced {
+                "Bearer i340-synthetic-replacement"
+            } else {
+                "Bearer i340-synthetic-bearer"
+            };
+            let mock = server
+                .mock("POST", "/inference")
+                .match_query(mockito::Matcher::Exact("wire=one".into()))
+                .match_header("authorization", credential)
+                .match_body(PAYLOAD)
+                .with_status(status)
+                .with_body("untrusted upstream i340-synthetic-bearer")
+                .expect(1)
+                .create_async()
+                .await;
+            mocks.push(mock);
+            if status == 401 {
+                replaced = true;
+            }
+        }
+        let destination = Destination::fixture(fixture.binding, endpoint(&server))
+            .expect("approved test destination");
+        let sender = Sender::new(destination).expect("client");
+        let (_cancel, signal) = cancellation_pair();
+        let result = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                request(endpoint(&server)),
+                policy(permission, max_retries),
+                deadline(),
+                signal,
+            )
+            .await;
+        let actual = match result {
+            Ok(response) => response.status().as_u16(),
+            Err(AdmissionError::Unauthorized) => 401,
+            Err(AdmissionError::Forbidden) => 403,
+            Err(AdmissionError::Status(status)) => status,
+            Err(_) => panic!("unexpected replay outcome"),
+        };
+        assert_eq!(actual, expected_status, "scenario {statuses:?}");
+        for mock in mocks {
+            mock.assert_async().await;
+        }
+        assert_eq!(fixture.source.0.load(Ordering::SeqCst), acquisitions);
+        assert!(statuses.len() as u64 <= u64::from(max_retries) + 1);
+    }
+}
+
+#[tokio::test]
+async fn late_401_revision_recovery_preserves_replacement() {
+    let fixture = Fixture::new();
+    let l1 = fixture.lease().await;
+    let mut server = mockito::Server::new_async().await;
+    let first = server
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-bearer")
+        .match_body(PAYLOAD)
+        .with_status(401)
+        .expect(1)
+        .create_async()
+        .await;
+    let second = server
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-replacement")
+        .match_body(PAYLOAD)
+        .with_status(200)
+        .expect(1)
+        .create_async()
+        .await;
+    let destination = Destination::fixture(fixture.binding, endpoint(&server))
+        .expect("approved test destination");
+    let sender = Sender::new(destination).expect("client");
+    let (_cancel, signal) = cancellation_pair();
+    let response = sender
+        .send(
+            &fixture.resolver,
+            fixture.binding,
+            l1,
+            request(endpoint(&server)),
+            deadline(),
+            signal.clone(),
+        )
+        .await
+        .expect("first response");
+    assert_eq!(response.status(), 401);
+    first.assert_async().await;
+    // Explicit ordering: install L2 before processing L1's authentication failure.
+    // No sleep-based race and no mock of the B resolver.
+    assert_eq!(
+        fixture.resolver.invalidate_if_current(fixture.binding, l1),
+        Ok(Invalidation::Invalidated)
+    );
+    let l2 = fixture.lease().await;
+    assert_ne!(l1, l2);
+    let recovered = recover(
+        &fixture.resolver,
+        fixture.binding,
+        l1,
+        deadline(),
+        signal.clone(),
+    )
+    .await
+    .expect("stale recovery reuses current lease");
+    assert_eq!(recovered, l2);
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 2);
+    let response = sender
+        .send(
+            &fixture.resolver,
+            fixture.binding,
+            recovered,
+            request(endpoint(&server)),
+            deadline(),
+            signal.clone(),
+        )
+        .await
+        .expect("replacement request");
+    assert_eq!(response.status(), 200);
+    second.assert_async().await;
+    fixture
+        .resolver
+        .revoke_profile(fixture.spec.profile)
+        .expect("revoke enrollment");
+    let result = recover(
+        &fixture.resolver,
+        fixture.binding,
+        l1,
+        deadline(),
+        signal,
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(AdmissionError::Credential(CredentialError::Revoked))
+    ));
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn deadline_during_backoff_prevents_second_dispatch() {
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut server = mockito::Server::new_async().await;
+    let first = server
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-bearer")
+        .match_body(PAYLOAD)
+        .with_status(429)
+        .expect(1)
+        .create_async()
+        .await;
+    let destination = Destination::fixture(fixture.binding, endpoint(&server))
+        .expect("approved test destination");
+    let sender = Sender::new(destination).expect("client");
+    let (_cancel, signal) = cancellation_pair();
+    let mut retry = policy(ReplayPermission::AdapterVerified, 2);
+    retry.backoff_base_ms = 60_000;
+    retry.backoff_max_ms = 60_000;
+    let result = tokio::time::timeout(
+        Duration::from_secs(10),
+        sender.send_with_replay(
+            &fixture.resolver,
+            lease,
+            request(endpoint(&server)),
+            retry,
+            deadline(),
+            signal,
+        ),
+    )
+    .await
+    .expect("bounded logical operation");
+    assert!(matches!(
+        result,
+        Err(AdmissionError::Credential(CredentialError::Deadline))
+    ));
+    first.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
 }
