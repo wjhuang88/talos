@@ -19,10 +19,10 @@
 | Source Issue | #1063 |
 | Governance Claim PR | #1064 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected candidate review and separate scoped maintainer decision pending; no prior authorization inherited. |
-| Implementation PR | Not started |
+| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected governance #1088 independently reviewed (Copilot 6125320531), CI4844 passed, scoped sole-maintainer decision 7301263347; merged `745a8fcdb578d695865e754fd021739147bed1ec`. No prior authorization inherited; product review pending. |
+| Implementation PR | #1089 |
 | Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Claim merged; implementation gate pending independent disposition of the corrected governance candidate and separate scoped maintainer decision. Product changes require their own exact-head CI, protected review and CAS. |
+| Handoff / Release Condition | Claim and correction #1088 merged; implementation active in #1089. Product changes require their own exact-head CI, protected review and CAS. |
 
 ## Published Baseline
 
@@ -78,3 +78,7 @@ The linked owner specifies executable CLI fixture commands, positive/redirect-ne
 ## Verification Evidence / Residuals
 
 Governance validation and exact-head receipts to be recorded in PR conversation; no product tests run and no Completion Commit. Parent #132 and child #1063 remain open, D–G unselected. Any unresolved architectural/security decision requires proposed ADR amendment/successor and approval before affected implementation.
+
+### Stage 1 implementation evidence (2026-12-01)
+
+Governance correction #1088 merged at `745a8fcdb578d695865e754fd021739147bed1ec`; exact-head Copilot review 6125320531, CI4844 and scoped maintainer decision 7301263347 recorded. Implementation PR #1089 is Draft. Source commit `7b8bb1b0081b45080f4cfde9d56511a6d885eb0c` introduces shared inference HTTP client policy (no redirect or implicit retry), redacted terminal initialization/3xx handling, and three ordinary adapter loopback/redirect wire fixtures plus missing-client regression. No C completion asserted; exact-head CI not yet verified, local checkout DNS and Rust toolchain unavailable. C01/C03 dynamic seal/destination/lease admission, C04–C07 replay/cancellation, remaining C02/C08–C10 adapter/CLI/SDK/Desktop acceptance remain outstanding. No vendor activation or B lifecycle changes.
