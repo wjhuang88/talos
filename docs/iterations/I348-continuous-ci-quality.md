@@ -15,7 +15,7 @@ Status: Active on claim publication.
 | Governance Claim PR | #1117 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
-| Implementation PR | Pending |
+| Implementation PR | #1119 |
 | Last Updated | 2026-12-02 |
 | Handoff / Release Condition | Effective on #1117 merge. Publish the executable reporter, review route and verified run evidence. |
 

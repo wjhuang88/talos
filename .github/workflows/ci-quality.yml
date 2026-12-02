@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
 permissions:
   contents: read
@@ -11,12 +14,23 @@ permissions:
 
 jobs:
   report:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.run_attempt > 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Archive completed retry and its prior attempts
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          mkdir ci-quality
+          python3 scripts/collect_ci_attempts.py --repo "$GITHUB_REPOSITORY" --run-id "$SOURCE_RUN" > ci-quality/retry.jsonl
+          python3 scripts/report_ci_attempts.py ci-quality/retry.jsonl --evidence docs/reference/TEST-005-G-reviewed-inputs.json > ci-quality/retry.json
       - name: Collect and compare the last two complete UTC days
+        if: github.event_name != 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -27,11 +41,11 @@ jobs:
             day=$(date -u -d "$today $offset days ago" +%F)
             python3 scripts/collect_ci_attempts.py "${day}T00:00:00Z" "${day}T23:59:59Z" \
               --repo "$GITHUB_REPOSITORY" > "ci-quality/$day.jsonl"
-            python3 scripts/report_ci_attempts.py "ci-quality/$day.jsonl" > "ci-quality/$day.json"
+            python3 scripts/report_ci_attempts.py "ci-quality/$day.jsonl" --evidence docs/reference/TEST-005-G-reviewed-inputs.json > "ci-quality/$day.json"
             {
               echo "### $period ($day UTC)"
               echo '~~~json'
-              cat "ci-quality/$day.json"
+              jq '{first_attempt, adjacent_retry_pairs, attempt_outcomes, nonaggregate_failure_counts}' "ci-quality/$day.json"
               echo '~~~'
             } >> "$GITHUB_STEP_SUMMARY"
           done

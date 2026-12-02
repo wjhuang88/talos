@@ -92,6 +92,15 @@ python3 scripts/collect_ci_attempts.py 2026-11-04T13:36:31Z 2026-11-04T13:36:31Z
 python3 scripts/report_ci_attempts.py attempts.jsonl
 ```
 
+After a CI rerun completes, the workflow also archives all available attempts for
+its run ID, including runs created before the daily window. Each retry artifact
+contains a snapshot. Identify unique attempts by run ID and attempt number.
+Scheduled and retry reports load `docs/reference/TEST-005-G-reviewed-inputs.json`.
+To record reviewed job attribution, add a `jobs` map under the run/attempt entry,
+keyed by job ID. Link the evidence in `url` and record the sanitized `signature`,
+`owner`, `layer` and `disposition` where established. The stage fingerprint
+groups observations of the same step. The signature groups reviewed failures.
+
 For audited reruns, pass `--evidence reviewed-inputs.json` to the reporter.
 Key each entry by `run/attempt`. Supply an `input_evidence_url` linking the
 supporting record and a `verified_inputs` object with explicit string values for

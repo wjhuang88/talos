@@ -30,6 +30,17 @@ class QualityReportTests(unittest.TestCase):
         report = summarize([attempt(1, "failure", **proof), attempt(2, "success", **proof)])
         self.assertEqual(report["adjacent_retry_pairs"], {"excluded": 1, "comparable": 0, "discordant": 0})
 
+    def test_same_stage_distinct_signatures_and_timeout(self):
+        row = attempt(1, "failure")
+        for index, signature in enumerate(["controlled-A", "controlled-B", "controlled-A"]):
+            row["jobs"].append({"id": index, "url": "job", "name": "workspace",
+                                "conclusion": "timed_out", "reviewed": {"signature": signature},
+                                "steps": [{"number": 2, "name": "Test workspace", "conclusion": "timed_out"}]})
+        report = summarize([row])
+        self.assertEqual(report["repeated_reviewed_failures"], {"controlled-A": 2})
+        self.assertEqual(list(report["repeated_stage_fingerprints"].values()), [3])
+        self.assertEqual(report["nonaggregate_failure_counts"], {"test execution": 3})
+
     def test_governance_and_downstream_gate(self):
         row = attempt(1, "failure")
         for index, stage in enumerate(["Validate project governance", "Require applicable macOS checks"]):

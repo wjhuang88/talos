@@ -31,8 +31,8 @@ def runs_in_window(repo, start, end):
         yield from api(endpoint + urlencode(dict(query, page=page)))["workflow_runs"]
 
 
-def collect(repo, start, end):
-    for run in runs_in_window(repo, start, end):
+def collect(repo, runs):
+    for run in runs:
         for number in range(1, run["run_attempt"] + 1):
             endpoint = f"repos/{repo}/actions/runs/{run['id']}/attempts/{number}"
             row = {"run": run["id"], "attempt": number, "run_sha": run["head_sha"],
@@ -71,11 +71,16 @@ def utc_second(value):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("start", type=utc_second)
-    parser.add_argument("end", type=utc_second)
+    parser.add_argument("start", nargs="?", type=utc_second)
+    parser.add_argument("end", nargs="?", type=utc_second)
+    parser.add_argument("--run-id", type=int)
     parser.add_argument("--repo", default="wjhuang88/talos")
     args = parser.parse_args()
-    if args.end < args.start:
-        parser.error("end precedes start")
-    for record in collect(args.repo, args.start, args.end):
+    if args.run_id and not (args.start or args.end):
+        runs = [api(f"repos/{args.repo}/actions/runs/{args.run_id}")]
+    elif not args.run_id and args.start and args.end and args.start <= args.end:
+        runs = runs_in_window(args.repo, args.start, args.end)
+    else:
+        parser.error("Specify a UTC interval or a run ID")
+    for record in collect(args.repo, runs):
         print(json.dumps(record, ensure_ascii=False), flush=True)
