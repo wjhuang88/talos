@@ -12,7 +12,7 @@
 
 [TEST-005-F](backlog/active/TEST-005-F-test-reproducibility-qualification.md) / #1111 — I347, Active / Claimed on claim publication.
 
-[TEST-005-G](backlog/active/TEST-005-G-continuous-ci-quality.md) / #1113 — Intake / Unclaimed.
+[TEST-005-G](backlog/active/TEST-005-G-continuous-ci-quality.md) / #1113 — I348 Active / Claimed on publication.
 
 [TEST-005-E](backlog/active/TEST-005-E-prioritized-test-remediation.md) / #1106 — I346, Active / Claimed on claim publication.
 

@@ -148,4 +148,4 @@ The [E owner](TEST-005-E-prioritized-test-remediation.md) records #1106 scope, p
 
 The [F owner](TEST-005-F-test-reproducibility-qualification.md) records #1111 and the I347 sampling plan.
 
-The [G owner](TEST-005-G-continuous-ci-quality.md) records #1113 intake and its operational acceptance.
+The [G owner](TEST-005-G-continuous-ci-quality.md) records I348, #1113 and operational acceptance.

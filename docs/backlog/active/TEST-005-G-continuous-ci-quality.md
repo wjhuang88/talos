@@ -1,6 +1,6 @@
 # TEST-005-G: Continuous CI quality
 
-**Status**: Intake / Unclaimed
+**Status**: Active / Claimed on claim publication
 
 **Source Issue**: [#1113](https://github.com/wjhuang88/talos/issues/1113)
 
@@ -10,4 +10,21 @@ Preserve every attempt with a sanitized failure fingerprint, job and step identi
 
 Integrate collection and reporting with normal repository operation, document how to reproduce the report, and verify expected outputs on controlled fixtures including an initially failing run followed by a passing retry. Retain the failure evidence and report both attempts. Add a review and exception route for new/changed L1/L2 tests that links to the C contract. Retain redaction and access boundaries; do not collect raw private tool/session payloads. Evidence of actual runs, a named owner, a maintained report and the implementation commit are required for closure.
 
-This is intake. Publish the owner and effective claim before implementation. F qualification remains owned by #1111.
+Registration merged in #1114. I348 starts on publication of this claim. F qualification remains owned by #1111.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | TEST-005-G / #1113 continuous CI quality |
+| Claimed At | 2026-12-02 |
+| Source Issue | #1113 |
+| Governance Claim PR | #1117 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
+| Implementation PR | Pending |
+| Last Updated | 2026-12-02 |
+| Handoff / Release Condition | Effective on #1117 merge. Publish the executable reporter, review route and verified run evidence. |
