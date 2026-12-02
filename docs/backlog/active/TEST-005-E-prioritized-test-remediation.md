@@ -90,3 +90,13 @@ separately tracked owner before Epic closure.
   historical steps 6 and 10 share that assertion. The original log contains
   the generic execution error and lacks its internal refusal reason.
   [Original job and source comparison](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7333874495)
+- Windows passed both checkpoint actor tests on e9da63adb (main f7780b643).
+  The controlled refusals distinguish the parent search at step 5 and the
+  restarted actor search at step 9. The first failed Windows attempt on
+  c957a7773 also passed both tests before the standalone WAL probe reported
+  SQLITE_BUSY during schema setup. [Windows results](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7346472447)
+- The macOS workspace passed the cancellation receipt regression on f0a51c667
+  (main 6864100b0). The test releases a pending write after cleanup and verifies
+  the descendant process state. The same workspace ran the Runtime checkpoint
+  recovery case twice successfully. The historic missing-projection observation
+  predates the admission diagnostic. [macOS results](https://github.com/wjhuang88/talos/actions/runs/46844005230/job/143333194728)
