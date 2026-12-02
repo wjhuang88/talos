@@ -51,17 +51,18 @@ async fn running_shell_is_cleaned_up(shutdown: bool) {
             RuntimeCommand::Interrupt
         })
         .expect("cancel running shell");
-        loop {
+        let terminal_error = loop {
             match host.recv().await.expect("cancellation terminal") {
-                RuntimeOutput::Stopped if shutdown => break,
+                RuntimeOutput::Stopped if shutdown => break None,
                 RuntimeOutput::Completed { status } if !shutdown => {
                     assert_eq!(status, TerminalStatus::Cancelled);
-                    break;
+                    break None;
                 }
-                RuntimeOutput::Error(error) => panic!("cleanup not confirmed: {error}"),
+                RuntimeOutput::Error(error) => break Some(error),
                 _ => {}
             }
-        }
+        };
+        let mut observations = Vec::new();
         // The receipt must precede the visible terminal. A zombie has stopped
         // executing; only its OS parent can reap an orphaned grandchild.
         for name in ["leader.pid", "descendant.pid"] {
@@ -83,12 +84,15 @@ async fn running_shell_is_cleaned_up(shutdown: bool) {
                 String::from_utf8_lossy(&state.stderr),
             );
             let state = String::from_utf8_lossy(&state.stdout);
-            assert!(
-                state.trim().is_empty() || state.trim().starts_with('Z'),
-                "{name} still executing at terminal: {state}"
-            );
+            observations.push((name, state.trim().to_owned()));
         }
-        assert!(!workspace.0.join("late").exists());
+        let late = workspace.0.join("late").exists();
+        assert!(
+            terminal_error.is_none()
+                && observations.iter().all(|(_, state)| state.is_empty() || state.starts_with('Z'))
+                && !late,
+            "cleanup not confirmed: terminal={terminal_error:?}, processes={observations:?}, late={late}"
+        );
         if !shutdown {
             host.try_send(RuntimeCommand::Shutdown).expect("shutdown");
             loop {
