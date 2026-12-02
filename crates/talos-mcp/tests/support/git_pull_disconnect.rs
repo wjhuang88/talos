@@ -71,7 +71,23 @@ async fn running_pull_connection_failure(transport_error: bool) {
         let hook = root.path().join(".git/hooks/post-merge");
         std::fs::write(
             &hook,
-            "#!/bin/sh\n(while test ! -f release-effect; do sleep 0.01; done; printf forbidden > delayed-effect) &\nprintf observed > hook-started\nwait\n",
+            r#"#!/bin/sh
+(
+    printf observed > hook-started || exit 1
+    remaining=300
+    while test ! -f release-effect; do
+        test -f hook-started || exit 1
+        if test "$remaining" -eq 0; then
+            touch hook-expired
+            exit 1
+        fi
+        remaining=$((remaining - 1))
+        sleep 0.1
+    done
+    printf forbidden > delayed-effect
+) &
+wait
+"#,
         )
         .expect("hook");
         #[cfg(unix)]
@@ -134,6 +150,7 @@ async fn running_pull_connection_failure(transport_error: bool) {
         assert_eq!(observed.load(Ordering::SeqCst), transport_error);
         std::fs::write(root.path().join("release-effect"), "release\n").expect("release barrier");
         tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!root.path().join("hook-expired").exists());
         assert!(!root.path().join("delayed-effect").exists());
         assert_eq!(git(root.path(), &["rev-parse", "HEAD"]), expected_head);
         assert_eq!(std::fs::read_to_string(root.path().join("file")).expect("integrated file"), "after\n");
