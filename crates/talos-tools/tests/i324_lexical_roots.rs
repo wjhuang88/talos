@@ -54,7 +54,7 @@ fn absolute(path: &str) -> Result<&str, Unsupported> {
     }
     for part in path[3..].split('/') {
         let stem = part.split('.').next().unwrap_or_default();
-        let upper = stem.to_ascii_uppercase();
+        let upper = stem.trim_end_matches(' ').to_ascii_uppercase();
         let device = matches!(
             upper.as_str(),
             "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
@@ -82,6 +82,9 @@ fn absolute(path: &str) -> Result<&str, Unsupported> {
 }
 
 fn append(root: &str, suffix: &str) -> Result<String, Unsupported> {
+    if suffix.is_empty() || suffix.len() > 4096 {
+        return Err(Unsupported::Path);
+    }
     let path = format!("{}/{}", root.trim_end_matches('/'), suffix);
     absolute(&path)?;
     Ok(path)
@@ -286,9 +289,11 @@ fn ambiguous_paths_and_unresolved_configuration_refuse() {
         "C:/dir//attrs",
         "C:/dir./attrs",
         "C:/NUL.txt",
+        "C:/NUL .txt",
         "C:/COM1",
         "C:/bad\nname",
         "~other/attrs",
+        "~/",
         "%(prefix)/etc/attrs",
         "~/../attrs",
     ] {
