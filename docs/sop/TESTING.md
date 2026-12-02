@@ -79,6 +79,41 @@ For reviewed examples and sampling limits, see the [CI failure census](../refere
 the [workspace oracle audit](../reference/TEST-005-B-workspace-oracle-inventory.md)
 and the [revision-specific qualification report](../reference/TEST-005-F-reproducibility.md).
 
+### CI quality reporting
+
+The CI quality report workflow collects attempts of `ci.yml` for the two previous
+complete UTC days. Its summary compares first-attempt success counts and eligible
+denominators. Download the dated JSONL artifacts to inspect individual attempts
+and job steps. For a local report, authenticate `gh` with read access to Actions
+and run from the repository root:
+
+```sh
+python3 scripts/collect_ci_attempts.py 2026-11-04T13:36:31Z 2026-11-04T13:36:31Z > attempts.jsonl
+python3 scripts/report_ci_attempts.py attempts.jsonl
+```
+
+After a CI rerun completes, the workflow also archives all available attempts for
+its run ID, including runs created before the daily window. Each retry artifact
+contains a snapshot. Identify unique attempts by run ID and attempt number.
+Scheduled and retry reports load `docs/reference/TEST-005-G-reviewed-inputs.json`.
+To record reviewed job attribution, add a `jobs` map under the run/attempt entry,
+keyed by job ID. Link the evidence in `url` and record the sanitized `signature`,
+`owner`, `layer` and `disposition` where established. Record a verified root cause in `confirmed_cause` with an evidence URL. An observed signature alone keeps the job in the unattributed count and age series. The stage fingerprint
+groups observations of the same step. The signature groups reviewed failures.
+
+For audited reruns, pass `--evidence reviewed-inputs.json` to the reporter.
+Key each entry by `run/attempt`. Supply an `input_evidence_url` linking the
+supporting record and a `verified_inputs` object with explicit string values for
+`checkout`, `runner_image`, `toolchain`, `features`, `fixture`, `jobs` and
+`command`. Describe the entire executed job set in stable order. Document
+inapplicable features or fixtures in the supporting record. Omit the entry when
+inputs cannot be established. Adjacent attempts require matching values and run
+SHA to enter the comparable denominator. The report links both evidence records.
+
+For new or changed L1/L2 tests, the reviewer records the layer, controlled inputs,
+observable assertion and cleanup in the PR. Follow “Reviewing assertions and
+failures” above to record any exception and its owner.
+
 ## Coverage Requirements
 
 | Component | Minimum | Rationale |
