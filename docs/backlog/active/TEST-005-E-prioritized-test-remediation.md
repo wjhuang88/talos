@@ -71,3 +71,22 @@ the F sample counts establish the tested behavior at their recorded revisions.
 
 Each open P1 needs a verified fix or explicit maintainer acceptance with a
 separately tracked owner before Epic closure.
+
+### Native verification on 2026-12-02
+
+- Agent long-history discovery now controls the Tokio clock. macOS passed
+  `cooperative_discovery_accepts_long_bound_history` on candidate 34b195b26
+  (main 65d08621e). [Native result](https://github.com/wjhuang88/talos/pull/1122#issuecomment-7333731582)
+- Session uses a small inherited file and a large append to exercise the
+  physical limit. Windows passed
+  `fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit`
+  on candidate d62d881c6 (main 861eeec06). Linux serial median fell from
+  8.06 s to 0.14 s for this test. [Windows result](https://github.com/wjhuang88/talos/pull/1123#issuecomment-7333866798)
+- Desktop captures both process observations when shutdown returns an error.
+  The two strict macOS native cases passed on 9f0162f37 (main d011183de).
+  The original ShutdownIncomplete cause remains open.
+  [Native results](https://github.com/wjhuang88/talos/pull/1124#issuecomment-7333554141)
+- CI4728 first failed while checking the recover-user tool response. The
+  historical steps 6 and 10 share that assertion. The original log contains
+  the generic execution error and lacks its internal refusal reason.
+  [Original job and source comparison](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7333874495)
