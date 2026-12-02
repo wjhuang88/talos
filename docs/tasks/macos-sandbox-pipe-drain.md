@@ -1,4 +1,4 @@
-# MacOS sandbox command cleanup during pipe draining
+# macOS sandbox command cleanup during pipe draining
 
 **Status**: Active on claim publication
 
@@ -16,7 +16,7 @@ Initial group termination rechecks a transient Darwin EPERM. The later pipe-drai
 | Work Slice | TEST-005-E / #1143 Darwin sandbox pipe-drain termination |
 | Claimed At | 2026-12-02 |
 | Source Issue | #1143 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1144 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized reviewed merges after CI. |
 | Implementation PR | Pending |
