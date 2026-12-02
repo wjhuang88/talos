@@ -1520,3 +1520,170 @@ fn gix_pure_candidate_no_child_fixture() {
     }
     println!("I324_PURE_CANDIDATE_CHILD_OK");
 }
+
+fn layered_target_fixture(rules: &[(&str, &[u8])]) -> super::checkout_state::TargetTree {
+    let commit = "0".repeat(40);
+    let kind = gix::ObjectId::from_hex(commit.as_bytes())
+        .expect("synthetic hash kind")
+        .kind();
+    let mut target = super::checkout_state::TargetTree {
+        commit,
+        tree: String::new(),
+        entries: BTreeMap::new(),
+        attributes: BTreeMap::new(),
+    };
+    for &(name, bytes) in rules {
+        let oid = gix::objs::compute_hash(kind, gix::objs::Kind::Blob, bytes)
+            .expect("synthetic blob hash");
+        target
+            .entries
+            .insert(name.into(), (0o100644, oid.to_string()));
+        target.attributes.insert(name.into(), bytes.to_vec());
+    }
+    target
+}
+
+#[test]
+fn gix_supplied_layered_filter_preserves_precedence_and_reset() {
+    use super::checkout_state::{
+        ExternalAttributeLayers, SuppliedAttributeSource::Present, select_captured_layered_filter,
+    };
+    use gix_attributes::glob::pattern::Case;
+
+    let target = layered_target_fixture(&[
+        (".gitattributes", b"*.txt text\nroot.txt filter=root\n"),
+        (
+            "nested/.gitattributes",
+            b"*.txt filter=nested\nreset.txt !filter\n",
+        ),
+    ]);
+    for (path, expected) in [
+        ("system.txt", Some("filter=system")),
+        ("global.txt", Some("filter=global")),
+        ("root.txt", Some("filter=root")),
+        ("nested/ordinary.txt", Some("filter=nested")),
+        ("nested/reset.txt", Some("!filter")),
+        ("nested/info.txt", Some("-filter")),
+        ("no-match.bin", None),
+    ] {
+        let actual = select_captured_layered_filter(
+            &target,
+            path,
+            Case::Sensitive,
+            ExternalAttributeLayers {
+                system: Present(b"*.txt filter=system\n"),
+                global: Present(b"global.txt filter=global\nroot.txt filter=global\n"),
+                info: Present(b"nested/info.txt -filter\n"),
+            },
+        )
+        .expect("supplied direct filter layers");
+        assert_eq!(actual.as_deref(), expected, "layer selection at {path}");
+    }
+}
+
+#[test]
+fn gix_supplied_layered_filter_requires_every_external_source_state() {
+    use super::checkout_state::{
+        ExternalAttributeLayers,
+        SuppliedAttributeSource::{Missing, Present, Unresolved},
+        select_captured_layered_filter,
+    };
+    use gix_attributes::glob::pattern::Case;
+
+    let target = layered_target_fixture(&[]);
+    let lookup = |system, global, info| {
+        select_captured_layered_filter(
+            &target,
+            "sample.txt",
+            Case::Sensitive,
+            ExternalAttributeLayers {
+                system,
+                global,
+                info,
+            },
+        )
+    };
+    assert_eq!(
+        lookup(Missing, Present(b""), Missing).expect("explicit empty and missing sources"),
+        None
+    );
+    for (system, global, info) in [
+        (Unresolved, Missing, Present(b"*.txt -filter\n")),
+        (Missing, Unresolved, Present(b"*.txt -filter\n")),
+        (Missing, Missing, Unresolved),
+    ] {
+        let error = lookup(system, global, info).expect_err("unknown source must refuse");
+        assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+                if reason.contains("Unresolved external attribute source")));
+    }
+}
+
+#[test]
+fn gix_supplied_layered_filter_refuses_macros_malformed_and_forged_bytes() {
+    use super::checkout_state::{
+        ExternalAttributeLayers,
+        SuppliedAttributeSource::{Missing, Present},
+        select_captured_layered_filter,
+    };
+    use gix_attributes::glob::pattern::Case;
+
+    let lookup = |target: &super::checkout_state::TargetTree, global| {
+        select_captured_layered_filter(
+            target,
+            "sample.txt",
+            Case::Sensitive,
+            ExternalAttributeLayers {
+                system: Missing,
+                global,
+                info: Missing,
+            },
+        )
+    };
+    let mut target = layered_target_fixture(&[(".gitattributes", b"*.txt filter=tree\n")]);
+    for global in [
+        Present(b"[attr]shared filter=external\n"),
+        Present(b"*.txt invalid$name\n"),
+        Present(b"*.txt filter=\xff\n"),
+    ] {
+        // Query without a tree override so invalid selected value is visible.
+        let empty = layered_target_fixture(&[]);
+        assert!(lookup(&empty, global).is_err());
+    }
+    let macro_tree = layered_target_fixture(&[(
+        ".gitattributes",
+        b"[attr]shared filter=tree\n*.txt shared\n",
+    )]);
+    assert!(lookup(&macro_tree, Missing).is_err());
+    target
+        .attributes
+        .insert(".gitattributes".into(), b"*.txt filter=forged\n".to_vec());
+    let error = lookup(&target, Missing).expect_err("forged target bytes must refuse");
+    assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+            if reason.contains("recorded blob OID")));
+}
+
+#[test]
+fn gix_supplied_layered_filter_shares_byte_budget() {
+    use super::checkout_state::{
+        ExternalAttributeLayers,
+        SuppliedAttributeSource::{Missing, Present},
+        select_captured_layered_filter,
+    };
+    use gix_attributes::glob::pattern::Case;
+
+    let bytes = vec![b' '; 2 * 1024 * 1024 + 1];
+    let target = layered_target_fixture(&[]);
+    let error = select_captured_layered_filter(
+        &target,
+        "sample.txt",
+        Case::Sensitive,
+        ExternalAttributeLayers {
+            system: Present(&bytes),
+            global: Present(&bytes),
+            info: Missing,
+        },
+    )
+    .expect_err("combined source byte budget must refuse before parsing");
+    assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+            if reason.contains("byte budget exhausted")));
+}
