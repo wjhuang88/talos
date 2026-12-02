@@ -650,6 +650,16 @@ async fn git_configuration_path_discovery_includes_absent_global_candidates() {
     assert!(!xdg.exists());
 }
 
+#[tokio::test]
+async fn git_configuration_path_discovery_identifies_unsuccessful_query() {
+    let root = fixture();
+    let mut plan = prepare(root.path());
+    plan.environment.insert("GIT_CONFIG_COUNT".into(), "invalid".into());
+    let error = plan.inspect_config_paths("GIT_CONFIG_GLOBAL").await.expect_err("invalid Git configuration");
+    let GitToolError::InvalidInput(reason) = error else { panic!("expected discovery refusal") };
+    assert_eq!(reason, "Git configuration path discovery unavailable (GIT_CONFIG_GLOBAL, exit code Some(128)); use a separately authorized invocation");
+}
+
 #[test]
 fn directory_rules_include_empty_and_symlink_only_subdirectories() {
     let entry = super::snapshot::Entry::Directory(vec![
