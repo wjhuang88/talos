@@ -1,3 +1,7 @@
+## INTEGRATION-002 / #623
+
+[I349](iterations/I349-embedded-runtime-auto-review.md) activates on claim publication.
+
 ## MCP client transport migration / #1079
 
 [Owner](tasks/rmcp-client-session-migration.md). Complete. Implementation #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered.
