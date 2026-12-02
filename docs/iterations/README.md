@@ -2,7 +2,7 @@
 
 [I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — #1106, active on claim publication.
 
-[I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — #1103, active on #1104 publication.
+[I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — #1103, complete on closeout publication, evidence #1105.
 
 [I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — #1097, complete, evidence #1101.
 

@@ -16,7 +16,7 @@
 
 [TEST-005-E](backlog/active/TEST-005-E-prioritized-test-remediation.md) / #1106 — I346, Active / Claimed on claim publication.
 
-[TEST-005-D](backlog/active/TEST-005-D-shared-test-infrastructure.md) / #1103: I345 Active / Claimed on #1104 merge.
+[TEST-005-D](backlog/active/TEST-005-D-shared-test-infrastructure.md) / #1103: I345 Complete / Closed on closeout publication, evidence #1105.
 
 [TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Complete / Closed on closeout publication; I344 selects the testing SOP and review criteria for Codex.
 
