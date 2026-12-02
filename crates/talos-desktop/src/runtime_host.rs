@@ -4263,6 +4263,23 @@ mod tests {
         assert_eq!(pending.queue.len(), EVENT_CAPACITY);
     }
 
+    #[tokio::test]
+    async fn shutdown_reports_failed_durable_reconciliation() {
+        let workspace = TestWorkspace::new();
+        let blocked_root = workspace.0.join("file");
+        std::fs::write(&blocked_root, b"").expect("create non-directory workspace root");
+        let handle = RuntimeBuilder::new()
+            .provider(Arc::new(MockProvider::new()))
+            .workspace_root(&blocked_root)
+            .build()
+            .expect("build runtime");
+
+        let RuntimeOutput::Error(message) = stop_host(handle).await else {
+            panic!("shutdown should report the failed durable phase");
+        };
+        assert!(message.contains("durable=Failed"), "{message}");
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn shutdown_finishes_with_full_undrained_presentation_queue() {
         let handle = RuntimeBuilder::new()
