@@ -26,7 +26,7 @@ Acceptance requires distinguishing the first failed operation and sanitized refu
 | Governance Claim PR | #1131 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requires repair and native verification before #1069 closes. |
-| Implementation PR | Pending |
+| Implementation PR | #1132 |
 | Last Updated | 2026-12-02 |
 | Handoff / Release Condition | Effective on claim merge. Deliver controlled operation and reason coverage plus native Windows append-limit and persisted digest evidence before closing #1069. |
 

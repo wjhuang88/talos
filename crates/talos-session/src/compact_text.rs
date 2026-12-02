@@ -220,6 +220,44 @@ pub(crate) fn rewrite_archived_records(
     )
 }
 
+#[cfg(test)]
+thread_local! {
+    // Consumed once by synchronous append on the current test thread.
+    pub(crate) static EXPIRE_RECEIPT_STAGE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+fn receipt_deadline(_stage: &'static str) -> std::time::Instant {
+    let now = std::time::Instant::now();
+    #[cfg(test)]
+    if EXPIRE_RECEIPT_STAGE.with(|stage| {
+        if stage.get() == Some(_stage) {
+            stage.set(None);
+            true
+        } else {
+            false
+        }
+    }) {
+        return now;
+    }
+    now + std::time::Duration::from_secs(5)
+}
+
+// Add the operation only to the receipt module's fixed diagnostic strings.
+// Other errors retain their original type and handling.
+fn receipt_operation(error: SessionError, operation: &'static str) -> SessionError {
+    match error {
+        SessionError::ParseError(reason)
+            if matches!(
+                reason.as_str(),
+                "fork receipt deadline exceeded" | "fork inheritance receipt unavailable"
+            ) =>
+        {
+            SessionError::ParseError(format!("{operation}: {reason}"))
+        }
+        other => other,
+    }
+}
+
 fn rewrite_records(
     path: &Path,
     prior: &[SessionEntry],
@@ -246,9 +284,12 @@ fn rewrite_records(
         (&mut source)
             .take(64 * 1024 * 1024 + 1)
             .read_to_end(&mut original)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let receipt = crate::fork_receipt::load(path, deadline)?;
-        let records = receipt.current_records(path, &original, deadline)?;
+        let deadline = receipt_deadline("rewrite");
+        let receipt = crate::fork_receipt::load(path, deadline)
+            .map_err(|error| receipt_operation(error, "rewrite load"))?;
+        let records = receipt
+            .current_records(path, &original, deadline)
+            .map_err(|error| receipt_operation(error, "rewrite validation"))?;
         fork_receipt = Some((receipt, records, deadline));
     } else {
         source.read_to_end(&mut original)?;
@@ -380,7 +421,9 @@ fn rewrite_records(
                 })?;
             records.push(raw);
         }
-        receipt.validate_records(&records, deadline)?;
+        receipt
+            .validate_records(&records, deadline)
+            .map_err(|error| receipt_operation(error, "rewrite appended records"))?;
     }
     let current = crate::recovery_stamp::from_file(&source)
         .map_err(|_| SessionError::DurableTurn("cannot recheck original transcript".into()))?;
@@ -540,9 +583,12 @@ fn read_tlog_entries(path: &Path) -> Result<Vec<SessionEntry>, SessionError> {
     if prefix == crate::fork_receipt::ENVELOPE {
         let mut data = Vec::new();
         file.take(64 * 1024 * 1024 + 1).read_to_end(&mut data)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let receipt = crate::fork_receipt::load(path, deadline)?;
-        receipt.current_records(path, &data, deadline)?;
+        let deadline = receipt_deadline("read");
+        let receipt = crate::fork_receipt::load(path, deadline)
+            .map_err(|error| receipt_operation(error, "read load"))?;
+        receipt
+            .current_records(path, &data, deadline)
+            .map_err(|error| receipt_operation(error, "read validation"))?;
         // Store semantics remain the physical entries (including the marker).
         // Full history restoration uses ArchiveRecoveryEvidence separately.
         return parse_tlog_bytes(&data[crate::fork_receipt::ENVELOPE.len()..]);
