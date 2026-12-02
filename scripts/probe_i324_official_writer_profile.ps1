@@ -118,7 +118,11 @@ try {
         [IO.File]::WriteAllText($Path,$Text,$utf8)
     }
     function Invoke-Oracle {
-        param([string]$Executable,[string[]]$Arguments,[hashtable]$Overrides=@{})
+        param([string]$Executable,[string[]]$Arguments,[hashtable]$Overrides=@{},
+              [int]$ExpectedExitCode=0,[string]$ExpectedErrorFragment='')
+        if ($ExpectedExitCode -ne 0 -and [string]::IsNullOrEmpty($ExpectedErrorFragment)) {
+            throw 'A negative oracle requires an explicit diagnostic.'
+        }
         $start = [Diagnostics.ProcessStartInfo]::new()
         $start.FileName = $Executable
         $start.WorkingDirectory = $fixture
@@ -148,8 +152,11 @@ try {
                 throw 'Pinned Git fixture timed out.'
             }
             $out = $stdout.GetAwaiter().GetResult()
-            [void]$stderr.GetAwaiter().GetResult()
-            if ($proc.ExitCode -ne 0) { throw "Pinned Git query failed exit=$($proc.ExitCode); output withheld." }
+            $errText = $stderr.GetAwaiter().GetResult()
+            if ($proc.ExitCode -ne $ExpectedExitCode) { throw "Pinned Git query failed exit=$($proc.ExitCode) expected=$ExpectedExitCode; output withheld." }
+            if ($ExpectedExitCode -ne 0 -and $errText.IndexOf($ExpectedErrorFragment,[StringComparison]::Ordinal) -lt 0) {
+                throw 'Pinned Git negative diagnostic mismatch; output withheld.'
+            }
             return $out
         } finally { $proc.Dispose() }
     }
@@ -349,6 +356,71 @@ try {
         Set-MatrixFile $childCfg 'missing' ''
         Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'include-missing'
         Write-Output "I324_CONFIG_INCLUDE_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=8 source_only=true"
+        # Nested relative paths and hasconfig lookahead; fixture-only, no network.
+        $innerDir = Join-Path $nestedDir 'inner'
+        [IO.Directory]::CreateDirectory($innerDir) | Out-Null
+        $grandCfg = Join-Path $innerDir 'grand.cfg'
+        $nestedRootText = @'
+[i324]
+    profile = pre
+[include]
+    path = nested/child.cfg
+[i324]
+    profile = post
+'@
+        $nestedChildText = @'
+[i324]
+    profile = child-pre
+[include]
+    path = inner/grand.cfg
+[i324]
+    profile = child-post
+'@
+        Write-Fixture $overrideConfig $nestedRootText
+        Write-Fixture $childCfg $nestedChildText
+        Write-Fixture $grandCfg "[i324]`n    profile = grand"
+        Assert-ConfigOrigins @('pre','child-pre','grand','child-post','post','local-sentinel') @($overrideConfig,$childCfg,$grandCfg,$childCfg,$overrideConfig,'.git/config') 'nested-relative'
+        Set-MatrixFile $grandCfg 'empty' ''
+        Assert-ConfigOrigins @('pre','child-pre','child-post','post','local-sentinel') @($overrideConfig,$childCfg,$childCfg,$overrideConfig,'.git/config') 'nested-empty'
+        Set-MatrixFile $grandCfg 'missing' ''
+        Assert-ConfigOrigins @('pre','child-pre','child-post','post','local-sentinel') @($overrideConfig,$childCfg,$childCfg,$overrideConfig,'.git/config') 'nested-missing'
+        $hasconfigText = @'
+[i324]
+    profile = pre
+[includeIf "hasconfig:remote.*.url:https://example.invalid/match/**"]
+    path = nested/child.cfg
+[i324]
+    profile = post
+'@
+        Write-Fixture $overrideConfig $hasconfigText
+        Write-Fixture $childCfg "[i324]`n    profile = conditional"
+        [void](Invoke-Oracle $exe @('config','--local','remote.origin.url','https://example.invalid/match/project') $configEnv)
+        Assert-ConfigOrigins @('pre','conditional','post','local-sentinel') @($overrideConfig,$childCfg,$overrideConfig,'.git/config') 'hasconfig-match'
+        [void](Invoke-Oracle $exe @('config','--local','remote.origin.url','https://example.invalid/other/project') $configEnv)
+        Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'hasconfig-mismatch'
+        [void](Invoke-Oracle $exe @('config','--local','--unset','remote.origin.url') $configEnv)
+        Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'hasconfig-no-url'
+        [void](Invoke-Oracle $exe @('config','--local','remote.origin.url','https://example.invalid/match/project') $configEnv)
+        $negativeEnv = $configEnv.Clone()
+        $negativeEnv['LC_ALL'] = 'C'
+        $negativeEnv['LANG'] = 'C'
+        $forbiddenText = @'
+[remote "bad"]
+    url = https://example.invalid/forbidden
+'@
+        $expectedDiagnostic = 'remote URLs cannot be configured in file directly or indirectly included by includeIf.hasconfig:remote.*.url'
+        $negativeArgs = @('config','--show-origin','--null','--includes','--get-all','i324.profile')
+        Write-Fixture $childCfg ("[i324]`n    profile = conditional`n" + $forbiddenText)
+        [void](Invoke-Oracle $exe $negativeArgs $negativeEnv -ExpectedExitCode 128 -ExpectedErrorFragment $expectedDiagnostic)
+        Write-Output "I324_CONFIG_INCLUDE_MATRIX version=$release case=hasconfig-forbidden-direct expected_exit=128 result=pass"
+        Write-Fixture $childCfg $nestedChildText
+        Write-Fixture $grandCfg ("[i324]`n    profile = grand`n" + $forbiddenText)
+        [void](Invoke-Oracle $exe $negativeArgs $negativeEnv -ExpectedExitCode 128 -ExpectedErrorFragment $expectedDiagnostic)
+        Write-Output "I324_CONFIG_INCLUDE_MATRIX version=$release case=hasconfig-forbidden-nested expected_exit=128 result=pass"
+        # Restore the local sentinel-only configuration before system cases.
+        Set-MatrixFile $overrideConfig 'missing' ''
+        [void](Invoke-Oracle $exe @('config','--local','--unset','remote.origin.url') $configEnv)
+        Write-Output "I324_NESTED_INCLUDE_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=8 source_only=true"
         # System-root differential, still source-only native bin evidence.
         # All writes stay in the extracted package or generated fixture.
         # No harness file I/O targets the real Windows common-data folder.
