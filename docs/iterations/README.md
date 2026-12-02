@@ -1,3 +1,5 @@
+[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, active on claim publication.
+
 [I348: Continuous CI quality](I348-continuous-ci-quality.md) — #1113, complete on closeout publication.
 
 [I347: Reproducibility qualification](I347-test-reproducibility-qualification.md) — #1111, complete on closeout publication, evidence #1116.

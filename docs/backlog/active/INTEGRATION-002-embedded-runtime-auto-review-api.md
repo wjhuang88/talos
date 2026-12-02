@@ -1,6 +1,6 @@
 # INTEGRATION-002: Embedded Runtime Auto Review API
 
-**Status**: Refinement / Unclaimed
+**Status**: Active on claim publication
 **Type**: Runtime SDK / Product API Story
 **Parent Epic**: None
 
@@ -8,18 +8,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Define a supported embedded Runtime composition for opt-in Auto review with human fallback; no implementation authority |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | #623 / I349 host-configured embedded Auto review under ADR-109 |
+| Claimed At | 2026-12-02 |
 | Source Issue | #623 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Intake only; no implementation authorization |
-| Implementation PR | Not started |
-| Last Updated | 2026-09-30 |
-| Handoff / Release Condition | ADR/API contract and bounded owner required before implementation |
+| Governance Claim PR | #1141 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Requires exact-head independent API/security review and CI before merge. |
+| Implementation PR | Pending |
+| Last Updated | 2026-12-02 |
+| Handoff / Release Condition | Activate only after ADR-109 and this claim reach main. Record implementation SHA and published SDK version separately. |
 
 ## Goal And Boundary
 
@@ -28,7 +28,7 @@ model-assisted Auto review, its bounded policy/context, and an existing human `A
 The Runtime must not read CLI configuration implicitly, grant permissions by default, or require
 the host to depend on `talos-cli`/`talos-tui` or construct internal actors.
 
-## Scope For Refinement
+## Implementation scope
 
 - Public builder/configuration types for explicit Auto enable/disable and session state.
 - Host-selected evaluator model, risk scope, budget, and restricted context.
@@ -40,8 +40,7 @@ the host to depend on `talos-cli`/`talos-tui` or construct internal actors.
 ## Exclusions
 
 No default authorization, CLI global-config loading, new permission policy, browser/MCP/business
-operation expansion, implicit durable grants, recursive tool calls, or implementation in this
-intake record.
+operation expansion, implicit durable grants, recursive tool calls.
 
 ## Dependencies And Decisions
 
