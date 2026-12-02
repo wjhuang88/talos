@@ -78,7 +78,7 @@ impl Destination {
         })
     }
 
-    fn seal(&self, binding: Binding, request: Request) -> Result<SealedRequest> {
+    fn validate(&self, binding: Binding, request: &Request) -> Result<()> {
         if self.binding != binding || request.method() != self.method || request.url() != &self.url
         {
             return Err(AdmissionError::Destination);
@@ -93,6 +93,11 @@ impl Destination {
         {
             return Err(AdmissionError::Request);
         }
+        Ok(())
+    }
+
+    fn seal(&self, binding: Binding, request: Request) -> Result<SealedRequest> {
+        self.validate(binding, &request)?;
         Ok(SealedRequest(request))
     }
 }
@@ -144,6 +149,8 @@ impl Sender {
         mut cancellation: Cancellation,
     ) -> Result<Response> {
         let binding = self.destination.binding;
+        self.destination.validate(binding, &request)?;
+        check_live(deadline, &cancellation)?;
         let mut remaining = policy.max_retries;
         let mut template =
             if policy.permission == ReplayPermission::AdapterVerified && remaining > 0 {
