@@ -64,8 +64,7 @@ impl GeminiTransport {
     }
 
     fn client() -> ProviderResult<Client> {
-        Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
+        crate::inference_http::client_builder()
             .build()
             .map_err(|_| invalid("Gemini HTTP client initialization failed"))
     }

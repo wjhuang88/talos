@@ -38,6 +38,7 @@ mod gemini_sse;
 mod gemini_stream;
 mod gemini_transport;
 mod image_io;
+mod inference_http;
 pub mod mock;
 pub mod openai;
 mod openai_request;
@@ -173,7 +174,7 @@ pub struct AnthropicProvider {
     api_key: String,
     model: String,
     base_url: String,
-    client: Client,
+    client: Option<Client>,
     copilot_headers: serde_json::Map<String, Value>,
     copilot_auth: bool,
     reasoning: Option<ReasoningOptions>,
@@ -194,7 +195,7 @@ impl AnthropicProvider {
             api_key: api_key.into(),
             model: model.into(),
             base_url: ANTHROPIC_API_URL.into(),
-            client: Client::new(),
+            client: crate::inference_http::client_builder().build().ok(),
             copilot_headers: serde_json::Map::new(),
             copilot_auth: false,
             reasoning: None,
@@ -215,7 +216,7 @@ impl AnthropicProvider {
         client: Client,
         headers: serde_json::Map<String, Value>,
     ) -> Self {
-        self.client = client;
+        self.client = Some(client);
         self.copilot_headers = headers;
         self.copilot_auth = true;
         self
@@ -336,7 +337,8 @@ impl AnthropicProvider {
                     }
                 },
             );
-            let request = self.client.post(&self.base_url);
+            let client = crate::inference_http::initialized(&self.client)?;
+            let request = client.post(&self.base_url);
             let request = if !self.copilot_auth {
                 request.header("x-api-key", &self.api_key)
             } else {
@@ -410,6 +412,9 @@ impl AnthropicProvider {
                 }
                 Ok(resp) => {
                     let status = resp.status();
+                    if status.is_redirection() {
+                        return Err(crate::inference_http::redirect_error());
+                    }
                     let body_text = resp.text().await.unwrap_or_default();
                     let body_text = if self.copilot_auth {
                         crate::copilot::redact_credential(body_text, &self.api_key)
@@ -814,3 +819,24 @@ mod gemini_factory_tests;
 
 #[cfg(test)]
 mod gemini_browser_tests;
+
+#[cfg(test)]
+mod inference_redirect_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn static_loopback_sends_once_and_redirects_are_terminal() {
+        crate::inference_http::tests::assert_static_redirect_policy(
+            "/v1/messages",
+            "x-api-key",
+            "fixture-only",
+            |origin| async move {
+                AnthropicProvider::new("fixture-only", "fixture-model")
+                    .with_base_url(format!("{origin}/v1/messages"))
+                    .send_request(&json!({"model": "fixture-model"}), None)
+                    .await
+            },
+        )
+        .await;
+    }
+}
