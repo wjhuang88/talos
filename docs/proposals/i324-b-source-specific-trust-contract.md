@@ -135,3 +135,173 @@ implementation. Afterwards require independent protected-scope review,
 locked exact-head CI/governance and real original Scoop/newer Git >16 MiB
 Checkout/Commit, denial/stale/negative cases and unapproved-child sentinel.
 No production enablement or #919 completion in this proposal.
+
+
+## 2026-12-02 — bounded decision after 76 native source rows
+
+**Decision review only.** The existing Accepted ADR-089 remains authoritative.
+Its I324 D1 section is expressly Proposed, not Accepted; strict D1 is the
+current conservative research/implementation gate, not a general accepted
+loader prerequisite for existing CLI. No runtime behavior is authorized here.
+
+### Evidence and actual enforcement boundary
+
+#1133 merged `f669daa2fdf477bf030b27bb03886da5e044f4d2`, exact candidate
+`ece8f4390a61fc2c0bfb8c82a9132ae7be560a6b`,
+[CI #4989](https://github.com/wjhuang88/talos/actions/runs/46841257162)
+12/12, 76/76 Windows native source-only rows and
+[independent APPROVE](https://github.com/wjhuang88/talos/pull/1133#issuecomment-7339529032).
+Both pinned versions passed nested source order and four aggregate expected
+exit-128 refusals. This evidence narrows source semantics, not executable
+trust. In particular the actual tested image is mingw64/bin/git.exe, not
+the rebound writer selected by production. The exact-tag sources and
+#1062 evidence support one default installation-root etc/gitconfig for
+these versions, not an unconditional ProgramData source; explicitly
+configured ProgramData includes remain ordinary sources. Do not generalize
+to unreviewed builds or assume empty/missing files were proved absent.
+
+Audit at main `f669daa2fdf477bf030b27bb03886da5e044f4d2`:
+
+- [Accepted ADR-089 API and configuration discovery](../decisions/089-structured-git-effect-authorization.md#accepted-api-amendment-2026-10-11)
+  explicitly promises application-level TOCTOU reduction, not OS containment.
+  The closed configuration-chain capability is specific to fixed Git
+  inspection and its admitted origin sources. It is not a generic file grant.
+  The Accepted text explicitly refuses missing path queries.
+- [prepared_add.rs, sender migration and discovery](../../crates/talos-tools/src/git_write/prepared_add.rs#L825-L935):
+  existing #1007 Scoop mapping and separately admitted rebound executable
+  identity precede configuration queries. `ProgramEvidence` (L5171-L5265)
+  retains bytes and a non-write/non-delete sharing handle; Windows equality
+  compares captured entry bytes, not complete dependency or mapped-image
+  identity. `SenderProgramBinding` and `revalidate` separately bind path
+  identity and frozen command. Neither proves absence of an alternate DLL.
+  GIT-ENV-001 is Complete; reuse it, do not reopen or broaden its exception.
+- [config_state.rs](../../crates/talos-tools/src/git_write/config_state.rs#L846-L976):
+  `capture_host_mode` preserves ordered native output and captures reported
+  origins under the existing admitted discovery. Its supplemental HOME/XDG
+  nomination is not a complete replacement for the actual writer's root
+  queries (notably reference-version APPDATA existence-dependent selection).
+  Do not promote this heuristic into an equivalence proof. Preserve unknown
+  origins and include declarations, including absent targets.
+- [prepared_add.rs](../../crates/talos-tools/src/git_write/prepared_add.rs#L1126-L1175)
+  also inspects child repository configuration/attribute roots; top-level
+  replacement alone cannot imply child coverage. Root discovery at
+  L1418-L1505 inserts auxiliary/stable paths and transitions to exact reads.
+  Query helpers L3530-L3610 currently collapse several command errors into
+  generic refusal. Do not use that generic error as an unsupported signal.
+- [auxiliary_paths.rs](../../crates/talos-tools/src/git_write/auxiliary_paths.rs)
+  already separates component resolution from complete exact Read frontier
+  and captures/revalidates leaf evidence. Accepted ADR-089 auxiliary resolver
+  binds the source set to admitted configuration/selected operation. New
+  compatibility nominations must explicitly be approved as inputs to this
+  resolver; if additional stages are required, review them separately.
+  No reset of its 64-hop / cumulative 4096-entry / 4 MiB allowance.
+  Existing command/effect policy, environment guard, one-use admission,
+  time/output/stage limits and cancellation remain unchanged.
+
+### Two concrete alternatives for independent security disposition
+
+**A — preserve strict D1.** Under the current conservative gate no
+installation/namespace attacker is excluded merely because the EXE is
+admitted. The actual same-user mutable Scoop installation has no verified
+complete loader/search closure or enforcing deployment receipt. Keep affected
+operations Unsupported. Additional source matrices or static parser features
+cannot remove this blocker. A concrete trusted enforcing mechanism, not a
+claim of a trusted machine, is required to satisfy A.
+
+**B1 — explicitly conditional host trust (proposed alternative, not a
+finding of existing protection).** Review the following exact policy text
+as a possible replacement for D1 item 3 only, contingent on separate
+maintainer acceptance. It is deliberately a change in the security claim,
+not a method for proving A:
+
+> For prepared Checkout/Commit, the compatibility substitution is permitted
+> only inside an explicitly established trusted-host-installation boundary.
+> The selected Git installation, executable dependencies, OS loader and its
+> effective search namespaces are trusted to implement the reviewed Git
+> semantics throughout the prepared operation. An attacker able to modify
+> or redirect any of that code or namespace is outside this conditional
+> claim; a repository/configuration/input attacker remains in scope.
+> Command Execute, successful CLI output, EXE digest, user approval of a
+> Git mutation and an installation pathname do not establish this premise.
+> A deployment must identify the responsible enforcing component, scope,
+> selected installation and lifetime, or the operation remains Unsupported.
+> No permission, file-read scope or process authority is granted by the
+> premise. The actual rebound writer must match a reviewed image/profile,
+> with the existing path/byte/guard binding and stale checks. Only source
+> paths independently derived from that profile and frozen inputs may be
+> nominated, and then only through separately admitted existing bounded
+> resolution/Read stages. All existing source/effect, one-use and stale
+> checks remain mandatory. The selected final writer is unchanged.
+> Existing supported CLI is not subject to this new compatibility gate.
+
+No enforcing component or trustworthy receipt for ordinary Scoop is
+identified today. A same-user declaration/checkbox, an administrator group
+membership test, a signed archive, or checking ACLs once is not enforcement.
+B1 therefore cannot be activated on current evidence. An explicit decision
+to treat an operator-selected, mutable installation as trusted *without*
+enforcement would be a further different threat model, not B1 and not
+authorized by the maintainer's earlier B research choice. Do not implement
+such a relaxation implicitly. Reviewer must say whether B1 can actually
+close the gap and identify a concrete mechanism, or reject it. Do not
+approve a hypothetical enforcing component as a delivered solution.
+
+### Smallest implementation slice if and only if the decision permits it
+
+1. Private operation-local compatibility profile, selected from already
+   admitted actual rebound EXE bytes and exact invocation layout, never
+   version-only, wrapper-only or archive-only. Unknown profile or missing
+   rebound remains Unsupported. Do not change sender migration. A profile
+   contains only reviewed per-query semantics and capability facts; no
+   executable path input from model/repository, no broad environment allowlist.
+2. First implement pure lexical root nomination for the pinned old writer
+   with explicit unambiguous HOME/XDG and proven system prefix. Preserve
+   ordered roots and absent/empty candidates. For explicit core.attributesFile
+   use already admitted effective config and the actual repository context;
+   ambiguous expansion or startup HOME refuses. Newer supported queries
+   continue unchanged. Do not guess APPDATA/default home or ignore overrides.
+   If classification requires a probe beyond existing approved commands,
+   return to review; never retry arbitrary nonzero/denial/cancellation.
+3. Carry nominated roots into a fresh authorized auxiliary frontier; resolve
+   metadata then exact Read. Confirm source identity and native ordered output
+   at the existing boundaries. No replacement file body read under the
+   configuration-chain token; reconcile all observed origins and retained
+   declared include destinations. Scope child/target contexts explicitly:
+   if any required context cannot be supported, refuse the whole operation.
+4. Reuse #928 supplied-byte attribute primitive only after actual target OID,
+   object/tree, ancestor and root evidence are admitted. Ordinary/cached
+   attribute queries remain native; never substitute cached for target-tree
+   semantics. Push and shell query are separate residuals, no partial success
+   claimed when Checkout/Commit still need an unresolved source.
+5. Red/green tests: exact old writer/profile and supported new writer;
+   unknown hash/layout, absence-to-presence, link/ancestor replacement,
+   mismatched environment, unexpected origin, stale/replay, denied Read and
+   exhausted budget; no unapproved subprocess. Reproduce the malicious DLL
+   differential as a falsifier of A, not as a test expected to pass under
+   an unproved B1 premise. Native original Scoop/newer 17 MiB
+   Checkout/Commit is a subsequent mandatory gate, not satisfied by #1133.
+
+### Required independent decision (not more generic feasibility research)
+
+Return explicit disposition for A/B1 and the following questions:
+
+- Is the difference between accepted native command effects and static
+  source substitution defensible under the proposed trust premise? Give
+  a concrete differential counterexample if not.
+- Identify a real enforcing component/receipt for B1 on the original Scoop
+  installation, including scope and lifetime, or explicitly conclude that
+  B1 is not currently implementable. Separate approval of conditional text
+  from approval of enforcement or production use.
+- Does the lexical nomination plus existing resolver/Read continuation
+  need an exact ADR extension for source-set derivation? Identify necessary
+  new proof or stage and whether it fits current budgets.
+- Identify which per-query obligations can safely be developed as pure
+  supplied-input primitives without enabling the writer; avoid requiring
+  another general loader/parser experiment merely to accumulate evidence.
+- If no viable route preserves the current security claim, request a
+  concrete maintainer scope/threat-model decision. Do not treat continued
+  source-only experiments as progress toward an established trust premise.
+
+A separate exact-text ADR decision and protected review remain mandatory
+before any runtime substitution. The next milestone is a disposition
+of this trust decision, not another arbitrary expansion of the matrix.
+#919 stays Open; no Completion Commit or production activation.
