@@ -1597,7 +1597,8 @@ mod tests {
         assert!(!recovered.is_error, "{}", recovered.content);
     }
 
-    #[tokio::test]
+    // This case measures discovery coverage; expiry is exercised with explicit clock advances above.
+    #[tokio::test(start_paused = true)]
     async fn cooperative_discovery_accepts_long_bound_history() {
         let (execution, _, _) = fixture().await;
         let raw: Vec<_> = (0..8300)
