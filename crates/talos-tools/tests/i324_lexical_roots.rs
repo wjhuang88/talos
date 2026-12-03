@@ -346,3 +346,245 @@ fn invalid_system_prefix_and_xdg_refuse_without_fallback() {
         Err(Unsupported::Path)
     );
 }
+
+mod shell {
+    use super::{absolute, append};
+
+    #[derive(Clone, Copy)]
+    enum ShellProfile {
+        LegacyWindowsFixture,
+        Unknown,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct Candidates {
+        executable: String,
+        extensionless: String,
+    }
+
+    #[derive(Clone, Copy)]
+    enum Observation {
+        Missing,
+        RegularFile,
+        OtherOrUnresolved,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum Unsupported {
+        Model,
+        EffectivePath,
+        Path,
+        Budget,
+        Evidence,
+        Extensionless,
+        Fallback,
+    }
+
+    // Input is the supplied, already effective Git PATH, not Talos's
+    // inherited PATH or an inferred installation root. This fixture subset
+    // permits only slash-spelled local drive-absolute directories.
+    fn nominate(
+        profile: ShellProfile,
+        effective_path: Option<&str>,
+    ) -> Result<Vec<Candidates>, Unsupported> {
+        if !matches!(profile, ShellProfile::LegacyWindowsFixture) {
+            return Err(Unsupported::Model);
+        }
+        let path = effective_path.ok_or(Unsupported::EffectivePath)?;
+        if path.len() > 16 * 1024 || path.split(';').count() > 64 {
+            return Err(Unsupported::Budget);
+        }
+        let mut candidates = Vec::new();
+        for root in path.split(';').filter(|root| !root.is_empty()) {
+            // Git's fixed MAX_PATH byte buffer includes separator, sh.exe,
+            // and NUL. Refuse instead of emulating truncation/aliasing.
+            if root.len() > 252 {
+                return Err(Unsupported::Budget);
+            }
+            absolute(root).map_err(|_| Unsupported::Path)?;
+            if root.len() == 3 {
+                return Err(Unsupported::Path);
+            }
+            candidates.push(Candidates {
+                executable: append(root, "sh.exe").map_err(|_| Unsupported::Path)?,
+                extensionless: append(root, "sh").map_err(|_| Unsupported::Path)?,
+            });
+        }
+        Ok(candidates)
+    }
+
+    // Observations consumed through the first selected executable must
+    // match lookup order and spelling; any later suffix is unused. An
+    // ordinary file is only a lexical selection, not PE/image identity,
+    // a safe shell, or a Read/Execute grant. No probes are performed here.
+    fn select<'a>(
+        candidates: &'a [Candidates],
+        observations: &[(&str, Observation)],
+    ) -> Result<&'a str, Unsupported> {
+        let mut remaining = observations.iter();
+        let mut next = |expected: &str| {
+            let (path, state) = remaining.next().ok_or(Unsupported::Evidence)?;
+            if *path != expected {
+                return Err(Unsupported::Evidence);
+            }
+            Ok(*state)
+        };
+        for candidate in candidates {
+            match next(&candidate.executable)? {
+                Observation::RegularFile => return Ok(&candidate.executable),
+                Observation::Missing => {}
+                Observation::OtherOrUnresolved => return Err(Unsupported::Evidence),
+            }
+            match next(&candidate.extensionless)? {
+                Observation::Missing => {}
+                Observation::RegularFile => return Err(Unsupported::Extensionless),
+                Observation::OtherOrUnresolved => return Err(Unsupported::Evidence),
+            }
+        }
+        // Git may try BusyBox here. This subset does not nominate or
+        // authorize that executable and never invents an install default.
+        Err(Unsupported::Fallback)
+    }
+
+    const MODEL: ShellProfile = ShellProfile::LegacyWindowsFixture;
+
+    #[test]
+    fn shell_nomination_preserves_effective_path_order_and_empty_segments() {
+        let candidates = nominate(MODEL, Some(";C:/Git core/libexec;;D:/工具 bin;"))
+            .expect("supplied effective path");
+        assert_eq!(
+            candidates,
+            [
+                Candidates {
+                    executable: "C:/Git core/libexec/sh.exe".into(),
+                    extensionless: "C:/Git core/libexec/sh".into(),
+                },
+                Candidates {
+                    executable: "D:/工具 bin/sh.exe".into(),
+                    extensionless: "D:/工具 bin/sh".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn shell_first_executable_wins_only_after_complete_negative_prefix() {
+        use Observation::{Missing, RegularFile};
+        let candidates = nominate(MODEL, Some("C:/first;D:/second")).expect("fixture candidates");
+        assert_eq!(
+            select(&candidates, &[("C:/first/sh.exe", RegularFile)]),
+            Ok("C:/first/sh.exe")
+        );
+        assert_eq!(
+            select(
+                &candidates,
+                &[
+                    ("C:/first/sh.exe", Missing),
+                    ("C:/first/sh", Missing),
+                    ("D:/second/sh.exe", RegularFile),
+                ],
+            ),
+            Ok("D:/second/sh.exe")
+        );
+        assert_eq!(
+            select(&candidates, &[("D:/second/sh.exe", RegularFile)]),
+            Err(Unsupported::Evidence)
+        );
+        assert_eq!(
+            select(
+                &candidates,
+                &[
+                    ("C:/first/sh.exe", Missing),
+                    ("D:/second/sh.exe", RegularFile),
+                ],
+            ),
+            Err(Unsupported::Evidence)
+        );
+    }
+
+    #[test]
+    fn shell_unresolved_or_extensionless_predecessor_never_falls_through() {
+        use Observation::{Missing, OtherOrUnresolved, RegularFile};
+        let candidates = nominate(MODEL, Some("C:/first;D:/second")).expect("fixture candidates");
+        assert_eq!(
+            select(&candidates, &[("C:/first/sh.exe", OtherOrUnresolved)]),
+            Err(Unsupported::Evidence)
+        );
+        for (state, expected) in [
+            (RegularFile, Unsupported::Extensionless),
+            (OtherOrUnresolved, Unsupported::Evidence),
+        ] {
+            assert_eq!(
+                select(
+                    &candidates,
+                    &[
+                        ("C:/first/sh.exe", Missing),
+                        ("C:/first/sh", state),
+                        ("D:/second/sh.exe", RegularFile),
+                    ],
+                ),
+                Err(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn shell_no_direct_match_never_assumes_busybox_or_install_default() {
+        use Observation::Missing;
+        let candidates = nominate(MODEL, Some("C:/first")).expect("fixture candidates");
+        assert_eq!(
+            select(
+                &candidates,
+                &[("C:/first/sh.exe", Missing), ("C:/first/sh", Missing)],
+            ),
+            Err(Unsupported::Fallback)
+        );
+        let empty = nominate(MODEL, Some(";;")).expect("empty path segments");
+        assert_eq!(select(&empty, &[]), Err(Unsupported::Fallback));
+    }
+
+    #[test]
+    fn shell_unknown_profile_or_ambiguous_directory_refuses() {
+        assert_eq!(
+            nominate(ShellProfile::Unknown, Some("C:/Git")),
+            Err(Unsupported::Model)
+        );
+        assert_eq!(nominate(MODEL, None), Err(Unsupported::EffectivePath));
+        for path in [
+            "relative",
+            "C:relative",
+            "C:/",
+            "C:/Git/",
+            "//server/share",
+            "C:/Git/../other",
+            "C:/Git;relative",
+            "C:/NUL",
+            "\"C:/Git\"",
+            "C:\\Git",
+        ] {
+            assert_eq!(nominate(MODEL, Some(path)), Err(Unsupported::Path));
+        }
+    }
+
+    #[test]
+    fn shell_candidate_budget_rejects_truncation_and_excess_entries() {
+        let limit = format!("C:/{}", "a".repeat(249));
+        assert_eq!(
+            nominate(MODEL, Some(&limit)).expect("252 byte directory")[0]
+                .executable
+                .len(),
+            259
+        );
+        let beyond = format!("{limit}a");
+        assert_eq!(nominate(MODEL, Some(&beyond)), Err(Unsupported::Budget));
+        let at_limit = ["C:/Git"; 64].join(";");
+        assert_eq!(
+            nominate(MODEL, Some(&at_limit)).expect("64 entries").len(),
+            64
+        );
+        let excess = ["C:/Git"; 65].join(";");
+        assert_eq!(nominate(MODEL, Some(&excess)), Err(Unsupported::Budget));
+        let oversized = "a".repeat(16 * 1024 + 1);
+        assert_eq!(nominate(MODEL, Some(&oversized)), Err(Unsupported::Budget));
+    }
+}
