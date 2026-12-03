@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-12-01 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-12-03 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -30,6 +30,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
+| [#1154](https://github.com/wjhuang88/talos/issues/1154) | External native-program trust boundary feasibility | [HOST-TRUST-001](../backlog/active/HOST-TRUST-001-external-native-program-trust.md) | Refinement / Unclaimed | Research intake only, separate from #919; no selected iteration, policy acceptance or implementation. |
 | [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination remains open; A/I342 and B/I343 closeouts are independent. |
 | [#1111](https://github.com/wjhuang88/talos/issues/1111) | Reproducibility qualification | [TEST-005-F](../backlog/active/TEST-005-F-test-reproducibility-qualification.md) | Complete / Closed on closeout publication | Report merged in #1116. |
 | [#1113](https://github.com/wjhuang88/talos/issues/1113) | Continuous CI quality | [TEST-005-G](../backlog/active/TEST-005-G-continuous-ci-quality.md) | Complete / Closed | I348 report verified on main, evidence #1119. |
