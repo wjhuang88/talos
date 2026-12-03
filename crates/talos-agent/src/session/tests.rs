@@ -5274,6 +5274,7 @@ async fn exercise_actor_long_history_compaction(
     expect_applied: bool,
 ) {
     struct CheckpointModel {
+        revoke_before_search: std::sync::OnceLock<Arc<talos_permission::PermissionSessionState>>,
         model_tools: bool,
         summaries: AtomicUsize,
         ordinary: AtomicUsize,
@@ -5334,6 +5335,7 @@ async fn exercise_actor_long_history_compaction(
         }
     }
     let model = Arc::new(CheckpointModel {
+        revoke_before_search: Default::default(),
         model_tools,
         summaries: AtomicUsize::new(0),
         ordinary: AtomicUsize::new(0),
@@ -6657,6 +6659,45 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
 }
 
 async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
+    struct CheckpointDiagnostics(Arc<std::sync::atomic::AtomicBool>);
+
+    impl tracing::Subscriber for CheckpointDiagnostics {
+        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+            metadata.is_event()
+                && *metadata.level() == tracing::Level::WARN
+                && (metadata.target().ends_with("::checkpoint_tools")
+                    || metadata.target().ends_with("::checkpoint_history"))
+        }
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+        fn enter(&self, _: &tracing::span::Id) {}
+        fn exit(&self, _: &tracing::span::Id) {}
+        fn event(&self, event: &tracing::Event<'_>) {
+            struct Reasons<'a>(&'a std::sync::atomic::AtomicBool);
+
+            impl tracing::field::Visit for Reasons<'_> {
+                fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+                    if field.name() == "reason"
+                        && !value.is_empty()
+                        && value.len() <= 80
+                        && value.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+                    {
+                        if value == "permission_lease_revoked" {
+                            self.0.store(true, Ordering::Relaxed);
+                        }
+                        eprintln!("checkpoint_diagnostic reason={value}");
+                    }
+                }
+                fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+            }
+
+            event.record(&mut Reasons(&self.0));
+        }
+    }
+
     use talos_core::tool::ToolNature;
     use talos_permission::{PermissionDecision, PermissionEngine, PermissionRule};
     const TASK_STATE: &str = r#"{"completed":"baseline scan done","in_progress":"local recount active","pending":"final report pending","open_loops":"missing-source.json unavailable; do not retry","facts":"local count verified as 42","assumptions":"recount may be necessary; unverified","next_step":"verify final total locally"}"#;
@@ -6803,6 +6844,7 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         ))
     }
     struct CheckpointModel {
+        revoke_before_search: std::sync::OnceLock<Arc<talos_permission::PermissionSessionState>>,
         refuse_user_search: bool,
         step: AtomicUsize,
         recent_tail: std::sync::Mutex<Option<Vec<Message>>>,
@@ -7123,12 +7165,17 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
                             _ => None,
                         })
                         .expect("post-checkpoint discovery");
+                    if let Some(state) = self.revoke_before_search.get() {
+                        state
+                            .bump_mode_generation()
+                            .expect("invalidate issued lease");
+                    }
                     vec![
                         AgentEvent::ToolCall {
                             call: talos_core::message::ToolCall {
                                 id: format!("recover-user-{step}"),
                                 name: "history_search".into(),
-                                input: serde_json::json!({"mode":"search", "snapshot": if self.refuse_user_search { serde_json::json!("invalid-fixture-snapshot") } else { discovery["snapshot"].clone() }, "query":"userconstraintfact"}),
+                                input: serde_json::json!({"mode":"search", "snapshot": if self.refuse_user_search && step == 9 { serde_json::json!("invalid-fixture-snapshot") } else { discovery["snapshot"].clone() }, "query":"userconstraintfact"}),
                             },
                             provenance: talos_core::tool::ToolProvenance::Native,
                             summary_fields: vec![],
@@ -7377,6 +7424,7 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
             PermissionDecision::Allow,
         ));
         let restarted_model = Arc::new(CheckpointModel {
+            revoke_before_search: Default::default(),
             refuse_user_search: identity == "checkpoint-refusal",
             step: AtomicUsize::new(8),
             recent_tail: std::sync::Mutex::new(None),
@@ -7531,49 +7579,17 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         // This child runs exactly one test. Install process-wide capture here,
         // not in the parallel parent, so spawned workers also expose the
         // existing refusal reasons without logging history or query payloads.
-        struct RestartDiagnostics;
-
-        impl tracing::Subscriber for RestartDiagnostics {
-            fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-                metadata.is_event()
-                    && *metadata.level() == tracing::Level::WARN
-                    && (metadata.target().ends_with("::checkpoint_tools")
-                        || metadata.target().ends_with("::checkpoint_history"))
-            }
-            fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-                tracing::span::Id::from_u64(1)
-            }
-            fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
-            fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-            fn enter(&self, _: &tracing::span::Id) {}
-            fn exit(&self, _: &tracing::span::Id) {}
-            fn event(&self, event: &tracing::Event<'_>) {
-                struct Reasons;
-
-                impl tracing::field::Visit for Reasons {
-                    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-                        if field.name() == "reason"
-                            && !value.is_empty()
-                            && value.len() <= 80
-                            && value.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
-                        {
-                            eprintln!("checkpoint_restart_diagnostic reason={value}");
-                        }
-                    }
-                    fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {
-                    }
-                }
-
-                event.record(&mut Reasons);
-            }
-        }
-
-        tracing::subscriber::set_global_default(RestartDiagnostics)
+        tracing::subscriber::set_global_default(CheckpointDiagnostics(Default::default()))
             .expect("isolated restart diagnostic subscriber");
         eprintln!("checkpoint_restart_diagnostic_capture_ready");
         recover_in_fresh_process(std::path::Path::new(&root)).await;
         return;
     }
+    // Both parent fixtures use a current-thread runtime. Capture its checkpoint
+    // warnings locally so other parallel tests keep their own tracing context.
+    let revoked_reason = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let _diagnostics =
+        tracing::subscriber::set_default(CheckpointDiagnostics(revoked_reason.clone()));
     let root = tempfile::tempdir().expect("workspace");
     let mut engine = PermissionEngine::empty();
     engine.set_workspace_root(root.path().into());
@@ -7792,6 +7808,7 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
     .expect("original export JSON");
     let original_markdown = talos_session::export_markdown(&original_entries);
     let model = Arc::new(CheckpointModel {
+        revoke_before_search: Default::default(),
         refuse_user_search,
         step: AtomicUsize::new(100),
         recent_tail: std::sync::Mutex::new(None),
@@ -7806,6 +7823,20 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         root.path().into(),
         Arc::new(talos_plugin::HookRegistry::new()),
     );
+    if refuse_user_search {
+        assert!(
+            model
+                .revoke_before_search
+                .set(
+                    agent
+                        .permission_pipeline
+                        .as_ref()
+                        .expect("permission pipeline")
+                        .state()
+                )
+                .is_ok()
+        );
+    }
     agent
         .enable_model_checkpoint_tools()
         .expect("enable model tools");
@@ -7881,6 +7912,10 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
     });
     if refuse_user_search {
         let failure = checkpoint_turn_failure(&captured);
+        assert!(
+            revoked_reason.load(Ordering::Relaxed),
+            "parent must capture the revoked lease reason"
+        );
         handle
             .sq_tx
             .send(SessionOp::Shutdown)
