@@ -632,3 +632,37 @@ re-review; no production selector or authority change.
 Rebase on `bc3b2b832ac337acb786561fd73e5d7bb7eccc89`: three intervening
 main commits have no candidate-path overlap; retain previous evidence
 and original claim. #919 stays Open.
+
+
+## 2026-12-03 bounded macro composition candidate
+
+#1148 merged `aadc1557e467258e0db4c98071a3f4fe8aff505d`, exact head
+`a78b6cd6624fc9d29278a9dcb2fb5c4faccb6994`, CI #5065 SUCCESS 12/12,
+five named Windows tests in job 143987773584 (14 fixed lookups).
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1148#issuecomment-7366799503)
+resolved the earlier nested-root objection using locked gix-glob 0.29.1
+source and pinned fmt/focused tests. Existing macro refusal was retained
+in that evidence slice. Prior #5051 cancellation remains recorded.
+
+This follow-up changes only the existing cfg(test) layered selector:
+enable macros in system/global/root/info inputs in one fresh gix
+metadata collection and reject macro definitions in nested tree sources.
+The existing 4 MiB combined byte and 4096 tree-entry limits remain;
+add candidate-specific cumulative limits of 4096 parsed records, 64
+macro-definition records and 4096 assignments across all supplied
+layers before matching. These are deliberately conservative input limits
+chosen for this test-only candidate, not an ADR policy, proof of bounded
+wall time/allocations, or exhaustive native macro equivalence. Preserve
+strict parsing, missing/unresolved distinction, target OID validation,
+nested base, original tree-only entry point and selected non-UTF-8 refusal.
+
+Add two named tests exercising six cross-layer macro selections and
+inclusive/exclusive cardinality boundaries; update the prior macro
+refusal fixture to a nested definition while retaining malformed and
+forged-byte refusals. Existing #1148 tests remain unchanged. No new
+dependency, source I/O, ambient environment, runtime call site, permission
+or Accepted ADR change. This execution environment has no cargo/rustfmt;
+no local compile or test pass claimed for the new candidate. Require
+exact-head CI and independent review. Native pinned source equivalence,
+actual writer trust and Read admission/absence remain unproved.
+A retained, B1/runtime NOT APPROVED. #919 remains Open, #4657 deferred.
