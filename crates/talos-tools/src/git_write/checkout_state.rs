@@ -261,15 +261,12 @@ pub(super) fn select_captured_layered_filter(
     let mut records = 0usize;
     let mut macros = 0usize;
     let mut assignments_seen = 0usize;
-    let named = sources
-        .into_iter()
-        .map(|source| (true, source))
-        .chain(
-            target
-                .attributes
-                .iter()
-                .map(|(name, bytes)| (name == ".gitattributes", bytes.as_slice())),
-        );
+    let named = sources.into_iter().map(|source| (true, source)).chain(
+        target
+            .attributes
+            .iter()
+            .map(|(name, bytes)| (name == ".gitattributes", bytes.as_slice())),
+    );
     for (allow_macros, source) in named {
         for line in gix_attributes::parse(source) {
             let (kind, assignments, _) = line.map_err(|_| {
