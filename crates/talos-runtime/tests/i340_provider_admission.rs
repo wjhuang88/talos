@@ -16,9 +16,7 @@ fn provider(family: Family, endpoint: String) -> Arc<dyn LanguageModel> {
         Family::Anthropic => {
             Arc::new(AnthropicProvider::new(KEY, "i340-fixture").with_base_url(endpoint))
         }
-        Family::Chat => {
-            Arc::new(OpenAIProvider::new(KEY, "i340-fixture").with_base_url(endpoint))
-        }
+        Family::Chat => Arc::new(OpenAIProvider::new(KEY, "i340-fixture").with_base_url(endpoint)),
         Family::Responses => {
             Arc::new(OpenAIResponsesProvider::new(KEY, "i340-fixture").with_base_url(endpoint))
         }
