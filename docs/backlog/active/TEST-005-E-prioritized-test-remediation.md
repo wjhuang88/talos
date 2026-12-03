@@ -64,9 +64,9 @@ the F sample counts establish the tested behavior at their recorded revisions.
 | Observation | Evidence still needed for closure | Responsible subsystem |
 |---|---|---|
 | P1 Windows receipt unavailable, run 46601089209 | Windows verified stage-specific refusals, the physical limit and persisted digest at 4f688f5f. The original log lacks the failure stage. #1106 retains the historical P1 for disposition. | Session / #1106, [#1127 verification](../../tasks/windows-fork-receipt-diagnostics.md) |
-| P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. Capture the failing shutdown phase and descendant state on macOS, then verify a correction using the strict native fixture. #1109 exercises the successful cleanup path. | Desktop/runtime, #1106 |
-| P1 Windows actor checkpoint unavailable, CI4728 | Correlate the original second submit with its typed terminal or reproduce the same refusal with a controlled input, then verify the correction on Windows. The controlled refusal and successful F samples establish separate paths. | Agent/Session, #1106 |
-| Missing installed projection, macOS at bed0c3282 | The original live provider request at step 2 or 4 lacked its projection before fork/reopen. Identify the admission or installation outcome and verify the regression on macOS. F records the failed attempt and later recovery passes. | Runtime, #1106 |
+| P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. The strict macOS fixture passed after the pipe-drain correction in #1145. Attribution of the historical failure still requires its shutdown phase and descendant state. | Desktop/runtime, #1106 |
+| P1 Windows actor checkpoint unavailable, CI4728 | The parent received a generic refusal for recover-user-5. Windows verified a controlled lease revocation at that call site in #1146 attempt 1. The historical refusal still lacks a typed cause. | Agent/Session, #1106 |
+| Missing installed projection, macOS at bed0c3282 | The original live provider request at step 2 or 4 lacked its projection before fork/reopen. The macOS projection-preservation and fork-recovery tests each passed twice at 7690f4cc. Attribution still requires the admission or installation outcome from the failing request. | Runtime, #1106 |
 
 Each open P1 needs a verified fix or explicit maintainer acceptance with a
 separately tracked owner before Epic closure.
@@ -109,3 +109,43 @@ watchdog correction. The original logs identify no individual failing test.
   the descendant process state. The same workspace ran the Runtime checkpoint
   recovery case twice successfully. The historic missing-projection observation
   predates the admission diagnostic. [Original live-request failure](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7363931526). [macOS results](https://github.com/wjhuang88/talos/actions/runs/46844005230/job/143333194728)
+
+### Native verification on 2026-12-03
+
+The Sandbox owner closed #1143 after independent review and native verification
+of the pipe-drain fix in 9ef2bc87da504496b2113051844dbab85e521f58. macOS
+exercised transient and persistent permission errors during actual pipe draining.
+The Desktop shutdown test passed with native shell cleanup required. The
+historical report omitted the phase that returned incomplete.
+[Sandbox owner](../../tasks/macos-sandbox-pipe-drain.md)
+
+For CI4728, Windows ran the parent refusal and successful actor recovery cases
+at 7690f4cc552f78c1a1d4bf236a04a8ee272b7798. The controlled parent invalidated
+the discovery lease before its single user search and captured
+`permission_lease_revoked`. Both named tests and the workspace suite passed.
+The workspace test step took 11m41s on attempt 1 and 11m30s on attempt 2.
+On attempt 1, the CLI smoke build started 43m17s into the job and was
+cancelled at the 45-minute job limit. Attempt 2 reached the same limit
+while compiling talos-cli, before the mock CLI started. Windows claim
+validation took 4m08s and 4m11s respectively before the smoke build.
+[Windows attempt 2](https://github.com/wjhuang88/talos/actions/runs/47008238953/job/143947214107)
+The historical refusal reason remains unknown.
+[Windows attempt 1](https://github.com/wjhuang88/talos/actions/runs/47008238953/job/143920445228)
+
+At 186943fda, Windows claim validation ran on the parallel Desktop runner
+and passed in 4m29s (02:55:56–03:00:25 UTC).
+[Desktop job](https://github.com/wjhuang88/talos/actions/runs/47023247714/job/143971071408)
+
+PR #1146 merged to main at 46246938c2712bb093f01fae5ebf0abd9ed5afdf after all applicable checks passed.
+The Windows workspace job passed on 186943fda. Its log records one pass each
+for `checkpoint_failure_reports_first_refused_stage_without_tool_payload` and
+`registered_model_checkpoint_discovers_admits_and_applies_through_actor`.
+The rebuilt CLI mock smoke passed in 49 seconds (03:18:15–03:19:04 UTC).
+[Windows workspace job](https://github.com/wjhuang88/talos/actions/runs/47023247714/job/143971071251)
+
+On candidate 7690f4cc, macOS ran both
+`registered_checkpoint_rejects_insufficient_reclaim_preserving_installed_projection`
+and `runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery` twice
+in one workflow job. Both invocations of each test passed. The original
+bed0c3282 run lacks the admission outcome needed to assign its cause.
+[macOS job](https://github.com/wjhuang88/talos/actions/runs/47008238953/job/143920445274)
