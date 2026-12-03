@@ -65,10 +65,7 @@ impl Destination {
     // Test-only trusted enrollment: no production plaintext dynamic credential path.
     #[cfg(test)]
     fn fixture(binding: Binding, url: Url) -> Result<Self> {
-        if url.scheme() != "http"
-            || url.host_str() != Some("127.0.0.1")
-            || !Self::valid_url(&url)
-        {
+        if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || !Self::valid_url(&url) {
             return Err(AdmissionError::Destination);
         }
         Ok(Self {

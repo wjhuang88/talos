@@ -38,7 +38,10 @@ impl SealedRequest {
     }
 }
 
-pub(crate) async fn send(client: &Client, builder: RequestBuilder) -> Result<Response, reqwest::Error> {
+pub(crate) async fn send(
+    client: &Client,
+    builder: RequestBuilder,
+) -> Result<Response, reqwest::Error> {
     execute(client, builder.build()?).await
 }
 

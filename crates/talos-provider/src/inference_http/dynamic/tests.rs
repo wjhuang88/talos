@@ -89,7 +89,10 @@ impl Fixture {
             .replace_profile(spec.profile, &[spec])
             .expect("trusted enrollment");
         let binding = resolver
-            .bind(spec, SourceSelection::Explicit(&[Source::Dynamic(spec.source)]))
+            .bind(
+                spec,
+                SourceSelection::Explicit(&[Source::Dynamic(spec.source)]),
+            )
             .expect("binding");
         Self {
             _context: context,
@@ -250,7 +253,10 @@ async fn dynamic_rejections_never_send() {
                 CredentialError::Deadline
             }
             2 => {
-                fixture.resolver.revoke_profile(fixture.spec.profile).unwrap();
+                fixture
+                    .resolver
+                    .revoke_profile(fixture.spec.profile)
+                    .unwrap();
                 CredentialError::Revoked
             }
             3 => {
@@ -288,7 +294,14 @@ async fn dynamic_rejections_never_send() {
                 header::HeaderValue::from_static("other.invalid"),
             );
             let result = sender
-                .send(resolver, fixture.binding, lease, req, expires, signal.clone())
+                .send(
+                    resolver,
+                    fixture.binding,
+                    lease,
+                    req,
+                    expires,
+                    signal.clone(),
+                )
                 .await;
             assert!(matches!(result, Err(AdmissionError::Request)));
             req = request(endpoint(&a));
