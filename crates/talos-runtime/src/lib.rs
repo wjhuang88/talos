@@ -1826,6 +1826,7 @@ impl RuntimeBuilder {
                 inner: handler.clone(),
             }) as Arc<dyn SandboxFallbackHandler>
         });
+        let install_auto = self.auto_evaluator.is_some() || self.auto_assistance;
         let (auto_assessor, assessment_timeout) = match self.auto_evaluator {
             Some(config) => (
                 ProviderAutoPermissionAssessor::new(config.model)
@@ -1876,7 +1877,7 @@ impl RuntimeBuilder {
             Arc::new(RuntimeApprovalResolver { inner: handler, review_sink: self.review_sink.clone() }) as Arc<dyn ApprovalResolver>
         });
         let mut session_auto = None;
-        let resolver = if self.auto_assistance {
+        let resolver = if install_auto {
             fallback_resolver.clone().map(|fallback| {
                 let lease = match ManagedWorkspaceLease::for_permission_session(
                     self.workspace_root.clone(),
@@ -1896,7 +1897,7 @@ impl RuntimeBuilder {
                         return fallback;
                     }
                 };
-                let control = AutoPermissionControl::new(true);
+                let control = AutoPermissionControl::new(self.auto_assistance);
                 session_auto = Some(control.clone());
                 let resolver = AutoPermissionResolver::new(
                     Arc::new(auto_assessor),
@@ -2101,9 +2102,10 @@ impl RuntimeHandle {
         self.coordinator.set_auto_enabled(enabled)
     }
 
-    /// Revoke grants and pending decisions before switching accounts. Rebuild the
+    /// Close admission and revoke grants and pending decisions before switching accounts. Rebuild the
     /// Runtime with the new account's provider and assessment configuration.
     pub fn revoke_account(&mut self) -> RuntimeResult<()> {
+        self.coordinator.initiate_default();
         self.coordinator.revoke_account()
     }
 
@@ -5086,6 +5088,33 @@ mod tests {
         assert_eq!(executions.load(Ordering::SeqCst), 1);
 
         runtime.shutdown().await.expect("shutdown succeeds");
+    }
+
+    #[tokio::test]
+    async fn configured_disabled_reviewer_can_toggle_until_account_revocation() {
+        let dir = tempfile::tempdir().expect("workspace");
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(MockProvider::new()))
+            .workspace_root(dir.path())
+            .approval_handler(Arc::new(RecordingApprovalHandler::new(
+                ApprovalChoice::Deny,
+                Arc::new(StdMutex::new(Vec::new())),
+            )))
+            .auto_evaluator(RuntimeAutoEvaluator {
+                model: Arc::new(MockProvider::new()),
+                timeout: std::time::Duration::from_secs(1),
+                max_assessments: 1,
+                allowed_risks: vec![AutoRiskClass::BoundedReadOnlyCommand],
+            })
+            .expect("valid settings")
+            .build()
+            .expect("runtime");
+        assert_eq!(runtime.auto_status(), RuntimeAutoStatus::Disabled);
+        assert_eq!(runtime.set_auto_enabled(true).expect("enable"), RuntimeAutoStatus::Enabled);
+        runtime.revoke_account().expect("revoke");
+        assert!(matches!(runtime.set_auto_enabled(true), Err(RuntimeError::RuntimeClosing)));
+        assert!(runtime.submit("stale account").await.is_err());
+        runtime.shutdown().await.expect("shutdown");
     }
 
     #[tokio::test]
