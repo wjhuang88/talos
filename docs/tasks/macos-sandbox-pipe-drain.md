@@ -1,6 +1,8 @@
 # macOS sandbox command cleanup during pipe draining
 
-**Status**: Active on claim publication
+**Status**: Complete
+
+Completion Commit: 9ef2bc87da504496b2113051844dbab85e521f58
 
 Sandbox owns the pipe-drain investigation for [TEST-005-E](../backlog/active/TEST-005-E-prioritized-test-remediation.md). The historical Desktop test returned ShutdownIncomplete before it inspected the descendant. Its report omitted the failing phase. [Original macOS job](https://github.com/wjhuang88/talos/actions/runs/46601089209/job/142483839017)
 
@@ -10,7 +12,7 @@ Initial group termination rechecks a transient Darwin EPERM. The later pipe-drai
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-E / #1143 Darwin sandbox pipe-drain termination |
@@ -19,6 +21,10 @@ Initial group termination rechecks a transient Darwin EPERM. The later pipe-drai
 | Governance Claim PR | #1144 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized reviewed merges after CI. |
-| Implementation PR | Pending |
-| Last Updated | 2026-12-02 |
+| Implementation PR | #1145 |
+| Last Updated | 2026-12-03 |
 | Handoff / Release Condition | Effective on claim merge. Return native sandbox and Desktop evidence to #1106. |
+
+## Native verification
+
+Independent security review passed on 1220f80c213651dfa71f1872e7215d57f898051a. On that submission, macOS passed `supervisor::tests::pipe_drain_rechecks_transient_denial_and_reports_persistent_denial`. The strict Desktop fixture also passed `running_shell_shutdown_waits_for_descendant_cleanup` with native shell cleanup required. The original failure lacks the shutdown phase needed for causal attribution. [Sandbox job](https://github.com/wjhuang88/talos/actions/runs/47006586145/job/143914860300) · [Desktop job](https://github.com/wjhuang88/talos/actions/runs/47006586145/job/143914860208)
