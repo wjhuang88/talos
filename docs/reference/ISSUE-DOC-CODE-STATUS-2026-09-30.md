@@ -30,7 +30,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1154](https://github.com/wjhuang88/talos/issues/1154) | External native-program trust boundary feasibility | [HOST-TRUST-001](../backlog/active/HOST-TRUST-001-external-native-program-trust.md) | Refinement / Unclaimed | Research intake only, separate from #919; no selected iteration, policy acceptance or implementation. |
+| [#1154](https://github.com/wjhuang88/talos/issues/1154) | External native-program trust boundary feasibility | [HOST-TRUST-001](../backlog/active/HOST-TRUST-001-external-native-program-trust.md) | Active / Claimed on #1157 merge | I350 documentary research proposed; no policy acceptance or runtime implementation; #919 separate. |
 | [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Intake / Unclaimed | Epic coordination remains open; A/I342 and B/I343 closeouts are independent. |
 | [#1111](https://github.com/wjhuang88/talos/issues/1111) | Reproducibility qualification | [TEST-005-F](../backlog/active/TEST-005-F-test-reproducibility-qualification.md) | Complete / Closed on closeout publication | Report merged in #1116. |
 | [#1113](https://github.com/wjhuang88/talos/issues/1113) | Continuous CI quality | [TEST-005-G](../backlog/active/TEST-005-G-continuous-ci-quality.md) | Complete / Closed | I348 report verified on main, evidence #1119. |
