@@ -1764,9 +1764,10 @@ fn gix_supplied_layered_filter_enforces_macro_input_budgets() {
     assert!(matches!(error, super::GitToolError::InvalidInput(reason)
             if reason.contains("macro budget exhausted")));
 
-    let mut assignments = b"*.txt".to_vec();
-    assignments.extend(b" text".repeat(4096));
-    assignments.push(b'\n');
+    let mut line = b"*.txt".to_vec();
+    line.extend(b" text".repeat(128));
+    line.push(b'\n');
+    let assignments = line.repeat(32);
     assert_eq!(
         lookup(&assignments, b"").expect("4096 assignments allowed"),
         None
