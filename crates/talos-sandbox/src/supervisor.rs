@@ -147,6 +147,8 @@ struct OwnedChild {
     child: Child,
     pgid: libc::pid_t,
     may_signal: bool,
+    #[cfg(all(test, target_os = "macos"))]
+    injected_denials: usize,
 }
 
 #[cfg(target_os = "macos")]
@@ -213,6 +215,11 @@ impl OwnedChild {
     }
 
     fn terminate_group(&mut self) -> io::Result<()> {
+        #[cfg(all(test, target_os = "macos"))]
+        if self.injected_denials > 0 {
+            self.injected_denials -= 1;
+            return self.terminate_with(|_| Err(io::Error::from_raw_os_error(libc::EPERM)));
+        }
         let signal_result = self.terminate_with(|pgid| {
             loop {
                 // SAFETY: terminate_with has verified sole ownership of the positive
@@ -440,6 +447,8 @@ pub(crate) async fn execute_with_capture(
         child,
         pgid,
         may_signal: true,
+        #[cfg(all(test, target_os = "macos"))]
+        injected_denials: 0,
     };
     let (cancel_tx, cancel_rx) = oneshot::channel();
     let cancel = CancelOnDrop(Some(cancel_tx));
@@ -1092,6 +1101,8 @@ mod tests {
             child,
             pgid,
             may_signal: true,
+            #[cfg(all(test, target_os = "macos"))]
+            injected_denials: 0,
         }
     }
 
@@ -1176,6 +1187,48 @@ mod tests {
             .expect("cancel cleanup receipt");
         tokio::time::sleep(Duration::from_millis(1050)).await;
         assert!(!directory.path().join("forbidden").exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn pipe_drain_rechecks_transient_denial_and_reports_persistent_denial() {
+        let directory = tempfile::tempdir().expect("workspace");
+        for denials in [1, usize::MAX] {
+            let mut owner = test_owner(shell("exec sleep 30", directory.path()));
+            owner.injected_denials = denials;
+            let result = tokio::time::timeout(
+                CLEANUP_LIMIT,
+                finish_cleanup(
+                    &mut owner,
+                    &mut tokio::io::empty(),
+                    &mut tokio::io::empty(),
+                    &mut Vec::new(),
+                    &mut Vec::new(),
+                    true,
+                    true,
+                ),
+            )
+            .await
+            .expect("pipe drain completed within cleanup budget");
+            if denials == 1 {
+                result.expect("transient denial recovered");
+                assert_eq!(owner.injected_denials, 0);
+                assert!(!owner.may_signal);
+            } else {
+                assert_eq!(
+                    result.expect_err("persistent denial").raw_os_error(),
+                    Some(libc::EPERM)
+                );
+                assert!(owner.injected_denials < denials - 1);
+                assert!(owner.may_signal);
+                owner.injected_denials = 0;
+                owner
+                    .terminate_group_confirmed()
+                    .await
+                    .expect("fixture cleanup");
+                owner.reap().await.expect("fixture reaped");
+            }
+        }
     }
 
     #[tokio::test]
@@ -1457,6 +1510,8 @@ mod tests {
             child,
             pgid,
             may_signal: true,
+            #[cfg(all(test, target_os = "macos"))]
+            injected_denials: 0,
         };
         owner.child.wait().expect("simulate an external reaper");
         assert_eq!(
