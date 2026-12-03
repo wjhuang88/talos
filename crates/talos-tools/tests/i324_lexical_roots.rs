@@ -413,7 +413,8 @@ mod shell {
         Ok(candidates)
     }
 
-    // Exact prefix observations must be supplied in lookup order. An
+    // Observations consumed through the first selected executable must
+    // match lookup order and spelling; any later suffix is unused. An
     // ordinary file is only a lexical selection, not PE/image identity,
     // a safe shell, or a Read/Execute grant. No probes are performed here.
     fn select<'a>(
@@ -469,8 +470,7 @@ mod shell {
     #[test]
     fn shell_first_executable_wins_only_after_complete_negative_prefix() {
         use Observation::{Missing, RegularFile};
-        let candidates =
-            nominate(MODEL, Some("C:/first;D:/second")).expect("fixture candidates");
+        let candidates = nominate(MODEL, Some("C:/first;D:/second")).expect("fixture candidates");
         assert_eq!(
             select(&candidates, &[("C:/first/sh.exe", RegularFile)]),
             Ok("C:/first/sh.exe")
@@ -505,8 +505,7 @@ mod shell {
     #[test]
     fn shell_unresolved_or_extensionless_predecessor_never_falls_through() {
         use Observation::{Missing, OtherOrUnresolved, RegularFile};
-        let candidates =
-            nominate(MODEL, Some("C:/first;D:/second")).expect("fixture candidates");
+        let candidates = nominate(MODEL, Some("C:/first;D:/second")).expect("fixture candidates");
         assert_eq!(
             select(&candidates, &[("C:/first/sh.exe", OtherOrUnresolved)]),
             Err(Unsupported::Evidence)
@@ -587,9 +586,6 @@ mod shell {
         let excess = ["C:/Git"; 65].join(";");
         assert_eq!(nominate(MODEL, Some(&excess)), Err(Unsupported::Budget));
         let oversized = "a".repeat(16 * 1024 + 1);
-        assert_eq!(
-            nominate(MODEL, Some(&oversized)),
-            Err(Unsupported::Budget)
-        );
+        assert_eq!(nominate(MODEL, Some(&oversized)), Err(Unsupported::Budget));
     }
 }
