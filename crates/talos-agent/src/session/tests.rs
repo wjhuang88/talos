@@ -7168,17 +7168,17 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
                             .bump_mode_generation()
                             .expect("invalidate issued lease");
                     }
-                    vec![
-                        AgentEvent::ToolCall {
-                            call: talos_core::message::ToolCall {
-                                id: format!("recover-user-{step}"),
-                                name: "history_search".into(),
-                                input: serde_json::json!({"mode":"search", "snapshot": if self.refuse_user_search && step == 9 { serde_json::json!("invalid-fixture-snapshot") } else { discovery["snapshot"].clone() }, "query":"userconstraintfact"}),
-                            },
-                            provenance: talos_core::tool::ToolProvenance::Native,
-                            summary_fields: vec![],
+                    let mut events = vec![AgentEvent::ToolCall {
+                        call: talos_core::message::ToolCall {
+                            id: format!("recover-user-{step}"),
+                            name: "history_search".into(),
+                            input: serde_json::json!({"mode":"search", "snapshot": if self.refuse_user_search && step == 9 { serde_json::json!("invalid-fixture-snapshot") } else { discovery["snapshot"].clone() }, "query":"userconstraintfact"}),
                         },
-                        AgentEvent::ToolCall {
+                        provenance: talos_core::tool::ToolProvenance::Native,
+                        summary_fields: vec![],
+                    }];
+                    if self.revoke_before_search.get().is_none() {
+                        events.push(AgentEvent::ToolCall {
                             call: talos_core::message::ToolCall {
                                 id: (if step >= 8 {
                                     "recover-omitted-reopened"
@@ -7191,12 +7191,13 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
                             },
                             provenance: talos_core::tool::ToolProvenance::Native,
                             summary_fields: vec![],
-                        },
-                        AgentEvent::TurnEnd {
-                            stop_reason: StopReason::ToolUse,
-                            usage: Default::default(),
-                        },
-                    ]
+                        });
+                    }
+                    events.push(AgentEvent::TurnEnd {
+                        stop_reason: StopReason::ToolUse,
+                        usage: Default::default(),
+                    });
+                    events
                 }
                 6 | 10 if self.refuse_user_search => {
                     success_events("finished after refused search")
