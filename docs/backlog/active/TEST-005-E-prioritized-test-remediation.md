@@ -66,11 +66,20 @@ the F sample counts establish the tested behavior at their recorded revisions.
 | P1 Windows receipt unavailable, run 46601089209 | Windows verified stage-specific refusals, the physical limit and persisted digest at 4f688f5f. The original log lacks the failure stage. #1106 retains the historical P1 for disposition. | Session / #1106, [#1127 verification](../../tasks/windows-fork-receipt-diagnostics.md) |
 | P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. Capture the failing shutdown phase and descendant state on macOS, then verify a correction using the strict native fixture. #1109 exercises the successful cleanup path. | Desktop/runtime, #1106 |
 | P1 Windows actor checkpoint unavailable, CI4728 | Correlate the original second submit with its typed terminal or reproduce the same refusal with a controlled input, then verify the correction on Windows. The controlled refusal and successful F samples establish separate paths. | Agent/Session, #1106 |
-| Missing installed projection, macOS at bed0c3282 | Identify the first divergence between checkpoint publication and recovery; verify the resulting regression on macOS. F records the failed attempt and later recovery passes. | Runtime, #1106 |
-| P2 macOS plugin budget, CI4790 | Two attempts reached the 15-minute watchdog. Capture phase or per-test timing on macOS to locate the first delay and qualify any correction under that job budget. | Plugin/CI, #1106 |
+| Missing installed projection, macOS at bed0c3282 | The original live provider request at step 2 or 4 lacked its projection before fork/reopen. Identify the admission or installation outcome and verify the regression on macOS. F records the failed attempt and later recovery passes. | Runtime, #1106 |
 
 Each open P1 needs a verified fix or explicit maintainer acceptance with a
 separately tracked owner before Epic closure.
+
+### Verified plugin step budget
+
+CI4790 exhausted the 15-minute macOS plugin step twice during compilation.
+Commit b5af39b8549dae5361fe75c27297034a2249cd57 raised that step's limit to
+35 minutes for native and Wasm builds with the registry-only cache. At
+f0a51c667ff853aa072c90144c44b41877ea7cab, the step passed in 16m32s
+(09:43:09–09:59:41 UTC). The whole job took 17m19s. This qualifies the P2
+watchdog correction. The original logs identify no individual failing test.
+[Native macOS timing](https://github.com/wjhuang88/talos/actions/runs/46844005230/job/143333194531)
 
 ### Native verification on 2026-12-02
 
@@ -86,10 +95,10 @@ separately tracked owner before Epic closure.
   The two strict macOS native cases passed on 9f0162f37 (main d011183de).
   The original ShutdownIncomplete cause remains open.
   [Native results](https://github.com/wjhuang88/talos/pull/1124#issuecomment-7333554141)
-- CI4728 first failed while checking the recover-user tool response. The
-  historical steps 6 and 10 share that assertion. The original log contains
+- CI4728 first failed while checking the recover-user tool response. The parent failed at its second-submit assertion before launching the restart child.
+  Step 6 consumed the failed recover-user-5 search. The original log contains
   the generic execution error and lacks its internal refusal reason.
-  [Original job and source comparison](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7333874495)
+  [Original parent and child call sites](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7363681697)
 - Windows passed both checkpoint actor tests on e9da63adb (main f7780b643).
   The controlled refusals distinguish the parent search at step 5 and the
   restarted actor search at step 9. The first failed Windows attempt on
@@ -99,4 +108,4 @@ separately tracked owner before Epic closure.
   (main 6864100b0). The test releases a pending write after cleanup and verifies
   the descendant process state. The same workspace ran the Runtime checkpoint
   recovery case twice successfully. The historic missing-projection observation
-  predates the admission diagnostic. [macOS results](https://github.com/wjhuang88/talos/actions/runs/46844005230/job/143333194728)
+  predates the admission diagnostic. [Original live-request failure](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7363931526). [macOS results](https://github.com/wjhuang88/talos/actions/runs/46844005230/job/143333194728)
