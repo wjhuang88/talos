@@ -747,7 +747,7 @@ async fn finish_cleanup_limited(
                 },
                 Err(error) => return Err(error),
             },
-            _ = tokio::time::sleep(POLL) => owner.terminate_group()?,
+            _ = tokio::time::sleep(POLL) => owner.terminate_group_confirmed().await?,
         }
     }
     owner.reap().await
