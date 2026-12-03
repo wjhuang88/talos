@@ -14,7 +14,10 @@ use talos_runtime::{
 };
 use tokio::sync::mpsc;
 
-struct CountingExec(Arc<AtomicUsize>);
+struct CountingExec {
+    executions: Arc<AtomicUsize>,
+    gate: Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
+}
 
 #[async_trait]
 impl AgentTool for CountingExec {
@@ -43,7 +46,13 @@ impl AgentTool for CountingExec {
     }
 
     async fn execute(&self, _: Value) -> ToolResult {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        let previous = self.executions.fetch_add(1, Ordering::SeqCst);
+        if previous == 0
+            && let Some((entered, release)) = &self.gate
+        {
+            entered.notify_one();
+            release.notified().await;
+        }
         ToolResult::success("simulated workspace")
     }
 }
@@ -100,6 +109,15 @@ impl LanguageModel for ReplayFirstDecision {
 
 #[tokio::test]
 async fn valid_auto_response_executes_once_and_replay_falls_back() {
+    exercise_two_calls(false).await;
+}
+
+#[tokio::test]
+async fn disabling_after_admission_allows_only_the_started_call() {
+    exercise_two_calls(true).await;
+}
+
+async fn exercise_two_calls(disable_after_admission: bool) {
     let workspace = tempfile::tempdir().expect("workspace");
     let provider = MockProvider::new()
         .with_tool_call("exec", json!({"command": "pwd"}))
@@ -111,12 +129,17 @@ async fn valid_auto_response_executes_once_and_replay_falls_back() {
     let prompts = Arc::new(AtomicUsize::new(0));
     let events = Arc::new(Mutex::new(Vec::new()));
     let captured = events.clone();
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
     let mut runtime = RuntimeBuilder::new()
         .workspace_root(workspace.path())
         .provider(Arc::new(provider))
         .permission_mode(PermissionMode::Interactive)
         .approval_handler(Arc::new(DenyingHost(prompts.clone())))
-        .tool(Arc::new(CountingExec(executions.clone())))
+        .tool(Arc::new(CountingExec {
+            executions: executions.clone(),
+            gate: disable_after_admission.then(|| (entered.clone(), release.clone())),
+        }))
         .auto_assistance(true)
         .auto_evaluator(RuntimeAutoEvaluator {
             model: model.clone(),
@@ -130,8 +153,15 @@ async fn valid_auto_response_executes_once_and_replay_falls_back() {
         }))
         .build()
         .expect("runtime");
-    for _ in 0..2 {
+    for turn in 0..2 {
         runtime.submit("report the directory").await.expect("submit");
+        if turn == 0 && disable_after_admission {
+            tokio::time::timeout(Duration::from_secs(5), entered.notified())
+                .await
+                .expect("first call admitted");
+            runtime.set_auto_enabled(false).expect("disable Auto");
+            release.notify_one();
+        }
         collect_until_turn_completed(&mut runtime)
             .await
             .expect("turn");
@@ -141,8 +171,12 @@ async fn valid_auto_response_executes_once_and_replay_falls_back() {
     assert_eq!(executions.load(Ordering::SeqCst), 1);
     assert_eq!(prompts.load(Ordering::SeqCst), 1);
     let digests = model.0.lock().expect("assessments");
-    assert_eq!(digests.len(), 2);
-    assert_ne!(digests[0], digests[1]);
+    if disable_after_admission {
+        assert_eq!(digests.len(), 1);
+    } else {
+        assert_eq!(digests.len(), 2);
+        assert_ne!(digests[0], digests[1]);
+    }
     let events = events.lock().expect("review events");
     assert_eq!(events.len(), 3);
     assert_eq!(events[0].outcome, RuntimeReviewOutcome::AutoApproveOnce);
