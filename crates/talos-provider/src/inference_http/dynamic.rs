@@ -80,9 +80,10 @@ impl Destination {
         {
             return Err(AdmissionError::Destination);
         }
-        // This slice supports a serialized bearer request only. No caller-supplied
-        // authority/credential headers, streaming body, or arbitrary signer.
-        if request.body().and_then(reqwest::Body::as_bytes).is_none()
+        // Consume a serialized or single-use body exactly as supplied. Only a
+        // reproducible body can form a replay template. No caller-supplied
+        // authority/credential headers or arbitrary signer.
+        if request.body().is_none()
             || request
                 .headers()
                 .keys()
@@ -115,6 +116,42 @@ struct RetryPolicy {
     backoff_max_ms: u64,
 }
 
+// A successful response permanently leaves the replay loop. The consumer may
+// read only through this cancellation/deadline gate, never recover or resend.
+struct AdmittedResponse {
+    response: Option<Response>,
+    deadline: Instant,
+    cancellation: Cancellation,
+}
+
+impl AdmittedResponse {
+    #[cfg(test)]
+    fn status(&self) -> reqwest::StatusCode {
+        self.response
+            .as_ref()
+            .expect("live response")
+            .status()
+    }
+
+    async fn chunk(&mut self) -> Result<Option<bytes::Bytes>> {
+        let Some(mut response) = self.response.take() else {
+            return Ok(None);
+        };
+        check_live(self.deadline, &self.cancellation)?;
+        let chunk = tokio::select! {
+            biased;
+            () = self.cancellation.cancelled() => return Err(CredentialError::Cancelled.into()),
+            () = tokio::time::sleep_until(self.deadline) => return Err(CredentialError::Deadline.into()),
+            result = response.chunk() => result.map_err(|_| AdmissionError::Transport)?,
+        };
+        check_live(self.deadline, &self.cancellation)?;
+        if chunk.is_some() {
+            self.response = Some(response);
+        }
+        Ok(chunk)
+    }
+}
+
 struct Sender {
     destination: Destination,
     client: Client,
@@ -144,7 +181,7 @@ impl Sender {
         policy: RetryPolicy,
         deadline: Instant,
         mut cancellation: Cancellation,
-    ) -> Result<Response> {
+    ) -> Result<AdmittedResponse> {
         let binding = self.destination.binding;
         self.destination.validate(binding, &request)?;
         check_live(deadline, &cancellation)?;
@@ -171,7 +208,13 @@ impl Sender {
             check_live(deadline, &cancellation)?;
             let failure = match outcome {
                 Ok(response) => match response.status().as_u16() {
-                    200..=299 => return Ok(response),
+                    200..=299 => {
+                        return Ok(AdmittedResponse {
+                            response: Some(response),
+                            deadline,
+                            cancellation,
+                        });
+                    }
                     401 => AdmissionError::Unauthorized,
                     403 => AdmissionError::Forbidden,
                     status => AdmissionError::Status(status),
@@ -189,7 +232,7 @@ impl Sender {
                     lease =
                         recover(resolver, binding, lease, deadline, cancellation.clone()).await?;
                 }
-                AdmissionError::Status(408 | 409 | 425 | 429 | 500..=599)
+                AdmissionError::Status(429 | 500..=599)
                 | AdmissionError::Transport => {
                     let delay = crate::retry::backoff_delay_ms_with_bounds(
                         policy.max_retries - remaining,

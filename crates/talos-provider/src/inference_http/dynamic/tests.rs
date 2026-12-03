@@ -14,6 +14,8 @@ use crate::credential_lifecycle::{
 };
 use uuid::Uuid;
 
+mod concurrency;
+
 const CANARY: &[u8] = b"i340-synthetic-bearer";
 const CANARY_L2: &[u8] = b"i340-synthetic-replacement";
 const PAYLOAD: &str = r#"{"model":"fixture"}"#;
@@ -575,5 +577,56 @@ async fn deadline_during_backoff_prevents_second_dispatch() {
         Err(AdmissionError::Credential(CredentialError::Deadline))
     ));
     first.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn single_use_body_is_sent_once_without_auth_recovery() {
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut server = mockito::Server::new_async().await;
+    let first = server
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-bearer")
+        .match_body(PAYLOAD)
+        .with_status(401)
+        .expect(1)
+        .create_async()
+        .await;
+    let forbidden = server
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-replacement")
+        .expect(0)
+        .create_async()
+        .await;
+    let reads = Arc::new(AtomicUsize::new(0));
+    let body_reads = reads.clone();
+    let body = reqwest::Body::wrap_stream(futures_util::stream::once(async move {
+        body_reads.fetch_add(1, Ordering::SeqCst);
+        Ok::<_, std::io::Error>(bytes::Bytes::from_static(PAYLOAD.as_bytes()))
+    }));
+    let mut req = request(endpoint(&server));
+    *req.body_mut() = Some(body);
+    assert!(req.try_clone().is_none());
+    let destination = Destination::fixture(fixture.binding, endpoint(&server))
+        .expect("approved test destination");
+    let sender = Sender::new(destination).expect("client");
+    let (_cancel, signal) = cancellation_pair();
+    let result = sender
+        .send_with_replay(
+            &fixture.resolver,
+            lease,
+            req,
+            policy(ReplayPermission::AdapterVerified, 2),
+            deadline(),
+            signal,
+        )
+        .await;
+    assert!(matches!(result, Err(AdmissionError::Unauthorized)));
+    first.assert_async().await;
+    forbidden.assert_async().await;
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
     assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
 }
