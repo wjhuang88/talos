@@ -18,6 +18,23 @@ use talos_permission::{
 use thiserror::Error;
 use tokio::time::{Instant, timeout_at};
 
+tokio::task_local! {
+    pub(crate) static REVIEW_CALL_ID: String;
+}
+
+tokio::task_local! {
+    static REVIEW_SESSION_ID: String;
+}
+
+/// Opaque permission session ID and SHA-256 of the product tool call ID.
+/// Available synchronously within the current permission review callback.
+pub fn review_correlation() -> Option<(String, String)> {
+    use sha2::{Digest, Sha256};
+    let session = REVIEW_SESSION_ID.try_with(Clone::clone).ok()?;
+    let call = REVIEW_CALL_ID.try_with(|id| Sha256::digest(id.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect::<String>()).ok()?;
+    Some((session, call))
+}
+
 /// Normalizes the exact value shared by permission evaluation and execution.
 #[must_use]
 pub fn normalize_permission_input(tool_name: &str, input: serde_json::Value) -> serde_json::Value {
@@ -1040,7 +1057,8 @@ impl PermissionPipeline {
                     ))
                     .catch_unwind()
                 };
-                let choice = timeout_at(deadline_at, resolver_future)
+                let scoped = REVIEW_SESSION_ID.scope(binding_snapshot.session_id.stable_id(), resolver_future);
+                let choice = timeout_at(deadline_at, scoped)
                     .await
                     .map_err(|_| PermissionPipelineError::DeadlineExceeded)?
                     .map_err(|_| PermissionPipelineError::Resolver("resolver panicked".to_owned()))?

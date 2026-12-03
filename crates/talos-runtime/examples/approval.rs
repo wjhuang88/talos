@@ -66,10 +66,10 @@ impl ApprovalHandler for AutoApprovalHandler {
     async fn request_approval(
         &self,
         tool_name: &str,
-        arguments: &Value,
+        _arguments: &Value,
         _summary_fields: &[String],
     ) -> ApprovalChoice {
-        println!("  [Approval] {tool_name}({arguments}) → denied (write tool)");
+        println!("  [Approval] {tool_name} → denied (write tool)");
         ApprovalChoice::Deny
     }
 }
@@ -96,6 +96,18 @@ async fn main() {
         .provider(provider)
         .workspace_root(".")
         .tool(Arc::new(WriteFileTool))
+        .permission_mode(talos_runtime::PermissionMode::Interactive)
+        .auto_evaluator(talos_runtime::RuntimeAutoEvaluator {
+            model: Arc::new(common::MockProvider::new()),
+            timeout: std::time::Duration::from_secs(2),
+            max_assessments: 1,
+            allowed_risks: vec![talos_runtime::AutoRiskClass::BoundedReadOnlyCommand],
+        })
+        .expect("valid evaluator limits")
+        .auto_assistance(true)
+        .review_sink(Arc::new(|event| {
+            println!("Review {} {} {:?}", event.session_id, event.call_id_digest, event.outcome);
+        }))
         .approval_handler(Arc::new(AutoApprovalHandler))
         .build()
         .expect("runtime builds");

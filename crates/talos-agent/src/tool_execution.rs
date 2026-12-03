@@ -585,6 +585,7 @@ impl Agent {
             read_image_quota,
             private_tokens,
         );
+        let execution = crate::permission_pipeline::REVIEW_CALL_ID.scope(call.id.clone(), execution);
         match crate::background_consumption::TURN_CONSUMPTION.try_with(Clone::clone) {
             Ok(consumption) => {
                 let mut guard = consumption

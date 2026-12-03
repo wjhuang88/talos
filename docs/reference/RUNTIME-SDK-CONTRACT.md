@@ -416,6 +416,21 @@ handle.preview_request("What would you send for this?")?;
 `PermissionRule` entries are evaluated before the engine's default fallback. Rules can `Allow`,
 `Deny`, or `Ask` for specific tools, paths, or operation types.
 
+### Host-configured Auto review
+
+Hosts may select a dedicated model with RuntimeBuilder::auto_evaluator. Its risk
+allowlist narrows locally classified requests and a shared runtime-wide count
+limits dispatches, including failed and timed-out attempts. Enable assistance
+explicitly. Run the offline composition with cargo run --locked -p talos-runtime
+--example approval.
+
+RuntimeHandle::auto_status distinguishes unavailable, disabled and enabled.
+Changing mode invalidates outstanding proposals and unstarted admissions.
+Before publishing a different account, call revoke_account and rebuild with
+that account's provider. The review_sink callback receives decisions before
+final admission, correlated by permission-session ID and SHA-256 digest of the
+product tool call ID. Host approvals may reflect application callback policy.
+
 ### Scoped approval and runtime lifetime
 
 `RuntimeBuilder` defaults to `PermissionMode::Headless`. Interactive embedding applications
