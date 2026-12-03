@@ -4834,8 +4834,7 @@ mod tests {
         for explicit in [false, true] {
             let home = tempfile::tempdir().expect("isolated SDK home");
             let workspace = tempfile::tempdir().expect("isolated workspace");
-            let profile =
-                crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
             let manager = profile.custom_session_manager();
             let direct = manager
                 .create_or_open_session("i334-lease")
@@ -4913,7 +4912,8 @@ mod tests {
                         SessionEvent::Error { message } => {
                             assert!(
                                 message.starts_with("cannot start Session execution or recovery:")
-                                    && message.contains("Session is in use or runtime lock unavailable"),
+                                    && message
+                                        .contains("Session is in use or runtime lock unavailable"),
                                 "{message}"
                             );
                             break;
