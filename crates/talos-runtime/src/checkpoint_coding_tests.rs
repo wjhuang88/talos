@@ -110,7 +110,7 @@ impl LanguageModel for CodingModel {
                     let id = format!("compact-{}", step - 1);
                     let admission = messages.iter().rev().find_map(|message| match message {
                         Message::Tool { result } if result.tool_use_id == id => Some(if result.is_error {
-                            match result.content.as_str() {
+                            match result.content.lines().next().unwrap_or_default() {
                                 "stale checkpoint snapshot" => "stale snapshot",
                                 "stale checkpoint source" => "stale source",
                                 "history/checkpoint execution unavailable" => "execution unavailable",
