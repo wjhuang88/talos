@@ -1003,7 +1003,7 @@ impl ProviderAutoPermissionAssessor {
         }
         if let Some(budget) = &self.assessment_budget {
             budget
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
                     left.checked_sub(1)
                 })
                 .map_err(|_| "assessment_budget_exhausted".to_owned())?;
