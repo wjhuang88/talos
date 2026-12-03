@@ -108,3 +108,15 @@ in these 60 additional observations.
 I346 owns unresolved causes and any additional fixes. G consumes the recorded
 denominators and attempt links. Requalify changed test behavior at its new
 revision before adding results to any of these cohorts.
+
+## I346 native results after the initial campaign
+
+| Implementation on main | Candidate tested | Native result |
+|---|---|---|
+| 861eeec06380d61c5154c171c6c9085de2dcb7be | d62d881c68b7d03f9f52a785e7ddeda7f23422a7 | Windows passed `fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit` with the smaller inherited file. [Windows evidence](https://github.com/wjhuang88/talos/pull/1123#issuecomment-7333866798) |
+| 9ef2bc87da504496b2113051844dbab85e521f58 | 1220f80c213651dfa71f1872e7215d57f898051a | macOS passed `supervisor::tests::pipe_drain_rechecks_transient_denial_and_reports_persistent_denial` and `runtime_host::cancellation_tests::running_shell_shutdown_waits_for_descendant_cleanup` with native cleanup required. [Sandbox](https://github.com/wjhuang88/talos/actions/runs/47006586145/job/143914860300) · [Desktop](https://github.com/wjhuang88/talos/actions/runs/47006586145/job/143914860208) |
+| 46246938c2712bb093f01fae5ebf0abd9ed5afdf | 186943fda197e70c91e0f19d9715a52f95032013 | Windows passed `session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload` and `session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor` once each. [Windows workspace](https://github.com/wjhuang88/talos/actions/runs/47023247714/job/143971071251) |
+
+I346 records the earlier failed attempts and the limits on attributing their
+causes. The results above qualify the named revisions independently of the
+original campaign denominators. [I346 evidence](../backlog/active/TEST-005-E-prioritized-test-remediation.md)
