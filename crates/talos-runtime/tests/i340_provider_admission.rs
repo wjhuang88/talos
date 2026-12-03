@@ -13,15 +13,15 @@ use wire::{FAMILIES, Family, KEY, MODES};
 
 fn provider(family: Family, endpoint: String) -> Arc<dyn LanguageModel> {
     match family {
-        Family::Anthropic => Arc::new(
-            AnthropicProvider::new(KEY, "i340-fixture").with_base_url(endpoint),
-        ),
-        Family::Chat => Arc::new(
-            OpenAIProvider::new(KEY, "i340-fixture").with_base_url(endpoint),
-        ),
-        Family::Responses => Arc::new(
-            OpenAIResponsesProvider::new(KEY, "i340-fixture").with_base_url(endpoint),
-        ),
+        Family::Anthropic => {
+            Arc::new(AnthropicProvider::new(KEY, "i340-fixture").with_base_url(endpoint))
+        }
+        Family::Chat => {
+            Arc::new(OpenAIProvider::new(KEY, "i340-fixture").with_base_url(endpoint))
+        }
+        Family::Responses => {
+            Arc::new(OpenAIResponsesProvider::new(KEY, "i340-fixture").with_base_url(endpoint))
+        }
     }
 }
 

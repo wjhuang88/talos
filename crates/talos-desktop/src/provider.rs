@@ -168,15 +168,18 @@ mod tests {
 
     #[tokio::test]
     async fn configured_static_provider_preserves_wire_admission() {
-        use super::i340_wire::{self, FAMILIES, Family, KEY, MODES};
         use talos_config::{ProviderConfig, ProviderProtocol};
+
+        use super::i340_wire::{self, FAMILIES, Family, KEY, MODES};
 
         for family in FAMILIES {
             for mode in MODES {
                 let result = i340_wire::exercise(family, mode, |endpoint| async move {
-                    let mut config = Config::default();
-                    config.provider = "fixture".into();
-                    config.model = "i340-fixture".into();
+                    let mut config = Config {
+                        provider: "fixture".into(),
+                        model: "i340-fixture".into(),
+                        ..Config::default()
+                    };
                     config.providers.insert(
                         "fixture".into(),
                         ProviderConfig {
