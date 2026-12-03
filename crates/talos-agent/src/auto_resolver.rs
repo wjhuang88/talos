@@ -2555,7 +2555,7 @@ impl AutoPermissionResolver {
             });
             return self.fallback.resolve(request, remaining).await;
         }
-        let Some(evaluator_request) =
+        let Some(mut evaluator_request) =
             project_auto_request(&assessment_request, &self.lease, user_intent)
         else {
             let shell = matches!(assessment_request.tool_name.as_str(), "bash" | "powershell");
@@ -2591,6 +2591,12 @@ impl AutoPermissionResolver {
                 )
                 .await;
         };
+        // Re-project the stable context after assessment, but bind the model echo
+        // to this dispatch so an earlier answer cannot authorize identical input.
+        let context_digest = evaluator_request.request_digest.clone();
+        let invocation = uuid::Uuid::new_v4();
+        evaluator_request.request.request_digest =
+            opaque_binding([context_digest.as_bytes(), invocation.as_bytes().as_slice()]);
         let budget = remaining.min(self.deadline);
         let started = Instant::now();
         let assessment_epoch = self.control.reset_epoch();
@@ -2696,7 +2702,7 @@ impl AutoPermissionResolver {
                 .await;
         }
         if project_auto_request(&assessment_request, &self.lease, user_intent)
-            .is_none_or(|current| current.request_digest != evaluator_request.request_digest)
+            .is_none_or(|current| current.request_digest != context_digest)
         {
             self.report(AutoDecisionReport {
                 outcome: "human_required".into(),

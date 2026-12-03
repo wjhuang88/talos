@@ -1261,6 +1261,60 @@ async fn disabled_control_bypasses_assessor_and_enabling_resets_circuit() {
 }
 
 #[tokio::test]
+async fn replayed_model_response_cannot_approve_an_identical_second_call() {
+    struct ReplayFirst(Mutex<Option<String>>);
+
+    #[async_trait]
+    impl AutoPermissionAssessor for ReplayFirst {
+        async fn assess(
+            &self,
+            request: AutoPermissionRequest,
+            _remaining: Duration,
+        ) -> Result<String, String> {
+            let mut first = self.0.lock().expect("response cache");
+            let raw = first.get_or_insert_with(|| {
+                serde_json::json!({
+                    "schema_version": 1,
+                    "request_digest": request.request_digest,
+                    "decision": "allow_once",
+                    "effect": "read_only",
+                    "reason_code": "bounded_workspace_text_create",
+                    "confidence": "high"
+                })
+                .to_string()
+            });
+            Ok(raw.clone())
+        }
+    }
+
+    let root = tempfile::tempdir().expect("workspace");
+    let state = PermissionSessionState::new(PermissionEngine::with_workspace_root(
+        root.path().to_path_buf(),
+    ));
+    let lease = ManagedWorkspaceLease::new(
+        root.path(),
+        state.session_id().expect("session").stable_id(),
+    )
+    .expect("lease")
+    .with_atomic_create_capability(Arc::new(TestCapability));
+    let resolver = AutoPermissionResolver::new(
+        Arc::new(ReplayFirst(Mutex::new(None))),
+        Arc::new(DenyFallback),
+        lease,
+        Duration::from_secs(1),
+        AutoPermissionControl::new(true),
+    );
+    let request = approval_request(root.path(), &state, "same.txt");
+    for expected in [ApprovalChoice::ApproveOnce, ApprovalChoice::Deny] {
+        let choice = resolver
+            .resolve(request.clone(), Duration::from_secs(1))
+            .await
+            .expect("bounded decision");
+        assert_eq!(choice, expected);
+    }
+}
+
+#[tokio::test]
 async fn disabling_during_assessment_invalidates_result() {
     let root = tempfile::tempdir().expect("root");
     let state = PermissionSessionState::new(PermissionEngine::with_workspace_root(
