@@ -517,3 +517,152 @@ compile and execute the tests, and independent technical/security review is
 required. CI must not be treated as native writer or 17 MiB product acceptance.
 The separate #4657 current-Git residual is deferred from this slice, not
 formally transferred or resolved. #919 stays Open.
+
+
+## 2026-12-02 supplied attribute layer composition
+
+#1138 merged `c6ad5b4e55d7922fd64b0db87876dddf6603bac0`; final head
+`a4f181720db6ae4860a8bef17fb330fc66e3f730`, [CI #5016](https://github.com/wjhuang88/talos/actions/runs/46899536959)
+12/12, nine named Windows lexical-root tests passed. #5015 was cancelled
+after format failures; final commit changed formatting only, verified
+against the prior [independent REQUEST CHANGES](https://github.com/wjhuang88/talos/pull/1138#issuecomment-7347913589).
+A separate final-head independent approval was not found in the retrieved
+review/comments; do not invent one. The observed merge is not production
+acceptance. A retained, B1/runtime NOT APPROVED.
+
+This candidate reuses #928's existing test-only
+`checkout_state::select_captured_target_filter` validation and matcher.
+The new test-only layered entry point requires explicit supplied state for
+each system/global/info source (Missing, Present, Unresolved); unresolved
+refuses even when a higher source would override the result. Missing and
+empty are supplied synthetic inputs, not filesystem evidence. Load system,
+global, target ancestors from the committed supplied tree, then info, into
+one gix Search; preserve the original tree-only entry point and its macro
+behavior. Combined mode conservatively refuses all explicit macro
+definitions until cross-layer parity is proved; malformed assignments,
+forged target OIDs and cumulative byte/entry limits refuse. Distinguish
+no matching filter from explicit !filter reset and -filter unset. This
+does not resolve configured driver effects, actual source paths, object
+admission, absence, case/alias or stale evidence. No filesystem access,
+ambient environment, subprocess, new dependency, runtime call site or
+permission change in the new evaluator.
+
+Four new named Rust tests cover seven precedence/reset lookups, every
+unresolved external state, empty/missing supplied state, malformed/macros,
+non-UTF-8 selected values, forged OID and cumulative byte budget. Local
+Linux Git 2.47.3 isolated fixture oracle passed 7/7 for global/frozen-index/info
+with system attributes disabled (system-only path unspecified). This is
+not Rust execution, system-source differential or native target-source
+product acceptance; the test-only frozen index is deliberately populated
+with the target bytes, not a production substitute for --source.
+Rust compiler/rustfmt unavailable locally; exact-head CI compilation,
+format and named-test receipts pending, independent review required.
+#4657 deferred; #919 stays Open. No Accepted ADR amendment or activation.
+
+
+## 2026-12-03 cross-layer macro parity probe
+
+#1140 merged `e11dd01092ae027f00594f7e57f362588c8ec980`, exact head
+`5a2d5f41192439ea1e3e04213d27fa60df054d47`,
+[CI #5027](https://github.com/wjhuang88/talos/actions/runs/46916889412)
+12/12 success and four named layered tests in Windows job 143589442469.
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1140#issuecomment-7350808454)
+confirmed formatting and four focused tests, no new findings. The six intervening
+main commits did not change candidate paths or the Accepted ADR.
+
+This bounded follow-up adds a separate integration-test target
+`crates/talos-tools/tests/i324_macro_parity.rs`. It uses the existing exact
+gix-attributes 0.37.1 dev dependency, supplied byte buffers and fresh search
+metadata only. Eleven fixed lookups in five named tests cover cross-layer
+definition/use, later definitions, direct overrides, unset vs explicit reset,
+ignored nested macro definitions, a finite macro chain and a small cycle.
+The synthetic system-layer case is separate from the ten other lookups.
+Exact-tag Git source:
+[2.36.1](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/attr.c#L1029-L1137)
+and [2.47.1](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/attr.c#L1102-L1208).
+A higher-layer macro definition can change a lower-layer rule, so separate
+per-layer filter results cannot simply be merged.
+
+Re-ran a disposable Linux Git 2.47.3 worktree oracle for ten of the eleven
+lookups: 10/10 exact NUL path/attribute/value triples, with system attrs
+disabled, isolated HOME/XDG, explicit global config/attribute paths and empty
+template. The initial fixture setup omitted the empty .git/info directory;
+corrected setup and reran all ten. Nested macro definition emitted a warning.
+Native unspecified alone cannot distinguish no assignment from explicit reset;
+the gix probes assert selected source presence separately. The synthetic
+system-layer case, general macro resource bounds, target --source parity,
+native pinned Windows differential and actual writer trust remain unproved.
+Upstream gitoxide main currently advertises 0.38.0, so its macro metadata
+implementation is a lead, not exact locked 0.37.1 source evidence; tests are
+required on the locked dependency. Local Rust/rustfmt absent, network
+installation unavailable; no Rust compile/fmt/test success claimed yet.
+
+Do not change the existing combined selector's macro refusal in this slice;
+the new independent test target is a parity gate, not a new production
+selector. No new dependency, runtime call site, file discovery, permission,
+or Accepted ADR changes. Obtain exact-head CI and independent review before
+merging. A retained, B1/runtime NOT APPROVED; no claim of general macro
+equivalence from fixed cases. #4657 deferred, #919 remains Open.
+
+
+Independent [REQUEST CHANGES](https://github.com/wjhuang88/talos/pull/1148#issuecomment-7364085443)
+reported 5/5 focused tests and fmt passing, but questioned the nested source
+root argument. CI #5051 macOS preflight and remaining completed non-Windows
+jobs passed; Windows workspace was cancelled and its aggregate failed.
+No completed native Windows acceptance is claimed.
+
+The review suggests passing `nested` as root to the gix buffer API.
+Current upstream gix-glob `List::from_bytes` documents that a relative
+source path uses an empty root and derives the base by stripping that
+root from the source parent. Passing `nested` for
+`nested/.gitattributes` would instead remove that directory base.
+This upstream main source is not the locked 0.29.1 release; exact-version
+source could not be retrieved here. Resolve the disagreement empirically
+on the locked dependency rather than treating either interpretation as
+proved. Preserve the repository-relative root argument, replace the
+nested fixture's pattern with anchored `/file.txt`, and require four
+lookups: nested/file.txt gets the root macro; file.txt, sibling/file.txt,
+and nested/deep/file.txt must have no assignment. Local Git 2.47.3 isolated
+worktree oracle actually executed all four exact NUL triples successfully.
+The revised test suite has five named tests and fourteen fixed lookups.
+The three new controls guard against widening scope; they do not activate
+macro support. Require exact-head locked-dependency CI and independent
+re-review; no production selector or authority change.
+
+Rebase on `bc3b2b832ac337acb786561fd73e5d7bb7eccc89`: three intervening
+main commits have no candidate-path overlap; retain previous evidence
+and original claim. #919 stays Open.
+
+
+## 2026-12-03 bounded macro composition candidate
+
+#1148 merged `aadc1557e467258e0db4c98071a3f4fe8aff505d`, exact head
+`a78b6cd6624fc9d29278a9dcb2fb5c4faccb6994`, CI #5065 SUCCESS 12/12,
+five named Windows tests in job 143987773584 (14 fixed lookups).
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1148#issuecomment-7366799503)
+resolved the earlier nested-root objection using locked gix-glob 0.29.1
+source and pinned fmt/focused tests. Existing macro refusal was retained
+in that evidence slice. Prior #5051 cancellation remains recorded.
+
+This follow-up changes only the existing cfg(test) layered selector:
+enable macros in system/global/root/info inputs in one fresh gix
+metadata collection and reject macro definitions in nested tree sources.
+The existing 4 MiB combined byte and 4096 tree-entry limits remain;
+add candidate-specific cumulative limits of 4096 parsed records, 64
+macro-definition records and 4096 assignments across all supplied
+layers before matching. These are deliberately conservative input limits
+chosen for this test-only candidate, not an ADR policy, proof of bounded
+wall time/allocations, or exhaustive native macro equivalence. Preserve
+strict parsing, missing/unresolved distinction, target OID validation,
+nested base, original tree-only entry point and selected non-UTF-8 refusal.
+
+Add two named tests exercising six cross-layer macro selections and
+inclusive/exclusive cardinality boundaries; update the prior macro
+refusal fixture to a nested definition while retaining malformed and
+forged-byte refusals. Existing #1148 tests remain unchanged. No new
+dependency, source I/O, ambient environment, runtime call site, permission
+or Accepted ADR change. This execution environment has no cargo/rustfmt;
+no local compile or test pass claimed for the new candidate. Require
+exact-head CI and independent review. Native pinned source equivalence,
+actual writer trust and Read admission/absence remain unproved.
+A retained, B1/runtime NOT APPROVED. #919 remains Open, #4657 deferred.
