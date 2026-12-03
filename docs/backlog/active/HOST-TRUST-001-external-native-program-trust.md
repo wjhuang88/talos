@@ -1,27 +1,27 @@
 # HOST-TRUST-001: External native-program trust boundary feasibility
 
-**Status**: Refinement / Unclaimed
+**Status**: Active / Claimed (effective on #1157 merge)
 **Type**: Architecture / Security Spike
 **Parent Epic**: None
 **Source Issue**: #1154
-**Selected Iteration**: None
+**Selected Iteration**: I350
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | ChatGPT / GPT-6.2 |
+| Work Slice | HOST-TRUST-001 / #1154 / I350 documentary research only: source/authority map, platform comparison, explicit threat-model alternatives and falsifiers, non-operative decision proposal and #919 handoff; no code, new probes, policy or runtime change |
+| Claimed At | 2026-12-03 |
 | Source Issue | #1154 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1157 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Maintainer continuation selects research only; requires independent exact-head security/API scope review and both governance validators/CI before merge; single-maintainer merge decision recorded separately. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-03 |
-| Handoff / Release Condition | Review intake, select a separate research iteration and establish an effective claim; a subsequent accepted security decision and separate implementation claim are mandatory before runtime changes. |
+| Handoff / Release Condition | Effective only on #1157 merge; deliver reviewed documentary evidence and decision/handoff to #919, then owner-first closeout. Explicit accepted security decision and separate effective implementation claim required before runtime changes. |
 
 ## Identity / Goal / Value
 
@@ -124,9 +124,9 @@ validation on all relevant platforms; do not run unapproved probes.
 
 ## State/status owners and documentation
 
-Intake only. Owner first, backlog/Board mirrors second, Issue third.
-No selected iteration or effective claim. A separate governance
-activation is required before committed research beyond this intake.
+Historical intake was unclaimed. Owner first, backlog/Board mirrors second,
+Issue third. I350 activation and claim proposed in #1157, ineffective until
+merge; no committed research deliverable before activation.
 Future accepted changes must update applicable security/architecture,
 CLI/SDK/MCP and Git compatibility docs; no user behavior delivered here.
 
