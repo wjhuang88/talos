@@ -570,8 +570,7 @@ mod shell {
     fn shell_candidate_budget_rejects_truncation_and_excess_entries() {
         let limit = format!("C:/{}", "a".repeat(249));
         assert_eq!(
-            nominate(MODEL, Some(&limit))
-                .expect("252 byte directory")[0]
+            nominate(MODEL, Some(&limit)).expect("252 byte directory")[0]
                 .executable
                 .len(),
             259
