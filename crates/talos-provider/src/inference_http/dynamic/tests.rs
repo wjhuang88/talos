@@ -630,3 +630,128 @@ async fn single_use_body_is_sent_once_without_auth_recovery() {
     assert_eq!(reads.load(Ordering::SeqCst), 1);
     assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn enrolled_binding_substitutions_do_not_reach_transport() {
+    let fixture = Fixture::new();
+    let base = fixture.spec;
+    let account = BindingSpec {
+        account: Uuid::new_v4(),
+        ..base
+    };
+    let audience = BindingSpec {
+        audience: Uuid::new_v4(),
+        ..base
+    };
+    let source = BindingSpec {
+        source: Uuid::new_v4(),
+        ..base
+    };
+    let profile = BindingSpec {
+        profile: Uuid::new_v4(),
+        ..base
+    };
+    // Enroll all variants legitimately in the same resolver, so rejection
+    // specifically exercises C's exact destination binding, not B's intake.
+    fixture
+        .resolver
+        .replace_profile(base.profile, &[base, account, audience, source])
+        .expect("trusted same-profile bindings");
+    fixture
+        .resolver
+        .replace_profile(profile.profile, &[profile])
+        .expect("trusted alternate profile");
+    let bind = |spec: BindingSpec| {
+        fixture
+            .resolver
+            .bind(
+                spec,
+                SourceSelection::Explicit(&[Source::Dynamic(spec.source)]),
+            )
+            .expect("legitimate enrolled binding")
+    };
+    let binding = bind(base);
+    let (_cancel, signal) = cancellation_pair();
+    let lease = fixture
+        .resolver
+        .acquire(binding, deadline(), signal.clone())
+        .await
+        .expect("base lease");
+    let mut server = mockito::Server::new_async().await;
+    let forbidden = server
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let destination =
+        Destination::fixture(binding, endpoint(&server)).expect("approved destination");
+    let sender = Sender::new(destination).expect("client");
+    for alternate in [account, audience, source, profile] {
+        let result = sender
+            .send(
+                &fixture.resolver,
+                bind(alternate),
+                lease,
+                request(endpoint(&server)),
+                deadline(),
+                signal.clone(),
+            )
+            .await;
+        assert!(matches!(result, Err(AdmissionError::Destination)));
+    }
+    forbidden.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    fixture
+        .resolver
+        .validate_current(binding, lease, deadline())
+        .expect("base lease preserved");
+}
+
+#[tokio::test]
+async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
+    for status in [401, 403, 429, 500] {
+        let fixture = Fixture::new();
+        let lease = fixture.lease().await;
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/inference")
+            .match_query(mockito::Matcher::Exact("wire=one".into()))
+            .match_header("authorization", "Bearer i340-synthetic-bearer")
+            .with_status(status)
+            .with_header("X-Fixture-Echo", "i340-synthetic-bearer")
+            .with_body("i340-synthetic-bearer upstream-echo")
+            .expect(1)
+            .create_async()
+            .await;
+        let destination = Destination::fixture(fixture.binding, endpoint(&server))
+            .expect("approved destination");
+        let sender = Sender::new(destination).expect("client");
+        let (_cancel, signal) = cancellation_pair();
+        let result = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                request(endpoint(&server)),
+                policy(ReplayPermission::Never, 2),
+                deadline(),
+                signal,
+            )
+            .await;
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("expected terminal status"),
+        };
+        let expected: String = match status {
+            401 => "inference authentication rejected".into(),
+            403 => "inference authorization forbidden".into(),
+            _ => format!("inference upstream status {status}"),
+        };
+        assert_eq!(error.to_string(), expected);
+        for diagnostic in [error.to_string(), format!("{error:?}")] {
+            assert!(!diagnostic.contains("i340-synthetic-bearer"));
+            assert!(!diagnostic.contains("upstream-echo"));
+        }
+        mock.assert_async().await;
+        assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    }
+}
