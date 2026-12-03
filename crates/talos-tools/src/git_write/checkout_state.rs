@@ -196,6 +196,93 @@ pub(super) fn select_captured_target_filter(
     path: &str,
     case: gix_attributes::glob::pattern::Case,
 ) -> Result<Option<String>, GitToolError> {
+    select_captured_filter(target, path, case, None)
+}
+
+/// Synthetic source state, not proof of a file's identity or absence.
+#[cfg(test)]
+#[derive(Clone, Copy)]
+pub(super) enum SuppliedAttributeSource<'a> {
+    Missing,
+    Present(&'a [u8]),
+    Unresolved,
+}
+
+#[cfg(test)]
+pub(super) struct ExternalAttributeLayers<'a> {
+    pub system: SuppliedAttributeSource<'a>,
+    pub global: SuppliedAttributeSource<'a>,
+    pub info: SuppliedAttributeSource<'a>,
+}
+
+/// Test-only composition of all supplied attribute layers. The initial
+/// combined subset refuses macro definitions, pending cross-layer parity.
+/// No source discovery or proof of admission is implied by the inputs.
+#[cfg(test)]
+pub(super) fn select_captured_layered_filter(
+    target: &TargetTree,
+    path: &str,
+    case: gix_attributes::glob::pattern::Case,
+    layers: ExternalAttributeLayers<'_>,
+) -> Result<Option<String>, GitToolError> {
+    use SuppliedAttributeSource::{Missing, Present, Unresolved};
+
+    fn bytes(source: SuppliedAttributeSource<'_>) -> Result<&[u8], GitToolError> {
+        match source {
+            Missing => Ok(&[]),
+            Present(bytes) => Ok(bytes),
+            Unresolved => Err(GitToolError::InvalidInput(
+                "Unresolved external attribute source".into(),
+            )),
+        }
+    }
+    let system = bytes(layers.system)?;
+    let global = bytes(layers.global)?;
+    let info = bytes(layers.info)?;
+    if target.entries.len() > 4096 || target.attributes.len() > 4096 {
+        return Err(GitToolError::InvalidInput(
+            "Supplied attribute entry budget exhausted".into(),
+        ));
+    }
+    let sources = [system, global, info];
+    let all = || {
+        sources
+            .into_iter()
+            .chain(target.attributes.values().map(Vec::as_slice))
+    };
+    all()
+        .try_fold(0usize, |total, source| total.checked_add(source.len()))
+        .filter(|total| *total <= 4 * 1024 * 1024)
+        .ok_or_else(|| {
+            GitToolError::InvalidInput("Supplied attribute byte budget exhausted".into())
+        })?;
+    for source in all() {
+        for line in gix_attributes::parse(source) {
+            let (kind, assignments, _) = line.map_err(|_| {
+                GitToolError::InvalidInput("Malformed supplied layered attributes".into())
+            })?;
+            if matches!(kind, gix_attributes::parse::Kind::Macro(_)) {
+                return Err(GitToolError::InvalidInput(
+                    "Cross-layer attribute macros are unsupported".into(),
+                ));
+            }
+            if !assignments.into_iter().all(|assignment| assignment.is_ok()) {
+                return Err(GitToolError::InvalidInput(
+                    "Malformed supplied layered attributes".into(),
+                ));
+            }
+        }
+    }
+    select_captured_filter(target, path, case, Some(sources))
+}
+
+#[cfg(test)]
+fn select_captured_filter(
+    target: &TargetTree,
+    path: &str,
+    case: gix_attributes::glob::pattern::Case,
+    external: Option<[&[u8]; 3]>,
+) -> Result<Option<String>, GitToolError> {
     fn safe_relative_path(path: &str) -> bool {
         !path.is_empty()
             && path.len() <= 4096
@@ -265,6 +352,15 @@ pub(super) fn select_captured_target_filter(
 
     let mut search = gix_attributes::Search::default();
     let mut metadata = gix_attributes::search::MetadataCollection::default();
+    if let Some([system, global, _]) = external {
+        for (name, bytes) in [("system-attributes", system), ("global-attributes", global)] {
+            search
+                .add_patterns_buffer(bytes, name.into(), None, &mut metadata, false)
+                .map_err(|_| {
+                    GitToolError::InvalidInput("External attribute interpretation failed".into())
+                })?;
+        }
+    }
     // Git's attribute precedence follows the target path's ancestors,
     // not BTreeMap's lexical order. In particular "!nested/" sorts
     // ahead of the root ".gitattributes"; gix traverses loaded lists in
@@ -301,6 +397,14 @@ pub(super) fn select_captured_target_filter(
             )
             .map_err(|_| {
                 GitToolError::InvalidInput("Target attribute interpretation failed".into())
+            })?;
+    }
+
+    if let Some([_, _, info]) = external {
+        search
+            .add_patterns_buffer(info, "info-attributes".into(), None, &mut metadata, false)
+            .map_err(|_| {
+                GitToolError::InvalidInput("External attribute interpretation failed".into())
             })?;
     }
 
