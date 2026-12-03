@@ -337,3 +337,152 @@ source completeness or permission; production activation remains blocked.
 Do not implement an enforcement bypass, change cwd, or modify loader policy
 as part of the documentation remediation. Obtain independent re-review of
 this exact correction and preserve the earlier disposition.
+
+
+## 2026-12-03 — source-set and stage-budget decision for review
+
+**Proposed / non-operative. A retained; B1/runtime NOT APPROVED.**
+Audit baseline `1a4da2d9017af85e6d15c326f16f247d98baea0f`.
+All six unsupported query forms now have merged test-only evidence:
+#928, #1138, #1140, #1148, #1151 and #1152. The last merge
+`1a4da2d9017af85e6d15c326f16f247d98baea0f`, exact PR #1152 head
+`2b8c378e59d4650afa835ccbad8a732700b19c20`, has
+[CI #5084](https://github.com/wjhuang88/talos/actions/runs/47055155794)
+12/12, six named Windows shell tests, and independent
+[APPROVE](https://github.com/wjhuang88/talos/pull/1152#issuecomment-7370682750)
+for test-only scope. No native writer trust or original Scoop product
+acceptance follows. The [conditional text](https://github.com/wjhuang88/talos/issues/919#issuecomment-7370156039)
+and [API audit](https://github.com/wjhuang88/talos/issues/919#issuecomment-7371960187)
+are consolidated here for exact-head independent review. The issue-level
+review request has no recorded response as of this checkpoint.
+
+### Conditional additive ADR text (candidate, not accepted)
+
+For prepared Checkout/Commit only, select replacements of the four
+unavailable root queries and target-tree check-attr --source before using
+any replacement, from an operation-local exact-image source profile of
+the already admitted actual rebound writer, bound to invocation spelling,
+layout, frozen environment, repository/target/child context and plan
+identity. A profile match alone is insufficient: independently reviewed
+D1 dependency/search closure or another separately accepted, actually
+enforced host boundary must hold throughout discovery and mutation.
+Unknown profile/context, ambiguity, missing trust evidence and unrelated
+native failure refuse. Preserve supported fixed queries and final writer.
+
+Derive ordered root semantics and declared include/attribute destinations
+for each actual context, including missing and empty entrypoints. Reconcile
+all native reported origins; missing origin is not absence. Preserve semantic
+order separately from deduplicated physical evidence paths. Never reuse a
+top-level effective config or source selection as a child/target result.
+Unknown required context/source refuses the entire operation.
+
+Pure nomination grants no metadata or body access. For a replacement source
+set, publish a new immutable private prepared plan carrying the exact
+nominated spellings, their ordered semantic provenance and context, bound
+writer/profile/frozen environment and identity. Admit that continuation
+before the closed auxiliary resolver consumes its frozen nominated set.
+The existing named token is not itself a source-set attestor; no new
+generic caller-controlled path parameter is authorized. The 64-link-hop limit per resolution chain and the invocation-cumulative
+4096-entry and 4 MiB evidence allowances remain unchanged.
+Publish fresh exact Path Reads for resolved targets and required directory
+dependencies; admit the complete frontier before source body capture.
+Retain proof consumption, phase and source identities; new sets require
+fresh admission and cannot be appended under a consumed proof. Any
+necessary change to the capability compiler, carrier, or stage structure
+requires separate protected review. Do not extend configuration-chain
+authority, grant recursive Read, add subprocesses, or raise budgets.
+
+Retain original ancestor/link/negative evidence and context across capture,
+supported probes and final mutation revalidation. Drift, denial,
+cancellation, replay and exhaustion refuse, with no fallback retry.
+Application-level revalidation is not OS containment. For --source use
+only admitted OID-bound target bytes, complete admitted external and
+tree/ancestor layers and separately verified filter-driver effects;
+ordinary/cached queries remain native. Unsupported behavior refuses.
+Push shell is a distinct effect contract excluded from this amendment.
+
+### Exact static stage accounting
+
+At the audit baseline, [prepared.rs](../../crates/talos-core/src/tool/prepared.rs)
+42–44, 88–99 permits eight fresh prepared identities, 65,536 cumulative
+facets and 16 MiB cumulative profile text. The following are structural
+lower bounds assuming successful transitions and no other continuations,
+not measured native acceptance or claims that every path is reachable on
+the original installation. Count each admitted identity including mutation,
+not just calls to a phase name.
+
+| Existing branch (Windows) | Minimum identities | With one added source-set metadata identity |
+| --- | ---: | ---: |
+| Direct native entry, plain Checkout/Commit | 3 | 4 |
+| Scoop mapping then internal rebound, plain Checkout/Commit | 3 | 4 |
+| Existing child, additional attribute frontier needed | 4 | 5 |
+| Target conditional config, complete on first read, then hook frontier | 5 | 6 |
+| Deletion inventory complete in one read, no target/child frontier | 4 | 5 |
+| New gitlink with no .git marker, no further frontier | 4 | 5 |
+| New child with .git marker and full successful discovery, no extra target/deletion frontier | 8 | 9 (exhaustion) |
+| New child full discovery plus target conditional config/hook frontier | 10 | 11 (exhaustion) |
+
+Basis in [prepared_add.rs](../../crates/talos-tools/src/git_write/prepared_add.rs):
+825–958 initial sender phase requests separately admitted internal Git;
+Scoop mapping bind and internal nomination occur within the same initial
+admitted phase, not an additional identity. Second sender identity binds
+internal Git and performs discovery; third is ordinary mutation.
+1613–1652, 1666–1736, 1791–1965, 1966–2116: new-child path adds five
+identities (new gitlinks, marker, metadata, configuration, worktree);
+worktree phase co-publishes child attribute frontier before mutation.
+2150–2280: target configuration requires at least one source stage and a
+distinct hook stage, with further identities when includes, worktree
+configuration or hook ancestors expand. 2305–2343: deletion can repeat.
+4180–4240 and 5398–5500: existing-child mutation phase can return a fresh
+identity for newly selected attribute sources; if none new, no extra
+identity is consumed. Combinations and repeated source/deletion expansions
+can already exhaust the cap, even without replacement. Do not claim a
+new product regression without a native reproducer; the eight-stage path
+has no spare identity under these assumptions. The one-added-stage column
+is a lower bound for one new source-set frontier only, not a proof that
+multiple context-specific sets can fit.
+
+In [authorization.rs](../../crates/talos-core/src/tool/authorization.rs)
+149–160, 208–215, the auxiliary named token checks tool/nature/kind/name,
+not a source-set digest. [auxiliary_paths.rs](../../crates/talos-tools/src/git_write/auxiliary_paths.rs)
+35–125 accepts caller-supplied paths after named capability and anchor Read;
+157–173 emits target facets, 206–276 requires target Reads before capture.
+The resolver deduplicates/sorts physical paths, so the private evidence
+carrier must preserve semantic root order independently. Existing stage
+dispatch consumes the proof for request and identity before phase work;
+that does not on its own establish the new profile-derived set was frozen
+before admission.
+
+### Smallest conditional D2 plan and decision
+
+If and only if host trust and exact amendment are accepted, first support
+Windows plain Checkout/Commit with no required child, target conditional
+or deletion discovery. One additional explicit source-set metadata stage
+after rebound/native configuration evidence and before resolved-target
+Read is a plausible four-identity schedule, not yet an implemented or
+reviewed path. Actual context classification must refuse before any
+unrepresented effect; no supported existing native path is disabled.
+Do not claim this restricted slice satisfies original full scope.
+A child/target context that can fit the existing stages may be supported
+only after a concrete independently reviewed sequence; the eight-stage
+new-child branch must refuse additional-stage paths unless a reviewed
+alternative preserves all existing frontiers. No raising cap, dropping
+reads, resetting budgets, reusing a proof, or silently changing scope.
+
+Required independent disposition:
+1. Review the conditional exact text and source-set/private-plan binding.
+2. Verify the static stage counts against actual branch transitions and
+   identify any additional mandatory frontier.
+3. Identify a concrete independently enforced trust mechanism for the
+   actual ordinary Scoop rebound writer, or explicitly conclude none
+   established. Do not approve hypothetical enforcement.
+4. Separate documentation publication approval from security acceptance
+   and actual runtime authority. If no concrete route, require explicit
+   maintainer scope/threat-model decision instead of further prototypes.
+
+Current gate A remains: refusal for unsupported queries. B1 is not
+approved. Operator trust without independent enforcement is a different
+threat model, not implicitly authorized by the earlier B choice. No
+Accepted ADR modification, runtime code, new permission or claim of
+17 MiB original-environment acceptance in this slice. #919 remains Open;
+#4657 deferred.

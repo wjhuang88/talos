@@ -666,3 +666,56 @@ no local compile or test pass claimed for the new candidate. Require
 exact-head CI and independent review. Native pinned source equivalence,
 actual writer trust and Read admission/absence remain unproved.
 A retained, B1/runtime NOT APPROVED. #919 remains Open, #4657 deferred.
+
+
+## 2026-12-03 supplied effective Windows shell lookup candidate
+
+#1151 merged `fe11127ac4f749641ab59fe88f07bd5471b8e291`, exact head
+`98c3da81ac83cd2cd20ab2b6ef6eb222bd2ca831`, CI #5072 SUCCESS 12/12,
+six named Windows layered-filter tests in job 144034085056.
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1151#issuecomment-7368756470)
+confirmed pinned fmt and six focused tests after the whitespace-only fix.
+Byte/entry equality and execution resource bounds remain unproved.
+
+Push is a distinct shell-effect obligation. Source review of exact
+Git for Windows tags:
+[2.36.1 run-command.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/run-command.c#L268-L286),
+[2.36.1 compat/mingw.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/compat/mingw.c#L1572-L1680),
+[2.36.1 exec-cmd.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/exec-cmd.c#L279-L320),
+[2.47.1 run-command.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/run-command.c#L277-L310),
+[2.47.1 compat/mingw.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/compat/mingw.c#L1667-L1785)
+and [2.47.1 builtin/var.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/builtin/var.c#L55-L58).
+The legacy shell command passes sh to mingw_spawnvpe, which uses
+path_lookup(cmd, 0); the newer git_shell_path queries the same lookup
+family and converts slashes. Per nonempty semicolon-delimited PATH
+directory, sh.exe precedes extensionless sh; an extensionless script
+may involve another interpreter. No direct match may lead to BusyBox.
+Git prepends its effective exec path during setup_path. Raw inherited
+PATH or a guessed usr/bin/sh.exe is therefore not sufficient evidence.
+
+Add a test-only shell module to the existing lexical-root integration
+target, reusing the conservative Windows path validator. A synthetic
+legacy profile and explicitly supplied effective PATH nominate ordered
+sh.exe/sh candidate pairs. Require supplied exact-path observations of
+all preceding candidates before selecting a regular sh.exe spelling.
+Unresolved/nonordinary observations, extensionless matches, unknown
+profile/effective PATH, unsupported path spellings and fallback refuse.
+No direct match is Unsupported, not proof that no native shell exists.
+Empty PATH segments are skipped; a conservative slash-spelled local
+drive-absolute subset, 64 segments, 16 KiB PATH and 252-byte directory
+limit avoid silently reproducing MAX_PATH truncation. Six named tests
+cover order, negative prefix completeness, unresolved/script refusal,
+fallback, lexical restrictions and budgets.
+
+These are synthetic inputs and pure selection only: no actual startup
+PATH proof, filesystem probes, negative witnesses, PE identity, shell
+dependency/startup-effect proof, new command, Read/Execute permission,
+receiver effect or runtime call site. A selected regular-file spelling
+is not proof that the file is a supported shell. Existing
+inspect_git_shell_path, receiver shell identity and final rediscovery
+remain unchanged. The profile/source equivalence, exact native Windows
+differential, evidence acquisition/revalidation and separate Push security
+review are still prerequisites. A retained, B1/runtime NOT APPROVED.
+This execution environment has no cargo/rustfmt; exact-head CI and
+independent technical/security review required. No local Rust/native
+Windows execution claimed. #919 remains Open; #4657 remains deferred.
