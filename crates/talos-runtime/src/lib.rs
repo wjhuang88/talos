@@ -5620,6 +5620,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn disabling_auto_during_host_fallback_discards_late_approval() {
+        struct WaitingHost {
+            entered: Arc<Notify>,
+            release: Arc<Notify>,
+        }
+
+        #[async_trait]
+        impl ApprovalHandler for WaitingHost {
+            async fn request_approval(&self, _: &str, _: &Value, _: &[String]) -> ApprovalChoice {
+                self.entered.notify_one();
+                self.release.notified().await;
+                ApprovalChoice::ApproveOnce
+            }
+        }
+
+        let workspace = tempfile::tempdir().expect("workspace");
+        let entered = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let executions = Arc::new(AtomicUsize::new(0));
+        let provider = MockProvider::new()
+            .with_tool_call("record_write", serde_json::json!({"message": "late"}))
+            .with_response("done");
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(provider))
+            .workspace_root(workspace.path())
+            .permission_mode(PermissionMode::Interactive)
+            .auto_assistance(true)
+            .approval_handler(Arc::new(WaitingHost {
+                entered: entered.clone(),
+                release: release.clone(),
+            }))
+            .tool(Arc::new(RecordingWriteTool {
+                executions: executions.clone(),
+            }))
+            .build()
+            .expect("runtime");
+        runtime.submit("record a write").await.expect("submit");
+        tokio::time::timeout(Duration::from_secs(5), entered.notified())
+            .await
+            .expect("host approval reached");
+        assert_eq!(
+            runtime.set_auto_enabled(false).expect("disable"),
+            RuntimeAutoStatus::Disabled
+        );
+        release.notify_one();
+        collect_until_turn_completed(&mut runtime)
+            .await
+            .expect("turn completed");
+        assert_eq!(executions.load(Ordering::SeqCst), 0);
+        runtime.shutdown().await.expect("shutdown");
+    }
+
+    #[tokio::test]
     async fn runtime_approval_handler_can_approve_ask_tool() {
         let provider = Arc::new(
             MockProvider::new()
