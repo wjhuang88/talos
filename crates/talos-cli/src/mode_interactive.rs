@@ -446,17 +446,21 @@ mod auto_review_parity {
             .with_response("first done")
             .with_tool_call("exec", serde_json::json!({"command": "pwd"}))
             .with_response("done");
-        let agent = Agent::with_security(Arc::new(provider), registry, None, None, root.path().into())
-            .with_permission_pipeline(
-                state,
-                PermissionContext::new(
-                    talos_permission::PermissionMode::Interactive,
-                    talos_permission::InteractionCapability::Available,
-                ),
-                Some(resolver),
-            );
+        let agent =
+            Agent::with_security(Arc::new(provider), registry, None, None, root.path().into())
+                .with_permission_pipeline(
+                    state,
+                    PermissionContext::new(
+                        talos_permission::PermissionMode::Interactive,
+                        talos_permission::InteractionCapability::Available,
+                    ),
+                    Some(resolver),
+                );
         for turn in 0..2 {
-            agent.run("report the directory".into()).await.expect("turn");
+            agent
+                .run("report the directory".into())
+                .await
+                .expect("turn");
             assert_eq!(model.0.lock().expect("assessments").len(), turn + 1);
             assert_eq!(executions.load(Ordering::SeqCst), 1);
             assert_eq!(prompts.load(Ordering::SeqCst), turn);
