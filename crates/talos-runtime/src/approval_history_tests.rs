@@ -87,7 +87,10 @@ async fn real_sdk_bridge_records_host_results_in_next_provider_request() {
             Arc::new(ProviderAutoPermissionAssessor::new(Arc::new(
                 ReviewProvider(captured.clone()),
             ))),
-            Arc::new(RuntimeApprovalResolver { inner: host }),
+            Arc::new(RuntimeApprovalResolver {
+                inner: host,
+                review_sink: None,
+            }),
             ManagedWorkspaceLease::for_permission_session(root.path(), state.clone())
                 .expect("lease"),
             Duration::from_secs(2),
