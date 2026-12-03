@@ -118,3 +118,257 @@ async fn legacy_tui_response_keeps_unknown_attribution() {
     assert_eq!(result.choice(), &ApprovalChoice::ApproveOnce);
     assert_eq!(result.attribution(), ApprovalAttribution::LegacyHostUnknown);
 }
+
+struct I334RecordingWrite {
+    executions: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+#[async_trait]
+impl AgentTool for I334RecordingWrite {
+    fn name(&self) -> &str {
+        "i334_record_write"
+    }
+
+    fn description(&self) -> &str {
+        "Records one permission-gated fixture execution"
+    }
+
+    fn parameters(&self) -> serde_json::Value {
+        serde_json::json!({"type": "object", "properties": {}})
+    }
+
+    fn nature(&self) -> ToolNature {
+        ToolNature::Write
+    }
+
+    fn permission_profile(&self, _: &serde_json::Value) -> Vec<ToolPermissionFacet> {
+        vec![ToolPermissionFacet::with_resource(
+            ToolNature::Write,
+            "i334-fixture.txt",
+            ToolResourceKind::Path,
+        )]
+    }
+
+    async fn execute(&self, _: serde_json::Value) -> ToolResult {
+        self.executions
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        ToolResult::success("i334 write executed")
+    }
+}
+
+#[tokio::test]
+async fn i334_cli_actor_permission_and_rebind_fencing() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use talos_core::message::{AgentEvent, Message};
+    use talos_core::session::{
+        RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnCompletionStatus,
+        TurnEventPayload,
+    };
+    use talos_session::SessionRuntimeLease;
+
+    for mode in ["deny", "approve", "rebind", "invalidate"] {
+        let root = tempfile::tempdir().expect("isolated CLI workspace");
+        let manager = SessionManager::with_dir(root.path().join("sessions"));
+        let workspace = root.path().to_string_lossy();
+        let session = manager
+            .create_session("i334", &workspace)
+            .expect("selected ordinary Session");
+        let foreign = manager
+            .create_session("i334-foreign", &workspace)
+            .expect("foreign Session");
+        foreign
+            .append(&Message::User {
+                content: "foreign sentinel".into(),
+            })
+            .expect("foreign transcript");
+        let foreign_bytes = foreign.snapshot_bytes().expect("foreign original bytes");
+        let lease = SessionRuntimeLease::acquire(&session.file_path).expect("host lease");
+        let (legacy_tx, mut legacy_rx) = mpsc::unbounded_channel();
+        let (typed_tx, mut typed_rx) = mpsc::unbounded_channel();
+        let handler = TuiApprovalHandler::new_with_trust(
+            legacy_tx,
+            root.path().to_owned(),
+            &root.path().join("talos"),
+        );
+        let handler = Arc::new(if mode == "invalidate" {
+            handler.with_observed_transport(typed_tx)
+        } else {
+            handler
+        });
+        let state = handler.shared_engine();
+        let original = state
+            .state_snapshot()
+            .expect("original permission identity");
+        let executions = Arc::new(AtomicUsize::new(0));
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(I334RecordingWrite {
+            executions: executions.clone(),
+        }));
+        let provider = Arc::new(
+            talos_provider::mock::MockProvider::new()
+                .with_tool_call("i334_record_write", serde_json::json!({}))
+                .with_response("i334 actor settled"),
+        );
+        let agent = talos_agent::Agent::with_security_and_hooks(
+            provider,
+            registry,
+            None,
+            None,
+            root.path().to_owned(),
+            Arc::new(talos_plugin::registry::HookRegistry::default()),
+        )
+        .with_permission_pipeline(
+            state.clone(),
+            PermissionContext::new(
+                PermissionMode::Interactive,
+                InteractionCapability::Available,
+            ),
+            Some(handler.clone()),
+        );
+        let (mut handle, mut actor) = talos_agent::session::AppServerSession::new(
+            agent,
+            SessionConfig {
+                runtime_policy: RuntimePolicy::interactive(),
+                workspace_root: root.path().to_owned(),
+                initial_history: vec![],
+                model_context_limit: 128_000,
+            },
+        );
+        actor.set_persistence(session.clone(), Default::default());
+        actor
+            .adopt_runtime_lease(lease)
+            .expect("adopt selected lease");
+        let selected_id = session.id.to_string();
+        handle
+            .sq_tx
+            .send(SessionOp::Submit {
+                message: "i334 permission request".into(),
+            })
+            .await
+            .expect("submit");
+        let drive = async {
+            // Keep the typed request alive through completion: invalidation,
+            // not a dropped responder, must release the actor's approval wait.
+            let held = if mode == "invalidate" {
+                let request = typed_rx.recv().await.expect("typed approval");
+                assert!(legacy_rx.try_recv().is_err());
+                assert_eq!(executions.load(Ordering::SeqCst), 0);
+                handler.approval_binding().invalidate();
+                Some(request)
+            } else {
+                let UiOutput::ToolApprovalRequest {
+                    tool_name,
+                    arguments,
+                    response,
+                    ..
+                } = legacy_rx.recv().await.expect("legacy approval")
+                else {
+                    panic!("expected approval request");
+                };
+                assert_eq!(tool_name, "i334_record_write");
+                assert_eq!(arguments, serde_json::json!({}));
+                assert_eq!(executions.load(Ordering::SeqCst), 0);
+                assert!(typed_rx.try_recv().is_err());
+                if mode == "rebind" {
+                    state.rebind_session().expect("replace permission identity");
+                    assert_ne!(
+                        state.state_snapshot().expect("new identity").session_id,
+                        original.session_id
+                    );
+                }
+                let choice = if mode == "deny" {
+                    ApprovalChoice::Deny
+                } else {
+                    ApprovalChoice::ApproveOnce
+                };
+                response.send(choice).expect("deliver legacy choice");
+                None
+            };
+            let mut observed = None;
+            let messages = loop {
+                let event = handle.eq_rx.recv().await.expect("actor event");
+                if let SessionEvent::TurnEvent {
+                    session_id,
+                    payload,
+                    ..
+                } = event
+                {
+                    assert_eq!(session_id, selected_id);
+                    match payload {
+                        TurnEventPayload::Progress {
+                            event: AgentEvent::ToolResult { result, .. },
+                        } => {
+                            assert!(observed.replace(result).is_none());
+                        }
+                        TurnEventPayload::Completed { status } => {
+                            let TurnCompletionStatus::Success {
+                                final_text,
+                                new_messages,
+                            } = status
+                            else {
+                                panic!("unexpected turn status: {status:?}");
+                            };
+                            assert_eq!(final_text, "i334 actor settled");
+                            break new_messages;
+                        }
+                        _ => {}
+                    }
+                }
+            };
+            drop(held);
+            assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
+            assert_eq!(state.grant_count().expect("grant count"), 0);
+            assert!(legacy_rx.try_recv().is_err());
+            assert!(typed_rx.try_recv().is_err());
+            handle
+                .sq_tx
+                .send(SessionOp::Shutdown)
+                .await
+                .expect("shutdown");
+            (observed.expect("actual tool result"), messages)
+        };
+        let ((), (result, messages)) = tokio::time::timeout(Duration::from_secs(30), async {
+            tokio::join!(actor.run(), drive)
+        })
+        .await
+        .expect("bounded actor and approval driver");
+        let expected = match mode {
+            "approve" => "i334 write executed",
+            "rebind" => "Permission denied: permission state error: permission approval is stale",
+            _ => "Permission denied: approval denied",
+        };
+        assert_eq!(result.content, expected, "{mode}");
+        assert_eq!(result.is_error, mode != "approve");
+        assert_eq!(
+            executions.load(Ordering::SeqCst),
+            usize::from(mode == "approve")
+        );
+        assert!(messages.iter().any(|message| matches!(
+            message,
+            Message::Assistant { tool_calls, .. }
+                if tool_calls.iter().any(|call| call.id == result.tool_use_id
+                    && call.name == "i334_record_write")
+        )));
+        assert!(messages.iter().any(|message| matches!(
+            message,
+            Message::Tool { result: stored }
+                if stored.tool_use_id == result.tool_use_id
+                    && stored.is_error == result.is_error
+        )));
+        let reopened = manager.get_session(&session.id).expect("reopen selected");
+        assert_eq!(reopened.file_path, session.file_path);
+        assert!(
+            reopened
+                .read_entries()
+                .expect("selected transcript")
+                .iter()
+                .any(|entry| entry.content == "i334 actor settled")
+        );
+        assert_eq!(
+            foreign.snapshot_bytes().expect("unchanged foreign"),
+            foreign_bytes
+        );
+        assert_eq!(manager.list_sessions().expect("session inventory").len(), 2);
+        SessionRuntimeLease::acquire(&session.file_path).expect("released actor lease");
+    }
+}
