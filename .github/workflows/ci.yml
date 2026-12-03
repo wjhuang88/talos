@@ -716,10 +716,6 @@ jobs:
         shell: pwsh
         run: ./scripts/test_dependency_windows.ps1 -Workspace
 
-      - name: Validate collaboration claims
-        shell: bash
-        run: ./scripts/validate_collaboration_claims.sh .
-
       - name: Rebuilt CLI mock smoke
         run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
 
@@ -739,6 +735,10 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Validate collaboration claims
+        shell: bash
+        run: ./scripts/validate_collaboration_claims.sh .
 
       - uses: dtolnay/rust-toolchain@master
         with:
