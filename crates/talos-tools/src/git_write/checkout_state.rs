@@ -215,8 +215,8 @@ pub(super) struct ExternalAttributeLayers<'a> {
     pub info: SuppliedAttributeSource<'a>,
 }
 
-/// Test-only composition of all supplied attribute layers. The initial
-/// combined subset refuses macro definitions, pending cross-layer parity.
+/// Test-only composition of all supplied attribute layers. Allow top-level
+/// macros within explicit input budgets; nested definitions still refuse.
 /// No source discovery or proof of admission is implied by the inputs.
 #[cfg(test)]
 pub(super) fn select_captured_layered_filter(
@@ -256,20 +256,56 @@ pub(super) fn select_captured_layered_filter(
         .ok_or_else(|| {
             GitToolError::InvalidInput("Supplied attribute byte budget exhausted".into())
         })?;
-    for source in all() {
+    // Input cardinality limits, not a wall-clock or allocation guarantee.
+    // A fresh metadata collection is built only after all inputs pass.
+    let mut records = 0usize;
+    let mut macros = 0usize;
+    let mut assignments_seen = 0usize;
+    let named = sources
+        .into_iter()
+        .map(|source| (true, source))
+        .chain(
+            target
+                .attributes
+                .iter()
+                .map(|(name, bytes)| (name == ".gitattributes", bytes.as_slice())),
+        );
+    for (allow_macros, source) in named {
         for line in gix_attributes::parse(source) {
             let (kind, assignments, _) = line.map_err(|_| {
                 GitToolError::InvalidInput("Malformed supplied layered attributes".into())
             })?;
-            if matches!(kind, gix_attributes::parse::Kind::Macro(_)) {
+            records += 1;
+            if records > 4096 {
                 return Err(GitToolError::InvalidInput(
-                    "Cross-layer attribute macros are unsupported".into(),
+                    "Supplied attribute record budget exhausted".into(),
                 ));
             }
-            if !assignments.into_iter().all(|assignment| assignment.is_ok()) {
-                return Err(GitToolError::InvalidInput(
-                    "Malformed supplied layered attributes".into(),
-                ));
+            if matches!(kind, gix_attributes::parse::Kind::Macro(_)) {
+                if !allow_macros {
+                    return Err(GitToolError::InvalidInput(
+                        "Nested attribute macro definitions are unsupported".into(),
+                    ));
+                }
+                macros += 1;
+                if macros > 64 {
+                    return Err(GitToolError::InvalidInput(
+                        "Supplied attribute macro budget exhausted".into(),
+                    ));
+                }
+            }
+            for assignment in assignments {
+                if assignment.is_err() {
+                    return Err(GitToolError::InvalidInput(
+                        "Malformed supplied layered attributes".into(),
+                    ));
+                }
+                assignments_seen += 1;
+                if assignments_seen > 4096 {
+                    return Err(GitToolError::InvalidInput(
+                        "Supplied attribute assignment budget exhausted".into(),
+                    ));
+                }
             }
         }
     }
@@ -355,7 +391,7 @@ fn select_captured_filter(
     if let Some([system, global, _]) = external {
         for (name, bytes) in [("system-attributes", system), ("global-attributes", global)] {
             search
-                .add_patterns_buffer(bytes, name.into(), None, &mut metadata, false)
+                .add_patterns_buffer(bytes, name.into(), None, &mut metadata, true)
                 .map_err(|_| {
                     GitToolError::InvalidInput("External attribute interpretation failed".into())
                 })?;
@@ -402,7 +438,7 @@ fn select_captured_filter(
 
     if let Some([_, _, info]) = external {
         search
-            .add_patterns_buffer(info, "info-attributes".into(), None, &mut metadata, false)
+            .add_patterns_buffer(info, "info-attributes".into(), None, &mut metadata, true)
             .map_err(|_| {
                 GitToolError::InvalidInput("External attribute interpretation failed".into())
             })?;
