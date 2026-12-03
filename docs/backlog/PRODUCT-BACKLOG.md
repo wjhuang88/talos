@@ -1,3 +1,7 @@
+## HOST-TRUST-001 / #1154 — external native-program trust research (intake only)
+
+[Owner](active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Refinement / Unclaimed. Source-grounded security architecture Spike, Git 2.36 ordinary Scoop as first falsifiable case; compare shell/direct exec and stdio MCP without changing their owners. No effective claim, selected iteration, policy acceptance or implementation. #919 remains Open, A retained, B1/runtime NOT APPROVED.
+
 ## MCP client transport migration / #1079
 
 [Owner](../tasks/rmcp-client-session-migration.md). Complete. Implementation #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered.
