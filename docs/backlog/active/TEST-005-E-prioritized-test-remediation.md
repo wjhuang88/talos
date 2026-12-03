@@ -124,7 +124,7 @@ at 7690f4cc552f78c1a1d4bf236a04a8ee272b7798. The controlled parent invalidated
 the discovery lease before its single user search and captured
 `permission_lease_revoked`. Both named tests and the workspace suite passed.
 The workspace test step took 11m41s on attempt 1 and 11m30s on attempt 2.
-On attempt 1, the CLI smoke build started 43m15s into the job and was
+On attempt 1, the CLI smoke build started 43m17s into the job and was
 cancelled at the 45-minute job limit. Attempt 2 reached the same limit
 while compiling talos-cli, before the mock CLI started. Windows claim
 validation took 4m08s and 4m11s respectively before the smoke build.
