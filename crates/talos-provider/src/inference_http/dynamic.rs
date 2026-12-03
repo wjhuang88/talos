@@ -127,10 +127,7 @@ struct AdmittedResponse {
 impl AdmittedResponse {
     #[cfg(test)]
     fn status(&self) -> reqwest::StatusCode {
-        self.response
-            .as_ref()
-            .expect("live response")
-            .status()
+        self.response.as_ref().expect("live response").status()
     }
 
     async fn chunk(&mut self) -> Result<Option<bytes::Bytes>> {
@@ -232,8 +229,7 @@ impl Sender {
                     lease =
                         recover(resolver, binding, lease, deadline, cancellation.clone()).await?;
                 }
-                AdmissionError::Status(429 | 500..=599)
-                | AdmissionError::Transport => {
+                AdmissionError::Status(429 | 500..=599) | AdmissionError::Transport => {
                     let delay = crate::retry::backoff_delay_ms_with_bounds(
                         policy.max_retries - remaining,
                         policy.backoff_base_ms,

@@ -147,8 +147,12 @@ async fn cancellation_after_wire_admission_or_first_chunk_closes_response() {
                 .await;
             if after_chunk {
                 let mut response = result.expect("admitted response");
-                let first = response.chunk().await.expect("chunk").expect("bytes");
-                assert_eq!(first.as_ref(), b"partial");
+                let mut first = Vec::new();
+                while first.len() < b"partial".len() {
+                    let chunk = response.chunk().await.expect("chunk").expect("bytes");
+                    first.extend_from_slice(&chunk);
+                }
+                assert_eq!(first.as_slice(), b"partial");
                 delivered.send(()).expect("first chunk observed");
                 assert!(matches!(
                     response.chunk().await,
@@ -175,7 +179,11 @@ async fn cancellation_after_wire_admission_or_first_chunk_closes_response() {
             }
             cancel.send_replace(true);
             let mut byte = [0];
-            assert_eq!(socket.read(&mut byte).await.expect("peer close"), 0);
+            match socket.read(&mut byte).await {
+                Ok(0) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {}
+                _ => panic!("expected peer closure, not additional request bytes"),
+            }
         };
         tokio::time::timeout(Duration::from_secs(10), async {
             tokio::join!(operation, wire);
