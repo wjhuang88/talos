@@ -27,4 +27,6 @@ The [Story](../backlog/active/TEST-005-E-prioritized-test-remediation.md) define
 
 The Story records the historical fork contention reproduction and the delayed
 checkpoint submission control. PR #1156 covers multiline refusal diagnostics.
-Native validation of that candidate is pending.
+Windows and macOS passed both named cases on 8be75d8d. The fix merged at
+9dfd27377c538b93781e112c981c069c5635a5fa. The Story tracks the remaining
+historical investigations.
