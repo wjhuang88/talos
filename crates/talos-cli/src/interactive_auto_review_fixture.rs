@@ -12,7 +12,6 @@ use tokio::sync::mpsc;
 
 pub(crate) struct CountingExec {
     pub(crate) executions: Arc<AtomicUsize>,
-    pub(crate) gate: Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
 }
 
 #[async_trait]
@@ -42,13 +41,7 @@ impl AgentTool for CountingExec {
     }
 
     async fn execute(&self, _: Value) -> ToolResult {
-        let previous = self.executions.fetch_add(1, Ordering::SeqCst);
-        if previous == 0
-            && let Some((entered, release)) = &self.gate
-        {
-            entered.notify_one();
-            release.notified().await;
-        }
+        self.executions.fetch_add(1, Ordering::SeqCst);
         ToolResult::success("simulated workspace")
     }
 }

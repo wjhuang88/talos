@@ -391,7 +391,7 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "../../talos-runtime/tests/support/auto_review.rs"]
+#[path = "interactive_auto_review_fixture.rs"]
 mod auto_review_fixture;
 
 #[cfg(test)]
@@ -440,7 +440,6 @@ mod auto_review_parity {
         let mut registry = ToolRegistry::new();
         registry.register(Arc::new(CountingExec {
             executions: executions.clone(),
-            gate: None,
         }));
         let provider = MockProvider::new()
             .with_tool_call("exec", serde_json::json!({"command": "pwd"}))
