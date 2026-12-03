@@ -1,0 +1,71 @@
+# I350: External native-program trust boundary research
+
+Status: Planned; claim and activation pending publication.
+Story: HOST-TRUST-001 / #1154.
+Baseline: `a2e4648dd9bb630582ca3e94621f59686efab8d0` (merged intake #1155).
+
+## Objective and deliverable
+
+Produce a bounded, independently reviewed documentary decision candidate
+for external native-program trust, with source-grounded threat/asset/
+guarantee matrix, platform evidence, falsifiers, migration impact and
+explicit disposition of alternatives. The outcome may be a viable
+conditional proposal or a documented no-route decision. This is a
+research-only infrastructure exception: no runnable product behavior,
+new trust grant or accepted policy change is delivered by this iteration.
+
+## Selection and existing owners
+
+Retain I324 (targeted Git compatibility, production decision-blocked),
+I334 (CLI/SDK host composition), I339 (bounded MCP search), I340 (provider
+authorization), I346 (test remediation) and I349 (embedded Auto) in their
+existing scopes. Preserve Review I277, I302, I318, deferred Planned I249,
+blocked I329 T3b, Paused I164 and all other owner dispositions; the
+iteration index is a derived view and historical wording is not a claim
+transfer. I342–I345 and I347–I348 have separate completion records.
+ARCH-034-R04-AG6, MCP-002/#1033, TOOL-024, browser #452, search #624 and
+permission owners remain separate. No concurrent I350 branch/PR or
+HOST-TRUST-001 claimant found during selection.
+
+## Research slices (one owner, no parallel claims)
+
+| Slice | Evidence deliverable | Acceptance |
+| --- | --- | --- |
+| T1 | Source and authority map | Exact baseline references for structured Git, shell/direct execution, stdio MCP; distinguish operation admission, program provenance, namespace integrity, effect equivalence, and lifecycle ownership. |
+| T2 | Windows/macOS/Linux feasibility matrix | Primary platform sources and actual implementation constraints; identify enforcer, trust origin, validity interval, observation vs enforcement and unknowns. No equivalence inferred across OSes. |
+| T3 | Threat-model alternatives and falsifiers | Explicit assets/attacker capabilities, repository-controlled namespace vs independently mutable host, strict A vs different operator trust model vs controlled deployment vs supported-query-only; assess differential static/native source semantics and negative cases. |
+| T4 | Exact non-operative decision and handoff | Proposed text, migration/compatibility impact, separately owned future slices, #919 original Scoop/newer native acceptance requirements, independent security/API disposition and evidence. |
+
+## Acceptance and validation
+
+- Trace actual selected call paths and retain exact code/ADR/primary source
+  references; mark uncertainty and unsupported mechanisms.
+- No declaration of executable trust based solely on permission, root
+  digest, package signature, lifecycle supervision or user-owned ACL.
+- Explain how each alternative preserves or explicitly changes the
+  existing threat model, which protections remain and which are excluded,
+  and whether source/effect equivalence can be falsified.
+- Negative-case matrix covers repository-influenced namespaces, changed
+  dependency/source/absence, stale plan, denial, cancellation, replay,
+  unsupported context and unapproved child/effect.
+- No new runtime probes or native execution under this documentary
+  iteration; define reproducible future native acceptance and note any
+  unverified assumptions. Existing #919 fixtures are evidence, not a
+  proof of the actual selected writer.
+- Documentary source candidate in docs/proposals/ plus owner/iteration
+  evidence, exact-head applicable docs CI, both governance validators,
+  independent security/API review and merge-time expected-head check.
+  Local container lacks native Windows/macOS execution and pinned Rust;
+  no local full runtime validation claimed. No runtime gate waived for
+  future implementation.
+- Record real evidence commit before marking research complete. Separate
+  explicit maintainer decision and new effective implementation claim
+  required for any operative security/permission/API change. A retained,
+  B1/runtime NOT APPROVED; #919 stays Open. #4657 deferred.
+
+## Required reads and user-facing documentation
+
+Use the full required-read list in the HOST-TRUST-001 owner. No user
+behavior changes; future accepted policy requires applicable security,
+architecture, CLI/SDK/MCP and Git compatibility documentation. This
+iteration does not publish or accept an operative ADR.
