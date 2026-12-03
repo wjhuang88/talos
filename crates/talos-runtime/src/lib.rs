@@ -942,6 +942,10 @@ pub enum RuntimeError {
     #[error("runtime provider is required")]
     MissingProvider,
 
+    /// The permission session could not invalidate outstanding approval proposals.
+    #[error("permission session invalidation failed")]
+    PermissionInvalidationFailed,
+
     /// A command could not be sent because the runtime actor is closed.
     #[error("runtime command channel is closed")]
     CommandChannelClosed,
@@ -1813,6 +1817,7 @@ impl RuntimeBuilder {
         let fallback_resolver = approval_handler.clone().map(|handler| {
             Arc::new(RuntimeApprovalResolver { inner: handler }) as Arc<dyn ApprovalResolver>
         });
+        let mut session_auto = None;
         let resolver = if self.auto_assistance {
             fallback_resolver.clone().map(|fallback| {
                 let lease = match ManagedWorkspaceLease::for_permission_session(
@@ -1833,12 +1838,14 @@ impl RuntimeBuilder {
                         return fallback;
                     }
                 };
+                let control = AutoPermissionControl::new(true);
+                session_auto = Some((control.clone(), permission_state.clone()));
                 let resolver = AutoPermissionResolver::new(
                     Arc::new(auto_assessor),
                     fallback,
                     lease,
                     assessment_timeout,
-                    AutoPermissionControl::new(true),
+                    control,
                 );
                 let resolver = match self.auto_report_sink.clone() {
                     Some(sink) => resolver.with_report_sink(sink),
@@ -1976,6 +1983,7 @@ impl RuntimeBuilder {
         );
 
         Ok(RuntimeHandle {
+            session_auto,
             session_generation,
             command_tx: handle.sq_tx,
             event_rx: handle.eq_rx,
@@ -1993,6 +2001,7 @@ impl Default for RuntimeBuilder {
 
 /// Handle for interacting with a running embedded Talos runtime.
 pub struct RuntimeHandle {
+    session_auto: Option<(AutoPermissionControl, Arc<PermissionSessionState>)>,
     session_generation: u64,
     command_tx: mpsc::Sender<SessionOp>,
     event_rx: mpsc::UnboundedReceiver<SessionEvent>,
@@ -2000,7 +2009,42 @@ pub struct RuntimeHandle {
     primary_drop_armed: bool,
 }
 
+/// Availability and current mode of this session's configured Auto reviewer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuntimeAutoStatus {
+    /// A reviewer could not be installed or was not requested.
+    Unavailable,
+    /// The host has disabled model assessment.
+    Disabled,
+    /// Eligible requests may use the configured reviewer.
+    Enabled,
+}
+
 impl RuntimeHandle {
+    /// Reports the effective Auto mode, including failure to acquire a workspace lease.
+    pub fn auto_status(&self) -> RuntimeAutoStatus {
+        match &self.session_auto {
+            Some((control, _)) if control.is_enabled() => RuntimeAutoStatus::Enabled,
+            Some(_) => RuntimeAutoStatus::Disabled,
+            None => RuntimeAutoStatus::Unavailable,
+        }
+    }
+
+    /// Changes session Auto mode, invalidating outstanding permission proposals and
+    /// unstarted admissions before returning. Installed session grants are retained.
+    pub fn set_auto_enabled(&mut self, enabled: bool) -> RuntimeResult<RuntimeAutoStatus> {
+        if let Some((control, permissions)) = &self.session_auto {
+            control.set_enabled(false);
+            permissions
+                .invalidate_pending()
+                .map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
+            if enabled {
+                control.set_enabled(true);
+            }
+        }
+        Ok(self.auto_status())
+    }
+
     /// Fork the committed durable tip while the Actor is idle, returning the
     /// child UUID. The active runtime remains bound to its original session.
     /// Busy sessions and existing destination identities are rejected.
@@ -3973,6 +4017,7 @@ mod tests {
             RuntimeFinalizerRegistry::freeze(Vec::new()).expect("empty registry is valid"),
         );
         let runtime = RuntimeHandle {
+            session_auto: None,
             session_generation: 0,
             command_tx,
             event_rx,

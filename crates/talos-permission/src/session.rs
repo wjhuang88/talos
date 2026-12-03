@@ -490,6 +490,13 @@ impl PermissionSessionState {
         }))
     }
 
+    /// Invalidates unstarted admissions and proposals while retaining installed grants.
+    pub fn invalidate_pending(&self) -> Result<(), GrantError> {
+        let mut state = self.lock_state()?;
+        state.revisions.store = next_generation(state.revisions.store)?;
+        Ok(())
+    }
+
     /// Clears all grants and invalidates every issued-but-unstarted invocation.
     pub fn clear(&self) -> Result<(), GrantError> {
         let mut state = self.lock_state()?;
@@ -1469,6 +1476,28 @@ mod tests {
             second.approve_session(proposal, &request, &context, GrantSource::InteractiveHuman,),
             Err(GrantError::StaleApproval)
         ));
+    }
+
+    #[test]
+    fn revocation_before_admission_invalidates_once_authority() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let target = root.path().join("once-target.txt");
+        std::fs::write(&target, b"test").expect("write fixture");
+        let state = PermissionSessionState::new(PermissionEngine::with_workspace_root(
+            root.path().to_path_buf(),
+        ));
+        let input = json!({"path": target});
+        let facets = [path_facet(ToolNature::Write, &target)];
+        let request = PermissionRequest::new("write", ToolProvenance::Native, &facets, &input);
+        let context = context();
+        let proposal = state
+            .propose(&request, &context, GrantScope::Once)
+            .expect("proposal");
+        let pending = state
+            .approve_once(proposal, &request, &context)
+            .expect("Once approval");
+        state.invalidate_pending().expect("revoke pending approvals");
+        assert!(state.admit(pending, &request, &context).is_err());
     }
 
     #[test]
