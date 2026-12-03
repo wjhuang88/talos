@@ -1,0 +1,149 @@
+# HOST-TRUST-001: External native-program trust boundary feasibility
+
+**Status**: Refinement / Unclaimed
+**Type**: Architecture / Security Spike
+**Parent Epic**: None
+**Source Issue**: #1154
+**Selected Iteration**: None
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | Not assigned |
+| Claimed At | Not applicable |
+| Source Issue | #1154 |
+| Governance Claim PR | Not applicable |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-03 |
+| Handoff / Release Condition | Review intake, select a separate research iteration and establish an effective claim; a subsequent accepted security decision and separate implementation claim are mandatory before runtime changes. |
+
+## Identity / Goal / Value
+
+The maintainer authorized continued design research after I324's production
+decision blockage. A Talos operator needs a clear, practical distinction
+between permission to invoke a selected local native program, confidence
+in its code and dependency selection, process ownership, and assurance
+that a prepared operation's reviewed effects match actual effects.
+
+Git 2.36.1 on ordinary Scoop is the first concrete falsification case.
+A successful research outcome may be a viable reviewed policy or an
+explicitly rejected alternative and a decision request; it is not automatic
+compatibility or a universal loader/sandbox implementation.
+
+## Scope
+
+- At baseline `bfc0c317850b2a1851ab14684bc7580eedb50a4f`, map actual
+  authority, process ownership, executable selection and retained identity
+  across structured Git, shell/direct execution and local stdio MCP.
+  Compare Windows/macOS/Linux; record unsupported/missing evidence.
+- Keep four distinct guarantees: operation admission, code/provenance,
+  dependency and namespace integrity, and effect equivalence; process
+  ownership is an independent lifecycle guarantee. Do not infer any one
+  from another. Record assets and attacker classes separately, including
+  repository/model/configuration inputs, cwd/environment and aliases,
+  concurrent same-user code, installation owner and OS administrator.
+- Compare independently enforced code/namespace closure (I324 A),
+  an explicitly different operator-selected native-code trust contract
+  with named exclusions, a separately provisioned controlled deployment,
+  and unchanged supported-query-only behavior. For each, identify
+  enforcement versus observation, responsible component, validity period,
+  residual effects, false-acceptance counterexamples and migration impact.
+  Do not assume ordinary Scoop can establish independent enforcement.
+- Draft an exact decision candidate, not an operative ADR. Determine if
+  the differential between supported native queries and static replacement
+  can be justified under the proposed attacker model. Reuse I324
+  evidence, not another generic loader reconstruction. Map any necessary
+  production changes to independently claimable slices and return
+  a reviewed decision/handoff to #919.
+
+## Exclusions / non-overlap
+
+This is a separate cross-cutting research requirement, not a new I324
+implementation or an expansion of its claim. #919 owns targeted Git query
+compatibility; ARCH-034-R04-AG6 owns Git containment/deadline adapters;
+MCP-002/#1033 owns stdio lifetime cleanup; TOOL-024/ADR-068 owns process
+supervision. #452 browser, #624 search, #897 host composition and active
+permission/Auto work remain with their owners. No code, public API,
+dependency, config format, process policy, budget, OS setting or permission
+change. No new native execution, network download, provider or trust
+grant follows from intake. No global external program registry selected.
+Do not mark #919 complete, reopen #1007, or transfer #4657.
+
+## Dependencies / decision constraints
+
+AGENTS.md hard constraints and current accepted ADRs remain in force.
+ADR-007 resource/env hardening, ADR-068 Windows ownership and ADR-089
+operation authorization/application-level revalidation are not proof of
+complete loader integrity. Source inspection of stdio MCP transport
+shows configured command/args/env/cwd and kill-on-drop; it is not a
+general cross-family security guarantee. Preserve existing supported
+native execution until a separate accepted change. The I324 D1 gate
+is proposed and conservative; existing accepted missing-query refusal
+remains. #1153 independent disposition A, B1/runtime NOT APPROVED.
+A package checksum/signature, root EXE identity, Job Object, user
+approval or same-user ACL alone does not establish independent
+enforcement of a dependency/search boundary.
+
+## Uncertainty and validation path
+
+Research must distinguish explicit operator trust (a changed security
+claim) from actual independently enforced separation. Obtain primary
+platform documentation, actual current source/call-site evidence and
+controlled negative-case evidence where authorized by a subsequent
+research claim. If platform coverage or an enforceable mechanism is
+unknown, label it unresolved; do not infer from another OS or a
+release archive. No evidence of a reproduced malicious-DLL exploit
+is asserted here. Review each alternative against a repository-influenced
+namespace, changed dependency/source/absence, stale plan, replay,
+denial/cancel and extra-process/effect falsifier. Define bounded native
+validation on all relevant platforms; do not run unapproved probes.
+
+## Acceptance for technical/governance work
+
+- [ ] Publish independently reviewed source-grounded attacker/asset/
+  guarantee/call-family matrix, including explicit unknowns and the
+  distinction between lifecycle ownership and code/effect trust.
+- [ ] Compare alternatives and give specific proof obligations or
+  counterexamples; identify actual enforcing components and constraints,
+  or explicitly reject unsupported routes. No hypothetical trust receipt.
+- [ ] Produce exact non-operative decision text and migration/negative
+  test plan, including #919 original Scoop and newer native Git
+  acceptance implications; isolate further work in separate owners.
+- [ ] Review security/API boundaries independently; pass exact-head
+  applicable CI/governance gates. Record evidence SHA and owner status
+  only after the research deliverable exists.
+- [ ] Obtain separate explicit maintainer decision before any operative
+  security policy or implementation. Preserve current refusal and
+  #919 Open if no viable accepted route.
+
+## State/status owners and documentation
+
+Intake only. Owner first, backlog/Board mirrors second, Issue third.
+No selected iteration or effective claim. A separate governance
+activation is required before committed research beyond this intake.
+Future accepted changes must update applicable security/architecture,
+CLI/SDK/MCP and Git compatibility docs; no user behavior delivered here.
+
+## Required Reads
+
+- [Issue #1154](https://github.com/wjhuang88/talos/issues/1154)
+- AGENTS.md; docs/sop/REQUIREMENT-INTAKE.md; docs/sop/CHANGE-CONTROL.md;
+  docs/sop/AGENT-COLLABORATION.md
+- docs/decisions/007-process-hardening-unsafe.md
+- docs/decisions/068-windows-job-object-process-ownership.md
+- docs/decisions/089-structured-git-effect-authorization.md
+- docs/proposals/i324-loader-source-equivalence-feasibility.md
+- docs/proposals/i324-b-source-specific-trust-contract.md
+- docs/backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md
+- docs/backlog/active/ARCH-034-R04-AG6-git-operation-containment.md
+- docs/backlog/active/MCP-002-stdio-process-supervision.md
+- crates/talos-tools/src/git_write/prepared_add.rs
+- crates/talos-tools/src/git_write/auxiliary_paths.rs
+- crates/talos-mcp/src/client/transport.rs
+- [#1153 review](https://github.com/wjhuang88/talos/pull/1153#issuecomment-7372492726)
