@@ -147,3 +147,14 @@ CLI/SDK/MCP and Git compatibility docs; no user behavior delivered here.
 - crates/talos-tools/src/git_write/auxiliary_paths.rs
 - crates/talos-mcp/src/client/transport.rs
 - [#1153 review](https://github.com/wjhuang88/talos/pull/1153#issuecomment-7372492726)
+
+
+## I350 research selection — 2026-12-03 (proposed)
+
+Intake #1155 merged `a2e4648dd9bb630582ca3e94621f59686efab8d0`
+with exact-head #5091 attempt 2, six applicable jobs successful, six
+scope-skipped, and independent [publication approval](https://github.com/wjhuang88/talos/pull/1155#issuecomment-7374439326).
+Select I350 for the bounded research deliverable, not a production
+security decision. The governance PR will finalize the proposed claim
+and activation together; neither is effective before main merge.
+No accepted ADR change, runtime implementation or new trust grant.
