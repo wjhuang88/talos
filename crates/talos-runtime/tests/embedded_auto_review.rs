@@ -9,8 +9,9 @@ use talos_core::provider::{DecisionRequestLimits, LanguageModel, ProviderResult}
 use talos_core::tool::{ToolPermissionFacet, ToolResourceKind};
 use talos_provider::mock::MockProvider;
 use talos_runtime::{
-    AgentTool, ApprovalChoice, ApprovalHandler, AutoRiskClass, PermissionMode, RuntimeAutoEvaluator,
-    RuntimeBuilder, RuntimeReviewOutcome, ToolNature, ToolResult, collect_until_turn_completed,
+    AgentTool, ApprovalChoice, ApprovalHandler, AutoRiskClass, PermissionMode,
+    RuntimeAutoEvaluator, RuntimeBuilder, RuntimeReviewOutcome, ToolNature, ToolResult,
+    collect_until_turn_completed,
 };
 use tokio::sync::mpsc;
 
@@ -154,7 +155,10 @@ async fn exercise_two_calls(disable_after_admission: bool) {
         .build()
         .expect("runtime");
     for turn in 0..2 {
-        runtime.submit("report the directory").await.expect("submit");
+        runtime
+            .submit("report the directory")
+            .await
+            .expect("submit");
         if turn == 0 && disable_after_admission {
             tokio::time::timeout(Duration::from_secs(5), entered.notified())
                 .await
