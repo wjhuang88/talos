@@ -17,7 +17,9 @@ use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc};
 use tokio::task::{JoinError, JoinHandle};
 
-use crate::{AutoPermissionControl, PermissionSessionState, RuntimeAutoStatus, RuntimeError, RuntimeResult};
+use crate::{
+    AutoPermissionControl, PermissionSessionState, RuntimeAutoStatus, RuntimeError, RuntimeResult,
+};
 
 type SessionPermissions = (Option<AutoPermissionControl>, Arc<PermissionSessionState>);
 
@@ -430,7 +432,11 @@ impl ShutdownCoordinator {
     }
 
     pub(crate) fn auto_status(&self) -> RuntimeAutoStatus {
-        match self.permissions.as_ref().and_then(|(control, _)| control.as_ref()) {
+        match self
+            .permissions
+            .as_ref()
+            .and_then(|(control, _)| control.as_ref())
+        {
             Some(control) if control.is_enabled() => RuntimeAutoStatus::Enabled,
             Some(_) => RuntimeAutoStatus::Disabled,
             None => RuntimeAutoStatus::Unavailable,
@@ -444,7 +450,9 @@ impl ShutdownCoordinator {
         }
         if let Some((Some(control), permissions)) = &self.permissions {
             control.set_enabled(false);
-            permissions.invalidate_pending().map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
+            permissions
+                .invalidate_pending()
+                .map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
             if enabled {
                 control.set_enabled(true);
             }
@@ -457,7 +465,9 @@ impl ShutdownCoordinator {
             if let Some(control) = control {
                 control.set_enabled(false);
             }
-            permissions.clear().map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
+            permissions
+                .clear()
+                .map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
         }
         Ok(())
     }

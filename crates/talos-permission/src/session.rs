@@ -1496,7 +1496,9 @@ mod tests {
         let pending = state
             .approve_once(proposal, &request, &context)
             .expect("Once approval");
-        state.invalidate_pending().expect("revoke pending approvals");
+        state
+            .invalidate_pending()
+            .expect("revoke pending approvals");
         assert!(state.admit(pending, &request, &context).is_err());
     }
 

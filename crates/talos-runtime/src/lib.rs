@@ -685,9 +685,14 @@ type ReviewSink = Arc<dyn Fn(RuntimeReviewEvent) + Send + Sync>;
 
 fn emit_review(sink: &Option<ReviewSink>, outcome: RuntimeReviewOutcome) {
     if let Some(sink) = sink
-        && let Some((session_id, call_id_digest)) = talos_agent::permission_pipeline::review_correlation()
+        && let Some((session_id, call_id_digest)) =
+            talos_agent::permission_pipeline::review_correlation()
     {
-        sink(RuntimeReviewEvent { session_id, call_id_digest, outcome });
+        sink(RuntimeReviewEvent {
+            session_id,
+            call_id_digest,
+            outcome,
+        });
     }
 }
 
@@ -1142,10 +1147,13 @@ struct RuntimeApprovalResolver {
 
 impl RuntimeApprovalResolver {
     fn record(&self, choice: &ApprovalChoice) {
-        emit_review(&self.review_sink, match choice {
-            ApprovalChoice::Deny => RuntimeReviewOutcome::Denied,
-            _ => RuntimeReviewOutcome::HostApproved,
-        });
+        emit_review(
+            &self.review_sink,
+            match choice {
+                ApprovalChoice::Deny => RuntimeReviewOutcome::Denied,
+                _ => RuntimeReviewOutcome::HostApproved,
+            },
+        );
     }
 }
 
@@ -1515,10 +1523,7 @@ impl RuntimeBuilder {
     /// Selects a separate model, timeout and maximum dispatch count for permission assessment.
     /// Zero dispatches routes eligible requests through manual fallback.
     /// Enabling assistance and configuring manual fallback remain explicit.
-    pub fn auto_evaluator(
-        mut self,
-        evaluator: RuntimeAutoEvaluator,
-    ) -> Result<Self, &'static str> {
+    pub fn auto_evaluator(mut self, evaluator: RuntimeAutoEvaluator) -> Result<Self, &'static str> {
         let timeout = evaluator.timeout;
         if timeout < std::time::Duration::from_millis(1) || timeout == std::time::Duration::MAX {
             return Err("Auto assessment requires a finite timeout of at least one millisecond");
@@ -1874,7 +1879,10 @@ impl RuntimeBuilder {
             .map_err(|error| RuntimeError::Agent(AgentError::ToolError(error.to_string())))?;
         let permission_state = Arc::new(PermissionSessionState::new((*agent_engine).clone()));
         let fallback_resolver = approval_handler.clone().map(|handler| {
-            Arc::new(RuntimeApprovalResolver { inner: handler, review_sink: self.review_sink.clone() }) as Arc<dyn ApprovalResolver>
+            Arc::new(RuntimeApprovalResolver {
+                inner: handler,
+                review_sink: self.review_sink.clone(),
+            }) as Arc<dyn ApprovalResolver>
         });
         let mut session_auto = None;
         let resolver = if install_auto {
@@ -1911,8 +1919,12 @@ impl RuntimeBuilder {
                 let resolver = if legacy.is_some() || events.is_some() {
                     resolver.with_report_sink(Arc::new(move |report| {
                         match report.outcome.as_str() {
-                            "allow_once" => emit_review(&events, RuntimeReviewOutcome::AutoApproveOnce),
-                            "human_required" => emit_review(&events, RuntimeReviewOutcome::FallbackToHost),
+                            "allow_once" => {
+                                emit_review(&events, RuntimeReviewOutcome::AutoApproveOnce)
+                            }
+                            "human_required" => {
+                                emit_review(&events, RuntimeReviewOutcome::FallbackToHost)
+                            }
                             _ => {}
                         }
                         if let Some(sink) = &legacy {
@@ -5110,9 +5122,15 @@ mod tests {
             .build()
             .expect("runtime");
         assert_eq!(runtime.auto_status(), RuntimeAutoStatus::Disabled);
-        assert_eq!(runtime.set_auto_enabled(true).expect("enable"), RuntimeAutoStatus::Enabled);
+        assert_eq!(
+            runtime.set_auto_enabled(true).expect("enable"),
+            RuntimeAutoStatus::Enabled
+        );
         runtime.revoke_account().expect("revoke");
-        assert!(matches!(runtime.set_auto_enabled(true), Err(RuntimeError::RuntimeClosing)));
+        assert!(matches!(
+            runtime.set_auto_enabled(true),
+            Err(RuntimeError::RuntimeClosing)
+        ));
         assert!(runtime.submit("stale account").await.is_err());
         runtime.shutdown().await.expect("shutdown");
     }
@@ -5617,10 +5635,15 @@ mod tests {
             ApprovalChoice::ApproveOnce,
             approval_records.clone(),
         ));
+        let events = Arc::new(StdMutex::new(Vec::new()));
+        let captured = events.clone();
         let mut runtime = RuntimeBuilder::new()
             .provider(provider)
             .workspace_root(".")
             .approval_handler(approval_handler)
+            .review_sink(Arc::new(move |event| {
+                captured.lock().expect("event sink").push(event);
+            }))
             .tool(tool)
             .build()
             .expect("runtime builds");
@@ -5647,6 +5670,16 @@ mod tests {
                 serde_json::json!({"message": "approved"})
             );
             assert_eq!(records[0].summary_fields, vec!["message"]);
+        }
+
+        {
+            let events = events.lock().expect("events");
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].outcome, RuntimeReviewOutcome::HostApproved);
+            assert!(!events[0].session_id.is_empty());
+            let digest = &events[0].call_id_digest;
+            assert_eq!(digest.len(), 64);
+            assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()));
         }
 
         runtime.shutdown().await.expect("shutdown succeeds");

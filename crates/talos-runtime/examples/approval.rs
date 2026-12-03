@@ -106,7 +106,10 @@ async fn main() {
         .expect("valid evaluator limits")
         .auto_assistance(true)
         .review_sink(Arc::new(|event| {
-            println!("Review {} {} {:?}", event.session_id, event.call_id_digest, event.outcome);
+            println!(
+                "Review {} {} {:?}",
+                event.session_id, event.call_id_digest, event.outcome
+            );
         }))
         .approval_handler(Arc::new(AutoApprovalHandler))
         .build()

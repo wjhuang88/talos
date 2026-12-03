@@ -31,7 +31,14 @@ tokio::task_local! {
 pub fn review_correlation() -> Option<(String, String)> {
     use sha2::{Digest, Sha256};
     let session = REVIEW_SESSION_ID.try_with(Clone::clone).ok()?;
-    let call = REVIEW_CALL_ID.try_with(|id| Sha256::digest(id.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect::<String>()).ok()?;
+    let call = REVIEW_CALL_ID
+        .try_with(|id| {
+            Sha256::digest(id.as_bytes())
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        })
+        .ok()?;
     Some((session, call))
 }
 
@@ -1057,7 +1064,8 @@ impl PermissionPipeline {
                     ))
                     .catch_unwind()
                 };
-                let scoped = REVIEW_SESSION_ID.scope(binding_snapshot.session_id.stable_id(), resolver_future);
+                let scoped = REVIEW_SESSION_ID
+                    .scope(binding_snapshot.session_id.stable_id(), resolver_future);
                 let choice = timeout_at(deadline_at, scoped)
                     .await
                     .map_err(|_| PermissionPipelineError::DeadlineExceeded)?
