@@ -226,7 +226,10 @@ backoff_max_ms = 1
     let out = fs::read_to_string(stdout).expect("stdout text");
     let err = fs::read_to_string(stderr).expect("stderr text");
     assert_eq!(counts, [1, 0], "{family:?} {mode:?}");
-    assert!(!out.contains(KEY) && !err.contains(KEY), "credential leaked");
+    assert!(
+        !out.contains(KEY) && !err.contains(KEY),
+        "credential leaked"
+    );
     assert!(!out.contains("upstream secret echo") && !err.contains("upstream secret echo"));
     if matches!(mode, Mode::Success) {
         assert!(status.success(), "{family:?} positive exit");
@@ -241,7 +244,11 @@ backoff_max_ms = 1
     }
     println!(
         "I340 CLI {:?} {:?}: exit={:?}; A={}; B={}; credential/redaction verified",
-        family, mode, status.code(), counts[0], counts[1]
+        family,
+        mode,
+        status.code(),
+        counts[0],
+        counts[1]
     );
 }
 

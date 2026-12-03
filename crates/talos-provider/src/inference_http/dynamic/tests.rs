@@ -723,8 +723,8 @@ async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
             .expect(1)
             .create_async()
             .await;
-        let destination = Destination::fixture(fixture.binding, endpoint(&server))
-            .expect("approved destination");
+        let destination =
+            Destination::fixture(fixture.binding, endpoint(&server)).expect("approved destination");
         let sender = Sender::new(destination).expect("client");
         let (_cancel, signal) = cancellation_pair();
         let result = sender
