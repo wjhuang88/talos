@@ -41,6 +41,25 @@ fn register_interactive_builtin_contributions(
     Ok(capability)
 }
 
+fn interactive_auto_resolver(
+    provider: Arc<dyn talos_core::provider::LanguageModel>,
+    fallback: Arc<dyn talos_agent::permission_pipeline::ApprovalResolver>,
+    lease: ManagedWorkspaceLease,
+    control: AutoPermissionControl,
+    locale: Option<&str>,
+) -> Arc<dyn talos_agent::permission_pipeline::ApprovalResolver> {
+    Arc::new(
+        AutoPermissionResolver::new(
+            Arc::new(ProviderAutoPermissionAssessor::new(provider)),
+            fallback,
+            lease,
+            std::time::Duration::MAX,
+            control,
+        )
+        .with_locale(locale),
+    )
+}
+
 pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
     let workspace_root = resolve_workspace_root(&cli)?;
 
@@ -142,17 +161,13 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
                         .map_or(lease.clone(), |capability| {
                             lease.with_atomic_create_capability(capability)
                         });
-                    Arc::new(
-                        AutoPermissionResolver::new(
-                            Arc::new(ProviderAutoPermissionAssessor::new(provider.clone())),
-                            fallback.clone(),
-                            lease,
-                            std::time::Duration::MAX,
-                            auto_control,
-                        )
-                        .with_locale(config.auto.locale.as_deref()),
+                    interactive_auto_resolver(
+                        provider.clone(),
+                        fallback.clone(),
+                        lease,
+                        auto_control,
+                        config.auto.locale.as_deref(),
                     )
-                        as Arc<dyn talos_agent::permission_pipeline::ApprovalResolver>
                 })
                 .unwrap_or(fallback);
             let mut agent = Agent::with_security_and_hooks(
@@ -372,5 +387,80 @@ mod tests {
         assert_eq!(names, expected);
         assert!(registry.get("exec").is_none());
         assert!(registry.get("document_extract").is_none());
+    }
+}
+
+#[cfg(test)]
+#[path = "../../talos-runtime/tests/support/auto_review.rs"]
+mod auto_review_fixture;
+
+#[cfg(test)]
+mod auto_review_parity {
+    use super::*;
+    use auto_review_fixture::{CountingExec, ReplayFirstDecision};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use talos_agent::permission_pipeline::{
+        ApprovalResolver, ApprovalResolverError, PermissionApprovalRequest,
+    };
+    use talos_permission::{PermissionContext, PermissionEngine, PermissionSessionState};
+    use talos_provider::mock::MockProvider;
+
+    struct Deny(Arc<AtomicUsize>);
+
+    #[async_trait::async_trait]
+    impl ApprovalResolver for Deny {
+        async fn resolve(
+            &self,
+            _: PermissionApprovalRequest,
+            _: std::time::Duration,
+        ) -> Result<talos_core::ApprovalChoice, ApprovalResolverError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(talos_core::ApprovalChoice::Deny)
+        }
+    }
+
+    #[tokio::test]
+    async fn interactive_auto_matches_sdk_on_valid_and_replayed_decisions() {
+        let root = tempfile::tempdir().expect("workspace");
+        let state = Arc::new(PermissionSessionState::new(
+            PermissionEngine::with_workspace_root(root.path().into()),
+        ));
+        let lease = ManagedWorkspaceLease::for_permission_session(root.path(), state.clone())
+            .expect("lease");
+        let executions = Arc::new(AtomicUsize::new(0));
+        let prompts = Arc::new(AtomicUsize::new(0));
+        let model = Arc::new(ReplayFirstDecision::default());
+        let resolver = interactive_auto_resolver(
+            model.clone(),
+            Arc::new(Deny(prompts.clone())),
+            lease,
+            AutoPermissionControl::new(true),
+            None,
+        );
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(CountingExec {
+            executions: executions.clone(),
+            gate: None,
+        }));
+        let provider = MockProvider::new()
+            .with_tool_call("exec", serde_json::json!({"command": "pwd"}))
+            .with_response("first done")
+            .with_tool_call("exec", serde_json::json!({"command": "pwd"}))
+            .with_response("done");
+        let agent = Agent::with_security(Arc::new(provider), registry, None, None, root.path().into())
+            .with_permission_pipeline(
+                state,
+                PermissionContext::new(
+                    talos_permission::PermissionMode::Interactive,
+                    talos_permission::InteractionCapability::Available,
+                ),
+                Some(resolver),
+            );
+        for turn in 0..2 {
+            agent.run("report the directory".into()).await.expect("turn");
+            assert_eq!(model.0.lock().expect("assessments").len(), turn + 1);
+            assert_eq!(executions.load(Ordering::SeqCst), 1);
+            assert_eq!(prompts.load(Ordering::SeqCst), turn);
+        }
     }
 }
