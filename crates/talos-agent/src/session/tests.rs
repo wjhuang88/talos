@@ -5274,7 +5274,6 @@ async fn exercise_actor_long_history_compaction(
     expect_applied: bool,
 ) {
     struct CheckpointModel {
-        revoke_before_search: std::sync::OnceLock<Arc<talos_permission::PermissionSessionState>>,
         model_tools: bool,
         summaries: AtomicUsize,
         ordinary: AtomicUsize,
@@ -5335,7 +5334,6 @@ async fn exercise_actor_long_history_compaction(
         }
     }
     let model = Arc::new(CheckpointModel {
-        revoke_before_search: Default::default(),
         model_tools,
         summaries: AtomicUsize::new(0),
         ordinary: AtomicUsize::new(0),
