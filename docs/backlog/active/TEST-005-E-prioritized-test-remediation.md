@@ -149,3 +149,32 @@ and `runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery` twice
 in one workflow job. Both invocations of each test passed. The original
 bed0c3282 run lacks the admission outcome needed to assign its cause.
 [macOS job](https://github.com/wjhuang88/talos/actions/runs/47008238953/job/143920445274)
+
+### Historical controls for the Windows fork and macOS checkpoint failures
+
+On Linux at 0ba7db320, the fork fixture passed without contention. With the
+fixture and three CPU loads sharing one logical CPU, the first receipt read
+succeeded in 9.45 ms. The current-record read failed at a cumulative 6.146 s against the shared 5 s
+deadline and reproduced the historical assertion. Substituting the fixture
+from #1123 passed 3/3 under the same constraint with the size refusal and
+persisted digest assertions intact. The original Windows log omits the
+refusal stage. [Experiment](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7372471362)
+
+At bed0c3282 the historical macOS runtime test set passed 107/107 on Linux.
+Replacing the first discovered token reproduced the missing projection at
+provider step 2. The multiline tool receipt exposed the classification defect
+covered by #1156. With the genuine tokens and a three-second delay before each
+submission, both projections appeared and fork recovery passed (1 passed,
+106 filtered, 14.75 s). The original macOS log omits the tool receipt, so its
+cause remains open. [Test set](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7372760976)
+[Timing experiment](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7373894266)
+
+### Native qualification of the multiline refusal diagnostic
+
+PR #1156 merged at 9dfd27377c538b93781e112c981c069c5635a5fa. CI attempt 1
+passed all 12 checks on 8be75d8d0b2adb1433f57b2c76f8cc86a693e718. Windows
+ran the new refusal diagnostic and the two-checkpoint recovery case once each.
+macOS ran each twice. All six invocations passed. The historical macOS log
+still omits the failed request's admission outcome.
+[Windows](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440268)
+[macOS](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440086)

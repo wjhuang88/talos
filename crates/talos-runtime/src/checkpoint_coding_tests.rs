@@ -87,6 +87,23 @@ fn result(messages: &[Message], id: &str) -> Value {
     assert!(!result.is_error, "fixture tool call {id} rejected");
     serde_json::from_str(&result.content).expect("JSON result")
 }
+fn checkpoint_refusal_category(content: &str) -> &'static str {
+    match content.lines().next().unwrap_or_default() {
+        "stale checkpoint snapshot" => "stale snapshot",
+        "stale checkpoint source" => "stale source",
+        "history/checkpoint execution unavailable" => "execution unavailable",
+        "checkpoint admission rejected or unavailable" => "admission unavailable",
+        _ => "other rejection",
+    }
+}
+
+#[test]
+fn checkpoint_refusal_with_recovery_hint_preserves_category() {
+    let content =
+        "stale checkpoint snapshot\n\n[Analyze the error above and try a different approach.]";
+    assert_eq!(checkpoint_refusal_category(content), "stale snapshot");
+}
+
 struct CodingModel {
     rejected_probe: AtomicUsize,
     installed_a: std::sync::Mutex<Option<String>>,
@@ -110,13 +127,7 @@ impl LanguageModel for CodingModel {
                     let id = format!("compact-{}", step - 1);
                     let admission = messages.iter().rev().find_map(|message| match message {
                         Message::Tool { result } if result.tool_use_id == id => Some(if result.is_error {
-                            match result.content.as_str() {
-                                "stale checkpoint snapshot" => "stale snapshot",
-                                "stale checkpoint source" => "stale source",
-                                "history/checkpoint execution unavailable" => "execution unavailable",
-                                "checkpoint admission rejected or unavailable" => "admission unavailable",
-                                _ => "other rejection",
-                            }
+                            checkpoint_refusal_category(&result.content)
                         } else { "tool returned success" }),
                         _ => None,
                     });
