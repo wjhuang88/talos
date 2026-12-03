@@ -303,6 +303,19 @@ fn unavailable() -> ToolResult {
     ToolResult::error("history/checkpoint execution unavailable")
 }
 
+#[cfg(test)]
+fn report_delivery_refusal(stage: &str, query_returned: bool, deadline: std::time::Instant) {
+    let history_present = crate::checkpoint_history::HISTORY
+        .try_with(|history| history.is_some())
+        .unwrap_or(false);
+    let remaining_us = deadline
+        .saturating_duration_since(std::time::Instant::now())
+        .as_micros();
+    eprintln!(
+        "checkpoint_delivery stage={stage} history_present={history_present} query_returned={query_returned} remaining_us={remaining_us}"
+    );
+}
+
 fn unavailable_reason(reason: &'static str) -> ToolResult {
     tracing::warn!(reason, "history/checkpoint execution unavailable");
     unavailable()
@@ -541,6 +554,8 @@ impl AgentTool for HistorySearchTool {
                 .ok()
                 .flatten()
             else {
+                #[cfg(test)]
+                report_delivery_refusal("identity", result.is_some(), delivery_deadline);
                 return unavailable_reason("delivery_source_or_snapshot_unavailable");
             };
             let Ok(state) = execution.state.lock() else {
@@ -571,6 +586,8 @@ impl AgentTool for HistorySearchTool {
                     })
                     .unwrap_or(false)
             {
+                #[cfg(test)]
+                report_delivery_refusal("availability", result.is_some(), delivery_deadline);
                 return unavailable_reason("delivery_source_or_snapshot_unavailable");
             }
             return authority
