@@ -168,3 +168,13 @@ submission, both projections appeared and fork recovery passed (1 passed,
 106 filtered, 14.75 s). The original macOS log omits the tool receipt, so its
 cause remains open. [Test set](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7372760976)
 [Timing experiment](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7373894266)
+
+### Native qualification of the multiline refusal diagnostic
+
+PR #1156 merged at 9dfd27377c538b93781e112c981c069c5635a5fa. CI attempt 1
+passed all 12 checks on 8be75d8d0b2adb1433f57b2c76f8cc86a693e718. Windows
+ran the new refusal diagnostic and the two-checkpoint recovery case once each.
+macOS ran each twice. All six invocations passed. The historical macOS log
+still omits the failed request's admission outcome.
+[Windows](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440268)
+[macOS](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440086)

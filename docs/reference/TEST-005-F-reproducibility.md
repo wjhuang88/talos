@@ -120,3 +120,11 @@ revision before adding results to any of these cohorts.
 I346 records the earlier failed attempts and the limits on attributing their
 causes. The results above qualify the named revisions independently of the
 original campaign denominators. [I346 evidence](../backlog/active/TEST-005-E-prioritized-test-remediation.md)
+
+At 8be75d8d0b2adb1433f57b2c76f8cc86a693e718 (implementation on main
+9dfd27377c538b93781e112c981c069c5635a5fa), attempt 1 passed
+`checkpoint_coding_tests::checkpoint_refusal_with_recovery_hint_preserves_category`
+and `checkpoint_coding_tests::runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery`.
+Each passed once on Windows and twice within the macOS preflight job.
+[Windows](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440268)
+[macOS](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440086)
