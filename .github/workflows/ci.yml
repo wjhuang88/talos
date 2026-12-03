@@ -164,11 +164,11 @@ jobs:
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
         env:
           TALOS_TEST_CHECKPOINT_FIXTURE: ${{ github.event_name == 'pull_request' && 'compact' || 'full' }}
-        run: ./scripts/release_preflight.sh
+        run: ./scripts/release_preflight.sh --after-ci-governance
 
       # I328 E: workspace defaults do not enable the optional local-storage feature.
       # Exercise its constructors and no-create/error regression tests on native CI.
-      - name: STORE-002 E explicit local-storage feature validation
+      - name: Runtime local-storage feature validation
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
         shell: bash
         run: |
@@ -359,46 +359,6 @@ jobs:
           Get-Item -LiteralPath $transportShell -ErrorAction Stop |
             Select-Object FullName, LinkType, Target
 
-      # I324: test-only 2.36 CLI oracle, pinned to the upstream Git for Windows
-      # SHA-256 release receipt. Does not replace host Git or adjust PATH.
-      - name: I324 pinned Git 2.36 query compatibility
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 928
-        shell: pwsh
-        timeout-minutes: 6
-        run: ./scripts/test_i324_legacy_git_query_matrix.ps1 -UsePinnedMinGit
-
-      # I324 evidence-only release package oracle. Keep it in the existing
-      # Windows workspace workflow rather than adding a one-off workflow.
-      - name: I324 official MinGit writer provenance
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/i324-selected-writer-binding'
-        shell: pwsh
-        timeout-minutes: 6
-        run: ./scripts/probe_i324_official_writer_profile.ps1 -Package MinGit -SelectedWriterOnly
-
-      - name: I324 official PortableGit writer provenance
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/i324-selected-writer-binding'
-        shell: pwsh
-        timeout-minutes: 6
-        run: ./scripts/probe_i324_official_writer_profile.ps1 -Package PortableGit -SelectedWriterOnly
-
-      # I324 D2: compare supplied-byte parser against MSVC's static oracle.
-      # Do not execute extracted Git images; no production loader claim.
-      - name: I324 pinned PE import differential
-        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/i324-d2-pe-import-frontier' || github.head_ref == 'feat/i324-d2-recursive-import-graph')
-        shell: pwsh
-        timeout-minutes: 6
-        run: |
-          ./scripts/probe_i324_official_writer_profile.ps1 -Package MinGit -PeImportsOnly
-          ./scripts/probe_i324_official_writer_profile.ps1 -Package PortableGit -PeImportsOnly
-
-      - name: I324 pinned global source semantics matrix
-        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/i324-b-global-source-matrix' || github.head_ref == 'feat/i324-b-config-include-matrix' || github.head_ref == 'feat/i324-b-system-source-matrix' || github.head_ref == 'feat/i324-b-nested-include-matrix')
-        shell: pwsh
-        timeout-minutes: 8
-        run: |
-          ./scripts/probe_i324_official_writer_profile.ps1 -GlobalMatrix
-          ./scripts/probe_i324_official_writer_profile.ps1 -GlobalMatrix -ReferenceVersion
-
       - name: Probe native recovery writable mapping boundary
         shell: pwsh
         run: ./scripts/probe_windows_recovery_mapping.ps1
@@ -493,9 +453,9 @@ jobs:
             if ($listed -notcontains "${test}: test") {
               throw "Required Windows Git regression is missing: $test"
             }
-            cargo test -p talos-tools --features git --locked --lib $test -- --exact --nocapture
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          cargo test -p talos-tools --features git --locked --lib -- --exact --test-threads=1 --nocapture @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Focused PowerShell process, permission, and timeout tests
         run: |
