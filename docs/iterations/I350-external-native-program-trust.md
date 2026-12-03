@@ -1,6 +1,23 @@
 # I350: External native-program trust boundary research
 
-Status: Planned; claim and activation pending publication.
+Status: Active / Claimed on #1157 merge.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | ChatGPT / GPT-6.2 |
+| Work Slice | HOST-TRUST-001 / #1154 / I350 documentary research only: source/authority map, platform comparison, explicit threat-model alternatives and falsifiers, non-operative decision proposal and #919 handoff; no code, new probes, policy or runtime change |
+| Claimed At | 2026-12-03 |
+| Source Issue | #1154 |
+| Governance Claim PR | #1157 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Maintainer continuation selects research only; requires independent exact-head security/API scope review and both governance validators/CI before merge; single-maintainer merge decision recorded separately. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-03 |
+| Handoff / Release Condition | Effective only on #1157 merge; deliver reviewed documentary evidence and decision/handoff to #919, then owner-first closeout. Explicit accepted security decision and separate effective implementation claim required before runtime changes. |
 Story: HOST-TRUST-001 / #1154.
 Baseline: `a2e4648dd9bb630582ca3e94621f59686efab8d0` (merged intake #1155).
 
