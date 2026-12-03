@@ -345,7 +345,8 @@ this exact correction and preserve the earlier disposition.
 Audit baseline `1a4da2d9017af85e6d15c326f16f247d98baea0f`.
 All six unsupported query forms now have merged test-only evidence:
 #928, #1138, #1140, #1148, #1151 and #1152. The last merge
-`1a4da2d9017af85e6d15c326f16f247d98baea0f` has exact-head
+`1a4da2d9017af85e6d15c326f16f247d98baea0f`, exact PR #1152 head
+`2b8c378e59d4650afa835ccbad8a732700b19c20`, has
 [CI #5084](https://github.com/wjhuang88/talos/actions/runs/47055155794)
 12/12, six named Windows shell tests, and independent
 [APPROVE](https://github.com/wjhuang88/talos/pull/1152#issuecomment-7370682750)
@@ -381,8 +382,8 @@ nominated spellings, their ordered semantic provenance and context, bound
 writer/profile/frozen environment and identity. Admit that continuation
 before the closed auxiliary resolver consumes its frozen nominated set.
 The existing named token is not itself a source-set attestor; no new
-generic caller-controlled path parameter is authorized. Existing 64-hop,
-4096-entry and 4 MiB invocation evidence allowances remain unchanged.
+generic caller-controlled path parameter is authorized. The 64-link-hop limit per resolution chain and the invocation-cumulative
+4096-entry and 4 MiB evidence allowances remain unchanged.
 Publish fresh exact Path Reads for resolved targets and required directory
 dependencies; admit the complete frontier before source body capture.
 Retain proof consumption, phase and source identities; new sets require
@@ -437,7 +438,9 @@ identity for newly selected attribute sources; if none new, no extra
 identity is consumed. Combinations and repeated source/deletion expansions
 can already exhaust the cap, even without replacement. Do not claim a
 new product regression without a native reproducer; the eight-stage path
-has no spare identity under these assumptions.
+has no spare identity under these assumptions. The one-added-stage column
+is a lower bound for one new source-set frontier only, not a proof that
+multiple context-specific sets can fit.
 
 In [authorization.rs](../../crates/talos-core/src/tool/authorization.rs)
 149–160, 208–215, the auxiliary named token checks tool/nature/kind/name,
