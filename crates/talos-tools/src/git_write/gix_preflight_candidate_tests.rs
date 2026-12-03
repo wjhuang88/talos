@@ -1619,7 +1619,7 @@ fn gix_supplied_layered_filter_requires_every_external_source_state() {
 }
 
 #[test]
-fn gix_supplied_layered_filter_refuses_macros_malformed_and_forged_bytes() {
+fn gix_supplied_layered_filter_refuses_nested_macros_malformed_and_forged_bytes() {
     use super::checkout_state::{
         ExternalAttributeLayers,
         SuppliedAttributeSource::{Missing, Present},
@@ -1641,7 +1641,6 @@ fn gix_supplied_layered_filter_refuses_macros_malformed_and_forged_bytes() {
     };
     let mut target = layered_target_fixture(&[(".gitattributes", b"*.txt filter=tree\n")]);
     for global in [
-        Present(b"[attr]shared filter=external\n"),
         Present(b"*.txt invalid$name\n"),
         Present(b"*.txt filter=\xff\n"),
     ] {
@@ -1650,10 +1649,12 @@ fn gix_supplied_layered_filter_refuses_macros_malformed_and_forged_bytes() {
         assert!(lookup(&empty, global).is_err());
     }
     let macro_tree = layered_target_fixture(&[(
-        ".gitattributes",
+        "nested/.gitattributes",
         b"[attr]shared filter=tree\n*.txt shared\n",
     )]);
-    assert!(lookup(&macro_tree, Missing).is_err());
+    let error = lookup(&macro_tree, Missing).expect_err("nested macro must refuse");
+    assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+            if reason.contains("Nested attribute macro definitions")));
     target
         .attributes
         .insert(".gitattributes".into(), b"*.txt filter=forged\n".to_vec());
@@ -1686,4 +1687,101 @@ fn gix_supplied_layered_filter_shares_byte_budget() {
     .expect_err("combined source byte budget must refuse before parsing");
     assert!(matches!(error, super::GitToolError::InvalidInput(reason)
             if reason.contains("byte budget exhausted")));
+}
+
+#[test]
+fn gix_supplied_layered_filter_resolves_macros_across_sources() {
+    use super::checkout_state::{
+        ExternalAttributeLayers, SuppliedAttributeSource::Present, select_captured_layered_filter,
+    };
+    use gix_attributes::glob::pattern::Case;
+
+    let target = layered_target_fixture(&[
+        (
+            ".gitattributes",
+            b"[attr]shared filter=root\n*.txt shared\nreset.txt !filter\n",
+        ),
+        ("nested/.gitattributes", b"/file.txt filter=nested\n"),
+    ]);
+    let lookup = |path| {
+        select_captured_layered_filter(
+            &target,
+            path,
+            Case::Sensitive,
+            ExternalAttributeLayers {
+                system: Present(b"[attr]shared filter=system\n"),
+                global: Present(b"[attr]shared filter=global\n*.bin shared\n"),
+                info: Present(b"[attr]shared filter=info\n"),
+            },
+        )
+        .expect("bounded supplied macro layers")
+    };
+    for (path, expected) in [
+        ("sample.txt", Some("filter=info")),
+        ("sample.bin", Some("filter=info")),
+        ("nested/file.txt", Some("filter=nested")),
+        ("sibling/file.txt", Some("filter=info")),
+        ("reset.txt", Some("!filter")),
+        ("sample.md", None),
+    ] {
+        assert_eq!(
+            lookup(path).as_deref(),
+            expected,
+            "macro selection at {path}"
+        );
+    }
+}
+
+#[test]
+fn gix_supplied_layered_filter_enforces_macro_input_budgets() {
+    use super::checkout_state::{
+        ExternalAttributeLayers,
+        SuppliedAttributeSource::{Missing, Present},
+        select_captured_layered_filter,
+    };
+    use gix_attributes::glob::pattern::Case;
+
+    let target = layered_target_fixture(&[]);
+    let lookup = |system, global| {
+        select_captured_layered_filter(
+            &target,
+            "sample.txt",
+            Case::Sensitive,
+            ExternalAttributeLayers {
+                system: Present(system),
+                global: Present(global),
+                info: Missing,
+            },
+        )
+    };
+    let macros = b"[attr]shared filter=bounded\n".repeat(32);
+    assert_eq!(
+        lookup(&macros, &macros).expect("64 macro records allowed"),
+        None
+    );
+    let extra_macro = b"[attr]shared filter=bounded\n".repeat(33);
+    let error = lookup(&macros, &extra_macro).expect_err("65 macro records refuse");
+    assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+            if reason.contains("macro budget exhausted")));
+
+    let mut assignments = b"*.txt".to_vec();
+    assignments.extend(b" text".repeat(4096));
+    assignments.push(b'\n');
+    assert_eq!(
+        lookup(&assignments, b"").expect("4096 assignments allowed"),
+        None
+    );
+    let error = lookup(&assignments, b"*.txt text\n").expect_err("4097 assignments refuse");
+    assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+            if reason.contains("assignment budget exhausted")));
+
+    let records = b"*.txt text\n".repeat(2048);
+    assert_eq!(
+        lookup(&records, &records).expect("4096 records allowed"),
+        None
+    );
+    let extra_record = b"*.txt text\n".repeat(2049);
+    let error = lookup(&records, &extra_record).expect_err("4097 records refuse");
+    assert!(matches!(error, super::GitToolError::InvalidInput(reason)
+            if reason.contains("record budget exhausted")));
 }
