@@ -962,6 +962,8 @@ pub trait AutoPermissionAssessor: Send + Sync {
 pub struct ProviderAutoPermissionAssessor {
     provider: Arc<dyn LanguageModel>,
     identity: String,
+    assessment_budget: Option<AtomicU64>,
+    allowed_risks: Option<Vec<AutoRiskClass>>,
 }
 
 impl ProviderAutoPermissionAssessor {
@@ -971,7 +973,42 @@ impl ProviderAutoPermissionAssessor {
         Self {
             provider,
             identity: "configured-model".to_owned(),
+            assessment_budget: None,
+            allowed_risks: None,
         }
+    }
+
+    /// Caps model dispatches across all review classes for this assessor's lifetime.
+    #[must_use]
+    pub fn with_assessment_budget(mut self, limit: u64) -> Self {
+        self.assessment_budget = Some(AtomicU64::new(limit));
+        self
+    }
+
+    /// Restricts dispatch to requests carrying one of these locally classified risks.
+    #[must_use]
+    pub fn with_allowed_risks(mut self, risks: Vec<AutoRiskClass>) -> Self {
+        self.allowed_risks = Some(risks);
+        self
+    }
+
+    fn provider_for_dispatch(
+        &self,
+        risk: Option<AutoRiskClass>,
+    ) -> Result<&dyn LanguageModel, String> {
+        if let Some(allowed) = &self.allowed_risks
+            && !risk.is_some_and(|class| allowed.contains(&class))
+        {
+            return Err("risk_outside_host_policy".to_owned());
+        }
+        if let Some(budget) = &self.assessment_budget {
+            budget
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                    left.checked_sub(1)
+                })
+                .map_err(|_| "assessment_budget_exhausted".to_owned())?;
+        }
+        Ok(self.provider.as_ref())
     }
 
     /// Overrides the redacted identity reported in audit/status surfaces.
@@ -1143,7 +1180,7 @@ impl ProviderAutoPermissionAssessor {
             },
         ];
         crate::bounded_model::invoke_auto_review(
-            self.provider.as_ref(),
+            self.provider_for_dispatch(Some(request.risk_class))?,
             &messages,
             remaining,
             MAX_AUTO_ASSESSOR_OUTPUT_BYTES,
@@ -2518,7 +2555,7 @@ impl AutoPermissionResolver {
             });
             return self.fallback.resolve(request, remaining).await;
         }
-        let Some(evaluator_request) =
+        let Some(mut evaluator_request) =
             project_auto_request(&assessment_request, &self.lease, user_intent)
         else {
             let shell = matches!(assessment_request.tool_name.as_str(), "bash" | "powershell");
@@ -2554,6 +2591,12 @@ impl AutoPermissionResolver {
                 )
                 .await;
         };
+        // Re-project the stable context after assessment, but bind the model echo
+        // to this dispatch so an earlier answer cannot authorize identical input.
+        let context_digest = evaluator_request.request_digest.clone();
+        let invocation = uuid::Uuid::new_v4();
+        evaluator_request.request.request_digest =
+            opaque_binding([context_digest.as_bytes(), invocation.as_bytes().as_slice()]);
         let budget = remaining.min(self.deadline);
         let started = Instant::now();
         let assessment_epoch = self.control.reset_epoch();
@@ -2659,7 +2702,7 @@ impl AutoPermissionResolver {
                 .await;
         }
         if project_auto_request(&assessment_request, &self.lease, user_intent)
-            .is_none_or(|current| current.request_digest != evaluator_request.request_digest)
+            .is_none_or(|current| current.request_digest != context_digest)
         {
             self.report(AutoDecisionReport {
                 outcome: "human_required".into(),

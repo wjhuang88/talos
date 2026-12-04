@@ -30,3 +30,8 @@ checkpoint submission control. PR #1156 covers multiline refusal diagnostics.
 Windows and macOS passed both named cases on 8be75d8d. The fix merged at
 9dfd27377c538b93781e112c981c069c5635a5fa. The Story tracks the remaining
 historical investigations.
+
+The Story now records #1159's bounded history delivery diagnostics and the
+Windows workspace qualification for #1161 and #1164. The original CI4728
+parent log lacks the refusal evidence needed for retrospective attribution.
+[F native results](../reference/TEST-005-F-reproducibility.md)
