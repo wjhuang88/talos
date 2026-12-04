@@ -4,7 +4,7 @@
 
 ## INTEGRATION-002 / #623
 
-[I349](iterations/I349-embedded-runtime-auto-review.md) activates on claim publication.
+[I349](iterations/I349-embedded-runtime-auto-review.md) implementation merged in #1142; crates.io SDK publication pending.
 
 ## MCP client transport migration / #1079
 

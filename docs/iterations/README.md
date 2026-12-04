@@ -1,6 +1,6 @@
 [I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Active / Claimed proposed via #1157, ineffective until merge. Documentary research only, no operative policy or runtime change.
 
-[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, active on claim publication.
+[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, implementation merged in #1142; crates.io SDK publication pending.
 
 [I348: Continuous CI quality](I348-continuous-ci-quality.md) — #1113, complete on closeout publication.
 
