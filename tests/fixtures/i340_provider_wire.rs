@@ -1,5 +1,5 @@
 //! Shared test-only I340 HTTP wire fixture for SDK and Desktop host acceptance.
-use std::{future::Future, time::Duration};
+use std::{cell::Cell, future::Future, time::Duration};
 
 use serde_json::Value;
 use tokio::{
@@ -21,7 +21,9 @@ impl Family {
     fn path(self) -> &'static str {
         match self {
             Self::Anthropic => "/v1/messages",
-            Self::Chat => "/v1/chat/completions",
+            Self::Chat => {
+                "/v1/chat/completions"
+            }
             Self::Responses => "/v1/responses",
         }
     }
@@ -116,10 +118,13 @@ where
     let origin_url = format!("http://{}", origin.local_addr().expect("address"));
     let target_url = format!("http://{}", target.local_addr().expect("address"));
     let operation = invoke(family.base_url(&origin_url));
-    tokio::pin!(operation);
-    tokio::time::timeout(Duration::from_secs(20), async {
-        let mut sends = 0;
-        let result = loop {
+    let sends = Cell::new(0_u32);
+    let phase = Cell::new("awaiting original connection");
+    // Keep the complete socket transaction and the caller future concurrently
+    // polled, including while reading headers/body and writing the response.
+    // An accept-only select suspends an inline caller during request capture.
+    let wire = async {
+        loop {
             tokio::select! {
                 biased;
                 connection = target.accept() => {
@@ -128,9 +133,11 @@ where
                 }
                 connection = origin.accept() => {
                     let (mut socket, _) = connection.expect("origin connection");
-                    sends += 1;
-                    assert_eq!(sends, 1, "unexpected second origin request");
+                    sends.set(sends.get() + 1);
+                    assert_eq!(sends.get(), 1, "unexpected second origin request");
+                    phase.set("reading original request");
                     capture(&mut socket, family).await;
+                    phase.set("writing response");
                     let response = match mode {
                         Mode::Success => {
                             let body = family.body();
@@ -154,22 +161,30 @@ where
                     };
                     socket.write_all(response.as_bytes()).await.expect("response");
                     socket.shutdown().await.expect("shutdown");
+                    phase.set("awaiting caller terminal result");
                 }
-                result = &mut operation => break result,
             }
-        };
-        assert_eq!(sends, 1, "{family:?} {mode:?}");
-        // Poll both listeners before returning, without a timing sleep.
+        }
+    };
+    let result = tokio::time::timeout(Duration::from_secs(20), async {
         tokio::select! {
             biased;
-            _ = origin.accept() => panic!("unexpected queued origin connection"),
-            _ = target.accept() => panic!("unexpected queued target connection"),
-            () = std::future::ready(()) => {}
+            () = wire => panic!("wire loop terminated unexpectedly"),
+            result = operation => result,
         }
-        result
     })
     .await
-    .expect("bounded host wire fixture")
+    .unwrap_or_else(|_| panic!("{family:?} {mode:?}: timed out while {}", phase.get()));
+    assert_eq!(sends.get(), 1, "{family:?} {mode:?}");
+    // Poll both listeners before returning, without a timing sleep.
+    tokio::select! {
+        biased;
+        _ = origin.accept() => panic!("unexpected queued origin connection"),
+        _ = target.accept() => panic!("unexpected queued target connection"),
+        () = std::future::ready(()) => {}
+    }
+    println!("I340 host {family:?} {mode:?}: A=1; B=0");
+    result
 }
 
 pub fn assert_outcome(mode: Mode, result: Result<String, String>) {

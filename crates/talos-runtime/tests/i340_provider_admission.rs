@@ -88,3 +88,35 @@ async fn sdk_injected_runtime_turn_preserves_wire_admission() {
         }
     }
 }
+
+// A raw inline client deliberately requires the caller future to be polled
+// after TCP accept. This catches the old accept-only select deadlock without
+// relying on reqwest scheduling, a spawned client, or longer watchdogs.
+#[tokio::test]
+async fn wire_fixture_polls_inline_client_during_request_capture() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let response = wire::exercise(Family::Chat, wire::Mode::Success, |endpoint| async move {
+        let address = endpoint
+            .strip_prefix("http://")
+            .and_then(|url| url.strip_suffix("/v1"))
+            .expect("loopback address");
+        let mut stream = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("connect");
+        // Yield after connect so the listener can accept before bytes are written.
+        tokio::task::yield_now().await;
+        let body = r#"{"model":"i340-fixture","stream":true}"#;
+        let request = format!(
+            "POST /v1/chat/completions HTTP/1.1\r\nHost: {address}\r\nAuthorization: Bearer {KEY}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(request.as_bytes()).await.expect("write");
+        let mut response = String::new();
+        stream.read_to_string(&mut response).await.expect("read");
+        response
+    })
+    .await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
+    assert!(response.contains(wire::TEXT));
+}
