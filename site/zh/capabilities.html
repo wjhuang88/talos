@@ -6,7 +6,7 @@
     <title>能力 — Talos</title>
     <meta
       name="description"
-      content="Talos v0.11.2 已提供的内置编码工具、斜杠命令、运行时 Skills、MCP 传输，以及 talos-runtime 可嵌入 facade。"
+      content="Talos v0.11.3 已提供的内置编码工具、斜杠命令、运行时 Skills、MCP 传输，以及 talos-runtime 可嵌入 facade。"
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
@@ -40,7 +40,7 @@
       <header class="talos-lead">
         <h1>能力</h1>
         <p>
-          Talos v0.11.2 当前已发布内容：内置编码工具、无参数 provider/模型选择器、
+          Talos v0.11.3 当前已发布内容：内置编码工具、无参数 provider/模型选择器、
           面向确认支持视觉输入模型的显式本地图片附件、运行时 Skills、MCP stdio 工具、只读 loopback dashboard，以及
           <code>talos-runtime</code> 可嵌入 facade。
         </p>
@@ -218,8 +218,8 @@ env = {}</code></pre>
         <h2>在 Rust 中嵌入 Talos</h2>
         <p>将已发布的 facade 作为唯一的直接 Talos 依赖：</p>
         <div class="talos-codeblock"><pre><code>[dependencies]
-talos-runtime = "0.11.2"</code></pre></div>
-        <p>自定义 provider 见<a href="https://github.com/wjhuang88/talos/blob/v0.11.2/crates/talos-runtime/examples/quickstart.rs" rel="noopener">quickstart 示例</a>；重导出类型见<a href="https://github.com/wjhuang88/talos/blob/v0.11.2/docs/reference/I280-RUNTIME-FACADE-MIGRATION.md" rel="noopener">facade 迁移指南</a>。当前仍是 pre-1.0 API。</p>
+talos-runtime = "0.11.3"</code></pre></div>
+        <p>自定义 provider 见<a href="https://github.com/wjhuang88/talos/blob/v0.11.3/crates/talos-runtime/examples/quickstart.rs" rel="noopener">quickstart 示例</a>；重导出类型见<a href="https://github.com/wjhuang88/talos/blob/v0.11.3/docs/reference/I280-RUNTIME-FACADE-MIGRATION.md" rel="noopener">facade 迁移指南</a>。当前仍是 pre-1.0 API。</p>
         <p>
           Rust 应用可以依赖 <code>talos-runtime</code>
           crate，在不链接 Talos CLI 或 TUI crates 的情况下嵌入核心 Agent 循环。
