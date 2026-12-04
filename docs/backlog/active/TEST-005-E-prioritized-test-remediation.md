@@ -1,12 +1,14 @@
 # TEST-005-E: Prioritized test remediation
 
-Status: Active / Claimed on claim publication.
+Status: Complete / Closed on closeout publication.
+
+Completion Commit: 7188a74d52b2ce7829b2f3010a776525fb401112
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-E / #1106 prioritized test remediation |
@@ -15,8 +17,8 @@ Status: Active / Claimed on claim publication.
 | Governance Claim PR | #1107 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
-| Implementation PR | Pending |
-| Last Updated | 2026-12-01 |
+| Implementation PR | #1171 |
+| Last Updated | 2026-12-04 |
 | Handoff / Release Condition | Effective on #1107 merge. Deliver named regressions, native results and owner dispositions. |
 
 Child of #1069. Deliver prioritized test remediation from the A census and B oracle inventory. Preserve the original failure and same-head rerun evidence. Track affected cases individually, retain their product owners, and require native execution where platform behavior is implicated.
@@ -209,3 +211,10 @@ ordinary expiry of the 30 s total budget and the background finalizer's 3 s
 cap. The original report omitted the failing phase. An immediate receipt
 failure or durable reconciliation failure remains possible.
 [Historical run analysis](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7400015478)
+
+### Additional native recurrence reports
+
+- **CI5103, Agent history continuation.** On Windows at 6d11a727 the parent timed out waiting for completion after three events. CI4827 and CI4913 had the same observable failure. The event discriminant does not identify the operation that stalled. The named test passed on #1171 attempt 2. Retain the original report under the Agent history continuation case in #1106. On recurrence, capture the last completed provider/history operation and terminal event before changing the timeout. [Original report](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7380196021) · [Later Windows sample](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144849718344)
+- **CI5117, Session fork recovery.** On macOS at 7d78bb92 the active-lock check passed, then recovery retired zero intents after lock release where one was expected. A's fingerprint ledger contains earlier failures of the same named test. The three calls in the test share one two-second recovery budget. The original count alone cannot distinguish an exhausted budget from another skip reason. The named test passed on #1171 attempt 1. Retain the original report under the Session fork recovery case in #1106. On recurrence, capture the recovery skip reason and remaining budget at the post-release call. [Original report](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7382136921) · [Later macOS sample](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144832180082)
+
+Triage for CI5103 is P2 for the event-wait diagnostic under B's platform time-budget category. The observed effect was expiry of the fixture wait. Escalate to the Agent owner as P1 if a trace establishes an admitted user turn losing its terminal outcome. Triage for CI5117 is P2 for deferred cleanup of an unpublished intent. The lock-held assertion protected the partial file, and the observed failure was a zero retirement count on the first post-release sweep. Escalate to the Session owner as P1 if fresh-budget recovery repeatedly fails to make progress, removes protected data or exposes the unpublished child. Both named regressions remain active. Reopen #1106 on a matching fingerprint.

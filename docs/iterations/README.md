@@ -8,7 +8,7 @@
 
 [I347: Reproducibility qualification](I347-test-reproducibility-qualification.md) — #1111, complete on closeout publication, evidence #1116.
 
-[I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — #1106, active on claim publication.
+[I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — #1106, Complete on closeout publication, evidence #1171.
 
 [I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — #1103, complete on closeout publication, evidence #1105.
 
