@@ -35,21 +35,48 @@ enum AdmissionError {
 
 type Result<T> = std::result::Result<T, AdmissionError>;
 
+// The trusted composition binds these identities to one B enrollment generation.
+// A selected request carries its own identities; selection cannot create a grant.
+// Vendor acquisition and trusted enrollment persistence remain outside C.
+#[derive(Clone, Eq, PartialEq)]
+struct Authority {
+    binding: Binding,
+    tenant: uuid::Uuid,
+    issuer: Url,
+    exchange: Url,
+}
+
+struct SelectedRequest {
+    authority: Authority,
+    request: Request,
+}
+
 // Created only by trusted enrollment composition, never project configuration.
 // The exact generation-bound Binding is retained, not just its audience UUID.
 struct Destination {
-    binding: Binding,
+    authority: Authority,
     method: Method,
     url: Url,
 }
 
 impl Destination {
-    fn new(binding: Binding, method: Method, url: Url) -> Result<Self> {
-        if url.scheme() != "https" || !Self::valid_url(&url) {
+    fn new(authority: Authority, method: Method, url: Url) -> Result<Self> {
+        if [&authority.issuer, &authority.exchange, &url]
+            .iter()
+            .any(|endpoint| endpoint.scheme() != "https" || !Self::valid_url(endpoint))
+        {
+            return Err(AdmissionError::Destination);
+        }
+        Self::enrolled(authority, method, url)
+    }
+
+    fn enrolled(authority: Authority, method: Method, url: Url) -> Result<Self> {
+        // An inference lease must not be used at an acquisition endpoint.
+        if url == authority.issuer || url == authority.exchange {
             return Err(AdmissionError::Destination);
         }
         Ok(Self {
-            binding,
+            authority,
             method,
             url,
         })
@@ -65,18 +92,29 @@ impl Destination {
     // Test-only trusted enrollment: no production plaintext dynamic credential path.
     #[cfg(test)]
     fn fixture(binding: Binding, url: Url) -> Result<Self> {
-        if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || !Self::valid_url(&url) {
-            return Err(AdmissionError::Destination);
-        }
-        Ok(Self {
-            binding,
-            method: Method::POST,
-            url,
-        })
+        Self::fixture_with_authority(tests::authority(binding), url)
     }
 
-    fn validate(&self, binding: Binding, request: &Request) -> Result<()> {
-        if self.binding != binding || request.method() != self.method || request.url() != &self.url
+    #[cfg(test)]
+    fn fixture_with_authority(authority: Authority, url: Url) -> Result<Self> {
+        if [&authority.issuer, &authority.exchange, &url]
+            .iter()
+            .any(|endpoint| {
+                !Self::valid_url(endpoint)
+                    || !(endpoint.scheme() == "https"
+                        || (endpoint.scheme() == "http"
+                            && endpoint.host_str() == Some("127.0.0.1")))
+            })
+        {
+            return Err(AdmissionError::Destination);
+        }
+        Self::enrolled(authority, Method::POST, url)
+    }
+
+    fn validate(&self, authority: &Authority, request: &Request) -> Result<()> {
+        if &self.authority != authority
+            || request.method() != self.method
+            || request.url() != &self.url
         {
             return Err(AdmissionError::Destination);
         }
@@ -94,8 +132,8 @@ impl Destination {
         Ok(())
     }
 
-    fn seal(&self, binding: Binding, request: Request) -> Result<SealedRequest> {
-        self.validate(binding, &request)?;
+    fn seal(&self, authority: &Authority, request: Request) -> Result<SealedRequest> {
+        self.validate(authority, &request)?;
         Ok(SealedRequest(request))
     }
 }
@@ -178,13 +216,14 @@ impl Sender {
         &self,
         resolver: &Arc<CredentialResolver>,
         mut lease: LeaseRef,
-        request: Request,
+        selected: SelectedRequest,
         policy: RetryPolicy,
         deadline: Instant,
         mut cancellation: Cancellation,
     ) -> Result<AdmittedResponse> {
-        let binding = self.destination.binding;
-        self.destination.validate(binding, &request)?;
+        let SelectedRequest { authority, request } = selected;
+        self.destination.validate(&authority, &request)?;
+        let binding = authority.binding;
         check_live(deadline, &cancellation)?;
         let mut remaining = policy.max_retries;
         let mut template =
@@ -199,7 +238,7 @@ impl Sender {
             let outcome = self
                 .send(
                     resolver,
-                    binding,
+                    &authority,
                     lease,
                     next,
                     deadline,
@@ -264,13 +303,14 @@ impl Sender {
     async fn send(
         &self,
         resolver: &CredentialResolver,
-        binding: Binding,
+        authority: &Authority,
         lease: LeaseRef,
         request: Request,
         deadline: Instant,
         mut cancellation: Cancellation,
     ) -> Result<Response> {
-        let mut sealed = self.destination.seal(binding, request)?;
+        let mut sealed = self.destination.seal(authority, request)?;
+        let binding = authority.binding;
         check_live(deadline, &cancellation)?;
         // Attach only after destination authorization and B's exact revision check.
         resolver.with_current_credential(binding, lease, deadline, |material| {

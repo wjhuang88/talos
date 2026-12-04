@@ -65,7 +65,7 @@ async fn delayed_401_replay_observes_replacement_or_revocation() {
         let operation = sender.send_with_replay(
             &fixture.resolver,
             l1,
-            request(url),
+            selected(fixture.binding, request(url)),
             policy(ReplayPermission::AdapterVerified, 2),
             deadline(),
             signal,
@@ -139,7 +139,7 @@ async fn cancellation_after_wire_admission_or_first_chunk_closes_response() {
                 .send_with_replay(
                     &fixture.resolver,
                     lease,
-                    request(url),
+                    selected(fixture.binding, request(url)),
                     policy(ReplayPermission::AdapterVerified, 2),
                     deadline(),
                     signal,
@@ -264,7 +264,7 @@ async fn cancel_during_auth_recovery_preserves_other_waiter_without_resend() {
         let mut operation = std::pin::pin!(sender.send_with_replay(
             &resolver,
             l1,
-            request(url),
+            selected(binding, request(url)),
             policy(ReplayPermission::AdapterVerified, 2),
             deadline(),
             signal,
@@ -328,7 +328,7 @@ async fn cancel_during_transport_backoff_prevents_second_dispatch() {
         let mut operation = std::pin::pin!(sender.send_with_replay(
             &fixture.resolver,
             lease,
-            request(url),
+            selected(fixture.binding, request(url)),
             retry,
             deadline(),
             signal,

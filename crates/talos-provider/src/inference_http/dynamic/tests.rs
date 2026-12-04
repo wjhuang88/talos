@@ -115,6 +115,22 @@ impl Fixture {
     }
 }
 
+pub(super) fn authority(binding: Binding) -> Authority {
+    Authority {
+        binding,
+        tenant: Uuid::from_u128(1),
+        issuer: Url::parse("https://issuer.invalid").expect("issuer"),
+        exchange: Url::parse("https://exchange.invalid/token").expect("exchange"),
+    }
+}
+
+fn selected(binding: Binding, request: Request) -> SelectedRequest {
+    SelectedRequest {
+        authority: authority(binding),
+        request,
+    }
+}
+
 fn deadline() -> Instant {
     Instant::now() + Duration::from_secs(5)
 }
@@ -136,8 +152,8 @@ fn request(url: Url) -> Request {
 fn production_destination_requires_https_and_exact_request_identity() {
     let fixture = Fixture::new();
     let approved = Url::parse("https://example.invalid:8443/inference?wire=one").unwrap();
-    let destination = Destination::new(fixture.binding, Method::POST, approved.clone()).unwrap();
-    assert!(destination.seal(fixture.binding, request(approved)).is_ok());
+    let destination = Destination::new(authority(fixture.binding), Method::POST, approved.clone()).unwrap();
+    assert!(destination.seal(&authority(fixture.binding), request(approved)).is_ok());
 
     for url in [
         "http://127.0.0.1/inference",
@@ -146,7 +162,7 @@ fn production_destination_requires_https_and_exact_request_identity() {
         "https://example.invalid/inference#fragment",
     ] {
         assert!(matches!(
-            Destination::new(fixture.binding, Method::POST, Url::parse(url).unwrap()),
+            Destination::new(authority(fixture.binding), Method::POST, Url::parse(url).unwrap()),
             Err(AdmissionError::Destination)
         ));
     }
@@ -159,7 +175,7 @@ fn production_destination_requires_https_and_exact_request_identity() {
         "https://example.invalid:8443/inference?wire=two",
     ] {
         assert!(matches!(
-            destination.seal(fixture.binding, request(Url::parse(url).unwrap())),
+            destination.seal(&authority(fixture.binding), request(Url::parse(url).unwrap())),
             Err(AdmissionError::Destination)
         ));
     }
@@ -167,12 +183,12 @@ fn production_destination_requires_https_and_exact_request_identity() {
     let other = Fixture::new();
     let mut request = request(destination.url.clone());
     assert!(matches!(
-        destination.seal(other.binding, request.try_clone().unwrap()),
+        destination.seal(&authority(other.binding), request.try_clone().unwrap()),
         Err(AdmissionError::Destination)
     ));
     *request.method_mut() = Method::GET;
     assert!(matches!(
-        destination.seal(fixture.binding, request),
+        destination.seal(&authority(fixture.binding), request),
         Err(AdmissionError::Destination)
     ));
 }
@@ -202,7 +218,7 @@ async fn dynamic_wire_positive_and_destination_substitution() {
     let result = sender
         .send(
             &fixture.resolver,
-            fixture.binding,
+            &authority(fixture.binding),
             lease,
             request(endpoint(&b)),
             deadline(),
@@ -213,7 +229,7 @@ async fn dynamic_wire_positive_and_destination_substitution() {
     let response = sender
         .send(
             &fixture.resolver,
-            fixture.binding,
+            &authority(fixture.binding),
             lease,
             request(endpoint(&a)),
             deadline(),
@@ -298,7 +314,7 @@ async fn dynamic_rejections_never_send() {
             let result = sender
                 .send(
                     resolver,
-                    fixture.binding,
+                    &authority(fixture.binding),
                     lease,
                     req,
                     expires,
@@ -309,7 +325,7 @@ async fn dynamic_rejections_never_send() {
             req = request(endpoint(&a));
         }
         let result = sender
-            .send(resolver, fixture.binding, lease, req, expires, signal)
+            .send(resolver, &authority(fixture.binding), lease, req, expires, signal)
             .await;
         assert!(
             matches!(result, Err(AdmissionError::Credential(error)) if error == expected),
@@ -346,7 +362,7 @@ async fn dynamic_redirect_does_not_forward_bearer_or_read_body() {
     let error = sender
         .send(
             &fixture.resolver,
-            fixture.binding,
+            &authority(fixture.binding),
             lease,
             request(endpoint(&a)),
             deadline(),
@@ -432,7 +448,7 @@ async fn auth_and_transport_share_one_wire_budget() {
             .send_with_replay(
                 &fixture.resolver,
                 lease,
-                request(endpoint(&server)),
+                selected(fixture.binding, request(endpoint(&server))),
                 policy(permission, max_retries),
                 deadline(),
                 signal,
@@ -484,7 +500,7 @@ async fn late_401_revision_recovery_preserves_replacement() {
     let response = sender
         .send(
             &fixture.resolver,
-            fixture.binding,
+            &authority(fixture.binding),
             l1,
             request(endpoint(&server)),
             deadline(),
@@ -516,7 +532,7 @@ async fn late_401_revision_recovery_preserves_replacement() {
     let response = sender
         .send(
             &fixture.resolver,
-            fixture.binding,
+            &authority(fixture.binding),
             recovered,
             request(endpoint(&server)),
             deadline(),
@@ -564,7 +580,7 @@ async fn deadline_during_backoff_prevents_second_dispatch() {
         sender.send_with_replay(
             &fixture.resolver,
             lease,
-            request(endpoint(&server)),
+            selected(fixture.binding, request(endpoint(&server))),
             retry,
             deadline(),
             signal,
@@ -618,7 +634,7 @@ async fn single_use_body_is_sent_once_without_auth_recovery() {
         .send_with_replay(
             &fixture.resolver,
             lease,
-            req,
+            selected(fixture.binding, req),
             policy(ReplayPermission::AdapterVerified, 2),
             deadline(),
             signal,
@@ -690,7 +706,7 @@ async fn enrolled_binding_substitutions_do_not_reach_transport() {
         let result = sender
             .send(
                 &fixture.resolver,
-                bind(alternate),
+                &authority(bind(alternate)),
                 lease,
                 request(endpoint(&server)),
                 deadline(),
@@ -731,7 +747,7 @@ async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
             .send_with_replay(
                 &fixture.resolver,
                 lease,
-                request(endpoint(&server)),
+                selected(fixture.binding, request(endpoint(&server))),
                 policy(ReplayPermission::Never, 2),
                 deadline(),
                 signal,
@@ -754,4 +770,139 @@ async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
         mock.assert_async().await;
         assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
     }
+}
+
+#[tokio::test]
+async fn independent_tenant_issuer_and_exchange_substitutions_never_send() {
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut a = mockito::Server::new_async().await;
+    let mut b = mockito::Server::new_async().await;
+    let mut approved = authority(fixture.binding);
+    approved.exchange = endpoint(&b);
+    let origin = endpoint(&a);
+    let sender = Sender::new(
+        Destination::fixture_with_authority(approved.clone(), origin.clone()).unwrap(),
+    )
+    .unwrap();
+    let forbidden_a = a
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let forbidden_b = b
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let (_cancel, signal) = cancellation_pair();
+    for alternate in [
+        Authority {
+            tenant: Uuid::new_v4(),
+            ..approved.clone()
+        },
+        Authority {
+            issuer: Url::parse("https://other-issuer.invalid").unwrap(),
+            ..approved.clone()
+        },
+        Authority {
+            exchange: Url::parse("https://other-exchange.invalid/token").unwrap(),
+            ..approved.clone()
+        },
+    ] {
+        let result = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                SelectedRequest {
+                    authority: alternate,
+                    request: request(origin.clone()),
+                },
+                policy(ReplayPermission::AdapterVerified, 2),
+                deadline(),
+                signal.clone(),
+            )
+            .await;
+        assert!(matches!(result, Err(AdmissionError::Destination)));
+    }
+    let result = sender
+        .send(
+            &fixture.resolver,
+            &approved,
+            lease,
+            request(approved.exchange.clone()),
+            deadline(),
+            signal.clone(),
+        )
+        .await;
+    assert!(matches!(result, Err(AdmissionError::Destination)));
+    assert!(matches!(
+        Destination::fixture_with_authority(approved.clone(), approved.exchange.clone()),
+        Err(AdmissionError::Destination)
+    ));
+    forbidden_a.assert_async().await;
+    forbidden_b.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    forbidden_a.remove_async().await;
+    let positive = a
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-bearer")
+        .match_body(PAYLOAD)
+        .with_status(200)
+        .expect(1)
+        .create_async()
+        .await;
+    let response = sender
+        .send(
+            &fixture.resolver,
+            &approved,
+            lease,
+            request(origin),
+            deadline(),
+            signal,
+        )
+        .await
+        .expect("enrolled inference destination");
+    assert_eq!(response.status(), 200);
+    positive.assert_async().await;
+    forbidden_b.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn production_enrollment_rejects_untrusted_acquisition_urls() {
+    let fixture = Fixture::new();
+    let approved = authority(fixture.binding);
+    let inference = Url::parse("https://inference.invalid/v1").unwrap();
+    for url in [
+        "http://issuer.invalid",
+        "http://127.0.0.1/token",
+        "https://user@issuer.invalid",
+        "https://exchange.invalid/token#fragment",
+    ] {
+        let url = Url::parse(url).unwrap();
+        for alternate in [
+            Authority {
+                issuer: url.clone(),
+                ..approved.clone()
+            },
+            Authority {
+                exchange: url.clone(),
+                ..approved.clone()
+            },
+        ] {
+            assert!(matches!(
+                Destination::new(alternate, Method::POST, inference.clone()),
+                Err(AdmissionError::Destination)
+            ));
+        }
+    }
+    for url in [approved.issuer.clone(), approved.exchange.clone()] {
+        assert!(matches!(
+            Destination::new(approved.clone(), Method::POST, url),
+            Err(AdmissionError::Destination)
+        ));
+    }
+    assert!(Destination::new(approved, Method::POST, inference).is_ok());
 }
