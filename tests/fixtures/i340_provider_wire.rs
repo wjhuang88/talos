@@ -21,9 +21,7 @@ impl Family {
     fn path(self) -> &'static str {
         match self {
             Self::Anthropic => "/v1/messages",
-            Self::Chat => {
-                "/v1/chat/completions"
-            }
+            Self::Chat => "/v1/chat/completions",
             Self::Responses => "/v1/responses",
         }
     }
@@ -34,7 +32,9 @@ impl Family {
                 "event: content_block_delta\ndata: {\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"i340 fixture success\"}}\n\n",
                 "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n",
             ),
-            Self::Chat => "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"i340 fixture success\"},\"finish_reason\":\"stop\"}]}\n\n",
+            Self::Chat => {
+                "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"i340 fixture success\"},\"finish_reason\":\"stop\"}]}\n\n"
+            }
             Self::Responses => concat!(
                 "data: {\"type\":\"response.created\"}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"delta\":\"i340 fixture success\"}\n\n",
