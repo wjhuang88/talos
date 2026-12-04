@@ -40,3 +40,6 @@ unicode-segmentation = { version = "1.13.3", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1.53.1", features = ["test-util"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+talos-tools = { version = "0.11.2", path = "../talos-tools", default-features = false, features = ["windows-shell-test-observer"] }
