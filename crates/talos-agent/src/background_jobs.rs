@@ -182,6 +182,16 @@ pub(crate) struct BackgroundJobSupervisor {
     inner: Arc<SupervisorInner>,
 }
 
+async fn wait_for_shutdown_state<T>(changed: &Notify, mut observe: impl FnMut() -> Option<T>) -> T {
+    loop {
+        let notified = changed.notified();
+        if let Some(result) = observe() {
+            return result;
+        }
+        notified.await;
+    }
+}
+
 impl BackgroundJobSupervisor {
     pub(crate) fn new(
         event_tx: mpsc::UnboundedSender<SessionEvent>,
@@ -387,7 +397,7 @@ impl BackgroundJobSupervisor {
     }
 
     async fn wait_for_shutdown_completion(&self) -> Result<(), String> {
-        loop {
+        wait_for_shutdown_state(&self.inner.state_changed, || {
             let status = {
                 match self.inner.state.lock() {
                     Ok(state) => {
@@ -410,12 +420,13 @@ impl BackgroundJobSupervisor {
                 }
             };
             match status {
-                Some((0, errors)) if errors.is_empty() => return Ok(()),
-                Some((0, errors)) => return Err(errors.join("; ")),
-                Some(_) => self.inner.state_changed.notified().await,
-                None => return Err("background supervisor state is unavailable".to_owned()),
+                Some((0, errors)) if errors.is_empty() => Some(Ok(())),
+                Some((0, errors)) => Some(Err(errors.join("; "))),
+                Some(_) => None,
+                None => Some(Err("background supervisor state is unavailable".to_owned())),
             }
-        }
+        })
+        .await
     }
 
     async fn close_admission_after_launches(&self) {
@@ -446,18 +457,14 @@ impl BackgroundJobSupervisor {
 
     pub(crate) async fn finalize(&self) -> Result<(), String> {
         self.begin_shutdown();
-        loop {
-            if let Some(result) = self
-                .inner
+        wait_for_shutdown_state(&self.inner.shutdown_complete, || {
+            self.inner
                 .shutdown_state
                 .lock()
                 .ok()
                 .and_then(|state| state.result.clone())
-            {
-                return result;
-            }
-            self.inner.shutdown_complete.notified().await;
-        }
+        })
+        .await
     }
 
     fn release_reservation(&self, id: &BackgroundJobId) {
@@ -1545,6 +1552,29 @@ mod tests {
         assert!(
             state.jobs.contains_key(&id),
             "output retention is independent"
+        );
+    }
+
+    #[test]
+    fn shutdown_observes_last_broadcast_during_state_check() {
+        use std::future::Future;
+        use std::task::{Context, Poll, Waker};
+
+        let changed = Notify::new();
+        let mut completed = false;
+        let mut waiter = std::pin::pin!(wait_for_shutdown_state(&changed, || {
+            let observed = completed;
+            if !completed {
+                completed = true;
+                changed.notify_waiters();
+            }
+            observed.then_some(())
+        }));
+        assert_eq!(
+            waiter
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop())),
+            Poll::Ready(())
         );
     }
 
