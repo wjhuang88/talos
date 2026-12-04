@@ -148,3 +148,19 @@ and reported `windows_direct_powershell_walkthrough_records_exact_head_and_timeo
 The workspace now checks that success line after the Cargo invocation. The
 workflow and change-classification fix merged at ea5d2526130a845547583852981f8f48ed02ee4b.
 [Windows workspace log](https://github.com/wjhuang88/talos/actions/runs/47239429850/job/144729190891)
+
+At e07ac7f534e701180ff659608170cfd2c2bcf387, the Windows workspace passed
+`compact_text::tests::fork_append_byte_boundary_is_inclusive_and_rejects_overflow`
+and `fork_receipt::tests::append_cannot_exceed_physical_limit_when_logical_records_still_fit`
+once each. The first exercises the production length checks with integer inputs.
+The second verifies refusal through the real append API and compares the on-disk
+digest. The implementation merged at 13213ce71235c3ba21644debc1c39e5157eb0fdc.
+[Windows workspace](https://github.com/wjhuang88/talos/actions/runs/47255059090/job/144781281700)
+
+At reviewed candidate 7e3e3833639ee0aaeb9f4a84241314b3d33c2bf1,
+`background_jobs::tests::shutdown_observes_last_broadcast_during_state_check`
+passed on Windows and macOS. With subscription after observation the same
+controlled broadcast produced Pending. Subscribing before observation yielded
+Ready in one poll. The fix reached main at 71bafd4b7010c9746e1666dac9d52bc9fd12d578.
+[Windows](https://github.com/wjhuang88/talos/actions/runs/47260666814/job/144800268630)
+[macOS](https://github.com/wjhuang88/talos/actions/runs/47260666814/job/144800268595)
