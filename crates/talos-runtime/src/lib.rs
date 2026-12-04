@@ -928,7 +928,7 @@ pub use talos_core::session::{
 };
 pub use talos_core::submission::{
     PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
-    SubmissionReceiptDisposition, SubmissionRejectionReason, SubmissionSource,
+    SubmissionReceipt, SubmissionReceiptDisposition, SubmissionRejectionReason, SubmissionSource,
 };
 pub use talos_core::tool::{
     AgentTool, AtomicCreateCapability, AuthorizedToolInvocation, BrowserRawArguments,
@@ -2163,6 +2163,39 @@ impl RuntimeHandle {
             operation_id,
         })
         .await
+    }
+
+    /// Generation to bind to new structured submissions.
+    pub fn session_generation(&self) -> u64 {
+        self.session_generation
+    }
+
+    /// Submits an immutable batch and waits for the admission receipt.
+    pub async fn submit_structured_tracked(
+        &self,
+        submission: StructuredSubmission,
+    ) -> RuntimeResult<SubmissionReceipt> {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        self.send_admitted(SessionOp::SubmitStructuredTracked {
+            submission,
+            receipt_tx: Some(tx),
+        })
+        .await?;
+        rx.recv().await.ok_or(RuntimeError::CommandChannelClosed)
+    }
+
+    /// Queries durable custody without admitting a batch.
+    pub async fn reconcile_structured_tracked(
+        &self,
+        submission: StructuredSubmission,
+    ) -> RuntimeResult<SubmissionReceipt> {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        self.send_admitted(SessionOp::ReconcileStructuredTracked {
+            submission,
+            receipt_tx: Some(tx),
+        })
+        .await?;
+        rx.recv().await.ok_or(RuntimeError::CommandChannelClosed)
     }
 
     /// Submits a user message as a new turn.
@@ -3894,6 +3927,153 @@ mod tests {
             .shutdown()
             .await
             .expect("legacy wrapper joins report");
+    }
+
+    #[tokio::test]
+    async fn selected_turn_missed_final_request_returns_input_to_host() {
+        tokio::time::timeout(Duration::from_secs(15), async {
+            let root = tempfile::tempdir().expect("workspace");
+            let entered = Arc::new(Notify::new());
+            let release = Arc::new(Notify::new());
+            struct CountedGate(GatedModel, Arc<AtomicUsize>);
+            #[async_trait]
+            impl LanguageModel for CountedGate {
+                async fn stream(
+                    &self,
+                    messages: &[Message],
+                ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+                    self.1.fetch_add(1, Ordering::SeqCst);
+                    self.0.stream(messages).await
+                }
+            }
+            let calls = Arc::new(AtomicUsize::new(0));
+            let open = |name: &str| {
+                RuntimeBuilder::new()
+                    .provider(Arc::new(CountedGate(
+                        GatedModel {
+                            entered: entered.clone(),
+                            release: release.clone(),
+                        },
+                        calls.clone(),
+                    )))
+                    .durable_session(
+                        DurableSession::open_or_create(root.path(), name).expect("session"),
+                    )
+                    .build()
+                    .expect("runtime")
+            };
+            let mut runtime = open("expert");
+            let sibling = open("sibling");
+            let generation = runtime.session_generation();
+            let batch = |id: &str, kind| StructuredSubmission {
+                id: id.into(),
+                sender_generation: generation,
+                source: SubmissionSource::User,
+                items: vec![SubmissionItem {
+                    id: format!("item-{id}"),
+                    enqueue_sequence: 1,
+                    kind,
+                    text: id.into(),
+                    attachments: vec![],
+                }],
+            };
+            let initial = runtime
+                .submit_structured_tracked(batch("initial", SubmissionKind::UserTurn))
+                .await
+                .expect("initial");
+            entered.notified().await;
+            let steering = batch(
+                "supplement",
+                SubmissionKind::SelectedTurn(initial.receipt_id.parse().expect("receipt")),
+            );
+            let accepted = runtime
+                .submit_structured_tracked(steering.clone())
+                .await
+                .expect("admit");
+            assert_eq!(
+                accepted.disposition,
+                SubmissionReceiptDisposition::AcceptedPending
+            );
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(steering.clone())
+                    .await
+                    .expect("retry")
+                    .receipt_id,
+                accepted.receipt_id
+            );
+            assert_eq!(
+                sibling
+                    .submit_structured_tracked(steering.clone())
+                    .await
+                    .expect("sibling")
+                    .disposition,
+                SubmissionReceiptDisposition::Rejected {
+                    reason: SubmissionRejectionReason::TargetTurnUnavailable
+                }
+            );
+            let mut conflict = steering.clone();
+            conflict.items[0].kind = SubmissionKind::SelectedTurn(uuid::Uuid::new_v4());
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(conflict)
+                    .await
+                    .expect("changed target")
+                    .disposition,
+                SubmissionReceiptDisposition::Rejected {
+                    reason: SubmissionRejectionReason::IdentityConflict
+                }
+            );
+            release.notify_one();
+            collect_until_turn_completed(&mut runtime)
+                .await
+                .expect("initial completion");
+            let released = SubmissionReceiptDisposition::AlreadyAccepted {
+                state: PendingSubmissionState::TerminalCancelled,
+                turn_id: None,
+            };
+            assert_eq!(
+                runtime
+                    .reconcile_structured_tracked(steering.clone())
+                    .await
+                    .expect("settlement")
+                    .disposition,
+                released
+            );
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(steering.clone())
+                    .await
+                    .expect("settled retry")
+                    .disposition,
+                released
+            );
+            assert_eq!(calls.load(Ordering::SeqCst), 1);
+            runtime
+                .submit_structured_tracked(batch("explicit resume", SubmissionKind::UserTurn))
+                .await
+                .expect("resume");
+            entered.notified().await;
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
+            release.notify_one();
+            collect_until_turn_completed(&mut runtime)
+                .await
+                .expect("resume completion");
+            runtime.shutdown().await.expect("shutdown");
+            sibling.shutdown().await.expect("sibling shutdown");
+            let reopened = open("expert");
+            assert_eq!(
+                reopened
+                    .reconcile_structured_tracked(steering)
+                    .await
+                    .expect("reconcile after restart")
+                    .disposition,
+                released
+            );
+            reopened.shutdown().await.expect("shutdown");
+        })
+        .await
+        .expect("bounded regression");
     }
 
     #[tokio::test]
