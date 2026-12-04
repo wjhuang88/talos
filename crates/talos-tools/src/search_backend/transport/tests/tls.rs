@@ -1,4 +1,5 @@
 use super::*;
+use crate::search_backend::transport::hosted::{HostedMedia, HostedPhase, HostedTransport};
 use std::{
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
@@ -729,6 +730,133 @@ async fn caller_abort_closes_waiting_connect_before_any_tls_application_start() 
     fixture.event("connect_seen").await;
     task.abort();
     assert!(task.await.expect_err("aborted").is_cancelled());
+    fixture.event("proxy_closed").await;
+    let receipt = fixture.finish();
+    assert_eq!(count(&receipt, "proxy_connections"), 1);
+    assert_eq!(count(&receipt, "tls_connections"), 0);
+    assert!(requests(&receipt).is_empty());
+}
+
+fn hosted_tls_transport(
+    fixture: &Fixture,
+    url: &Url,
+    proxy: Option<Arc<TransportProxy>>,
+) -> HostedTransport {
+    let manifest = scoped(
+        &[(url, Method::POST)],
+        proxy.as_ref().map(|snapshot| snapshot.endpoint().clone()),
+        loopback(),
+        0,
+    );
+    let authority = Arc::new(Authority {
+        manifest: manifest.clone(),
+        revoked: Arc::new(AtomicBool::new(false)),
+    });
+    let mut transport = HostedTransport::new(
+        manifest,
+        url.clone(),
+        authority,
+        dns(fixture.port("proxy_port")),
+        proxy,
+    )
+    .expect("hosted transport");
+    transport.trust_fixture_root(
+        reqwest::Certificate::from_pem(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/search-tls/root.pem"
+        )))
+        .expect("public test CA"),
+    );
+    transport
+}
+
+fn hosted_proxy_snapshot(
+    fixture: &Fixture,
+    url: &Url,
+    bypass: &str,
+) -> Option<Arc<TransportProxy>> {
+    TransportProxy::from_snapshot(
+        &format!(
+            "http://proxy-fixture.invalid:{}",
+            fixture.port("proxy_port")
+        ),
+        bypass,
+        &[endpoint(url, &Method::POST)],
+    )
+    .expect("proxy snapshot")
+}
+
+#[tokio::test]
+async fn hosted_frozen_proxy_snapshot_and_bypass_have_distinct_connection_receipts() {
+    for bypass in [false, true] {
+        let fixture = Fixture::new("leaf.pem", "tunnel");
+        let url = fixture.url("127.0.0.1", "/mcp");
+        let proxy = hosted_proxy_snapshot(&fixture, &url, if bypass { "127.0.0.1" } else { "" });
+        assert_eq!(proxy.is_none(), bypass);
+        let mut transport = hosted_tls_transport(&fixture, &url, proxy);
+        // A later snapshot decision cannot mutate the previously bound transport.
+        let later = hosted_proxy_snapshot(&fixture, &url, if bypass { "" } else { "127.0.0.1" });
+        assert_eq!(later.is_some(), bypass);
+        let response = transport
+            .post(HostedPhase::Initialize, b"{}".to_vec())
+            .await
+            .expect("verified hosted POST");
+        assert_eq!(response.status, 200);
+        assert_eq!(response.media, Some(HostedMedia::Json));
+        assert_eq!(response.body, b"{}");
+        let port = fixture.port("tls_port");
+        let receipt = fixture.finish();
+        assert_eq!(count(&receipt, "proxy_connections"), u64::from(!bypass));
+        assert_eq!(count(&receipt, "tls_connections"), 1);
+        assert_eq!(requests(&receipt).len(), 1);
+        let request = requests(&receipt)[0].as_str().expect("application receipt");
+        assert!(request.starts_with("POST /mcp HTTP/1.1"));
+        assert!(request.ends_with("\r\n\r\n{}"));
+        if !bypass {
+            let connect = receipt["connect"][0].as_str().expect("CONNECT receipt");
+            assert!(connect.starts_with(&format!("CONNECT 127.0.0.1:{port} HTTP/1.1")));
+            assert!(!connect.contains("{}"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn hosted_proxy_denial_and_tls_identity_failure_never_send_application_post() {
+    for (certificate, mode, tls_connections) in
+        [("leaf.pem", "deny", 0), ("host-only.pem", "tunnel", 1)]
+    {
+        let fixture = Fixture::new(certificate, mode);
+        let url = fixture.url("127.0.0.1", "/mcp");
+        let proxy = hosted_proxy_snapshot(&fixture, &url, "");
+        let mut transport = hosted_tls_transport(&fixture, &url, proxy);
+        assert!(
+            transport
+                .post(HostedPhase::Initialize, b"{}".to_vec())
+                .await
+                .is_err()
+        );
+        let receipt = fixture.finish();
+        assert_eq!(count(&receipt, "proxy_connections"), 1);
+        assert_eq!(count(&receipt, "tls_connections"), tls_connections);
+        assert!(requests(&receipt).is_empty());
+        assert_eq!(count(&receipt, "plain_connections"), 0);
+    }
+}
+
+#[tokio::test]
+async fn hosted_abort_during_connect_closes_proxy_without_tls_or_application_post() {
+    let fixture = Fixture::new("leaf.pem", "hold");
+    let url = fixture.url("127.0.0.1", "/mcp");
+    let proxy = hosted_proxy_snapshot(&fixture, &url, "");
+    let mut transport = hosted_tls_transport(&fixture, &url, proxy);
+    let task = tokio::spawn(async move {
+        transport
+            .post(HostedPhase::Initialize, b"{}".to_vec())
+            .await
+    });
+    fixture.event("connect_seen").await;
+    task.abort();
+    assert!(matches!(task.await, Err(error) if error.is_cancelled()));
     fixture.event("proxy_closed").await;
     let receipt = fixture.finish();
     assert_eq!(count(&receipt, "proxy_connections"), 1);
