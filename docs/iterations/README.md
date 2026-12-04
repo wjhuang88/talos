@@ -4,19 +4,19 @@
 
 [I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, implementation merged in #1142; crates.io SDK publication pending.
 
-[I348: Continuous CI quality](I348-continuous-ci-quality.md) — #1113, complete on closeout publication.
+[I348: Continuous CI quality](I348-continuous-ci-quality.md) — Complete.
 
-[I347: Reproducibility qualification](I347-test-reproducibility-qualification.md) — #1111, complete on closeout publication, evidence #1116.
+[I347: Reproducibility qualification](I347-test-reproducibility-qualification.md) — Complete.
 
-[I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — #1106, Complete on closeout publication, evidence #1171.
+[I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — Complete.
 
-[I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — #1103, complete on closeout publication, evidence #1105.
+[I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — Complete.
 
-[I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — #1097, complete, evidence #1101.
+[I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — Complete.
 
-[I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) - TEST-005-B / #1092 Complete / Closed on closeout publication; #1096 evidence merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`. Reconcile #1092 after closeout reaches main.
+[I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) — Complete.
 
-[I342: CI failure census](I342-ci-failure-census.md) - TEST-005-A / #1070, Complete / Closed on closeout publication; #1090 evidence merged at `972137e5cb0aa4bb8ae98562c0fb233286863cce`.
+[I342: CI failure census](I342-ci-failure-census.md) — Complete.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
 
