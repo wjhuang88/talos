@@ -63,7 +63,7 @@ the F sample counts establish the tested behavior at their recorded revisions.
 
 | Observation | Evidence still needed for closure | Responsible subsystem |
 |---|---|---|
-| P1 Windows receipt unavailable, run 46601089209 | Windows verified stage-specific refusals, the physical limit and persisted digest at 4f688f5f. The original log lacks the failure stage. #1106 retains the historical P1 for disposition. | Session / #1106, [#1127 verification](../../tasks/windows-fork-receipt-diagnostics.md) |
+| P1 Windows receipt unavailable, run 46601089209 | Single-core contention reproduced failure before the physical-size assertion. The #1123 fixture passed 3/3 under the same constraint. #1167 separately exercises the production length calculation without I/O or a clock. Windows passed both that boundary and the real append/digest test. The original Windows refusal stage remains unknown. [Native evidence](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7400335891) | Session / #1106, [#1127 verification](../../tasks/windows-fork-receipt-diagnostics.md) |
 | P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. The strict macOS fixture passed after the pipe-drain correction in #1145. Attribution of the historical failure still requires its shutdown phase and descendant state. | Desktop/runtime, #1106 |
 | P1 Windows actor checkpoint unavailable, CI4728 | The parent received a generic refusal for recover-user-5. Windows verified a controlled lease revocation at that call site in #1146 attempt 1. The historical refusal still lacks a typed cause. | Agent/Session, #1106 |
 | Missing installed projection, macOS at bed0c3282 | The original live provider request at step 2 or 4 lacked its projection before fork/reopen. The macOS projection-preservation and fork-recovery tests each passed twice at 7690f4cc. Attribution still requires the admission or installation outcome from the failing request. | Runtime, #1106 |
@@ -194,3 +194,13 @@ Cargo invocation. PR #1164 (ea5d2526130a845547583852981f8f48ed02ee4b)
 removed the empty I170 invocation and required the actual workspace test's
 success line. I302 module identity collection remains associated with #717.
 [F qualification, including exact native jobs](../../reference/TEST-005-F-reproducibility.md)
+
+### Background shutdown broadcast and the historical Desktop observation
+
+PR #1168 fixed a missed broadcast in both background shutdown waits. The
+controlled regression and exact-head native results are in the F record.
+The historical macOS harness finished 118 tests in 1.79 s. This rules out
+ordinary expiry of the 30 s total budget and the background finalizer's 3 s
+cap. The original report omitted the failing phase. An immediate receipt
+failure or durable reconciliation failure remains possible.
+[Historical run analysis](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7400015478)
