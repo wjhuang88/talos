@@ -1,6 +1,6 @@
 [I351: Host-selected turn steering](I351-turn-scoped-steering.md) — I351 / #1170 — Complete / Closed upon owner-first closeout publication; #1175 merged, Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`, CI #5176 12/12. Remaining #614 SDK migration stays Refinement / Unclaimed.
 
-[I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Active / Claimed proposed via #1157, ineffective until merge. Documentary research only, no operative policy or runtime change.
+[I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Review / Claimed proposed on research publication; #1157 effective. Documentary research only, no operative policy or runtime change.
 
 [I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, implementation merged in #1142; crates.io SDK publication pending.
 

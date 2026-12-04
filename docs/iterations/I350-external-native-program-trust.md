@@ -1,6 +1,6 @@
 # I350: External native-program trust boundary research
 
-Status: Active / Claimed on #1157 merge.
+Status: Review / Claimed (proposed on research publication).
 
 ## Collaboration Claim
 
@@ -15,7 +15,7 @@ Status: Active / Claimed on #1157 merge.
 | Governance Claim PR | #1157 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer continuation selects research only; requires independent exact-head security/API scope review and both governance validators/CI before merge; single-maintainer merge decision recorded separately. |
-| Implementation PR | Not started |
+| Implementation PR | #1162 |
 | Last Updated | 2026-12-03 |
 | Handoff / Release Condition | Effective only on #1157 merge; deliver reviewed documentary evidence and decision/handoff to #919, then owner-first closeout. Explicit accepted security decision and separate effective implementation claim required before runtime changes. |
 Story: HOST-TRUST-001 / #1154.
@@ -86,3 +86,8 @@ Use the full required-read list in the HOST-TRUST-001 owner. No user
 behavior changes; future accepted policy requires applicable security,
 architecture, CLI/SDK/MCP and Git compatibility documentation. This
 iteration does not publish or accept an operative ADR.
+
+
+## I350 consolidated research candidate — 2026-12-03
+
+[Consolidated T1–T4 proposal](../proposals/i350-external-native-program-trust-boundary.md) records the source/authority matrix, platform mechanisms and limitations, threat-model alternatives, non-operative decision text, future falsifiers and #919 handoff. Source baseline `72be3c4d9714dac4ca58de43b340394a68473d1a`; candidate preparation base `e2ec06a6daa9290d7f48ace6088fde607ff34508`. Issue evidence: [T1](https://github.com/wjhuang88/talos/issues/1154#issuecomment-7380953096), [T2/T3/T4](https://github.com/wjhuang88/talos/issues/1154#issuecomment-7382115201). Research content consolidated, local governance checks and independent security/API review pending. A retained, B1/runtime NOT APPROVED; #919 remains Open, #4657 deferred. No production code, new probes, operative ADR or policy changes. Completion evidence pending; do not mark Complete. This is a proposed draft only, not an effective status transition until valid publication.
