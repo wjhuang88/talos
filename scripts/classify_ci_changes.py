@@ -43,6 +43,8 @@ def _is_allowlisted_document(path: str) -> bool:
         return True
     if path.startswith("site/") and path.endswith(".html"):
         return True
+    if path == ".github/workflows/ci.yml":
+        return False
     return path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
 
 
