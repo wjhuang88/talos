@@ -407,18 +407,7 @@ fn rewrite_records(
         let mut physical_length = original.len();
         for entry in appended {
             let raw = encode_entry(entry).into_bytes();
-            physical_length = physical_length
-                .checked_add(raw.len())
-                .filter(|n| *n <= 64 * 1024 * 1024)
-                .ok_or_else(|| {
-                    SessionError::DurableTurn("fork physical transcript byte bound exceeded".into())
-                })?;
-            length = length
-                .checked_add(raw.len())
-                .filter(|n| *n <= 64 * 1024 * 1024)
-                .ok_or_else(|| {
-                    SessionError::DurableTurn("fork transcript byte bound exceeded".into())
-                })?;
+            (physical_length, length) = fork_append_lengths(physical_length, length, raw.len())?;
             records.push(raw);
         }
         receipt
@@ -864,6 +853,24 @@ fn scan_tlog_file(path: &Path) -> Result<SessionInfo, SessionError> {
     })
 }
 
+fn fork_append_lengths(
+    physical_length: usize,
+    length: usize,
+    appended: usize,
+) -> Result<(usize, usize), SessionError> {
+    let physical_length = physical_length
+        .checked_add(appended)
+        .filter(|n| *n <= 64 * 1024 * 1024)
+        .ok_or_else(|| {
+            SessionError::DurableTurn("fork physical transcript byte bound exceeded".into())
+        })?;
+    let length = length
+        .checked_add(appended)
+        .filter(|n| *n <= 64 * 1024 * 1024)
+        .ok_or_else(|| SessionError::DurableTurn("fork transcript byte bound exceeded".into()))?;
+    Ok((physical_length, length))
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -876,6 +883,21 @@ mod tests {
     use crate::store::SessionStore;
     use chrono::TimeZone;
     use std::io::Read;
+
+    #[test]
+    fn fork_append_byte_boundary_is_inclusive_and_rejects_overflow() {
+        const LIMIT: usize = 64 * 1024 * 1024;
+        assert_eq!(
+            fork_append_lengths(LIMIT - 1, LIMIT - 2, 1).expect("exact fit"),
+            (LIMIT, LIMIT - 1)
+        );
+        for physical in [LIMIT, usize::MAX] {
+            assert!(matches!(fork_append_lengths(physical, LIMIT - 1, 1),
+                Err(SessionError::DurableTurn(reason)) if reason == "fork physical transcript byte bound exceeded"));
+        }
+        assert!(matches!(fork_append_lengths(1, LIMIT, 1),
+            Err(SessionError::DurableTurn(reason)) if reason == "fork transcript byte bound exceeded"));
+    }
 
     #[test]
     fn atomic_replacement_preserves_header_and_refuses_malformed_header_without_mutation() {
