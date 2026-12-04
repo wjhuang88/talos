@@ -44,3 +44,7 @@ No pending-journal redesign, TLOG merge, automatic replay of ambiguous work, mul
 - Reliable callers can submit idempotently and reconcile uncertain delivery.
 - Convenience and tracked APIs share one canonical implementation path.
 - Retry/restart/generation tests prove no duplicate transcript entries or side effects.
+
+## Bounded child iteration
+
+I351 / #1170 — host-selected turn steering is proposed in #1172, effective only on merge. Remaining #614 SDK migration stays Refinement / Unclaimed.
