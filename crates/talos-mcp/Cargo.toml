@@ -9,11 +9,11 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-talos-agent = { version = "0.11.3", path = "../talos-agent" }
-talos-core = { version = "0.11.3", path = "../talos-core" }
-talos-plugin = { version = "0.11.3", path = "../talos-plugin" }
+talos-agent = { version = "0.11.4", path = "../talos-agent" }
+talos-core = { version = "0.11.4", path = "../talos-core" }
+talos-plugin = { version = "0.11.4", path = "../talos-plugin" }
 # I009-S4 begin
-talos-permission = { version = "0.11.3", path = "../talos-permission" }
+talos-permission = { version = "0.11.4", path = "../talos-permission" }
 rmcp = { version = "3.2.0", default-features = false, features = ["server", "client", "transport-io", "transport-child-process", "transport-async-rw", "transport-streamable-http-client-reqwest"] }
 # I009-S4 end
 tokio = { version = "1.53.1", features = ["full"] }
@@ -28,10 +28,10 @@ futures-util = "0.3.34"
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "json", "stream"] }
 
 [dev-dependencies]
-talos-sandbox = { version = "0.11.3", path = "../talos-sandbox" }
+talos-sandbox = { version = "0.11.4", path = "../talos-sandbox" }
 tempfile = "3"
 # I009-S4 begin
-talos-tools = { version = "0.11.3", path = "../talos-tools", default-features = false, features = ["file-write", "shell", "git", "network"] }
+talos-tools = { version = "0.11.4", path = "../talos-tools", default-features = false, features = ["file-write", "shell", "git", "network"] }
 # I009-S4 end
 
 [lints]
