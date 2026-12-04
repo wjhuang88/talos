@@ -295,7 +295,9 @@ async fn cancel_during_auth_recovery_preserves_other_waiter_without_resend() {
         ));
         assert_eq!(source.calls.load(Ordering::SeqCst), 2);
         source.release.notify_one();
-        let l2 = other.await.expect("independent waiter receives replacement");
+        let l2 = other
+            .await
+            .expect("independent waiter receives replacement");
         assert_ne!(l1, l2);
         resolver
             .validate_current(binding, l2, deadline())
