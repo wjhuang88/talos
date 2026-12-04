@@ -210,6 +210,10 @@ impl AppServerSession {
                 });
                 continue;
             }
+            if submission.selected_turn().is_some() {
+                self.release_targeted_submission(&submission);
+                continue;
+            }
             paused = true;
             let (images, image_bytes) = submission.image_totals();
             *pending_items = pending_items.saturating_add(submission.items.len());
@@ -229,11 +233,22 @@ impl AppServerSession {
         paused
     }
 
+    pub(super) fn release_targeted_submission(&self, submission: &StructuredSubmission) -> bool {
+        if let Err(error) = self.pending_store.cancel_unstarted(&submission.id) {
+            self.emit_custody_error("failed to settle unstarted turn-scoped steering", &error);
+            return false;
+        }
+        true
+    }
+
     pub(super) fn release_in_memory_pending_on_shutdown(
         &self,
         pending: &mut VecDeque<StructuredSubmission>,
     ) {
         for submission in pending.drain(..) {
+            if submission.selected_turn().is_some() {
+                self.release_targeted_submission(&submission);
+            }
             self.reject_submission(
                 &submission.id,
                 submission.sender_generation,
@@ -326,6 +341,7 @@ impl AppServerSession {
     pub(super) fn accept_durable_submission(
         &self,
         submission: StructuredSubmission,
+        current: Option<&ActiveStructuredTurn>,
         pending: &mut VecDeque<StructuredSubmission>,
         pending_items: &mut usize,
         pending_bytes: &mut usize,
@@ -379,6 +395,16 @@ impl AppServerSession {
 
         if let Err(reason) = validate_submission(&submission) {
             self.emit_admission_rejection(&submission, reason, receipt_tx);
+            return false;
+        }
+        if let Some(target) = submission.selected_turn()
+            && current.and_then(|turn| uuid::Uuid::parse_str(&turn.receipt_id).ok()) != Some(target)
+        {
+            self.emit_admission_rejection(
+                &submission,
+                SubmissionRejectionReason::TargetTurnUnavailable,
+                receipt_tx,
+            );
             return false;
         }
         if submission

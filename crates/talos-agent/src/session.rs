@@ -819,6 +819,18 @@ impl AppServerSession {
                         pending_image_bytes = pending_image_bytes.saturating_sub(image_bytes);
                     }
                     let structured = current_structured.take();
+                    // The worker has joined. Only batches never handed to it remain queued.
+                    pending.retain(|submission| {
+                        if submission.selected_turn().is_none() {
+                            return true;
+                        }
+                        if !self.release_targeted_submission(submission) {
+                            shutting_down = true;
+                        }
+                        subtract_submission_totals(submission, &mut pending_items, &mut pending_bytes,
+                            &mut pending_images, &mut pending_image_bytes);
+                        false
+                    });
                     match completed.and_then(Result::ok).flatten() {
                         Some(mut record) => {
                             let completion_events = std::mem::take(&mut record.completion_events);
@@ -1087,9 +1099,10 @@ impl AppServerSession {
                             }
                         }
                         SessionOp::SubmitStructured { submission } => {
-                            let resumes = submission.source != SubmissionSource::Scheduler;
+                            let resumes = submission.source != SubmissionSource::Scheduler && submission.selected_turn().is_none();
                             if self.accept_durable_submission(
                                 submission,
+                                current_structured.as_ref(),
                                 &mut pending,
                                 &mut pending_items,
                                 &mut pending_bytes,
@@ -1107,9 +1120,10 @@ impl AppServerSession {
                             submission,
                             receipt_tx,
                         } => {
-                            let resumes = submission.source != SubmissionSource::Scheduler;
+                            let resumes = submission.source != SubmissionSource::Scheduler && submission.selected_turn().is_none();
                             if self.accept_durable_submission(
                                 submission,
+                                current_structured.as_ref(),
                                 &mut pending,
                                 &mut pending_items,
                                 &mut pending_bytes,
@@ -1461,7 +1475,10 @@ impl AppServerSession {
             .iter()
             .position(|submission| submission.source == SubmissionSource::User)?;
         let submission = pending.remove(index)?;
-        if submission.common_kind() != Some(SubmissionKind::UserTurn) {
+        if !matches!(
+            submission.common_kind(),
+            Some(SubmissionKind::UserTurn | SubmissionKind::SelectedTurn(_))
+        ) {
             pending.insert(index, submission);
             return None;
         }
