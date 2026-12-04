@@ -1,6 +1,6 @@
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
-[Owner](backlog/active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Active / Claimed proposed via #1157 (ineffective until merge), I350 documentary research only; no operative policy or runtime implementation. #919 retains targeted compatibility scope and current refusal, A retained, B1/runtime NOT APPROVED.
+[Owner](backlog/active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Review / Claimed proposed on research publication; #1157 effective, [I350 proposal](proposals/i350-external-native-program-trust-boundary.md), documentary research only; no operative policy or runtime implementation. #919 retains targeted compatibility scope and current refusal, A retained, B1/runtime NOT APPROVED.
 
 ## INTEGRATION-002 / #623
 
