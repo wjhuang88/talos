@@ -522,10 +522,11 @@ impl AgentTool for HistorySearchTool {
             let delivery_deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
             let result = crate::checkpoint_history::HISTORY
                 .try_with(|history| {
-                    history.as_ref()?.query(
+                    history.as_ref()?.query_until(
                         input.query.as_deref(),
                         input.reference.as_deref(),
                         input.cursor.as_deref(),
+                        delivery_deadline,
                     )
                 })
                 .ok()

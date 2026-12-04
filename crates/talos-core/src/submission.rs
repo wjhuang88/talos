@@ -53,6 +53,8 @@ pub enum SubmissionKind {
     UserTurn,
     /// A request-preview diagnostic that must not call the Provider.
     PreviewRequest,
+    /// Inject only at a boundary of the turn identified by its initial admission receipt.
+    SelectedTurn(uuid::Uuid),
 }
 
 /// One recoverable input item inside a structured submission.
@@ -142,6 +144,14 @@ impl StructuredSubmission {
             .then_some(first)
     }
 
+    /// Target receipt shared by all items of a turn-scoped steering batch.
+    pub fn selected_turn(&self) -> Option<uuid::Uuid> {
+        match self.common_kind() {
+            Some(SubmissionKind::SelectedTurn(id)) => Some(id),
+            _ => None,
+        }
+    }
+
     /// Validates immutable identity, ordering, compatibility, and hard bounds.
     pub fn validate(&self) -> Result<(), SubmissionRejectionReason> {
         if self.id.is_empty()
@@ -152,6 +162,9 @@ impl StructuredSubmission {
             return Err(SubmissionRejectionReason::InvalidStructure);
         }
 
+        if self.selected_turn().is_some() && self.source != SubmissionSource::User {
+            return Err(SubmissionRejectionReason::InvalidStructure);
+        }
         let mut previous_sequence = None;
         let mut item_ids = std::collections::HashSet::with_capacity(self.items.len());
         for item in &self.items {
@@ -246,6 +259,8 @@ pub enum SubmissionRejectionReason {
     WrongSession,
     /// The addressed Session generation is stale or unknown.
     WrongGeneration,
+    /// The selected turn is not active on this runtime.
+    TargetTurnUnavailable,
     /// The identity already exists with different immutable content.
     IdentityConflict,
     /// The exact identity was accepted already.

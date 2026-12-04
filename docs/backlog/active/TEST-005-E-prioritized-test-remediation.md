@@ -1,12 +1,14 @@
 # TEST-005-E: Prioritized test remediation
 
-Status: Active / Claimed on claim publication.
+Status: Complete / Closed on closeout publication.
+
+Completion Commit: 7188a74d52b2ce7829b2f3010a776525fb401112
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-E / #1106 prioritized test remediation |
@@ -15,8 +17,8 @@ Status: Active / Claimed on claim publication.
 | Governance Claim PR | #1107 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
-| Implementation PR | Pending |
-| Last Updated | 2026-12-01 |
+| Implementation PR | #1171 |
+| Last Updated | 2026-12-04 |
 | Handoff / Release Condition | Effective on #1107 merge. Deliver named regressions, native results and owner dispositions. |
 
 Child of #1069. Deliver prioritized test remediation from the A census and B oracle inventory. Preserve the original failure and same-head rerun evidence. Track affected cases individually, retain their product owners, and require native execution where platform behavior is implicated.
@@ -55,21 +57,26 @@ each tested revision and native job. The separate Desktop auto-review sandbox
 error-text branch remains a P2 diagnostic concern for Desktop. Native shutdown
 acceptance does not exercise that branch.
 
-### Open causal investigations
+### Historical failures and recurrence review
 
-I346/#1106 retains the following observations until a narrower issue assumes
-ownership or the subsystem supplies causal evidence. Passing later revisions and
-the F sample counts establish the tested behavior at their recorded revisions.
+I346 ended retrospective attribution for the four observations below on
+2026-12-04. The retained failure artifacts lack the stage information needed
+to choose a unique cause. Original failures and negative controls remain in
+the census. A matching recurrence reopens investigation with the phase and
+receipt data now collected.
 
-| Observation | Evidence still needed for closure | Responsible subsystem |
+| Original observation | Verified disposition | Recent named executions on affected OS |
 |---|---|---|
-| P1 Windows receipt unavailable, run 46601089209 | Single-core contention reproduced failure before the physical-size assertion. The #1123 fixture passed 3/3 under the same constraint. #1167 separately exercises the production length calculation without I/O or a clock. Windows passed both that boundary and the real append/digest test. The original Windows refusal stage remains unknown. [Native evidence](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7400335891) | Session / #1106, [#1127 verification](../../tasks/windows-fork-receipt-diagnostics.md) |
-| P1 macOS ShutdownIncomplete, run 46601089209 | The original attempt exited before the descendant PID check. The strict macOS fixture passed after the pipe-drain correction in #1145. Attribution of the historical failure still requires its shutdown phase and descendant state. | Desktop/runtime, #1106 |
-| P1 Windows actor checkpoint unavailable, CI4728 | The parent received a generic refusal for recover-user-5. Windows verified a controlled lease revocation at that call site in #1146 attempt 1. The historical refusal still lacks a typed cause. | Agent/Session, #1106 |
-| Missing installed projection, macOS at bed0c3282 | The original live provider request at step 2 or 4 lacked its projection before fork/reopen. The macOS projection-preservation and fork-recovery tests each passed twice at 7690f4cc. Attribution still requires the admission or installation outcome from the failing request. | Runtime, #1106 |
+| Windows fork receipt, run 46601089209 | Contention reproduced the old fixture failure. The smaller inherited head passed 3/3 under that load. #1167 qualified the physical byte bound and unchanged digest. Original refusal stage unknown. | 5 passed, 0 failed |
+| macOS Desktop shutdown, run 46601089209 | #1145 qualified pipe draining under transient denial. #1168 fixed a separate missed broadcast. The historical report lacks the failing phase and PID states. | 5 passed, 0 failed |
+| Windows actor checkpoint search, CI4728 | Missing persistent history and expiry after query can reproduce the parent assertion. #1159 distinguishes these paths in new diagnostics. The older report lacks that evidence. The current query-budget defect is tracked in #1171. | 5 passed, 0 failed |
+| macOS Runtime checkpoint projection, bed0c3282 | The original failure preceded payload parsing and fork recovery. A stale-token control reproduced missing projection. #1156 qualified multiline refusal classification. The original admission result is unknown. | 8 passed, 0 failed |
 
-Each open P1 needs a verified fix or explicit maintainer acceptance with a
-separately tracked owner before Epic closure.
+Five completed CI runs contributed 15 native job logs, including a run that
+failed elsewhere. Four macOS preflights each ran the Runtime case twice. The
+fifth did not execute it. The observations span different commits. The
+maintainer accepted independent tracking of the separate Git discovery P1
+under #919. [Run links and disposition](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7401778763)
 
 ### Verified plugin step budget
 
@@ -204,3 +211,10 @@ ordinary expiry of the 30 s total budget and the background finalizer's 3 s
 cap. The original report omitted the failing phase. An immediate receipt
 failure or durable reconciliation failure remains possible.
 [Historical run analysis](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7400015478)
+
+### Additional native recurrence reports
+
+- **CI5103, Agent history continuation.** On Windows at 6d11a727 the parent timed out waiting for completion after three events. CI4827 and CI4913 had the same observable failure. The event discriminant does not identify the operation that stalled. The named test passed on #1171 attempt 2. Retain the original report under the Agent history continuation case in #1106. On recurrence, capture the last completed provider/history operation and terminal event before changing the timeout. [Original report](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7380196021) · [Later Windows sample](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144849718344)
+- **CI5117, Session fork recovery.** On macOS at 7d78bb92 the active-lock check passed, then recovery retired zero intents after lock release where one was expected. A's fingerprint ledger contains earlier failures of the same named test. The three calls in the test share one two-second recovery budget. The original count alone cannot distinguish an exhausted budget from another skip reason. The named test passed on #1171 attempt 1. Retain the original report under the Session fork recovery case in #1106. On recurrence, capture the recovery skip reason and remaining budget at the post-release call. [Original report](https://github.com/wjhuang88/talos/issues/1106#issuecomment-7382136921) · [Later macOS sample](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144832180082)
+
+Triage for CI5103 is P2 for the event-wait diagnostic under B's platform time-budget category. The observed effect was expiry of the fixture wait. Escalate to the Agent owner as P1 if a trace establishes an admitted user turn losing its terminal outcome. Triage for CI5117 is P2 for deferred cleanup of an unpublished intent. The lock-held assertion protected the partial file, and the observed failure was a zero retirement count on the first post-release sweep. Escalate to the Session owner as P1 if fresh-budget recovery repeatedly fails to make progress, removes protected data or exposes the unpublished child. Both named regressions remain active. Reopen #1106 on a matching fingerprint.
