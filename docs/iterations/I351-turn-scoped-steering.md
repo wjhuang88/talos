@@ -12,7 +12,7 @@ Status: Active proposed, effective only after the finalized claim merges into ma
 | Work Slice | RUNTIME-009 / #1170: embedded structured turn start, exact-generation and exact-turn steering, stable ID retry and durable disposition for host custody |
 | Claimed At | 2026-12-04 |
 | Source Issue | #1170 |
-| Governance Claim PR | Pending draft PR number |
+| Governance Claim PR | #1172 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer selected #1170 before the remaining #614 migration. Exact-head review, applicable CI and merge-time CAS required. |
 | Implementation PR | Not started |
