@@ -48,3 +48,5 @@ No pending-journal redesign, TLOG merge, automatic replay of ambiguous work, mul
 ## Bounded child iteration
 
 I351 / #1170 — host-selected turn steering is proposed in #1172, effective only on merge. Remaining #614 SDK migration stays Refinement / Unclaimed.
+
+Child [I351](../../iterations/I351-turn-scoped-steering.md) / #1170 is In Progress / Claimed upon merge of [#1172](https://github.com/wjhuang88/talos/pull/1172). The parent fields above describe the remaining #614 migration.
