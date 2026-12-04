@@ -6657,7 +6657,26 @@ fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
 
 #[tokio::test]
 async fn checkpoint_failure_reports_first_refused_stage_without_tool_payload() {
+    // Isolate tracing callsite interest from subscribers in other concurrent tests.
+    const CHILD: &str = "TALOS_TEST_CHECKPOINT_REFUSAL_CAPTURE_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", "session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload", "--nocapture"])
+            .env(CHILD, "1")
+            .output()
+            .expect("run refusal diagnostic fixture");
+        assert!(
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .contains("TALOS_REFUSAL_CAPTURE_VERIFIED"),
+            "refusal fixture failed: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+        return;
+    }
     run_checkpoint_actor_fixture(true).await;
+    println!("TALOS_REFUSAL_CAPTURE_VERIFIED");
 }
 
 #[tokio::test]
@@ -7922,7 +7941,8 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         let failure = checkpoint_turn_failure(&captured);
         assert!(
             revoked_reason.load(Ordering::Relaxed),
-            "parent must capture the revoked lease reason"
+            "parent must capture the revoked lease reason; failure={failure:?}, provider_step={}",
+            model.step.load(Ordering::SeqCst)
         );
         handle
             .sq_tx
