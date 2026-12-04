@@ -30,3 +30,7 @@ Build on ADR-056/058, the existing tracked admission and reconciliation operatio
 3. At the tool boundary, commit exactly one injection associated with the receipt. When turn finalization wins, settle host custody before reporting a definitive reclaimable result. A lost acknowledgement or interrupted write must never authorize duplicate delivery. Verify durable reconciliation across reopen and preserve existing journal and TLOG readers.
 4. Hold the final provider request, await admission, release a final response without tools, await settlement, and assert zero follow-up requests before explicit host admission. Verify retry/conflict, wrong turn/generation, sibling isolation, explicit follow-up compatibility and SDK-only use. Publish the contract in docs/reference/RUNTIME-SDK-CONTRACT.md.
 5. Validate with the pinned toolchain, affected crate tests, repository governance checks and exact-head CI. Review the public API and settlement race before merge. Roll back the opt-in entry point if custody cannot be established. Record completion evidence before owner-first closeout.
+
+## Selection inventory
+
+I324 Git compatibility and I346 test remediation retain existing scopes. Retain Review I277/I302/I318, deferred Planned I249, blocked I329 T3b and paused I164. Current open PRs cover history delivery deadlines, model catalog, trust research, lease lifecycle, provider authorization, TUI performance and MCP execution. The I351 branch search identified this governance branch. No scope transfers.
