@@ -4,7 +4,9 @@ use std::time::SystemTime;
 use aws_credential_types::Credentials;
 use aws_sigv4::http_request::{SignableBody, SignableRequest, SigningSettings, sign};
 use aws_sigv4::sign::v4;
-use reqwest::{Client, Request, header};
+#[cfg(test)]
+use reqwest::Client;
+use reqwest::{Request, header};
 use talos_core::provider::{ProviderError, ProviderResult};
 
 fn invalid(message: &'static str) -> ProviderError {
@@ -49,8 +51,7 @@ pub(crate) async fn dispatch(
             endpoint
         },
     );
-    let client = Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    let client = crate::inference_http::client_builder()
         .build()
         .map_err(|_| invalid("could not initialize Bedrock transport"))?;
     let mut request = client
@@ -83,8 +84,7 @@ pub(crate) async fn dispatch(
     if expires.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
         return Err(invalid("Bedrock ephemeral image expired before dispatch"));
     }
-    client
-        .execute(request)
+    crate::inference_http::execute(&client, request)
         .await
         .map_err(|_| ProviderError::NetworkError("Bedrock dispatch failed".into()))
 }
