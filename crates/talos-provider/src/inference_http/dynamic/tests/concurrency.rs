@@ -194,3 +194,169 @@ async fn cancellation_after_wire_admission_or_first_chunk_closes_response() {
         assert!(listener.accept().now_or_never().is_none());
     }
 }
+
+#[derive(Default)]
+struct RecoverySource {
+    calls: AtomicUsize,
+    started: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl CredentialSource for RecoverySource {
+    async fn acquire(
+        &self,
+        _binding: Binding,
+        mut cancellation: Cancellation,
+        _deadline: Instant,
+    ) -> CredentialResult<AcquiredCredential> {
+        let revision = self.calls.fetch_add(1, Ordering::SeqCst);
+        let material = if revision == 0 {
+            CANARY
+        } else {
+            self.started.notify_one();
+            tokio::select! {
+                biased;
+                () = cancellation.cancelled() => return Err(CredentialError::Cancelled),
+                () = self.release.notified() => {}
+            }
+            CANARY_L2
+        };
+        Ok(AcquiredCredential {
+            material: CredentialMaterial::new(material)?,
+            ttl: Some(Duration::from_secs(100)),
+            absolute_expiry: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn cancel_during_auth_recovery_preserves_other_waiter_without_resend() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let source = Arc::new(RecoverySource::default());
+        let context = CredentialContext::with_clock(source.clone(), Arc::new(Clock::default()));
+        let resolver = context.resolver();
+        let spec = BindingSpec {
+            profile: Uuid::new_v4(),
+            account: Uuid::new_v4(),
+            audience: Uuid::new_v4(),
+            source: Uuid::new_v4(),
+        };
+        resolver
+            .replace_profile(spec.profile, &[spec])
+            .expect("trusted enrollment");
+        let binding = resolver
+            .bind(
+                spec,
+                SourceSelection::Explicit(&[Source::Dynamic(spec.source)]),
+            )
+            .expect("binding");
+        let (_initial_cancel, initial_signal) = cancellation_pair();
+        let l1 = resolver
+            .acquire(binding, deadline(), initial_signal)
+            .await
+            .expect("initial lease");
+        let (origin, url) = listener().await;
+        let (target, _) = listener().await;
+        let sender = Sender::new(Destination::fixture(binding, url.clone()).expect("destination"))
+            .expect("client");
+        let (cancel, signal) = cancellation_pair();
+        let mut operation = std::pin::pin!(sender.send_with_replay(
+            &resolver,
+            l1,
+            request(url),
+            policy(ReplayPermission::AdapterVerified, 2),
+            deadline(),
+            signal,
+        ));
+        let recovery_started = async {
+            let mut first = accept(&origin, "Bearer i340-synthetic-bearer").await;
+            reply(
+                &mut first,
+                b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            source.started.notified().await;
+        };
+        tokio::select! {
+            () = recovery_started => {}
+            _ = &mut operation => panic!("operation ended before recovery barrier"),
+        }
+
+        // Poll the independent waiter into the same B flight before cancelling
+        // the inference. The producer cannot complete until explicitly released.
+        let (_other_cancel, other_signal) = cancellation_pair();
+        let mut other = std::pin::pin!(resolver.acquire(binding, deadline(), other_signal));
+        assert!(futures_util::poll!(&mut other).is_pending());
+        cancel.send_replace(true);
+        assert!(matches!(
+            operation.await,
+            Err(AdmissionError::Credential(CredentialError::Cancelled))
+        ));
+        assert_eq!(source.calls.load(Ordering::SeqCst), 2);
+        source.release.notify_one();
+        let l2 = other.await.expect("independent waiter receives replacement");
+        assert_ne!(l1, l2);
+        resolver
+            .validate_current(binding, l2, deadline())
+            .expect("replacement remains current");
+        context.shutdown(deadline()).await.expect("producer joined");
+        assert_eq!(source.calls.load(Ordering::SeqCst), 2);
+        assert!(origin.accept().now_or_never().is_none());
+        assert!(target.accept().now_or_never().is_none());
+    })
+    .await
+    .expect("bounded cancellation during acquisition");
+}
+
+#[tokio::test]
+async fn cancel_during_transport_backoff_prevents_second_dispatch() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let fixture = Fixture::new();
+        let lease = fixture.lease().await;
+        let (origin, url) = listener().await;
+        let (target, _) = listener().await;
+        let sender =
+            Sender::new(Destination::fixture(fixture.binding, url.clone()).expect("destination"))
+                .expect("client");
+        let (cancel, signal) = cancellation_pair();
+        let mut retry = policy(ReplayPermission::AdapterVerified, 2);
+        retry.backoff_base_ms = 60_000;
+        retry.backoff_max_ms = 60_000;
+        let mut operation = std::pin::pin!(sender.send_with_replay(
+            &fixture.resolver,
+            lease,
+            request(url),
+            retry,
+            deadline(),
+            signal,
+        ));
+        let backoff_started = async {
+            let mut first = accept(&origin, "Bearer i340-synthetic-bearer").await;
+            reply(
+                &mut first,
+                b"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            sender.backoff_started.notified().await;
+        };
+        tokio::select! {
+            () = backoff_started => {}
+            _ = &mut operation => panic!("operation ended before backoff barrier"),
+        }
+        cancel.send_replace(true);
+        assert!(matches!(
+            operation.await,
+            Err(AdmissionError::Credential(CredentialError::Cancelled))
+        ));
+        assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+        fixture
+            .resolver
+            .validate_current(fixture.binding, lease, deadline())
+            .expect("no auth recovery");
+        assert!(origin.accept().now_or_never().is_none());
+        assert!(target.accept().now_or_never().is_none());
+    })
+    .await
+    .expect("bounded cancellation during backoff");
+}

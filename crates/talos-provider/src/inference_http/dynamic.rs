@@ -152,6 +152,8 @@ impl AdmittedResponse {
 struct Sender {
     destination: Destination,
     client: Client,
+    #[cfg(test)]
+    backoff_started: tokio::sync::Notify,
 }
 
 impl Sender {
@@ -164,6 +166,8 @@ impl Sender {
         Ok(Self {
             destination,
             client,
+            #[cfg(test)]
+            backoff_started: tokio::sync::Notify::new(),
         })
     }
 
@@ -235,6 +239,8 @@ impl Sender {
                         policy.backoff_base_ms,
                         policy.backoff_max_ms,
                     );
+                    #[cfg(test)]
+                    self.backoff_started.notify_one();
                     tokio::select! {
                         biased;
                         () = cancellation.cancelled() => return Err(CredentialError::Cancelled.into()),
