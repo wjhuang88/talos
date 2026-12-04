@@ -989,10 +989,9 @@ impl History {
     ) -> Option<Value> {
         let _identity = self.lock_identity_for_delivery(deadline)?;
         let stopped = self.cancel.clone();
-        let budget = RecoveryWorkBudget::with_cancellation_check(
-            deadline.checked_duration_since(Instant::now())?,
-            move || stopped.is_cancelled() || Instant::now() >= deadline,
-        );
+        let budget = RecoveryWorkBudget::until_with_cancellation_check(deadline, move || {
+            stopped.is_cancelled()
+        });
         let mut index = SessionIndex::open_read_only(&self.path).ok()?;
         if let Some(evidence) = &self.archive {
             if !self.current_until(deadline)
