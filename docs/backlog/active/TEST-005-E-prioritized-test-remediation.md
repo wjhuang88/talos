@@ -178,3 +178,19 @@ macOS ran each twice. All six invocations passed. The historical macOS log
 still omits the failed request's admission outcome.
 [Windows](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440268)
 [macOS](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440086)
+
+### CI4728 delivery diagnostics and preflight qualification
+
+Two controlled Linux runs reproduced the historical parent assertions through
+different paths: missing persistent history and expiry after a successful query.
+The original Windows parent log cannot distinguish them. PR #1159
+(e2ec06a6daa9290d7f48ace6088fde607ff34508) records bounded refusal evidence;
+its Windows actor success and refusal tests passed. The original CI4728 failure
+stays in the census with unknown cause.
+
+PR #1161 (ffff41e2b74af0fe5eb58c9caa16397ae79e69f4) removed five completed
+I324 investigation steps and ran all 33 named Windows Git/process tests in one
+Cargo invocation. PR #1164 (ea5d2526130a845547583852981f8f48ed02ee4b)
+removed the empty I170 invocation and required the actual workspace test's
+success line. I302 module identity collection remains associated with #717.
+[F qualification, including exact native jobs](../../reference/TEST-005-F-reproducibility.md)

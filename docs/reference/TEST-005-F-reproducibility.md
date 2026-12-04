@@ -128,3 +128,23 @@ and `checkpoint_coding_tests::runtime_coding_artifact_survives_two_checkpoints_a
 Each passed once on Windows and twice within the macOS preflight job.
 [Windows](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440268)
 [macOS](https://github.com/wjhuang88/talos/actions/runs/47081692373/job/144168440086)
+
+The Windows workspace passed on #1159 candidate
+5804b92b3eef02b21f6cb6757dcf2de18ad4cb8d, merged as
+e2ec06a6daa9290d7f48ace6088fde607ff34508. The additional refusal evidence
+distinguishes missing persistent history from expiry during delivery. The
+original CI4728 parent process did not record that distinction.
+[Windows job](https://github.com/wjhuang88/talos/actions/runs/47124091504/job/144317248398)
+
+On #1161 candidate 4e8b1a2731222ec699241092997f12e5236a7b61, all 33 named
+Windows Git/process tests passed in one Cargo invocation. The observed step
+duration fell from 3m17s to 1m52s. The sample measures this step only.
+The change reached main in ffff41e2b74af0fe5eb58c9caa16397ae79e69f4.
+[Windows job](https://github.com/wjhuang88/talos/actions/runs/47137410152/job/144365446915)
+
+On attempt 1 of run 47239429850 the Windows workspace printed
+`I170_WALKTHROUGH exact_head=d605288aee300f895d08f293e0635c1d6f3d697e`
+and reported `windows_direct_powershell_walkthrough_records_exact_head_and_timeout_evidence ... ok`.
+The workspace now checks that success line after the Cargo invocation. The
+workflow and change-classification fix merged at ea5d2526130a845547583852981f8f48ed02ee4b.
+[Windows workspace log](https://github.com/wjhuang88/talos/actions/runs/47239429850/job/144729190891)
