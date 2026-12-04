@@ -1,12 +1,14 @@
 # I346: Prioritized test remediation
 
-Status: Active on claim publication.
+Status: Complete / Closed on closeout publication.
+
+Completion Commit: 7188a74d52b2ce7829b2f3010a776525fb401112
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | TEST-005-E / #1106 prioritized test remediation |
@@ -15,8 +17,8 @@ Status: Active on claim publication.
 | Governance Claim PR | #1107 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested completion of #1069 and authorized related merges after review and CI. |
-| Implementation PR | Pending |
-| Last Updated | 2026-12-01 |
+| Implementation PR | #1171 |
+| Last Updated | 2026-12-04 |
 | Handoff / Release Condition | Effective on #1107 merge. Deliver named regressions, native results and owner dispositions. |
 
 ## Selection and acceptance

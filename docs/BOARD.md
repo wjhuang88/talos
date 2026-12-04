@@ -12,7 +12,7 @@
 
 ## TEST-005 / #1069 — deterministic testing and CI reliability
 
-[TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic; remains open.
+[TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Complete on closeout publication.
 
 [TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md); the #1094 owner-first closeout merged and #1070 is closed. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes.
 
@@ -22,7 +22,7 @@
 
 [TEST-005-G](backlog/active/TEST-005-G-continuous-ci-quality.md) / #1113 — I348 Complete / Closed on closeout publication.
 
-[TEST-005-E](backlog/active/TEST-005-E-prioritized-test-remediation.md) / #1106 — I346, Active / Claimed on claim publication.
+[TEST-005-E](backlog/active/TEST-005-E-prioritized-test-remediation.md) / #1106 — I346, Complete on closeout publication, evidence #1171.
 
 [TEST-005-D](backlog/active/TEST-005-D-shared-test-infrastructure.md) / #1103: I345 Complete / Closed on closeout publication, evidence #1105.
 
