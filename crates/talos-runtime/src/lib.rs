@@ -656,7 +656,57 @@ pub mod composition;
 #[cfg(feature = "local-storage")]
 pub mod local_storage;
 
-pub use talos_agent::auto_resolver::AutoDecisionReport;
+pub use talos_agent::auto_resolver::{AutoDecisionReport, AutoRiskClass};
+
+/// Decision observed during approval, before final permission admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuntimeReviewOutcome {
+    /// Model recommended a single invocation.
+    AutoApproveOnce,
+    /// Assessment deferred to the configured host approval channel.
+    FallbackToHost,
+    /// Host approved the request.
+    HostApproved,
+    /// Host denied the request.
+    Denied,
+}
+
+/// Redacted decision event correlated with a product tool call.
+pub struct RuntimeReviewEvent {
+    /// Opaque permission-session identity.
+    pub session_id: String,
+    /// SHA-256 of the product tool call ID.
+    pub call_id_digest: String,
+    /// Decision source and disposition.
+    pub outcome: RuntimeReviewOutcome,
+}
+
+type ReviewSink = Arc<dyn Fn(RuntimeReviewEvent) + Send + Sync>;
+
+fn emit_review(sink: &Option<ReviewSink>, outcome: RuntimeReviewOutcome) {
+    if let Some(sink) = sink
+        && let Some((session_id, call_id_digest)) =
+            talos_agent::permission_pipeline::review_correlation()
+    {
+        sink(RuntimeReviewEvent {
+            session_id,
+            call_id_digest,
+            outcome,
+        });
+    }
+}
+
+/// Host policy for the dedicated, tool-free permission assessment model.
+pub struct RuntimeAutoEvaluator {
+    /// Dedicated evaluator chosen by the embedding host.
+    pub model: Arc<dyn LanguageModel>,
+    /// Maximum elapsed time for a single assessment.
+    pub timeout: std::time::Duration,
+    /// Maximum dispatches across this runtime, including failed attempts.
+    pub max_assessments: u64,
+    /// Locally classified risk classes eligible for model evaluation.
+    pub allowed_risks: Vec<AutoRiskClass>,
+}
 pub use talos_agent::evaluator::{
     EvaluatorAdmission, EvaluatorAssessor, EvaluatorError, EvaluatorFailure, EvaluatorOutcome,
     EvaluatorRequest, IndependentEvaluator, ProviderEvaluatorAssessor, ValidationEvidence,
@@ -930,6 +980,10 @@ pub enum RuntimeError {
     #[error("runtime provider is required")]
     MissingProvider,
 
+    /// The permission session could not invalidate outstanding approval proposals.
+    #[error("permission session invalidation failed")]
+    PermissionInvalidationFailed,
+
     /// A command could not be sent because the runtime actor is closed.
     #[error("runtime command channel is closed")]
     CommandChannelClosed,
@@ -1087,7 +1141,20 @@ struct RuntimeSandboxFallbackHandler {
 }
 
 struct RuntimeApprovalResolver {
+    review_sink: Option<ReviewSink>,
     inner: Arc<dyn ApprovalHandler>,
+}
+
+impl RuntimeApprovalResolver {
+    fn record(&self, choice: &ApprovalChoice) {
+        emit_review(
+            &self.review_sink,
+            match choice {
+                ApprovalChoice::Deny => RuntimeReviewOutcome::Denied,
+                _ => RuntimeReviewOutcome::HostApproved,
+            },
+        );
+    }
 }
 
 #[async_trait]
@@ -1098,7 +1165,7 @@ impl ApprovalResolver for RuntimeApprovalResolver {
         _remaining: std::time::Duration,
         explanation: Option<&str>,
     ) -> Result<ApprovalObservation, ApprovalResolverError> {
-        Ok(self
+        let result = self
             .inner
             .request_scoped_approval_observed(
                 &request.tool_name,
@@ -1107,7 +1174,9 @@ impl ApprovalResolver for RuntimeApprovalResolver {
                 &request.preview,
                 explanation,
             )
-            .await)
+            .await;
+        self.record(result.choice());
+        Ok(result)
     }
 
     async fn resolve_with_explanation(
@@ -1116,7 +1185,7 @@ impl ApprovalResolver for RuntimeApprovalResolver {
         _remaining: std::time::Duration,
         explanation: &str,
     ) -> Result<ApprovalChoice, ApprovalResolverError> {
-        Ok(self
+        let result = self
             .inner
             .request_scoped_approval_with_explanation(
                 &request.tool_name,
@@ -1125,7 +1194,9 @@ impl ApprovalResolver for RuntimeApprovalResolver {
                 &request.preview,
                 explanation,
             )
-            .await)
+            .await;
+        self.record(&result);
+        Ok(result)
     }
 
     async fn resolve(
@@ -1133,7 +1204,7 @@ impl ApprovalResolver for RuntimeApprovalResolver {
         request: PermissionApprovalRequest,
         _remaining: std::time::Duration,
     ) -> Result<ApprovalChoice, ApprovalResolverError> {
-        Ok(self
+        let result = self
             .inner
             .request_scoped_approval(
                 &request.tool_name,
@@ -1141,7 +1212,9 @@ impl ApprovalResolver for RuntimeApprovalResolver {
                 &request.summary_fields,
                 &request.preview,
             )
-            .await)
+            .await;
+        self.record(&result);
+        Ok(result)
     }
 
     fn grant_source(&self) -> GrantSource {
@@ -1188,7 +1261,9 @@ pub struct RuntimeBuilder {
     model_context_limit: u32,
     approval_handler: Option<Arc<dyn ApprovalHandler>>,
     auto_assistance: bool,
+    auto_evaluator: Option<RuntimeAutoEvaluator>,
     permission_mode: PermissionMode,
+    review_sink: Option<ReviewSink>,
     auto_report_sink: Option<Arc<dyn Fn(AutoDecisionReport) + Send + Sync>>,
     custom_prompt: Option<String>,
     append_prompt: Option<String>,
@@ -1266,7 +1341,9 @@ impl RuntimeBuilder {
             model_context_limit: 128_000,
             approval_handler: None,
             auto_assistance: false,
+            auto_evaluator: None,
             permission_mode: PermissionMode::Headless,
+            review_sink: None,
             auto_report_sink: None,
             custom_prompt: None,
             append_prompt: None,
@@ -1443,12 +1520,31 @@ impl RuntimeBuilder {
         self
     }
 
+    /// Selects a separate model, timeout and maximum dispatch count for permission assessment.
+    /// Zero dispatches routes eligible requests through manual fallback.
+    /// Enabling assistance and configuring manual fallback remain explicit.
+    pub fn auto_evaluator(mut self, evaluator: RuntimeAutoEvaluator) -> Result<Self, &'static str> {
+        let timeout = evaluator.timeout;
+        if timeout < std::time::Duration::from_millis(1) || timeout == std::time::Duration::MAX {
+            return Err("Auto assessment requires a finite timeout of at least one millisecond");
+        }
+        self.auto_evaluator = Some(evaluator);
+        Ok(self)
+    }
+
     /// Selects the permission evaluation mode; defaults to `Headless`.
     /// Interactive hosts must also supply an approval handler. This does not
     /// grant permissions or bypass explicit human checkpoints.
     #[must_use]
     pub fn permission_mode(mut self, mode: PermissionMode) -> Self {
         self.permission_mode = mode;
+        self
+    }
+
+    /// Receives correlated decisions without tool arguments or model output.
+    #[must_use]
+    pub fn review_sink(mut self, sink: Arc<dyn Fn(RuntimeReviewEvent) + Send + Sync>) -> Self {
+        self.review_sink = Some(sink);
         self
     }
 
@@ -1735,7 +1831,19 @@ impl RuntimeBuilder {
                 inner: handler.clone(),
             }) as Arc<dyn SandboxFallbackHandler>
         });
-        let provider_for_auto = provider.clone();
+        let install_auto = self.auto_evaluator.is_some() || self.auto_assistance;
+        let (auto_assessor, assessment_timeout) = match self.auto_evaluator {
+            Some(config) => (
+                ProviderAutoPermissionAssessor::new(config.model)
+                    .with_assessment_budget(config.max_assessments)
+                    .with_allowed_risks(config.allowed_risks),
+                config.timeout,
+            ),
+            None => (
+                ProviderAutoPermissionAssessor::new(provider.clone()),
+                std::time::Duration::MAX,
+            ),
+        };
         if let Some(receipt) = self
             .sandbox
             .as_ref()
@@ -1771,9 +1879,13 @@ impl RuntimeBuilder {
             .map_err(|error| RuntimeError::Agent(AgentError::ToolError(error.to_string())))?;
         let permission_state = Arc::new(PermissionSessionState::new((*agent_engine).clone()));
         let fallback_resolver = approval_handler.clone().map(|handler| {
-            Arc::new(RuntimeApprovalResolver { inner: handler }) as Arc<dyn ApprovalResolver>
+            Arc::new(RuntimeApprovalResolver {
+                inner: handler,
+                review_sink: self.review_sink.clone(),
+            }) as Arc<dyn ApprovalResolver>
         });
-        let resolver = if self.auto_assistance {
+        let mut session_auto = None;
+        let resolver = if install_auto {
             fallback_resolver.clone().map(|fallback| {
                 let lease = match ManagedWorkspaceLease::for_permission_session(
                     self.workspace_root.clone(),
@@ -1793,16 +1905,34 @@ impl RuntimeBuilder {
                         return fallback;
                     }
                 };
+                let control = AutoPermissionControl::new(self.auto_assistance);
+                session_auto = Some(control.clone());
                 let resolver = AutoPermissionResolver::new(
-                    Arc::new(ProviderAutoPermissionAssessor::new(provider_for_auto)),
+                    Arc::new(auto_assessor),
                     fallback,
                     lease,
-                    std::time::Duration::MAX,
-                    AutoPermissionControl::new(true),
+                    assessment_timeout,
+                    control,
                 );
-                let resolver = match self.auto_report_sink.clone() {
-                    Some(sink) => resolver.with_report_sink(sink),
-                    None => resolver,
+                let legacy = self.auto_report_sink.clone();
+                let events = self.review_sink.clone();
+                let resolver = if legacy.is_some() || events.is_some() {
+                    resolver.with_report_sink(Arc::new(move |report| {
+                        match report.outcome.as_str() {
+                            "allow_once" => {
+                                emit_review(&events, RuntimeReviewOutcome::AutoApproveOnce)
+                            }
+                            "human_required" => {
+                                emit_review(&events, RuntimeReviewOutcome::FallbackToHost)
+                            }
+                            _ => {}
+                        }
+                        if let Some(sink) = &legacy {
+                            sink(report);
+                        }
+                    }))
+                } else {
+                    resolver
                 };
                 Arc::new(resolver) as Arc<dyn ApprovalResolver>
             })
@@ -1810,7 +1940,7 @@ impl RuntimeBuilder {
             fallback_resolver
         };
         agent = agent.with_permission_pipeline(
-            permission_state,
+            permission_state.clone(),
             PermissionContext::new(
                 self.permission_mode,
                 if resolver.is_some() {
@@ -1933,6 +2063,7 @@ impl RuntimeBuilder {
             actor_task,
             runtime,
             finalizers,
+            Some((session_auto, permission_state)),
         );
 
         Ok(RuntimeHandle {
@@ -1960,7 +2091,36 @@ pub struct RuntimeHandle {
     primary_drop_armed: bool,
 }
 
+/// Availability and current mode of this session's configured Auto reviewer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuntimeAutoStatus {
+    /// A reviewer could not be installed or was not requested.
+    Unavailable,
+    /// The host has disabled model assessment.
+    Disabled,
+    /// Eligible requests may use the configured reviewer.
+    Enabled,
+}
+
 impl RuntimeHandle {
+    /// Reports the effective Auto mode, including failure to acquire a workspace lease.
+    pub fn auto_status(&self) -> RuntimeAutoStatus {
+        self.coordinator.auto_status()
+    }
+
+    /// Changes session Auto mode, invalidating outstanding permission proposals and
+    /// unstarted admissions before returning. Installed session grants are retained.
+    pub fn set_auto_enabled(&mut self, enabled: bool) -> RuntimeResult<RuntimeAutoStatus> {
+        self.coordinator.set_auto_enabled(enabled)
+    }
+
+    /// Close admission and revoke grants and pending decisions before switching accounts. Rebuild the
+    /// Runtime with the new account's provider and assessment configuration.
+    pub fn revoke_account(&mut self) -> RuntimeResult<()> {
+        self.coordinator.initiate_default();
+        self.coordinator.revoke_account()
+    }
+
     /// Fork the committed durable tip while the Actor is idle, returning the
     /// child UUID. The active runtime remains bound to its original session.
     /// Busy sessions and existing destination identities are rejected.
@@ -3386,6 +3546,7 @@ mod tests {
             actor_task,
             tokio::runtime::Handle::current(),
             registry,
+            None,
         );
 
         let report = coordinator
@@ -3931,6 +4092,7 @@ mod tests {
             actor_task,
             runtime_handle,
             RuntimeFinalizerRegistry::freeze(Vec::new()).expect("empty registry is valid"),
+            None,
         );
         let runtime = RuntimeHandle {
             session_generation: 0,
@@ -4214,6 +4376,7 @@ mod tests {
         use talos_core::tool::{ToolNetworkEndpoint, ToolNetworkManifest, ToolNetworkScope};
         let records = Arc::new(StdMutex::new(Vec::new()));
         let resolver = RuntimeApprovalResolver {
+            review_sink: None,
             inner: Arc::new(RecordingApprovalHandler::new(
                 ApprovalChoice::AlwaysApprove,
                 records.clone(),
@@ -4290,6 +4453,7 @@ mod tests {
             }
         }
         let observed = RuntimeApprovalResolver {
+            review_sink: None,
             inner: Arc::new(ObservingHost),
         }
         .resolve_observed(
@@ -5159,6 +5323,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn configured_disabled_reviewer_can_toggle_until_account_revocation() {
+        let dir = tempfile::tempdir().expect("workspace");
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(MockProvider::new()))
+            .workspace_root(dir.path())
+            .approval_handler(Arc::new(RecordingApprovalHandler::new(
+                ApprovalChoice::Deny,
+                Arc::new(StdMutex::new(Vec::new())),
+            )))
+            .auto_evaluator(RuntimeAutoEvaluator {
+                model: Arc::new(MockProvider::new()),
+                timeout: std::time::Duration::from_secs(1),
+                max_assessments: 1,
+                allowed_risks: vec![AutoRiskClass::BoundedReadOnlyCommand],
+            })
+            .expect("valid settings")
+            .build()
+            .expect("runtime");
+        assert_eq!(runtime.auto_status(), RuntimeAutoStatus::Disabled);
+        assert_eq!(
+            runtime.set_auto_enabled(true).expect("enable"),
+            RuntimeAutoStatus::Enabled
+        );
+        runtime.revoke_account().expect("revoke");
+        assert!(matches!(
+            runtime.set_auto_enabled(true),
+            Err(RuntimeError::RuntimeClosing)
+        ));
+        assert!(runtime.submit("stale account").await.is_err());
+        runtime.shutdown().await.expect("shutdown");
+    }
+
+    #[tokio::test]
     async fn auto_lease_failure_retains_manual_approval_and_reports_unavailable() {
         let dir = tempfile::tempdir().expect("workspace fixture");
         let missing = dir.path().join("absent-workspace");
@@ -5643,6 +5840,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn disabling_auto_during_host_fallback_discards_late_approval() {
+        struct WaitingHost {
+            entered: Arc<Notify>,
+            release: Arc<Notify>,
+        }
+
+        #[async_trait]
+        impl ApprovalHandler for WaitingHost {
+            async fn request_approval(&self, _: &str, _: &Value, _: &[String]) -> ApprovalChoice {
+                self.entered.notify_one();
+                self.release.notified().await;
+                ApprovalChoice::ApproveOnce
+            }
+        }
+
+        let workspace = tempfile::tempdir().expect("workspace");
+        let entered = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let executions = Arc::new(AtomicUsize::new(0));
+        let provider = MockProvider::new()
+            .with_tool_call("record_write", serde_json::json!({"message": "late"}))
+            .with_response("done");
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(provider))
+            .workspace_root(workspace.path())
+            .permission_mode(PermissionMode::Interactive)
+            .auto_assistance(true)
+            .approval_handler(Arc::new(WaitingHost {
+                entered: entered.clone(),
+                release: release.clone(),
+            }))
+            .tool(Arc::new(RecordingWriteTool {
+                executions: executions.clone(),
+            }))
+            .build()
+            .expect("runtime");
+        runtime.submit("record a write").await.expect("submit");
+        tokio::time::timeout(Duration::from_secs(5), entered.notified())
+            .await
+            .expect("host approval reached");
+        assert_eq!(
+            runtime.set_auto_enabled(false).expect("disable"),
+            RuntimeAutoStatus::Disabled
+        );
+        release.notify_one();
+        collect_until_turn_completed(&mut runtime)
+            .await
+            .expect("turn completed");
+        assert_eq!(executions.load(Ordering::SeqCst), 0);
+        runtime.shutdown().await.expect("shutdown");
+    }
+
+    #[tokio::test]
     async fn runtime_approval_handler_can_approve_ask_tool() {
         let provider = Arc::new(
             MockProvider::new()
@@ -5658,10 +5908,15 @@ mod tests {
             ApprovalChoice::ApproveOnce,
             approval_records.clone(),
         ));
+        let events = Arc::new(StdMutex::new(Vec::new()));
+        let captured = events.clone();
         let mut runtime = RuntimeBuilder::new()
             .provider(provider)
             .workspace_root(".")
             .approval_handler(approval_handler)
+            .review_sink(Arc::new(move |event| {
+                captured.lock().expect("event sink").push(event);
+            }))
             .tool(tool)
             .build()
             .expect("runtime builds");
@@ -5688,6 +5943,16 @@ mod tests {
                 serde_json::json!({"message": "approved"})
             );
             assert_eq!(records[0].summary_fields, vec!["message"]);
+        }
+
+        {
+            let events = events.lock().expect("events");
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].outcome, RuntimeReviewOutcome::HostApproved);
+            assert!(!events[0].session_id.is_empty());
+            let digest = &events[0].call_id_digest;
+            assert_eq!(digest.len(), 64);
+            assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()));
         }
 
         runtime.shutdown().await.expect("shutdown succeeds");

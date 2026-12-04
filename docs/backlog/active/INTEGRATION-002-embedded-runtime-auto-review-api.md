@@ -1,6 +1,6 @@
 # INTEGRATION-002: Embedded Runtime Auto Review API
 
-**Status**: Active on claim publication
+**Status**: Active; implementation merged, SDK publication pending
 **Type**: Runtime SDK / Product API Story
 **Parent Epic**: None
 
@@ -16,10 +16,10 @@
 | Source Issue | #623 |
 | Governance Claim PR | #1141 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Requires exact-head independent API/security review and CI before merge. |
-| Implementation PR | Pending |
-| Last Updated | 2026-12-02 |
-| Handoff / Release Condition | Activate only after ADR-109 and this claim reach main. Record implementation SHA and published SDK version separately. |
+| Authorization Evidence | Independent API/security review passed on 765c1ceafdd1f1ea2b619b23329221c3d4001339; CI #5116 passed all 12 jobs. |
+| Implementation PR | #1142 (merged) |
+| Last Updated | 2026-12-03 |
+| Handoff / Release Condition | Implementation merged at 4096be765c85bf535af95d72e76b4fbc6f661932. Record and verify the first crates.io talos-runtime version containing this commit before closing #623. |
 
 ## Goal And Boundary
 
@@ -72,3 +72,7 @@ operation expansion, implicit durable grants, recursive tool calls.
 
 This is separate from the completed I286 Desktop provider-failure evidence and from I287/H6. No
 Desktop four-week status changes are implied.
+
+## Implementation evidence
+
+[PR #1142](https://github.com/wjhuang88/talos/pull/1142) merged after independent API/security review and [CI #5116](https://github.com/wjhuang88/talos/actions/runs/47120128350). The named CLI parity test and both embedded SDK integration tests passed with Rust 1.99.0. The SDK contract and approval example on main describe the host configuration and fallback behavior.

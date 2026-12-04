@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+reuse_governance=false
+if [[ "${1:-}" == "--after-ci-governance" ]]; then
+  [[ "${GITHUB_ACTIONS:-}" == true && $# == 1 ]] || exit 2
+  reuse_governance=true
+  shift
+fi
 tag_name="${1:-}"
 workspace_version="$(sed -n '/^\[workspace.package\]/,/^\[/p' Cargo.toml | sed -n 's/^version = "\([^"]*\)"/\1/p' | head -n 1 | tr -d '\r')"
 
@@ -28,8 +34,10 @@ echo "release preflight: Talos version ${workspace_version}"
 ./scripts/validate_public_site.sh "v${workspace_version}"
 ./scripts/validate_installers.sh
 # Validate both the existing owner-document model and the collaboration claim extension.
-./scripts/validate_project_governance.sh .
-bash ./scripts/validate_collaboration_claims.sh .
+if [[ "$reuse_governance" == false ]]; then
+  ./scripts/validate_project_governance.sh .
+  bash ./scripts/validate_collaboration_claims.sh .
+fi
 python3 ./scripts/validate_text_boundary.py .
 python3 ./scripts/test_ci_change_classifier.py
 python3 ./scripts/audit_provider008a_projection.py
