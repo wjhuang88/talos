@@ -135,11 +135,13 @@ class ClassifierTests(unittest.TestCase):
         for path in (
             "AGENTS.md",
             "docs/sop/TESTING.md",
-            ".github/workflows/ci.yml",
             ".github/workflows/pages.yaml",
         ):
             with self.subTest(path=path):
                 self.assert_reduced(("M", path))
+
+    def test_native_ci_workflow_change_requires_full_validation(self) -> None:
+        self.assert_full(payload(("M", ".github/workflows/ci.yml")))
 
     def test_plain_text_governance_manifest_is_reduced(self) -> None:
         self.assert_reduced(("M", ".agent-governance/manifest.yaml"))

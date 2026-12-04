@@ -466,36 +466,6 @@ jobs:
           cargo test -p talos-tools --locked timeout_does_not_wait_for_descendant_pipe_eof -- --nocapture
           cargo test -p talos-tools --locked test_shell_metacharacters_pipe -- --nocapture
 
-      - name: I170 exact-head Windows direct walkthrough
-        shell: pwsh
-        env:
-          I170_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          $log = "i170-windows-direct-walkthrough.log"
-          "I170_WORKFLOW exact_head=${{ github.event.pull_request.head.sha || github.sha }}" | Tee-Object -FilePath $log
-          "I170_WORKFLOW event_sha=${{ github.sha }}" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW checked_out_head=$(git rev-parse HEAD)" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW runner_os=$env:RUNNER_OS" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW runner_name=$env:RUNNER_NAME" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW runner_arch=$env:RUNNER_ARCH" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW image_os=$env:ImageOS" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW image_version=$env:ImageVersion" | Tee-Object -FilePath $log -Append
-          cargo test -p talos-tools --locked windows_direct_powershell_walkthrough_records_exact_head_and_timeout_evidence -- --nocapture 2>&1 |
-            Tee-Object -FilePath $log -Append
-          $walkthroughExit = $LASTEXITCODE
-          if ($walkthroughExit -ne 0) {
-            exit $walkthroughExit
-          }
-
-      - name: Upload I170 Windows direct walkthrough
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: i170-windows-direct-walkthrough-${{ github.event.pull_request.head.sha || github.sha }}
-          path: i170-windows-direct-walkthrough.log
-          if-no-files-found: warn
-          retention-days: 14
-
       # Keep cold compilation outside the workspace execution watchdog. The
       # full checkpoint uses its package feature set, which can produce a
       # different agent binary from the workspace-unified test build.
@@ -516,6 +486,8 @@ jobs:
         # This does not suppress the earlier failure or run after cancellation.
         if: ${{ !cancelled() && steps.windows_test_build.outcome == 'success' }}
         timeout-minutes: 20
+        env:
+          I170_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: pwsh
         run: |
           # I302: installed-file identities, not loaded-process/module observations.
@@ -627,6 +599,9 @@ jobs:
             Select-String -Path windows-workspace-tests.log -Pattern "FAILED|failures:|test result: FAILED|error: test failed|panicked at" -Context 3,8 |
               Tee-Object -FilePath windows-workspace-failures.log
             exit $testExit
+          }
+          if (-not (Select-String -Quiet -Path windows-workspace-tests.log -Pattern '^test windows_direct_powershell_walkthrough_records_exact_head_and_timeout_evidence \.\.\. ok\s*$')) {
+            throw 'Required Windows PowerShell walkthrough did not pass in the workspace suite'
           }
           if (-not $moduleEvidenceComplete) {
             Write-Host 'I302 installed-module identity incomplete; workspace tests were still attempted.'
