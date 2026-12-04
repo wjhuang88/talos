@@ -965,19 +965,34 @@ impl History {
         }
     }
 
-    pub(crate) fn query(
+    #[cfg(test)]
+    fn query(
         &self,
         query: Option<&str>,
         reference: Option<&str>,
         cursor: Option<&str>,
     ) -> Option<Value> {
-        let deadline = Instant::now() + Duration::from_secs(2);
+        self.query_until(
+            query,
+            reference,
+            cursor,
+            Instant::now() + Duration::from_secs(2),
+        )
+    }
+
+    pub(crate) fn query_until(
+        &self,
+        query: Option<&str>,
+        reference: Option<&str>,
+        cursor: Option<&str>,
+        deadline: Instant,
+    ) -> Option<Value> {
         let _identity = self.lock_identity_for_delivery(deadline)?;
         let stopped = self.cancel.clone();
-        let budget =
-            RecoveryWorkBudget::with_cancellation_check(Duration::from_secs(2), move || {
-                stopped.is_cancelled()
-            });
+        let budget = RecoveryWorkBudget::with_cancellation_check(
+            deadline.checked_duration_since(Instant::now())?,
+            move || stopped.is_cancelled() || Instant::now() >= deadline,
+        );
         let mut index = SessionIndex::open_read_only(&self.path).ok()?;
         if let Some(evidence) = &self.archive {
             if !self.current_until(deadline)
@@ -1422,6 +1437,11 @@ mod tests {
         let history = History::prepare(&owner, &CancellationToken::new())
             .await
             .expect("history");
+        assert!(
+            history
+                .query_until(Some("retirementfact"), None, None, Instant::now())
+                .is_none()
+        );
         let page = history
             .query(Some("retirementfact"), None, None)
             .expect("active search");
