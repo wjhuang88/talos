@@ -1218,3 +1218,7 @@ ID. If the boundary is missed, reconciliation returns `AlreadyAccepted` with
 new ID after explicitly resuming. A turn-bound cancellation or error keeps its
 turn ID and does not authorize re-delivery. A first submission rejected with
 `TargetTurnUnavailable` leaves custody with the host.
+
+SDK source compatibility: downstream exhaustive matches on the pre-1.0 enums
+`SubmissionKind` and `SubmissionRejectionReason` must handle the new variants
+when upgrading. Previously serialized variants keep their original encoding.

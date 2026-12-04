@@ -4035,16 +4035,25 @@ async fn exercise_boundary_injection_with_gate(
     tokio::time::timeout(Duration::from_secs(5), entered.notified())
         .await
         .expect("tool entered");
+    let mut steering = structured_submission(
+        "steering",
+        "steering-item",
+        1,
+        "change the next step",
+        SubmissionSource::User,
+    );
+    if !cancel && !provider_error && !cancel_before && !compact {
+        let initial = store
+            .get("initial")
+            .expect("journal")
+            .expect("initial receipt");
+        steering.items[0].kind =
+            SubmissionKind::SelectedTurn(initial.receipt_id.parse().expect("receipt UUID"));
+    }
     handle
         .sq_tx
         .send(SessionOp::SubmitStructured {
-            submission: structured_submission(
-                "steering",
-                "steering-item",
-                1,
-                "change the next step",
-                SubmissionSource::User,
-            ),
+            submission: steering,
         })
         .await
         .expect("steering submit");

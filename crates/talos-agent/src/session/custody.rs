@@ -181,12 +181,12 @@ impl AppServerSession {
         pending_image_bytes: &mut u64,
         recent_submission_ids: &mut VecDeque<String>,
         recent_item_ids: &mut VecDeque<String>,
-    ) -> bool {
+    ) -> Option<bool> {
         let records = match self.pending_store.recover_unstarted() {
             Ok(records) => records,
             Err(error) => {
                 self.emit_custody_error("failed to recover pending submissions", &error);
-                return true;
+                return None;
             }
         };
         let mut paused = false;
@@ -211,7 +211,9 @@ impl AppServerSession {
                 continue;
             }
             if submission.selected_turn().is_some() {
-                self.release_targeted_submission(&submission);
+                if !self.release_targeted_submission(&submission) {
+                    return None;
+                }
                 continue;
             }
             paused = true;
@@ -230,7 +232,7 @@ impl AppServerSession {
             }
             enqueue_by_source(pending, submission);
         }
-        paused
+        Some(paused)
     }
 
     pub(super) fn release_targeted_submission(&self, submission: &StructuredSubmission) -> bool {

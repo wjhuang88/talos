@@ -483,6 +483,51 @@ impl AppServerSession {
         self.runtime_lease = None;
     }
 
+    async fn run_custody_fenced(&mut self) {
+        // Preserve observational reconciliation while refusing execution
+        // whose quota cannot be accounted for from orphan Running rows.
+        while let Some(op) = self.sq_rx.recv().await {
+            match op {
+                SessionOp::SubmitStructured { submission } => {
+                    self.emit_admission_rejection(
+                        &submission,
+                        SubmissionRejectionReason::SessionClosed,
+                        None,
+                    );
+                }
+                SessionOp::SubmitStructuredTracked {
+                    submission,
+                    receipt_tx,
+                } => {
+                    self.emit_admission_rejection(
+                        &submission,
+                        SubmissionRejectionReason::SessionClosed,
+                        receipt_tx.as_ref(),
+                    );
+                }
+                SessionOp::ReconcileStructured { submission }
+                | SessionOp::SubmitStructuredReconcile { submission } => {
+                    self.reconcile_submission(&submission, None);
+                }
+                SessionOp::ReconcileStructuredTracked {
+                    submission,
+                    receipt_tx,
+                }
+                | SessionOp::SubmitStructuredReconcileTracked {
+                    submission,
+                    receipt_tx,
+                } => {
+                    self.reconcile_submission(&submission, receipt_tx.as_ref());
+                }
+                SessionOp::Shutdown => break,
+                _ => self.emit_custody_error(
+                    "execution is fenced by unresolved durable custody",
+                    &"reconcile the original Turn before resuming",
+                ),
+            }
+        }
+    }
+
     async fn run_owned(&mut self) {
         let reconciliation_ok = self.reconcile_running_submissions();
         let recovery_fenced = !reconciliation_ok
@@ -504,48 +549,7 @@ impl AppServerSession {
                 }
             };
         if recovery_fenced {
-            // Preserve observational reconciliation while refusing execution
-            // whose quota cannot be accounted for from orphan Running rows.
-            while let Some(op) = self.sq_rx.recv().await {
-                match op {
-                    SessionOp::SubmitStructured { submission } => {
-                        self.emit_admission_rejection(
-                            &submission,
-                            SubmissionRejectionReason::SessionClosed,
-                            None,
-                        );
-                    }
-                    SessionOp::SubmitStructuredTracked {
-                        submission,
-                        receipt_tx,
-                    } => {
-                        self.emit_admission_rejection(
-                            &submission,
-                            SubmissionRejectionReason::SessionClosed,
-                            receipt_tx.as_ref(),
-                        );
-                    }
-                    SessionOp::ReconcileStructured { submission }
-                    | SessionOp::SubmitStructuredReconcile { submission } => {
-                        self.reconcile_submission(&submission, None);
-                    }
-                    SessionOp::ReconcileStructuredTracked {
-                        submission,
-                        receipt_tx,
-                    }
-                    | SessionOp::SubmitStructuredReconcileTracked {
-                        submission,
-                        receipt_tx,
-                    } => {
-                        self.reconcile_submission(&submission, receipt_tx.as_ref());
-                    }
-                    SessionOp::Shutdown => break,
-                    _ => self.emit_custody_error(
-                        "execution is fenced by unresolved Running custody",
-                        &"reconcile the original Turn before resuming",
-                    ),
-                }
-            }
+            self.run_custody_fenced().await;
             return;
         }
 
@@ -613,7 +617,7 @@ impl AppServerSession {
         > = None;
         let mut cancel_token: Option<CancellationToken> = None;
         let mut resume_user_after_cancel = false;
-        let mut paused = self.restore_pending_submissions(
+        let Some(mut paused) = self.restore_pending_submissions(
             &mut pending,
             &mut pending_items,
             &mut pending_bytes,
@@ -621,7 +625,10 @@ impl AppServerSession {
             &mut pending_image_bytes,
             &mut recent_submission_ids,
             &mut recent_item_ids,
-        );
+        ) else {
+            self.run_custody_fenced().await;
+            return;
+        };
         let mut shutting_down = false;
         let mut compact = manual_compaction::ManualCompaction::new(self.session_generation);
 

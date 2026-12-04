@@ -3935,12 +3935,27 @@ mod tests {
             let root = tempfile::tempdir().expect("workspace");
             let entered = Arc::new(Notify::new());
             let release = Arc::new(Notify::new());
+            struct CountedGate(GatedModel, Arc<AtomicUsize>);
+            #[async_trait]
+            impl LanguageModel for CountedGate {
+                async fn stream(
+                    &self,
+                    messages: &[Message],
+                ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+                    self.1.fetch_add(1, Ordering::SeqCst);
+                    self.0.stream(messages).await
+                }
+            }
+            let calls = Arc::new(AtomicUsize::new(0));
             let open = |name: &str| {
                 RuntimeBuilder::new()
-                    .provider(Arc::new(GatedModel {
-                        entered: entered.clone(),
-                        release: release.clone(),
-                    }))
+                    .provider(Arc::new(CountedGate(
+                        GatedModel {
+                            entered: entered.clone(),
+                            release: release.clone(),
+                        },
+                        calls.clone(),
+                    )))
                     .durable_session(
                         DurableSession::open_or_create(root.path(), name).expect("session"),
                     )
@@ -3997,6 +4012,18 @@ mod tests {
                     reason: SubmissionRejectionReason::TargetTurnUnavailable
                 }
             );
+            let mut conflict = steering.clone();
+            conflict.items[0].kind = SubmissionKind::SelectedTurn(uuid::Uuid::new_v4());
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(conflict)
+                    .await
+                    .expect("changed target")
+                    .disposition,
+                SubmissionReceiptDisposition::Rejected {
+                    reason: SubmissionRejectionReason::IdentityConflict
+                }
+            );
             release.notify_one();
             collect_until_turn_completed(&mut runtime)
                 .await
@@ -4021,11 +4048,13 @@ mod tests {
                     .disposition,
                 released
             );
+            assert_eq!(calls.load(Ordering::SeqCst), 1);
             runtime
                 .submit_structured_tracked(batch("explicit resume", SubmissionKind::UserTurn))
                 .await
                 .expect("resume");
             entered.notified().await;
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
             release.notify_one();
             collect_until_turn_completed(&mut runtime)
                 .await
