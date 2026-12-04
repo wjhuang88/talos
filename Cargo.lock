@@ -9946,6 +9946,7 @@ dependencies = [
  "talos-runtime",
  "talos-sandbox",
  "talos-session",
+ "talos-tools",
  "tokio",
  "unicode-segmentation",
  "uuid",
