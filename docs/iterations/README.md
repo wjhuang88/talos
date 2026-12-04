@@ -58,9 +58,9 @@ All four child implementations are merged, ending with Bedrock #1009.
 
 # Iterations
 
-## I324 / GIT-COMPAT-001 — proposed Git 2.36 preflight claim
+## I324 / GIT-COMPAT-001 — Active / Claimed; production decision-blocked
 
-[I324](I324-git-236-preflight-compatibility.md) / [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): governance-only proposed [claim #920](https://github.com/wjhuang88/talos/pull/920), ineffective until merge. Native Windows Git 2.36 compatibility and independently reviewed unchanged prepared authorization are required; GIT-SNAPSHOT-001 and other Review/Active owners remain separate.
+[I324](I324-git-236-preflight-compatibility.md) / [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): #920 effective, six test-only candidates and #1153 decision evidence merged. I350 closed; no operative security change or native original Scoop acceptance. A retained, B1/runtime NOT APPROVED; #919 Open pending explicit decision/concrete evidence.
 
 ## I322 / STORE-002 C — Complete / Closed
 
