@@ -19,7 +19,6 @@ env:
 
 jobs:
   governance:
-    needs: remote-governance-reconciliation
     name: Project governance and claim registration
     runs-on: ubuntu-latest
     steps:
@@ -87,8 +86,8 @@ jobs:
 
   preflight:
     name: macOS workspace preflight
-    needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' }}
+    needs: [governance, remote-governance-reconciliation, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && needs.remote-governance-reconciliation.result == 'success' }}
     runs-on: macos-15
 
     steps:
@@ -173,7 +172,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo check --locked -p talos-runtime --features local-storage
           cargo clippy --locked -p talos-runtime --features local-storage --all-targets -- -D warnings
           cargo test --locked -p talos-runtime --features local-storage --lib
 
@@ -212,8 +210,8 @@ jobs:
 
   macos-plugins:
     name: macOS language plugins
-    needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    needs: [governance, remote-governance-reconciliation, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && needs.remote-governance-reconciliation.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -246,8 +244,8 @@ jobs:
 
   macos-desktop:
     name: macOS Desktop explicit feature
-    needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    needs: [governance, remote-governance-reconciliation, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && needs.remote-governance-reconciliation.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -308,8 +306,8 @@ jobs:
 
   windows-workspace:
     name: Windows workspace validation
-    needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    needs: [governance, remote-governance-reconciliation, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && needs.remote-governance-reconciliation.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: windows-latest
     # Desktop validation runs independently; this job retains all workspace gates.
     # Individual validation steps retain their own timeout limits.
@@ -363,12 +361,6 @@ jobs:
         shell: pwsh
         run: ./scripts/probe_windows_recovery_mapping.ps1
 
-      - name: Format
-        run: cargo fmt --all -- --check
-
-      - name: Check workspace
-        run: cargo check --workspace --locked
-
       - name: Clippy workspace
         run: cargo clippy --workspace --locked -- -D warnings
 
@@ -391,9 +383,9 @@ jobs:
             if ($listed -notcontains "${test}: test") {
               throw "Required Windows validation regression is missing: $test"
             }
-            cargo test -p talos-tools --features project-management --locked --lib $test -- --exact --nocapture
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          cargo test -p talos-tools --features project-management --locked --lib -- --exact --test-threads=1 --nocapture @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Structured Git executable and path identity guard tests
         # Independent evidence must still run after a Desktop failure.
@@ -458,13 +450,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Focused PowerShell process, permission, and timeout tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
         run: |
-          cargo test -p talos-tools --locked windows_spawned_powershell_child_cannot_observe_dangerous_parent_environment -- --nocapture
-          cargo test -p talos-tools --locked platform_command_removes_dangerous_environment_variables -- --nocapture
-          cargo test -p talos-tools --locked test_shell_template_rejects_cross_platform_path_expansion -- --nocapture
-          cargo test -p talos-tools --locked continuous_output_does_not_reset_timeout_deadline -- --nocapture
-          cargo test -p talos-tools --locked timeout_does_not_wait_for_descendant_pipe_eof -- --nocapture
-          cargo test -p talos-tools --locked test_shell_metacharacters_pipe -- --nocapture
+          $tests = @(
+            'bash_tool::tests::platform_command_removes_dangerous_environment_variables',
+            'bash_tool::tests::test_shell_template_rejects_cross_platform_path_expansion',
+            'bash_tool::tests::continuous_output_does_not_reset_timeout_deadline',
+            'bash_tool::tests::timeout_does_not_wait_for_descendant_pipe_eof',
+            'bash_tool::tests::test_shell_metacharacters_pipe'
+          )
+          $listed = @(cargo test -p talos-tools --features shell --locked --lib -- --list)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($test in $tests) {
+            if ($listed -notcontains "${test}: test") {
+              throw "Required PowerShell regression is missing: $test"
+            }
+          }
+          cargo test -p talos-tools --features shell --locked --lib -- --exact --test-threads=1 --nocapture @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $integration = 'windows_spawned_powershell_child_cannot_observe_dangerous_parent_environment'
+          $listed = @(cargo test -p talos-tools --features shell --locked --test windows_powershell_acceptance -- --list)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($listed -notcontains "${integration}: test") {
+            throw "Required PowerShell integration regression is missing: $integration"
+          }
+          cargo test -p talos-tools --features shell --locked --test windows_powershell_acceptance -- --exact --nocapture $integration
+          exit $LASTEXITCODE
 
       # Keep cold compilation outside the workspace execution watchdog. The
       # full checkpoint uses its package feature set, which can produce a
@@ -640,25 +652,30 @@ jobs:
           retention-days: 3
 
       - name: Validate project governance
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: ./scripts/validate_project_governance.ps1 .
 
       - name: Fetch locked dependencies for offline all-feature audit
+        id: windows_audit_fetch
+        if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: cargo fetch --locked
 
       - name: Native PowerShell dependency audit (offline)
+        if: ${{ !cancelled() && steps.windows_audit_fetch.outcome == 'success' }}
         shell: pwsh
         run: ./scripts/test_dependency_windows.ps1 -Workspace
 
       - name: Rebuilt CLI mock smoke
+        if: ${{ !cancelled() }}
         run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
 
 
   windows-desktop:
     name: Windows Desktop explicit feature
-    needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    needs: [governance, remote-governance-reconciliation, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && needs.remote-governance-reconciliation.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -670,10 +687,6 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Validate collaboration claims
-        shell: bash
-        run: ./scripts/validate_collaboration_claims.sh .
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -700,8 +713,8 @@ jobs:
 
   linux-desktop:
     name: Linux Desktop explicit feature
-    needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    needs: [governance, remote-governance-reconciliation, classify-changes]
+    if: ${{ !cancelled() && needs.governance.result == 'success' && needs.remote-governance-reconciliation.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -732,52 +745,7 @@ jobs:
           unset RXCB_EXPORT RING_PREGENERATE_ASM
           cargo clippy -p talos-desktop --features desktop-ui --all-targets --locked -- -D warnings
           cargo test -p talos-desktop --features desktop-ui --locked
-      - name: Record Linux Desktop diagnostic environment
-        if: ${{ !cancelled() && github.event.pull_request.number == 735 }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat /etc/os-release
-          printf 'runner image: %s / %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
-          if command -v bwrap >/dev/null 2>&1; then
-            if ! bwrap --version; then echo 'bwrap version command failed'; fi
-          else
-            echo 'bwrap unavailable; sandbox availability check should be false'
-          fi
-          rustc -o "${RUNNER_TEMP}/talos-auto-temp-diagnostic" - <<'RS'
-          fn main() {
-              let temp = std::env::temp_dir();
-              println!("Rust temp directory is absolute: {}", temp.is_absolute());
-              match temp.canonicalize() {
-                  Ok(root) => println!("Rust canonical temp directory is /tmp or below: {}", root.starts_with("/tmp")),
-                  Err(error) => println!("Rust temp canonicalization failed: {:?}", error.kind()),
-              }
-          }
-          RS
-          "${RUNNER_TEMP}/talos-auto-temp-diagnostic"
-          if command -v bwrap >/dev/null 2>&1; then
-            probe_root=$(mktemp -d /tmp/talos-bwrap-order.XXXXXX)
-            trap 'rm -rf -- "$probe_root"' EXIT
-            mkdir "$probe_root/workspace"
-            printf 'workspace marker\n' > "$probe_root/workspace/marker"
-            cd "$probe_root/workspace"
-            # Compare native mount semantics without changing Talos production behavior.
-            for layout in current workspace-last; do
-              args=(--ro-bind / /)
-              if [[ "$layout" == current ]]; then
-                args+=(--bind "$PWD" "$PWD" --dev /dev --proc /proc --tmpfs /tmp)
-              else
-                args+=(--dev /dev --proc /proc --tmpfs /tmp --bind "$PWD" "$PWD" --chdir "$PWD")
-              fi
-              echo "Bubblewrap mount-order probe: $layout"
-              if bwrap "${args[@]}" --unshare-net --die-with-parent -- sh -c 'pwd; test -f ./marker'; then
-                echo 'workspace marker visible: yes'
-              else
-                echo "workspace marker probe failed: exit $? (inspect stderr for namespace or mount failure)"
-              fi
-            done
-          fi
-          echo 'Source factory is ManagedSandbox/BubblewrapSandbox; selected backend and namespace visibility are not observed here'
+
   remote-governance-reconciliation:
     name: Remote issue / owner reconciliation
     runs-on: ubuntu-latest
@@ -793,7 +761,7 @@ jobs:
         run: python3 scripts/validate_remote_issue_owners.py
 
   windows-installer-fixture:
-    needs: governance
+    needs: [governance, remote-governance-reconciliation]
     name: Windows installer fixture
     runs-on: windows-latest
 

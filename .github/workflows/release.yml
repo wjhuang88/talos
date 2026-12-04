@@ -16,7 +16,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # ── Gate: fmt + check + clippy + test ───────────────────────────────────
+  # ── Gate: fmt + clippy + test ───────────────────────────────────
   gate:
     name: Release preflight
     runs-on: macos-15
