@@ -57,26 +57,6 @@ their existing outcomes.
 - Never move or force-push a failed tag; use a new patch version after a source-changing failure.
 - Never overwrite or automatically yank a published crate version.
 
-## 2026-09-03 Activation And Local-Convergence Checkpoint
-
-Claim PR #479 merged as `c6e453a4` after exact-head CI `33766270164`, both governance validators
-and single-maintainer CAS. The implementation branch starts from that merge. The first
-`BUILD_MODELS=1 cargo build --locked -p talos-config` exposed that the refresher could not parse its
-own omitted-false capability fields and silently discarded local variants. The local correction
-defaults omitted capabilities to false and makes prior-catalog parse/read errors preserve the old
-file. A clean rerun imported 6,473 upstream entries and retained the `k2p7` compatibility alias plus
-all five reasoning variants, producing 6,474 packaged models. Normal builds remain offline. No
-candidate has been pushed and no tag or package has been published.
-
-## 2026-09-03 Stable Candidate Checkpoint
-
-The complete versioned release preflight passed in the standard user filesystem environment after
-the restricted agent sandbox correctly denied the shared-skill fixture's dedicated
-`~/.agents/skills` write. All 21 package versions are `0.9.0`; 20 remain registry-enabled and
-`talos-models` remains excluded. The model catalog contains 6,474 entries, five variants and the
-`k2p7` compatibility alias. The candidate is ready for one stable PR; exact-head CI and independent
-release review remain pending, and no immutable publication action has occurred.
-
 ## 2026-09-04 Closeout Checkpoint
 
 PR #480 merged as `fad6e24e4b716b90b776b358d92ff69015688adf` after CI `33774242560` and

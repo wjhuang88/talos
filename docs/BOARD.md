@@ -12,21 +12,7 @@
 
 ## TEST-005 / #1069 — deterministic testing and CI reliability
 
-[TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Complete on closeout publication.
-
-[TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md); the #1094 owner-first closeout merged and #1070 is closed. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes.
-
-[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 has merged.
-
-[TEST-005-F](backlog/active/TEST-005-F-test-reproducibility-qualification.md) / #1111 — I347 Complete / Closed on closeout publication, evidence #1116.
-
-[TEST-005-G](backlog/active/TEST-005-G-continuous-ci-quality.md) / #1113 — I348 Complete / Closed on closeout publication.
-
-[TEST-005-E](backlog/active/TEST-005-E-prioritized-test-remediation.md) / #1106 — I346, Complete on closeout publication, evidence #1171.
-
-[TEST-005-D](backlog/active/TEST-005-D-shared-test-infrastructure.md) / #1103: I345 Complete / Closed on closeout publication, evidence #1105.
-
-[TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Complete / Closed on closeout publication; I344 selects the testing SOP and review criteria for Codex.
+All seven work items are complete. The [Epic acceptance record](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) links the child owners, implementation commits and remaining independently tracked findings. [Closeout #1174](https://github.com/wjhuang88/talos/pull/1174)
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
@@ -496,13 +482,6 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 | Frame-aware browser contract / #618 | Complete / Closed | [WEB-007-F](backlog/active/WEB-007-F-frame-aware-contract.md) | PR #683 merged as `06a5f6e6`; exact-head CI and Agent-role security/API review passed. Native browser/CDP/process-carrier remains downstream residual. |
 | SEARCH-001 global zero-config web search / #624 | Epic Open — E/F/G/I provider admission remains Blocked | [SEARCH-001](backlog/active/SEARCH-001-zero-config-global-search.md) / [A](backlog/active/SEARCH-001-A-architecture-migration-contract.md) / [B](backlog/active/SEARCH-001-B-compatible-search-backends.md) | A/I288 architecture **Complete / Closed** via source #629 `4567bf85`; B/I292 private seam/fixtures **Complete / Closed** via source #660 `7728f768`, on owner-first reconciliation publication. Parent #624 Open, #644 ZERO-ADMISSION Closed, #848/#957 blocked external rights/regional gates. No default-provider or production routing activation. |
 | See owner documents and Product Backlog for the full retained historical and future inventory. | Reference | [Product Backlog](backlog/PRODUCT-BACKLOG.md) | Owner docs remain authoritative. |
-
-## I169 Closeout (2026-08-06)
-
-- TUI-044 / I169 are **Complete**; ADR-056 is **Accepted**; Issue #119 is completed and closed.
-- Completion is bound to PR #131 merge commit `685d3b4f4088a172551f8c844a89f5dee9469430`, exact accepted Head `90165cace4625c0f27616b3e1b9871bcb6a10186`, CI `31010166558` and rebuilt real-terminal acceptance.
-- Issue #136 remains independently Open and non-blocking for direct `/delete` recovery-command wording.
-- Recovery PR #120 and its branch remain immutable archival evidence.
 
 ## Auto Review Locale — 2026-10-11
 
