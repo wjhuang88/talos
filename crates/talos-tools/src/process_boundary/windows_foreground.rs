@@ -156,6 +156,8 @@ struct CapturedStream {
 }
 #[derive(Default)]
 struct ToolCapture {
+    #[cfg(feature = "windows-shell-test-observer")]
+    stage: Option<Arc<std::sync::atomic::AtomicU8>>,
     stdout: Mutex<CapturedStream>,
     stderr: Mutex<CapturedStream>,
     timed_out: std::sync::atomic::AtomicBool,
@@ -234,7 +236,11 @@ impl OwnedCommandOperation {
             }
         }
         command.envs(environment);
-        let capture = Arc::new(ToolCapture::default());
+        let capture = Arc::new(ToolCapture {
+            #[cfg(feature = "windows-shell-test-observer")]
+            stage: crate::windows_shell_test_observer::for_workspace(cwd),
+            ..Default::default()
+        });
         let output = self
             .execute_inner(
                 command,
@@ -471,6 +477,10 @@ async fn supervise(
             Err(error) => return (Err(error), true),
         };
         *start_state = CommandStartState::Started;
+        #[cfg(feature = "windows-shell-test-observer")]
+        if let Some(stage) = capture.as_ref().and_then(|capture| capture.stage.as_ref()) {
+            stage.fetch_or(1, std::sync::atomic::Ordering::Release);
+        }
         let control = WindowsJobControl { job: launched.job };
         // SAFETY: native launch transfers unique ownership of the process handle.
         let process = unsafe { OwnedHandle::from_raw_handle(launched.process as _) };
@@ -525,6 +535,11 @@ async fn supervise(
                     // SAFETY: live process handle and writable exit code output.
                     if unsafe { GetExitCodeProcess(process.as_raw_handle() as _, &mut code) } == 0 {
                         return Err(super::last_windows_error("GetExitCodeProcess"));
+                    }
+                    #[cfg(feature = "windows-shell-test-observer")]
+                    if let Some(stage) = capture.as_ref().and_then(|capture| capture.stage.as_ref())
+                    {
+                        stage.fetch_or(2, std::sync::atomic::Ordering::Release);
                     }
                     // Descendants may have closed stdio; leader exit alone is not cleanup.
                     control.terminate().await?;

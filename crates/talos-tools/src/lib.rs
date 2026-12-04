@@ -197,3 +197,6 @@ pub mod session_worktrees;
 
 #[cfg(all(test, feature = "network"))]
 mod http_test_support;
+
+#[cfg(all(windows, feature = "windows-shell-test-observer"))]
+pub mod windows_shell_test_observer;

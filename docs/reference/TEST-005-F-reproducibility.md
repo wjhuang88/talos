@@ -164,3 +164,22 @@ controlled broadcast produced Pending. Subscribing before observation yielded
 Ready in one poll. The fix reached main at 71bafd4b7010c9746e1666dac9d52bc9fd12d578.
 [Windows](https://github.com/wjhuang88/talos/actions/runs/47260666814/job/144800268630)
 [macOS](https://github.com/wjhuang88/talos/actions/runs/47260666814/job/144800268595)
+
+At d3a91240197ade8b3743c8014cb5bf348ec2cac6, attempt 1 of run 47270298453
+passed each of the following named tests once on Windows and once on macOS:
+
+- `sqlite_budget_inherits_absolute_caller_deadline`
+- `registered_model_checkpoint_discovers_admits_and_applies_through_actor`
+- `mem007_actor_compression_keeps_one_durable_source_and_receipt_after_reopen`
+
+The Windows workspace job failed in the six-worker concurrent durable binding
+open test. Five workers returned SQLITE_BUSY during initialization. The sixth
+returned from schema commit at 746 ms. The session recovery owner records the
+same five-worker failure pattern in November's run 43994859879. Its earlier
+regression covers stale schema. Whether both native runs had that underlying
+cause remains unknown.
+[Windows attempt 1](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144832180244) ·
+[macOS attempt 1](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144832180082) ·
+[Session recovery owner](../tasks/session-archive-recovery-emergency.md#2026-11-17-windows-binding-initialization-follow-up--partial)
+
+Attempt 2 passed on the same candidate, including the six-worker concurrent open test. The query deadline fix merged at 7188a74d52b2ce7829b2f3010a776525fb401112. [Windows attempt 2](https://github.com/wjhuang88/talos/actions/runs/47270298453/job/144849718344)

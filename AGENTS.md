@@ -238,7 +238,6 @@ Before ending a session, verify:
 
 ## Current Known Traps
 
-- **Greenfield**: No existing code to reference for patterns. Every crate is new. Follow architecture strictly.
 - **Crate boundary coupling**: Do not collapse responsibilities into one crate.
 - **Premature async abstraction**: Get the simplest turn loop working before abstracting.
 - **Reference project translation**: Reimplement TypeScript patterns idiomatically in Rust.

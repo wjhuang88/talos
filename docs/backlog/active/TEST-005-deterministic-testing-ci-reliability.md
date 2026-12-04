@@ -1,6 +1,8 @@
 # TEST-005: Deterministic Testing and CI Reliability Governance
 
-**Status**: Intake / Unclaimed
+**Status**: Complete on closeout publication
+
+Completion Commit: 7188a74d52b2ce7829b2f3010a776525fb401112 (E), 972137e5c (A), 5138771cf (B), b79880e06 (C), 8bad1c0f0 (D), c9fb72407 (F), c5659ed7d (G)
 **Type**: Technical / Governance Epic
 **Parent Epic**: None
 
@@ -127,12 +129,12 @@ A/B 可先做只读审计并明确依赖，C 依赖审计结论；D/E 可按不�
 
 ## 6. Epic 完成条件 / Required Reads
 
-- [ ] A/B 完成，所有 workspace crate/适用 feature 与平台范围明确；每条历史失败及发现都有证据、分类与 disposition，无法恢复的日志/未知根因明确标记，不假称解决。
-- [ ] C/D 确定性规范和必要共用测试设施经评审并有实际 regression；无不必要依赖或生产行为更改。
-- [ ] 高风险 P0/P1 已修复并通过 F 的精确 SHA 对照，或由维护者明确批准、单独 owner 跟踪的残留（不得将未修复项写成通过）；已存在 owner 任务保留独立状态。
-- [ ] 真实竞态有可复现的 Red/Green 或等价证据；关键负向测试证明目标边界可达且正确拒绝；保留 native/security 测试。
-- [ ] 对适用全验证改动，仓库 pinned Rust + locked fmt/check/test/clippy、标准 release preflight 与 required native CI 通过；治理 validators 通过；遵循独立审查/单维护者流程。不得通过重跑覆盖原失败历史。
-- [ ] G 的统计、诊断、例外和新增测试审查机制实际可运行，文档与 owner/Board/Issue 同步；完成时 owner 记录真实 Completion Commit，父 Issue 才能按 SOP 关闭。
+- [x] A/B 完成，所有 workspace crate/适用 feature 与平台范围明确；每条历史失败及发现都有证据、分类与 disposition，无法恢复的日志/未知根因明确标记，不假称解决。
+- [x] C/D 确定性规范和必要共用测试设施经评审并有实际 regression；无不必要依赖或生产行为更改。
+- [x] 高风险 P0/P1 已修复并通过 F 的精确 SHA 对照，或由维护者明确批准、单独 owner 跟踪的残留（不得将未修复项写成通过）；已存在 owner 任务保留独立状态。
+- [x] 真实竞态有可复现的 Red/Green 或等价证据；关键负向测试证明目标边界可达且正确拒绝；保留 native/security 测试。
+- [x] 对适用全验证改动，仓库 pinned Rust + locked fmt/check/test/clippy、标准 release preflight 与 required native CI 通过；治理 validators 通过；遵循独立审查/单维护者流程。不得通过重跑覆盖原失败历史。
+- [x] G 的统计、诊断、例外和新增测试审查机制实际可运行，文档与 owner/Board/Issue 同步；完成时 owner 记录真实 Completion Commit，父 Issue 才能按 SOP 关闭。
 
 Required Reads: [AGENTS.md](https://github.com/wjhuang88/talos/blob/main/AGENTS.md), [TESTING.md](https://github.com/wjhuang88/talos/blob/main/docs/sop/TESTING.md), [REQUIREMENT-INTAKE.md](https://github.com/wjhuang88/talos/blob/main/docs/sop/REQUIREMENT-INTAKE.md), [AGENT-COLLABORATION.md](https://github.com/wjhuang88/talos/blob/main/docs/sop/AGENT-COLLABORATION.md), START-ITERATION / LOCAL-DEV / DOC-CHECK / EVOLUTION-FEEDBACK, Cargo.toml / rust-toolchain.toml / Cargo.lock, .github/workflows, scripts/release_preflight.sh, scripts/classify_ci_changes.py, existing TEST-001/002/003/004 owners and linked evidence, current Board/backlog/iteration/active claim inventory, ADR-071 (scope-aware remote gates), ADR-091 (Windows handle evidence) and relevant security/permission ADRs.
 
@@ -149,3 +151,14 @@ The [E owner](TEST-005-E-prioritized-test-remediation.md) records #1106 scope, p
 The [F owner](TEST-005-F-test-reproducibility-qualification.md) records #1111 and I347 completion evidence from #1116.
 
 The [G owner](TEST-005-G-continuous-ci-quality.md) records I348, #1113 and operational acceptance.
+
+### 2026-12-04 acceptance evidence
+
+| Condition | Evidence |
+|---|---|
+| A/B scope and dispositions | A published the CI attempt ledger at 972137e5c. B published the workspace oracle and platform inventories at 5138771cf. The four historical native observations have their recurrence criteria recorded at 708dfa066. |
+| C/D contracts and shared fixtures | The testing contract reached main at b79880e06. The bounded HTTP fixture and its tool tests reached main at 8bad1c0f0. |
+| High-priority findings | F published revision-specific qualification at c9fb72407. The maintainer accepted separate tracking for Git discovery in #919. E records the individual checkpoint, fork and shutdown results. |
+| Race and refusal coverage | 71bafd4b7 exercises shutdown subscription ordering with a controlled broadcast. 13213ce71 tests the inclusive fork byte boundary and verifies the on-disk digest after refusal. |
+| Pinned validation and independent review | The F reproducibility record links the native jobs and preserves the Windows first-attempt failure on #1171. Attempt 2 passed on the same head. #1171 merged at 7188a74d5. |
+| G metrics and reporting | c5659ed7d implements the CI quality report. The G owner links the two daily ledgers and documents the missing attempt records and comparable-retry denominators. |
