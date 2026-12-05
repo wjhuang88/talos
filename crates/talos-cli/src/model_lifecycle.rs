@@ -1685,7 +1685,7 @@ replay = false
     #[test]
     fn is_current_flags_active_model_and_provider() {
         let mut config = Config {
-            model: "claude-sonnet-4-5".to_string(),
+            model: "claude-sonnet-4-6".to_string(),
             provider: "anthropic".to_string(),
             ..Default::default()
         };
@@ -1707,7 +1707,7 @@ replay = false
             current_models.len()
         );
         assert_eq!(
-            current_models[0].model_id, "claude-sonnet-4-5",
+            current_models[0].model_id, "claude-sonnet-4-6",
             "Structured picker model IDs must remain provider-side IDs"
         );
         assert_eq!(
@@ -1716,7 +1716,7 @@ replay = false
         );
 
         for m in &data.ready_models {
-            if m.model_id != "claude-sonnet-4-5" || m.provider != "anthropic" {
+            if m.model_id != "claude-sonnet-4-6" || m.provider != "anthropic" {
                 assert!(
                     !m.is_current,
                     "Model {} ({}) should not be current",
@@ -1850,7 +1850,7 @@ replay = false
     #[test]
     fn provider_setup_target_falls_back_to_first_provider_model() {
         let config = Config {
-            model: "claude-sonnet-4-5".to_string(),
+            model: "claude-sonnet-4-6".to_string(),
             provider: "anthropic".to_string(),
             ..Default::default()
         };
@@ -1861,11 +1861,14 @@ replay = false
         let found = config
             .all_models()
             .into_iter()
-            .find(|m| m.id == target || format!("{}/{}", m.provider, m.id) == target)
+            .find(|m| {
+                m.provider == "anthropic"
+                    && (m.id == target || format!("{}/{}", m.provider, m.id) == target)
+            })
             .expect("target exists in catalog");
         assert_eq!(found.provider, "anthropic");
         // provider_setup_target_model for current provider returns the exact current model
-        assert_eq!(found.id, "claude-sonnet-4-5");
+        assert_eq!(found.id, "claude-sonnet-4-6");
     }
 
     // Regression coverage for the Oracle-identified variant-clearing bug:
