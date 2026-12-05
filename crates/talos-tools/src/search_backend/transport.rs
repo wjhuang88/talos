@@ -2,6 +2,7 @@
 //! Production proxy support is an immutable environment snapshot carried through prepared authority.
 
 pub(super) mod compatibility;
+pub(super) mod hosted;
 
 use std::{
     net::{IpAddr, SocketAddr},
@@ -17,6 +18,8 @@ use reqwest::{Client, Method, Url};
 use talos_core::tool::{ToolNetworkAuthority, ToolNetworkEndpoint, ToolNetworkManifest};
 use thiserror::Error;
 use tokio::time::{Instant, timeout_at};
+
+use hosted::{HostedMedia, HostedPhase, HostedPostError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub(super) enum TransportError {
@@ -403,6 +406,22 @@ impl BodyFormat {
 struct ExecutionOptions {
     authorization: Option<reqwest::header::HeaderValue>,
     status_only: bool,
+    hosted: Option<HostedPhase>,
+}
+
+#[derive(Debug)]
+struct ExecutedResponse {
+    response: TransportResponse,
+    hosted_media: Result<Option<HostedMedia>, HostedPostError>,
+}
+
+impl ExecutedResponse {
+    fn ordinary(status: u16, body: Vec<u8>) -> Self {
+        Self {
+            response: TransportResponse { status, body },
+            hosted_media: Ok(None),
+        }
+    }
 }
 
 fn encode_form(fields: &[(String, String)]) -> Result<Vec<u8>, TransportError> {
@@ -667,6 +686,7 @@ impl SearchTransport {
         let options = ExecutionOptions {
             authorization: request.authorization,
             status_only: request.status_only,
+            hosted: None,
         };
         let result = timeout_at(
             self.budget.deadline,
@@ -682,7 +702,7 @@ impl SearchTransport {
         .await
         .map_err(|_| TransportError::Deadline)?;
         self.budget.check_live()?;
-        result
+        result.map(|response| response.response)
     }
 
     // Legacy raw fixture adapters cannot be called from production adapter code.
@@ -717,7 +737,16 @@ impl SearchTransport {
         format: BodyFormat,
         headers: Option<compatibility::headers::CompatibilityHeaders>,
         options: ExecutionOptions,
-    ) -> Result<TransportResponse, TransportError> {
+    ) -> Result<ExecutedResponse, TransportError> {
+        if options.hosted.is_some()
+            && (method != Method::POST
+                || body.is_none()
+                || headers.is_some()
+                || options.authorization.is_some()
+                || options.status_only)
+        {
+            return Err(TransportError::InvalidRequest);
+        }
         let mut redirects = 0;
         loop {
             let endpoint = self.check(&url, &method)?; // Denied hosts never reach DNS.
@@ -800,6 +829,15 @@ impl SearchTransport {
             let mut request = client
                 .request(method.clone(), url.clone())
                 .header(reqwest::header::ACCEPT_ENCODING, "identity");
+            if let Some(phase) = options.hosted {
+                request = request.header(
+                    reqwest::header::ACCEPT,
+                    "application/json, text/event-stream",
+                );
+                if phase == HostedPhase::Established {
+                    request = request.header("mcp-protocol-version", "2025-06-18");
+                }
+            }
             if let Some(headers) = headers.as_ref() {
                 request = headers.apply(request);
             }
@@ -834,11 +872,33 @@ impl SearchTransport {
             }
             let status = response.status().as_u16();
             if options.status_only {
-                return Ok(TransportResponse {
-                    status,
-                    body: Vec::new(),
-                });
+                return Ok(ExecutedResponse::ordinary(status, Vec::new()));
             }
+            // Hosted POST is deliberately independent of the compatibility redirect loop.
+            // Even a permissive injected manifest cannot authorize a second hop.
+            let hosted_media = if options.hosted.is_some() {
+                if response.status().is_redirection() {
+                    return Err(TransportError::Redirect);
+                }
+                if !response.status().is_success() {
+                    // Preserve only the status. Never drain or surface a remote error body.
+                    return Ok(ExecutedResponse::ordinary(status, Vec::new()));
+                }
+                match hosted::response_media(response.headers(), status) {
+                    Ok(media) => media,
+                    Err(error) => {
+                        return Ok(ExecutedResponse {
+                            response: TransportResponse {
+                                status,
+                                body: Vec::new(),
+                            },
+                            hosted_media: Err(error),
+                        });
+                    }
+                }
+            } else {
+                None
+            };
             if response
                 .headers()
                 .get_all(reqwest::header::CONTENT_ENCODING)
@@ -870,6 +930,9 @@ impl SearchTransport {
                 url = next;
                 continue;
             }
+            if options.hosted.is_some() {
+                hosted::check_content_length(response.headers(), &self.budget)?;
+            }
             let mut result = Vec::new();
             loop {
                 self.budget.check_live()?;
@@ -878,6 +941,11 @@ impl SearchTransport {
                 let Some(chunk) = chunk else {
                     break;
                 };
+                if options.hosted.is_some()
+                    && chunk.len() > hosted::MAX_RESPONSE_BYTES.saturating_sub(result.len())
+                {
+                    return Err(TransportError::ResponseLimit);
+                }
                 TransportBudget::reserve(
                     &self.budget.bytes,
                     chunk.len(),
@@ -887,9 +955,12 @@ impl SearchTransport {
                 result.extend_from_slice(&chunk);
             }
             self.budget.check_live()?;
-            return Ok(TransportResponse {
-                status,
-                body: result,
+            return Ok(ExecutedResponse {
+                response: TransportResponse {
+                    status,
+                    body: result,
+                },
+                hosted_media: Ok(hosted_media),
             });
         }
     }

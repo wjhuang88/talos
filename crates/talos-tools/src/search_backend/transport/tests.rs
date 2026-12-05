@@ -1,6 +1,7 @@
 use super::*;
 mod connect;
 mod headers;
+mod hosted;
 mod prepared;
 mod tls;
 use std::{
