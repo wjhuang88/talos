@@ -7487,14 +7487,16 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
                 .is_none()
         );
         restarted_actor.set_durable_persistence(reopened.clone(), Default::default());
-        assert!(
-            restarted_actor
-                .set_recovered_history_sources_until(
-                    reopened.read_history_snapshot().expect("fresh sources"),
-                    tokio::time::Instant::now() + Duration::from_secs(2),
-                )
-                .await
-        );
+        // Binding the fixture tests identity and content; expiration has separate coverage.
+        tokio::time::pause();
+        let bound = restarted_actor
+            .set_recovered_history_sources_until(
+                reopened.read_history_snapshot().expect("fresh sources"),
+                tokio::time::Instant::now() + Duration::from_secs(2),
+            )
+            .await;
+        tokio::time::resume();
+        assert!(bound, "bind durable history snapshot");
         let restarted_task = tokio::spawn(async move {
             restarted_actor.run().await;
             restarted_actor
@@ -7877,14 +7879,16 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         },
     );
     actor.set_durable_persistence(durable.clone(), Default::default());
-    assert!(
-        actor
-            .set_recovered_history_sources_until(
-                durable.read_history_snapshot().expect("source snapshot"),
-                tokio::time::Instant::now() + Duration::from_secs(2),
-            )
-            .await
-    );
+    // Binding the fixture tests identity and content; expiration has separate coverage.
+    tokio::time::pause();
+    let bound = actor
+        .set_recovered_history_sources_until(
+            durable.read_history_snapshot().expect("source snapshot"),
+            tokio::time::Instant::now() + Duration::from_secs(2),
+        )
+        .await;
+    tokio::time::resume();
+    assert!(bound, "bind durable history snapshot");
     let task = tokio::spawn(async move {
         actor.run().await;
         actor
