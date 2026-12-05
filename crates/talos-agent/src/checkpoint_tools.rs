@@ -202,8 +202,11 @@ impl Execution {
             let mut details = BTreeMap::new();
             // Text payload budget, in addition to the existing source metadata.
             let mut remaining = SOURCE_TEXT_BUDGET - SOURCE_READ_BUDGET;
+            // Allow cancellation after withdrawing the old snapshot, before publishing its replacement.
             for (index, message) in messages[..end].iter().enumerate() {
-                tokio::task::consume_budget().await;
+                if index % 64 == 0 {
+                    tokio::task::yield_now().await;
+                }
                 if tokio::time::Instant::now() >= deadline {
                     tracing::warn!(
                         reason = "discovery_reference_deadline",
@@ -1576,6 +1579,15 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn expired_discovery_withdraws_authority_and_fresh_attempt_recovers() {
         let (execution, _, raw) = fixture().await;
+        // Cross several cooperative scan batches before advancing virtual time.
+        let mut expanded = vec![
+            Message::User {
+                content: "prefix".into()
+            };
+            192
+        ];
+        expanded.extend(raw);
+        let raw = expanded;
         let source = HistorySource::bind(
             0,
             raw.len() as u64,

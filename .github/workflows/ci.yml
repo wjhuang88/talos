@@ -63,7 +63,7 @@ jobs:
 
           # Keep the full Actor regression on macOS and Windows for changes to its dependencies.
           if git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- Cargo.toml Cargo.lock rust-toolchain.toml .cargo \
-              crates/talos-{agent,session,runtime,core,tools,plugin,permission,provider,cli} .github/workflows/ci.yml; then
+              crates/ .github/workflows/ci.yml; then
             echo "checkpoint_fixture=compact" >> "${GITHUB_OUTPUT}"
           fi
 
