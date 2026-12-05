@@ -6,6 +6,7 @@ use crate::search_backend::transport::hosted::{
     HostedMedia, HostedPhase, HostedPostError, HostedTransport,
 };
 use serde_json::{Value, json};
+use talos_permission::PermissionSessionState;
 
 fn hosted(
     manifest: ToolNetworkManifest,
@@ -277,40 +278,44 @@ async fn hosted_exact_receive_budget_and_notification_metadata() {
 
 // The actual private lifecycle uses the same local TCP fixture as the transport.
 
+fn envelope(id: u64, result: Value) -> Value {
+    json!({"jsonrpc":"2.0","id":id,"result":result})
+}
+
 fn rpc(id: u64, result: Value) -> String {
-    json_response(&json!({"jsonrpc":"2.0","id":id,"result":result}).to_string())
+    json_response(&envelope(id, result).to_string())
+}
+
+fn init_result() -> Value {
+    json!({
+        "protocolVersion": "2025-06-18",
+        "capabilities": {"tools": {}},
+        "serverInfo": {"name": "fixture", "version": "1"}
+    })
 }
 
 fn init_response() -> String {
-    rpc(
-        1,
-        json!({
-            "protocolVersion": "2025-06-18",
-            "capabilities": {"tools": {}},
-            "serverInfo": {"name": "fixture", "version": "1"}
-        }),
-    )
+    rpc(1, init_result())
 }
 
 fn initialized_response() -> String {
     "HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into()
 }
 
+fn descriptor(name: &str) -> Value {
+    json!({
+        "name": name,
+        "inputSchema": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
+            "additionalProperties": false
+        }
+    })
+}
+
 fn tool_response(name: &str) -> String {
-    rpc(
-        2,
-        json!({
-            "tools": [{
-                "name": name,
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {"query": {"type": "string"}},
-                    "required": ["query"],
-                    "additionalProperties": false
-                }
-            }]
-        }),
-    )
+    rpc(2, json!({"tools": [descriptor(name)]}))
 }
 
 fn result_value() -> Value {
@@ -340,10 +345,7 @@ async fn execute_search(
     profile: Profile,
 ) -> Result<Vec<crate::search_backend::hosted_mcp::SearchRow>, HostedError> {
     let prepared = prepare_search(server, profile, "fixture query".into())?;
-    let authority = Arc::new(Authority {
-        manifest: prepared.manifest().clone(),
-        revoked: Arc::new(AtomicBool::new(false)),
-    });
+    let (_session, authority) = admit_once(prepared.manifest(), "fixture query");
     prepared.execute(authority, dns(server.port)).await
 }
 
@@ -435,6 +437,151 @@ async fn hosted_search_wrong_version_schema_and_error_stop_before_next_send() {
         Err(HostedError::Tool)
     ));
     assert_eq!(server.count(), 4);
+}
+
+#[tokio::test]
+async fn hosted_search_invalid_list_or_rpc_stops_before_call_with_redacted_error() {
+    let tool = descriptor("web_search_exa");
+    let mut drifted = tool.clone();
+    drifted["inputSchema"]["additionalProperties"] = json!(true);
+    let marker = "fixture-private-token";
+    let rpc_error = json!({"jsonrpc":"2.0", "id":2,
+        "error":{"code":-32000, "message":marker, "data":"fixture query"}});
+    for (response, expected) in [
+        (rpc(2, json!({"tools":[]})), HostedError::Schema),
+        (rpc(2, json!({"tools":[tool, tool]})), HostedError::Schema),
+        (rpc(2, json!({"tools":[drifted]})), HostedError::Schema),
+        (
+            rpc(2, json!({"tools":[tool, descriptor("fetch")]})),
+            HostedError::Schema,
+        ),
+        (
+            rpc(2, json!({"tools":[tool], "nextCursor":marker})),
+            HostedError::Schema,
+        ),
+        (rpc(1, json!({"tools":[tool]})), HostedError::Id),
+        (
+            json_response(r#"{"jsonrpc":"2.0","id":2,"id":2,"result":{}}"#),
+            HostedError::Protocol,
+        ),
+        (json_response(&rpc_error.to_string()), HostedError::Rpc),
+    ] {
+        let server = Server::new(vec![init_response(), initialized_response(), response]);
+        let error = execute_search(&server, Profile::Exa)
+            .await
+            .err()
+            .expect("terminal list failure");
+        assert_eq!(error, expected);
+        for diagnostic in [error.to_string(), format!("{error:?}")] {
+            assert!(!diagnostic.contains(marker));
+            assert!(!diagnostic.contains("fixture query"));
+        }
+        assert_eq!(server.count(), 3);
+    }
+}
+
+// Single-byte HTTP chunks split JSON tokens and both bytes of the SSE CRLF delimiters.
+fn chunked_ascii(media: &str, body: &str) -> String {
+    assert!(body.is_ascii());
+    let mut response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {media}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+    );
+    for byte in body.bytes() {
+        response.push_str("1\r\n");
+        response.push(char::from(byte));
+        response.push_str("\r\n");
+    }
+    response.push_str("0\r\n\r\n");
+    response
+}
+
+#[tokio::test]
+async fn hosted_search_fragmented_json_and_sse_require_complete_correlated_event() {
+    let init = chunked_ascii("application/json", &envelope(1, init_result()).to_string());
+    let result = envelope(3, result_value());
+    let event = format!("event: message\r\ndata: {result}\r\n\r\n");
+    for (body, valid) in [(&event[..], true), (event.trim_end(), false)] {
+        let server = Server::new(vec![
+            init.clone(),
+            initialized_response(),
+            tool_response("web_search"),
+            chunked_ascii("text/event-stream", body),
+        ]);
+        let response = execute_search(&server, Profile::Parallel).await;
+        if valid {
+            let rows = response.expect("complete fragmented response");
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].url, "https://result.invalid/page");
+        } else {
+            assert!(matches!(response, Err(HostedError::Protocol)));
+        }
+        assert_eq!(server.count(), 4);
+    }
+}
+
+#[tokio::test]
+async fn hosted_search_truncated_or_oversized_close_delimited_init_stops_at_first_post() {
+    let init = envelope(1, init_result()).to_string();
+    let oversize = "x".repeat(65537);
+    for (length, body, expected) in [
+        (Some(init.len() - 1), &init, HostedError::Protocol),
+        (
+            Some(init.len() + 1),
+            &init,
+            HostedPostError::Transport(TransportError::Request).into(),
+        ),
+        (
+            None,
+            &oversize,
+            HostedPostError::Transport(TransportError::ResponseLimit).into(),
+        ),
+    ] {
+        let header = length
+            .map(|n| format!("Content-Length: {n}\r\n"))
+            .unwrap_or_default();
+        let server = Server::new(vec![format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{header}Connection: close\r\n\r\n{body}"
+        )]);
+        let error = execute_search(&server, Profile::Exa)
+            .await
+            .err()
+            .expect("rejected initialize");
+        assert_eq!(error, expected);
+        assert_eq!(server.count(), 1);
+    }
+}
+
+fn json_tokens(value: &Value) -> usize {
+    1 + match value {
+        Value::Array(items) => items.iter().map(json_tokens).sum(),
+        Value::Object(map) => map.len() + map.values().map(json_tokens).sum::<usize>(),
+        _ => 0,
+    }
+}
+
+#[tokio::test]
+async fn hosted_search_shares_exact_production_token_allowance_across_replies() {
+    let mut init = init_result();
+    init["_meta"] = json!({"fixture/padding": []});
+    let list = envelope(2, json!({"tools":[descriptor("web_search")]}));
+    let call = envelope(3, result_value());
+    let fixed = json_tokens(&envelope(1, init.clone())) + json_tokens(&list) + json_tokens(&call);
+    for total in [8192, 8193] {
+        init["_meta"]["fixture/padding"] = Value::Array(vec![Value::Null; total - fixed]);
+        let server = Server::new(vec![
+            rpc(1, init.clone()),
+            initialized_response(),
+            json_response(&list.to_string()),
+            json_response(&call.to_string()),
+        ]);
+        let result = execute_search(&server, Profile::Parallel).await;
+        if total == 8192 {
+            assert_eq!(result.expect("exact production allowance").len(), 1);
+        } else {
+            assert!(matches!(result, Err(HostedError::Tokens)));
+        }
+        assert_eq!(server.count(), 4);
+    }
 }
 
 #[tokio::test]
@@ -638,30 +785,36 @@ async fn hosted_search_abort_drops_connection_without_follow_up() {
     assert_eq!(server.count(), 1);
 }
 
-#[tokio::test]
-async fn hosted_actual_permission_clear_revokes_next_post_before_dns() {
+pub(super) fn admit_once(
+    manifest: &ToolNetworkManifest,
+    query: &str,
+) -> (Arc<PermissionSessionState>, Arc<dyn ToolNetworkAuthority>) {
     use talos_core::tool::{ToolNature, ToolPermissionFacet, ToolResourceKind};
     use talos_permission::{
         GrantScope, InteractionCapability, PermissionContext, PermissionEngine, PermissionMode,
-        PermissionRequest, PermissionSessionState,
+        PermissionRequest,
     };
-
-    let server = Server::new(vec![init_response(), initialized_response()]);
-    let url = server.url("/mcp");
-    let manifest = manifest(&[(&url, Method::POST)], loopback(), 0);
     let state = Arc::new(PermissionSessionState::new(PermissionEngine::new()));
-    let facets = [ToolPermissionFacet::with_resource(
-        ToolNature::Network,
-        "search-fixture.invalid",
-        ToolResourceKind::Domain,
-    )];
-    let input = json!({"query":"fixture"});
+    let scope = manifest.scope();
+    let facets: Vec<_> = scope
+        .endpoints()
+        .iter()
+        .chain(scope.proxy())
+        .map(|ep| {
+            ToolPermissionFacet::with_resource(
+                ToolNature::Network,
+                ep.host(),
+                ToolResourceKind::Domain,
+            )
+        })
+        .collect();
+    let input = json!({"query":query});
     let context = PermissionContext::new(
         PermissionMode::Interactive,
         InteractionCapability::Available,
     );
     let request =
-        PermissionRequest::native("web_search", &facets, &input).with_network_manifest(&manifest);
+        PermissionRequest::native("web_search", &facets, &input).with_network_manifest(manifest);
     let proposal = state
         .propose(&request, &context, GrantScope::Once)
         .expect("proposal");
@@ -671,6 +824,15 @@ async fn hosted_actual_permission_clear_revokes_next_post_before_dns() {
     let authority = state
         .admit_network(pending, &request, &context)
         .expect("admit");
+    (state, authority)
+}
+
+#[tokio::test]
+async fn hosted_actual_permission_clear_revokes_next_post_before_dns() {
+    let server = Server::new(vec![init_response(), initialized_response()]);
+    let url = server.url("/mcp");
+    let manifest = manifest(&[(&url, Method::POST)], loopback(), 0);
+    let (state, authority) = admit_once(&manifest, "fixture");
     let resolver = dns(server.port);
     let mut transport =
         HostedTransport::new(manifest, url, authority, resolver.clone(), None).unwrap();
