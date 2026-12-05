@@ -1,6 +1,6 @@
-## HOST-TRUST-001 / #1154 — external native-program trust research (intake only)
+## HOST-TRUST-001 / #1154 — external native-program trust research
 
-[Owner](active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Active / Claimed proposed via #1157 (ineffective until merge). Source-grounded security architecture Spike, Git 2.36 ordinary Scoop as first falsifiable case; compare shell/direct exec and stdio MCP without changing their owners. I350 documentary research only; no policy acceptance or implementation. #919 remains Open, A retained, B1/runtime NOT APPROVED.
+[Owner](active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Complete / Closed upon owner-first closeout publication; #1157 effective, [I350 proposal](../proposals/i350-external-native-program-trust-boundary.md). Source-grounded security architecture Spike, Git 2.36 ordinary Scoop as first falsifiable case; compare shell/direct exec and stdio MCP without changing their owners. I350 documentary research only; no policy acceptance or implementation. #919 remains Open, A retained, B1/runtime NOT APPROVED. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
 
 ## MCP client transport migration / #1079
 

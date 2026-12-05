@@ -19,13 +19,7 @@ impl HistorySource {
     /// the digest prevents a replacement at the same position from aliasing it.
     pub fn stable_entry_id(generation: u64, ordinal: usize, message: &Message) -> Option<String> {
         let digest = message_digest(message)?;
-        Some(format!(
-            "generation:{generation}:entry:{ordinal}:{}",
-            digest
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-        ))
+        content_id(generation, ordinal as u64, &digest)
     }
     /// Bind generation-qualified content IDs in one bounded cooperative scan.
     /// These are in-memory source references, not durable TLOG entry identities.
@@ -35,36 +29,57 @@ impl HistorySource {
         raw: &[Message],
         deadline: tokio::time::Instant,
     ) -> Option<Self> {
+        Self::bind_prefix_until(generation, revision, raw, None, 0, deadline).await
+    }
+
+    async fn bind_prefix_until(
+        generation: u64,
+        revision: u64,
+        raw: &[Message],
+        previous: Option<&Self>,
+        prefix_len: usize,
+        deadline: tokio::time::Instant,
+    ) -> Option<Self> {
+        let mut previous = previous.filter(|old| old.generation == generation);
         if tokio::time::Instant::now() >= deadline {
             return None;
         }
-        let mut entry_ids = Vec::new();
-        for index in 0..raw.len() {
-            tokio::task::yield_now().await;
+        let mut entry_ids = Vec::with_capacity(raw.len());
+        let mut digests = Vec::with_capacity(raw.len());
+        let mut remaining = 2 * 1024 * 1024;
+        tokio::task::yield_now().await;
+        for (index, message) in raw.iter().enumerate() {
+            tokio::task::consume_budget().await;
             if tokio::time::Instant::now() >= deadline {
                 return None;
             }
-            entry_ids.push(index.to_string());
-        }
-        let mut source = Self::bind_until(generation, revision, raw, entry_ids, deadline).await?;
-        for (index, digest) in source.digests.iter().enumerate() {
-            tokio::task::yield_now().await;
-            if tokio::time::Instant::now() >= deadline {
-                return None;
-            }
-            let id = format!(
-                "generation:{generation}:entry:{index}:{}",
+            let digest = if let Some(digest) = message_digest_bounded(message, &mut remaining) {
                 digest
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>()
-            );
-            if id.len() > 128 {
-                return None;
-            }
-            source.entry_ids[index] = id;
+            } else {
+                tokio::task::yield_now().await;
+                if tokio::time::Instant::now() >= deadline {
+                    return None;
+                }
+                remaining = 2 * 1024 * 1024;
+                message_digest_bounded(message, &mut remaining)?
+            };
+            // Once the prefix diverges, later matching bytes have different ancestry.
+            previous = previous
+                .filter(|old| index < prefix_len && old.digests.get(index) == Some(&digest));
+            entry_ids.push(match previous {
+                Some(old) => old.entry_ids[index].clone(),
+                None => content_id(generation, index as u64, &digest)?,
+            });
+            digests.push(digest);
         }
-        Some(source)
+        (tokio::time::Instant::now() < deadline).then_some(Self {
+            generation,
+            revision,
+            deadline: Some(deadline),
+            entry_ids,
+            digests,
+            continuation: Default::default(),
+        })
     }
 
     /// Advance the Actor snapshot after an atomic turn persistence receipt.
@@ -89,13 +104,7 @@ impl HistorySource {
             (0..raw.len()).map(|index| index.to_string()).collect(),
         )?;
         for (index, digest) in source.digests.iter().enumerate() {
-            source.entry_ids[index] = format!(
-                "generation:{generation}:entry:{index}:{}",
-                digest
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>()
-            );
+            source.entry_ids[index] = content_id(generation, index as u64, digest)?;
         }
         if let Some(previous) = previous.filter(|old| old.generation == generation) {
             for index in 0..start.min(previous.digests.len()) {
@@ -139,25 +148,14 @@ impl HistorySource {
             return None;
         }
         let mut source =
-            Self::bind_content_until(generation, raw.len() as u64, raw, deadline).await?;
-        if let Some(previous) = previous.filter(|old| old.generation == generation) {
-            for index in 0..start.min(previous.digests.len()) {
-                tokio::task::yield_now().await;
-                if tokio::time::Instant::now() >= deadline {
-                    return None;
-                }
-                if source.digests[index] != previous.digests[index] {
-                    break;
-                }
-                source.entry_ids[index] = previous.entry_ids[index].clone();
-            }
-        }
+            Self::bind_prefix_until(generation, raw.len() as u64, raw, previous, start, deadline)
+                .await?;
         if let Some(namespace) = namespace.filter(|name| !name.is_empty())
             && committed_ids.len() == raw.len() - start
             && committed_ids.iter().all(|id| !id.is_empty())
         {
             for (index, id) in committed_ids.iter().enumerate() {
-                tokio::task::yield_now().await;
+                tokio::task::consume_budget().await;
                 if tokio::time::Instant::now() >= deadline
                     || namespace.len() > 128
                     || id.len() > 128
@@ -169,7 +167,7 @@ impl HistorySource {
         }
         let mut seen = std::collections::HashSet::new();
         for id in &source.entry_ids {
-            tokio::task::yield_now().await;
+            tokio::task::consume_budget().await;
             if tokio::time::Instant::now() >= deadline || id.len() > 128 || !seen.insert(id) {
                 return None;
             }
@@ -189,22 +187,7 @@ impl HistorySource {
         recovered: Option<&Self>,
         deadline: tokio::time::Instant,
     ) -> Option<Self> {
-        let mut source = Self::bind_content_until(generation, revision, raw, deadline).await?;
-        if let Some(recovered) = recovered.filter(|old| old.generation == generation) {
-            for index in 0..source.digests.len().min(recovered.digests.len()) {
-                tokio::task::yield_now().await;
-                if tokio::time::Instant::now() >= deadline {
-                    return None;
-                }
-                // Stop at the first divergence: a matching message after a
-                // changed prefix does not establish the same branch ancestry.
-                if source.digests[index] != recovered.digests[index] {
-                    break;
-                }
-                source.entry_ids[index] = recovered.entry_ids[index].clone();
-            }
-        }
-        Some(source)
+        Self::bind_prefix_until(generation, revision, raw, recovered, raw.len(), deadline).await
     }
 
     /// Deadline shared by source binding and the subsequent checkpoint attempt.
@@ -336,7 +319,7 @@ impl HistorySource {
         let mut remaining = 2 * 1024 * 1024;
         let mut entries = std::collections::BTreeMap::new();
         for (offset, message) in messages[persist_start..].iter().enumerate() {
-            tokio::task::yield_now().await;
+            tokio::task::consume_budget().await;
             if tokio::time::Instant::now() >= deadline {
                 return false;
             }
@@ -346,14 +329,9 @@ impl HistorySource {
             let Some(raw_index) = self.revision.checked_add(offset as u64) else {
                 return false;
             };
-            let id = format!(
-                "generation:{}:entry:{raw_index}:{}",
-                self.generation,
-                digest
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>()
-            );
+            let Some(id) = content_id(self.generation, raw_index, &digest) else {
+                return false;
+            };
             entries.insert(persist_start + offset, (id, digest));
         }
         if tokio::time::Instant::now() >= deadline {
@@ -401,6 +379,16 @@ impl HistorySource {
         }
         self.entry_ids.get(index).map(String::as_str)
     }
+}
+
+fn content_id(generation: u64, ordinal: u64, digest: &[u8; 32]) -> Option<String> {
+    use std::fmt::Write;
+    let mut id = String::with_capacity(128);
+    write!(id, "generation:{generation}:entry:{ordinal}:").ok()?;
+    for byte in digest {
+        write!(id, "{byte:02x}").ok()?;
+    }
+    Some(id)
 }
 
 fn message_digest(message: &Message) -> Option<[u8; 32]> {
