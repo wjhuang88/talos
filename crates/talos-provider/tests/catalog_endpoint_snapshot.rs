@@ -115,6 +115,19 @@ fn explicit_wire_rollback_does_not_reuse_a_different_catalog_wire_endpoint() {
 }
 
 #[test]
+fn retired_freemodel_keeps_its_provider_origin_on_wire_rollback() {
+    let mut config = configured("freemodel", "gpt-5.4", "https://cc.freemodel.dev/v1");
+    let provider = config.providers.get_mut("freemodel").expect("provider");
+    provider.base_url = None;
+    provider.protocol = ProviderProtocol::AnthropicMessages;
+    let preview = build_configured_provider(&config, "vendor-key")
+        .expect("rollback adapter")
+        .request_preview(&[])
+        .expect("preview");
+    assert_eq!(preview["url"], "https://cc.freemodel.dev/v1/messages");
+}
+
+#[test]
 fn omitted_provider_root_cannot_relocate_credentials_to_an_adapter_default_on_rollback() {
     let mut config = configured(
         "zenmux",
