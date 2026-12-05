@@ -379,7 +379,12 @@ async fn i334_cli_actor_permission_and_rebind_fencing() {
         assert_eq!(calls[0].name, "i334_record_write");
         assert_eq!(calls[0].id, result.tool_use_id);
         assert_eq!(results[0].tool_use_id, calls[0].id);
-        assert_eq!(results[0].content, expected, "{mode}");
+        let persisted_content = if mode == "approve" {
+            expected.to_owned()
+        } else {
+            format!("{expected}\n\n[Analyze the error above and try a different approach.]")
+        };
+        assert_eq!(results[0].content, persisted_content, "{mode}");
         assert_eq!(results[0].is_error, mode != "approve");
         assert!(
             reopened
