@@ -66,7 +66,7 @@ Complete / Closed via #1007, f4eb947c. [Story, acceptance and required reads](ac
 
 ## GIT-COMPAT-001 / #919 — Windows Git 2.36 prepared preflight
 
-[GIT-COMPAT-001](active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [I324](../iterations/I324-git-236-preflight-compatibility.md): **In Progress / Claimed proposed** by [#920](https://github.com/wjhuang88/talos/pull/920), ineffective until target merge. Bounded gix-native preflight replacing Git CLI inspection only. Existing snapshot capacity, ADR-089 authorization and TUI approval owners do not transfer.
+[GIT-COMPAT-001](active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [I324](../iterations/I324-git-236-preflight-compatibility.md): **In Progress / Claimed; production decision-blocked**, #920 effective. Six unsupported forms have test-only candidates; #1153 decision evidence merged, I350 closed. A retained, B1/runtime NOT APPROVED. Targeted replacement only, retain supported CLI and selected writer; no accepted amendment or native product acceptance. #919 Open.
 
 ## STORE-002 / I322 C — Complete / Closed; D/E/F pending
 
