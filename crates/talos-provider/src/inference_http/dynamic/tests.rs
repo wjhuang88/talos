@@ -152,8 +152,13 @@ fn request(url: Url) -> Request {
 fn production_destination_requires_https_and_exact_request_identity() {
     let fixture = Fixture::new();
     let approved = Url::parse("https://example.invalid:8443/inference?wire=one").unwrap();
-    let destination = Destination::new(authority(fixture.binding), Method::POST, approved.clone()).unwrap();
-    assert!(destination.seal(&authority(fixture.binding), request(approved)).is_ok());
+    let destination =
+        Destination::new(authority(fixture.binding), Method::POST, approved.clone()).unwrap();
+    assert!(
+        destination
+            .seal(&authority(fixture.binding), request(approved))
+            .is_ok()
+    );
 
     for url in [
         "http://127.0.0.1/inference",
@@ -162,7 +167,11 @@ fn production_destination_requires_https_and_exact_request_identity() {
         "https://example.invalid/inference#fragment",
     ] {
         assert!(matches!(
-            Destination::new(authority(fixture.binding), Method::POST, Url::parse(url).unwrap()),
+            Destination::new(
+                authority(fixture.binding),
+                Method::POST,
+                Url::parse(url).unwrap()
+            ),
             Err(AdmissionError::Destination)
         ));
     }
@@ -175,7 +184,10 @@ fn production_destination_requires_https_and_exact_request_identity() {
         "https://example.invalid:8443/inference?wire=two",
     ] {
         assert!(matches!(
-            destination.seal(&authority(fixture.binding), request(Url::parse(url).unwrap())),
+            destination.seal(
+                &authority(fixture.binding),
+                request(Url::parse(url).unwrap())
+            ),
             Err(AdmissionError::Destination)
         ));
     }
@@ -325,7 +337,14 @@ async fn dynamic_rejections_never_send() {
             req = request(endpoint(&a));
         }
         let result = sender
-            .send(resolver, &authority(fixture.binding), lease, req, expires, signal)
+            .send(
+                resolver,
+                &authority(fixture.binding),
+                lease,
+                req,
+                expires,
+                signal,
+            )
             .await;
         assert!(
             matches!(result, Err(AdmissionError::Credential(error)) if error == expected),
@@ -781,10 +800,9 @@ async fn independent_tenant_issuer_and_exchange_substitutions_never_send() {
     let mut approved = authority(fixture.binding);
     approved.exchange = endpoint(&b);
     let origin = endpoint(&a);
-    let sender = Sender::new(
-        Destination::fixture_with_authority(approved.clone(), origin.clone()).unwrap(),
-    )
-    .unwrap();
+    let sender =
+        Sender::new(Destination::fixture_with_authority(approved.clone(), origin.clone()).unwrap())
+            .unwrap();
     let forbidden_a = a
         .mock("POST", mockito::Matcher::Any)
         .expect(0)
