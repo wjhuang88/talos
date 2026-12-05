@@ -6657,7 +6657,26 @@ fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
 
 #[tokio::test]
 async fn checkpoint_failure_reports_first_refused_stage_without_tool_payload() {
+    // Isolate tracing callsite interest from subscribers in other concurrent tests.
+    const CHILD: &str = "TALOS_TEST_CHECKPOINT_REFUSAL_CAPTURE_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", "session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload", "--nocapture"])
+            .env(CHILD, "1")
+            .output()
+            .expect("run refusal diagnostic fixture");
+        assert!(
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .contains("TALOS_REFUSAL_CAPTURE_VERIFIED"),
+            "refusal fixture failed: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+        return;
+    }
     run_checkpoint_actor_fixture(true).await;
+    println!("TALOS_REFUSAL_CAPTURE_VERIFIED");
 }
 
 #[tokio::test]
@@ -7468,14 +7487,16 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
                 .is_none()
         );
         restarted_actor.set_durable_persistence(reopened.clone(), Default::default());
-        assert!(
-            restarted_actor
-                .set_recovered_history_sources_until(
-                    reopened.read_history_snapshot().expect("fresh sources"),
-                    tokio::time::Instant::now() + Duration::from_secs(2),
-                )
-                .await
-        );
+        // Binding the fixture tests identity and content; expiration has separate coverage.
+        tokio::time::pause();
+        let bound = restarted_actor
+            .set_recovered_history_sources_until(
+                reopened.read_history_snapshot().expect("fresh sources"),
+                tokio::time::Instant::now() + Duration::from_secs(2),
+            )
+            .await;
+        tokio::time::resume();
+        assert!(bound, "bind durable history snapshot");
         let restarted_task = tokio::spawn(async move {
             restarted_actor.run().await;
             restarted_actor
@@ -7858,14 +7879,16 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         },
     );
     actor.set_durable_persistence(durable.clone(), Default::default());
-    assert!(
-        actor
-            .set_recovered_history_sources_until(
-                durable.read_history_snapshot().expect("source snapshot"),
-                tokio::time::Instant::now() + Duration::from_secs(2),
-            )
-            .await
-    );
+    // Binding the fixture tests identity and content; expiration has separate coverage.
+    tokio::time::pause();
+    let bound = actor
+        .set_recovered_history_sources_until(
+            durable.read_history_snapshot().expect("source snapshot"),
+            tokio::time::Instant::now() + Duration::from_secs(2),
+        )
+        .await;
+    tokio::time::resume();
+    assert!(bound, "bind durable history snapshot");
     let task = tokio::spawn(async move {
         actor.run().await;
         actor
@@ -7922,7 +7945,8 @@ async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
         let failure = checkpoint_turn_failure(&captured);
         assert!(
             revoked_reason.load(Ordering::Relaxed),
-            "parent must capture the revoked lease reason"
+            "parent must capture the revoked lease reason; failure={failure:?}, provider_step={}",
+            model.step.load(Ordering::SeqCst)
         );
         handle
             .sq_tx
