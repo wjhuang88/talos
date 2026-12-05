@@ -357,6 +357,30 @@ async fn i334_cli_actor_permission_and_rebind_fencing() {
         )));
         let reopened = manager.get_session(&session.id).expect("reopen selected");
         assert_eq!(reopened.file_path, session.file_path);
+        assert_eq!(reopened.id, session.id);
+        let history = reopened.read_messages().expect("reopen tool history");
+        let calls: Vec<_> = history
+            .iter()
+            .filter_map(|message| match message {
+                Message::Assistant { tool_calls, .. } => Some(tool_calls),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let results: Vec<_> = history
+            .iter()
+            .filter_map(|message| match message {
+                Message::Tool { result } => Some(result),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(calls.len(), 1, "{mode}");
+        assert_eq!(results.len(), 1, "{mode}");
+        assert_eq!(calls[0].name, "i334_record_write");
+        assert_eq!(calls[0].id, result.tool_use_id);
+        assert_eq!(results[0].tool_use_id, calls[0].id);
+        assert_eq!(results[0].content, expected, "{mode}");
+        assert_eq!(results[0].is_error, mode != "approve");
         assert!(
             reopened
                 .read_entries()
@@ -371,4 +395,101 @@ async fn i334_cli_actor_permission_and_rebind_fencing() {
         assert_eq!(manager.list_sessions().expect("session inventory").len(), 2);
         SessionRuntimeLease::acquire(&session.file_path).expect("released actor lease");
     }
+}
+
+#[tokio::test]
+async fn i334_cli_startup_binds_history_and_actor_to_selected_lease() {
+    use crate::history_restore::read_session_history_owned;
+    use crate::tui_runtime_builder::TuiRuntimeBuilder;
+    use talos_core::message::Message;
+    use talos_core::session::{SessionEvent, SessionOp, TurnCompletionStatus, TurnEventPayload};
+    use talos_session::SessionRuntimeLease;
+
+    let root = tempfile::tempdir().expect("workspace");
+    let manager = SessionManager::with_dir(root.path().join("sessions"));
+    let workspace = root.path().to_string_lossy();
+    let selected = manager.create_session("selected", &workspace).unwrap();
+    let foreign = manager.create_session("foreign", &workspace).unwrap();
+    for (session, label) in [(&selected, "selected seed"), (&foreign, "foreign seed")] {
+        session
+            .append(&Message::User {
+                content: label.into(),
+            })
+            .unwrap();
+    }
+    let foreign_bytes = foreign.snapshot_bytes().unwrap();
+    let selected_bytes = selected.snapshot_bytes().unwrap();
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let handler =
+        TuiApprovalHandler::new_with_trust(tx, root.path().to_owned(), &root.path().join("talos"));
+    let builder = TuiRuntimeBuilder::new(
+        Arc::new(talos_plugin::HookRegistry::default()),
+        root.path().to_owned(),
+        manager.clone(),
+        Arc::new(handler),
+        Vec::new(),
+        false,
+        true,
+    );
+    let mut config = talos_config::Config::default();
+    config.set_active_model("openai/o3").unwrap();
+    config.skills.discover_shared = false;
+
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let owner = SessionRuntimeLease::acquire(&selected.file_path).unwrap();
+        assert!(SessionRuntimeLease::acquire(&selected.file_path).is_err());
+        let other = SessionRuntimeLease::acquire(&foreign.file_path).unwrap();
+        assert!(read_session_history_owned(&selected, &other).await.is_err());
+        let history = read_session_history_owned(&selected, &owner).await.unwrap();
+        assert!(
+            history
+                .iter()
+                .any(|m| matches!(m, Message::User { content } if content == "selected seed"))
+        );
+        let mut built = builder.build(&config, &selected, history).await.unwrap();
+        assert!(built.actor.adopt_runtime_lease(other).is_err());
+        assert_eq!(selected.snapshot_bytes().unwrap(), selected_bytes);
+        built.actor.adopt_runtime_lease(owner).unwrap();
+        built
+            .handle
+            .sq_tx
+            .send(SessionOp::Submit {
+                message: "i334 startup probe".into(),
+            })
+            .await
+            .unwrap();
+        let drive = async {
+            loop {
+                if let SessionEvent::TurnEvent {
+                    session_id,
+                    payload: TurnEventPayload::Completed { status },
+                    ..
+                } = built.handle.eq_rx.recv().await.expect("actor event")
+                {
+                    assert_eq!(session_id, selected.id.to_string());
+                    let TurnCompletionStatus::Success { final_text, .. } = status else {
+                        panic!("startup probe failed: {status:?}");
+                    };
+                    assert!(!final_text.is_empty());
+                    built.handle.sq_tx.send(SessionOp::Shutdown).await.unwrap();
+                    break final_text;
+                }
+            }
+        };
+        let ((), final_text) = tokio::join!(built.actor.run(), drive);
+        drop(built);
+        let reopened = manager.get_session(&selected.id).unwrap();
+        assert_eq!(reopened.file_path, selected.file_path);
+        assert!(
+            reopened
+                .read_entries()
+                .unwrap()
+                .iter()
+                .any(|e| e.content == final_text)
+        );
+        assert_eq!(foreign.snapshot_bytes().unwrap(), foreign_bytes);
+        SessionRuntimeLease::acquire(&selected.file_path).expect("released selected lease");
+    })
+    .await
+    .expect("bounded startup and shutdown");
 }
