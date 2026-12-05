@@ -418,6 +418,8 @@ handle.preview_request("What would you send for this?")?;
 
 ### Host-configured Auto review
 
+Published SDK baseline: `talos-runtime = "=0.11.5"` (I349 / #623; maintainer verified the crates.io source archive).
+
 Hosts may select a dedicated model with RuntimeBuilder::auto_evaluator. Its risk
 allowlist narrows locally classified requests and a shared runtime-wide count
 limits dispatches, including failed and timed-out attempts. Enable assistance

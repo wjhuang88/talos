@@ -2,7 +2,7 @@
 
 [I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Complete / Closed upon owner-first closeout publication; #1157 effective. Documentary research only, no operative policy or runtime change. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
 
-[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, implementation merged in #1142; crates.io SDK publication pending.
+[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, Complete / Closed; implementation #1142, Completion Commit `4096be765c85bf535af95d72e76b4fbc6f661932`, published SDK 0.11.5 verified.
 
 [I348: Continuous CI quality](I348-continuous-ci-quality.md) — Complete.
 

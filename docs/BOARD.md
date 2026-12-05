@@ -4,7 +4,7 @@
 
 ## INTEGRATION-002 / #623
 
-[I349](iterations/I349-embedded-runtime-auto-review.md) implementation merged in #1142; crates.io SDK publication pending.
+[I349](iterations/I349-embedded-runtime-auto-review.md) Complete / Closed; implementation #1142, Completion Commit `4096be765c85bf535af95d72e76b4fbc6f661932`, published SDK 0.11.5 verified.
 
 ## MCP client transport migration / #1079
 
