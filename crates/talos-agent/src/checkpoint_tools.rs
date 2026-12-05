@@ -203,7 +203,7 @@ impl Execution {
             // Text payload budget, in addition to the existing source metadata.
             let mut remaining = SOURCE_TEXT_BUDGET - SOURCE_READ_BUDGET;
             for (index, message) in messages[..end].iter().enumerate() {
-                tokio::task::yield_now().await;
+                tokio::task::consume_budget().await;
                 if tokio::time::Instant::now() >= deadline {
                     tracing::warn!(
                         reason = "discovery_reference_deadline",
