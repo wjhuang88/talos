@@ -20,7 +20,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "scripts/fixtures/provider008a-models-20261027/api.json.gz"
 SOURCE_SHA256 = "4e97268dc7621205179df996f68a2c17a32284997d291cb8c6a29c43ffc33c74"
-SEMANTIC_SHA256 = "acc90a95ff8f87fbf131788548066575d02cd8e1ccb8f3545a9c62e01712947d"
+SEMANTIC_SHA256 = "79a60397873d46fcd78564ead8c204a90d83758013b573c4345231538526378d"
 SDK = {
     "@ai-sdk/openai": "openai-responses",
     "@ai-sdk/openai-compatible": "openai-chat",
@@ -122,6 +122,11 @@ def main():
         if host.get("npm") != sdk or host.get("api") or row.get("provider") or row.get("id") != "gemini-2.5-flash":
             raise SystemExit(f"Gemini route evidence changed for {provider}")
 
+    raw = gzip.decompress((ROOT / "scripts/fixtures/models-dev-20261204/api.json.gz").read_bytes())
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != "afed7135fd2765320f82191d091130ba9524a561290b9db634b90035486d4de8":
+        raise SystemExit(f"catalog source hash mismatch: {digest}")
+    source = json.loads(raw)
     catalog = tomllib.loads((ROOT / "crates/talos-config/src/models.toml").read_text(encoding="utf-8"))
     providers = {provider["id"]: provider for provider in catalog["providers"]}
     endpoint_count = sum(model.get("api_base_url") is not None for model in catalog["models"])

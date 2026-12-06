@@ -1,8 +1,8 @@
 [I351: Host-selected turn steering](I351-turn-scoped-steering.md) — I351 / #1170 — Complete / Closed upon owner-first closeout publication; #1175 merged, Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`, CI #5176 12/12. Remaining #614 SDK migration stays Refinement / Unclaimed.
 
-[I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Active / Claimed proposed via #1157, ineffective until merge. Documentary research only, no operative policy or runtime change.
+[I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Complete / Closed upon owner-first closeout publication; #1157 effective. Documentary research only, no operative policy or runtime change. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
 
-[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, implementation merged in #1142; crates.io SDK publication pending.
+[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, Complete / Closed; implementation #1142, Completion Commit `4096be765c85bf535af95d72e76b4fbc6f661932`, published SDK 0.11.5 verified.
 
 [I348: Continuous CI quality](I348-continuous-ci-quality.md) — Complete.
 
@@ -58,9 +58,9 @@ All four child implementations are merged, ending with Bedrock #1009.
 
 # Iterations
 
-## I324 / GIT-COMPAT-001 — proposed Git 2.36 preflight claim
+## I324 / GIT-COMPAT-001 — Active / Claimed; production decision-blocked
 
-[I324](I324-git-236-preflight-compatibility.md) / [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): governance-only proposed [claim #920](https://github.com/wjhuang88/talos/pull/920), ineffective until merge. Native Windows Git 2.36 compatibility and independently reviewed unchanged prepared authorization are required; GIT-SNAPSHOT-001 and other Review/Active owners remain separate.
+[I324](I324-git-236-preflight-compatibility.md) / [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): #920 effective, six test-only candidates and #1153 decision evidence merged. I350 closed; no operative security change or native original Scoop acceptance. A retained, B1/runtime NOT APPROVED; #919 Open pending explicit decision/concrete evidence.
 
 ## I322 / STORE-002 C — Complete / Closed
 

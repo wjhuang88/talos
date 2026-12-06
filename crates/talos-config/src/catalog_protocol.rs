@@ -105,6 +105,10 @@ pub(crate) fn builtin_model_endpoint(
 // that root explicitly. Otherwise an adapter's hard-coded official endpoint could receive a
 // gateway credential. Limit this fallback to the exact reviewed model endpoint records.
 pub(crate) fn builtin_model_provider_root(provider: &str, model_id: &str) -> Option<String> {
+    // Existing installations can still select this retired model without an explicit root.
+    if (provider, model_id) == ("freemodel", "gpt-5.4") {
+        return Some("https://cc.freemodel.dev/v1".to_owned());
+    }
     let entry = PROTOCOL_DATASET
         .models
         .iter()

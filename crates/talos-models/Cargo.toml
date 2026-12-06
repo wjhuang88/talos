@@ -15,7 +15,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-talos-core = { version = "0.11.2", path = "../talos-core" }
+talos-core = { version = "0.11.5", path = "../talos-core" }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 thiserror = "2.0.20"
 serde = { version = "1", features = ["derive"] }
