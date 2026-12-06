@@ -5202,7 +5202,8 @@ mod tests {
                 runtime.submit("interrupt probe").await.expect("submit");
                 entered.notified().await;
                 assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
-                let options = ShutdownOptions::interrupt(Duration::from_secs(10)).unwrap();
+                let timeout = Duration::from_secs(10);
+                let options = ShutdownOptions::interrupt(timeout).expect("valid interrupt timeout");
                 let report = runtime
                     .shutdown_with(options)
                     .await
