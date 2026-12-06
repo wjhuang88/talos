@@ -1,0 +1,78 @@
+# COMPUTER-001: Managed Computer Use
+
+Status: Intake / Unclaimed
+
+**Type**: Epic (Architecture / API / Security / Product)
+**Source**: [GitHub Issue #1192](https://github.com/wjhuang88/talos/issues/1192)
+**Related delivery Epic**: [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / #1189
+**First child**: [COMPUTER-001-A](COMPUTER-001-A-upstream-feasibility.md)
+**Baseline for this intake**: `main@55486b63fbc927de315a9df7963dc6b2957faa9c`, 2026-12-06.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | Computer Use domain functionality and conformance, not shared delivery infrastructure |
+| Claimed At | Not applicable |
+| Source Issue | #1192 |
+| Governance Claim PR | Not applicable |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-06 |
+| Handoff / Release Condition | Refine and select the first bounded child; no implementation until effective claim and decisions |
+
+
+## Goal and boundaries
+
+Provide a Talos-owned, optional `computer` tool for authorized desktop observation and interaction on Windows, macOS and Linux; align with BrowserHost without importing backend-specific types. Implement functionality in the current talos repository first, then extract the implementation under #1189. SDK explicit host-supplied executors remain first-class after migration. Default runtime does not build or launch native desktop helpers, request OS permissions or disclose an unavailable tool.
+
+- Main repository owns versioned model-facing closed schema, ComputerExecutor SPI, ComputerHost/ManagedComputerTool, target identities, typed results/errors, permission/admission and projection, conformance fixtures and runtime composition. Reuse CapabilityRegistry, PreparedToolInvocation, AuthorizedToolInvocation, PreparedExecutionOutput, EphemeralImage and browser lifecycle lessons; review generalization of browser-specific original-byte ingress and wrappers, no fabricated raw proof.
+- Incubate optional official implementation under `plugins/computer/` (path provisional), standalone workspace/lock/toolchain, explicit build, no default workspace backend dependency, no relative parent checkout source or include!, no unpublished Git main dependency. Use versioned wire schema and fixtures or a published minimal protocol crate. Proposed `talos.computer.executor/v1`; IDs, framing and schema subject to ADR. Backend SPI private to plugin. One logical official computer plugin with platform-specific implementation is preferred; Cua Driver for Windows/macOS and agent-sh/computer-use-linux for Linux are candidates, not approved dependencies. Evaluate Cua Linux where useful.
+- #1189 owns the shared process carrier, trust/installation, manifest, discovery, provider selection, signing, version pinning/revocation, official multi-component Bundle, cross-repo extraction and publication. No competing loader, permission engine, process supervisor, update scheme or product defaults. Browser native owner #452 retains its own functional work; #508 read-only connector not expanded.
+- Explicit SDK injection and mock contract tests need no #1189 implementation. Standalone helper tests may execute on consenting test desktops; temporary IPC fixture/explicit dev adapter must be bounded, non-default, removable, reviewed before real delegated operations. No production native dispatch through a test-only bridge. If no reviewed transport is available, record separate host/real-helper evidence, leave real E2E pending; use formal carrier once accepted. Proposed shared wire envelope coordinated with PLUGIN-002 stage 0/5; do not freeze competing protocol.
+- Rust-first and no arbitrary C/C++ bindings, Python FFI, Node runtime or unsafe without ADR under AGENTS.md. Review upstream native/runtime exceptions, provenance, licenses and redistribution, privileged APIs, signing/TCC/UIPI/Wayland constraints before adopting or shipping. Existing HOST-TRUST-001/#1154 and #919 are research/limited scope, not general native execution approval. Review #1033 MCP supervision for reuse without assuming it authorizes native carrier.
+
+## Domain contract and safety design (proposed)
+
+Model tool `computer` uses strict discriminated operation, unknown/duplicate fields rejected; no arbitrary shell, scripts, raw OS handles, process commands, credential material, persistent keydown or unrestricted upstream MCP tool exposure. Initial candidates: capabilities, session-open/close, application-list, window-list, observe, click, type-text, press-key, scroll, focus-window; invoke-element/set-value only where supported; drag/launch/wait later under separate scope. Distinguish semantic targets and coordinates tied to observation, display/window, geometry, scale, focus, generation and session. No silent target rebind, backend switching or downgrade. Capability claims must match actual tested backend behavior.
+
+Separate permission for startup/probe, inventory, observe/capture, semantic and global pointer/keyboard input, focus/lifecycle; no grant by installation, registration or workspace trust. Host resolves trusted context and binds exact action/payload digest, target, expiry, generation and one-shot ticket; final check immediately before delegation; backend verifies actual target at effect boundary. Foreground races cannot be cured by a pre-check alone: if backend cannot bind target safely, fail closed/limit capability, require separately reviewed explicit global-input policy. Serialize competing input per desktop; cancel on revocation, session loss and target change. Cancellation or disconnect after dispatch may be PartialEffect/Indeterminate; never auto-replay. Fresh authorized discovery required. Screenshot bytes bounded, validated, short-lived, request-only via EphemeralImage; separate approval for capture/model disclosure, no default persistence/logging, safe projection. Explicit OS permission denial, revocation, unsupported desktop, bounded shutdown/child-tree cleanup; process separation is not a security sandbox.
+
+## Child scope and acceptance
+
+| ID | Scope / deliverable | Dependency / exit |
+|---|---|---|
+| COMPUTER-001-A | Documentary feasibility Spike and controlled PoC plan | First child, no #1189 implementation prerequisite. Pin Cua and computer-use-linux revisions; license/redistribution, dependencies, permissions, protocol and security matrix for each OS/session; reproduce only after separately authorized scope, distinguish source vs measured claims; decision proposal and evidence/blockers. |
+| COMPUTER-001-B | Versioned contract, strict schema, SPI, mock conformance | A findings and reviewed ADR; compatible public API, strict invalid-input/unknown operation/duplicate key rejection, no default registration; agreed wire fixtures with PLUGIN-002. |
+| COMPUTER-001-C | ComputerHost and permission/admission/projection | B; unauthorized zero delegation; one-use, exact target, deadline, cancel, revocation, stale references, bounded output, screenshot non-persistence, indeterminate effect tests. |
+| COMPUTER-001-D | Standalone in-repo helper, backend SPI and protocol adapter | B; independent build from exported subtree, no parent path dependency, mock handshake/cancel/failure; no parallel loader or production supervisor. |
+| COMPUTER-001-E | Cua backend | A/D and approved platform/dependency/security decisions; Windows/macOS native observations and authorized input, refusal, revoke, focus/target changes, cleanup; record OS versions, TCC/UIPI, DPI/Unicode and actual support. |
+| COMPUTER-001-F | Linux backend | A/D and approved decisions; native X11/Wayland sessions incl GNOME/KDE/COSMIC/niri where feasible; precise support/unsupported matrix, same real tests as E. No silent fallback. |
+| COMPUTER-001-G | Explicit composition and pre-extraction function acceptance | C/D/E/F; SDK/CLI/TUI/Desktop applicable paths, provider raw integrity and cancellation, default behavior unchanged, missing backend diagnostic. Separate fixture, standalone real and reviewed E2E evidence; leave unavailable E2E pending. |
+| COMPUTER-001-H | Formal carrier integration | G evidence + #1189 stage 5 accepted carrier and trust boundary; jointly verify authenticated/bounded handshake, manifest compatibility, disabled/missing/incompatible/no default launch, zero unauthorized dispatch, revocation and crash/no replay. #1189 owns common carrier, this child only domain adapter/conformance. |
+| COMPUTER-001-I | Domain release acceptance / handoff | #1189 stages 6/7 own migration/official release. Export subtree, compare before/after behavior, fresh checkout build, same conformance suite, released digest, clean install and real three-platform evidence; source cutover and delete old build/bridge only after host switches. Record completion commit and residuals. |
+
+A/B design may proceed while PLUGIN-002 progresses; no implementation until effective child claim, accepted decisions and dependencies. C/D and E/F may parallelize only with distinct non-overlapping owners/claims. G cannot claim production E2E before reviewed transport; H/I may not duplicate PLUGIN-002 implementation or release ownership. Exact scope and child owner files finalized at intake, no iteration numbers reserved.
+
+## Completion / governance
+
+User-facing docs: tool availability, consent and OS permission setup, supported platform matrix, SDK explicit injection, failure diagnostics and migration/installation via #1189. Test negative cases, multiple sessions, stale target/coordinates, Unicode/DPI, malformed/oversized messages, helper crash/timeout/cancel, zero unauthorized effects, ephemeral screenshot budgets/privacy, no implicit permission escalation; native platform runs separate from cross-checks. Use pinned toolchain, --locked, fmt/clippy/tests and release_preflight as applicable, both governance validators and exact-head CI, independent security/API review, merge CAS. Record actual commit, CI, reviewer, device/session, backend revision, bundle digest and limitations. Never mark Complete without pre-existing implementation evidence and owner-first closeout.
+
+Required Reads: AGENTS.md; docs/sop/REQUIREMENT-INTAKE.md, NEW-FEATURE.md, AGENT-COLLABORATION.md, START-ITERATION.md, DOC-CHECK.md, LOCAL-DEV.md; ADR-027/072/073/086; docs/reference/I295-BROWSER-HOST-MIGRATION.md; PLUGIN-002 owner and #1189; WEB-007/#452 and #618/#683; HOST-TRUST-001 and #1033 as relevant. Upstream candidate references: https://github.com/trycua/cua/tree/main/libs/cua-driver and https://github.com/agent-sh/computer-use-linux (pin and inspect in A).
+
+Resume: read latest main, Board, backlog, iteration index and all Active/Review/Planned/Blocked owners/claims; reconcile open Issues/PRs and duplicate scope, select A only after bounded claim+activation PR and effective target-branch merge. Parent remains Unclaimed; no production code or actual platform validation is claimed here.
+
+## State/Status Owners
+
+This owner is authoritative for the domain Epic; child owner documents will be created or reconciled before selection, not by editing the Epic claim into a child claim. PLUGIN-002 is authoritative for carrier/installation/cutover and release; WEB-007 owns browser-specific functional scope. No implementation is marked complete. Product Backlog, Board, issue register and #1192 mirror these owners. User direction on 2026-12-06 selects the development ordering and extraction approach, not an exception to dependency/security/ADR/release policy.
+
+## Required Reads
+
+- `AGENTS.md`; `docs/sop/REQUIREMENT-INTAKE.md`, `NEW-FEATURE.md`, `AGENT-COLLABORATION.md`, `START-ITERATION.md`, `DOC-CHECK.md`, `LOCAL-DEV.md`.
+- [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md), [WEB-007](WEB-007-optional-managed-browser-tool-core.md), [WEB-007-F](WEB-007-F-frame-aware-contract.md), [HOST-TRUST-001](HOST-TRUST-001-external-native-program-trust.md).
+- [ADR-027](../../decisions/027-plugin-runtime-boundary.md), [ADR-072](../../decisions/072-capability-provider-bundle-boundary.md), [ADR-073](../../decisions/073-bundle-manifest-migration-contract.md), [ADR-086](../../decisions/086-frame-aware-browser-invocation-boundary.md), [I295 migration](../../reference/I295-BROWSER-HOST-MIGRATION.md).
+- #1033 and existing native trust decisions before any process-hardening or dependency work.
