@@ -418,6 +418,8 @@ handle.preview_request("What would you send for this?")?;
 
 ### Host-configured Auto review
 
+Published SDK baseline: `talos-runtime = "=0.11.5"` (I349 / #623; maintainer verified the crates.io source archive).
+
 Hosts may select a dedicated model with RuntimeBuilder::auto_evaluator. Its risk
 allowlist narrows locally classified requests and a shared runtime-wide count
 limits dispatches, including failed and timed-out attempts. Enable assistance
@@ -1202,6 +1204,13 @@ approved store, never a silent file fallback. See ADR-108 and the I338 owner for
 bounds, review gates and the C handoff.
 
 ### Host-selected turn steering
+
+Choose the submission API according to the acknowledgement your caller needs.
+`RuntimeHandle::submit` returns after sending the command. Hosts that need to
+establish admission retain their structured submission and use
+`submit_structured_tracked` for a receipt. After uncertain delivery,
+`reconcile_structured_tracked` queries custody without submitting another turn.
+Observe completion separately from command delivery and admission.
 
 Start a structured user turn using `RuntimeHandle::submit_structured_tracked` with
 the handle's session generation. Observe `StructuredSubmissionStarted` for its

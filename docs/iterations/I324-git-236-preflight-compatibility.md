@@ -1,6 +1,6 @@
 # Iteration I324: GIT-COMPAT-001 Targeted Older-Git Query Compatibility
 
-> Document status: Active / Claimed (effective #920 merge `067dd3d4f5fd0fac910ac7f52bd23ee7f8f5bb80`)
+> Document status: Active / Claimed (effective #920; production decision-blocked after reviewed I350 handoff)
 > Published plan date: 2026-11-11
 > Current objective (maintainer correction 2026-11-19): keep already-authorized CLI preflight where supported and replace only query forms unsupported on older Git (first: `git var GIT_ATTR_SYSTEM/GLOBAL`), preserving prepared-operation authority.
 > MVP deliverable: structured Checkout and Commit on native Windows Git 2.36.1 pass the admitted preflight and post-approval validation path; tested with older/newer Git.
@@ -18,8 +18,8 @@
 | Governance Claim PR | #920 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested implementation of the 2026-11-10 gix design on 2026-11-11 (conversation). Single-maintainer fallback is proposed for documentation-only claim because no separate reviewing maintainer is available; exact-head CI, both governance validators and no-overlap merge-time CAS are mandatory. No source implementation or security acceptance is claimed by this PR. Subsequent implementation requires independent Git authorization/security/API review and native Windows evidence. |
-| Implementation PR | Draft #928 (T0 source/API audit only; no production implementation yet) |
-| Last Updated | 2026-11-20 |
+| Implementation PR | #928, #1138, #1140, #1148, #1151, #1152 merged (test-only); #1153 merged decision evidence; production not started |
+| Last Updated | 2026-12-04 |
 | Handoff / Release Condition | Exact-head independent Git authorization/security review, both governance validators, native Windows acceptance, no scope overlap; retain Review until actual evidence. |
 
 ## Selection inventory and non-overlap (2026-11-11)
@@ -719,3 +719,30 @@ review are still prerequisites. A retained, B1/runtime NOT APPROVED.
 This execution environment has no cargo/rustfmt; exact-head CI and
 independent technical/security review required. No local Rust/native
 Windows execution claimed. #919 remains Open; #4657 remains deferred.
+
+
+## 2026-12-04 — I350 handoff and I324 decision gate (non-operative)
+
+I324 remains actively claimed by @wjhuang88 under #920; the production path is decision-blocked, not delivered. [#928](https://github.com/wjhuang88/talos/pull/928) merged as `bcd63400d9556669f75478d3b77e404446d7390a` (test evidence only); [#931](https://github.com/wjhuang88/talos/pull/931) merged as `c13df1bc72bd51f665a79d1f4b47fec698f1e373` (non-binding proposal, not accepted ADR). The six unsupported query forms have merged test-only candidates #928/#1138/#1140/#1148/#1151/#1152; last test evidence `1a4da2d9017af85e6d15c326f16f247d98baea0f`, [CI #5084](https://github.com/wjhuang88/talos/actions/runs/47055155794) 12/12. The [source-set and stage decision #1153](https://github.com/wjhuang88/talos/pull/1153) merged `bfc0c317850b2a1851ab14684bc7580eedb50a4f`; its independent review retains A and rejects B1/runtime enablement. These are not product acceptance. The 76 native source-only rows use bin/git.exe, not production rebound writer; no original-environment 17 MiB Checkout/Commit success established. GIT-ENV-001/#1007 is already complete and must not be reopened or broadened.
+
+I350 / #1154 is Complete / Closed via [#1162](https://github.com/wjhuang88/talos/pull/1162) and [#1180](https://github.com/wjhuang88/talos/pull/1180), research publication `aeb65a55d338649edb2e851e61c55ea94a03ffba`, closure `483bf7f20af915bb03450e4877308af76ea17921`. [Reviewed handoff](https://github.com/wjhuang88/talos/issues/919#issuecomment-7414801054) and [proposal](../proposals/i350-external-native-program-trust-boundary.md) establish no independently enforced trust closure for ordinary Scoop; the candidate mechanisms are conditional, not deployed guarantees. I324 retains its original compatibility requirement, same claimant, accepted fixed native inspections, selected final writer and current unavailable-query refusal. No new claim or security authorization inferred from the handoff.
+
+### Maintainer decision alternatives — none newly accepted
+
+| Route | What it can deliver | Gate / limitation |
+| --- | --- | --- |
+| Retain A and original ordinary Scoop acceptance (current default) | Preserve security constraints and original #919 objective | Requires concrete independently enforced code/namespace evidence for the actual rebound writer throughout discovery/mutation, plus exact source/effect semantics. No viable ordinary Scoop mechanism established; remain decision-blocked. |
+| C: separately provisioned controlled native Git | Candidate for a narrower managed-deployment compatibility claim | Requires independently protected tool/namespace, actual enforcement on target OS, explicit new scope/claim and accepted contract. Does not satisfy ordinary Scoop acceptance by itself; no transparent writer substitution. |
+| B: explicit revised operator-trust threat model | Potentially changes which mutable installation actors are trusted | Requires an explicit security decision identifying excluded actors and demonstrably retaining the repository/cwd adversary boundary. Excluding installation/same-user attackers alone does not solve repository-controlled code selection. B1 remains NOT APPROVED; no implementation by default. |
+| D plus explicit product support-scope revision | Retain existing supported-query-only behavior and document unsupported older contexts / user-selected compatible Git | Requires separate maintainer product decision and evidence of working supported versions; no guessed minimum version, automatic upgrade/fallback or declaration that the original Git 2.36.1 acceptance passed. Cannot silently close #919 as delivered. |
+
+Current recommendation is to retain A and not fabricate a route. If ordinary Scoop 2.36.1 remains mandatory, demand concrete new enforcement evidence before drafting a binding ADR amendment. If product priorities permit changed deployment/support scope, record that explicit decision and review the new acceptance before work starts. Do not resume speculative pure primitives: all six query candidates exist; no independently approved source-set/lifetime authority or complete native evidence. The structural plain Checkout/Commit schedule is three existing identities plus at least one proposed private source-set frontier; full new-child eight-stage path has no spare identity. No cap increase or dropped reads. Push shell remains separately gated.
+
+### Resume gates (not satisfied)
+
+1. Record maintainer route decision or concrete new independently enforced boundary evidence for the actual selected writer. Do not accept a new threat model by editing this status note.
+2. If viable, prepare exact ADR-089 additive text, independent security/API review, explicit maintainer acceptance and appropriate effective claim before production authority changes.
+3. Only then integrate bounded replacements with immutable private context-specific source set, exact metadata/Read frontier, one-use proofs, stale/absence and effect revalidation, no unapproved child, no hidden gix I/O or generic fallback; keep unchanged native queries and selected final writer. Refuse exhaustion and unknown contexts.
+4. Run original Scoop and newer pinned Git native >16 MiB Checkout/Commit and negative/stale/denial/replay/no-extra-child acceptance, locked CI/governance and independent protected review. Product scope revision, if explicitly approved, must define separate truthful acceptance rather than report original acceptance passed.
+
+No operative ADR, product code, runtime test, policy, permission or new trust grant in this reconciliation. #919 remains Open / decision-blocked with effective claim; #4657 deferred. Do not record Completion Commit for #919.

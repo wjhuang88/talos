@@ -5170,6 +5170,226 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_sdk_runtime_lease_fences_execution_until_release() {
+        use talos_session::SessionRuntimeLease;
+
+        for explicit in [false, true] {
+            let home = tempfile::tempdir().expect("isolated SDK home");
+            let workspace = tempfile::tempdir().expect("isolated workspace");
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let manager = profile.custom_session_manager();
+            let direct = manager
+                .create_or_open_session("i334-lease")
+                .expect("selected Session");
+            let foreign = manager
+                .create_or_open_session("i334-foreign")
+                .expect("foreign Session");
+            for (session, sentinel) in [
+                (&direct, "selected sentinel"),
+                (&foreign, "foreign sentinel"),
+            ] {
+                session
+                    .commit_turn(
+                        "prior",
+                        &[
+                            Message::User {
+                                content: sentinel.into(),
+                            },
+                            Message::Assistant {
+                                content: "prior response".into(),
+                                tool_calls: vec![],
+                                reasoning: None,
+                            },
+                        ],
+                        &Default::default(),
+                    )
+                    .expect("seed committed history");
+            }
+            let selected_id = direct.id();
+            let selected_path = direct.file_path().to_owned();
+            let selected_bytes = std::fs::read(&selected_path).expect("selected transcript");
+            let foreign_bytes = std::fs::read(foreign.file_path()).expect("foreign transcript");
+            let lease = SessionRuntimeLease::acquire(&selected_path).expect("external lease");
+            let executions = Arc::new(AtomicUsize::new(0));
+            let approvals = Arc::new(StdMutex::new(Vec::new()));
+            let provider = Arc::new(
+                MockProvider::new()
+                    .with_tool_call(
+                        "record_write",
+                        serde_json::json!({"message": "i334 lease fixture"}),
+                    )
+                    .with_response("i334 lease released"),
+            );
+            let build = || {
+                let builder = RuntimeBuilder::new()
+                    .provider(provider.clone())
+                    .workspace_root(workspace.path())
+                    .tool(Arc::new(RecordingWriteTool {
+                        executions: executions.clone(),
+                    }))
+                    .approval_handler(Arc::new(RecordingApprovalHandler::new(
+                        ApprovalChoice::ApproveOnce,
+                        approvals.clone(),
+                    )));
+                if explicit {
+                    builder
+                        .durable_session_from_custom_local_profile(&profile, "i334-lease")
+                        .expect("explicit binding")
+                } else {
+                    builder.durable_session(direct.clone())
+                }
+            };
+
+            tokio::time::timeout(Duration::from_secs(30), async {
+                // Publication is not authorization: the Actor checks ownership
+                // before recovery/execution, after the handle may be returned.
+                let mut rejected = build().build_async().await.expect("published handle");
+                match rejected.submit("must not execute").await {
+                    Ok(())
+                    | Err(RuntimeError::RuntimeClosing | RuntimeError::CommandChannelClosed) => {}
+                    Err(error) => panic!("unexpected submission result: {error}"),
+                }
+                loop {
+                    match rejected.next_event().await.expect("custody error event") {
+                        SessionEvent::Error { message } => {
+                            assert!(
+                                message.starts_with("cannot start Session execution or recovery:")
+                                    && message
+                                        .contains("Session is in use or runtime lock unavailable"),
+                                "{message}"
+                            );
+                            break;
+                        }
+                        SessionEvent::TurnStarted { .. }
+                        | SessionEvent::TurnCompleted { .. }
+                        | SessionEvent::TurnEvent { .. } => panic!("contended actor started work"),
+                        _ => {}
+                    }
+                }
+                // Use the structured report: failed startup need not report
+                // successful durable reconciliation.
+                let report = rejected
+                    .shutdown_with(
+                        ShutdownOptions::interrupt(Duration::from_secs(10))
+                            .expect("valid shutdown options"),
+                    )
+                    .await
+                    .expect("shutdown report");
+                assert_eq!(report.actor(), ShutdownActorOutcome::Joined);
+                assert_eq!(report.active_turn(), ShutdownActiveTurnOutcome::Idle);
+                assert!(!report.deadline_exhausted());
+                // The finalizer registry can retain event senders after Actor join.
+                // Drain only buffered events; channel closure is not a custody contract.
+                while let Ok(event) = rejected.event_rx.try_recv() {
+                    assert!(
+                        !matches!(
+                            event,
+                            SessionEvent::TurnStarted { .. }
+                                | SessionEvent::TurnCompleted { .. }
+                                | SessionEvent::TurnEvent { .. }
+                        ),
+                        "contended actor emitted a turn"
+                    );
+                }
+                assert!(matches!(
+                    rejected.submit("still closed").await,
+                    Err(RuntimeError::RuntimeClosing | RuntimeError::CommandChannelClosed)
+                ));
+                assert_eq!(provider.queue_len(), 2, "no model stream consumed");
+                assert_eq!(executions.load(Ordering::SeqCst), 0);
+                assert!(approvals.lock().expect("approval records").is_empty());
+                assert_eq!(
+                    std::fs::read(&selected_path).expect("selected transcript"),
+                    selected_bytes
+                );
+                assert_eq!(
+                    std::fs::read(foreign.file_path()).expect("foreign transcript"),
+                    foreign_bytes
+                );
+                assert!(SessionRuntimeLease::acquire(&selected_path).is_err());
+            })
+            .await
+            .expect("bounded rejection and actor join");
+
+            drop(lease);
+            tokio::time::timeout(Duration::from_secs(30), async {
+                // Same binding, model queue, and tool: positive control after
+                // ownership is released, not a different permission path.
+                let mut runtime = build().build_async().await.expect("new runtime");
+                runtime.submit("may execute").await.expect("submit");
+                let status = collect_until_turn_completed(&mut runtime)
+                    .await
+                    .expect("turn completion");
+                assert!(matches!(
+                    status,
+                    TurnCompletionStatus::Success { final_text, .. }
+                        if final_text == "i334 lease released"
+                ));
+                assert!(SessionRuntimeLease::acquire(&selected_path).is_err());
+                runtime.shutdown().await.expect("shutdown");
+            })
+            .await
+            .expect("bounded positive control and shutdown");
+            assert_eq!(provider.queue_len(), 0);
+            assert_eq!(executions.load(Ordering::SeqCst), 1);
+            {
+                let records = approvals.lock().expect("approval records");
+                assert_eq!(records.len(), 1);
+                assert_eq!(records[0].tool_name, "record_write");
+                assert_eq!(
+                    records[0].arguments,
+                    serde_json::json!({"message": "i334 lease fixture"})
+                );
+            }
+            let reopened = manager
+                .create_or_open_session("i334-lease")
+                .expect("reopen selected");
+            assert_eq!(reopened.id(), selected_id);
+            assert_eq!(reopened.file_path(), selected_path.as_path());
+            let messages = reopened.read_messages().expect("persisted history");
+            assert!(matches!(
+                messages.first(),
+                Some(Message::User { content }) if content == "selected sentinel"
+            ));
+            assert!(messages.iter().all(|message| !matches!(
+                message,
+                Message::User { content } if content == "must not execute" || content == "still closed"
+            )));
+            let calls: Vec<_> = messages
+                .iter()
+                .filter_map(|message| match message {
+                    Message::Assistant { tool_calls, .. } => Some(tool_calls.as_slice()),
+                    _ => None,
+                })
+                .flatten()
+                .collect();
+            let results: Vec<_> = messages
+                .iter()
+                .filter_map(|message| match message {
+                    Message::Tool { result } => Some(result),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].name, "record_write");
+            assert_eq!(results.len(), 1);
+            assert_eq!(results[0].tool_use_id, calls[0].id);
+            assert!(!results[0].is_error);
+            assert_eq!(results[0].content, "recorded: i334 lease fixture");
+            assert!(matches!(
+                messages.last(),
+                Some(Message::Assistant { content, .. }) if content == "i334 lease released"
+            ));
+            assert_eq!(
+                std::fs::read(foreign.file_path()).expect("foreign transcript"),
+                foreign_bytes
+            );
+            SessionRuntimeLease::acquire(&selected_path).expect("released runtime lease");
+        }
+    }
+
     #[tokio::test]
     async fn artifact_registry_observes_real_permission_gated_write() {
         let root = tempfile::tempdir().expect("workspace");
