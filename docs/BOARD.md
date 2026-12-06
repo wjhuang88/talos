@@ -1,3 +1,7 @@
+## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
+
+[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Refinement / Unclaimed. [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Intake / Unclaimed, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. No iteration, implementation claim, native dependency admission or product behavior change.
+
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
 [Owner](backlog/active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Complete / Closed upon owner-first closeout publication; #1157 effective, [I350 proposal](proposals/i350-external-native-program-trust-boundary.md), documentary research only; no operative policy or runtime implementation. #919 retains targeted compatibility scope and current refusal, A retained, B1/runtime NOT APPROVED. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
