@@ -119,6 +119,7 @@ pub(super) fn authority(binding: Binding) -> Authority {
     Authority {
         binding,
         tenant: Uuid::from_u128(1),
+        resource: Uuid::from_u128(2),
         issuer: Url::parse("https://issuer.invalid").expect("issuer"),
         exchange: Url::parse("https://exchange.invalid/token").expect("exchange"),
     }
@@ -792,7 +793,7 @@ async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
 }
 
 #[tokio::test]
-async fn independent_tenant_issuer_and_exchange_substitutions_never_send() {
+async fn independent_tenant_resource_issuer_and_exchange_substitutions_never_send() {
     let fixture = Fixture::new();
     let lease = fixture.lease().await;
     let mut a = mockito::Server::new_async().await;
@@ -817,6 +818,10 @@ async fn independent_tenant_issuer_and_exchange_substitutions_never_send() {
     for alternate in [
         Authority {
             tenant: Uuid::new_v4(),
+            ..approved.clone()
+        },
+        Authority {
+            resource: Uuid::new_v4(),
             ..approved.clone()
         },
         Authority {

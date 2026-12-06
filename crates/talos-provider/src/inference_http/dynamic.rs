@@ -42,6 +42,7 @@ type Result<T> = std::result::Result<T, AdmissionError>;
 struct Authority {
     binding: Binding,
     tenant: uuid::Uuid,
+    resource: uuid::Uuid,
     issuer: Url,
     exchange: Url,
 }
