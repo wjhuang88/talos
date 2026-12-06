@@ -19,7 +19,7 @@
 | Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
-| Work Slice | Rebaseline Session truth, context, runtime instance, operation/control and settlement semantics while preserving TLOG and durable-session invariants |
+| Work Slice | Document current session semantics, fork compatibility and child migration ownership. |
 | Claimed At | 2026-12-06 |
 | Source Issue | #612 |
 | Governance Claim PR | #1188 |
@@ -50,3 +50,5 @@ No TLOG format migration, provider-context rewrite, public API change, replay ar
 ## Current work slice
 
 Map durable facts, context provenance, execution, control and settlement to existing owners and regression tests. Reconcile ADR-037 fork descriptions and record the migration owners and exit conditions for #613 and #614.
+
+Use [ADR-105](../../decisions/105-selected-session-history-recovery.md#archived-fork-compatibility-and-receipt-migration) when reconciling ADR-037. Direct fork refuses legacy archive placeholders before mutation. Startup, TUI and REPL use receipt-backed publication for these histories. Verify child recovery after parent removal and rejection of incomplete provenance against the current storage tests.

@@ -19,7 +19,7 @@
 | Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
-| Work Slice | Own the public tracked/idempotent submission and reconciliation migration while retaining submit(String) as a convenience wrapper |
+| Work Slice | Inventory convenience submit callers, document existing guarantees and design migration acceptance tests. |
 | Claimed At | 2026-12-06 |
 | Source Issue | #614 |
 | Governance Claim PR | #1188 |
@@ -54,3 +54,5 @@ Child [I351](../../iterations/I351-turn-scoped-steering.md) / #1170 is Complete 
 ## Current work slice
 
 Reuse the tracked submit and reconciliation API delivered in #1175. Inventory convenience submit callers and document send, receipt and completion guarantees. Scope the shared admission path, uncertain delivery, conflicting payload, stale generation, restart and custody write-failure acceptance in the external SDK fixture.
+
+Use I351 and the public SDK at bed95dc35 as the baseline. Convenience submit currently returns after sending the command. Tracked submit waits for an admission receipt and reconciliation queries custody. Check callers that rely on these distinct return points, generation fencing, and duplicate or conflicting submissions before proposing an implementation change.
