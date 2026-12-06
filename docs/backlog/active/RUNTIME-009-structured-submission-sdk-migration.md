@@ -22,7 +22,7 @@
 | Work Slice | Own the public tracked/idempotent submission and reconciliation migration while retaining submit(String) as a convenience wrapper |
 | Claimed At | 2026-12-06 |
 | Source Issue | #614 |
-| Governance Claim PR | pending |
+| Governance Claim PR | #1188 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |

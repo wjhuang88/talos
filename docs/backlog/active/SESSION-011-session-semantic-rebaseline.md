@@ -22,7 +22,7 @@
 | Work Slice | Rebaseline Session truth, context, runtime instance, operation/control and settlement semantics while preserving TLOG and durable-session invariants |
 | Claimed At | 2026-12-06 |
 | Source Issue | #612 |
-| Governance Claim PR | pending |
+| Governance Claim PR | #1188 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |
