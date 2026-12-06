@@ -1,6 +1,6 @@
 # Iteration I339: Bounded Hosted MCP Search Execution (SEARCH-001-D2-T4)
 
-> Document status: Active / Claimed PROPOSED — effective only upon #1040 merge
+> Document status: Active / Claimed
 > Published plan date: 2026-11-27
 > Planned objective: implement a bounded, inactive-by-default search-scoped MCP execution path; no admission or external traffic.
 > MVP deliverable: runnable local-only Rust execution and negative fixtures, with approved dependency and authority boundary.
@@ -18,10 +18,10 @@
 | Source Issue | #1039 |
 | Governance Claim PR | #1040 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Maintainer directs continuing technical work; #1040 proposed atomic claim, effective only on merge after independent protected Network/API/security review, exact-head CI, both governance validators and CAS; no supplier rights granted. |
-| Implementation PR | Not started |
-| Last Updated | 2026-11-27 |
-| Handoff / Release Condition | No implementation until finalized claim and activation merge; independent protected Network/API/security review required. |
+| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Production source requires independent protected review. |
+| Implementation PR | #1059 |
+| Last Updated | 2026-12-06 |
+| Handoff / Release Condition | Independent protected Network/API/security review, exact-head CI and merge-time CAS. |
 
 ## Published baseline
 
@@ -53,11 +53,15 @@ Update owner, operator-facing test/limits reference, derived views; remove isola
 
 ## Iteration inventory and non-overlap
 
-I337 and I335 are terminal; I331 remains terminal source-only. D3-T3b/#957 and #1000 remain externally blocked, Browser/#891 separate. Parallel I324 Git, I334 ARCH-035 and I338 Provider work retain their owners; I324 research PRs #1037 and #1043 merged; I334/#1035 and I338/#1034 remain separately owned. #1041 intake is included unchanged from #1042 in this governance batch to satisfy global reconciliation, without claiming Git implementation. No competing search claim found; repeat live inventory before merge. MCP-002/#1033 intake owns stdio supervision; #199 owns generic resilience. No parent claim or new authorization by draft creation. I339 is proposed only until atomic claim merge.
+I337 and I335 are terminal; I331 remains terminal source-only. D3-T3b/#957 and #1000 remain externally blocked, Browser/#891 separate. Parallel I324 Git, I334 ARCH-035 and I338 Provider work retain their owners; I324 research PRs #1037 and #1043 merged; I334/#1035 and I338/#1034 remain separately owned. #1041 intake is included unchanged from #1042 in this governance batch to satisfy global reconciliation, without claiming Git implementation. No competing search claim found; repeat live inventory before merge. MCP-002/#1033 intake owns stdio supervision; #199 owns generic resilience. No parent claim or new authorization by draft creation. The claim subsequently became effective at #1040 merge.
 
 ## Verification evidence
 
-Not started; no source or local validation claim.
+[CI #5213](https://github.com/wjhuang88/talos/actions/runs/47519231548) passed all 12 jobs on `205cd0f94f06eb7304f4085aaff3472ba62fd946`. Both [Windows](https://github.com/wjhuang88/talos/actions/runs/47519231548/job/145672287218) and [macOS](https://github.com/wjhuang88/talos/actions/runs/47519231548/job/145672287225) passed the fixed-invocation proxy membership test and the real Talos stdio initialize/list/status/exit regression. The proxy fixture replaces selected configuration in memory.
+
+Locked graph inspection on the source tree of `9766061a` against `7d5e2087` covered five target triples. The isolated network feature activated model-only rmcp. SDK coding activated it while default and local-storage omitted it. Windows Desktop already enabled coding/network and gained model-only rmcp. The Windows shell observer alone did not activate it. Native execution evidence is recorded separately above.
+
+Protected source review and merge-time checks remain pending.
 
 ## Completion evidence
 
