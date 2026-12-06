@@ -5203,7 +5203,10 @@ mod tests {
                 entered.notified().await;
                 assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
                 let options = ShutdownOptions::interrupt(Duration::from_secs(10)).unwrap();
-                let report = runtime.shutdown_with(options).await.expect("shutdown report");
+                let report = runtime
+                    .shutdown_with(options)
+                    .await
+                    .expect("shutdown report");
                 release.notify_one();
                 assert_eq!(
                     report.active_turn(),
