@@ -619,14 +619,14 @@ mod tests {
     #[test]
     fn test_find_model_by_provider_returns_none_for_wrong_provider() {
         let models = builtin_models();
-        assert!(find_model_by_provider(&models, "openai", "claude-sonnet-4-5").is_none());
-        assert!(find_model_by_provider(&models, "anthropic", "claude-sonnet-4-5").is_some());
+        assert!(find_model_by_provider(&models, "openai", "claude-haiku-4-5").is_none());
+        assert!(find_model_by_provider(&models, "anthropic", "claude-haiku-4-5").is_some());
     }
 
     #[test]
     fn test_models_with_id_detects_ambiguity() {
         let models = builtin_models();
-        let unique = models_with_id(&models, "gpt-4o-2024-05-13");
+        let unique = models_with_id(&models, "gpt-daybreak-blue-latest");
         assert_eq!(unique.len(), 1);
 
         let ambiguous = models_with_id(&models, "glm-5.2");

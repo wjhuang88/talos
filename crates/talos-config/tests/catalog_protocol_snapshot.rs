@@ -23,7 +23,7 @@ fn packaged_model_evidence_selects_wire_shape_without_name_guessing() {
         ),
         (
             "github-copilot",
-            "gemini-3.5-flash",
+            "gemini-3.8-flash",
             ProviderProtocol::OpenAIChat,
         ),
     ] {
@@ -64,7 +64,10 @@ fn replaced_endpoint_requires_explicit_intent_to_use_responses() {
 
 #[test]
 fn unsupported_transport_and_changed_endpoint_are_not_auto_activated() {
-    for (provider, model) in [("amazon-bedrock", "openai.gpt-5.4"), ("opencode", "gpt-5")] {
+    for (provider, model) in [
+        ("amazon-bedrock", "openai.gpt-5.4"),
+        ("opencode", "claude-sonnet-4-6"),
+    ] {
         let resolved = selected(provider, model).resolve_provider_protocol();
         assert_eq!(resolved.protocol, ProviderProtocol::OpenAIChat);
         assert_eq!(resolved.source, ProtocolResolutionSource::Default);
@@ -75,11 +78,11 @@ fn unsupported_transport_and_changed_endpoint_are_not_auto_activated() {
 fn frozen_projection_counts_and_existing_provider_root_are_preserved() {
     let data: toml::Value = toml::from_str(include_str!("../src/models.toml")).expect("catalog");
     let models = data["models"].as_array().expect("models");
-    assert_eq!(models.len(), 6474);
+    assert_eq!(models.len(), 8942);
     for (protocol, count) in [
-        ("openai-chat", 3857),
-        ("anthropic-messages", 72),
-        ("openai-responses", 133),
+        ("openai-chat", 6422),
+        ("anthropic-messages", 205),
+        ("openai-responses", 402),
     ] {
         assert_eq!(
             models
@@ -96,7 +99,7 @@ fn frozen_projection_counts_and_existing_provider_root_are_preserved() {
             .iter()
             .filter(|model| model.get("api_base_url").is_some())
             .count(),
-        52
+        60
     );
     for model in models
         .iter()
@@ -115,6 +118,6 @@ fn frozen_projection_counts_and_existing_provider_root_are_preserved() {
         .expect("opencode");
     assert_eq!(
         opencode["api_base_url"].as_str(),
-        Some("https://opencode.ai/zen/v1")
+        Some("https://opencode.ai/inference/openai/v1")
     );
 }
