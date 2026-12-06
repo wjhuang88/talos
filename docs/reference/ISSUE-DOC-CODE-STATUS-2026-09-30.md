@@ -30,6 +30,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
+| [#1189](https://github.com/wjhuang88/talos/issues/1189) | Official plugin bundle delivery | [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md) | Intake / Unclaimed | Cross-repository design proposal. |
 | [#1154](https://github.com/wjhuang88/talos/issues/1154) | External native-program trust boundary feasibility | [HOST-TRUST-001](../backlog/active/HOST-TRUST-001-external-native-program-trust.md) | Complete / Closed upon owner-first closeout publication | I350 consolidated documentary candidate; #1157 effective; no policy acceptance or runtime implementation; #919 separate. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED. |
 | [#1170](https://github.com/wjhuang88/talos/issues/1170) | SDK steering limited to a host-selected turn | [I351](../iterations/I351-turn-scoped-steering.md) | Complete / Closed upon owner-first closeout publication | #1175 merged; Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`; CI #5176 12/12. #614 retains remaining SDK migration. |
 | [#1069](https://github.com/wjhuang88/talos/issues/1069) | Deterministic testing and CI reliability governance | [TEST-005](../backlog/active/TEST-005-deterministic-testing-ci-reliability.md) | Complete on closeout publication | A through G delivered. See the Epic acceptance evidence. |
