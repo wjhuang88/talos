@@ -1321,7 +1321,7 @@ mod tests {
                     content: "hello".into(),
                 },
                 talos_session::SessionMetadata {
-                    provider: Some("zhipuai-coding-plan".into()),
+                    provider: Some("zai".into()),
                     model: Some("glm-5.2".into()),
                     ..Default::default()
                 },
@@ -1330,14 +1330,14 @@ mod tests {
 
         let mut config = talos_config::Config {
             provider: "anthropic".to_string(),
-            model: "claude-sonnet-4-5".to_string(),
+            model: "claude-sonnet-4-6".to_string(),
             ..Default::default()
         };
 
         crate::mode_runtime::apply_session_model_to_config(&mut config, &session)
             .expect("restore model");
 
-        assert_eq!(config.provider, "zhipuai-coding-plan");
+        assert_eq!(config.provider, "zai");
         assert_eq!(config.model, "glm-5.2");
     }
 

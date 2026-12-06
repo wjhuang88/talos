@@ -490,17 +490,22 @@ fn generate_toml(
             }
         }
 
-        // Keep this stable compatibility alias while providers migrate from the
-        // retired K2P7 identifier. It is intentionally not treated as new upstream data.
-        if !models
-            .iter()
-            .any(|model| model.provider == "kimi-for-coding" && model.id == "k2p7")
-            && let Some(legacy) = previous
-                .models
+        // Preserve the compatibility alias and the reviewed Vertex transport
+        // entry when the upstream feed retires either ID.
+        for (provider, id) in [
+            ("kimi-for-coding", "k2p7"),
+            ("google-vertex", "gemini-2.5-flash"),
+        ] {
+            if !models
                 .iter()
-                .find(|model| model.provider == "kimi-for-coding" && model.id == "k2p7")
-        {
-            models.push(legacy.clone());
+                .any(|model| model.provider == provider && model.id == id)
+                && let Some(legacy) = previous
+                    .models
+                    .iter()
+                    .find(|model| model.provider == provider && model.id == id)
+            {
+                models.push(legacy.clone());
+            }
         }
     }
     let dataset = TomlDataset { providers, models };

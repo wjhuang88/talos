@@ -50,7 +50,7 @@ fn azure_catalog_admission_and_negative_matrix() {
             admitted += 1;
         }
     }
-    assert_eq!(admitted, 22);
+    assert_eq!(admitted, 23);
     for provider in ["gateway", "azure-cognitive-services"] {
         let mut other = config.clone();
         other
