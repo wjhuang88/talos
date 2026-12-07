@@ -25,7 +25,7 @@
 | Governance Claim PR | #1196 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
-| Implementation PR | Not started |
+| Implementation PR | [#1197](https://github.com/wjhuang88/talos/pull/1197) |
 | Last Updated | 2026-12-07 |
 | Handoff / Release Condition | Review public API shape and compatibility, then claim a bounded implementation slice with lost-ack, idempotency and generation-fencing evidence |
 
@@ -62,3 +62,10 @@ Use I351 and the public SDK at bed95dc35 as the baseline. Convenience submit cur
 Desktop sends typed user input through RuntimeHandle::submit in runtime_host.rs. The external runtime SDK fixture also uses submit for ordinary turns, resume after reopen, storage, tool approval and offline network scenarios. Preserve command-send acknowledgement for those callers. Tracked clients retain their immutable submission and await an admission receipt. They can query that submission after an uncertain acknowledgement.
 
 The actor currently constructs compatibility batch and item IDs from a local sequence for SessionOp::Submit and calls accept_submission. SubmitStructured and SubmitStructuredTracked already use accept_durable_submission with an optional receipt sender. Before moving convenience submissions to that path, verify source eligibility, identifier uniqueness across reopen, in-memory session behavior, and shutdown fencing. Use the external fixture to verify the ordinary caller can still observe completion independently. Exercise a lost receipt, a same-ID conflicting payload, an obsolete generation and an interrupted journal write followed by reopen. Count transcript entries and tool executions across retry.
+
+
+## Implementation evidence
+
+PR #1197 merged into main at `1f7cf730c713373933dd60114ce31be17b1a6696`. Independent review and [CI run 47756787443](https://github.com/wjhuang88/talos/actions/runs/47756787443/attempts/2) passed on `a42c2eebfd35970c26cd51758b03cbdcd80d003d`.
+
+The external SDK fixture discarded the first admission acknowledgement, reconciled the committed turn, retried before and after reopening the durable session, and checked the original receipt. The fixture counted one tool execution, one persisted user message and one result for the original tool call. The journal regression test injected an insert failure and verified rollback and retry after reopening. The public SDK contract documents send acknowledgement, tracked admission and restart behavior.
