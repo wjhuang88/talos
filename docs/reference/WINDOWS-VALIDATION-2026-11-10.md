@@ -27,12 +27,6 @@ supersedes it. GNU-toolchain startup attempts and concurrent rustup recovery fai
 only actual MSVC test executions above count. A working MSVC compiler was verified,
 but the separate recovery command's failure does not prove full toolchain repair.
 
-Raw local captures are `windows-tools-validation.log`, `windows-process-validation.log`
-and `windows-skill-validation.log` at the workspace root. They are untracked diagnostic
-artifacts, not committed evidence artifacts. The tools capture contains the controlled
-environment rerun. TUI and initial/focused Git results were observed in session command
-output; this report records them without inventing persistent raw captures.
-
 ## Git failure diagnosis and limitations
 
 `git var GIT_ATTR_SYSTEM` and `git var GIT_ATTR_GLOBAL` both return usage on this
