@@ -403,7 +403,22 @@ async fn runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery() {
         .durable_session(session.clone())
         .build()
         .expect("producer");
-    producer.submit("repair addition").await.expect("submit");
+    let repair = StructuredSubmission {
+        id: "coding-repair".into(),
+        sender_generation: producer.session_generation(),
+        source: SubmissionSource::User,
+        items: vec![SubmissionItem {
+            id: "repair-item".into(),
+            enqueue_sequence: 1,
+            kind: SubmissionKind::UserTurn,
+            text: "repair addition".into(),
+            attachments: vec![],
+        }],
+    };
+    let receipt = producer
+        .submit_structured_tracked(repair.clone())
+        .await
+        .expect("admit repair");
     assert!(matches!(
         tokio::time::timeout(
             Duration::from_secs(10),
@@ -483,6 +498,53 @@ async fn runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery() {
         "checkpoint stage requires successful completion, not channel EOF"
     );
     assert_eq!(applied, 2);
+    runtime
+        .shutdown()
+        .await
+        .expect("release parent before archival");
+    let before_archive = std::fs::read(session.file_path()).expect("pre-archive transcript");
+    session
+        .session()
+        .compact_archived(32)
+        .expect("archive session transcript");
+    let evidence = session
+        .session()
+        .inspect_archive_recovery(std::time::Instant::now() + Duration::from_secs(30), || {
+            false
+        })
+        .expect("verify archived session history");
+    let tail = evidence.entries().last().expect("archived tip");
+    let records = evidence
+        .original_record_prefix(
+            &tail.id,
+            std::time::Instant::now() + Duration::from_secs(30),
+            || false,
+        )
+        .expect("recover original fork records");
+    let recovered_bytes = records.concat();
+    assert!(before_archive.ends_with(&recovered_bytes));
+    assert_eq!(records.len(), evidence.entries().len());
+    assert!(evidence.sources().len() > 1);
+    assert!(evidence.removed_placeholders() > 0);
+    let head = session
+        .session()
+        .read_entries()
+        .expect("read compacted head");
+    let marker = head.first().expect("archive marker");
+    assert!(marker.is_compaction_placeholder());
+    assert!(marker.metadata.turn_id.is_none());
+    assert!(
+        evidence
+            .entries()
+            .iter()
+            .all(|entry| entry.metadata.turn_id.is_some())
+    );
+    let runtime = RuntimeBuilder::new()
+        .provider(Arc::new(talos_provider::mock::MockProvider::new()))
+        .workspace_root(root.path())
+        .durable_session(session.clone())
+        .build()
+        .expect("restart archived parent");
     runtime.fork_durable("coding-child").await.expect("fork");
     runtime.shutdown().await.expect("shutdown");
     let child = DurableSession::open_existing(&root.path().join("sessions"), "coding-child")
@@ -500,6 +562,7 @@ async fn runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery() {
         step: AtomicUsize::new(0),
         recovering: true,
     });
+    let parent_before = std::fs::read(session.file_path()).expect("parent before child recovery");
     let child_before = std::fs::read(child.file_path()).expect("before recovery");
     let child_path = child.file_path().to_path_buf();
     let mut resumed = RuntimeBuilder::new()
@@ -537,11 +600,34 @@ async fn runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery() {
             .expect("after recovery")
             .starts_with(&child_before)
     );
+    let parent = DurableSession::open_existing(&root.path().join("sessions"), "coding")
+        .expect("lookup parent")
+        .expect("reopened parent");
     assert!(
-        std::fs::read(session.file_path())
-            .expect("parent")
-            .starts_with(&raw)
+        std::fs::read(parent.file_path()).expect("parent after child recovery") == parent_before
     );
+    assert!(!parent.read_messages().expect("parent history").iter().any(
+        |message| matches!(message, Message::User { content } if content == "recover pending work")
+    ));
+    let parent_runtime = RuntimeBuilder::new()
+        .provider(Arc::new(talos_provider::mock::MockProvider::new()))
+        .workspace_root(root.path())
+        .durable_session(parent.clone())
+        .build()
+        .expect("resume parent");
+    let recovered = parent_runtime
+        .reconcile_structured_tracked(repair)
+        .await
+        .expect("reconcile repair");
+    assert_eq!(recovered.receipt_id, receipt.receipt_id);
+    assert!(matches!(
+        recovered.disposition,
+        SubmissionReceiptDisposition::AlreadyAccepted {
+            state: PendingSubmissionState::Committed,
+            turn_id: Some(_),
+        }
+    ));
+    parent_runtime.shutdown().await.expect("shutdown parent");
     println!("coding repairs=1 verifications=1 checkpoints=2 recovery_calls=5");
 }
 

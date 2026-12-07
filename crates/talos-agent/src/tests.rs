@@ -6293,6 +6293,11 @@ fn ephemeral_image_budget_is_admitted_before_dispatch() {
         tool_definitions: vec![],
         estimated_tokens: 100,
         ephemeral_image_tokens: 0,
+        snapshot_id: uuid::Uuid::new_v4(),
+        omitted_origins: Vec::new(),
+        origins: Vec::new(),
+        checkpoint_covered_messages: 0,
+        omitted_messages: 0,
         omitted_tool_exchanges: 0,
         tool_protocol: talos_core::tool::ToolProtocol::Native,
     };
