@@ -59,6 +59,7 @@ enum Mode {
     Success,
     CrossOrigin,
     SameOrigin,
+    AuthRefusal(u16),
 }
 
 async fn capture(socket: &mut TcpStream, family: Family) {
@@ -192,6 +193,9 @@ backoff_max_ms = 1
                                 body.len()
                             )
                         }
+                        Mode::AuthRefusal(status) => format!(
+                            "HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        ),
                         Mode::CrossOrigin | Mode::SameOrigin => {
                             let location = if matches!(mode, Mode::CrossOrigin) {
                                 &target_url
@@ -236,11 +240,13 @@ backoff_max_ms = 1
         assert_eq!(out.trim_end(), TEXT);
     } else {
         assert_eq!(status.code(), Some(1), "{family:?} {mode:?}");
-        assert!(!out.contains(TEXT), "redirect emitted success text");
-        assert!(
-            err.contains("inference HTTP redirect rejected"),
-            "missing redirect diagnosis"
-        );
+        assert!(!out.contains(TEXT), "failed request emitted success text");
+        if matches!(mode, Mode::CrossOrigin | Mode::SameOrigin) {
+            assert!(
+                err.contains("inference HTTP redirect rejected"),
+                "missing redirect diagnosis"
+            );
+        }
     }
     println!(
         "I340 CLI {:?} {:?}: exit={:?}; A={}; B={}; credential/redaction verified",
@@ -257,6 +263,15 @@ async fn actual_cli_preserves_static_loopback_and_rejects_redirects() {
     for family in [Family::Anthropic, Family::Chat, Family::Responses] {
         for mode in [Mode::Success, Mode::CrossOrigin, Mode::SameOrigin] {
             run_case(family, mode).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn actual_cli_static_auth_refusals_are_terminal() {
+    for family in [Family::Anthropic, Family::Chat, Family::Responses] {
+        for status in [401, 403] {
+            run_case(family, Mode::AuthRefusal(status)).await;
         }
     }
 }
