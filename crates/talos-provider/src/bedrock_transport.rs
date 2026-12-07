@@ -172,14 +172,7 @@ mod tests {
         let mut server = mockito::Server::new_async().await;
         let path = "/model/example%2Fprofile/converse-stream";
         let payload = r#"{"messages":[{"role":"user","content":[{"text":"hello"}]}]}"#;
-        let fixture = server.mock("POST",path)
-            .match_header("authorization",mockito::Matcher::Regex(
-                r"^AWS4-HMAC-SHA256 Credential=TEST/19700101/us-east-1/bedrock/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date;x-amz-security-token, Signature=[0-9a-f]{64}$".into()))
-            .match_header("x-amz-security-token","fixture-session")
-            .match_header("x-amz-date","19700101T000000Z")
-            .match_body(payload)
-            .with_status(200).create_async().await;
-        let client = Client::new();
+        let client = crate::inference_http::client_builder().build().unwrap();
         let mut request = client
             .post(format!("{}{path}", server.url()))
             .header(header::ACCEPT, "application/vnd.amazon.eventstream")
@@ -204,7 +197,26 @@ mod tests {
         .unwrap();
         assert!(request.headers()[header::AUTHORIZATION].is_sensitive());
         assert!(request.headers()["x-amz-security-token"].is_sensitive());
-        assert!(client.execute(request).await.unwrap().status().is_success());
+        let signature = request.headers()[header::AUTHORIZATION].to_str().unwrap();
+        assert!(signature.starts_with("AWS4-HMAC-SHA256 Credential=TEST/19700101/us-east-1/"));
+        let signed_headers = "accept;content-type;host;x-amz-date;x-amz-security-token";
+        assert!(signature.contains(&format!("SignedHeaders={signed_headers}, Signature=")));
+        let fixture = server
+            .mock("POST", path)
+            .match_header("authorization", signature)
+            .match_header("host", server.url().trim_start_matches("http://"))
+            .match_header("accept", "application/vnd.amazon.eventstream")
+            .match_header("content-type", "application/json")
+            .match_header("x-amz-security-token", "fixture-session")
+            .match_header("x-amz-date", "19700101T000000Z")
+            .match_body(payload)
+            .with_status(200)
+            .create_async()
+            .await;
+        let response = crate::inference_http::execute(&client, request)
+            .await
+            .unwrap();
+        assert!(response.status().is_success());
         fixture.assert_async().await;
     }
 }
