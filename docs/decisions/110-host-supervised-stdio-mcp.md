@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed for [MCP-002 / #1033](../backlog/active/MCP-002-stdio-process-supervision.md).
-Independent API and process-security review is required before activation.
+Accepted for [MCP-002 / #1033](../backlog/active/MCP-002-stdio-process-supervision.md)
+through [#1198](https://github.com/wjhuang88/talos/pull/1198). [I352](../iterations/I352-supervised-stdio-mcp.md) records the review and native acceptance.
 
 ## Decision
 
