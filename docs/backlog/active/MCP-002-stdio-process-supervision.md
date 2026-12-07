@@ -1,10 +1,10 @@
 # MCP-002: Supervised stdio MCP process cleanup on macOS
 
-**Status**: Intake / Unclaimed
+**Status**: Refinement / Unclaimed
 **Type**: Architecture / API / Process lifecycle Story
 **Parent Epic**: None
 **Source Issue**: #1033
-**Selected Iteration**: None
+**Proposed Iteration**: [I352](../../iterations/I352-supervised-stdio-mcp.md)
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@
 | Work Slice | Not assigned |
 | Claimed At | Not applicable |
 | Source Issue | #1033 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
@@ -29,11 +29,19 @@ An embedding desktop host needs supported connection-lifetime cleanup for local 
 
 ## Scope and exclusions
 
-Issue #1033 reports direct-child cleanup in talos-mcp 0.10.1 and main a40a077d. Source inspection at c7153ab1d1e0a7cd946e49e37c24ddcc5768768d confirms spawn_stdio_transport uses kill_on_drop(true). Evaluate Talos-owned supervision versus host-provided supervision with a guard retained across startup, cancellation, normal exit and shutdown; no approach selected at intake. Define ownership, guarantees, prerequisites, bounded cleanup, failure reporting and separate-group descendant isolation. No code, dependency, default, API or permission change, broad process enumeration or unrelated-process termination is authorized. MCP-001/I034 remains Complete; I337 HTTP fixtures are separate.
+The existing configured stdio path retains the direct `Child` and sets `kill_on_drop(true)`.
+The proposed opt-in `talos-mcp` API accepts host-owned stdio and keeps one cleanup guard through
+connection startup, terminal initialization failure, cancellation, and final release. The host
+observes normal service exit and cleans up the connection's enrolled processes even when the
+caller retains the connection. [ADR-110](../../decisions/110-host-supervised-stdio-mcp.md)
+defines ownership, failure reporting and process-group limits.
 
 ## Dependencies and decisions
 
-Inspect talos-mcp transport/client ownership and host integration; consider existing process primitives and ADR-060 ownership/permission constraints as applicable. Background job supervision is a separate lifecycle owner, not automatic authority for reuse. Refine safe process identity, containment, races, cancellation and compatibility. Independent process/security/API review required before protected implementation.
+Follow the current rmcp client and the host process-supervision preconditions in ADR-110.
+Independent process/security/API review and an effective claim are required before protected
+implementation. Default configured launches, dependencies, permissions, MCP-001/I034,
+I339 hosted MCP search, and ADR-060 background jobs are outside this slice.
 
 ## Acceptance for behavior (requested, not verified)
 
@@ -47,7 +55,10 @@ Both ports must stop accepting connections within a defined bounded time. With t
 
 ## State/status and documentation
 
-Intake only; no claim or selected iteration. Refinement defines native fixture commands and evidence, API/compatibility and security decision, then a separately activated iteration. Document selected host integration and supported cleanup guarantee in user-facing MCP/SDK material. Keep #1033 open until owner-first completion.
+I352 defines the native fixture command and acceptance. Document the selected host integration
+and cleanup guarantees under MCP Tools in the README. The native host-only probe in ADR-110
+provides feasibility evidence. The Talos acceptance cases remain pending. Keep #1033 open until
+owner-first completion.
 
 ## Required Reads
 
