@@ -1,27 +1,29 @@
 # MCP-002: Supervised stdio MCP process cleanup on macOS
 
-**Status**: Intake / Unclaimed
+**Status**: Complete / Closed
 **Type**: Architecture / API / Process lifecycle Story
 **Parent Epic**: None
 **Source Issue**: #1033
-**Selected Iteration**: None
+**Selected Iteration**: [I352](../../iterations/I352-supervised-stdio-mcp.md)
+
+Completion Commit: fe9bd8871038b20b01ac7af4b48441559c1c7aca
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Closed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | OpenAI Codex |
+| Work Slice | I352 / #1033: additive host-supervised stdio MCP connection API, native macOS cleanup and isolation acceptance, and embedder documentation |
+| Claimed At | 2026-12-07 |
 | Source Issue | #1033 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
-| Implementation PR | Not started |
-| Last Updated | 2026-11-27 |
-| Handoff / Release Condition | Refine process ownership, API and security boundary; select native macOS acceptance and obtain effective claim before implementation. |
+| Governance Claim PR | #1195 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Claim #1195 merged as `0dc1d820526b20f2a0e0d62ac815c6dfa386ab58` after [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1195#issuecomment-7472722234) and [CI 47755840927](https://github.com/wjhuang88/talos/actions/runs/47755840927). Implementation [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1198#issuecomment-7474418232) and [CI 47767611109](https://github.com/wjhuang88/talos/actions/runs/47767611109) passed. |
+| Implementation PR | [#1198](https://github.com/wjhuang88/talos/pull/1198), merged |
+| Last Updated | 2026-12-07 |
+| Handoff / Release Condition | Implementation and acceptance complete. Close the source Issue after publication of this record. |
 
 ## Identity / Goal / Value
 
@@ -29,13 +31,21 @@ An embedding desktop host needs supported connection-lifetime cleanup for local 
 
 ## Scope and exclusions
 
-Issue #1033 reports direct-child cleanup in talos-mcp 0.10.1 and main a40a077d. Source inspection at c7153ab1d1e0a7cd946e49e37c24ddcc5768768d confirms spawn_stdio_transport uses kill_on_drop(true). Evaluate Talos-owned supervision versus host-provided supervision with a guard retained across startup, cancellation, normal exit and shutdown; no approach selected at intake. Define ownership, guarantees, prerequisites, bounded cleanup, failure reporting and separate-group descendant isolation. No code, dependency, default, API or permission change, broad process enumeration or unrelated-process termination is authorized. MCP-001/I034 remains Complete; I337 HTTP fixtures are separate.
+The existing configured stdio path retains the direct `Child` and sets `kill_on_drop(true)`.
+The opt-in `McpTransport::connect_supervised_stdio` API accepts host-owned stdio and keeps one cleanup guard through
+connection startup, terminal initialization failure, cancellation, and final release. The host
+observes normal service exit and cleans up the connection's enrolled processes even when the
+caller retains the connection. [ADR-110](../../decisions/110-host-supervised-stdio-mcp.md)
+defines ownership, failure reporting and process-group limits.
 
 ## Dependencies and decisions
 
-Inspect talos-mcp transport/client ownership and host integration; consider existing process primitives and ADR-060 ownership/permission constraints as applicable. Background job supervision is a separate lifecycle owner, not automatic authority for reuse. Refine safe process identity, containment, races, cancellation and compatibility. Independent process/security/API review required before protected implementation.
+Follow the current rmcp client and the host process-supervision preconditions in ADR-110.
+Independent process/security/API review and an effective claim are required before protected
+implementation. Default configured launches, dependencies, permissions, MCP-001/I034,
+I339 hosted MCP search, and ADR-060 background jobs are outside this slice.
 
-## Acceptance for behavior (requested, not verified)
+## Acceptance for behavior
 
 Given a stdio fixture whose service and detached helper listen on separate loopback ports, verify both ports reachable before each trigger on native macOS:
 - Successful handshake and tool call, followed by connection release.
@@ -47,7 +57,9 @@ Both ports must stop accepting connections within a defined bounded time. With t
 
 ## State/status and documentation
 
-Intake only; no claim or selected iteration. Refinement defines native fixture commands and evidence, API/compatibility and security decision, then a separately activated iteration. Document selected host integration and supported cleanup guarantee in user-facing MCP/SDK material. Keep #1033 open until owner-first completion.
+Native macOS acceptance passed locally and in implementation CI. I352 records the validation,
+review, and merge evidence. The MCP Tools sections in both READMEs document the API and the
+supervision contract for embedders.
 
 ## Required Reads
 

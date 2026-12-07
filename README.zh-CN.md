@@ -699,6 +699,18 @@ args = ["/path/to/workspace"]
 env = {}
 ```
 
+嵌入式宿主可以调用 `talos_mcp::client::transport::McpTransport::connect_supervised_stdio`
+启用 stdio 进程托管。宿主先启动受托管的服务，再把服务的异步 stdout、stdin 和持有清理职责
+的守卫传给构造函数。Talos 完成 MCP 初始化后返回可交给 `McpDispatcher` 的传输对象。
+初始化失败、超时或取消都会释放守卫。连接建立后，最后一个传输对象或 dispatcher 引用释放时，
+守卫也会释放。
+
+守卫释放时应立即请求清理，避免阻塞或 panic。即使调用方仍持有连接，宿主也应在服务退出时
+触发同一套清理流程。宿主负责清理期限、错误报告和完成确认。在 macOS 上，配合托管的服务及
+其 helper 可以分别接入该连接的私有通道，在通道关闭时退出，包含处于不同进程组的 helper。
+如果进程无法配合，宿主需要有能力确认对所有待清理后代进程的控制权。配置文件中的普通
+`stdio` 启动只托管直接子进程。
+
 Talos 会在 TUI、print、inline、interactive 和 RPC 模式的首个模型回合前启动已配置的
 服务并发现工具。工具名称使用 `mcp:<server>:<tool>` 格式。只读标注会被保留，其他 MCP
 工具进入正常批准流程；无法交互批准时默认拒绝。单个服务启动失败不会中止会话，每个

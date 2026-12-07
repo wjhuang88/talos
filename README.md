@@ -1233,6 +1233,21 @@ args = ["/path/to/workspace"]
 env = {}
 ```
 
+Embedding hosts can opt into supervised stdio with
+`talos_mcp::client::transport::McpTransport::connect_supervised_stdio`. Start the service under
+a host supervisor, then pass its async stdout and stdin and an owned cleanup guard to the
+constructor. Talos initializes MCP and returns a transport for use with `McpDispatcher`.
+Failed, timed-out and cancelled initialization release the guard. After connection, the last
+transport or dispatcher reference releases it.
+
+The guard must request cleanup without blocking or panicking. The host observes service exit and
+starts the same cleanup even when a caller retains the connection. The host defines the cleanup
+deadline, reports failures and confirms completion if the application needs to wait for it.
+On macOS, a cooperative service and its helpers can each enroll in a private host lifetime channel
+and exit when that channel closes, including helpers in other process groups. Use a supervisor with
+verified ownership over all required descendants when a service or helper cannot cooperate.
+Configured `stdio` launches supervise only the direct child.
+
 Streamable HTTP (recommended for remote servers):
 
 ```toml

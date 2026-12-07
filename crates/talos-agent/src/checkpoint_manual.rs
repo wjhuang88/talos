@@ -76,6 +76,7 @@ impl Agent {
                     &mut Vec::new(),
                     &PrivateTokens::default(),
                     None,
+                    Some(&source),
                 )
                 .await
                 .map_err(|_| ())?;
