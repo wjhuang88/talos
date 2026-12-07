@@ -1,6 +1,6 @@
 # MCP-002: Supervised stdio MCP process cleanup on macOS
 
-**Status**: Active / Claimed (proposed via #1195, effective on main merge)
+**Status**: Review / Claimed
 **Type**: Architecture / API / Process lifecycle Story
 **Parent Epic**: None
 **Source Issue**: #1033
@@ -18,7 +18,7 @@
 | Source Issue | #1033 |
 | Governance Claim PR | #1195 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Pending independent API and process-security approval on exact head of #1195 and required validation before main merge |
+| Authorization Evidence | Claim #1195 merged as `0dc1d820526b20f2a0e0d62ac815c6dfa386ab58` after [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1195#issuecomment-7472722234) and [CI 47755840927](https://github.com/wjhuang88/talos/actions/runs/47755840927). Implementation review pending. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-07 |
 | Handoff / Release Condition | Start implementation from the claim merge or later main; close after native acceptance, protected implementation review and owner-first completion evidence. |
@@ -30,7 +30,7 @@ An embedding desktop host needs supported connection-lifetime cleanup for local 
 ## Scope and exclusions
 
 The existing configured stdio path retains the direct `Child` and sets `kill_on_drop(true)`.
-The proposed opt-in `talos-mcp` API accepts host-owned stdio and keeps one cleanup guard through
+The opt-in `McpTransport::connect_supervised_stdio` API in the implementation candidate accepts host-owned stdio and keeps one cleanup guard through
 connection startup, terminal initialization failure, cancellation, and final release. The host
 observes normal service exit and cleans up the connection's enrolled processes even when the
 caller retains the connection. [ADR-110](../../decisions/110-host-supervised-stdio-mcp.md)

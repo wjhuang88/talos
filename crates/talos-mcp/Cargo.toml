@@ -36,3 +36,7 @@ talos-tools = { version = "0.11.5", path = "../talos-tools", default-features = 
 
 [lints]
 workspace = true
+
+[[test]]
+name = "supervised_stdio_macos"
+harness = false
