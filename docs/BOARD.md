@@ -30,9 +30,9 @@ All seven work items are complete. The [Epic acceptance record](backlog/active/T
 
 [Owner](backlog/active/GIT-FEATURE-001-standalone-ignore-dependency.md) / [#1041](https://github.com/wjhuang88/talos/issues/1041): Complete. Implementation `d0168b12` passed native CI and independent retrospective review. #1034 integrated the fix.
 
-## MCP-002 / #1033 — stdio MCP process supervision intake
+## MCP-002 / #1033 — stdio MCP process supervision
 
-[Owner](backlog/active/MCP-002-stdio-process-supervision.md) / [#1033](https://github.com/wjhuang88/talos/issues/1033): Intake / Unclaimed; native macOS acceptance pending. No claim or implementation; MCP-001 remains Complete.
+[Owner](backlog/active/MCP-002-stdio-process-supervision.md) / [#1033](https://github.com/wjhuang88/talos/issues/1033): Active / Claimed proposed via #1195, effective only on main merge. [I352](iterations/I352-supervised-stdio-mcp.md) covers host-owned supervision and native macOS acceptance. Talos implementation and native integration acceptance pending.
 
 ## GIT-002 — Fetch / Rebase / Pull strategy planning
 

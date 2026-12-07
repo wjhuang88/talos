@@ -1,6 +1,6 @@
 # I352: Supervised stdio MCP cleanup on macOS
 
-Status: Proposed (claim and activation pending)
+Status: Active (proposed, effective only on #1195 merge)
 
 ## Goal and runnable deliverable
 
@@ -26,7 +26,7 @@ constructor, a service-spawned helper, and real initialize/list/call over stdio.
    must stop accepting within two seconds of each trigger. With two live connections require
    the sibling service and helper remain reachable and usable after release of the first pair.
    Confirm the supervisor observes the direct child's successful exit in the last case.
-3. Add README MCP Tools documentation for the public API, ownership, prerequisites, confirmation
+3. Add MCP Tools documentation in README.md and README.zh-CN.md for the public API, ownership, prerequisites, confirmation
    and failure handling, compatibility, and the limits for uncooperative descendants.
 4. Run focused locked tests and the standard preflight, including workspace checks and tests.
    Require exact-head native macOS CI, both governance validators, independent process/security

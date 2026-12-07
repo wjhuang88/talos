@@ -1,27 +1,27 @@
 # MCP-002: Supervised stdio MCP process cleanup on macOS
 
-**Status**: Refinement / Unclaimed
+**Status**: Active / Claimed (proposed via #1195, effective on main merge)
 **Type**: Architecture / API / Process lifecycle Story
 **Parent Epic**: None
 **Source Issue**: #1033
-**Proposed Iteration**: [I352](../../iterations/I352-supervised-stdio-mcp.md)
+**Selected Iteration**: [I352](../../iterations/I352-supervised-stdio-mcp.md)
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | OpenAI Codex |
+| Work Slice | I352 / #1033: additive host-supervised stdio MCP connection API, native macOS cleanup and isolation acceptance, and embedder documentation |
+| Claimed At | 2026-12-07 |
 | Source Issue | #1033 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1195 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Pending independent API and process-security approval on exact head of #1195 and required validation before main merge |
 | Implementation PR | Not started |
-| Last Updated | 2026-11-27 |
-| Handoff / Release Condition | Refine process ownership, API and security boundary; select native macOS acceptance and obtain effective claim before implementation. |
+| Last Updated | 2026-12-07 |
+| Handoff / Release Condition | Start implementation from the claim merge or later main; close after native acceptance, protected implementation review and owner-first completion evidence. |
 
 ## Identity / Goal / Value
 

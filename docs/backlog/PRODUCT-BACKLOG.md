@@ -22,9 +22,9 @@
 
 [Owner](active/GIT-FEATURE-001-standalone-ignore-dependency.md): Complete. Implementation `d0168b12` passed native CI and independent retrospective review. #1034 integrated the fix.
 
-## MCP-002 / #1033 — supervised stdio MCP cleanup (intake only)
+## MCP-002 / #1033 — supervised stdio MCP cleanup
 
-[Owner](active/MCP-002-stdio-process-supervision.md): Intake / Unclaimed. Native macOS connection-lifetime cleanup, including separate-group helpers; refine safe ownership and isolation before implementation selection. No implementation authorization.
+[Owner](active/MCP-002-stdio-process-supervision.md): Active / Claimed proposed via #1195, effective only on main merge. [I352](../iterations/I352-supervised-stdio-mcp.md) specifies the host guard API and required native macOS connection cleanup and isolation acceptance.
 
 ## GIT-002 — Fetch、Rebase 与 Pull 策略
 
