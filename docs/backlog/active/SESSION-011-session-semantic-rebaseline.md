@@ -1,15 +1,15 @@
 # SESSION-011: Session Semantic Rebaseline
 
-> Document status: Refinement / Claimed
+> Document status: Active / Claimed
 
 | Field | Value |
 |---|---|
 | Story ID | SESSION-011 |
 | Type | Session Architecture / Migration Governance |
 | Priority | P1 |
-| Status | Refinement / Claimed |
+| Status | Active / Claimed |
 | Source | [GitHub Issue #612](https://github.com/wjhuang88/talos/issues/612) |
-| Selected Iteration | None |
+| Selected Iteration | I353 |
 | Depends On | ADR-037; ADR-039; ADR-042; ADR-056; ADR-058; SESSION-004; SESSION-009 |
 
 ## Collaboration Claim
@@ -19,14 +19,14 @@
 | Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
-| Work Slice | Document current session semantics, fork compatibility and child migration ownership. |
+| Work Slice | Coordinate architecture acceptance and child ownership. I353-A owns implementation of context provenance and sealed dispatch correlation. |
 | Claimed At | 2026-12-06 |
 | Source Issue | #612 |
-| Governance Claim PR | #1188 |
+| Governance Claim PR | #1196 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-06 |
+| Last Updated | 2026-12-07 |
 | Handoff / Release Condition | Refine architecture truth, compatibility paths and child ownership before selecting any implementation slice |
 
 ## Scope
