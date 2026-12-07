@@ -1,4 +1,7 @@
 """Look up a successful full CI run for the PR that produced a main commit."""
+import io
+import re
+import zipfile
 import json
 import os
 import subprocess
@@ -37,7 +40,15 @@ def evidence(commit):
                         "Remote issue / owner reconciliation", "Classify CI change scope",
                         "Format + Check + Clippy + Test", "Windows Rust workspace"}
             if required <= passed:
-                return run["html_url"]
+                # The REST run can omit pull_requests on a squash merge.
+                # The runner-generated system log identifies its actual PR ref.
+                archive = subprocess.check_output(["gh", "api",
+                    f"repos/{repo}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/logs"])
+                with zipfile.ZipFile(io.BytesIO(archive)) as logs:
+                    system = logs.read("Classify CI change scope/system.txt").decode()
+                source = f"{repo}/.github/workflows/ci.yml@refs/pull/{pr['number']}/merge"
+                if re.search(r"(?m)^\S+ Job defined at: " + re.escape(source) + r"\r?$", system):
+                    return run["html_url"]
     return None
 
 

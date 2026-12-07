@@ -48,6 +48,16 @@ jobs:
           commit=$(git rev-parse "$ref^{commit}")
           git merge-base --is-ancestor "$commit" origin/main
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Check release availability
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$RELEASE_TAG" <<< "$releases"; then
+            echo "Release already exists for $RELEASE_TAG" >&2
+            exit 1
+          fi
       - name: Verify existing PR checks
         id: evidence
         env:
@@ -262,7 +272,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${RELEASE_TAG}"
-          PREVIOUS_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -vx "$TAG" | head -n 1 || true)"
+          PREVIOUS_TAG="$(git describe --abbrev=0 --match 'v*' HEAD^ || true)"
           RELEASE_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           RAW_URL_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}"
           TAG_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/tag"
@@ -334,11 +344,10 @@ jobs:
           } > RELEASE_BODY.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: ${{ env.RELEASE_TAG }}
-          fail_on_unmatched_files: true
-          body_path: RELEASE_BODY.md
-          prerelease: ${{ steps.prerelease.outputs.is_prerelease }}
-          files: dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
+        run: |
+          args=()
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes-file RELEASE_BODY.md "${args[@]}" dist/*
