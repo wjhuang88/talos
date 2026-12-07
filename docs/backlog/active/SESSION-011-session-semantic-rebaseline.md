@@ -22,7 +22,7 @@
 | Work Slice | Implement internal context provenance, projection and sealed dispatch correlation for #612, preserving session storage, fork and settlement contracts. |
 | Claimed At | 2026-12-06 |
 | Source Issue | #612 |
-| Governance Claim PR | pending |
+| Governance Claim PR | #1196 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |

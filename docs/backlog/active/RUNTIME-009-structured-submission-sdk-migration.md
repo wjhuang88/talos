@@ -22,7 +22,7 @@
 | Work Slice | Migrate convenience submit to canonical structured admission and verify SDK receipt, restart and failure behavior for #614. |
 | Claimed At | 2026-12-06 |
 | Source Issue | #614 |
-| Governance Claim PR | pending |
+| Governance Claim PR | #1196 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |
