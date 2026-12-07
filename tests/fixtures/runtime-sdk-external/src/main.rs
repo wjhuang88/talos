@@ -213,7 +213,25 @@ async fn run_durable_session() -> Result<()> {
         .durable_session(session)
         .build_async()
         .await?;
-    runtime.submit("persist this fixture turn").await?;
+    use talos_runtime::{
+        PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
+        SubmissionReceiptDisposition, SubmissionRejectionReason, SubmissionSource,
+    };
+
+    let batch = StructuredSubmission {
+        id: "external-sdk-durable-turn".into(),
+        sender_generation: runtime.session_generation(),
+        source: SubmissionSource::User,
+        items: vec![SubmissionItem {
+            id: "external-sdk-durable-item".into(),
+            enqueue_sequence: 1,
+            kind: SubmissionKind::UserTurn,
+            text: "persist this fixture turn".into(),
+            attachments: vec![],
+        }],
+    };
+    // Discard the acknowledgement as a host with uncertain delivery would.
+    drop(runtime.submit_structured_tracked(batch.clone()).await?);
     let status = collect_until_turn_completed(&mut runtime)
         .await
         .ok_or_else(|| anyhow::anyhow!("durable fixture ended before completion"))?;
@@ -221,6 +239,20 @@ async fn run_durable_session() -> Result<()> {
         status,
         RuntimeTurnCompletionStatus::Success { .. }
     ));
+    let settled = runtime.reconcile_structured_tracked(batch.clone()).await?;
+    assert!(matches!(
+        settled.disposition,
+        SubmissionReceiptDisposition::AlreadyAccepted { state: PendingSubmissionState::Committed, .. }
+    ));
+    let retry = runtime.submit_structured_tracked(batch.clone()).await?;
+    assert_eq!(retry.receipt_id, settled.receipt_id);
+    assert_eq!(retry.disposition, settled.disposition);
+    let mut conflict = batch;
+    conflict.items[0].text.push_str(" changed");
+    assert_eq!(
+        runtime.submit_structured_tracked(conflict).await?.disposition,
+        SubmissionReceiptDisposition::Rejected { reason: SubmissionRejectionReason::IdentityConflict }
+    );
     runtime.shutdown().await?;
     let reopened = manager.create_or_open_session("fixture:durable")?;
     let messages = reopened.read_messages()?;

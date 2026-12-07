@@ -2200,8 +2200,20 @@ impl RuntimeHandle {
 
     /// Submits a user message as a new turn.
     pub async fn submit(&self, message: impl Into<String>) -> RuntimeResult<()> {
-        self.send_admitted(SessionOp::Submit {
-            message: message.into(),
+        let id = uuid::Uuid::new_v4().to_string();
+        self.send_admitted(SessionOp::SubmitStructured {
+            submission: StructuredSubmission {
+                id: id.clone(),
+                source: SubmissionSource::User,
+                sender_generation: self.session_generation,
+                items: vec![SubmissionItem {
+                    id: format!("{id}-0"),
+                    enqueue_sequence: 0,
+                    kind: SubmissionKind::UserTurn,
+                    text: message.into(),
+                    attachments: Vec::new(),
+                }],
+            },
         })
         .await
     }
