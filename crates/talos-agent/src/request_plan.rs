@@ -12,16 +12,110 @@ use crate::configuration::describe_presented_tools;
 use crate::transient_text::PrivateTokens;
 use crate::{Agent, AgentError, AgentResult};
 
+#[derive(Clone)]
+pub(super) enum ContextOrigin {
+    History(String),
+    Unresolved,
+    Checkpoint,
+    BudgetNotice,
+}
+
 /// One owned Provider request that is budgeted and dispatched without rebuild.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct ProviderRequestPlan {
     pub(super) messages: Vec<Message>,
     pub(super) tool_definitions: Vec<ToolDefinition>,
     pub(super) estimated_tokens: u32,
     /// Request-only image reserve, including its input safety margin.
     pub(super) ephemeral_image_tokens: u32,
+    pub(super) origins: Vec<ContextOrigin>,
+    /// Input messages covered by the checkpoint used for this request.
+    pub(super) checkpoint_covered_messages: usize,
+    /// Number of request messages removed by successful budget recovery.
+    pub(super) omitted_messages: usize,
     pub(super) omitted_tool_exchanges: u32,
     pub(super) tool_protocol: talos_core::tool::ToolProtocol,
+}
+
+impl ProviderRequestPlan {
+    pub(super) fn checkpoint_origins(&self, covered: &[usize]) -> Vec<ContextOrigin> {
+        let mut origins = Vec::new();
+        for index in 0..self.messages.len() {
+            if covered.first() == Some(&index) {
+                origins.push(ContextOrigin::Checkpoint);
+            }
+            if covered.binary_search(&index).is_err() {
+                origins.push(
+                    self.origins
+                        .get(index)
+                        .cloned()
+                        .unwrap_or(ContextOrigin::Unresolved),
+                );
+            }
+        }
+        origins
+    }
+
+    /// Fingerprints the ordered message and tool projection at the provider boundary.
+    fn projection_digest(&self) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        struct Sink(Sha256);
+        impl std::io::Write for Sink {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.update(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut sink = Sink(Sha256::new());
+        sink.0.update(b"talos:provider-projection:v1");
+        serde_json::to_writer(&mut sink, &(&self.messages, self.tool_protocol)).ok()?;
+        for tool in &self.tool_definitions {
+            serde_json::to_writer(
+                &mut sink,
+                &(&tool.name, &tool.description, &tool.parameters),
+            )
+            .ok()?;
+        }
+        use std::fmt::Write;
+        let mut hex = String::with_capacity(64);
+        for byte in sink.0.finalize() {
+            write!(hex, "{byte:02x}").ok()?;
+        }
+        Some(hex)
+    }
+}
+
+// Request bodies and tool schemas can contain private replay or host data.
+impl std::fmt::Debug for ProviderRequestPlan {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ProviderRequestPlan")
+            .field("projection_digest", &self.projection_digest())
+            .field(
+                "history_entries",
+                &self
+                    .origins
+                    .iter()
+                    .filter(|origin| matches!(origin, ContextOrigin::History(id) if !id.is_empty()))
+                    .count(),
+            )
+            .field("message_count", &self.messages.len())
+            .field("tool_count", &self.tool_definitions.len())
+            .field("estimated_tokens", &self.estimated_tokens)
+            .field("ephemeral_image_tokens", &self.ephemeral_image_tokens)
+            .field(
+                "checkpoint_covered_messages",
+                &self.checkpoint_covered_messages,
+            )
+            .field("omitted_messages", &self.omitted_messages)
+            .field("omitted_tool_exchanges", &self.omitted_tool_exchanges)
+            .field("tool_protocol", &self.tool_protocol)
+            .finish()
+    }
 }
 
 /// Canonical turn state plus the already sealed initial Provider request.
@@ -438,6 +532,9 @@ impl Agent {
             tool_definitions,
             estimated_tokens,
             ephemeral_image_tokens: 0,
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol,
         };
@@ -486,6 +583,20 @@ impl Agent {
         history_source: Option<&crate::compaction::HistorySource>,
         checkpoint_observer: Option<&crate::checkpoint_progress::CheckpointObserver>,
     ) -> AgentResult<ProviderRequestPlan> {
+        plan.origins = plan
+            .messages
+            .iter()
+            .enumerate()
+            .map(|(index, message)| {
+                history_source
+                    .and_then(|source| {
+                        source.resolve(source.generation(), source.revision(), index, message)
+                    })
+                    .map_or(ContextOrigin::Unresolved, |id| {
+                        ContextOrigin::History(id.to_owned())
+                    })
+            })
+            .collect();
         if let Some(limit) = request_context_limit {
             use crate::compaction::RequestPressure;
             let prior = if let Some(source) = history_source {
@@ -672,6 +783,21 @@ impl Agent {
                 .saturating_add(plan.ephemeral_image_tokens);
             omitted += 1;
             if estimated <= limit {
+                plan.omitted_messages = plan
+                    .omitted_messages
+                    .saturating_add(removed.iter().filter(|omitted| **omitted).count());
+                plan.origins = removed
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, removed)| !**removed)
+                    .map(|(index, _)| {
+                        plan.origins
+                            .get(index)
+                            .cloned()
+                            .unwrap_or(ContextOrigin::Unresolved)
+                    })
+                    .chain(std::iter::once(ContextOrigin::BudgetNotice))
+                    .collect();
                 plan.messages = candidate;
                 plan.estimated_tokens = estimated;
                 plan.omitted_tool_exchanges = plan.omitted_tool_exchanges.saturating_add(omitted);

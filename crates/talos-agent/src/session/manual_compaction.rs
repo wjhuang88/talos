@@ -1092,6 +1092,9 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: before,
             ephemeral_image_tokens: 0,
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: talos_core::tool::ToolProtocol::Native,
         };

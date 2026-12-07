@@ -54,9 +54,55 @@ fn budget_plan(agent: &Agent, messages: Vec<Message>) -> ProviderRequestPlan {
         messages,
         tool_definitions: Vec::new(),
         ephemeral_image_tokens: 0,
+        origins: Vec::new(),
+        checkpoint_covered_messages: 0,
+        omitted_messages: 0,
         omitted_tool_exchanges: 0,
         tool_protocol: talos_core::tool::ToolProtocol::Native,
     }
+}
+
+#[test]
+fn projection_digest_binds_ordered_messages_protocol_and_tool_schema() {
+    let mut plan = budget_plan(&budget_test_agent(), tool_exchange("id", "result"));
+    let initial = plan.projection_digest().expect("digest");
+    assert_eq!(plan.clone().projection_digest().as_ref(), Some(&initial));
+    plan.messages.reverse();
+    assert_ne!(plan.projection_digest().as_ref(), Some(&initial));
+    plan.messages.reverse();
+    plan.tool_definitions
+        .push(ToolDefinition::new("read", "read", serde_json::json!({})));
+    let with_tool = plan.projection_digest().expect("tool digest");
+    assert_ne!(with_tool, initial);
+    plan.tool_definitions[0].parameters = serde_json::json!({"type":"object"});
+    assert_ne!(plan.projection_digest().as_ref(), Some(&with_tool));
+    plan.tool_definitions.clear();
+    plan.tool_protocol = talos_core::tool::ToolProtocol::Auto;
+    assert_ne!(plan.projection_digest().as_ref(), Some(&initial));
+}
+
+#[test]
+fn projection_digest_distinguishes_tool_output_for_the_same_call() {
+    let agent = budget_test_agent();
+    let original = budget_plan(&agent, tool_exchange("same-call", "first"));
+    let changed = budget_plan(&agent, tool_exchange("same-call", "other"));
+    assert_eq!(original.estimated_tokens, changed.estimated_tokens);
+    assert_ne!(
+        original.projection_digest().expect("original digest"),
+        changed.projection_digest().expect("changed digest")
+    );
+}
+
+#[test]
+fn plan_diagnostics_exclude_tool_result_payloads() {
+    let plan = budget_plan(
+        &budget_test_agent(),
+        tool_exchange("private-id", "private-result"),
+    );
+    let diagnostic = format!("{plan:?}");
+    assert!(diagnostic.contains("message_count: 2"));
+    assert!(!diagnostic.contains("private-id"));
+    assert!(!diagnostic.contains("private-result"));
 }
 
 #[test]
@@ -88,6 +134,7 @@ fn recovery_preserves_instructions_latest_exchange_and_original_history() {
         .expect("bounded recovery");
     assert!(plan.estimated_tokens <= 2_000);
     assert_eq!(plan.omitted_tool_exchanges, 1);
+    assert_eq!(plan.omitted_messages, 2);
     assert_eq!(history, original);
     for message in [
         &original[0],
@@ -118,6 +165,7 @@ fn recovery_refuses_incomplete_or_duplicate_tool_results() {
     );
     assert_eq!(plan.messages, malformed);
     assert_eq!(plan.omitted_tool_exchanges, 0);
+    assert_eq!(plan.omitted_messages, 0);
 }
 
 #[test]

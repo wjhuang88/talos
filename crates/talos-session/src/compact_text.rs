@@ -449,7 +449,7 @@ fn rewrite_records(
 }
 
 // A format header is tiny; never scan an unbounded malformed first line.
-fn existing_creation_header(
+pub(crate) fn existing_creation_header(
     path: &Path,
     identity: &crate::identity_custody::IdentityLease,
 ) -> Result<Option<Vec<u8>>, SessionError> {

@@ -1134,6 +1134,9 @@ impl Agent {
                 Ok(replay) => replay,
                 Err(error) => break (Err(error), TurnStatus::Denied),
             };
+            // Inspect the sealed plan after all recovery/projection steps, including later tool rounds.
+            // Its Debug implementation exposes only counts, protocol, and token estimates.
+            tracing::debug!(plan = ?plan, "dispatching provider request");
             let provider_request = self.provider.stream_with_replay_context(
                 &plan.messages,
                 &plan.tool_definitions,
