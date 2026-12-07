@@ -17,7 +17,7 @@ Status: Active on #1196 merge
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-07 |
-| Handoff / Release Condition | Refine architecture truth, compatibility paths and child ownership before selecting any implementation slice |
+| Handoff / Release Condition | Return the implementation commit and dispatch evidence for context origin, loss and snapshot identity to SESSION-011 after verification |
 
 ## Acceptance
 
