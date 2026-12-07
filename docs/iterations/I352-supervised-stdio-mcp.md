@@ -1,12 +1,14 @@
 # I352: Supervised stdio MCP cleanup on macOS
 
-Status: Review
+Status: Complete
+
+Completion Commit: fe9bd8871038b20b01ac7af4b48441559c1c7aca
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | OpenAI Codex |
 | Work Slice | I352 / #1033: additive host-supervised stdio MCP connection API, native macOS cleanup and isolation acceptance, and embedder documentation |
@@ -14,10 +16,10 @@ Status: Review
 | Source Issue | #1033 |
 | Governance Claim PR | #1195 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Claim #1195 merged as `0dc1d820526b20f2a0e0d62ac815c6dfa386ab58` after [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1195#issuecomment-7472722234) and [CI 47755840927](https://github.com/wjhuang88/talos/actions/runs/47755840927). Implementation review pending. |
-| Implementation PR | Not started |
+| Authorization Evidence | Claim #1195 merged as `0dc1d820526b20f2a0e0d62ac815c6dfa386ab58` after [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1195#issuecomment-7472722234) and [CI 47755840927](https://github.com/wjhuang88/talos/actions/runs/47755840927). Implementation [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1198#issuecomment-7474418232) and [CI 47767611109](https://github.com/wjhuang88/talos/actions/runs/47767611109) passed. |
+| Implementation PR | [#1198](https://github.com/wjhuang88/talos/pull/1198), merged |
 | Last Updated | 2026-12-07 |
-| Handoff / Release Condition | Start implementation from the claim merge or later main; close after native acceptance, protected implementation review and owner-first completion evidence. |
+| Handoff / Release Condition | Implementation and acceptance complete. Close the source Issue after publication of this record. |
 
 ## Goal and runnable deliverable
 
@@ -87,3 +89,17 @@ fixture waits for observed direct exit while the helper remains reachable, relea
 the guard, verifies both outcomes are ready before the cleanup selection, then asserts
 one cleanup attempt and both ports refused within the bound. An in-flight loopback reset
 during listener exit is retried until a fresh connection is explicitly refused.
+
+## Completion evidence
+
+Implementation [#1198](https://github.com/wjhuang88/talos/pull/1198) merged at `fe9bd8871038b20b01ac7af4b48441559c1c7aca`.
+The [independent review](https://github.com/wjhuang88/talos/pull/1198#issuecomment-7474418232) approved
+`8ee4ce83ebfec705559b971d4f944905f81b4bf2`. The reviewer inspected the API and fixture
+and reported the native execution as author evidence. [CI 47767611109](https://github.com/wjhuang88/talos/actions/runs/47767611109)
+passed all 12 jobs on that head, including native macOS release preflight and both
+governance validators. The post-review local preflight and native fixture also passed.
+
+Merge preflight verified the claim, lack of overlapping changes or open review threads,
+and mergeability against main `1f7cf730c713373933dd60114ce31be17b1a6696`.
+The merge matched the approved head. The fixture injects a host confirmation error and
+verifies sibling isolation. Hosts own the detection and reporting of surviving descendants.

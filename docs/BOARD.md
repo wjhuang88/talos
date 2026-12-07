@@ -32,7 +32,7 @@ All seven work items are complete. The [Epic acceptance record](backlog/active/T
 
 ## MCP-002 / #1033 — stdio MCP process supervision
 
-[Owner](backlog/active/MCP-002-stdio-process-supervision.md) / [#1033](https://github.com/wjhuang88/talos/issues/1033): Review / Claimed, #1195 effective. [I352](iterations/I352-supervised-stdio-mcp.md) covers host-owned supervision and native macOS acceptance. Implementation candidate awaits CI and independent review.
+[Owner](backlog/active/MCP-002-stdio-process-supervision.md) / [#1033](https://github.com/wjhuang88/talos/issues/1033): Complete / Closed upon publication. [I352](iterations/I352-supervised-stdio-mcp.md) records native macOS acceptance and [implementation #1198](https://github.com/wjhuang88/talos/pull/1198). Completion Commit `fe9bd8871038b20b01ac7af4b48441559c1c7aca`.
 
 ## GIT-002 — Fetch / Rebase / Pull strategy planning
 
