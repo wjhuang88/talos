@@ -291,7 +291,13 @@ async fn run_durable_session() -> Result<()> {
     let recovered = manager
         .create_or_open_session("fixture:durable")?
         .read_messages()?;
-    assert!(serde_json::to_string(&recovered)?.contains("resumed durable fixture"));
+    use talos_runtime::Message;
+    assert_eq!(recovered.iter().filter(|message| matches!(message,
+        Message::User { content } if content == "persist this fixture turn")).count(), 1);
+    assert_eq!(recovered.iter().filter(|message| matches!(message,
+        Message::Tool { result } if result.tool_use_id == "fixture-call")).count(), 1);
+    assert!(recovered.iter().any(|message| matches!(message,
+        Message::Assistant { content, .. } if content == "resumed durable fixture")));
     Ok(())
 }
 
