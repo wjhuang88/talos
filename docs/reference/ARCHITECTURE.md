@@ -126,6 +126,14 @@ dispatch/consumer migration (LANG-001), dynamic providers and distribution are s
 
 ### Session Persistence Boundary
 
+TLOG entries record durable conversation facts. For each model dispatch,
+`talos-agent` seals the messages and tool definitions in a `ProviderRequestPlan`.
+The plan associates request messages with verified history entries when available
+and tracks checkpoint summaries, host additions, transformed tools, removed
+reasoning and omissions. Its opaque snapshot UUID identifies the sealed request.
+The actor generation fences execution, submission receipts track caller intent
+and custody, and the durable turn outcome records settlement.
+
 `talos-session` is the persistence boundary for local conversation history and session indexes. Its
 public API is intentionally re-exported from `lib.rs`, while implementation details live in focused
 modules:

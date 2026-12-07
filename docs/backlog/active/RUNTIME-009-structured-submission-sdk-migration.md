@@ -81,3 +81,9 @@ The external SDK fixture discarded the first admission acknowledgement, reconcil
 | `SubmitStructuredReconcile` and `SubmitStructuredReconcileTracked` | Retain the serialized compatibility variants. Actor dispatch shares the query path with `ReconcileStructured` and `ReconcileStructuredTracked`. New callers use the canonical query operations. |
 
 RUNTIME-009 owns the submission compatibility boundary. Removal of public command variants requires downstream migration evidence and the public API change process. SESSION-011 delegates the separate event projection migration to #613.
+
+A Linux CLI subprocess check exercised the merged admission code with a mock
+provider in an empty workspace. A 65,537-byte ASCII prompt exceeded the
+64 KiB item limit. Print mode reported `Request not started: LimitExceeded.`
+on stderr, produced empty stdout and exited 1. Inline mode reported the
+same rejection, returned to its prompt, accepted `/quit` and exited 0.
