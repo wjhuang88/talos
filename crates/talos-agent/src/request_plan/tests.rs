@@ -54,6 +54,8 @@ fn budget_plan(agent: &Agent, messages: Vec<Message>) -> ProviderRequestPlan {
         messages,
         tool_definitions: Vec::new(),
         ephemeral_image_tokens: 0,
+        snapshot_id: uuid::Uuid::new_v4(),
+        omitted_origins: Vec::new(),
         origins: Vec::new(),
         checkpoint_covered_messages: 0,
         omitted_messages: 0,
@@ -63,34 +65,12 @@ fn budget_plan(agent: &Agent, messages: Vec<Message>) -> ProviderRequestPlan {
 }
 
 #[test]
-fn projection_digest_binds_ordered_messages_protocol_and_tool_schema() {
-    let mut plan = budget_plan(&budget_test_agent(), tool_exchange("id", "result"));
-    let initial = plan.projection_digest().expect("digest");
-    assert_eq!(plan.clone().projection_digest().as_ref(), Some(&initial));
-    plan.messages.reverse();
-    assert_ne!(plan.projection_digest().as_ref(), Some(&initial));
-    plan.messages.reverse();
-    plan.tool_definitions
-        .push(ToolDefinition::new("read", "read", serde_json::json!({})));
-    let with_tool = plan.projection_digest().expect("tool digest");
-    assert_ne!(with_tool, initial);
-    plan.tool_definitions[0].parameters = serde_json::json!({"type":"object"});
-    assert_ne!(plan.projection_digest().as_ref(), Some(&with_tool));
-    plan.tool_definitions.clear();
-    plan.tool_protocol = talos_core::tool::ToolProtocol::Auto;
-    assert_ne!(plan.projection_digest().as_ref(), Some(&initial));
-}
-
-#[test]
-fn projection_digest_distinguishes_tool_output_for_the_same_call() {
+fn independently_selected_equal_content_has_distinct_snapshot_identity() {
     let agent = budget_test_agent();
-    let original = budget_plan(&agent, tool_exchange("same-call", "first"));
-    let changed = budget_plan(&agent, tool_exchange("same-call", "other"));
-    assert_eq!(original.estimated_tokens, changed.estimated_tokens);
-    assert_ne!(
-        original.projection_digest().expect("original digest"),
-        changed.projection_digest().expect("changed digest")
-    );
+    let first = budget_plan(&agent, tool_exchange("id", "result"));
+    let second = budget_plan(&agent, first.messages.clone());
+    assert_ne!(first.snapshot_id, second.snapshot_id);
+    assert_eq!(first.snapshot_id, first.clone().snapshot_id);
 }
 
 #[test]
@@ -129,12 +109,22 @@ fn recovery_preserves_instructions_latest_exchange_and_original_history() {
     history.extend(tool_exchange("latest", "latest useful result"));
     let original = history.clone();
     let mut plan = budget_plan(&agent, history.clone());
+    plan.origins = (0..history.len())
+        .map(|i| ContextOrigin::History(format!("entry-{i}")))
+        .collect();
     agent
         .recover_request_budget(&mut plan, Some(2_000))
         .expect("bounded recovery");
     assert!(plan.estimated_tokens <= 2_000);
     assert_eq!(plan.omitted_tool_exchanges, 1);
     assert_eq!(plan.omitted_messages, 2);
+    assert!(matches!(plan.omitted_origins.as_slice(),
+        [ContextOrigin::History(first), ContextOrigin::History(second)]
+        if first == "entry-3" && second == "entry-4"));
+    assert!(matches!(
+        plan.origins.last(),
+        Some(ContextOrigin::BudgetNotice)
+    ));
     assert_eq!(history, original);
     for message in [
         &original[0],
@@ -773,6 +763,11 @@ async fn model_checkpoint_pressure_is_dynamic_budgeted_and_leaves_raw_and_tools_
             .await
             .expect("admitted");
         assert_eq!(plan.messages.len(), raw.len() + usize::from(expected));
+        assert_eq!(plan.origins.len(), plan.messages.len());
+        assert_eq!(
+            matches!(plan.origins.last(), Some(ContextOrigin::PressureNotice)),
+            expected
+        );
         assert_eq!(&plan.messages[..raw.len()], raw.as_slice());
         assert_eq!(format!("{:?}", plan.tool_definitions), tools);
         assert_eq!(
@@ -895,4 +890,76 @@ async fn actual_provider_receives_pressure_without_persisting_it() {
         Err(AgentError::ContextBudgetExceeded { .. })
     ));
     assert_eq!(captured.lock().expect("captured").len(), 6);
+}
+
+#[tokio::test]
+async fn transformed_tool_and_host_continuation_survive_budget_recovery_with_origins() {
+    struct Rewrite;
+    #[async_trait]
+    impl HookHandler for Rewrite {
+        fn name(&self) -> &str {
+            "rewrite-tool-result"
+        }
+        fn subscribed(&self) -> &'static [HookEventKind] {
+            &[HookEventKind::BeforeProviderCall]
+        }
+        async fn on_event(&self, _: &HookContext, event: &mut HookEvent<'_>) -> HookResult {
+            static REWRITTEN: std::sync::OnceLock<Vec<Message>> = std::sync::OnceLock::new();
+            if let HookEvent::BeforeProviderCall { messages } = event {
+                *messages = REWRITTEN.get_or_init(|| {
+                    let mut rewritten = messages.to_vec();
+                    let Some(Message::Tool { result }) = rewritten.last_mut() else {
+                        panic!("tool result")
+                    };
+                    result.content = "filtered".into();
+                    rewritten
+                });
+            }
+            HookResult::Continue
+        }
+    }
+    let mut hooks = HookRegistry::new();
+    hooks.register(Arc::new(Rewrite));
+    let (model, _) = CapturingModel::new();
+    let mut agent = Agent::with_security_and_hooks(
+        Arc::new(model),
+        ToolRegistry::new(),
+        None,
+        None,
+        PathBuf::from("/tmp"),
+        Arc::new(hooks),
+    );
+    agent.set_request_budget_spec(RequestBudgetSpec::new(1));
+    let mut history = tool_exchange("old", &"x".repeat(40_000));
+    history.extend(tool_exchange("recent", "original"));
+    let source = crate::compaction::HistorySource::bind(
+        0,
+        0,
+        &history,
+        (0..4).map(|i| format!("entry-{i}")).collect(),
+    )
+    .expect("source");
+    let plan = agent
+        .seal_provider_request_plan(
+            &HookContext::new(TurnId::new(), PathBuf::from("/tmp")),
+            &history,
+            &[],
+            &mut vec![ContentPart::Text {
+                text: "continue".into(),
+            }],
+            Some(8000),
+            &PrivateTokens::default(),
+            None,
+            Some(&source),
+            None,
+        )
+        .await
+        .expect("sealed");
+    assert!(
+        matches!(plan.omitted_origins.as_slice(), [ContextOrigin::History(a), ContextOrigin::History(b)] if a=="entry-0" && b=="entry-1")
+    );
+    assert!(
+        matches!(plan.origins.as_slice(), [ContextOrigin::History(_), ContextOrigin::TransformedTool(id), ContextOrigin::HostContinuation, ContextOrigin::BudgetNotice] if id=="entry-3")
+    );
+    assert!(matches!(&plan.messages[1], Message::Tool {result} if result.content=="filtered"));
 }

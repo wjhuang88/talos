@@ -1042,12 +1042,16 @@ impl Agent {
                         &mut pending_continuation_parts,
                         &private_tokens,
                         Some(&private_replays),
+                        history_source.as_ref(),
                     )
                     .await
                 };
                 let sealed = match observed {
                     Ok(mut observed) => {
                         if let Some(text) = pending_checkpoint_receipt.take() {
+                            observed
+                                .origins
+                                .push(request_plan::ContextOrigin::HostContinuation);
                             observed.messages.push(Message::Multimodal {
                                 parts: vec![talos_core::message::ContentPart::Text { text }],
                             });
@@ -2165,6 +2169,7 @@ impl Agent {
                                 &mut parts,
                                 &private_tokens,
                                 Some(&private_replays),
+                                Some(source),
                             )
                             .await
                         else {
