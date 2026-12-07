@@ -56,3 +56,9 @@ Child [I351](../../iterations/I351-turn-scoped-steering.md) / #1170 is Complete 
 Reuse the tracked submit and reconciliation API delivered in #1175. Inventory convenience submit callers and document send, receipt and completion guarantees. Scope the shared admission path, uncertain delivery, conflicting payload, stale generation, restart and custody write-failure acceptance in the external SDK fixture.
 
 Use I351 and the public SDK at bed95dc35 as the baseline. Convenience submit currently returns after sending the command. Tracked submit waits for an admission receipt and reconciliation queries custody. Check callers that rely on these distinct return points, generation fencing, and duplicate or conflicting submissions before proposing an implementation change.
+
+## Implementation boundary at 36923e758
+
+Desktop sends typed user input through RuntimeHandle::submit in runtime_host.rs. The external runtime SDK fixture also uses submit for ordinary turns, resume after reopen, storage, tool approval and offline network scenarios. Preserve command-send acknowledgement for those callers. Tracked clients retain their immutable submission and await an admission receipt. They can query that submission after an uncertain acknowledgement.
+
+The actor currently constructs compatibility batch and item IDs from a local sequence for SessionOp::Submit and calls accept_submission. SubmitStructured and SubmitStructuredTracked already use accept_durable_submission with an optional receipt sender. Before moving convenience submissions to that path, verify source eligibility, identifier uniqueness across reopen, in-memory session behavior, and shutdown fencing. Use the external fixture to verify the ordinary caller can still observe completion independently. Exercise a lost receipt, a same-ID conflicting payload, an obsolete generation and an interrupted journal write followed by reopen. Count transcript entries and tool executions across retry.

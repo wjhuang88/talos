@@ -52,3 +52,15 @@ No TLOG format migration, provider-context rewrite, public API change, replay ar
 Map durable facts, context provenance, execution, control and settlement to existing owners and regression tests. Reconcile ADR-037 fork descriptions and record the migration owners and exit conditions for #613 and #614.
 
 Use [ADR-105](../../decisions/105-selected-session-history-recovery.md#archived-fork-compatibility-and-receipt-migration) when reconciling ADR-037. Direct fork refuses legacy archive placeholders before mutation. Startup, TUI and REPL use receipt-backed publication for these histories. Verify child recovery after parent removal and rejection of incomplete provenance against the current storage tests.
+
+## Authority inventory at 36923e758
+
+| Question | Owner and evidence |
+|---|---|
+| What happened? | talos-session stores entry identity, ancestry and recorded content in the transcript. Reopening a receipt-backed fork can recover its inherited prefix after parent removal. See `manager_reopen_restores_receipt_branch_after_compaction_and_parent_removal`. |
+| What could the model see? | talos-agent constructs the sealed ProviderRequestPlan. HistorySource associates eligible request positions with verified history identities. Summaries and synthetic prompt material can change the model view while the transcript retains the original records. See `synthetic_reordered_changed_and_stale_messages_have_no_raw_authority`. |
+| Who can execute? | The session actor admits work for its current generation. The runtime lease coordinates active ownership. The pending store persists and advances the generation across reopen (`runtime_generation_survives_store_reopen_and_advances_atomically`). Structured admission checks the supplied sender generation in `validate_current_generation`. Ordinary Submit uses the receiving actor’s generation. Isolation of an old convenience handle depends on channel and runtime lifecycle and needs separate verification. |
+| What did the caller request? | StructuredSubmission carries batch and item identities, source, generation and intent. The pending journal and submission receipt track custody. See `selected_turn_missed_final_request_returns_input_to_host`. |
+| What became final? | DurableSession finalizes the turn with its transcript outcome. A conflicting retry preserves the first terminal result. See `partial_finalization_conflicting_retry_preserves_original_state`. |
+
+ADR-037 fork reconciliation landed in #1191. Event projection consumers migrate under #613 before legacy event removal. #614 owns convenience admission and receipt reconciliation. Future multi-client attach and replay belong to #46 and consume these session identities and settlement records. A context provenance model that classifies loss for *every* prompt transformation remains to be verified separately from existing checkpoint source binding.
