@@ -25,7 +25,12 @@ constructor, a service-spawned helper, and real initialize/list/call over stdio.
    holds the connection. Use deterministic readiness signals and a bounded watchdog. Both ports
    must stop accepting within two seconds of each trigger. With two live connections require
    the sibling service and helper remain reachable and usable after release of the first pair.
-   Confirm the supervisor observes the direct child's successful exit in the last case.
+   In the normal-exit case, keep the MCP connection retained and have the helper inherit the
+   service's stdout write end. Establish that the helper holds it before exit and keeps it open
+   until host cleanup. Verify the supervisor observes the direct child's successful exit and
+   initiates bounded cleanup while stdio EOF is still prevented. Verify that concurrent exit
+   and guard release converge on one cleanup and that the host exposes cleanup failures
+   without affecting sibling connections.
 3. Add MCP Tools documentation in README.md and README.zh-CN.md for the public API, ownership, prerequisites, confirmation
    and failure handling, compatibility, and the limits for uncooperative descendants.
 4. Run focused locked tests and the standard preflight, including workspace checks and tests.
