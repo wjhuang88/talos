@@ -105,7 +105,13 @@ async fn capture(socket: &mut TcpStream, family: Family) {
     assert_eq!(body["stream"], true);
 }
 
-async fn run_case(family: Family, mode: Mode) {
+#[derive(Clone, Copy)]
+enum KeySource {
+    Inline,
+    Environment,
+}
+
+async fn run_case(family: Family, mode: Mode, key_source: KeySource) {
     let origin = TcpListener::bind("127.0.0.1:0").await.expect("origin");
     let target = TcpListener::bind("127.0.0.1:0").await.expect("target");
     let origin_url = format!("http://{}", origin.local_addr().expect("address"));
@@ -122,6 +128,10 @@ async fn run_case(family: Family, mode: Mode) {
     let cwd = temp.path().join("work");
     fs::create_dir_all(&config).expect("fixture config directory");
     fs::create_dir_all(&cwd).expect("fixture work directory");
+    let key_config = match key_source {
+        KeySource::Inline => format!("api_key = \"{KEY}\""),
+        KeySource::Environment => String::from("api_key_env = \"TALOS_I340_FIXTURE_KEY\""),
+    };
     fs::write(
         config.join("config.toml"),
         format!(
@@ -131,7 +141,7 @@ model = "i340-fixture"
 [providers.fixture]
 protocol = "{}"
 base_url = "{endpoint}"
-api_key = "{KEY}"
+{key_config}
 
 [providers.fixture.timeout]
 dispatch_timeout_secs = 5
@@ -170,6 +180,10 @@ backoff_max_ms = 1
         .stdout(Stdio::from(fs::File::create(&stdout).expect("stdout")))
         .stderr(Stdio::from(fs::File::create(&stderr).expect("stderr")))
         .kill_on_drop(true);
+    match key_source {
+        KeySource::Inline => command.env_remove("TALOS_I340_FIXTURE_KEY"),
+        KeySource::Environment => command.env("TALOS_I340_FIXTURE_KEY", KEY),
+    };
     let mut child = command.spawn().expect("run real talos binary");
     let result = tokio::time::timeout(Duration::from_secs(45), async {
         let mut counts = [0_u32; 2];
@@ -262,7 +276,7 @@ backoff_max_ms = 1
 async fn actual_cli_preserves_static_loopback_and_rejects_redirects() {
     for family in [Family::Anthropic, Family::Chat, Family::Responses] {
         for mode in [Mode::Success, Mode::CrossOrigin, Mode::SameOrigin] {
-            run_case(family, mode).await;
+            run_case(family, mode, KeySource::Inline).await;
         }
     }
 }
@@ -271,7 +285,14 @@ async fn actual_cli_preserves_static_loopback_and_rejects_redirects() {
 async fn actual_cli_static_auth_refusals_are_terminal() {
     for family in [Family::Anthropic, Family::Chat, Family::Responses] {
         for status in [401, 403] {
-            run_case(family, Mode::AuthRefusal(status)).await;
+            run_case(family, Mode::AuthRefusal(status), KeySource::Inline).await;
         }
+    }
+}
+
+#[tokio::test]
+async fn actual_cli_sends_configured_environment_key() {
+    for family in [Family::Anthropic, Family::Chat, Family::Responses] {
+        run_case(family, Mode::Success, KeySource::Environment).await;
     }
 }
