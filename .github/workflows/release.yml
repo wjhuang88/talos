@@ -65,10 +65,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
           api="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs"
-          gh api --paginate "$api?event=push&branch=$RELEASE_TAG&per_page=100" --jq '.workflow_runs[].conclusion' > "$RUNNER_TEMP/tag-results"
-          test "$(cat "$RUNNER_TEMP/tag-results")" = cancelled
-          gh api --paginate "$api?event=workflow_dispatch&status=failure&per_page=100" --jq '.workflow_runs[].display_title' > "$RUNNER_TEMP/failed-releases"
+          gh api --paginate "$api?event=push&branch=$RELEASE_TAG&per_page=100" --jq '.workflow_runs[] | [.conclusion, .run_attempt, .head_sha] | @tsv' > "$RUNNER_TEMP/tag-results"
+          test "$(cat "$RUNNER_TEMP/tag-results")" = "$(printf 'cancelled\t1\t%s' "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")")"
+          gh api --paginate "$api?event=workflow_dispatch&per_page=100" --jq '.workflow_runs[] | select(.conclusion == "failure" or .run_attempt > 1) | .display_title' > "$RUNNER_TEMP/failed-releases"
           if grep -Fxq "Release $RELEASE_TAG" "$RUNNER_TEMP/failed-releases"; then
             echo "Prior publication failed for $RELEASE_TAG" >&2
             exit 1
