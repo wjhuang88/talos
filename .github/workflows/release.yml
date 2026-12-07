@@ -1,4 +1,5 @@
 name: Release
+run-name: Release ${{ inputs.tag || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -56,6 +57,20 @@ jobs:
           releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
           if grep -Fxq "$RELEASE_TAG" <<< "$releases"; then
             echo "Release already exists for $RELEASE_TAG" >&2
+            exit 1
+          fi
+      - name: Require a cancelled tag run for manual recovery
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs"
+          gh api --paginate "$api?event=push&branch=$RELEASE_TAG&per_page=100" --jq '.workflow_runs[].conclusion' > "$RUNNER_TEMP/tag-results"
+          test "$(cat "$RUNNER_TEMP/tag-results")" = cancelled
+          gh api --paginate "$api?event=workflow_dispatch&status=failure&per_page=100" --jq '.workflow_runs[].display_title' > "$RUNNER_TEMP/failed-releases"
+          if grep -Fxq "Release $RELEASE_TAG" "$RUNNER_TEMP/failed-releases"; then
+            echo "Prior publication failed for $RELEASE_TAG" >&2
             exit 1
           fi
       - name: Verify existing PR checks
