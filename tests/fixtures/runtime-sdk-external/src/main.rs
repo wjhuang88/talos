@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::Result;
@@ -18,7 +19,10 @@ use talos_runtime::{
     collect_until_turn_completed, create_sandbox,
 };
 
-struct ReadOnlyGreeting;
+#[derive(Default)]
+struct ReadOnlyGreeting {
+    calls: AtomicUsize,
+}
 
 #[async_trait]
 impl AgentTool for ReadOnlyGreeting {
@@ -35,6 +39,7 @@ impl AgentTool for ReadOnlyGreeting {
     }
 
     async fn execute(&self, _input: Value) -> ToolResult {
+        self.calls.fetch_add(1, Ordering::Relaxed);
         ToolResult::success("hello from the external fixture")
     }
 
@@ -82,7 +87,7 @@ async fn run_minimal_runtime() -> Result<()> {
                 .with_response("fixture turn completed"),
         ))
         .workspace_root(".")
-        .tool(Arc::new(ReadOnlyGreeting))
+        .tool(Arc::new(ReadOnlyGreeting::default()))
         .approval_handler(Arc::new(DenyApproval))
         .sandbox(create_sandbox())
         .permission_rule(PermissionRule::new_nature(
@@ -208,8 +213,15 @@ async fn run_durable_session() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let manager = SessionManager::with_dir(directory.path().to_path_buf());
     let session = manager.create_or_open_session("fixture:durable")?;
+    let greeting = Arc::new(ReadOnlyGreeting::default());
     let mut runtime = RuntimeBuilder::new()
-        .provider(provider("durable fixture turn"))
+        .provider(Arc::new(MockProvider::new()
+            .with_tool_call("fixture_greeting", serde_json::json!({}))
+            .with_response("durable fixture turn")))
+        .tool(greeting.clone())
+        .permission_rule(PermissionRule::new_nature(
+            ToolNature::Read, None, None, PermissionDecision::Allow,
+        ))
         .durable_session(session)
         .build_async()
         .await?;
@@ -247,7 +259,7 @@ async fn run_durable_session() -> Result<()> {
     let retry = runtime.submit_structured_tracked(batch.clone()).await?;
     assert_eq!(retry.receipt_id, settled.receipt_id);
     assert_eq!(retry.disposition, settled.disposition);
-    let mut conflict = batch;
+    let mut conflict = batch.clone();
     conflict.items[0].text.push_str(" changed");
     assert_eq!(
         runtime.submit_structured_tracked(conflict).await?.disposition,
@@ -259,9 +271,13 @@ async fn run_durable_session() -> Result<()> {
     assert!(serde_json::to_string(&messages)?.contains("durable fixture turn"));
     let mut resumed = RuntimeBuilder::new()
         .provider(Arc::new(RecoveredContextProvider(MockProvider::new().with_response("resumed durable fixture"))))
+        .tool(greeting.clone())
         .durable_session(reopened)
         .build_async()
         .await?;
+    let replay = resumed.submit_structured_tracked(batch.clone()).await?;
+    assert_eq!(replay.receipt_id, settled.receipt_id);
+    assert_eq!(replay.disposition, settled.disposition);
     resumed.submit("continue after reopen").await?;
     let status = collect_until_turn_completed(&mut resumed)
         .await
@@ -271,6 +287,7 @@ async fn run_durable_session() -> Result<()> {
         RuntimeTurnCompletionStatus::Success { .. }
     ));
     resumed.shutdown().await?;
+    assert_eq!(greeting.calls.load(Ordering::Relaxed), 1);
     let recovered = manager
         .create_or_open_session("fixture:durable")?
         .read_messages()?;

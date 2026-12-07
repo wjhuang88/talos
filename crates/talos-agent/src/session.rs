@@ -195,8 +195,7 @@ impl AppServerSession {
             .join(".talos")
             .join("runtime")
             .join(format!("{session_id}.tlog"));
-        let pending_store =
-            PendingSubmissionStore::for_session_file(&pending_session_file, &session_id);
+        let pending_store = PendingSubmissionStore::transient(&pending_session_file, &session_id);
 
         let actor = Self {
             agent: Arc::new(agent),
@@ -1032,6 +1031,16 @@ impl AppServerSession {
                             continue;
                         }
                     }
+                    // Legacy wire shapes still enter the same custody path as structured user turns.
+                    let op = match op {
+                        SessionOp::Submit { message } => SessionOp::SubmitStructured {
+                            submission: StructuredSubmission::user_turn(self.session_generation, message, Vec::new()),
+                        },
+                        SessionOp::SubmitMultimodal { text, attachments } => SessionOp::SubmitStructured {
+                            submission: StructuredSubmission::user_turn(self.session_generation, text, attachments),
+                        },
+                        other => other,
+                    };
                     match op {
                         SessionOp::CancelCompact { session_generation, operation_id } => {
                             compact.cancel_operation(self, session_generation, operation_id);
@@ -1039,50 +1048,7 @@ impl AppServerSession {
                         SessionOp::Compact { session_generation, operation_id } => {
                             compact.admit(self, session_generation, operation_id);
                         }
-                        SessionOp::Submit { message } => {
-                            submission_counter = submission_counter.saturating_add(1);
-                            let submission = compatibility_submission(
-                                submission_counter,
-                                self.session_generation,
-                                SubmissionKind::UserTurn,
-                                message,
-                                Vec::new(),
-                            );
-                            if self.accept_submission(
-                                submission,
-                                &mut pending,
-                                &mut pending_items,
-                                &mut pending_bytes,
-                                &mut pending_images,
-                                &mut pending_image_bytes,
-                                &mut recent_submission_ids,
-                                &mut recent_item_ids,
-                            ) {
-                                paused = false;
-                            }
-                        }
-                        SessionOp::SubmitMultimodal { text, attachments } => {
-                            submission_counter = submission_counter.saturating_add(1);
-                            let submission = compatibility_submission(
-                                submission_counter,
-                                self.session_generation,
-                                SubmissionKind::UserTurn,
-                                text,
-                                attachments,
-                            );
-                            if self.accept_submission(
-                                submission,
-                                &mut pending,
-                                &mut pending_items,
-                                &mut pending_bytes,
-                                &mut pending_images,
-                                &mut pending_image_bytes,
-                                &mut recent_submission_ids,
-                                &mut recent_item_ids,
-                            ) {
-                                paused = false;
-                            }
-                        }
+                        SessionOp::Submit { .. } | SessionOp::SubmitMultimodal { .. } => unreachable!("normalized user turn"),
                         SessionOp::PreviewRequest { message } => {
                             submission_counter = submission_counter.saturating_add(1);
                             let submission = compatibility_submission(

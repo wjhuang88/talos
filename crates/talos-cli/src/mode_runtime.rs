@@ -21,6 +21,24 @@ const TODO_PROMPT_MAX_ITEMS: usize = 12;
 const TODO_PROMPT_MAX_CHARS: usize = 2400;
 const SESSION_MODEL_ACTIVATION_PREFIX: &str = "talos:model-activation:v1:";
 
+/// Assigns an identity to CLI user turns so their caller can match admission failures.
+pub(crate) fn identify_user_turn(
+    op: talos_core::session::SessionOp,
+    generation: u64,
+) -> (talos_core::session::SessionOp, Option<String>) {
+    use talos_core::session::SessionOp;
+    use talos_core::submission::StructuredSubmission;
+
+    let (text, attachments) = match op {
+        SessionOp::Submit { message } => (message, Vec::new()),
+        SessionOp::SubmitMultimodal { text, attachments } => (text, attachments),
+        other => return (other, None),
+    };
+    let submission = StructuredSubmission::user_turn(generation, text, attachments);
+    let id = submission.id.clone();
+    (SessionOp::SubmitStructured { submission }, Some(id))
+}
+
 pub(crate) type SessionModelIdentity = SessionRuntimeIdentity;
 pub(crate) type SessionModelActivation = SessionRuntimeActivation;
 
