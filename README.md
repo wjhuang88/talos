@@ -1411,8 +1411,9 @@ RUST_LOG=talos=debug talos
   ambiguous branches, conflicting records and corrupt sources are refused. The unreleased startup
   path restores uniquely proven original messages without rewriting those files; normal context
   limits still apply: existing source-bound checkpoint folding reduces eligible history before
-  continuation; failed summaries or irreducible context pause submission. Archived-session forks
-  are currently refused because preserving their archive provenance in a child is not yet supported.
+  continuation; failed summaries or irreducible context pause submission. Startup, TUI and REPL forks use a receipt to preserve the verified
+  archive prefix in an independent child. Direct `Session::fork` refuses legacy count placeholders.
+  See [archived fork compatibility](docs/decisions/105-selected-session-history-recovery.md#archived-fork-compatibility-and-receipt-migration).
 - **Model picker is empty**: unauthenticated providers are omitted from `/model`. Use `/connect`
   to set up credentials first.
 

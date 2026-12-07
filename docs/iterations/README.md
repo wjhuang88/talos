@@ -537,4 +537,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 [I341](I341-tui-narrow-table-layout.md) completed in #1073 and shipped in v0.11.0. Completion commit `09a5d0437`.
 
-[I353 Session context provenance and SDK admission](I353-session-context-and-sdk-admission.md) — Active upon claim merge for #612 and #614.
+[I353 Session context provenance and SDK admission](I353-session-context-and-sdk-admission.md) — Complete. #1199 and #1197 delivered #612 and #614.

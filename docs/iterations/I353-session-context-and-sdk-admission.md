@@ -1,6 +1,8 @@
 # I353 Session context provenance and SDK admission
 
-Status: Active on claim merge
+Status: Complete
+
+Completion Commit: 24c64e98f21e2dd832e20b286bf7f129620e05ff, 1f7cf730c713373933dd60114ce31be17b1a6696
 
 ## Scope and acceptance
 
