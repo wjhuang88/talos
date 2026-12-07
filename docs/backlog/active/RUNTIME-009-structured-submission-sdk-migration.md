@@ -1,15 +1,15 @@
 # RUNTIME-009: Structured Submission SDK Migration
 
-> Document status: Refinement / Claimed
+> Document status: Active / Claimed
 
 | Field | Value |
 |---|---|
 | Story ID | RUNTIME-009 |
 | Type | Runtime SDK / Control-Path Migration |
 | Priority | P1 |
-| Status | Refinement / Claimed |
+| Status | Active / Claimed |
 | Source | [GitHub Issue #614](https://github.com/wjhuang88/talos/issues/614) |
-| Selected Iteration | None |
+| Selected Iteration | I353 |
 | Depends On | SESSION-011; ADR-056; ADR-058; RUNTIME-006; Issue #234 |
 
 ## Collaboration Claim
@@ -19,14 +19,14 @@
 | Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
-| Work Slice | Inventory convenience submit callers, document existing guarantees and design migration acceptance tests. |
+| Work Slice | Migrate convenience submit to canonical structured admission and verify SDK receipt, restart and failure behavior for #614. |
 | Claimed At | 2026-12-06 |
 | Source Issue | #614 |
-| Governance Claim PR | #1188 |
+| Governance Claim PR | pending |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-06 |
+| Last Updated | 2026-12-07 |
 | Handoff / Release Condition | Review public API shape and compatibility, then claim a bounded implementation slice with lost-ack, idempotency and generation-fencing evidence |
 
 ## Scope
@@ -47,7 +47,7 @@ No pending-journal redesign, TLOG merge, automatic replay of ambiguous work, mul
 
 ## Bounded child iteration
 
-I351 / #1170 — host-selected turn steering delivered in #1175; Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`. Remaining #614 SDK migration stays Refinement / Claimed.
+I351 / #1170 — host-selected turn steering delivered in #1175; Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`. Remaining #614 SDK migration stays Active / Claimed.
 
 Child [I351](../../iterations/I351-turn-scoped-steering.md) / #1170 is Complete / Closed upon owner-first closeout publication. Claim [#1172](https://github.com/wjhuang88/talos/pull/1172) and implementation [#1175](https://github.com/wjhuang88/talos/pull/1175) are merged. Reuse the tracked SDK API and selected-turn fixtures; remaining #614 work includes convenience-submit canonicalization, legacy path disposition, migration-wide verification and documentation, and additional targeted custody write-failure coverage. The parent fields above describe the remaining #614 migration.
 
