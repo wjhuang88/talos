@@ -960,11 +960,15 @@ impl DurableSession {
                         "fork receipt requires independent child publication".into(),
                     ));
                 }
-                file.write_all(&header)?;
+                // Windows opens the child with write-through. Batch small TLOG
+                // records while keeping cancellation checks and the final sync.
+                let mut writer = std::io::BufWriter::with_capacity(64 * 1024, &mut file);
+                writer.write_all(&header)?;
                 for record in records {
                     check()?;
-                    file.write_all(record)?;
+                    writer.write_all(record)?;
                 }
+                writer.flush()?;
             } else {
                 seal.copy_to_staging(&mut file, deadline, || stopped())
                     .map_err(source_error)?;
