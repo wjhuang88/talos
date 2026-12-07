@@ -63,6 +63,7 @@ struct Session {
     server: String,
     connection: Mutex<Option<Connection>>,
     service: tokio::sync::OnceCell<ClientService>,
+    _stdio_guard: Option<Box<dyn Send + Sync>>,
 }
 
 /// A connection to one MCP server, shared by its tool adapters.
@@ -73,11 +74,20 @@ pub struct McpTransport {
 
 impl McpTransport {
     fn new(server: String, connection: Connection) -> Self {
+        Self::new_with_guard(server, connection, None)
+    }
+
+    fn new_with_guard(
+        server: String,
+        connection: Connection,
+        guard: Option<Box<dyn Send + Sync>>,
+    ) -> Self {
         Self {
             session: Arc::new(Session {
                 server,
                 connection: Mutex::new(Some(connection)),
                 service: Default::default(),
+                _stdio_guard: guard,
             }),
         }
     }
@@ -88,15 +98,46 @@ impl McpTransport {
         R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
     {
-        Self::new(
+        Self::new(server, Self::stdio_connection(reader, writer))
+    }
+
+    /// Initializes a host-supervised stdio connection.
+    ///
+    /// The host establishes supervision before calling this function and observes service exit
+    /// independently of the MCP connection. Dropping the startup future, a terminal initialization
+    /// error (including timeout), or releasing the last connection owner drops `cleanup_guard`.
+    /// The guard's destructor should request bounded cleanup without blocking or panicking.
+    /// The host owns cleanup completion and must cover any descendants it promises to clean up.
+    pub async fn connect_supervised_stdio<R, W>(
+        server: String,
+        reader: R,
+        writer: W,
+        cleanup_guard: impl Send + Sync + 'static,
+    ) -> Result<Self>
+    where
+        R: AsyncRead + Send + Unpin + 'static,
+        W: AsyncWrite + Send + Unpin + 'static,
+    {
+        let transport = Self::new_with_guard(
             server,
-            Connection::Stdio(Box::new(move |initialize| {
-                Box::pin(start_compatible_service(
-                    rmcp::transport::async_rw::AsyncRwTransport::new_client(reader, writer),
-                    initialize,
-                ))
-            })),
-        )
+            Self::stdio_connection(reader, writer),
+            Some(Box::new(cleanup_guard)),
+        );
+        transport.initialize().await?;
+        Ok(transport)
+    }
+
+    fn stdio_connection<R, W>(reader: R, writer: W) -> Connection
+    where
+        R: AsyncRead + Send + Unpin + 'static,
+        W: AsyncWrite + Send + Unpin + 'static,
+    {
+        Connection::Stdio(Box::new(move |initialize| {
+            Box::pin(start_compatible_service(
+                rmcp::transport::async_rw::AsyncRwTransport::new_client(reader, writer),
+                initialize,
+            ))
+        }))
     }
 
     /// Creates a Streamable HTTP transport.

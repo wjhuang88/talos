@@ -5,6 +5,14 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-07 - Keep open Issues out of GitHub closing phrases
+
+- Trigger: GitHub closed #1033 when the governance claim PR merged.
+- Root cause: the PR description used a closing keyword next to the Issue number inside a negated sentence.
+- Fix: reopen the Issue and keep it open until the owner records completion evidence.
+- Prevention: use `Refs #NN` for open work and inspect GitHub's linked closing Issues before merging.
+- Promoted to rule/check: none.
+
 ## 2026-11-29 - Recheck deadlines at credential publication
 
 - Trigger: independent I338 review found completion-time clock sampling could cross the producer deadline while the caller remained eligible.

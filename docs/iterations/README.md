@@ -1,4 +1,4 @@
-[I352: Supervised stdio MCP cleanup on macOS](I352-supervised-stdio-mcp.md) — MCP-002 / #1033, Active / Claimed proposed via #1195, effective only on main merge. Native integration and acceptance pending.
+[I352: Supervised stdio MCP cleanup on macOS](I352-supervised-stdio-mcp.md) — MCP-002 / #1033, Review / Claimed, #1195 effective. Implementation candidate awaits CI and independent review.
 
 [I351: Host-selected turn steering](I351-turn-scoped-steering.md) — I351 / #1170 — Complete / Closed upon owner-first closeout publication; #1175 merged, Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`, CI #5176 12/12. Remaining #614 SDK migration stays Refinement / Unclaimed.
 

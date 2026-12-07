@@ -1,6 +1,23 @@
 # I352: Supervised stdio MCP cleanup on macOS
 
-Status: Active (proposed, effective only on #1195 merge)
+Status: Review
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | OpenAI Codex |
+| Work Slice | I352 / #1033: additive host-supervised stdio MCP connection API, native macOS cleanup and isolation acceptance, and embedder documentation |
+| Claimed At | 2026-12-07 |
+| Source Issue | #1033 |
+| Governance Claim PR | #1195 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Claim #1195 merged as `0dc1d820526b20f2a0e0d62ac815c6dfa386ab58` after [independent API and process-security approval](https://github.com/wjhuang88/talos/pull/1195#issuecomment-7472722234) and [CI 47755840927](https://github.com/wjhuang88/talos/actions/runs/47755840927). Implementation review pending. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-07 |
+| Handoff / Release Condition | Start implementation from the claim merge or later main; close after native acceptance, protected implementation review and owner-first completion evidence. |
 
 ## Goal and runnable deliverable
 
@@ -46,3 +63,27 @@ I249 remains deferred Planned, I329 T3b remains Blocked on genuine-region valida
 remains Paused. I334/#1186 durable shutdown, #1194 session mapping, and #1074 TUI acceptance
 remain with their current owners. The completed rmcp migration deliberately excluded #1033.
 No open #1033 overlap was found on 2026-12-07. Repeat the inventory and ownership check at merge.
+
+## Implementation candidate
+
+Claim and activation #1195 merged as `0dc1d820526b20f2a0e0d62ac815c6dfa386ab58`.
+The candidate adds `McpTransport::connect_supervised_stdio`, the native macOS fixture,
+and English and Chinese embedder guidance. The fixture includes legacy initialize
+compatibility, never-polled and cancelled startup, a dropped clone and retained final
+reference, primary/sibling isolation, overlapping exit and release, cleanup confirmation
+failure, and normal exit while the detached helper retains stdout and the caller retains
+the connection. Exact-head implementation CI and independent review are required for
+merge. Keep the Issue open until owner-first completion is published.
+
+Local arm64 macOS 26.5.2 validation passed the native fixture, 21 existing focused MCP
+tests and the full `scripts/release_preflight.sh` using the pinned Rust 1.99 toolchain.
+The preflight used the CI settings for debug information and disabled incremental
+compilation after the default build exhausted local disk space. It passed workspace
+formatting, locked check, Clippy and tests and both external API fixtures. Both
+governance validators passed with two existing unrelated claim warnings.
+
+Implementation review of the first candidate identified a race-test gap. The revised
+fixture waits for observed direct exit while the helper remains reachable, releases
+the guard, verifies both outcomes are ready before the cleanup selection, then asserts
+one cleanup attempt and both ports refused within the bound. An in-flight loopback reset
+during listener exit is retried until a fresh connection is explicitly refused.
