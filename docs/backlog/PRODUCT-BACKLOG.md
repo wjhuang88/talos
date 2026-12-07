@@ -440,3 +440,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## PROVIDER-003-C / I340 / #1063
 
 [Owner](active/PROVIDER-003-C-final-request-authorization.md) / [I340](../iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **In Progress / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
+
+[SESSION-011-A](active/SESSION-011-A-context-snapshot.md) owns I353-A context implementation under #612. Parent SESSION-011 coordinates architectural acceptance.
