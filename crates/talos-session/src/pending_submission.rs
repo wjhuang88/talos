@@ -104,6 +104,13 @@ pub struct PendingSubmissionStore {
     session_id: Arc<String>,
     lock: Arc<Mutex<()>>,
     tombstone_limit: usize,
+    memory: Option<Arc<MemoryJournal>>,
+}
+
+#[derive(Debug)]
+struct MemoryJournal {
+    uri: String,
+    anchor: Mutex<Option<Connection>>,
 }
 
 impl PendingSubmissionStore {
@@ -123,7 +130,19 @@ impl PendingSubmissionStore {
             session_id: Arc::new(session_id.to_owned()),
             lock: Arc::new(Mutex::new(())),
             tombstone_limit: MAX_TOMBSTONES,
+            memory: None,
         }
+    }
+
+    /// Creates an isolated journal for a runtime without a transcript owner.
+    /// The last store clone releases all receipts and pending rows.
+    pub fn transient(session_file: &Path, session_id: &str) -> Self {
+        let mut store = Self::for_session_file(session_file, session_id);
+        store.memory = Some(Arc::new(MemoryJournal {
+            uri: format!("file:{}?mode=memory&cache=shared", uuid::Uuid::new_v4()),
+            anchor: Mutex::new(None),
+        }));
+        store
     }
 
     #[cfg(test)]
@@ -234,7 +253,7 @@ impl PendingSubmissionStore {
 
     /// Returns whether this Session still owns accepted, paused, or running work.
     pub fn has_nonterminal_submissions(&self) -> Result<bool, PendingSubmissionError> {
-        if !self.path.exists() {
+        if self.memory.is_none() && !self.path.exists() {
             return Ok(false);
         }
         let _guard = self.guard()?;
@@ -699,7 +718,7 @@ impl PendingSubmissionStore {
                 PendingSubmissionState::TerminalError,
                 turn_id,
             ),
-            None if !self.session_file.exists() => self.transition(
+            None if self.memory.is_some() || !self.session_file.exists() => self.transition(
                 submission_id,
                 PendingSubmissionState::Committed,
                 Some(turn_id),
@@ -774,7 +793,7 @@ impl PendingSubmissionStore {
         &self,
         turn_id: &str,
     ) -> Result<Option<TurnTranscriptOutcome>, PendingSubmissionError> {
-        if !self.session_file.exists() {
+        if self.memory.is_some() || !self.session_file.exists() {
             return Ok(None);
         }
         let entries = if self
@@ -836,7 +855,7 @@ impl PendingSubmissionStore {
     }
 
     fn ensure_transcript_owner_marker(&self) -> Result<(), PendingSubmissionError> {
-        if self.session_file.exists() {
+        if self.memory.is_some() || self.session_file.exists() {
             return Ok(());
         }
         if let Some(parent) = self.session_file.parent() {
@@ -856,6 +875,20 @@ impl PendingSubmissionStore {
     // Called under the store guard. Absence is an operation snapshot, not a custody fence:
     // another store instance may subsequently create and durably admit work.
     fn sidecar_exists(&self) -> Result<bool, PendingSubmissionError> {
+        // Even a transient runtime must report an inaccessible recovery location
+        // during shutdown. Inspect the route without initializing a sidecar.
+        let on_disk = self.check_sidecar_path()?;
+        if let Some(memory) = &self.memory {
+            return Ok(memory
+                .anchor
+                .lock()
+                .map_err(|_| PendingSubmissionError::LockPoisoned)?
+                .is_some());
+        }
+        Ok(on_disk)
+    }
+
+    fn check_sidecar_path(&self) -> Result<bool, PendingSubmissionError> {
         match std::fs::symlink_metadata(self.path.as_ref()) {
             Ok(_) => return Ok(true),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -893,6 +926,16 @@ impl PendingSubmissionStore {
     }
 
     fn connection(&self) -> Result<Connection, PendingSubmissionError> {
+        if let Some(memory) = &self.memory {
+            let mut anchor = memory
+                .anchor
+                .lock()
+                .map_err(|_| PendingSubmissionError::LockPoisoned)?;
+            if anchor.is_none() {
+                *anchor = Some(Connection::open(&memory.uri)?);
+            }
+            return Ok(Connection::open(&memory.uri)?);
+        }
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }

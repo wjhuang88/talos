@@ -238,8 +238,11 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
         actor.generation(),
         tokio_util::sync::CancellationToken::new(),
     );
+    let generation = actor.generation();
     tokio::spawn(async move { actor.run().await });
-    let server = talos_rpc::RpcServer::new(Arc::new(runtime_adapter::AgentRuntime::new(handle)));
+    let server = talos_rpc::RpcServer::new(Arc::new(runtime_adapter::AgentRuntime::new(
+        handle, generation,
+    )));
     server.run_stdio().await
     // I009-S5 end
 }
