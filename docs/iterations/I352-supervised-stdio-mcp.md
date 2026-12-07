@@ -81,3 +81,9 @@ The preflight used the CI settings for debug information and disabled incrementa
 compilation after the default build exhausted local disk space. It passed workspace
 formatting, locked check, Clippy and tests and both external API fixtures. Both
 governance validators passed with two existing unrelated claim warnings.
+
+Implementation review of the first candidate identified a race-test gap. The revised
+fixture waits for observed direct exit while the helper remains reachable, releases
+the guard, verifies both outcomes are ready before the cleanup selection, then asserts
+one cleanup attempt and both ports refused within the bound. An in-flight loopback reset
+during listener exit is retried until a fresh connection is explicitly refused.

@@ -15,6 +15,8 @@ mod fixture {
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command as BlockingCommand, Stdio};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     use serde_json::{Value, json};
@@ -140,11 +142,18 @@ mod fixture {
         Err(io::Error::other("lifetime channel did not close"))
     }
 
+    struct CleanupRace {
+        direct_exit: oneshot::Receiver<()>,
+        resume: oneshot::Sender<()>,
+        attempts: Arc<AtomicUsize>,
+    }
+
     struct Fixture {
         stdout: ChildStdout,
         stdin: ChildStdin,
         guard: oneshot::Sender<()>,
         initialized: oneshot::Receiver<()>,
+        race: Option<CleanupRace>,
         ports: [SocketAddr; 2],
         exit: tokio::task::JoinHandle<io::Result<std::process::ExitStatus>>,
     }
@@ -187,6 +196,21 @@ mod fixture {
             let (initialize_seen, initialized) = oneshot::channel();
             let stalled = mode == "stall";
             let fail_confirmation = mode == "fail-confirmation";
+            let (race, race_gate) = if mode == "race" {
+                let (report_exit, direct_exit) = oneshot::channel();
+                let (resume, resumed) = oneshot::channel();
+                let attempts = Arc::new(AtomicUsize::new(0));
+                (
+                    Some(CleanupRace {
+                        direct_exit,
+                        resume,
+                        attempts: Arc::clone(&attempts),
+                    }),
+                    Some((report_exit, resumed, attempts)),
+                )
+            } else {
+                (None, None)
+            };
             let exit = tokio::spawn(async move {
                 if stalled {
                     let mut marker = [0];
@@ -205,15 +229,36 @@ mod fixture {
                         }
                     }
                 }
-                let status = tokio::select! {
-                    status = child.wait() => {
-                        drop((service, helper));
-                        status
-                    }
-                    _ = released => {
-                        drop((service, helper));
-                        wait_for_cleanup(&mut child).await
-                    }
+                let attempts = if let Some((report_exit, resumed, attempts)) = race_gate {
+                    // Tokio caches a successful wait result. Establish direct exit while the
+                    // cleanup channels are still held, then gate entry to the normal select.
+                    assert!(child.wait().await?.success());
+                    report_exit.send(()).expect("observe direct exit");
+                    resumed.await.expect("resume cleanup arbitration");
+                    assert!(matches!(
+                        released.try_recv(),
+                        Err(oneshot::error::TryRecvError::Closed)
+                    ));
+                    Some(attempts)
+                } else {
+                    None
+                };
+                let direct_exit = tokio::select! {
+                    status = child.wait() => Some(status),
+                    _ = async {
+                        // The race probe consumes the closed receiver when it proves readiness.
+                        if !released.is_terminated() {
+                            let _ = released.await;
+                        }
+                    } => None,
+                };
+                if let Some(attempts) = attempts {
+                    attempts.fetch_add(1, Ordering::Relaxed);
+                }
+                drop((service, helper));
+                let status = match direct_exit {
+                    Some(status) => status,
+                    None => wait_for_cleanup(&mut child).await,
                 }?;
                 if fail_confirmation {
                     return Err(io::Error::other("fixture cleanup confirmation failure"));
@@ -232,6 +277,7 @@ mod fixture {
                 stdin,
                 guard,
                 initialized,
+                race,
                 ports,
                 exit,
             }
@@ -311,6 +357,9 @@ mod fixture {
         match result {
             Ok(_) => false,
             Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => true,
+            // A queued connection can reset while the listener exits. Keep polling
+            // until the kernel refuses a new connection.
+            Err(error) if error.kind() == io::ErrorKind::ConnectionReset => false,
             Err(error) => panic!("unexpected loopback error: {error}"),
         }
     }
@@ -446,8 +495,19 @@ mod fixture {
             .request("ping", None)
             .await
             .expect("service responds and starts normal exit");
+        let gate = race.race.expect("cleanup race gate");
+        tokio::time::timeout(STARTUP_BOUND, gate.direct_exit)
+            .await
+            .expect("direct exit before deadline")
+            .expect("direct exit observed");
+        TcpStream::connect(race.ports[1])
+            .await
+            .expect("helper stays live before cleanup arbitration");
         drop(transport);
+        assert_eq!(gate.attempts.load(Ordering::Relaxed), 0);
+        gate.resume.send(()).expect("start cleanup arbitration");
         assert_cleanup(race.ports, race.exit).await;
+        assert_eq!(gate.attempts.load(Ordering::Relaxed), 1);
 
         let fixture = Fixture::launch("exit").await;
         let transport = McpTransport::connect_supervised_stdio(
