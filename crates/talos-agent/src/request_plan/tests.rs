@@ -920,7 +920,7 @@ async fn transformed_tool_and_host_continuation_survive_budget_recovery_with_ori
     }
     let mut hooks = HookRegistry::new();
     hooks.register(Arc::new(Rewrite));
-    let (model, _) = CapturingModel::new();
+    let (model, captured) = CapturingModel::new();
     let mut agent = Agent::with_security_and_hooks(
         Arc::new(model),
         ToolRegistry::new(),
@@ -962,4 +962,66 @@ async fn transformed_tool_and_host_continuation_survive_budget_recovery_with_ori
         matches!(plan.origins.as_slice(), [ContextOrigin::History(_), ContextOrigin::TransformedTool(id), ContextOrigin::HostContinuation, ContextOrigin::BudgetNotice] if id=="entry-3")
     );
     assert!(matches!(&plan.messages[1], Message::Tool {result} if result.content=="filtered"));
+    let items = [SubmissionItem {
+        id: "dispatch".into(),
+        enqueue_sequence: 0,
+        kind: SubmissionKind::UserTurn,
+        text: "continue".into(),
+        attachments: Vec::new(),
+    }];
+    let mut prepared = agent
+        .prepare_session_turn(&items, history, 8000)
+        .await
+        .expect("turn");
+    let expected = plan.messages.clone();
+    prepared.initial_plan = plan;
+    let (events, _rx) = mpsc::unbounded_channel();
+    let (result, _) = agent
+        .run_prepared_session_turn(prepared, events, None, None, None)
+        .await;
+    assert_eq!(result.expect("dispatch"), "done");
+    let captured = captured.lock().expect("provider capture");
+    assert_eq!(captured.len(), 1);
+    assert_eq!(captured[0].messages, expected);
+}
+
+#[tokio::test]
+async fn disabling_reasoning_replay_preserves_verified_assistant_origin() {
+    use talos_core::message::{AssistantReasoning, ReasoningBlock};
+    let mut agent = budget_test_agent();
+    agent.replay_reasoning = false;
+    let history = vec![Message::Assistant {
+        content: "answer".into(),
+        tool_calls: Vec::new(),
+        reasoning: Some(AssistantReasoning {
+            provider: "fixture".into(),
+            model: "fixture".into(),
+            blocks: vec![ReasoningBlock::Thinking {
+                text: "internal".into(),
+                signature: None,
+            }],
+        }),
+    }];
+    let source = crate::compaction::HistorySource::bind(1, 2, &history, vec!["original".into()])
+        .expect("source");
+    let plan = agent
+        .seal_provider_request_plan(
+            &HookContext::new(TurnId::new(), PathBuf::from("/tmp")),
+            &history,
+            &[],
+            &mut vec![],
+            None,
+            &PrivateTokens::default(),
+            None,
+            Some(&source),
+            None,
+        )
+        .await
+        .expect("plan");
+    assert!(
+        matches!(plan.origins.as_slice(), [ContextOrigin::ReasoningRemoved(id)] if id == "original")
+    );
+    assert!(
+        matches!(plan.messages.as_slice(), [Message::Assistant { reasoning: None, content, .. }] if content == "answer")
+    );
 }

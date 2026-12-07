@@ -21,6 +21,7 @@ pub(super) enum ContextOrigin {
     PressureNotice,
     HostContinuation,
     TransformedTool(String),
+    ReasoningRemoved(String),
 }
 
 /// One owned Provider request that is budgeted and dispatched without rebuild.
@@ -73,7 +74,7 @@ impl std::fmt::Debug for ProviderRequestPlan {
                 &self
                     .origins
                     .iter()
-                    .filter(|origin| matches!(origin, ContextOrigin::History(id) | ContextOrigin::TransformedTool(id) if !id.is_empty()))
+                    .filter(|origin| matches!(origin, ContextOrigin::History(id) | ContextOrigin::TransformedTool(id) | ContextOrigin::ReasoningRemoved(id) if !id.is_empty()))
                     .count(),
             )
             .field("message_count", &self.messages.len())
@@ -501,7 +502,22 @@ impl Agent {
                         .or_insert(Some(index));
                 }
             }
-            for (message, origin) in owned_messages.iter().zip(&mut origins) {
+            for (position, (message, origin)) in owned_messages.iter().zip(&mut origins).enumerate()
+            {
+                let observed = &provider_messages[position];
+                if !self.replay_reasoning
+                    && matches!(
+                        observed,
+                        Message::Assistant {
+                            reasoning: Some(_),
+                            ..
+                        }
+                    )
+                    && let Some(id) =
+                        source.resolve(source.generation(), source.revision(), position, observed)
+                {
+                    *origin = ContextOrigin::ReasoningRemoved(id.to_owned());
+                }
                 if let Message::Tool { result } = message
                     && let Some(Some(index)) = indices.get(result.tool_use_id.as_str())
                     && let Some(id) = source.resolve(
