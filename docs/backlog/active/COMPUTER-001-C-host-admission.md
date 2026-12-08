@@ -12,7 +12,7 @@ Status: Active upon claim merge after B delivery
 | Work Slice | I357 opt-in ComputerHost and ManagedComputerTool, permission-bound preparation, dispatch, cancellation and safe projection |
 | Claimed At | 2026-12-08 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1215 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested full #1192 delivery. Effective on main after B implementation and claim merge. |
 | Implementation PR | Pending |
