@@ -1,0 +1,324 @@
+//! Versioned desktop executor domain requests. Parsing performs no desktop discovery.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Maximum size of the original domain payload before deserialization.
+pub const MAX_REQUEST_BYTES: usize = 16 * 1024;
+
+/// Supported domain payload versions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum ComputerVersion {
+    /// Desktop executor contract v1.
+    #[serde(rename = "talos.computer.executor/v1")]
+    V1,
+}
+
+/// A request in the computer domain. Carrier framing is supplied separately.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComputerRequest {
+    /// Version selecting the operation and result vocabulary.
+    pub version: ComputerVersion,
+    /// One requested operation.
+    pub operation: ComputerOperation,
+}
+
+/// Strict operation payload. Empty operations require an empty object payload.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum ComputerOperation {
+    /// Query supported operations without prompting or starting a desktop session.
+    Capabilities {},
+    /// Explicitly request an executor session.
+    OpenSession {},
+    /// Close the specified session.
+    CloseSession {
+        /// Executor-issued session identity.
+        session: uuid::Uuid,
+    },
+    /// Enumerate applications visible to this session.
+    ListApplications {
+        /// Executor-issued session identity.
+        session: uuid::Uuid,
+    },
+    /// Enumerate windows visible to this session.
+    ListWindows {
+        /// Executor-issued session identity.
+        session: uuid::Uuid,
+    },
+    /// Request a fresh observation of a window returned by inventory.
+    Observe(WindowRef),
+    /// Request focus for one inventoried window.
+    FocusWindow(WindowRef),
+    /// Click once at an observation-relative pixel or semantic element.
+    Click {
+        /// Location anchored in the authorized observation.
+        target: InputTarget,
+    },
+    /// Enter literal text into the observed focus.
+    TypeText {
+        /// Focus and geometry snapshot at observation time.
+        observation: ObservationRef,
+        /// Literal Unicode text.
+        text: String,
+    },
+    /// Press and release a named key.
+    PressKey {
+        /// Focus and geometry snapshot at observation time.
+        observation: ObservationRef,
+        /// Single complete key gesture.
+        key: ComputerKey,
+    },
+    /// Scroll relative to the identified target.
+    Scroll {
+        /// Origin for this scroll.
+        target: InputTarget,
+        /// Signed horizontal steps.
+        horizontal: i16,
+        /// Signed vertical steps.
+        vertical: i16,
+    },
+    /// Invoke an observed accessibility element.
+    InvokeElement(ElementRef),
+    /// Set a literal value on an observed accessibility element.
+    SetValue {
+        /// Semantic control identified by the observation.
+        target: ElementRef,
+        /// Literal replacement value.
+        value: String,
+    },
+}
+
+/// Opaque executor-issued identifiers for a window within a session.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WindowRef {
+    /// Session returned by open-session.
+    pub session: uuid::Uuid,
+    /// Window token unique within this session.
+    pub window: uuid::Uuid,
+}
+
+/// Identifies one immutable observation including its geometry, scale and focus.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ObservationRef {
+    /// Owning session and window.
+    pub window: WindowRef,
+    /// Executor-issued snapshot token, invalidated on relevant state change.
+    pub observation: uuid::Uuid,
+}
+
+/// Accessibility element within one observation.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElementRef {
+    /// Snapshot that produced the element.
+    pub observation: ObservationRef,
+    /// Opaque semantic element identity.
+    pub element: uuid::Uuid,
+}
+
+/// Input locations scoped to an existing observation.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum InputTarget {
+    /// Semantic element reported by the executor.
+    Element(ElementRef),
+    /// Coordinates in observed image pixels from the top left.
+    Pixel {
+        /// Snapshot defining origin, scale and bounds.
+        observation: ObservationRef,
+        /// Horizontal pixel offset.
+        x: u32,
+        /// Vertical pixel offset.
+        y: u32,
+    },
+}
+
+/// Discrete navigation keys supported by the v1 contract.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ComputerKey {
+    /// Confirm.
+    Enter,
+    /// Dismiss.
+    Escape,
+    /// Advance focus.
+    Tab,
+    /// Delete the preceding character.
+    Backspace,
+    /// Left arrow.
+    Left,
+    /// Right arrow.
+    Right,
+    /// Up arrow.
+    Up,
+    /// Down arrow.
+    Down,
+}
+
+/// Operation names advertised by the selected backend for this desktop session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ComputerCapability {
+    /// Support for the corresponding domain operation.
+    Capabilities,
+    /// Support for the corresponding domain operation.
+    OpenSession,
+    /// Support for the corresponding domain operation.
+    CloseSession,
+    /// Support for the corresponding domain operation.
+    ListApplications,
+    /// Support for the corresponding domain operation.
+    ListWindows,
+    /// Support for the corresponding domain operation.
+    Observe,
+    /// Support for the corresponding domain operation.
+    FocusWindow,
+    /// Support for the corresponding domain operation.
+    Click,
+    /// Support for the corresponding domain operation.
+    TypeText,
+    /// Support for the corresponding domain operation.
+    PressKey,
+    /// Support for the corresponding domain operation.
+    Scroll,
+    /// Support for the corresponding domain operation.
+    InvokeElement,
+    /// Support for the corresponding domain operation.
+    SetValue,
+}
+
+/// Successful domain response. Screenshot bytes travel separately through the
+/// host's ephemeral disclosure path.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum ComputerSuccess {
+    /// Operations available on this backend.
+    Capabilities(Vec<ComputerCapability>),
+    /// A new session identity.
+    SessionOpened(uuid::Uuid),
+    /// Opaque application identities in the requested session.
+    Applications(Vec<uuid::Uuid>),
+    /// Windows within the requested session.
+    Windows(Vec<WindowRef>),
+    /// An observed snapshot and the elements addressed within it.
+    Observed {
+        /// Snapshot identity for subsequent input.
+        observation: ObservationRef,
+        /// Width in source pixels.
+        width: u32,
+        /// Height in source pixels.
+        height: u32,
+        /// Semantic element tokens scoped to this snapshot.
+        elements: Vec<uuid::Uuid>,
+    },
+    /// The executor confirmed completion of the requested action.
+    Completed {},
+}
+
+/// Stable executor failure semantics without backend messages or user content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ComputerFailure {
+    /// Requested behavior is unavailable on this backend.
+    Unsupported,
+    /// Permission was refused.
+    Denied,
+    /// A previously granted permission was revoked.
+    Revoked,
+    /// The session, window, geometry or observation no longer matches.
+    StaleTarget,
+    /// Cancellation was confirmed before any effect.
+    CancelledBeforeEffect,
+    /// Some effects were observed before interruption.
+    PartialEffect,
+    /// Execution may have had effects and must not be automatically replayed.
+    Indeterminate,
+}
+
+/// Explicitly supplied desktop executor; constructing a request never installs one.
+#[async_trait::async_trait]
+pub trait ComputerExecutor: Send + Sync {
+    /// Dispatch a host-admitted request. Implementations must check target identity
+    /// at delivery and report uncertain effects without replaying the operation.
+    async fn execute(&self, request: ComputerRequest) -> Result<ComputerSuccess, ComputerFailure>;
+}
+
+/// Errors reported before dispatch. These carry no model-supplied text.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum ComputerRequestError {
+    /// The byte budget was exceeded before attempting deserialization.
+    #[error("computer request exceeds the payload limit")]
+    TooLarge,
+    /// The original bytes do not represent a valid v1 request.
+    #[error("invalid computer request")]
+    InvalidRequest,
+}
+
+impl ComputerRequest {
+    /// Decode original bytes directly so duplicate fields remain observable.
+    pub fn parse(bytes: &[u8]) -> Result<Self, ComputerRequestError> {
+        if bytes.len() > MAX_REQUEST_BYTES {
+            return Err(ComputerRequestError::TooLarge);
+        }
+        serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_requests_preserve_snapshot_identity_and_reject_unknown_gestures() {
+        let session = uuid::Uuid::from_u128(1);
+        let window = uuid::Uuid::from_u128(2);
+        let payload = |snapshot: u128, key: &str| {
+            serde_json::to_vec(&serde_json::json!({
+                "version": "talos.computer.executor/v1",
+                "operation": {"press_key": {
+                    "observation": {
+                        "window": {"session": session, "window": window},
+                        "observation": uuid::Uuid::from_u128(snapshot)
+                    },
+                    "key": key
+                }}
+            }))
+            .expect("serialize test fixture")
+        };
+        let earlier = ComputerRequest::parse(&payload(3, "enter")).expect("earlier snapshot");
+        let later = ComputerRequest::parse(&payload(4, "enter")).expect("later snapshot");
+        assert!(earlier != later);
+        assert!(ComputerRequest::parse(&payload(3, "hold_shift")).is_err());
+    }
+
+    #[test]
+    fn rejects_ambiguous_or_unknown_requests_before_dispatch() {
+        for operation in [
+            r#"{"capabilities":{"hidden":true}}"#,
+            r#"{"capabilities":{},"capabilities":{}}"#,
+            r#"{"close_session":{"session":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"}}"#,
+            r#"{"unknown":{}}"#,
+        ] {
+            let bytes =
+                format!(r#"{{"version":"talos.computer.executor/v1","operation":{operation}}}"#);
+            assert!(ComputerRequest::parse(bytes.as_bytes()).is_err());
+        }
+        assert!(
+            ComputerRequest::parse(br#"{"version":"v2","operation":{"capabilities":{}}}"#).is_err()
+        );
+        assert!(matches!(
+            ComputerRequest::parse(&vec![0; MAX_REQUEST_BYTES + 1]),
+            Err(ComputerRequestError::TooLarge)
+        ));
+        assert!(
+            ComputerRequest::parse(
+                br#"{"version":"talos.computer.executor/v1","operation":{"capabilities":{}}}"#
+            )
+            .is_ok()
+        );
+    }
+}
