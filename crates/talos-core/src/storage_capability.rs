@@ -95,7 +95,10 @@ impl StorageCapabilityKind {
     }
 }
 
-/// Read-only ranked text retrieval over a domain's index.
+/// Ranked text retrieval over a domain's index.
+///
+/// Implementations may record access metadata as part of their existing
+/// retrieval semantics.
 pub trait LexicalSearch {
     /// A match in the domain's existing result format.
     type Hit;

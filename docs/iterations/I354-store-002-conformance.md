@@ -83,4 +83,14 @@ Phase 1 is accepted only if all of the following remain unchanged unless an inde
 
 ## Local lexical interfaces
 
-`SessionIndex` implements the read-only `LexicalSearch` trait with its existing hit and error types. Its basic FTS test now calls through a trait object and verifies the returned Session IDs. The full `--lib search` filter passed all eight tests after this change. MemoryStore and ExplorationStore now also implement the shared read-only trait by forwarding to their existing query methods. The three domain library suites passed 543 tests with the adapters present. Their existing persistence trait signatures remain compatible.
+`SessionIndex` implements the `LexicalSearch` trait with its existing hit and error types. Its basic FTS test now calls through a trait object and verifies the returned Session IDs. The full `--lib search` filter passed all eight tests after this change. MemoryStore and ExplorationStore now also implement the shared retrieval trait by forwarding to their existing query methods. The three domain library suites passed 543 tests with the adapters present. Their existing persistence trait signatures remain compatible.
+
+## Behavior comparison for the parent issue
+
+| Acceptance criteria | Evidence |
+|---|---|
+| SQLite schema, SQL, migration, transaction modes, locking and retry | First-parent review of A–E (`a9914b7`, `3df409ef`, `027b8a59`, `a28c1ccc`). Domain adapters delegate to the existing methods. The F diff through `d2937f0d1` introduces only a forwarding implementation in `sqlite.rs`. Binding tests exercise upgrade, rollback and lock exhaustion. |
+| TLOG and JSONL format and transcript authority | No encoder or replay implementation changes in A–F through `d2937f0d1`. The Session reopen suite exercises both formats. The profile round-trip verifies persisted record IDs and parent links. |
+| Paths, failure behavior and current product authorities | The profile uses existing constructors. Its tests cover missing paths, corrupt files, and transcript reopen. Product Host wiring and permission authority are outside the F diff. |
+| FTS behavior | The Session, Memory and Exploration adapters call their original query methods. The tests cover ranking, limits, excerpts and source IDs. |
+| Storage engines and dependency scope | SQLite and FTS5 remain the relational and lexical implementations. TLOG and JSONL remain the log implementations. The lexical adapters add only workspace edges to talos-core. |
