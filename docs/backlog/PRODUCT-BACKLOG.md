@@ -1,3 +1,5 @@
+[I357 managed desktop host](active/COMPUTER-001-C-host-admission.md) — #1192 / C, activation requires B delivery and #1215 merge.
+
 [I356 desktop executor contract](active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
 
 ## COMPUTER-001 / #1192 — managed computer use (intake only)
