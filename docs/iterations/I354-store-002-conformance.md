@@ -1,8 +1,10 @@
 # I354 STORE-002 local storage conformance
 
-Status: Active / Claimed upon merge of #1204
+Status: Complete
 
-Source: [#670](https://github.com/wjhuang88/talos/issues/670). Proposed F activation, effective only after the governance claim reaches main.
+Completion Commit: e3e2b32b9a1223d25d290f0ff9905b0c95b2fe1c, dd7177125770ffa5ded76511c855f3e8b678c025
+
+Source: [#670](https://github.com/wjhuang88/talos/issues/670). F was activated by #1204. Implementation #1205 and supplemental tests #1206 have merged to main.
 
 ## Selection inventory
 
@@ -31,38 +33,38 @@ Compare the local profile and direct domain stores using deterministic fixtures 
 
 Phase 1 is accepted only if all of the following remain unchanged unless an independently governed fix is explicitly split out:
 
-- [ ] SQLite schemas are unchanged.
-- [ ] SQL statements and query semantics are unchanged.
-- [ ] migration/version behavior is unchanged.
-- [ ] transaction boundaries and transaction modes are unchanged.
-- [ ] locking/busy/retry behavior is unchanged.
-- [ ] TLOG format is unchanged.
-- [ ] JSONL format is unchanged.
-- [ ] persistence paths and filenames are unchanged.
-- [ ] Session source-of-truth rules are unchanged.
-- [ ] FTS query syntax, ranking, filtering, and snippets are unchanged.
-- [ ] existing failure behavior is unchanged.
-- [ ] runtime/session/permission authority is unchanged.
-- [ ] current local CLI/TUI/Desktop behavior is unchanged.
-- [ ] no new production storage dependency is added.
-- [ ] SQLite remains the current relational/FTS implementation.
-- [ ] TLOG/JSONL remain the current Session transcript implementations.
+- [x] SQLite schemas are unchanged.
+- [x] SQL statements and query semantics are unchanged.
+- [x] migration/version behavior is unchanged.
+- [x] transaction boundaries and transaction modes are unchanged.
+- [x] locking/busy/retry behavior is unchanged.
+- [x] TLOG format is unchanged.
+- [x] JSONL format is unchanged.
+- [x] persistence paths and filenames are unchanged.
+- [x] Session source-of-truth rules are unchanged.
+- [x] FTS query syntax, ranking, filtering, and snippets are unchanged.
+- [x] existing failure behavior is unchanged.
+- [x] runtime/session/permission authority is unchanged.
+- [x] current local CLI/TUI/Desktop behavior is unchanged.
+- [x] no new production storage dependency is added.
+- [x] SQLite remains the current relational/FTS implementation.
+- [x] TLOG/JSONL remain the current Session transcript implementations.
 
 ---
 
 ## Architecture acceptance criteria
 
-- [ ] Every current persistence/retrieval responsibility has exactly one explicit capability classification.
-- [ ] Log, Relational, Object, Lexical Search, Vector Search, Embedding, and Rerank boundaries are either implemented by the current system or explicitly unavailable.
-- [ ] Semantic retrieval is modeled as composition rather than a monolithic storage engine.
-- [ ] Domain invariants remain in domain Stores/Repositories rather than generic capability providers.
-- [ ] No generic ORM/query DSL is introduced.
-- [ ] Existing `SessionStore` is reused rather than replaced solely for architectural symmetry.
-- [ ] Existing SQLite consumers remain implementation owners unless a later migration explicitly moves them.
-- [ ] Upper runtime/composition code no longer needs SQLite-specific knowledge to describe required capabilities.
-- [ ] The default local capability profile reproduces current behavior exactly.
-- [ ] A future `SERVER-002` relational implementation can bind without changing domain contracts again.
-- [ ] A future Zvec retrieval implementation can bind without changing domain contracts again.
+- [x] Every current persistence/retrieval responsibility has exactly one explicit capability classification.
+- [x] Log, Relational, Object, Lexical Search, Vector Search, Embedding, and Rerank boundaries are either implemented by the current system or explicitly unavailable.
+- [x] Semantic retrieval is modeled as composition rather than a monolithic storage engine.
+- [x] Domain invariants remain in domain Stores/Repositories rather than generic capability providers.
+- [x] No generic ORM/query DSL is introduced.
+- [x] Existing `SessionStore` is reused rather than replaced solely for architectural symmetry.
+- [x] Existing SQLite consumers remain implementation owners unless a later migration explicitly moves them.
+- [x] Upper runtime/composition code no longer needs SQLite-specific knowledge to describe required capabilities.
+- [x] The default local capability profile reproduces current behavior exactly.
+- [x] A future `SERVER-002` relational implementation can bind without changing domain contracts again.
+- [x] A future Zvec retrieval implementation can bind without changing domain contracts again.
 
 ---
 
@@ -71,15 +73,15 @@ Phase 1 is accepted only if all of the following remain unchanged unless an inde
 - `cargo test --locked -p talos-session --lib search` passed 8 tests. The SessionIndex fixtures exercise BM25, phrase queries, limits, snippets and absence of results. The manager fixture verifies that a new Session becomes searchable after index update.
 - `cargo test --locked -p talos-session --lib binding` passed 18 tests. The durable binding fixtures exercise identity and byte preservation across reopen, schema initialization rollback, migration preserving existing rows, and typed busy exhaustion.
 - Session lexical search belongs to the derived SessionIndex projection. External session identity mappings belong to the authoritative durable bindings store. See the [capability inventory](../reference/STORE-002-I321-CAPABILITY-AUTHORITY-INVENTORY-2026-11-10.md).
-- These runs establish existing local behavior. Substitutable lexical retrieval and remote domain bindings still require interface evidence before parent closure.
+- These runs establish existing local behavior. The lexical interface and the public domain transaction fixture are covered below.
 
 ## Capability evidence at `4db5841e`
 
 | Requirement | Evidence | Remaining verification |
 |---|---|---|
 | Profile distinguishes supported capabilities | `profile_offers_only_local_implemented_capabilities` checks all seven capability IDs and verifies that discovery creates no files. | Confirm on the feature-enabled CI path. |
-| Derived vector hits resolve authority | `external_index_hit_resolves_authoritative_source` implements the public trait in an integration test and resolves an ID through ExplorationPersistence, checking URL and content hash. | The fixture covers source records. Chunk-level citations and standalone lexical substitution still need proof. |
-| Remote relational substitution | The existing domain traits expose storage operations and their domain invariants. | Verify an external implementation against representative transaction and conflict behavior. |
+| Derived vector hits resolve authority | `external_index_hit_resolves_authoritative_source` implements the public trait in an integration test and resolves an ID through ExplorationPersistence, checking URL and content hash. | The follow-up in #1206 uses a lexical hit to cite its persisted chunk and recovers the corresponding source. |
+| Remote relational substitution | The existing domain traits expose storage operations and their domain invariants. | The #1206 external consumer exercises duplicate chunk conflicts, rollback and retry. A remote implementation remains with SERVER-002. |
 
 ## Local lexical interfaces
 
@@ -94,3 +96,15 @@ Phase 1 is accepted only if all of the following remain unchanged unless an inde
 | Paths, failure behavior and current product authorities | The profile uses existing constructors. Its tests cover missing paths, corrupt files, and transcript reopen. Product Host wiring and permission authority are outside the F diff. |
 | FTS behavior | The Session, Memory and Exploration adapters call their original query methods. The tests cover ranking, limits, excerpts and source IDs. |
 | Storage engines and dependency scope | SQLite and FTS5 remain the relational and lexical implementations. TLOG and JSONL remain the log implementations. The lexical adapters add only workspace edges to talos-core. |
+
+## F acceptance evidence from the reviewed candidates
+
+- #1205 at `0cf52c1a7` supplies profile discovery, direct/profile fault and transcript checks, lexical retrieval for SessionIndex, MemoryStore and ExplorationStore, and the external vector adapter contract. The Memory regression reopens the database to verify retrieval access bookkeeping. The independent API review approved this revision.
+- #1206 at `27b6f3659` exercises an external consumer of the domain transaction through `dyn ExplorationPersistence`. Duplicate chunk IDs cause the operation to fail. A source lookup and lexical query return no result, retry succeeds, and the returned chunk ID supports a citation. Vector candidates resolve a source URL and content hash from the authoritative repository. Independent review reproduced the locked test. The observable rollback guarantee covers domain queries.
+- The local implementation remains the reference for future SERVER-002 implementations of these operations. Phase 1 excludes a production remote database, object storage engine, and vector backend. Actual backend qualification belongs to the corresponding implementation task.
+
+## Architecture acceptance review
+
+The I321 authority inventory maps each durable data family and distinguishes primary records, projections and quarantined model data. Its capability table assigns Log to transcript replay, Relational to structured domain state and LexicalSearch to ranked text queries. The seven-family enum and profile test exhaustively classify local bindings. Object, VectorSearch, Embedding and Rerank are unavailable in the local profile. Semantic retrieval is documented as a composition of query, embedding and optional reranking operations.
+
+Domain persistence traits retain transaction-level operations and typed results. Session continues to use SessionStore. The SQLite consumer validator checks the permitted dependency edges; runtime capability selection takes a StorageCapabilityKind and uses no SQLite type. Local profile equivalence is exercised through the feature-enabled constructor, fault and reopen tests. SERVER-002 may implement those domain traits on its own types. The reviewed #1206 fixture demonstrates the consumer-side atomicity and conflict behavior a future adapter must reproduce. The external VectorSearch implementation and the three domain LexicalSearch implementations exercise the retrieval interfaces.
