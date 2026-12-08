@@ -45,8 +45,24 @@ fn external_index_hit_resolves_authoritative_source() {
         text: "durable citation".into(),
         token_estimate: None,
     };
-    store
-        .insert_source_with_chunks(&source, std::slice::from_ref(&chunk))
+    // Exercise the same domain transaction boundary a server adapter must honor.
+    let repo: &mut dyn ExplorationPersistence = &mut store;
+    let duplicate_chunks = [chunk.clone(), chunk.clone()];
+    assert!(
+        repo.insert_source_with_chunks(&source, &duplicate_chunks)
+            .is_err()
+    );
+    assert!(
+        repo.get_source(&source.id)
+            .expect("rolled back lookup")
+            .is_none()
+    );
+    assert!(
+        repo.search_chunks("citation", 1)
+            .expect("rolled back index")
+            .is_empty()
+    );
+    repo.insert_source_with_chunks(&source, std::slice::from_ref(&chunk))
         .expect("insert");
     let lexical = store.search_text("citation", 1).expect("lexical query");
     let [matched] = lexical.as_slice() else {
