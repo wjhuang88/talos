@@ -65,3 +65,32 @@ Phase 1 is accepted only if all of the following remain unchanged unless an inde
 - [ ] A future Zvec retrieval implementation can bind without changing domain contracts again.
 
 ---
+
+## Session evidence at `4db5841e`
+
+- `cargo test --locked -p talos-session --lib search` passed 8 tests. The SessionIndex fixtures exercise BM25, phrase queries, limits, snippets and absence of results. The manager fixture verifies that a new Session becomes searchable after index update.
+- `cargo test --locked -p talos-session --lib binding` passed 18 tests. The durable binding fixtures exercise identity and byte preservation across reopen, schema initialization rollback, migration preserving existing rows, and typed busy exhaustion.
+- Session lexical search belongs to the derived SessionIndex projection. External session identity mappings belong to the authoritative durable bindings store. See the [capability inventory](../reference/STORE-002-I321-CAPABILITY-AUTHORITY-INVENTORY-2026-11-10.md).
+- These runs establish existing local behavior. Substitutable lexical retrieval and remote domain bindings still require interface evidence before parent closure.
+
+## Capability evidence at `4db5841e`
+
+| Requirement | Evidence | Remaining verification |
+|---|---|---|
+| Profile distinguishes supported capabilities | `profile_offers_only_local_implemented_capabilities` checks all seven capability IDs and verifies that discovery creates no files. | Confirm on the feature-enabled CI path. |
+| Derived vector hits resolve authority | `external_index_hit_resolves_authoritative_source` implements the public trait in an integration test and resolves an ID through ExplorationPersistence, checking URL and content hash. | The fixture covers source records. Chunk-level citations and standalone lexical substitution still need proof. |
+| Remote relational substitution | The existing domain traits expose storage operations and their domain invariants. | Verify an external implementation against representative transaction and conflict behavior. |
+
+## Local lexical interfaces
+
+`SessionIndex` implements the `LexicalSearch` trait with its existing hit and error types. Its basic FTS test now calls through a trait object and verifies the returned Session IDs. The full `--lib search` filter passed all eight tests after this change. MemoryStore and ExplorationStore now also implement the shared retrieval trait by forwarding to their existing query methods. The three domain library suites passed 543 tests with the adapters present. Their existing persistence trait signatures remain compatible.
+
+## Behavior comparison for the parent issue
+
+| Acceptance criteria | Evidence |
+|---|---|
+| SQLite schema, SQL, migration, transaction modes, locking and retry | First-parent review of A–E (`a9914b7`, `3df409ef`, `027b8a59`, `a28c1ccc`). Domain adapters delegate to the existing methods. The F diff through `d2937f0d1` introduces only a forwarding implementation in `sqlite.rs`. Binding tests exercise upgrade, rollback and lock exhaustion. |
+| TLOG and JSONL format and transcript authority | No encoder or replay implementation changes in A–F through `d2937f0d1`. The Session reopen suite exercises both formats. The profile round-trip verifies persisted record IDs and parent links. |
+| Paths, failure behavior and current product authorities | The profile uses existing constructors. Its tests cover missing paths, corrupt files, and transcript reopen. Product Host wiring and permission authority are outside the F diff. |
+| FTS behavior | The Session, Memory and Exploration adapters call their original query methods. The tests cover ranking, limits, excerpts and source IDs. |
+| Storage engines and dependency scope | SQLite and FTS5 remain the relational and lexical implementations. TLOG and JSONL remain the log implementations. The lexical adapters add only workspace edges to talos-core. |

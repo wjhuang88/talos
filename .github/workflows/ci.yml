@@ -184,7 +184,7 @@ jobs:
           set -euo pipefail
           cargo check --locked -p talos-runtime --features local-storage
           cargo clippy --locked -p talos-runtime --features local-storage --all-targets -- -D warnings
-          cargo test --locked -p talos-runtime --features local-storage --lib
+          cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source
 
       - name: Pending-store permission-denial regression
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'

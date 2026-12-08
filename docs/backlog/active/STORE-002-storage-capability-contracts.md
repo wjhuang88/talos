@@ -40,7 +40,7 @@ Vector search, embedding, and other unavailable capabilities must have explicit 
 | Governance Claim PR | #1204 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested closure of #670; effective on target-branch merge. |
-| Implementation PR | Pending |
+| Implementation PR | #1205 |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Merge conformance evidence, record accepted implementation SHA and verify every parent acceptance criterion before closing #670. |
 

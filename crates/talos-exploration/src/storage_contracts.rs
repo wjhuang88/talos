@@ -96,6 +96,19 @@ impl ExplorationPersistence for ExplorationStore {
     }
 }
 
+impl talos_core::storage_capability::LexicalSearch for ExplorationStore {
+    type Hit = SearchResult;
+    type Error = ExplorationError;
+
+    fn search_text(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<SearchResult>, ExplorationError> {
+        self.search_chunks(query, limit)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
