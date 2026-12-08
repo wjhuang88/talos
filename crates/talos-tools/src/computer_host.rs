@@ -1,9 +1,12 @@
 //! Host-side limits for model-visible desktop metadata.
 
 use std::sync::Arc;
+use talos_core::computer::ComputerOperation;
 use talos_core::computer::{
     ComputerExecutor, ComputerFailure, ComputerRequest, ComputerRequestError, ComputerSuccess,
 };
+use talos_core::provider::EphemeralImage;
+use talos_core::tool::{PreparedExecutionOutput, ToolExecutionOutput};
 use tokio::sync::Mutex;
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
@@ -24,6 +27,11 @@ pub trait ManagedComputerExecutor: ComputerExecutor {
 pub trait ComputerPermissionResolver: Send + Sync {
     /// Decide access to the exact immutable request including its target and payload.
     fn allows(&self, request: &ComputerRequest) -> bool;
+
+    /// Explicit consent to disclose pixels for this exact observation to the model.
+    fn allows_image_disclosure(&self, _request: &ComputerRequest) -> bool {
+        false
+    }
 }
 
 /// Failures from parsing, admission, execution or result projection.
@@ -97,6 +105,13 @@ pub struct PreparedComputerRequest<'a> {
 impl PreparedComputerRequest<'_> {
     /// Resolve permission after acquiring the desktop slot, dispatch once, and project metadata.
     pub async fn execute(self) -> Result<String, ComputerHostError> {
+        Ok(self.execute_with_attachments().await?.output.result.content)
+    }
+
+    /// Transfer separately approved observation pixels only to the active provider request.
+    pub async fn execute_with_attachments(
+        self,
+    ) -> Result<PreparedExecutionOutput, ComputerHostError> {
         let mut ready = tokio::select! {
             biased;
             () = self.revocation.cancelled() => return Err(ComputerHostError::Revoked),
@@ -121,7 +136,7 @@ impl PreparedComputerRequest<'_> {
         let execution = self
             .host
             .executor
-            .execute_managed(self.request, cancellation.clone());
+            .execute_managed(self.request.clone(), cancellation.clone());
         tokio::pin!(execution);
         let result = tokio::select! {
             biased;
@@ -143,7 +158,37 @@ impl PreparedComputerRequest<'_> {
         if self.revocation.is_cancelled() || Instant::now() >= self.deadline {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
         }
-        Ok(project_metadata(&output.result)?)
+        let metadata = project_metadata(&output.result)?;
+        let mut projected = PreparedExecutionOutput::from(ToolExecutionOutput::success(metadata));
+        if let Some(image) = output.image {
+            let (
+                ComputerOperation::Observe(target),
+                ComputerSuccess::Observed {
+                    observation,
+                    width,
+                    height,
+                    ..
+                },
+            ) = (self.request.clone().into_operation(), &output.result)
+            else {
+                return Err(ProjectionError::Invalid.into());
+            };
+            if target != observation.window {
+                return Err(ProjectionError::Invalid.into());
+            }
+            if self.host.permissions.allows_image_disclosure(&self.request) {
+                let (bytes, expiry) = image.into_live_png().ok_or(ProjectionError::Invalid)?;
+                crate::bounded_png::validate_png(&bytes, *width, *height)
+                    .map_err(|_| ProjectionError::Invalid)?;
+                if self.revocation.is_cancelled() || Instant::now() >= self.deadline {
+                    return Err(ComputerHostError::Revoked);
+                }
+                projected
+                    .images
+                    .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
+            }
+        }
+        Ok(projected)
     }
 }
 
@@ -380,6 +425,97 @@ mod tests {
                 Err(ComputerHostError::Execution(ComputerFailure::Indeterminate))
             ));
             assert_eq!(executor.calls.load(Ordering::SeqCst), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn only_separately_authorized_observations_transfer_live_pixels() {
+        struct AllowCapture {
+            disclose: bool,
+        }
+        impl ComputerPermissionResolver for AllowCapture {
+            fn allows(&self, _: &ComputerRequest) -> bool {
+                true
+            }
+            fn allows_image_disclosure(&self, _: &ComputerRequest) -> bool {
+                self.disclose
+            }
+        }
+        struct Camera {
+            png: Vec<u8>,
+            expiry: std::time::Instant,
+        }
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Camera {
+            async fn execute(
+                &self,
+                request: ComputerRequest,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                let ComputerOperation::Observe(window) = request.into_operation() else {
+                    return Err(ComputerFailure::Unsupported);
+                };
+                let observation = talos_core::computer::ObservationRef {
+                    observation: window.window,
+                    window,
+                };
+                Ok(talos_core::computer::ComputerOutput {
+                    result: ComputerSuccess::Observed {
+                        observation,
+                        width: 1,
+                        height: 1,
+                        elements: Vec::new(),
+                    },
+                    image: EphemeralImage::png(self.png.clone(), self.expiry),
+                })
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Camera {
+            async fn execute_managed(
+                &self,
+                request: ComputerRequest,
+                _: CancellationToken,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                self.execute(request).await
+            }
+        }
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(1, 1)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .expect("encode PNG");
+        let png = png.into_inner();
+        let expiry = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        for disclose in [false, true] {
+            let host = ComputerHost::new(
+                Arc::new(Camera {
+                    png: png.clone(),
+                    expiry,
+                }),
+                Arc::new(AllowCapture { disclose }),
+            );
+            let payload = br#"{"version":"talos.computer.executor/v1","operation":{"observe":{"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"}}}"#;
+            let mut output = host
+                .prepare(
+                    payload,
+                    Instant::now() + std::time::Duration::from_secs(30),
+                    CancellationToken::new(),
+                )
+                .expect("observation")
+                .execute_with_attachments()
+                .await
+                .expect("metadata");
+            assert_eq!(output.images.len(), usize::from(disclose));
+            if disclose {
+                let image = output.images.pop().expect("single attachment");
+                assert_eq!(image.into_live_png(), Some((png.clone(), expiry)));
+            }
+            let metadata: serde_json::Value =
+                serde_json::from_str(&output.output.result.content).expect("metadata JSON");
+            assert_eq!(
+                metadata["observed"].as_object().expect("observation").len(),
+                4
+            );
+            assert!(output.output.next_provider_parts.is_empty());
         }
     }
 

@@ -35,6 +35,8 @@
 
 #[cfg(feature = "shell")]
 pub mod bash_tool;
+#[cfg(any(feature = "network", feature = "computer"))]
+mod bounded_png;
 #[cfg(feature = "network")]
 pub mod browser_executor;
 #[cfg(feature = "network")]

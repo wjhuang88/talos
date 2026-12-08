@@ -9,7 +9,7 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
-computer = ["dep:tokio-util", "tokio/macros", "tokio/sync", "tokio/time"]
+computer = ["dep:image", "dep:tokio-util", "tokio/macros", "tokio/sync", "tokio/time"]
 windows-shell-test-observer = ["shell"]
 project-management = ["dep:talos-conversation", "dep:talos-permission", "dep:talos-sandbox", "dep:tokio-util", "dep:windows-sys", "tokio/rt", "tokio/macros", "tokio/time", "tokio/fs", "tokio/io-util", "tokio/process"]
 plugin-acceptance = ["code-intelligence"]
