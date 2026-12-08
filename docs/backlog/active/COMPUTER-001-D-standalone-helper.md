@@ -1,0 +1,26 @@
+# COMPUTER-001-D Standalone desktop helper incubation
+
+Status: Active upon claim merge after B delivery
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | I358 independent helper workspace, private backend interface and mock domain adapter |
+| Claimed At | 2026-12-08 |
+| Source Issue | #1192 |
+| Governance Claim PR | Pending |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested full #1192 delivery; activation requires B on main and merge of this record. |
+| Implementation PR | Pending |
+| Last Updated | 2026-12-08 |
+| Handoff / Release Condition | Merge exported-subtree build, mock contract evidence and operator instructions; E/F supply approved native backends and H consumes the formal carrier. |
+
+## Deliverable and acceptance
+
+Incubate one optional official helper under plugins/computer with its own Cargo workspace, tracked lock and pinned toolchain. Copy versioned B fixtures into the export and test their equivalence with the canonical domain payloads. From a fresh directory containing only that subtree run locked build and tests. Inspect Cargo metadata and source includes for dependencies on the parent checkout, unpublished Git main, or native dependencies in the default Talos build.
+
+Use a private backend interface and a deterministic mock. Test compatible and incompatible domain versions, rejection of malformed and oversized messages before backend calls, cancellation before dispatch, partial/indeterminate outcomes after dispatch, no replay and bounded mock failure/teardown. Document independent build and fixture-run commands and their expected results. Fixture handshake and cancellation exercise the application adapter only. PLUGIN-002 owns authenticated transport, installation, supervision, signing and release. E/F own actual native desktop operations. Review any proposed temporary IPC before delegated use; prefer an in-process fixture harness for D.
