@@ -95,6 +95,17 @@ impl StorageCapabilityKind {
     }
 }
 
+/// Read-only ranked text retrieval over a domain's index.
+pub trait LexicalSearch {
+    /// A match in the domain's existing result format.
+    type Hit;
+    /// The domain's query error.
+    type Error;
+
+    /// Return up to `limit` ranked matches using the domain's query semantics.
+    fn search_text(&self, query: &str, limit: usize) -> Result<Vec<Self::Hit>, Self::Error>;
+}
+
 /// A candidate in a derived vector index. The domain store owns its payload.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VectorSearchHit {

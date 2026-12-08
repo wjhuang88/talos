@@ -104,6 +104,19 @@ impl MemoryPersistence for MemoryStore {
     }
 }
 
+impl talos_core::storage_capability::LexicalSearch for MemoryStore {
+    type Hit = RetrievalResult;
+    type Error = MemoryStoreError;
+
+    fn search_text(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<RetrievalResult>, MemoryStoreError> {
+        self.retrieve(query, limit)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
