@@ -21,7 +21,7 @@ Status: Active (I355; effective on claim merge)
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective on target-branch merge. |
 | Implementation PR | Pending |
 | Last Updated | 2026-12-08 |
-| Handoff / Release Condition | Reconcile parent #1192 and select a bounded iteration with effective claim; resolve research evidence before implementation |
+| Handoff / Release Condition | Deliver I355 research and controlled-device validation plan; hand off B–G decisions after independent review |
 
 
 ## Identity / Goal / Value
