@@ -15,7 +15,7 @@ Status: Active on claim merge
 | Governance Claim PR | #1213 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective upon target-branch merge. |
-| Implementation PR | Pending |
+| Implementation PR | #1214 |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Independently review API/security boundaries and merge verified public conformance before C and D. |
 

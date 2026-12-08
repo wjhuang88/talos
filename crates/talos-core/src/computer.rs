@@ -17,12 +17,17 @@ pub enum ComputerVersion {
 /// A request in the computer domain. Carrier framing is supplied separately.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ComputerRequest {
+struct RequestPayload {
     /// Version selecting the operation and result vocabulary.
     pub version: ComputerVersion,
     /// One requested operation.
     pub operation: ComputerOperation,
 }
+
+/// A bounded, validated desktop request.
+#[derive(Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct ComputerRequest(RequestPayload);
 
 /// Strict operation payload. Empty operations require an empty object payload.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -239,12 +244,20 @@ pub enum ComputerFailure {
     Indeterminate,
 }
 
+/// Host-owned output. The optional image is moved separately from serializable metadata.
+pub struct ComputerOutput {
+    /// Domain result suitable for inspection by the host.
+    pub result: ComputerSuccess,
+    /// Ephemeral bytes for separately authorized model disclosure.
+    pub image: Option<crate::provider::EphemeralImage>,
+}
+
 /// Explicitly supplied desktop executor; constructing a request never installs one.
 #[async_trait::async_trait]
 pub trait ComputerExecutor: Send + Sync {
     /// Dispatch a host-admitted request. Implementations must check target identity
     /// at delivery and report uncertain effects without replaying the operation.
-    async fn execute(&self, request: ComputerRequest) -> Result<ComputerSuccess, ComputerFailure>;
+    async fn execute(&self, request: ComputerRequest) -> Result<ComputerOutput, ComputerFailure>;
 }
 
 /// Errors reported before dispatch. These carry no model-supplied text.
@@ -259,12 +272,47 @@ pub enum ComputerRequestError {
 }
 
 impl ComputerRequest {
+    /// Construct a bounded v1 request from trusted SDK types.
+    pub fn new(operation: ComputerOperation) -> Result<Self, ComputerRequestError> {
+        let payload = RequestPayload {
+            version: ComputerVersion::V1,
+            operation,
+        };
+        let bytes =
+            serde_json::to_vec(&payload).map_err(|_| ComputerRequestError::InvalidRequest)?;
+        if bytes.len() > MAX_REQUEST_BYTES {
+            return Err(ComputerRequestError::TooLarge);
+        }
+        Ok(Self(payload))
+    }
+
+    /// Consume a validated request to inspect its operation.
+    pub fn into_operation(self) -> ComputerOperation {
+        self.0.operation
+    }
+
     /// Decode original bytes directly so duplicate fields remain observable.
     pub fn parse(bytes: &[u8]) -> Result<Self, ComputerRequestError> {
         if bytes.len() > MAX_REQUEST_BYTES {
             return Err(ComputerRequestError::TooLarge);
         }
-        serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)
+        let payload: RequestPayload =
+            serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
+        // Serde also accepts positional arrays for named structs. V1 has no array
+        // fields; check the original JSON shape after duplicate-preserving decoding.
+        fn has_array(value: &serde_json::Value) -> bool {
+            match value {
+                serde_json::Value::Array(_) => true,
+                serde_json::Value::Object(fields) => fields.values().any(has_array),
+                _ => false,
+            }
+        }
+        let value =
+            serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
+        if has_array(&value) {
+            return Err(ComputerRequestError::InvalidRequest);
+        }
+        Ok(Self(payload))
     }
 }
 
