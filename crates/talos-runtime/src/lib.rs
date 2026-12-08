@@ -5176,6 +5176,61 @@ mod tests {
 
     #[cfg(feature = "local-storage")]
     #[tokio::test]
+    async fn i334_sdk_durable_shutdown_interrupts_active_turn() {
+        use talos_session::SessionRuntimeLease;
+
+        for explicit in [false, true] {
+            let home = tempfile::tempdir().expect("isolated SDK home");
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let session = profile
+                .custom_session_manager()
+                .create_or_open_session("interrupt")
+                .expect("selected session");
+            let entered = Arc::new(Notify::new());
+            let release = Arc::new(Notify::new());
+            let builder = RuntimeBuilder::new()
+                .workspace_root(home.path())
+                .provider(Arc::new(GatedModel {
+                    entered: entered.clone(),
+                    release: release.clone(),
+                }));
+            let builder = if explicit {
+                builder
+                    .durable_session_from_custom_local_profile(&profile, "interrupt")
+                    .expect("profile binding")
+            } else {
+                builder.durable_session(session.clone())
+            };
+            tokio::time::timeout(Duration::from_secs(30), async {
+                let runtime = builder.build_async().await.expect("build runtime");
+                runtime.submit("interrupt probe").await.expect("submit");
+                entered.notified().await;
+                assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
+                let timeout = Duration::from_secs(10);
+                let options = ShutdownOptions::interrupt(timeout).expect("valid interrupt timeout");
+                let report = runtime
+                    .shutdown_with(options)
+                    .await
+                    .expect("shutdown report");
+                release.notify_one();
+                assert_eq!(
+                    report.active_turn(),
+                    ShutdownActiveTurnOutcome::InterruptedAndFinalized
+                );
+                assert!(report.is_complete(), "{report:?}");
+                assert!(matches!(
+                    runtime.submit("after shutdown").await,
+                    Err(RuntimeError::RuntimeClosing)
+                ));
+                SessionRuntimeLease::acquire(session.file_path()).expect("released lease");
+            })
+            .await
+            .expect("bounded startup, provider entry and shutdown");
+        }
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
     async fn i334_sdk_runtime_lease_fences_execution_until_release() {
         use talos_session::SessionRuntimeLease;
 
