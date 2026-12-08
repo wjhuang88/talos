@@ -1,6 +1,8 @@
 # I355 Desktop backend feasibility
 
-Status: Active on claim merge
+Status: Complete
+
+Completion Commit: ea71333693af996e6d38130b91c34003fd5a2a25
 
 [COMPUTER-001-A](../backlog/active/COMPUTER-001-A-upstream-feasibility.md) owns the research acceptance criteria for #1192. The deliverable is a source-backed proposal under docs/proposals/ with immutable revisions, license and runtime evidence for both candidates, Windows/macOS/Linux capability and trust matrices, and reproducible controlled-device test plans. Verify revision and source links and run both governance validators. Independent documentary review precedes closeout. Actual device execution belongs to the later platform slices.
 
