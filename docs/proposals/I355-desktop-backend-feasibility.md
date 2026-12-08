@@ -31,3 +31,19 @@ Provision a consenting disposable test login with synthetic fixture windows A an
 ## Handoff
 
 B can define strict target and result fixtures with explicit unsupported and indeterminate outcomes. C owns one-use grants, cancellation, revocation and ephemeral projection. D must demonstrate standalone locked build and bounded mock exchange. E and F own actual native measurements, dependency and security decisions. G must distinguish SDK mock, real standalone helper and reviewed end-to-end evidence. PLUGIN-002 owns the production carrier, signing, installation and migration; H and I require its accepted delivery stages. Public API and native dependency decisions still require review.
+
+## Adapter selection evidence
+
+Windows Cua defines separate per-call background and foreground delivery. Its default PostMessage/UIA route can return background_unavailable. Refuse on that result: switching delivery mode changes the authorized effect. Native testing must establish whether handle reuse, higher-integrity windows and cancellation are distinguishable at the point of effect. [Delivery implementation](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-windows/src/input/delivery.rs)
+
+On macOS the serve startup gate can ask for the first missing grant and poll from a helper process. Starting that path during discovery could prompt the user; require a passive status path before admitting a backend. Capture identity continuity, stale-window input and cleanup remain device gates. [Startup gate](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-macos/src/permissions/gate.rs)
+
+On Linux target resolution enumerates windows, selects one and checks whether the backend can activate it. GNOME introspection can verify an already-focused window; other routes can activate and wait for focus. Verification precedes input and leaves a race to measure. The README describes pointer delivery via uinput or a portal, and capture via different backends. Availability, prompt behavior, and cancellation after delivery require separate observations per route. Prefer testing this candidate first because its compositor-specific resolution is inspectable. Keep Cua Linux as the comparator on X11 and Wayland; prefer it on a session if it demonstrates stricter target binding with fewer grants. Defer shipping either until native evidence exists. Reject direct upstream MCP passthrough because its setup and focus-changing operations exceed the authorized Talos contract. [Target resolution](https://github.com/agent-sh/computer-use-linux/blob/2982298a342024a05cb759faa2121f1543e57616/src/windowing/target.rs)
+
+For Linux candidate qualification, in the disposable test login and from its checkout, run the following commands. The diagnostic is a one-shot CLI invocation. Record output, exit status and session state before and after; an unexpected prompt, setup change, retained process or input event fails passive qualification. The native run is pending.
+
+```sh
+git checkout --detach 2982298a342024a05cb759faa2121f1543e57616
+cargo build --locked --bin computer-use-linux
+./target/debug/computer-use-linux doctor
+```
