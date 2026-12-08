@@ -12,7 +12,7 @@ Status: Active on claim merge
 | Work Slice | I356 desktop domain ADR, strict request/result schema, injected executor SPI and external mock conformance |
 | Claimed At | 2026-12-08 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1213 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective upon target-branch merge. |
 | Implementation PR | Pending |
