@@ -1,3 +1,5 @@
+[I355: Desktop backend feasibility](I355-computer-feasibility.md) — COMPUTER-001-A / #1192, active on claim merge.
+
 [I352: Supervised stdio MCP cleanup on macOS](I352-supervised-stdio-mcp.md) — MCP-002 / #1033, Complete / Closed upon publication. [Implementation #1198](https://github.com/wjhuang88/talos/pull/1198), Completion Commit `fe9bd8871038b20b01ac7af4b48441559c1c7aca`, CI 47767611109 12/12.
 
 [I351: Host-selected turn steering](I351-turn-scoped-steering.md) — I351 / #1170 — Complete / Closed upon owner-first closeout publication; #1175 merged, Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`, CI #5176 12/12. Remaining #614 SDK migration stays Refinement / Unclaimed.
