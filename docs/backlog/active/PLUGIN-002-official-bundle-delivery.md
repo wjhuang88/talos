@@ -41,3 +41,7 @@ Migration gates, for each domain:
 4. Switch artifact source, establish single authoritative implementation in plugin repo; remove old source/build tasks and test-only bridge after switch, retain host contract/negative fixtures. No indefinite dual maintenance. Record both repositories' commits, exact-head CI/review, digests and owner-first closure; rollback uses verified prior release, not divergent source.
 
 Status remains Intake / Unclaimed; no stage or ADR accepted, no implementation authorization. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
+
+## I356 domain payload compatibility
+
+Fixture revision `d1df3c93` contains the [v1 payloads](../../../crates/talos-core/tests/fixtures/computer/v1). The domain owns the version, operation, session/window tokens, completed result and stale-target error. Stage 0 retains correlation, framing, authentication and transport negotiation; none of the three fixtures carries these fields. The external executor test consumes the same request with live and replaced mock targets. This establishes compatibility with the documented ownership split. Byte-level carrier interoperability remains pending its implementation and stage 5 tests.

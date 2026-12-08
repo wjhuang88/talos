@@ -58,16 +58,18 @@ async fn injected_executor_distinguishes_success_from_replaced_window() {
 async fn versioned_payloads_round_trip_through_an_external_executor() {
     let request_bytes = include_bytes!("fixtures/computer/v1/request.json");
     let success: ComputerSuccess =
-        serde_json::from_slice(include_bytes!("fixtures/computer/v1/success.json")).unwrap();
+        serde_json::from_slice(include_bytes!("fixtures/computer/v1/success.json"))
+            .expect("valid success fixture");
     let stale: ComputerFailure =
-        serde_json::from_slice(include_bytes!("fixtures/computer/v1/error.json")).unwrap();
+        serde_json::from_slice(include_bytes!("fixtures/computer/v1/error.json"))
+            .expect("valid error fixture");
     let mut executor = MockDesktop {
         window: WindowRef {
             session: uuid::Uuid::from_u128(1),
             window: uuid::Uuid::from_u128(2),
         },
     };
-    let request = ComputerRequest::parse(request_bytes).unwrap();
+    let request = ComputerRequest::parse(request_bytes).expect("valid request fixture");
     assert!(executor.execute(request.clone()).await == Ok(success));
     executor.window.window = uuid::Uuid::from_u128(3);
     assert!(executor.execute(request).await == Err(stale));
