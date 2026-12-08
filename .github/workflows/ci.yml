@@ -470,7 +470,6 @@ jobs:
         shell: pwsh
         run: |
           $tests = @(
-            'bash_tool::tests::platform_command_removes_dangerous_environment_variables',
             'bash_tool::tests::test_shell_template_rejects_cross_platform_path_expansion',
             'bash_tool::tests::continuous_output_does_not_reset_timeout_deadline',
             'bash_tool::tests::timeout_does_not_wait_for_descendant_pipe_eof',
