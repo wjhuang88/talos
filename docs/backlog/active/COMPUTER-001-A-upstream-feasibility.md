@@ -19,7 +19,7 @@ Status: Active (I355; effective on claim merge)
 | Governance Claim PR | #1210 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective on target-branch merge. |
-| Implementation PR | Pending |
+| Implementation PR | #1211 |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Deliver I355 research and controlled-device validation plan; hand off B–G decisions after independent review |
 
