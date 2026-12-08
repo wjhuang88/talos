@@ -552,3 +552,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 [I341](iterations/I341-tui-narrow-table-layout.md) completed in #1073 and shipped in v0.11.0. Completion commit `09a5d0437`.
 
 [SESSION-011-A](backlog/active/SESSION-011-A-context-snapshot.md) owns I353-A context implementation under #612. Parent SESSION-011 coordinates architectural acceptance.
+
+## STORE-002 / I354 completion
+
+A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.

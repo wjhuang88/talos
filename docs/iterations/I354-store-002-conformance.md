@@ -1,8 +1,10 @@
 # I354 STORE-002 local storage conformance
 
-Status: Active / Claimed upon merge of #1204
+Status: Complete
 
-Source: [#670](https://github.com/wjhuang88/talos/issues/670). Proposed F activation, effective only after the governance claim reaches main.
+Completion Commit: e3e2b32b9a1223d25d290f0ff9905b0c95b2fe1c, dd7177125770ffa5ded76511c855f3e8b678c025
+
+Source: [#670](https://github.com/wjhuang88/talos/issues/670). F was activated by #1204. Implementation #1205 and supplemental tests #1206 have merged to main.
 
 ## Selection inventory
 
@@ -31,38 +33,38 @@ Compare the local profile and direct domain stores using deterministic fixtures 
 
 Phase 1 is accepted only if all of the following remain unchanged unless an independently governed fix is explicitly split out:
 
-- [ ] SQLite schemas are unchanged.
-- [ ] SQL statements and query semantics are unchanged.
-- [ ] migration/version behavior is unchanged.
-- [ ] transaction boundaries and transaction modes are unchanged.
-- [ ] locking/busy/retry behavior is unchanged.
-- [ ] TLOG format is unchanged.
-- [ ] JSONL format is unchanged.
-- [ ] persistence paths and filenames are unchanged.
-- [ ] Session source-of-truth rules are unchanged.
-- [ ] FTS query syntax, ranking, filtering, and snippets are unchanged.
-- [ ] existing failure behavior is unchanged.
-- [ ] runtime/session/permission authority is unchanged.
-- [ ] current local CLI/TUI/Desktop behavior is unchanged.
-- [ ] no new production storage dependency is added.
-- [ ] SQLite remains the current relational/FTS implementation.
-- [ ] TLOG/JSONL remain the current Session transcript implementations.
+- [x] SQLite schemas are unchanged.
+- [x] SQL statements and query semantics are unchanged.
+- [x] migration/version behavior is unchanged.
+- [x] transaction boundaries and transaction modes are unchanged.
+- [x] locking/busy/retry behavior is unchanged.
+- [x] TLOG format is unchanged.
+- [x] JSONL format is unchanged.
+- [x] persistence paths and filenames are unchanged.
+- [x] Session source-of-truth rules are unchanged.
+- [x] FTS query syntax, ranking, filtering, and snippets are unchanged.
+- [x] existing failure behavior is unchanged.
+- [x] runtime/session/permission authority is unchanged.
+- [x] current local CLI/TUI/Desktop behavior is unchanged.
+- [x] no new production storage dependency is added.
+- [x] SQLite remains the current relational/FTS implementation.
+- [x] TLOG/JSONL remain the current Session transcript implementations.
 
 ---
 
 ## Architecture acceptance criteria
 
-- [ ] Every current persistence/retrieval responsibility has exactly one explicit capability classification.
-- [ ] Log, Relational, Object, Lexical Search, Vector Search, Embedding, and Rerank boundaries are either implemented by the current system or explicitly unavailable.
-- [ ] Semantic retrieval is modeled as composition rather than a monolithic storage engine.
-- [ ] Domain invariants remain in domain Stores/Repositories rather than generic capability providers.
-- [ ] No generic ORM/query DSL is introduced.
-- [ ] Existing `SessionStore` is reused rather than replaced solely for architectural symmetry.
-- [ ] Existing SQLite consumers remain implementation owners unless a later migration explicitly moves them.
-- [ ] Upper runtime/composition code no longer needs SQLite-specific knowledge to describe required capabilities.
-- [ ] The default local capability profile reproduces current behavior exactly.
-- [ ] A future `SERVER-002` relational implementation can bind without changing domain contracts again.
-- [ ] A future Zvec retrieval implementation can bind without changing domain contracts again.
+- [x] Every current persistence/retrieval responsibility has exactly one explicit capability classification.
+- [x] Log, Relational, Object, Lexical Search, Vector Search, Embedding, and Rerank boundaries are either implemented by the current system or explicitly unavailable.
+- [x] Semantic retrieval is modeled as composition rather than a monolithic storage engine.
+- [x] Domain invariants remain in domain Stores/Repositories rather than generic capability providers.
+- [x] No generic ORM/query DSL is introduced.
+- [x] Existing `SessionStore` is reused rather than replaced solely for architectural symmetry.
+- [x] Existing SQLite consumers remain implementation owners unless a later migration explicitly moves them.
+- [x] Upper runtime/composition code no longer needs SQLite-specific knowledge to describe required capabilities.
+- [x] The default local capability profile reproduces current behavior exactly.
+- [x] A future `SERVER-002` relational implementation can bind without changing domain contracts again.
+- [x] A future Zvec retrieval implementation can bind without changing domain contracts again.
 
 ---
 

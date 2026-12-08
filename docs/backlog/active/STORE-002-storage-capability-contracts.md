@@ -1,6 +1,8 @@
 # STORE-002: Storage And Retrieval Capability Contracts
 
-**Status**: Active / Claimed — I354 F proposed, effective upon governance merge; A–E accepted
+**Status**: Complete / Closed — A–F accepted
+
+Completion Commit: e3e2b32b9a1223d25d290f0ff9905b0c95b2fe1c, dd7177125770ffa5ded76511c855f3e8b678c025
 
 **Type**: Architecture / Contract Convergence
 
@@ -31,7 +33,7 @@ Vector search, embedding, and other unavailable capabilities must have explicit 
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | I354 F: characterize local storage contracts against existing stores, audit every #670 acceptance criterion, document SERVER-002 and Zvec binding points. Preserve current storage semantics and coordinate Host work separately under #897. |
@@ -40,7 +42,7 @@ Vector search, embedding, and other unavailable capabilities must have explicit 
 | Governance Claim PR | #1204 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested closure of #670; effective on target-branch merge. |
-| Implementation PR | #1205 |
+| Implementation PR | #1205 and #1206 (merged) |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Merge conformance evidence, record accepted implementation SHA and verify every parent acceptance criterion before closing #670. |
 
@@ -124,3 +126,7 @@ Initially registered as Intake / Unclaimed on 2026-10-07; narrow I321 A/B claim 
 - Independent read-only [API/storage/integration APPROVE](https://github.com/wjhuang88/talos/pull/956#issuecomment-6941991031) on the exact head, including current `rusqlite 0.43` contract compatibility. Protected `memory_evidence.rs` conditional-compilation change and updated FNV protected inventory reviewed separately; all seven native fingerprint checks stayed fail-closed and passed. [Single-maintainer final CAS](https://github.com/wjhuang88/talos/pull/956#issuecomment-6946993092) recorded effective #955, resolved reviewer findings, no overlapping E claimant and the unrelated seven post-base main commits; the squash merge used the expected GitHub head SHA. No separate human reviewer is claimed.
 - Delivered **opt-in** `talos-runtime::local_storage::LocalStorageProfile` constructor/path selection and narrow real-domain tests, reusing existing Session/Pending/Todo, Memory, Evolution and Exploration implementations. RuntimeBuilder/CLI/TUI/Desktop/SDK/ServerHost default consumers remain **unchanged**; no new provider, SQL/schema/TLOG/JSONL format, eager optional DB creation, permissions or source-of-truth change.
 - **Residual boundaries:** broad crash/recovery/fault conformance is STORE-002 F and remains unclaimed; SessionIndex/durable-binding and unsupported Object/VectorSearch/Embedding/Rerank operational capabilities remain explicit. ARCH-035 / #897 E2/E3 can proceed **only through a separate effective claim/activation** with current API/native baseline; not delivered by I328 E. Parent #670 remains OPEN for F.
+
+## Parent acceptance
+
+I354 completed F through #1205 and #1206. See the [criterion-level evidence](../../iterations/I354-store-002-conformance.md). Both reviewed implementation commits passed remote CI and reached main. SERVER-002 and STORE-001 retain ownership of future backend implementations.
