@@ -1,6 +1,8 @@
 # COMPUTER-001-A: Desktop backend feasibility
 
-Status: Active (I355; effective on claim merge)
+Status: Complete
+
+Completion Commit: ea71333693af996e6d38130b91c34003fd5a2a25
 
 **Type**: Spike (documentary research)
 **Parent Epic**: [COMPUTER-001](COMPUTER-001-managed-computer-use.md) / #1192
@@ -10,7 +12,7 @@ Status: Active (I355; effective on claim merge)
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | Documentary backend feasibility and controlled PoC plan only |
@@ -19,7 +21,7 @@ Status: Active (I355; effective on claim merge)
 | Governance Claim PR | #1210 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective on target-branch merge. |
-| Implementation PR | #1211 |
+| Implementation PR | #1211 (merged) |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Deliver I355 research and controlled-device validation plan; hand off B–G decisions after independent review |
 
@@ -63,7 +65,9 @@ No product behavior change. Publish source-grounded proposal and proposed suppor
 
 ## Acceptance For Technical/Governance Work
 
-- [ ] Research proposal identifies immutable upstream revisions, license/redistribution findings and platform/security/dependency matrix with source links.
-- [ ] Controlled PoC plan covers observe, authorized input, denial, revocation, stale target/focus, Unicode/DPI, cleanup and unsupported environments; no fabricated native evidence.
-- [ ] Review distinguishes admitted assumptions and unresolved blockers, explicitly hands off B–G decisions and #1189 dependencies.
-- [ ] Both governance validators, applicable exact-head CI and independent documentary review pass; owner-first completion cites an already-existing evidence commit.
+- [x] Research proposal identifies immutable upstream revisions, license/redistribution findings and platform/security/dependency matrix with source links.
+- [x] Controlled PoC plan covers observe, authorized input, denial, revocation, stale target/focus, Unicode/DPI, cleanup and unsupported environments; no fabricated native evidence.
+- [x] Review distinguishes admitted assumptions and unresolved blockers, explicitly hands off B–G decisions and #1189 dependencies.
+- [x] Both governance validators, applicable exact-head CI and independent documentary review pass; owner-first completion cites an already-existing evidence commit.
+
+Evidence: [reviewed research proposal](../../proposals/I355-desktop-backend-feasibility.md), #1211 at 38d62d21, independent documentary approval and applicable checks passed. Native acceptance remains with E/F/G.

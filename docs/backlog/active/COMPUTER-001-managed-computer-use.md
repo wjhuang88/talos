@@ -64,7 +64,7 @@ User-facing docs: tool availability, consent and OS permission setup, supported 
 
 Required Reads: AGENTS.md; docs/sop/REQUIREMENT-INTAKE.md, NEW-FEATURE.md, AGENT-COLLABORATION.md, START-ITERATION.md, DOC-CHECK.md, LOCAL-DEV.md; ADR-027/072/073/086; docs/reference/I295-BROWSER-HOST-MIGRATION.md; PLUGIN-002 owner and #1189; WEB-007/#452 and #618/#683; HOST-TRUST-001 and #1033 as relevant. Upstream candidate references: https://github.com/trycua/cua/tree/main/libs/cua-driver and https://github.com/agent-sh/computer-use-linux (pin and inspect in A).
 
-Resume: read latest main, Board, backlog, iteration index and all Active/Review/Planned/Blocked owners/claims; reconcile open Issues/PRs and duplicate scope, select A only after bounded claim+activation PR and effective target-branch merge. Parent remains Unclaimed; no production code or actual platform validation is claimed here.
+Resume: A documentary feasibility completed through #1211 (I355). Select B for the versioned contract, strict schema, SDK injection and mock conformance. Native E/F/G and #1189 carrier/delivery gates remain open.
 
 ## State/Status Owners
 
