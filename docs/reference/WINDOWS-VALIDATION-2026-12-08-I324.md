@@ -1,0 +1,49 @@
+# I324 Windows 原机取证，2026-12-08
+
+Windows 25H2 26200.9974，Scoop Git 2.36.1.windows.1。原机工作树 HEAD 为 2f39a080e133491d38708f4a249d545138b84d60，talos-tools 0.10.1，固定 Rust 1.99.0 MSVC。certutil 测得本次 talos_tools-87e5d53b2ed248e0.exe 的 SHA-256 为 85623a8cecba3ab9856b8db958e4b8a369aa69a397f38860ed0e2b7fd3c41ba9。
+
+## 操作与结果
+
+原历史夹具未获确认。在 target 下两份 i324-windows-validation 工作树及临时目录下两个 talos-i324-* 残留目录中，按文件名搜索均未找到 large.bin。当前源码 fixture() 使用 tempfile::TempDir，每次测试新建仓库。本次为重建夹具。
+
+- 在原机用户上下文运行 cargo +1.99.0-x86_64-pc-windows-msvc test --locked -p talos-tools --features git --lib checkout_and_commit_support_tracked_content_over_16_mib -- --nocapture。构建成功。17 MiB Checkout 计划返回，execute_approved 后结果报错，checkout.rs:3298 断言失败。后续 Commit 未到达。直接运行同一测试程序复测退出 101。
+- 独立运行该测试程序的 real_commit_preserves_index_semantics_and_all_excludes_untracked 用例。commit.rs:726 执行结果断言失败，退出 101。此用例使用自身的索引夹具。
+- 两次首条产品错误均为 `invalid input: Git attribute path discovery unavailable; use a Git installation supporting GIT_ATTR_SYSTEM/GLOBAL or a separately authorized invocation`。
+
+## 进程与保护
+
+未观察到最终写入进程。Win32_Process 实时采样捕获夹具初始化 add 的 PID 链 29076 → 1912 → 27560 → 29960，init 的 PID 链 29076 → 19932 → 33124 → 2036。两条链均由测试程序依次启动或间接启动以下映像。
+
+1. C:\ProgramData\scoop\shims\git.exe
+2. C:\ProgramData\scoop\apps\git\current\cmd\git.exe
+3. C:\ProgramData\scoop\apps\git\2.36.1.windows.1\mingw64\bin\git.exe
+
+current 的文件系统目标为 2.36.1.windows.1 目录。采样可能遗漏短命进程。Win32_DeviceGuard 返回 CodeIntegrityPolicyEnforcementStatus=2、UsermodeCodeIntegrityPolicyEnforcementStatus=0。未取得与目标进程关联的 DLL 加载及强制策略证据。
+
+## 验收状态
+
+原机兼容性验收失败。当前记录不能证明最终 writer 的身份、用户态模块保护或成功执行 17 MiB Commit。保留生产配置、安全策略及原现场。11 月 17 日历史记录中的环境守卫拒绝对应另一个构建。
+
+## 原机属性来源补测
+
+- 通过 Scoop shim，在保留 `GIT_INSTALL_ROOT` 的原机进程环境下对新建临时仓库运行 Git 2.36.1.windows.1。两条 `git var GIT_ATTR_SYSTEM` 和 `git var GIT_ATTR_GLOBAL` 均退出 129。
+- 对临时夹具传入 `-c core.attributesFile=<临时文件>` 后，`git check-attr` 返回该文件中的唯一标记。基线查询没有该标记。两次查询均退出 0。
+- 安装的 `current/etc/gitattributes` 存在，515 字节。`current/mingw64/etc/gitattributes` 未找到。对同一组七个路径执行 `git check-attr --all`，基线返回一条记录。仅对照组设置进程级 `GIT_ATTR_NOSYSTEM=1` 后返回零条，均退出 0。
+- 对照确认系统属性层在该次查询中实际生效。确切文件打开路径、默认全局属性路径及执行器的运行期保护仍待取证。本次诊断只操作临时夹具。
+
+## 文件访问跟踪
+
+原机的 `logman query providers Microsoft-Windows-Kernel-File` 确认可用的 ETW 提供程序。首次启动命令因重复传入 `-p` 被拒绝。改为单提供程序后，原机用户上下文返回 `Access is denied. Try running this command as an administrator.`。查询在启动成功之后才运行，本次未生成可用跟踪。下一次采集需要以管理员权限启动临时跟踪，并保留普通用户上下文运行 Git，以维持原始环境和访问令牌。
+
+### ETW 重试结果
+
+采集器成功启停。通过桌面 Shell 启动独立 `git check-attr` 探针，Kernel-Process 事件显示 shim（20420）→ 版本目录 cmd/git.exe（27344）→ mingw64/bin/git.exe（14380）。未单独核验探针的访问令牌。以下为 PID 14380 的 Kernel-File 打开请求（事件 12）与结束事件（24）按 IRP 配对的全部四条属性路径记录。
+
+| 路径（安装根、用户目录及临时仓库相对路径） | NTSTATUS |
+|---|---|
+| 安装根 `etc/gitattributes` | `0`，成功 |
+| 用户目录 `.config/git/attributes` | `0xC000003A`，路径不存在 |
+| 临时仓库 `.gitattributes` | `0xC0000034`，名称不存在 |
+| 临时仓库 `.git/info/attributes` | `0xC0000034`，名称不存在 |
+
+原始 ETL 仅保留本机。结果确定了这次独立查询的属性来源。Talos 最终写入进程、其用户态模块保护以及 17 MiB Commit 仍未验证。#919 验收未通过。
