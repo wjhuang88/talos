@@ -47,3 +47,22 @@ current 的文件系统目标为 2.36.1.windows.1 目录。采样可能遗漏短
 | 临时仓库 `.git/info/attributes` | `0xC0000034`，名称不存在 |
 
 原始 ETL 仅保留本机。结果确定了这次独立查询的属性来源。Talos 最终写入进程、其用户态模块保护以及 17 MiB Commit 仍未验证。#919 验收未通过。
+
+## 第二轮：路线 A 的强制保护证据
+
+Windows 构建仍为 26200.9974。本轮使用非管理员、非 SYSTEM 令牌，只读核查已有记录。首轮 Device Guard 的内核和用户模式状态分别为 2 和 0。本轮 Device Guard WMI 和 Security 日志均拒绝访问，CiTool 策略清单查询返回 0x80070005。当前完整生效策略及其对该用户 Git 和 DLL 的作用范围未核实。
+
+Code Integrity Operational 已启用。2026-11-21 00:55:38（UTC+8）的四条事件 3099 均返回 0x0。下列名称及 GUID 来自历史加载记录。
+
+| 策略名称 | GUID |
+|---|---|
+| Microsoft Windows Driver Policy | d2bda982-ccf6-4344-ac5b-0b44427b6816 |
+| Microsoft Windows Virtualization Based Security Policy | a072029f-588b-4b5e-b7f9-05aad67df687 |
+| Microsoft Windows Cross Certificates for Code Integrity Exceptions Audit Policy | 784c4414-79f4-4c32-a6a5-f0fb42a51d0d |
+| Microsoft Windows Endpoint Security Policy | 60fd87f8-4593-44a0-91b0-2e0da022f248 |
+
+可读的 1,374 条 CI 记录按 git.exe 或 Scoop Git 安装路径检索，匹配为零。AppLocker EXE and DLL 通道已启用、记录数为零。未找到 Sysmon Operational 通道。日志缺少匹配记录不能证明策略不存在。
+
+最终写入进程未观察到。现有进程链对应夹具初始化或独立属性查询。第二轮未获得经审查的产品验收候选，未重跑产品用例。原始日志保留本机。
+
+第二轮按停止条件结束，#919 保持开放。若继续路线 A，请由维护者与安全负责人核实具体强制策略在发现至写入期间对目标 Git 及用户态 DLL 的覆盖。取得足以评审的新证据及经审查的候选 SHA 后，再执行原机 17 MiB Checkout 和 Commit 验收。若改变部署或支持范围，需另行作出明确决策。
