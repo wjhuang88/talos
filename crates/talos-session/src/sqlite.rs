@@ -110,6 +110,15 @@ pub struct SessionIndex {
     db_path: PathBuf,
 }
 
+impl talos_core::storage_capability::LexicalSearch for SessionIndex {
+    type Hit = SearchResult;
+    type Error = IndexError;
+
+    fn search_text(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>, IndexError> {
+        self.search(query, limit)
+    }
+}
+
 impl SessionIndex {
     /// Open or create a SQLite database at the given path.
     ///
@@ -754,8 +763,10 @@ mod tests {
             .index_session(&session)
             .expect("operation should succeed");
 
-        let results = index
-            .search("SQLite", 10)
+        let search: &dyn talos_core::storage_capability::LexicalSearch<Hit = SearchResult, Error = IndexError> =
+            &index;
+        let results = search
+            .search_text("SQLite", 10)
             .expect("operation should succeed");
         assert!(!results.is_empty(), "Should find results for 'SQLite'");
 

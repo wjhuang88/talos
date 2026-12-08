@@ -104,9 +104,58 @@ impl MemoryPersistence for MemoryStore {
     }
 }
 
+impl talos_core::storage_capability::LexicalSearch for MemoryStore {
+    type Hit = RetrievalResult;
+    type Error = MemoryStoreError;
+
+    fn search_text(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<RetrievalResult>, MemoryStoreError> {
+        self.retrieve(query, limit)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lexical_search_preserves_access_bookkeeping() {
+        use talos_core::storage_capability::LexicalSearch;
+
+        let dir = tempfile::tempdir().expect("directory");
+        let path = dir.path().join("memory.db");
+        let mut store = MemoryStore::open(&path).expect("memory store");
+        let now = chrono::Utc::now();
+        store
+            .insert(MemoryItem {
+                id: "access-test".into(),
+                kind: crate::MemoryKind::Semantic,
+                key: "bookkeeping".into(),
+                content: "bookkeeping sentinel".into(),
+                confidence: 0.9,
+                created_at: now,
+                last_reinforced: now,
+                last_accessed: None,
+                contradiction_ref: None,
+            })
+            .expect("insert");
+        let hits = LexicalSearch::search_text(&store, "sentinel", 1).expect("search");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].item.id, "access-test");
+        drop(store);
+        let store = MemoryStore::open(&path).expect("reopen");
+        assert!(
+            store
+                .get("access-test")
+                .expect("get")
+                .expect("item")
+                .last_accessed
+                .is_some()
+        );
+    }
 
     #[test]
     fn existing_in_memory_store_implements_persistence_contract() {

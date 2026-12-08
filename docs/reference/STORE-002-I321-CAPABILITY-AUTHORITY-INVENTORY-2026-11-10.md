@@ -59,3 +59,11 @@ Existing tests are inventoried in [ARCH-035 E0 code truth](ARCH-035-I320-E0-CODE
 ## Later slices (explicit residuals)
 
 C: domain contract extraction with real operational signatures anchored in current stores; D: identical SQLite/TLOG/JSONL forwarding; E: one default local binding/profile; F: behavior, recovery and multi-platform equivalence audit. **Do not mark #670 Complete or unblock #897 E2/E3 on this A/B foundation alone.**
+
+## F integration evidence and future bindings
+
+The local profile in `talos_runtime::local_storage` selects existing constructors. Its Session manager and a directly constructed manager can reopen the same transcript, append through either entry point and retain parent IDs. For corrupt Memory, Exploration and learned Evolution databases, the profile and direct constructors return the same error variant and message and preserve the bytes on disk. Run the feature-enabled runtime library tests with `cargo test --locked -p talos-runtime --features local-storage --lib local_storage::tests`.
+
+SERVER-002 can implement the domain operations in `PendingSubmissionPersistence`, `TodoPersistence`, `MemoryPersistence`, `KnowledgePersistence` and `ExplorationPersistence` on a backend-owned adapter. For example, `insert_source_with_chunks` is a single domain operation: its adapter must preserve atomic source/chunk visibility. Transaction grouping, revision conflicts and typed errors must match the domain contracts. Host selection belongs to the server profile. The local selector returns concrete local stores and remains the reference for behavior comparison.
+
+A future Zvec-backed retrieval adapter can use stable domain identifiers as derived-index keys. Hydrate hits from the authoritative domain store, preserving evidence, citations and filtering. Lexical results exposed by `MemoryPersistence::retrieve` and `ExplorationPersistence::search_chunks` retain their current semantics. A vector index needs its own explicitly available capability before selection. The seven capability identifiers describe availability; registration alone supplies no executable vector index. STORE-001 owns the backend evaluation and SERVER-002 owns the remote implementation.
