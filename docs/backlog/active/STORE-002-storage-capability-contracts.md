@@ -37,7 +37,7 @@ Vector search, embedding, and other unavailable capabilities must have explicit 
 | Work Slice | I354 F: characterize local storage contracts against existing stores, audit every #670 acceptance criterion, document SERVER-002 and Zvec binding points. Preserve current storage semantics and coordinate Host work separately under #897. |
 | Claimed At | 2026-12-08 |
 | Source Issue | #670 |
-| Governance Claim PR | Pending PR number |
+| Governance Claim PR | #1204 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested closure of #670; effective on target-branch merge. |
 | Implementation PR | Pending |
