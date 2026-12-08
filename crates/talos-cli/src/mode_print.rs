@@ -173,18 +173,21 @@ pub(crate) async fn run_print_mode(cli: Cli) -> Result<()> {
         actor.generation(),
         tokio_util::sync::CancellationToken::new(),
     );
+    let generation = actor.generation();
     tokio::spawn(async move { actor.run().await });
 
+    let op = build_print_submit_op(
+        &cli,
+        &config,
+        prompt,
+        request_preview,
+        &talos_config::model::builtin_models(),
+        &workspace_root,
+    )?;
+    let (op, request_id) = crate::mode_runtime::identify_user_turn(op, generation);
     handle
         .sq_tx
-        .send(build_print_submit_op(
-            &cli,
-            &config,
-            prompt,
-            request_preview,
-            &talos_config::model::builtin_models(),
-            &workspace_root,
-        )?)
+        .send(op)
         .await
         .context("failed to submit message to session")?;
 
@@ -246,6 +249,13 @@ pub(crate) async fn run_print_mode(cli: Cli) -> Result<()> {
                     std::process::exit(1);
                 }
             },
+            SessionEvent::SubmissionRejected {
+                submission_id,
+                reason,
+                ..
+            } if request_id.as_ref() == Some(&submission_id) => {
+                anyhow::bail!("Request not started: {reason:?}.");
+            }
             SessionEvent::Error { message } => {
                 if stdout_line_open {
                     writeln!(stdout).context("failed to finish stdout line")?;

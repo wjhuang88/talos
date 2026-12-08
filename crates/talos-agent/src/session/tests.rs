@@ -4035,16 +4035,25 @@ async fn exercise_boundary_injection_with_gate(
     tokio::time::timeout(Duration::from_secs(5), entered.notified())
         .await
         .expect("tool entered");
+    let mut steering = structured_submission(
+        "steering",
+        "steering-item",
+        1,
+        "change the next step",
+        SubmissionSource::User,
+    );
+    if !cancel && !provider_error && !cancel_before && !compact {
+        let initial = store
+            .get("initial")
+            .expect("journal")
+            .expect("initial receipt");
+        steering.items[0].kind =
+            SubmissionKind::SelectedTurn(initial.receipt_id.parse().expect("receipt UUID"));
+    }
     handle
         .sq_tx
         .send(SessionOp::SubmitStructured {
-            submission: structured_submission(
-                "steering",
-                "steering-item",
-                1,
-                "change the next step",
-                SubmissionSource::User,
-            ),
+            submission: steering,
         })
         .await
         .expect("steering submit");
@@ -6605,8 +6614,116 @@ fn assert_recovery_receipts_verify(durable: &talos_session::DurableSession, expe
     }
 }
 
+// Report only fixture-owned stage names and typed outcomes. Tool payloads and
+// provider error messages can contain transcript text.
+fn checkpoint_turn_failure(events: &[SessionEvent]) -> Option<String> {
+    let status = match events.iter().find_map(completed_status) {
+        Some(TurnCompletionStatus::Success { .. }) => "success",
+        Some(TurnCompletionStatus::Error { .. }) => "error",
+        Some(TurnCompletionStatus::Cancelled) => "cancelled",
+        None => "missing completion",
+    };
+    let first = events.iter().find_map(|event| {
+        if let Some(AgentEvent::ToolResult { result, .. }) = progress_event(event)
+            && result.is_error
+        {
+            let stage = match result.tool_use_id.as_str() {
+                "recover-user-5" => "history_search(user, step 5)",
+                "recover-user-9" => "history_search(user, step 9)",
+                "recover-omitted" | "recover-omitted-reopened" => "history_search(omitted)",
+                _ => "tool execution",
+            };
+            return Some(stage.to_owned());
+        }
+        if let SessionEvent::ModelCheckpointTerminal {
+            operation_id,
+            outcome,
+            ..
+        } = event
+            && !matches!(outcome, talos_core::session::CompactOutcome::Applied { .. })
+        {
+            return Some(format!("checkpoint {operation_id}: {outcome:?}"));
+        }
+        None
+    });
+    if status == "success" && first.is_none() {
+        return None;
+    }
+    Some(format!(
+        "turn={status}, first refusal={}",
+        first.as_deref().unwrap_or("unobserved")
+    ))
+}
+
+#[tokio::test]
+async fn checkpoint_failure_reports_first_refused_stage_without_tool_payload() {
+    // Isolate tracing callsite interest from subscribers in other concurrent tests.
+    const CHILD: &str = "TALOS_TEST_CHECKPOINT_REFUSAL_CAPTURE_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", "session::tests::checkpoint_failure_reports_first_refused_stage_without_tool_payload", "--nocapture"])
+            .env(CHILD, "1")
+            .output()
+            .expect("run refusal diagnostic fixture");
+        assert!(
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .contains("TALOS_REFUSAL_CAPTURE_VERIFIED"),
+            "refusal fixture failed: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+        return;
+    }
+    run_checkpoint_actor_fixture(true).await;
+    println!("TALOS_REFUSAL_CAPTURE_VERIFIED");
+}
+
 #[tokio::test]
 async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor() {
+    run_checkpoint_actor_fixture(false).await;
+}
+
+async fn run_checkpoint_actor_fixture(refuse_user_search: bool) {
+    struct CheckpointDiagnostics(Arc<std::sync::atomic::AtomicBool>);
+
+    impl tracing::Subscriber for CheckpointDiagnostics {
+        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+            metadata.is_event()
+                && *metadata.level() == tracing::Level::WARN
+                && (metadata.target().ends_with("::checkpoint_tools")
+                    || metadata.target().ends_with("::checkpoint_history"))
+        }
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+        fn enter(&self, _: &tracing::span::Id) {}
+        fn exit(&self, _: &tracing::span::Id) {}
+        fn event(&self, event: &tracing::Event<'_>) {
+            struct Reasons<'a>(&'a std::sync::atomic::AtomicBool);
+
+            impl tracing::field::Visit for Reasons<'_> {
+                fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+                    if field.name() == "reason"
+                        && !value.is_empty()
+                        && value.len() <= 80
+                        && value.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+                    {
+                        if value == "permission_lease_revoked" {
+                            self.0.store(true, Ordering::Relaxed);
+                        }
+                        eprintln!("checkpoint_diagnostic reason={value}");
+                    }
+                }
+                fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+            }
+
+            event.record(&mut Reasons(&self.0));
+        }
+    }
+
     use talos_core::tool::ToolNature;
     use talos_permission::{PermissionDecision, PermissionEngine, PermissionRule};
     const TASK_STATE: &str = r#"{"completed":"baseline scan done","in_progress":"local recount active","pending":"final report pending","open_loops":"missing-source.json unavailable; do not retry","facts":"local count verified as 42","assumptions":"recount may be necessary; unverified","next_step":"verify final total locally"}"#;
@@ -6743,7 +6860,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                 _ => None,
             })
             .expect("actual next-step result");
-        assert!(!result.is_error, "{}", result.content);
+        assert!(!result.is_error, "checkpoint fixture tool rejected");
         let report: serde_json::Value = serde_json::from_str(&result.content).expect("report");
         assert_eq!(report["verified_total"], 42);
         assert_eq!(report["observations"], 5);
@@ -6753,6 +6870,8 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         ))
     }
     struct CheckpointModel {
+        revoke_before_search: std::sync::OnceLock<Arc<talos_permission::PermissionSessionState>>,
+        refuse_user_search: bool,
         step: AtomicUsize,
         recent_tail: std::sync::Mutex<Option<Vec<Message>>>,
         stable_prefix_hash: std::sync::Mutex<Option<Vec<u8>>>,
@@ -6866,12 +6985,12 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             if let Message::Tool { result } = message
                                 && result.tool_use_id == format!("checkpoint-{}", step - 1)
                             {
-                                return Some((&result.content, result.is_error));
+                                return Some(result.is_error);
                             }
                             None
                         });
                         panic!(
-                            "installed checkpoint missing in provider step {step}; submission: {submission:?}; terminal outcomes: {outcomes:?}"
+                            "installed checkpoint missing in provider step {step}; submission error flag: {submission:?}; terminal count: {}", outcomes.len()
                         );
                     });
                 assert_task_state(&checkpoint);
@@ -6893,7 +7012,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                                 _ => None,
                             })
                             .expect("discovery result in real continuation");
-                        assert!(!result.is_error, "{}", result.content);
+                        assert!(!result.is_error, "checkpoint fixture tool rejected");
                         let discovery: serde_json::Value =
                             serde_json::from_str(&result.content).expect("discovery JSON");
                         let checkpoint = task_checkpoint(
@@ -7066,23 +7185,28 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                                         "rediscover-b"
                                     } =>
                             {
-                                assert!(!result.is_error, "{}", result.content);
+                                assert!(!result.is_error, "checkpoint fixture tool rejected");
                                 serde_json::from_str::<serde_json::Value>(&result.content).ok()
                             }
                             _ => None,
                         })
                         .expect("post-checkpoint discovery");
-                    vec![
-                        AgentEvent::ToolCall {
-                            call: talos_core::message::ToolCall {
-                                id: format!("recover-user-{step}"),
-                                name: "history_search".into(),
-                                input: serde_json::json!({"mode":"search", "snapshot":discovery["snapshot"], "query":"userconstraintfact"}),
-                            },
-                            provenance: talos_core::tool::ToolProvenance::Native,
-                            summary_fields: vec![],
+                    if let Some(state) = self.revoke_before_search.get() {
+                        state
+                            .bump_mode_generation()
+                            .expect("invalidate issued lease");
+                    }
+                    let mut events = vec![AgentEvent::ToolCall {
+                        call: talos_core::message::ToolCall {
+                            id: format!("recover-user-{step}"),
+                            name: "history_search".into(),
+                            input: serde_json::json!({"mode":"search", "snapshot": if self.refuse_user_search && step == 9 { serde_json::json!("invalid-fixture-snapshot") } else { discovery["snapshot"].clone() }, "query":"userconstraintfact"}),
                         },
-                        AgentEvent::ToolCall {
+                        provenance: talos_core::tool::ToolProvenance::Native,
+                        summary_fields: vec![],
+                    }];
+                    if self.revoke_before_search.get().is_none() {
+                        events.push(AgentEvent::ToolCall {
                             call: talos_core::message::ToolCall {
                                 id: (if step >= 8 {
                                     "recover-omitted-reopened"
@@ -7095,12 +7219,16 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             },
                             provenance: talos_core::tool::ToolProvenance::Native,
                             summary_fields: vec![],
-                        },
-                        AgentEvent::TurnEnd {
-                            stop_reason: StopReason::ToolUse,
-                            usage: Default::default(),
-                        },
-                    ]
+                        });
+                    }
+                    events.push(AgentEvent::TurnEnd {
+                        stop_reason: StopReason::ToolUse,
+                        usage: Default::default(),
+                    });
+                    events
+                }
+                6 | 10 if self.refuse_user_search => {
+                    success_events("finished after refused search")
                 }
                 6 | 10 => {
                     let user_result = messages
@@ -7115,7 +7243,10 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("old user search result");
-                    assert!(!user_result.is_error, "{}", user_result.content);
+                    assert!(
+                        !user_result.is_error,
+                        "checkpoint fixture user search rejected"
+                    );
                     let user_found: serde_json::Value =
                         serde_json::from_str(&user_result.content).expect("user search JSON");
                     // After restart, prior search/detail outputs are also valid
@@ -7147,7 +7278,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("recovery result");
-                    assert!(!result.is_error, "{}", result.content);
+                    assert!(!result.is_error, "checkpoint fixture tool rejected");
                     let found: serde_json::Value =
                         serde_json::from_str(&result.content).expect("found");
                     assert!(
@@ -7216,7 +7347,10 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("old user detail result");
-                    assert!(!user_result.is_error, "{}", user_result.content);
+                    assert!(
+                        !user_result.is_error,
+                        "checkpoint fixture user search rejected"
+                    );
                     let user_detail: serde_json::Value =
                         serde_json::from_str(&user_result.content).expect("user detail JSON");
                     assert_eq!(
@@ -7240,7 +7374,7 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                             _ => None,
                         })
                         .expect("detail result");
-                    assert!(!result.is_error, "{}", result.content);
+                    assert!(!result.is_error, "checkpoint fixture tool rejected");
                     let detail: serde_json::Value =
                         serde_json::from_str(&result.content).expect("detail");
                     assert!(
@@ -7317,6 +7451,8 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             PermissionDecision::Allow,
         ));
         let restarted_model = Arc::new(CheckpointModel {
+            revoke_before_search: Default::default(),
+            refuse_user_search: identity == "checkpoint-refusal",
             step: AtomicUsize::new(8),
             recent_tail: std::sync::Mutex::new(None),
             stable_prefix_hash: std::sync::Mutex::new(None),
@@ -7351,14 +7487,16 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
                 .is_none()
         );
         restarted_actor.set_durable_persistence(reopened.clone(), Default::default());
-        assert!(
-            restarted_actor
-                .set_recovered_history_sources_until(
-                    reopened.read_history_snapshot().expect("fresh sources"),
-                    tokio::time::Instant::now() + Duration::from_secs(2),
-                )
-                .await
-        );
+        // Binding the fixture tests identity and content; expiration has separate coverage.
+        tokio::time::pause();
+        let bound = restarted_actor
+            .set_recovered_history_sources_until(
+                reopened.read_history_snapshot().expect("fresh sources"),
+                tokio::time::Instant::now() + Duration::from_secs(2),
+            )
+            .await;
+        tokio::time::resume();
+        assert!(bound, "bind durable history snapshot");
         let restarted_task = tokio::spawn(async move {
             restarted_actor.run().await;
             restarted_actor
@@ -7397,10 +7535,15 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             "checkpoint_restart identity={identity} elapsed_ms={}",
             recovery_started.elapsed().as_millis()
         );
-        assert!(events.iter().any(|event| matches!(
-            completed_status(event),
-            Some(TurnCompletionStatus::Success { .. })
-        )));
+        let failure = checkpoint_turn_failure(&events);
+        if restarted_model.refuse_user_search {
+            assert_eq!(
+                failure.as_deref(),
+                Some("turn=success, first refusal=history_search(user, step 9)")
+            );
+        } else if let Some(failure) = failure {
+            panic!("restart checkpoint submission: {failure}");
+        }
         assert!(
             !events
                 .iter()
@@ -7419,7 +7562,11 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         );
         assert_eq!(
             restarted_model.step.load(Ordering::SeqCst),
-            12,
+            if restarted_model.refuse_user_search {
+                11
+            } else {
+                12
+            },
             "fresh recovery reuses completed verification without another checkpoint"
         );
         assert!(
@@ -7461,49 +7608,17 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         // This child runs exactly one test. Install process-wide capture here,
         // not in the parallel parent, so spawned workers also expose the
         // existing refusal reasons without logging history or query payloads.
-        struct RestartDiagnostics;
-
-        impl tracing::Subscriber for RestartDiagnostics {
-            fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-                metadata.is_event()
-                    && *metadata.level() == tracing::Level::WARN
-                    && (metadata.target().ends_with("::checkpoint_tools")
-                        || metadata.target().ends_with("::checkpoint_history"))
-            }
-            fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-                tracing::span::Id::from_u64(1)
-            }
-            fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
-            fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-            fn enter(&self, _: &tracing::span::Id) {}
-            fn exit(&self, _: &tracing::span::Id) {}
-            fn event(&self, event: &tracing::Event<'_>) {
-                struct Reasons;
-
-                impl tracing::field::Visit for Reasons {
-                    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-                        if field.name() == "reason"
-                            && !value.is_empty()
-                            && value.len() <= 80
-                            && value.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
-                        {
-                            eprintln!("checkpoint_restart_diagnostic reason={value}");
-                        }
-                    }
-                    fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {
-                    }
-                }
-
-                event.record(&mut Reasons);
-            }
-        }
-
-        tracing::subscriber::set_global_default(RestartDiagnostics)
+        tracing::subscriber::set_global_default(CheckpointDiagnostics(Default::default()))
             .expect("isolated restart diagnostic subscriber");
         eprintln!("checkpoint_restart_diagnostic_capture_ready");
         recover_in_fresh_process(std::path::Path::new(&root)).await;
         return;
     }
+    // Both parent fixtures use a current-thread runtime. Capture its checkpoint
+    // warnings locally so other parallel tests keep their own tracing context.
+    let revoked_reason = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let _diagnostics =
+        tracing::subscriber::set_default(CheckpointDiagnostics(revoked_reason.clone()));
     let root = tempfile::tempdir().expect("workspace");
     let mut engine = PermissionEngine::empty();
     engine.set_workspace_root(root.path().into());
@@ -7531,8 +7646,8 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         .collect();
     // Exceed the former total-history source limit while retaining enough
     // request budget to exercise voluntary model checkpointing, not rejection.
-    let compact_fixture =
-        std::env::var("TALOS_TEST_CHECKPOINT_FIXTURE").as_deref() == Ok("compact");
+    let compact_fixture = refuse_user_search
+        || std::env::var("TALOS_TEST_CHECKPOINT_FIXTURE").as_deref() == Ok("compact");
     let filler_records = if compact_fixture { 128 } else { 8300 };
     raw.extend((0..filler_records).map(|i| Message::User {
         content: format!("prior {i}: {}", "x".repeat(256)),
@@ -7722,6 +7837,8 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
     .expect("original export JSON");
     let original_markdown = talos_session::export_markdown(&original_entries);
     let model = Arc::new(CheckpointModel {
+        revoke_before_search: Default::default(),
+        refuse_user_search,
         step: AtomicUsize::new(100),
         recent_tail: std::sync::Mutex::new(None),
         stable_prefix_hash: std::sync::Mutex::new(None),
@@ -7735,6 +7852,20 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         root.path().into(),
         Arc::new(talos_plugin::HookRegistry::new()),
     );
+    if refuse_user_search {
+        assert!(
+            model
+                .revoke_before_search
+                .set(
+                    agent
+                        .permission_pipeline
+                        .as_ref()
+                        .expect("permission pipeline")
+                        .state()
+                )
+                .is_ok()
+        );
+    }
     agent
         .enable_model_checkpoint_tools()
         .expect("enable model tools");
@@ -7748,14 +7879,16 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
         },
     );
     actor.set_durable_persistence(durable.clone(), Default::default());
-    assert!(
-        actor
-            .set_recovered_history_sources_until(
-                durable.read_history_snapshot().expect("source snapshot"),
-                tokio::time::Instant::now() + Duration::from_secs(2),
-            )
-            .await
-    );
+    // Binding the fixture tests identity and content; expiration has separate coverage.
+    tokio::time::pause();
+    let bound = actor
+        .set_recovered_history_sources_until(
+            durable.read_history_snapshot().expect("source snapshot"),
+            tokio::time::Instant::now() + Duration::from_secs(2),
+        )
+        .await;
+    tokio::time::resume();
+    assert!(bound, "bind durable history snapshot");
     let task = tokio::spawn(async move {
         actor.run().await;
         actor
@@ -7808,10 +7941,28 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             task.is_finished(),
         )
     });
-    assert!(captured.iter().any(|event| matches!(
-        completed_status(event),
-        Some(TurnCompletionStatus::Success { .. })
-    )));
+    if refuse_user_search {
+        let failure = checkpoint_turn_failure(&captured);
+        assert!(
+            revoked_reason.load(Ordering::Relaxed),
+            "parent must capture the revoked lease reason; failure={failure:?}, provider_step={}",
+            model.step.load(Ordering::SeqCst)
+        );
+        handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("shutdown");
+        task.await.expect("actor stopped");
+        assert_eq!(
+            failure.as_deref(),
+            Some("turn=success, first refusal=history_search(user, step 5)")
+        );
+        return;
+    }
+    if let Some(failure) = checkpoint_turn_failure(&captured) {
+        panic!("second checkpoint submission: {failure}");
+    }
     let terminals: Vec<_> = captured
         .iter()
         .filter_map(|event| match event {
@@ -7844,30 +7995,32 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
             );
         }
     }
-    let (fork_receipt, mut fork_result) = mpsc::unbounded_channel();
-    handle
-        .sq_tx
-        .send(SessionOp::ForkDurable {
-            external_id: "checkpoint-child".into(),
-            receipt_tx: Some(fork_receipt),
-        })
-        .await
-        .expect("fork after Applied A and B");
-    let child_id = tokio::time::timeout(Duration::from_secs(10), fork_result.recv())
-        .await
-        .expect("fork deadline")
-        .expect("receipt")
-        .expect("fork accepted");
-    let forked = talos_session::DurableSession::open_existing(root.path(), "checkpoint-child")
-        .expect("child lookup")
-        .expect("child");
-    assert_eq!(child_id, forked.id().to_string());
-    assert_ne!(forked.id(), durable.id());
-    assert_eq!(
-        std::fs::read(forked.file_path()).expect("fork bytes"),
-        std::fs::read(durable.file_path()).expect("parent bytes")
-    );
-    drop(forked);
+    for identity in ["checkpoint-child", "checkpoint-refusal"] {
+        let (fork_receipt, mut fork_result) = mpsc::unbounded_channel();
+        handle
+            .sq_tx
+            .send(SessionOp::ForkDurable {
+                external_id: identity.into(),
+                receipt_tx: Some(fork_receipt),
+            })
+            .await
+            .expect("fork after Applied A and B");
+        let child_id = tokio::time::timeout(Duration::from_secs(10), fork_result.recv())
+            .await
+            .expect("fork deadline")
+            .expect("receipt")
+            .expect("fork accepted");
+        let forked = talos_session::DurableSession::open_existing(root.path(), identity)
+            .expect("child lookup")
+            .expect("child");
+        assert_eq!(child_id, forked.id().to_string());
+        assert_ne!(forked.id(), durable.id());
+        assert_eq!(
+            std::fs::read(forked.file_path()).expect("fork bytes"),
+            std::fs::read(durable.file_path()).expect("parent bytes")
+        );
+        drop(forked);
+    }
     handle
         .sq_tx
         .send(SessionOp::Shutdown)
@@ -7961,7 +8114,11 @@ async fn registered_model_checkpoint_discovers_admits_and_applies_through_actor(
     // this boundary. Join shutdown before starting it so committed bytes are final.
     drop(actor);
     drop(durable);
-    for identity in ["checkpoint-recovery", "checkpoint-child"] {
+    for identity in [
+        "checkpoint-recovery",
+        "checkpoint-child",
+        "checkpoint-refusal",
+    ] {
         let mut child = tokio::process::Command::new(std::env::current_exe().expect("test binary"));
         child.args(["--exact", "session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor", "--nocapture"])
         .env("TALOS_TEST_CHECKPOINT_RESTART_ROOT", root.path())

@@ -37,8 +37,8 @@ def main():
     assert re.findall(r'"([^"\n]+)"', block) == confirmed
     packaged = tomllib.loads((ROOT / "crates/talos-config/src/models.toml").read_text())
     admitted = [r for r in packaged["models"] if r["provider"] == "azure" and r["id"] in confirmed and "protocol" not in r and "api_base_url" not in r]
-    assert len(admitted) == 22
-    print("Azure audit passed: 99 source models, 27 confirmed Responses defaults, 22 packaged exact pairs")
+    assert len(admitted) == 23
+    print("Azure audit passed: 99 source models, 27 confirmed Responses defaults, 23 packaged exact pairs")
 
 if __name__ == "__main__":
     main()

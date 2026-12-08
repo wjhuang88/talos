@@ -416,6 +416,23 @@ handle.preview_request("What would you send for this?")?;
 `PermissionRule` entries are evaluated before the engine's default fallback. Rules can `Allow`,
 `Deny`, or `Ask` for specific tools, paths, or operation types.
 
+### Host-configured Auto review
+
+Published SDK baseline: `talos-runtime = "=0.11.5"` (I349 / #623; maintainer verified the crates.io source archive).
+
+Hosts may select a dedicated model with RuntimeBuilder::auto_evaluator. Its risk
+allowlist narrows locally classified requests and a shared runtime-wide count
+limits dispatches, including failed and timed-out attempts. Enable assistance
+explicitly. Run the offline composition with cargo run --locked -p talos-runtime
+--example approval.
+
+RuntimeHandle::auto_status distinguishes unavailable, disabled and enabled.
+Changing mode invalidates outstanding proposals and unstarted admissions.
+Before publishing a different account, call revoke_account and rebuild with
+that account's provider. The review_sink callback receives decisions before
+final admission, correlated by permission-session ID and SHA-256 digest of the
+product tool call ID. Host approvals may reflect application callback policy.
+
 ### Scoped approval and runtime lifetime
 
 `RuntimeBuilder` defaults to `PermissionMode::Headless`. Interactive embedding applications
@@ -1185,3 +1202,42 @@ the store's enrollment flow. `StoreBusy` means wait for that profile's previous
 operation to return; `StoreUnavailable` requires unlocking/configuring an
 approved store, never a silent file fallback. See ADR-108 and the I338 owner for
 bounds, review gates and the C handoff.
+
+### Host-selected turn steering
+
+Choose the submission API according to the acknowledgement your caller needs.
+`RuntimeHandle::submit` returns after sending the command. Hosts that need to
+establish admission retain their structured submission and use
+`submit_structured_tracked` for a receipt. After uncertain delivery,
+`reconcile_structured_tracked` queries custody without submitting another turn.
+Observe completion separately from command delivery and admission.
+
+Each convenience submit creates a fresh user submission ID. Calling it twice
+requests two turns. For retryable work, create a structured submission once,
+keep its ID and payload, and reuse both across attempts. Reusing an admitted
+ID with changed content yields `IdentityConflict`.
+
+Configure `RuntimeBuilder::durable_session` when receipts must survive a
+runtime restart. Reopen the same session to reconcile the original submission.
+A runtime created without session persistence holds its admission records in
+memory for the lifetime of its actor.
+
+Start a structured user turn using `RuntimeHandle::submit_structured_tracked` with
+the handle's session generation. Observe `StructuredSubmissionStarted` for its
+turn ID and initial receipt UUID. Submit supplemental user items with a new stable
+batch ID, the original generation and `SubmissionKind::SelectedTurn(initial_receipt_uuid)`.
+The actor checks this receipt against its active structured turn. Ordinary
+`UserTurn` submissions retain interactive follow-up behavior.
+
+Keep the immutable batch for retry and reconciliation. After a lost reply,
+query `reconcile_structured_tracked` under the host's timeout. An admitted batch
+can be correlated with `StructuredSubmissionInjected` by submission and receipt
+ID. If the boundary is missed, reconciliation returns `AlreadyAccepted` with
+`TerminalCancelled` and no turn ID. The host can then submit its input under a
+new ID after explicitly resuming. A turn-bound cancellation or error keeps its
+turn ID and does not authorize re-delivery. A first submission rejected with
+`TargetTurnUnavailable` leaves custody with the host.
+
+SDK source compatibility: downstream exhaustive matches on the pre-1.0 enums
+`SubmissionKind` and `SubmissionRejectionReason` must handle the new variants
+when upgrading. Previously serialized variants keep their original encoding.

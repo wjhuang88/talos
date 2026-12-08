@@ -1,25 +1,23 @@
 use super::*;
 
 async fn response(body: &'static [u8]) -> reqwest::Response {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::AsyncWriteExt;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind fixture");
     let address = listener.local_addr().expect("fixture address");
-    tokio::spawn(async move {
+    let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.expect("accept fixture");
-        let mut headers = Vec::new();
-        while !headers.ends_with(b"\r\n\r\n") {
-            assert!(headers.len() < 16 * 1024);
-            headers.push(stream.read_u8().await.expect("request header"));
-        }
+        crate::http_test_support::read_request_headers(&mut stream)
+            .await
+            .expect("fixture request headers");
         stream
             .write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n")
             .await
             .expect("response header");
         stream.write_all(body).await.expect("response body");
     });
-    reqwest::Client::builder()
+    let response = reqwest::Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(5))
         .build()
@@ -27,7 +25,9 @@ async fn response(body: &'static [u8]) -> reqwest::Response {
         .get(format!("http://{address}"))
         .send()
         .await
-        .expect("fixture response")
+        .expect("fixture response");
+    server.await.expect("fixture completed");
+    response
 }
 
 #[tokio::test]
@@ -48,7 +48,7 @@ async fn download_without_content_length_rejects_over_limit() {
 
 #[tokio::test]
 async fn oversized_download_is_rejected_before_the_server_finishes() {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::AsyncWriteExt;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind fixture");
@@ -56,11 +56,9 @@ async fn oversized_download_is_rejected_before_the_server_finishes() {
     let (release, released) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.expect("accept fixture");
-        let mut headers = Vec::new();
-        while !headers.ends_with(b"\r\n\r\n") {
-            assert!(headers.len() < 16 * 1024);
-            headers.push(stream.read_u8().await.expect("request header"));
-        }
+        crate::http_test_support::read_request_headers(&mut stream)
+            .await
+            .expect("fixture request headers");
         stream
             .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n123456")
             .await

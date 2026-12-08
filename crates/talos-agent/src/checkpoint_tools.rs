@@ -202,8 +202,11 @@ impl Execution {
             let mut details = BTreeMap::new();
             // Text payload budget, in addition to the existing source metadata.
             let mut remaining = SOURCE_TEXT_BUDGET - SOURCE_READ_BUDGET;
+            // Allow cancellation after withdrawing the old snapshot, before publishing its replacement.
             for (index, message) in messages[..end].iter().enumerate() {
-                tokio::task::yield_now().await;
+                if index % 64 == 0 {
+                    tokio::task::yield_now().await;
+                }
                 if tokio::time::Instant::now() >= deadline {
                     tracing::warn!(
                         reason = "discovery_reference_deadline",
@@ -301,6 +304,19 @@ pub(crate) struct HistorySearchTool;
 
 fn unavailable() -> ToolResult {
     ToolResult::error("history/checkpoint execution unavailable")
+}
+
+#[cfg(test)]
+fn report_delivery_refusal(stage: &str, query_returned: bool, deadline: std::time::Instant) {
+    let history_present = crate::checkpoint_history::HISTORY
+        .try_with(|history| history.is_some())
+        .unwrap_or(false);
+    let remaining_us = deadline
+        .saturating_duration_since(std::time::Instant::now())
+        .as_micros();
+    eprintln!(
+        "checkpoint_delivery stage={stage} history_present={history_present} query_returned={query_returned} remaining_us={remaining_us}"
+    );
 }
 
 fn unavailable_reason(reason: &'static str) -> ToolResult {
@@ -509,10 +525,11 @@ impl AgentTool for HistorySearchTool {
             let delivery_deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
             let result = crate::checkpoint_history::HISTORY
                 .try_with(|history| {
-                    history.as_ref()?.query(
+                    history.as_ref()?.query_until(
                         input.query.as_deref(),
                         input.reference.as_deref(),
                         input.cursor.as_deref(),
+                        delivery_deadline,
                     )
                 })
                 .ok()
@@ -541,6 +558,8 @@ impl AgentTool for HistorySearchTool {
                 .ok()
                 .flatten()
             else {
+                #[cfg(test)]
+                report_delivery_refusal("identity", result.is_some(), delivery_deadline);
                 return unavailable_reason("delivery_source_or_snapshot_unavailable");
             };
             let Ok(state) = execution.state.lock() else {
@@ -571,6 +590,8 @@ impl AgentTool for HistorySearchTool {
                     })
                     .unwrap_or(false)
             {
+                #[cfg(test)]
+                report_delivery_refusal("availability", result.is_some(), delivery_deadline);
                 return unavailable_reason("delivery_source_or_snapshot_unavailable");
             }
             return authority
@@ -1558,6 +1579,15 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn expired_discovery_withdraws_authority_and_fresh_attempt_recovers() {
         let (execution, _, raw) = fixture().await;
+        // Cross several cooperative scan batches before advancing virtual time.
+        let mut expanded = vec![
+            Message::User {
+                content: "prefix".into()
+            };
+            192
+        ];
+        expanded.extend(raw);
+        let raw = expanded;
         let source = HistorySource::bind(
             0,
             raw.len() as u64,
@@ -1597,7 +1627,8 @@ mod tests {
         assert!(!recovered.is_error, "{}", recovered.content);
     }
 
-    #[tokio::test]
+    // This case measures discovery coverage; expiry is exercised with explicit clock advances above.
+    #[tokio::test(start_paused = true)]
     async fn cooperative_discovery_accepts_long_bound_history() {
         let (execution, _, _) = fixture().await;
         let raw: Vec<_> = (0..8300)

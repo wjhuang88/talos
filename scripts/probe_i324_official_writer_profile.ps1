@@ -118,7 +118,11 @@ try {
         [IO.File]::WriteAllText($Path,$Text,$utf8)
     }
     function Invoke-Oracle {
-        param([string]$Executable,[string[]]$Arguments,[hashtable]$Overrides=@{})
+        param([string]$Executable,[string[]]$Arguments,[hashtable]$Overrides=@{},
+              [int]$ExpectedExitCode=0,[string]$ExpectedErrorFragment='')
+        if ($ExpectedExitCode -ne 0 -and [string]::IsNullOrEmpty($ExpectedErrorFragment)) {
+            throw 'A negative oracle requires an explicit diagnostic.'
+        }
         $start = [Diagnostics.ProcessStartInfo]::new()
         $start.FileName = $Executable
         $start.WorkingDirectory = $fixture
@@ -148,8 +152,11 @@ try {
                 throw 'Pinned Git fixture timed out.'
             }
             $out = $stdout.GetAwaiter().GetResult()
-            [void]$stderr.GetAwaiter().GetResult()
-            if ($proc.ExitCode -ne 0) { throw "Pinned Git query failed exit=$($proc.ExitCode); output withheld." }
+            $errText = $stderr.GetAwaiter().GetResult()
+            if ($proc.ExitCode -ne $ExpectedExitCode) { throw "Pinned Git query failed exit=$($proc.ExitCode) expected=$ExpectedExitCode; output withheld." }
+            if ($ExpectedExitCode -ne 0 -and $errText.IndexOf($ExpectedErrorFragment,[StringComparison]::Ordinal) -lt 0) {
+                throw 'Pinned Git negative diagnostic mismatch; output withheld.'
+            }
             return $out
         } finally { $proc.Dispose() }
     }
@@ -349,6 +356,174 @@ try {
         Set-MatrixFile $childCfg 'missing' ''
         Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'include-missing'
         Write-Output "I324_CONFIG_INCLUDE_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=8 source_only=true"
+        # Nested relative paths and hasconfig lookahead; fixture-only, no network.
+        $innerDir = Join-Path $nestedDir 'inner'
+        [IO.Directory]::CreateDirectory($innerDir) | Out-Null
+        $grandCfg = Join-Path $innerDir 'grand.cfg'
+        $nestedRootText = @'
+[i324]
+    profile = pre
+[include]
+    path = nested/child.cfg
+[i324]
+    profile = post
+'@
+        $nestedChildText = @'
+[i324]
+    profile = child-pre
+[include]
+    path = inner/grand.cfg
+[i324]
+    profile = child-post
+'@
+        Write-Fixture $overrideConfig $nestedRootText
+        Write-Fixture $childCfg $nestedChildText
+        Write-Fixture $grandCfg "[i324]`n    profile = grand"
+        Assert-ConfigOrigins @('pre','child-pre','grand','child-post','post','local-sentinel') @($overrideConfig,$childCfg,$grandCfg,$childCfg,$overrideConfig,'.git/config') 'nested-relative'
+        Set-MatrixFile $grandCfg 'empty' ''
+        Assert-ConfigOrigins @('pre','child-pre','child-post','post','local-sentinel') @($overrideConfig,$childCfg,$childCfg,$overrideConfig,'.git/config') 'nested-empty'
+        Set-MatrixFile $grandCfg 'missing' ''
+        Assert-ConfigOrigins @('pre','child-pre','child-post','post','local-sentinel') @($overrideConfig,$childCfg,$childCfg,$overrideConfig,'.git/config') 'nested-missing'
+        $hasconfigText = @'
+[i324]
+    profile = pre
+[includeIf "hasconfig:remote.*.url:https://example.invalid/match/**"]
+    path = nested/child.cfg
+[i324]
+    profile = post
+'@
+        Write-Fixture $overrideConfig $hasconfigText
+        Write-Fixture $childCfg "[i324]`n    profile = conditional"
+        [void](Invoke-Oracle $exe @('config','--local','remote.origin.url','https://example.invalid/match/project') $configEnv)
+        Assert-ConfigOrigins @('pre','conditional','post','local-sentinel') @($overrideConfig,$childCfg,$overrideConfig,'.git/config') 'hasconfig-match'
+        [void](Invoke-Oracle $exe @('config','--local','remote.origin.url','https://example.invalid/other/project') $configEnv)
+        Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'hasconfig-mismatch'
+        [void](Invoke-Oracle $exe @('config','--local','--unset','remote.origin.url') $configEnv)
+        Assert-ConfigOrigins @('pre','post','local-sentinel') @($overrideConfig,$overrideConfig,'.git/config') 'hasconfig-no-url'
+        [void](Invoke-Oracle $exe @('config','--local','remote.origin.url','https://example.invalid/match/project') $configEnv)
+        $negativeEnv = $configEnv.Clone()
+        $negativeEnv['LC_ALL'] = 'C'
+        $negativeEnv['LANG'] = 'C'
+        $forbiddenText = @'
+[remote "bad"]
+    url = https://example.invalid/forbidden
+'@
+        $expectedDiagnostic = 'remote URLs cannot be configured in file directly or indirectly included by includeIf.hasconfig:remote.*.url'
+        $negativeArgs = @('config','--show-origin','--null','--includes','--get-all','i324.profile')
+        Write-Fixture $childCfg ("[i324]`n    profile = conditional`n" + $forbiddenText)
+        [void](Invoke-Oracle $exe $negativeArgs $negativeEnv -ExpectedExitCode 128 -ExpectedErrorFragment $expectedDiagnostic)
+        Write-Output "I324_CONFIG_INCLUDE_MATRIX version=$release case=hasconfig-forbidden-direct expected_exit=128 result=pass"
+        Write-Fixture $childCfg $nestedChildText
+        Write-Fixture $grandCfg ("[i324]`n    profile = grand`n" + $forbiddenText)
+        [void](Invoke-Oracle $exe $negativeArgs $negativeEnv -ExpectedExitCode 128 -ExpectedErrorFragment $expectedDiagnostic)
+        Write-Output "I324_CONFIG_INCLUDE_MATRIX version=$release case=hasconfig-forbidden-nested expected_exit=128 result=pass"
+        # Restore the local sentinel-only configuration before system cases.
+        Set-MatrixFile $overrideConfig 'missing' ''
+        [void](Invoke-Oracle $exe @('config','--local','--unset','remote.origin.url') $configEnv)
+        Write-Output "I324_NESTED_INCLUDE_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=8 source_only=true"
+        # System-root differential, still source-only native bin evidence.
+        # All writes stay in the extracted package or generated fixture.
+        # No harness file I/O targets the real Windows common-data folder.
+        $knownData = [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData,[Environment+SpecialFolderOption]::DoNotVerify)
+        if ([string]::IsNullOrWhiteSpace($knownData) -or -not [IO.Path]::IsPathFullyQualified($knownData)) {
+            throw 'CommonApplicationData location unavailable; no system classification.'
+        }
+        if ([IO.Path]::GetFullPath($knownData).TrimEnd('\','/').Equals([IO.Path]::GetFullPath($programData).TrimEnd('\','/'),[StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Fixture ProgramData must differ from OS common-data folder.'
+        }
+        $programDataGit = Join-Path $programData 'Git'
+        $programDataCfg = Join-Path $programDataGit 'config'
+        [IO.Directory]::CreateDirectory($programDataGit) | Out-Null
+        Write-Fixture $programDataCfg "[i324]`n    profile = programdata-marker"
+        $packageEtc = Join-Path $install 'etc'
+        $legacyEtc = Join-Path $install 'mingw64/etc'
+        foreach ($dir in @($packageEtc,$legacyEtc)) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
+        $systemCfg = Join-Path $packageEtc 'gitconfig'
+        $systemAttr = Join-Path $packageEtc 'gitattributes'
+        $legacyCfg = Join-Path $legacyEtc 'gitconfig'
+        $legacyAttr = Join-Path $legacyEtc 'gitattributes'
+        Write-Fixture $legacyCfg "[i324]`n    profile = legacy-negative"
+        Write-Fixture $legacyAttr 'i324-fixture.txt i324=legacy-negative'
+        $explicitSystem = Join-Path $root 'explicit system.cfg'
+        $systemEnv = $envBase.Clone()
+        $systemEnv['GIT_CONFIG_NOSYSTEM'] = '0'
+        $systemEnv['GIT_ATTR_NOSYSTEM'] = '0'
+        # Keep the earlier HOME/XDG config negatives, but suppress them
+        # via the already tested explicit missing global fixture.
+        Set-MatrixFile $overrideConfig 'missing' ''
+        $systemEnv['GIT_CONFIG_GLOBAL'] = $overrideConfig
+        [void](Invoke-Oracle $exe @('config','--local','--unset','core.attributesFile') $envBase)
+        Set-MatrixFile $xdgAttr 'missing' ''
+        function Assert-SystemCase([hashtable]$EnvironmentCase,[string[]]$ExpectedValues,[string[]]$ExpectedPaths,[string]$ExpectedAttribute,[string]$ExpectedSystemRoot,[bool]$ConfigEnabled,[bool]$AttrEnabled,[string]$Case) {
+            $result = Invoke-Oracle $exe @('config','--show-origin','--null','--includes','--get-all','i324.profile') $EnvironmentCase
+            $fields = $result.Split([char]0)
+            if ($ExpectedValues.Count -ne $ExpectedPaths.Count -or $fields.Count -ne (2 * $ExpectedValues.Count + 1) -or $fields[-1] -cne '') {
+                throw "I324 system origin framing/count mismatch case=$Case; output withheld."
+            }
+            for ($i = 0; $i -lt $ExpectedValues.Count; $i++) {
+                Assert-Equal $fields[2 * $i + 1] $ExpectedValues[$i] "$Case-value-$i"
+                $origin = $fields[2 * $i]
+                if (-not $origin.StartsWith('file:',[StringComparison]::Ordinal)) { throw "Unexpected system origin kind case=$Case" }
+                $path = $origin.Substring(5).Replace('\','/')
+                $expectedPath = $ExpectedPaths[$i].Replace('\','/')
+                $localAlias = $expectedPath -ceq '.git/config' -and $path.Equals((Join-Path $fixture '.git/config').Replace('\','/'),[StringComparison]::OrdinalIgnoreCase)
+                if (-not $localAlias -and -not $path.Equals($expectedPath,[StringComparison]::OrdinalIgnoreCase)) {
+                    throw "I324 system origin mismatch case=$Case index=$i; output withheld."
+                }
+            }
+            # Detect unexpected nonempty configuration origins even if they
+            # contain no i324.profile marker. Empty/absent roots stay unproved.
+            $all = Invoke-Oracle $exe @('config','--show-origin','--null','--list','--includes') $EnvironmentCase
+            $allFields = $all.Split([char]0)
+            if ($allFields.Count % 2 -ne 1 -or $allFields[-1] -cne '') { throw "Unexpected full origin framing case=$Case" }
+            $allowed = @($ExpectedPaths | ForEach-Object { $_.Replace('\','/') }) + @((Join-Path $fixture '.git/config').Replace('\','/'))
+            for ($i = 0; $i -lt $allFields.Count - 1; $i += 2) {
+                $origin = $allFields[$i]
+                if (-not $origin.StartsWith('file:',[StringComparison]::Ordinal) -or $origin.Substring(5).Replace('\','/') -notin $allowed) {
+                    throw "Unexpected full config origin case=$Case; output withheld."
+                }
+            }
+            Assert-Equal ((Invoke-Oracle $exe @('check-attr','i324','--','i324-fixture.txt') $EnvironmentCase).Trim()) "i324-fixture.txt: i324: $ExpectedAttribute" "$Case-attribute"
+            if ($ReferenceVersion -and $ConfigEnabled) {
+                Assert-MatrixPaths (Invoke-Oracle $exe @('var','GIT_CONFIG_SYSTEM') $EnvironmentCase) @($ExpectedSystemRoot) "$Case-var-system"
+            }
+            if ($ReferenceVersion -and $AttrEnabled) {
+                Assert-MatrixPaths (Invoke-Oracle $exe @('var','GIT_ATTR_SYSTEM') $EnvironmentCase) @($systemAttr) "$Case-var-attr"
+            }
+            Write-Output "I324_SYSTEM_MATRIX version=$release case=$Case config=$($ExpectedValues -join ',') attributes=$ExpectedAttribute result=pass"
+        }
+        Write-Fixture $systemCfg "[i324]`n    profile = system-root"
+        Write-Fixture $systemAttr 'i324-fixture.txt i324=system-root'
+        Assert-SystemCase $systemEnv @('system-root','local-sentinel') @($systemCfg,'.git/config') 'system-root' $systemCfg $true $true 'default-root'
+        $noSystem = $systemEnv.Clone()
+        $noSystem['GIT_CONFIG_NOSYSTEM'] = '1'
+        Assert-SystemCase $noSystem @('local-sentinel') @('.git/config') 'system-root' $systemCfg $false $true 'config-disabled'
+        $noAttr = $systemEnv.Clone()
+        $noAttr['GIT_ATTR_NOSYSTEM'] = '1'
+        Assert-SystemCase $noAttr @('system-root','local-sentinel') @($systemCfg,'.git/config') 'unspecified' $systemCfg $true $false 'attributes-disabled'
+        Set-MatrixFile $systemCfg 'empty' ''
+        Set-MatrixFile $systemAttr 'empty' ''
+        Assert-SystemCase $systemEnv @('local-sentinel') @('.git/config') 'unspecified' $systemCfg $true $true 'default-empty'
+        Set-MatrixFile $systemCfg 'missing' ''
+        Set-MatrixFile $systemAttr 'missing' ''
+        Assert-SystemCase $systemEnv @('local-sentinel') @('.git/config') 'unspecified' $systemCfg $true $true 'default-missing'
+        Write-Fixture $systemCfg "[i324]`n    profile = system-root"
+        Write-Fixture $systemAttr 'i324-fixture.txt i324=system-root'
+        $explicitEnv = $systemEnv.Clone()
+        $explicitEnv['GIT_CONFIG_SYSTEM'] = $explicitSystem
+        Write-Fixture $explicitSystem "[i324]`n    profile = explicit-system"
+        Assert-SystemCase $explicitEnv @('explicit-system','local-sentinel') @($explicitSystem,'.git/config') 'system-root' $explicitSystem $true $true 'explicit-system'
+        Set-MatrixFile $explicitSystem 'empty' ''
+        Assert-SystemCase $explicitEnv @('local-sentinel') @('.git/config') 'system-root' $explicitSystem $true $true 'explicit-empty'
+        Set-MatrixFile $explicitSystem 'missing' ''
+        Assert-SystemCase $explicitEnv @('local-sentinel') @('.git/config') 'system-root' $explicitSystem $true $true 'explicit-missing'
+        # Positive control: the otherwise ignored synthetic ProgramData file
+        # can be consumed through an explicit include. No host file is read
+        # by our harness; this is not a proof of child I/O containment.
+        $pdPath = $programDataCfg.Replace('\','/')
+        Write-Fixture $systemCfg "[i324]`n    profile = system-root`n[include]`n    path = $pdPath"
+        Assert-SystemCase $systemEnv @('system-root','programdata-marker','local-sentinel') @($systemCfg,$programDataCfg,'.git/config') 'system-root' $systemCfg $true $true 'explicit-programdata-include'
+        Write-Output "I324_SYSTEM_MATRIX_COMPLETE version=$release image=mingw64/bin/git.exe archive_sha256=$($receipt.Sha) image_sha256=$imageHash cases=9 source_only=true known_folder_distinct_from_fixture=true host_known_folder_untested=true"
         return
     }
     # Observe the actual rebound sender in the same spelling used by

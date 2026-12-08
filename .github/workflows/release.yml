@@ -1,18 +1,26 @@
 name: Release
+run-name: Release ${{ inputs.tag || github.ref_name }}
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated release tag
+        required: true
+        type: string
   push:
     tags:
       - 'v*'
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: write
 
 env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -20,19 +28,81 @@ jobs:
   gate:
     name: Release preflight
     runs-on: macos-15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      commit: ${{ steps.target.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
+      - name: Resolve immutable release source
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-][A-Za-z0-9.-]+)?$ ]]
+          ref="refs/tags/$RELEASE_TAG"
+          test "$(git cat-file -t "$ref")" = tag
+          commit=$(git rev-parse "$ref^{commit}")
+          git merge-base --is-ancestor "$commit" origin/main
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Check release availability
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$RELEASE_TAG" <<< "$releases"; then
+            echo "Release already exists for $RELEASE_TAG" >&2
+            exit 1
+          fi
+      - name: Require a cancelled tag run for manual recovery
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs"
+          gh api --paginate "$api?event=push&branch=$RELEASE_TAG&per_page=100" --jq '.workflow_runs[] | [.conclusion, .run_attempt, .head_sha] | @tsv' > "$RUNNER_TEMP/tag-results"
+          test "$(cat "$RUNNER_TEMP/tag-results")" = "$(printf 'cancelled\t1\t%s' "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")")"
+          gh api --paginate "$api?event=workflow_dispatch&per_page=100" --jq '.workflow_runs[] | select(.conclusion == "failure" or .run_attempt > 1) | .display_title' > "$RUNNER_TEMP/failed-releases"
+          if grep -Fxq "Release $RELEASE_TAG" "$RUNNER_TEMP/failed-releases"; then
+            echo "Prior publication failed for $RELEASE_TAG" >&2
+            exit 1
+          fi
+      - name: Verify existing PR checks
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ steps.target.outputs.commit }}
+        run: |
+          if proof=$(python3 scripts/verified_pr_ci.py "$TARGET"); then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+            echo "Reusing $proof" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Check out release source
+        env:
+          TARGET: ${{ steps.target.outputs.commit }}
+        run: git checkout --detach "$TARGET"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
-
+      - name: Verify tag and publication surfaces
+        if: steps.evidence.outputs.verified == 'true'
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '[.packages[].version] | unique | select(length == 1) | first')
+          test "$RELEASE_TAG" = "v$version"
+          ./scripts/validate_public_site.sh "$RELEASE_TAG"
+          ./scripts/validate_installers.sh
       - uses: Swatinem/rust-cache@v2
-
+        if: steps.evidence.outputs.verified != 'true'
       - name: Release preflight
-        run: ./scripts/release_preflight.sh "${GITHUB_REF_NAME}"
+        if: steps.evidence.outputs.verified != 'true'
+        run: ./scripts/release_preflight.sh "$RELEASE_TAG"
 
   # ── macOS ARM64 ─────────────────────────────────────────────────────────
   build-macos-arm:
@@ -41,6 +111,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
@@ -65,6 +137,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
@@ -90,6 +164,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
@@ -119,6 +195,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
@@ -148,6 +226,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
@@ -169,11 +249,12 @@ jobs:
   # ── Release: collect artifacts, checksum, publish ───────────────────────
   release:
     name: Create GitHub Release
-    needs: [build-macos-arm, build-macos-intel, build-linux-x86, build-linux-arm, build-windows]
+    needs: [gate, build-macos-arm, build-macos-intel, build-linux-x86, build-linux-arm, build-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.gate.outputs.commit }}
           fetch-depth: 0
 
       - name: Download all artifacts
@@ -194,7 +275,7 @@ jobs:
       - name: Detect pre-release
         id: prerelease
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          TAG="${RELEASE_TAG}"
           if echo "$TAG" | grep -qE '^v[0-9]+(\.[0-9]+)*-(alpha|beta|rc|pre|dev)\.'; then
             echo "is_prerelease=true" >> $GITHUB_OUTPUT
           else
@@ -206,8 +287,8 @@ jobs:
           IS_PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          PREVIOUS_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -vx "$TAG" | head -n 1 || true)"
+          TAG="${RELEASE_TAG}"
+          PREVIOUS_TAG="$(git describe --abbrev=0 --match 'v*' HEAD^ || true)"
           RELEASE_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           RAW_URL_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}"
           TAG_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/tag"
@@ -279,11 +360,10 @@ jobs:
           } > RELEASE_BODY.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          fail_on_unmatched_files: true
-          body_path: RELEASE_BODY.md
-          prerelease: ${{ steps.prerelease.outputs.is_prerelease }}
-          files: dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
+        run: |
+          args=()
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes-file RELEASE_BODY.md "${args[@]}" dist/*

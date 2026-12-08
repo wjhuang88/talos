@@ -909,12 +909,12 @@ fn test_resolve_model_limits_user_config_takes_precedence_over_catalog() {
     let config = Config {
         variant: None,
         provider: "anthropic".to_string(),
-        model: "claude-sonnet-4-5".to_string(),
+        model: "claude-haiku-4-5".to_string(),
         providers: HashMap::from([(
             "anthropic".to_string(),
             ProviderConfig {
                 models: HashMap::from([(
-                    "claude-sonnet-4-5".to_string(),
+                    "claude-haiku-4-5".to_string(),
                     ModelConfig {
                         azure_deployment: None,
                         azure_shape: None,
@@ -1227,9 +1227,9 @@ fn test_provider_authenticated_returns_false_when_no_key() {
 fn test_set_active_model_sets_provider_from_catalog() {
     let mut config = Config::default();
     config
-        .set_active_model("anthropic/claude-sonnet-4-5")
+        .set_active_model("anthropic/claude-haiku-4-5")
         .expect("operation should succeed");
-    assert_eq!(config.model, "claude-sonnet-4-5");
+    assert_eq!(config.model, "claude-haiku-4-5");
     assert_eq!(config.provider, "anthropic");
     assert!(config.providers.contains_key("anthropic"));
 }
@@ -1238,9 +1238,9 @@ fn test_set_active_model_sets_provider_from_catalog() {
 fn test_set_active_model_openai() {
     let mut config = Config::default();
     config
-        .set_active_model("gpt-4o-2024-05-13")
+        .set_active_model("gpt-daybreak-blue-latest")
         .expect("operation should succeed");
-    assert_eq!(config.model, "gpt-4o-2024-05-13");
+    assert_eq!(config.model, "gpt-daybreak-blue-latest");
     assert_eq!(config.provider, "openai");
     assert!(config.providers.contains_key("openai"));
 }
@@ -1520,9 +1520,9 @@ fn test_set_active_model_unique_bare_id_still_works() {
         ..Default::default()
     };
     config
-        .set_active_model("gpt-4o-2024-05-13")
+        .set_active_model("gpt-daybreak-blue-latest")
         .expect("operation should succeed");
-    assert_eq!(config.model, "gpt-4o-2024-05-13");
+    assert_eq!(config.model, "gpt-daybreak-blue-latest");
     assert_eq!(config.provider, "openai");
 }
 

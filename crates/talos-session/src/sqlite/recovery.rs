@@ -49,6 +49,15 @@ impl RecoveryWorkBudget {
         budget.external_stop = Some(Arc::new(stopped));
         budget
     }
+    /// Bound SQLite work by the caller's absolute deadline and the ten-second maximum.
+    pub fn until_with_cancellation_check(
+        deadline: Instant,
+        stopped: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Self {
+        let mut budget = Self::with_cancellation_check(Duration::from_secs(10), stopped);
+        budget.deadline = budget.deadline.min(deadline);
+        budget
+    }
     /// Stop all clones of this operation's budget.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
@@ -2434,5 +2443,17 @@ mod tests {
             .query_row("SELECT count(*) FROM recovery_sources", [], |r| r.get(0))
             .expect("count");
         assert_eq!(count, 1);
+    }
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_budget_inherits_absolute_caller_deadline() {
+        let deadline = Instant::now() + Duration::from_millis(250);
+        let budget = RecoveryWorkBudget::until_with_cancellation_check(deadline, || false);
+        assert_eq!(budget.deadline, deadline);
     }
 }

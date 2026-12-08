@@ -6,6 +6,10 @@ use talos_provider::mock::MockProvider;
 
 async fn running_shell_is_cleaned_up(shutdown: bool) {
     if !talos_sandbox::create_sandbox().is_available() {
+        assert!(
+            std::env::var_os("TALOS_REQUIRE_NATIVE_SHELL_CLEANUP").is_none(),
+            "native sandbox unavailable on the required acceptance runner"
+        );
         eprintln!("native sandbox unavailable; running-shell acceptance is not verified here");
         return;
     }
@@ -47,33 +51,48 @@ async fn running_shell_is_cleaned_up(shutdown: bool) {
             RuntimeCommand::Interrupt
         })
         .expect("cancel running shell");
-        loop {
+        let terminal_error = loop {
             match host.recv().await.expect("cancellation terminal") {
-                RuntimeOutput::Stopped if shutdown => break,
+                RuntimeOutput::Stopped if shutdown => break None,
                 RuntimeOutput::Completed { status } if !shutdown => {
                     assert_eq!(status, TerminalStatus::Cancelled);
-                    break;
+                    break None;
                 }
-                RuntimeOutput::Error(error) => panic!("cleanup not confirmed: {error}"),
+                RuntimeOutput::Error(error) => break Some(error),
                 _ => {}
             }
-        }
+        };
+        let mut observations = Vec::new();
         // The receipt must precede the visible terminal. A zombie has stopped
         // executing; only its OS parent can reap an orphaned grandchild.
         for name in ["leader.pid", "descendant.pid"] {
-            let pid = std::fs::read_to_string(workspace.0.join(name)).expect("fixture PID");
-            let pid = pid.trim().parse::<u32>().expect("numeric PID");
-            let state = std::process::Command::new("ps")
-                .args(["-p", &pid.to_string(), "-o", "stat="])
-                .output()
-                .expect("native process state inspection");
-            let state = String::from_utf8_lossy(&state.stdout);
-            assert!(
-                state.trim().is_empty() || state.trim().starts_with('Z'),
-                "{name} still executing at terminal: {state}"
-            );
+            let state = (|| -> std::io::Result<String> {
+                let pid = std::fs::read_to_string(workspace.0.join(name))?;
+                let pid = pid.trim().parse::<u32>().map_err(std::io::Error::other)?;
+                let output = std::process::Command::new("ps")
+                    .args(["-p", &pid.to_string(), "-o", "stat="])
+                    .output()?;
+                let state = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+                if output.status.success() && !state.is_empty() {
+                    return Ok(state);
+                }
+                if output.status.code() == Some(1)
+                    && output.stdout.is_empty()
+                    && output.stderr.is_empty()
+                {
+                    return Ok(String::new());
+                }
+                Err(std::io::Error::other(format!("unexpected ps result: {}", output.status)))
+            })();
+            observations.push((name, state));
         }
-        assert!(!workspace.0.join("late").exists());
+        let late = workspace.0.join("late").exists();
+        assert!(
+            terminal_error.is_none()
+                && observations.iter().all(|(_, state)| state.as_ref().is_ok_and(|s| s.is_empty() || s.starts_with('Z')))
+                && !late,
+            "cleanup not confirmed: terminal={terminal_error:?}, processes={observations:?}, late={late}"
+        );
         if !shutdown {
             host.try_send(RuntimeCommand::Shutdown).expect("shutdown");
             loop {

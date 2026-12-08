@@ -59,7 +59,7 @@ impl ProviderAutoPermissionAssessor {
             Message::User { content: payload },
         ];
         crate::bounded_model::invoke_auto_review(
-            self.provider.as_ref(),
+            self.provider_for_dispatch(None)?,
             &messages,
             remaining,
             MAX_AUTO_ASSESSOR_OUTPUT_BYTES,

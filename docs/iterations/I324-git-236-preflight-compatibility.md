@@ -1,6 +1,6 @@
 # Iteration I324: GIT-COMPAT-001 Targeted Older-Git Query Compatibility
 
-> Document status: Active / Claimed (effective #920 merge `067dd3d4f5fd0fac910ac7f52bd23ee7f8f5bb80`)
+> Document status: Active / Claimed (effective #920; production decision-blocked after reviewed I350 handoff)
 > Published plan date: 2026-11-11
 > Current objective (maintainer correction 2026-11-19): keep already-authorized CLI preflight where supported and replace only query forms unsupported on older Git (first: `git var GIT_ATTR_SYSTEM/GLOBAL`), preserving prepared-operation authority.
 > MVP deliverable: structured Checkout and Commit on native Windows Git 2.36.1 pass the admitted preflight and post-approval validation path; tested with older/newer Git.
@@ -18,8 +18,8 @@
 | Governance Claim PR | #920 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested implementation of the 2026-11-10 gix design on 2026-11-11 (conversation). Single-maintainer fallback is proposed for documentation-only claim because no separate reviewing maintainer is available; exact-head CI, both governance validators and no-overlap merge-time CAS are mandatory. No source implementation or security acceptance is claimed by this PR. Subsequent implementation requires independent Git authorization/security/API review and native Windows evidence. |
-| Implementation PR | Draft #928 (T0 source/API audit only; no production implementation yet) |
-| Last Updated | 2026-11-20 |
+| Implementation PR | #928, #1138, #1140, #1148, #1151, #1152 merged (test-only); #1153 merged decision evidence; production not started |
+| Last Updated | 2026-12-04 |
 | Handoff / Release Condition | Exact-head independent Git authorization/security review, both governance validators, native Windows acceptance, no scope overlap; retain Review until actual evidence. |
 
 ## Selection inventory and non-overlap (2026-11-11)
@@ -359,3 +359,390 @@ hasconfig, path aliases, linked worktree, explicit empty override variable,
 missing HOME or Windows known-folder/ProgramData proof. It does not convert
 origin absence into a negative filesystem witness. Preserve strict D1 and
 all existing admission/identity/budget requirements; #919 stays Open.
+
+
+## 2026-11-29 B system-root and historical ProgramData distinction
+
+#1058 merged `f82f81bc8a63bca6e92b5bb40cbab234079cd04d`; exact head
+`37795018d45b337748118625c53f3ccffc17634a`, CI #4753 attempt 2 success
+11/11, 42/42 source-only rows, both governance validators and remote
+reconciliation passed, [independent APPROVE](https://github.com/wjhuang88/talos/pull/1058#issuecomment-7241415915).
+First-attempt macOS binding deadline failure remains recorded in
+[#612](https://github.com/wjhuang88/talos/issues/612#issuecomment-7241697831).
+Rerun success is not a root-cause fix.
+
+**Source correction hypothesis:** The original
+[Git for Windows 2.24.0 announcement, 2019-11-04](https://groups.google.com/g/git-for-windows/c/YwRMIxDFihk/m/_8yzNqxGEwAJ)
+explicitly records the move from split mingw64/etc and ProgramData system
+configuration to installation-root etc/gitconfig and etc/gitattributes.
+Direct inspection of pinned
+[2.36.1 config.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/config.c#L2041-L2122)
+and [2.47.1 config.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/config.c#L2003-L2095)
+shows one system config root from GIT_CONFIG_SYSTEM or system_path(ETC_GITCONFIG),
+followed by global/local roots; see
+[2.36.1 runtime prefix](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/exec-cmd.c#L40-L60),
+[2.47.1 runtime prefix](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/exec-cmd.c#L46-L66)
+and the pinned Makefiles. The native startup environment functions in
+compat/mingw.c have HOME fallback logic, not a ProgramData config lookup.
+Consequently ProgramData may be an obsolete unconditional-root requirement
+for these exact versions, rather than a new Known Folder implementation
+requirement. Prior negative env-marker observations alone did not establish
+this; do not reinterpret them as proof. Explicitly configured ProgramData
+paths/includes still require normal exact admission and source validation.
+A revised source contract requires independent review and acceptance.
+
+Candidate adds nine cases per pinned MinGit version (18 new, 60 cumulative):
+default root with conflicting legacy-root and synthetic ProgramData
+markers, independently disabled system config/attributes, empty/missing
+default roots, populated/empty/missing explicit system config override,
+and positive explicit include of the synthetic ProgramData file.
+Compare exact ordered marker origins and values plus all nonempty config
+origins (no values logged), ordinary attribute consumption and newer
+enabled var root outputs. The disabled var exit status is not tested.
+Use .NET CommonApplicationData folder lookup with DoNotVerify to distinguish
+the real OS location from the synthetic PROGRAMDATA/ALLUSERSPROFILE
+environment; no harness file read/write targets the actual Known Folder
+or installed Git. This is not a direct trace of child filesystem reads
+or a proof of negative source absence. Empty/absent extra sources and actual
+host Known Folder file consumption remain untested by the oracle; source
+review is required to support the correction. All writes stay within the
+disposable extracted package/repository. Preserve exact hashes, prior 42
+cases, existing process and step timeouts. Native CI and independent review
+pending; no local Windows/PowerShell execution claimed.
+
+Strict D1 remains effective. No production authority, generalized Windows
+source trust, installed Scoop equivalence, or runtime activation. This
+experiment is not proof of complete loader/search closure.
+
+
+## 2026-12-02 B nested include and conditional URL source matrix
+
+#1062 merged `7ca4328496526f4a23bab14706d53c4ef08a2085` after exact head
+`abb183d4e80ee23809cbff04e5e9ac9fb13dfbfc`, [CI #4976](https://github.com/wjhuang88/talos/actions/runs/46817174523)
+12/12 success, 60/60 native source-only rows, both governance checks and
+[independent APPROVE](https://github.com/wjhuang88/talos/pull/1062#issuecomment-7335973382).
+Prior Windows workspace and macOS plugin timeout receipts remain historical,
+not root-cause fixes. The ProgramData source hypothesis remains bounded to the
+pinned native binary and fixture; no Scoop or loader equivalence follows.
+
+This test-only candidate extends the same checksum-pinned MinGit oracle by
+eight rows per version (16 new, 76 cumulative). Relative nested includes
+resolve against the including config; test populated, empty and missing
+grandchild files. `hasconfig:remote.*.url` matches a later local URL, does
+not match a different URL, and does not match an absent URL. Direct and
+nested URL declarations in conditionally included files must fail with
+exit 128 and the exact diagnostic fragment. The ordinary oracle still
+requires exit zero; negative cases specify both exit and diagnostic, never
+reinterpret arbitrary failures. Successful rows retain ordered NUL-framed
+marker origin/value assertions and reference-version root-only checks.
+Restore the local sentinel-only config before the unchanged system rows.
+All URLs use example.invalid; no remote action or network query added.
+All writes stay in the disposable fixture; pinned versions and existing
+process/step timeouts are unchanged.
+
+Exact-tag source: [2.36.1 config.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/config.c#L141-L443)
+and [2.47.1 config.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/config.c#L144-L451).
+Local Git 2.47.3 Linux semantic smoke on disposable fixtures: 8/8 and
+cleanup sentinel passed, ordered origin/value pairs and two refusal diagnostics
+checked. This is not execution of the PowerShell script or pinned Windows
+binaries. Native exact-head CI and independent review are pending. The
+10-level upstream include bound is source evidence only, not a tested
+boundary here; aliases, linked worktree, absent HOME, direct child-read
+and negative-absence proof, and original Scoop acceptance remain unresolved.
+Strict D1 remains operative. No production activation, permission change,
+new dependency, user-facing behavior change or #919 closure.
+
+
+## 2026-12-02 B decision checkpoint after native matrix
+
+#1133 merged `f669daa2fdf477bf030b27bb03886da5e044f4d2`; exact head
+`ece8f4390a61fc2c0bfb8c82a9132ae7be560a6b`, CI #4989 12/12 success,
+76/76 native source-only rows, both governance checks and independent
+APPROVE [7339529032](https://github.com/wjhuang88/talos/pull/1133#issuecomment-7339529032).
+All four expected refusal receipts passed; no rebound/Scoop equivalence,
+child I/O or absence proof. Prior published plan and scope unchanged.
+
+The [option B decision checkpoint](../proposals/i324-b-source-specific-trust-contract.md#2026-12-02--bounded-decision-after-76-native-source-rows)
+now maps the actual Accepted ADR-089 and source code to A (strict D1) and
+B1 (conditional trusted installation with an independently established
+enforcing boundary). B1 is proposed exact policy text, not accepted;
+ordinary Scoop enforcement remains unidentified. Require independent
+security/API disposition of concrete alternatives and any resolver-source
+extension before a binding decision. Do not expand the matrix by default.
+No runtime code or permission changes. D1 remains the conservative gate,
+existing accepted missing-query refusal remains operative, #919 stays Open.
+
+Independent review [7341676628](https://github.com/wjhuang88/talos/pull/1135#issuecomment-7341676628)
+selected A, rejected B1 runtime activation, and requested documentation
+changes for overlapping repository/loader namespace control (worktree cwd).
+Revised B1 text retains repository/config/input attackers in scope and
+requires independent enforcement of separation; no such mechanism is
+identified. CI #5005 passed all six applicable jobs, six scope-skipped;
+review remains a separate gate. Bounded pure supplied-input lexical
+nomination may be developed as non-activating evidence, not production
+permission. No Accepted ADR or product change. Re-review and fresh CI
+required on the revised head.
+
+
+## 2026-12-02 bounded supplied-input lexical root candidate
+
+#1135 merged `519f756d6f0f62b1b650beedbd269936dff54fe7`; exact head
+`6f6653af37b62bfe083f4e2553896639bc202b0a`, CI #5013 SUCCESS (six
+applicable jobs, six scope-skipped), independent
+[publication APPROVE](https://github.com/wjhuang88/talos/pull/1135#issuecomment-7347480940).
+A retained; B1 and runtime activation NOT APPROVED. Accepted ADR unchanged.
+
+The next candidate is one isolated Rust integration-test target
+`crates/talos-tools/tests/i324_lexical_roots.rs`, with no production module,
+call site, dependency or permission change. Its supplied synthetic legacy
+source model and prefix do not identify or authenticate any actual writer.
+Source basis: exact Git for Windows 2.36.1
+[path.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/path.c#L1562-L1583),
+[config.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/config.c#L2041-L2064)
+and [attr.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/attr.c#L841-L856).
+It derives four root-query candidates (two ordered global config roots) from
+explicit prefix, HOME/XDG and caller-supplied effective attribute value,
+without observing filesystem existence. Missing/empty files are not omitted.
+For the old model only, APPDATA does not select XDG roots. The model does not
+parse or attest the effective configuration/include chain, apply modern
+APPDATA selection, select a writer or infer trusted prefix. Deliberately
+restrict input to unambiguous slash-spelled drive-absolute lexical forms
+and simple HOME expansion; reject relative/unsupported forms, ambiguous
+environment, Git override variables, unknown model, unresolved config and
+child/target contexts. Do not interpret refusal as an upstream Git limitation.
+Nine named test groups exercise success/order and rejection; no host access,
+ambient environment, child process, gix repository open, permission token or
+runtime invocation. No local Rust toolchain available; exact-head CI must
+compile and execute the tests, and independent technical/security review is
+required. CI must not be treated as native writer or 17 MiB product acceptance.
+The separate #4657 current-Git residual is deferred from this slice, not
+formally transferred or resolved. #919 stays Open.
+
+
+## 2026-12-02 supplied attribute layer composition
+
+#1138 merged `c6ad5b4e55d7922fd64b0db87876dddf6603bac0`; final head
+`a4f181720db6ae4860a8bef17fb330fc66e3f730`, [CI #5016](https://github.com/wjhuang88/talos/actions/runs/46899536959)
+12/12, nine named Windows lexical-root tests passed. #5015 was cancelled
+after format failures; final commit changed formatting only, verified
+against the prior [independent REQUEST CHANGES](https://github.com/wjhuang88/talos/pull/1138#issuecomment-7347913589).
+A separate final-head independent approval was not found in the retrieved
+review/comments; do not invent one. The observed merge is not production
+acceptance. A retained, B1/runtime NOT APPROVED.
+
+This candidate reuses #928's existing test-only
+`checkout_state::select_captured_target_filter` validation and matcher.
+The new test-only layered entry point requires explicit supplied state for
+each system/global/info source (Missing, Present, Unresolved); unresolved
+refuses even when a higher source would override the result. Missing and
+empty are supplied synthetic inputs, not filesystem evidence. Load system,
+global, target ancestors from the committed supplied tree, then info, into
+one gix Search; preserve the original tree-only entry point and its macro
+behavior. Combined mode conservatively refuses all explicit macro
+definitions until cross-layer parity is proved; malformed assignments,
+forged target OIDs and cumulative byte/entry limits refuse. Distinguish
+no matching filter from explicit !filter reset and -filter unset. This
+does not resolve configured driver effects, actual source paths, object
+admission, absence, case/alias or stale evidence. No filesystem access,
+ambient environment, subprocess, new dependency, runtime call site or
+permission change in the new evaluator.
+
+Four new named Rust tests cover seven precedence/reset lookups, every
+unresolved external state, empty/missing supplied state, malformed/macros,
+non-UTF-8 selected values, forged OID and cumulative byte budget. Local
+Linux Git 2.47.3 isolated fixture oracle passed 7/7 for global/frozen-index/info
+with system attributes disabled (system-only path unspecified). This is
+not Rust execution, system-source differential or native target-source
+product acceptance; the test-only frozen index is deliberately populated
+with the target bytes, not a production substitute for --source.
+Rust compiler/rustfmt unavailable locally; exact-head CI compilation,
+format and named-test receipts pending, independent review required.
+#4657 deferred; #919 stays Open. No Accepted ADR amendment or activation.
+
+
+## 2026-12-03 cross-layer macro parity probe
+
+#1140 merged `e11dd01092ae027f00594f7e57f362588c8ec980`, exact head
+`5a2d5f41192439ea1e3e04213d27fa60df054d47`,
+[CI #5027](https://github.com/wjhuang88/talos/actions/runs/46916889412)
+12/12 success and four named layered tests in Windows job 143589442469.
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1140#issuecomment-7350808454)
+confirmed formatting and four focused tests, no new findings. The six intervening
+main commits did not change candidate paths or the Accepted ADR.
+
+This bounded follow-up adds a separate integration-test target
+`crates/talos-tools/tests/i324_macro_parity.rs`. It uses the existing exact
+gix-attributes 0.37.1 dev dependency, supplied byte buffers and fresh search
+metadata only. Eleven fixed lookups in five named tests cover cross-layer
+definition/use, later definitions, direct overrides, unset vs explicit reset,
+ignored nested macro definitions, a finite macro chain and a small cycle.
+The synthetic system-layer case is separate from the ten other lookups.
+Exact-tag Git source:
+[2.36.1](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/attr.c#L1029-L1137)
+and [2.47.1](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/attr.c#L1102-L1208).
+A higher-layer macro definition can change a lower-layer rule, so separate
+per-layer filter results cannot simply be merged.
+
+Re-ran a disposable Linux Git 2.47.3 worktree oracle for ten of the eleven
+lookups: 10/10 exact NUL path/attribute/value triples, with system attrs
+disabled, isolated HOME/XDG, explicit global config/attribute paths and empty
+template. The initial fixture setup omitted the empty .git/info directory;
+corrected setup and reran all ten. Nested macro definition emitted a warning.
+Native unspecified alone cannot distinguish no assignment from explicit reset;
+the gix probes assert selected source presence separately. The synthetic
+system-layer case, general macro resource bounds, target --source parity,
+native pinned Windows differential and actual writer trust remain unproved.
+Upstream gitoxide main currently advertises 0.38.0, so its macro metadata
+implementation is a lead, not exact locked 0.37.1 source evidence; tests are
+required on the locked dependency. Local Rust/rustfmt absent, network
+installation unavailable; no Rust compile/fmt/test success claimed yet.
+
+Do not change the existing combined selector's macro refusal in this slice;
+the new independent test target is a parity gate, not a new production
+selector. No new dependency, runtime call site, file discovery, permission,
+or Accepted ADR changes. Obtain exact-head CI and independent review before
+merging. A retained, B1/runtime NOT APPROVED; no claim of general macro
+equivalence from fixed cases. #4657 deferred, #919 remains Open.
+
+
+Independent [REQUEST CHANGES](https://github.com/wjhuang88/talos/pull/1148#issuecomment-7364085443)
+reported 5/5 focused tests and fmt passing, but questioned the nested source
+root argument. CI #5051 macOS preflight and remaining completed non-Windows
+jobs passed; Windows workspace was cancelled and its aggregate failed.
+No completed native Windows acceptance is claimed.
+
+The review suggests passing `nested` as root to the gix buffer API.
+Current upstream gix-glob `List::from_bytes` documents that a relative
+source path uses an empty root and derives the base by stripping that
+root from the source parent. Passing `nested` for
+`nested/.gitattributes` would instead remove that directory base.
+This upstream main source is not the locked 0.29.1 release; exact-version
+source could not be retrieved here. Resolve the disagreement empirically
+on the locked dependency rather than treating either interpretation as
+proved. Preserve the repository-relative root argument, replace the
+nested fixture's pattern with anchored `/file.txt`, and require four
+lookups: nested/file.txt gets the root macro; file.txt, sibling/file.txt,
+and nested/deep/file.txt must have no assignment. Local Git 2.47.3 isolated
+worktree oracle actually executed all four exact NUL triples successfully.
+The revised test suite has five named tests and fourteen fixed lookups.
+The three new controls guard against widening scope; they do not activate
+macro support. Require exact-head locked-dependency CI and independent
+re-review; no production selector or authority change.
+
+Rebase on `bc3b2b832ac337acb786561fd73e5d7bb7eccc89`: three intervening
+main commits have no candidate-path overlap; retain previous evidence
+and original claim. #919 stays Open.
+
+
+## 2026-12-03 bounded macro composition candidate
+
+#1148 merged `aadc1557e467258e0db4c98071a3f4fe8aff505d`, exact head
+`a78b6cd6624fc9d29278a9dcb2fb5c4faccb6994`, CI #5065 SUCCESS 12/12,
+five named Windows tests in job 143987773584 (14 fixed lookups).
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1148#issuecomment-7366799503)
+resolved the earlier nested-root objection using locked gix-glob 0.29.1
+source and pinned fmt/focused tests. Existing macro refusal was retained
+in that evidence slice. Prior #5051 cancellation remains recorded.
+
+This follow-up changes only the existing cfg(test) layered selector:
+enable macros in system/global/root/info inputs in one fresh gix
+metadata collection and reject macro definitions in nested tree sources.
+The existing 4 MiB combined byte and 4096 tree-entry limits remain;
+add candidate-specific cumulative limits of 4096 parsed records, 64
+macro-definition records and 4096 assignments across all supplied
+layers before matching. These are deliberately conservative input limits
+chosen for this test-only candidate, not an ADR policy, proof of bounded
+wall time/allocations, or exhaustive native macro equivalence. Preserve
+strict parsing, missing/unresolved distinction, target OID validation,
+nested base, original tree-only entry point and selected non-UTF-8 refusal.
+
+Add two named tests exercising six cross-layer macro selections and
+inclusive/exclusive cardinality boundaries; update the prior macro
+refusal fixture to a nested definition while retaining malformed and
+forged-byte refusals. Existing #1148 tests remain unchanged. No new
+dependency, source I/O, ambient environment, runtime call site, permission
+or Accepted ADR change. This execution environment has no cargo/rustfmt;
+no local compile or test pass claimed for the new candidate. Require
+exact-head CI and independent review. Native pinned source equivalence,
+actual writer trust and Read admission/absence remain unproved.
+A retained, B1/runtime NOT APPROVED. #919 remains Open, #4657 deferred.
+
+
+## 2026-12-03 supplied effective Windows shell lookup candidate
+
+#1151 merged `fe11127ac4f749641ab59fe88f07bd5471b8e291`, exact head
+`98c3da81ac83cd2cd20ab2b6ef6eb222bd2ca831`, CI #5072 SUCCESS 12/12,
+six named Windows layered-filter tests in job 144034085056.
+Independent [re-review](https://github.com/wjhuang88/talos/pull/1151#issuecomment-7368756470)
+confirmed pinned fmt and six focused tests after the whitespace-only fix.
+Byte/entry equality and execution resource bounds remain unproved.
+
+Push is a distinct shell-effect obligation. Source review of exact
+Git for Windows tags:
+[2.36.1 run-command.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/run-command.c#L268-L286),
+[2.36.1 compat/mingw.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/compat/mingw.c#L1572-L1680),
+[2.36.1 exec-cmd.c](https://github.com/git-for-windows/git/blob/v2.36.1.windows.1/exec-cmd.c#L279-L320),
+[2.47.1 run-command.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/run-command.c#L277-L310),
+[2.47.1 compat/mingw.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/compat/mingw.c#L1667-L1785)
+and [2.47.1 builtin/var.c](https://github.com/git-for-windows/git/blob/v2.47.1.windows.1/builtin/var.c#L55-L58).
+The legacy shell command passes sh to mingw_spawnvpe, which uses
+path_lookup(cmd, 0); the newer git_shell_path queries the same lookup
+family and converts slashes. Per nonempty semicolon-delimited PATH
+directory, sh.exe precedes extensionless sh; an extensionless script
+may involve another interpreter. No direct match may lead to BusyBox.
+Git prepends its effective exec path during setup_path. Raw inherited
+PATH or a guessed usr/bin/sh.exe is therefore not sufficient evidence.
+
+Add a test-only shell module to the existing lexical-root integration
+target, reusing the conservative Windows path validator. A synthetic
+legacy profile and explicitly supplied effective PATH nominate ordered
+sh.exe/sh candidate pairs. Require supplied exact-path observations of
+all preceding candidates before selecting a regular sh.exe spelling.
+Unresolved/nonordinary observations, extensionless matches, unknown
+profile/effective PATH, unsupported path spellings and fallback refuse.
+No direct match is Unsupported, not proof that no native shell exists.
+Empty PATH segments are skipped; a conservative slash-spelled local
+drive-absolute subset, 64 segments, 16 KiB PATH and 252-byte directory
+limit avoid silently reproducing MAX_PATH truncation. Six named tests
+cover order, negative prefix completeness, unresolved/script refusal,
+fallback, lexical restrictions and budgets.
+
+These are synthetic inputs and pure selection only: no actual startup
+PATH proof, filesystem probes, negative witnesses, PE identity, shell
+dependency/startup-effect proof, new command, Read/Execute permission,
+receiver effect or runtime call site. A selected regular-file spelling
+is not proof that the file is a supported shell. Existing
+inspect_git_shell_path, receiver shell identity and final rediscovery
+remain unchanged. The profile/source equivalence, exact native Windows
+differential, evidence acquisition/revalidation and separate Push security
+review are still prerequisites. A retained, B1/runtime NOT APPROVED.
+This execution environment has no cargo/rustfmt; exact-head CI and
+independent technical/security review required. No local Rust/native
+Windows execution claimed. #919 remains Open; #4657 remains deferred.
+
+
+## 2026-12-04 — I350 handoff and I324 decision gate (non-operative)
+
+I324 remains actively claimed by @wjhuang88 under #920; the production path is decision-blocked, not delivered. [#928](https://github.com/wjhuang88/talos/pull/928) merged as `bcd63400d9556669f75478d3b77e404446d7390a` (test evidence only); [#931](https://github.com/wjhuang88/talos/pull/931) merged as `c13df1bc72bd51f665a79d1f4b47fec698f1e373` (non-binding proposal, not accepted ADR). The six unsupported query forms have merged test-only candidates #928/#1138/#1140/#1148/#1151/#1152; last test evidence `1a4da2d9017af85e6d15c326f16f247d98baea0f`, [CI #5084](https://github.com/wjhuang88/talos/actions/runs/47055155794) 12/12. The [source-set and stage decision #1153](https://github.com/wjhuang88/talos/pull/1153) merged `bfc0c317850b2a1851ab14684bc7580eedb50a4f`; its independent review retains A and rejects B1/runtime enablement. These are not product acceptance. The 76 native source-only rows use bin/git.exe, not production rebound writer; no original-environment 17 MiB Checkout/Commit success established. GIT-ENV-001/#1007 is already complete and must not be reopened or broadened.
+
+I350 / #1154 is Complete / Closed via [#1162](https://github.com/wjhuang88/talos/pull/1162) and [#1180](https://github.com/wjhuang88/talos/pull/1180), research publication `aeb65a55d338649edb2e851e61c55ea94a03ffba`, closure `483bf7f20af915bb03450e4877308af76ea17921`. [Reviewed handoff](https://github.com/wjhuang88/talos/issues/919#issuecomment-7414801054) and [proposal](../proposals/i350-external-native-program-trust-boundary.md) establish no independently enforced trust closure for ordinary Scoop; the candidate mechanisms are conditional, not deployed guarantees. I324 retains its original compatibility requirement, same claimant, accepted fixed native inspections, selected final writer and current unavailable-query refusal. No new claim or security authorization inferred from the handoff.
+
+### Maintainer decision alternatives — none newly accepted
+
+| Route | What it can deliver | Gate / limitation |
+| --- | --- | --- |
+| Retain A and original ordinary Scoop acceptance (current default) | Preserve security constraints and original #919 objective | Requires concrete independently enforced code/namespace evidence for the actual rebound writer throughout discovery/mutation, plus exact source/effect semantics. No viable ordinary Scoop mechanism established; remain decision-blocked. |
+| C: separately provisioned controlled native Git | Candidate for a narrower managed-deployment compatibility claim | Requires independently protected tool/namespace, actual enforcement on target OS, explicit new scope/claim and accepted contract. Does not satisfy ordinary Scoop acceptance by itself; no transparent writer substitution. |
+| B: explicit revised operator-trust threat model | Potentially changes which mutable installation actors are trusted | Requires an explicit security decision identifying excluded actors and demonstrably retaining the repository/cwd adversary boundary. Excluding installation/same-user attackers alone does not solve repository-controlled code selection. B1 remains NOT APPROVED; no implementation by default. |
+| D plus explicit product support-scope revision | Retain existing supported-query-only behavior and document unsupported older contexts / user-selected compatible Git | Requires separate maintainer product decision and evidence of working supported versions; no guessed minimum version, automatic upgrade/fallback or declaration that the original Git 2.36.1 acceptance passed. Cannot silently close #919 as delivered. |
+
+Current recommendation is to retain A and not fabricate a route. If ordinary Scoop 2.36.1 remains mandatory, demand concrete new enforcement evidence before drafting a binding ADR amendment. If product priorities permit changed deployment/support scope, record that explicit decision and review the new acceptance before work starts. Do not resume speculative pure primitives: all six query candidates exist; no independently approved source-set/lifetime authority or complete native evidence. The structural plain Checkout/Commit schedule is three existing identities plus at least one proposed private source-set frontier; full new-child eight-stage path has no spare identity. No cap increase or dropped reads. Push shell remains separately gated.
+
+### Resume gates (not satisfied)
+
+1. Record maintainer route decision or concrete new independently enforced boundary evidence for the actual selected writer. Do not accept a new threat model by editing this status note.
+2. If viable, prepare exact ADR-089 additive text, independent security/API review, explicit maintainer acceptance and appropriate effective claim before production authority changes.
+3. Only then integrate bounded replacements with immutable private context-specific source set, exact metadata/Read frontier, one-use proofs, stale/absence and effect revalidation, no unapproved child, no hidden gix I/O or generic fallback; keep unchanged native queries and selected final writer. Refuse exhaustion and unknown contexts.
+4. Run original Scoop and newer pinned Git native >16 MiB Checkout/Commit and negative/stale/denial/replay/no-extra-child acceptance, locked CI/governance and independent protected review. Product scope revision, if explicitly approved, must define separate truthful acceptance rather than report original acceptance passed.
+
+No operative ADR, product code, runtime test, policy, permission or new trust grant in this reconciliation. #919 remains Open / decision-blocked with effective claim; #4657 deferred. Do not record Completion Commit for #919.

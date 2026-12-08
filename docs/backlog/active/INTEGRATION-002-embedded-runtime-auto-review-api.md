@@ -1,25 +1,27 @@
 # INTEGRATION-002: Embedded Runtime Auto Review API
 
-**Status**: Refinement / Unclaimed
+**Status**: Complete
 **Type**: Runtime SDK / Product API Story
 **Parent Epic**: None
+
+Completion Commit: 4096be765c85bf535af95d72e76b4fbc6f661932
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Define a supported embedded Runtime composition for opt-in Auto review with human fallback; no implementation authority |
-| Claimed At | Not applicable |
+| Claim State | Closed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | #623 / I349 host-configured embedded Auto review under ADR-109 |
+| Claimed At | 2026-12-02 |
 | Source Issue | #623 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Intake only; no implementation authorization |
-| Implementation PR | Not started |
-| Last Updated | 2026-09-30 |
-| Handoff / Release Condition | ADR/API contract and bounded owner required before implementation |
+| Governance Claim PR | #1141 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | Independent API/security review passed on 765c1ceafdd1f1ea2b619b23329221c3d4001339; CI #5116 passed all 12 jobs. |
+| Implementation PR | #1142 (merged) |
+| Last Updated | 2026-12-05 |
+| Handoff / Release Condition | Implementation merged at 4096be765c85bf535af95d72e76b4fbc6f661932. Published SDK verified: talos-runtime 0.11.5. Issue closure follows closeout merge. |
 
 ## Goal And Boundary
 
@@ -28,7 +30,7 @@ model-assisted Auto review, its bounded policy/context, and an existing human `A
 The Runtime must not read CLI configuration implicitly, grant permissions by default, or require
 the host to depend on `talos-cli`/`talos-tui` or construct internal actors.
 
-## Scope For Refinement
+## Implementation scope
 
 - Public builder/configuration types for explicit Auto enable/disable and session state.
 - Host-selected evaluator model, risk scope, budget, and restricted context.
@@ -40,8 +42,7 @@ the host to depend on `talos-cli`/`talos-tui` or construct internal actors.
 ## Exclusions
 
 No default authorization, CLI global-config loading, new permission policy, browser/MCP/business
-operation expansion, implicit durable grants, recursive tool calls, or implementation in this
-intake record.
+operation expansion, implicit durable grants, recursive tool calls.
 
 ## Dependencies And Decisions
 
@@ -73,3 +74,11 @@ intake record.
 
 This is separate from the completed I286 Desktop provider-failure evidence and from I287/H6. No
 Desktop four-week status changes are implied.
+
+## Implementation evidence
+
+[PR #1142](https://github.com/wjhuang88/talos/pull/1142) merged after independent API/security review and [CI #5116](https://github.com/wjhuang88/talos/actions/runs/47120128350). The named CLI parity test and both embedded SDK integration tests passed with Rust 1.99.0. The SDK contract and approval example on main describe the host configuration and fallback behavior.
+
+## SDK publication evidence (2026-12-05)
+
+The maintainer supplied terminal evidence from direct crates.io archive downloads: 0.11.3 and 0.11.4 returned HTTP 404; 0.11.5 downloaded and extracted successfully. Its src/lib.rs contains `pub struct RuntimeAutoEvaluator` at line 700 and `pub fn auto_evaluator` at line 1526. This is maintainer-observed evidence, not an Agent-executed download or consumer build. 0.11.5 is the first confirmed published version in the checked range. Use `talos-runtime = "=0.11.5"`; downstream product integration remains separate. [Published crate](https://crates.io/crates/talos-runtime/0.11.5).

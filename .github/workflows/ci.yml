@@ -13,6 +13,8 @@ concurrency:
 permissions:
   contents: read
   issues: read
+  actions: read
+  pull-requests: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -50,20 +52,27 @@ jobs:
         id: classify
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           if [[ "${EVENT_NAME}" != "pull_request" ]]; then
+            if proof=$(python3 scripts/verified_pr_ci.py "$GITHUB_SHA"); then
+              echo "full_validation=false" >> "$GITHUB_OUTPUT"
+              echo "reason=verified PR CI $proof" >> "$GITHUB_OUTPUT"
+              echo "Reusing $proof" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "full_validation=true" >> "${GITHUB_OUTPUT}"
             echo "reason=non-pull-request event" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
 
-          # Keep the full Actor regression on Windows for changes to its dependencies.
+          # Keep the full Actor regression on macOS and Windows for changes to its dependencies.
           if git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- Cargo.toml Cargo.lock rust-toolchain.toml .cargo \
-              crates/talos-{agent,session,runtime,core,tools,plugin,permission,provider,cli} .github/workflows/ci.yml; then
+              crates/ .github/workflows/ci.yml; then
             echo "checkpoint_fixture=compact" >> "${GITHUB_OUTPUT}"
           fi
 
@@ -163,12 +172,12 @@ jobs:
       - name: Release preflight
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
         env:
-          TALOS_TEST_CHECKPOINT_FIXTURE: ${{ github.event_name == 'pull_request' && 'compact' || 'full' }}
-        run: ./scripts/release_preflight.sh
+          TALOS_TEST_CHECKPOINT_FIXTURE: ${{ needs.classify-changes.outputs.checkpoint_fixture || 'full' }}
+        run: ./scripts/release_preflight.sh --after-ci-governance
 
       # I328 E: workspace defaults do not enable the optional local-storage feature.
       # Exercise its constructors and no-create/error regression tests on native CI.
-      - name: STORE-002 E explicit local-storage feature validation
+      - name: Runtime local-storage feature validation
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
         shell: bash
         run: |
@@ -263,6 +272,7 @@ jobs:
         timeout-minutes: 20
         shell: bash
         env:
+          TALOS_REQUIRE_NATIVE_SHELL_CLEANUP: "1"
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_INCREMENTAL: '0'
         run: |
@@ -358,46 +368,6 @@ jobs:
           Get-Item -LiteralPath $transportShell -ErrorAction Stop |
             Select-Object FullName, LinkType, Target
 
-      # I324: test-only 2.36 CLI oracle, pinned to the upstream Git for Windows
-      # SHA-256 release receipt. Does not replace host Git or adjust PATH.
-      - name: I324 pinned Git 2.36 query compatibility
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 928
-        shell: pwsh
-        timeout-minutes: 6
-        run: ./scripts/test_i324_legacy_git_query_matrix.ps1 -UsePinnedMinGit
-
-      # I324 evidence-only release package oracle. Keep it in the existing
-      # Windows workspace workflow rather than adding a one-off workflow.
-      - name: I324 official MinGit writer provenance
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/i324-selected-writer-binding'
-        shell: pwsh
-        timeout-minutes: 6
-        run: ./scripts/probe_i324_official_writer_profile.ps1 -Package MinGit -SelectedWriterOnly
-
-      - name: I324 official PortableGit writer provenance
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/i324-selected-writer-binding'
-        shell: pwsh
-        timeout-minutes: 6
-        run: ./scripts/probe_i324_official_writer_profile.ps1 -Package PortableGit -SelectedWriterOnly
-
-      # I324 D2: compare supplied-byte parser against MSVC's static oracle.
-      # Do not execute extracted Git images; no production loader claim.
-      - name: I324 pinned PE import differential
-        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/i324-d2-pe-import-frontier' || github.head_ref == 'feat/i324-d2-recursive-import-graph')
-        shell: pwsh
-        timeout-minutes: 6
-        run: |
-          ./scripts/probe_i324_official_writer_profile.ps1 -Package MinGit -PeImportsOnly
-          ./scripts/probe_i324_official_writer_profile.ps1 -Package PortableGit -PeImportsOnly
-
-      - name: I324 pinned global source semantics matrix
-        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/i324-b-global-source-matrix' || github.head_ref == 'feat/i324-b-config-include-matrix')
-        shell: pwsh
-        timeout-minutes: 8
-        run: |
-          ./scripts/probe_i324_official_writer_profile.ps1 -GlobalMatrix
-          ./scripts/probe_i324_official_writer_profile.ps1 -GlobalMatrix -ReferenceVersion
-
       - name: Probe native recovery writable mapping boundary
         shell: pwsh
         run: ./scripts/probe_windows_recovery_mapping.ps1
@@ -492,9 +462,9 @@ jobs:
             if ($listed -notcontains "${test}: test") {
               throw "Required Windows Git regression is missing: $test"
             }
-            cargo test -p talos-tools --features git --locked --lib $test -- --exact --nocapture
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          cargo test -p talos-tools --features git --locked --lib -- --exact --test-threads=1 --nocapture @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Focused PowerShell process, permission, and timeout tests
         run: |
@@ -505,41 +475,28 @@ jobs:
           cargo test -p talos-tools --locked timeout_does_not_wait_for_descendant_pipe_eof -- --nocapture
           cargo test -p talos-tools --locked test_shell_metacharacters_pipe -- --nocapture
 
-      - name: I170 exact-head Windows direct walkthrough
+      # Keep cold compilation outside the workspace execution watchdog. The
+      # full checkpoint uses its package feature set, which can produce a
+      # different agent binary from the workspace-unified test build.
+      - name: Build Windows workspace test binaries
+        id: windows_test_build
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
         shell: pwsh
-        env:
-          I170_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          $log = "i170-windows-direct-walkthrough.log"
-          "I170_WORKFLOW exact_head=${{ github.event.pull_request.head.sha || github.sha }}" | Tee-Object -FilePath $log
-          "I170_WORKFLOW event_sha=${{ github.sha }}" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW checked_out_head=$(git rev-parse HEAD)" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW runner_os=$env:RUNNER_OS" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW runner_name=$env:RUNNER_NAME" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW runner_arch=$env:RUNNER_ARCH" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW image_os=$env:ImageOS" | Tee-Object -FilePath $log -Append
-          "I170_WORKFLOW image_version=$env:ImageVersion" | Tee-Object -FilePath $log -Append
-          cargo test -p talos-tools --locked windows_direct_powershell_walkthrough_records_exact_head_and_timeout_evidence -- --nocapture 2>&1 |
-            Tee-Object -FilePath $log -Append
-          $walkthroughExit = $LASTEXITCODE
-          if ($walkthroughExit -ne 0) {
-            exit $walkthroughExit
+          if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
+            cargo test --locked -p talos-agent --lib --no-run
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-
-      - name: Upload I170 Windows direct walkthrough
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: i170-windows-direct-walkthrough-${{ github.event.pull_request.head.sha || github.sha }}
-          path: i170-windows-direct-walkthrough.log
-          if-no-files-found: warn
-          retention-days: 14
+          cargo test --workspace --locked --no-run
 
       - name: Test workspace
         # Preserve cross-crate evidence after an independent Desktop/guard failure.
         # This does not suppress the earlier failure or run after cancellation.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.windows_test_build.outcome == 'success' }}
         timeout-minutes: 20
+        env:
+          I170_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: pwsh
         run: |
           # I302: installed-file identities, not loaded-process/module observations.
@@ -652,6 +609,9 @@ jobs:
               Tee-Object -FilePath windows-workspace-failures.log
             exit $testExit
           }
+          if (-not (Select-String -Quiet -Path windows-workspace-tests.log -Pattern '^test windows_direct_powershell_walkthrough_records_exact_head_and_timeout_evidence \.\.\. ok\s*$')) {
+            throw 'Required Windows PowerShell walkthrough did not pass in the workspace suite'
+          }
           if (-not $moduleEvidenceComplete) {
             Write-Host 'I302 installed-module identity incomplete; workspace tests were still attempted.'
             exit 1
@@ -700,10 +660,6 @@ jobs:
         shell: pwsh
         run: ./scripts/test_dependency_windows.ps1 -Workspace
 
-      - name: Validate collaboration claims
-        shell: bash
-        run: ./scripts/validate_collaboration_claims.sh .
-
       - name: Rebuilt CLI mock smoke
         run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
 
@@ -723,6 +679,10 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Validate collaboration claims
+        shell: bash
+        run: ./scripts/validate_collaboration_claims.sh .
 
       - uses: dtolnay/rust-toolchain@master
         with:

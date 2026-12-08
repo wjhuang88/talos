@@ -12,16 +12,84 @@ use crate::configuration::describe_presented_tools;
 use crate::transient_text::PrivateTokens;
 use crate::{Agent, AgentError, AgentResult};
 
+#[derive(Clone)]
+pub(super) enum ContextOrigin {
+    History(String),
+    Unresolved,
+    Checkpoint,
+    BudgetNotice,
+    PressureNotice,
+    HostContinuation,
+    TransformedTool(String),
+    ReasoningRemoved(String),
+}
+
 /// One owned Provider request that is budgeted and dispatched without rebuild.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct ProviderRequestPlan {
     pub(super) messages: Vec<Message>,
     pub(super) tool_definitions: Vec<ToolDefinition>,
     pub(super) estimated_tokens: u32,
     /// Request-only image reserve, including its input safety margin.
     pub(super) ephemeral_image_tokens: u32,
+    pub(super) snapshot_id: uuid::Uuid,
+    pub(super) origins: Vec<ContextOrigin>,
+    pub(super) omitted_origins: Vec<ContextOrigin>,
+    /// Input messages covered by the checkpoint used for this request.
+    pub(super) checkpoint_covered_messages: usize,
+    /// Number of request messages removed by successful budget recovery.
+    pub(super) omitted_messages: usize,
     pub(super) omitted_tool_exchanges: u32,
     pub(super) tool_protocol: talos_core::tool::ToolProtocol,
+}
+
+impl ProviderRequestPlan {
+    pub(super) fn checkpoint_origins(&self, covered: &[usize]) -> Vec<ContextOrigin> {
+        let mut origins = Vec::new();
+        for index in 0..self.messages.len() {
+            if covered.first() == Some(&index) {
+                origins.push(ContextOrigin::Checkpoint);
+            }
+            if covered.binary_search(&index).is_err() {
+                origins.push(
+                    self.origins
+                        .get(index)
+                        .cloned()
+                        .unwrap_or(ContextOrigin::Unresolved),
+                );
+            }
+        }
+        origins
+    }
+}
+
+// Request bodies and tool schemas can contain private replay or host data.
+impl std::fmt::Debug for ProviderRequestPlan {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ProviderRequestPlan")
+            .field("snapshot_id", &self.snapshot_id)
+            .field(
+                "history_entries",
+                &self
+                    .origins
+                    .iter()
+                    .filter(|origin| matches!(origin, ContextOrigin::History(id) | ContextOrigin::TransformedTool(id) | ContextOrigin::ReasoningRemoved(id) if !id.is_empty()))
+                    .count(),
+            )
+            .field("message_count", &self.messages.len())
+            .field("tool_count", &self.tool_definitions.len())
+            .field("estimated_tokens", &self.estimated_tokens)
+            .field("ephemeral_image_tokens", &self.ephemeral_image_tokens)
+            .field(
+                "checkpoint_covered_messages",
+                &self.checkpoint_covered_messages,
+            )
+            .field("omitted_messages", &self.omitted_messages)
+            .field("omitted_tool_exchanges", &self.omitted_tool_exchanges)
+            .field("tool_protocol", &self.tool_protocol)
+            .finish()
+    }
 }
 
 /// Canonical turn state plus the already sealed initial Provider request.
@@ -358,6 +426,7 @@ impl Agent {
         continuation_parts: &mut Vec<ContentPart>,
         private_tokens: &PrivateTokens,
         private_replays: Option<&crate::private_replay::PrivateReplayStore>,
+        history_source: Option<&crate::compaction::HistorySource>,
     ) -> AgentResult<ProviderRequestPlan> {
         let hook_messages =
             self.persistence_projection_with_tokens(messages, private_tokens, private_replays);
@@ -420,7 +489,54 @@ impl Agent {
                 .collect()
         };
 
+        let mut origins = vec![ContextOrigin::Unresolved; owned_messages.len()];
+        if let Some(source) = history_source {
+            // A hook may move or rewrite a tool result. Only bind a unique call ID
+            // whose original record is verified against this history revision.
+            let mut indices = std::collections::HashMap::new();
+            for (index, message) in messages.iter().enumerate() {
+                if let Message::Tool { result } = message {
+                    indices
+                        .entry(result.tool_use_id.as_str())
+                        .and_modify(|slot| *slot = None)
+                        .or_insert(Some(index));
+                }
+            }
+            for (position, (message, origin)) in owned_messages.iter().zip(&mut origins).enumerate()
+            {
+                let observed = &provider_messages[position];
+                if !self.replay_reasoning
+                    && matches!(
+                        observed,
+                        Message::Assistant {
+                            reasoning: Some(_),
+                            ..
+                        }
+                    )
+                    && let Some(id) =
+                        source.resolve(source.generation(), source.revision(), position, observed)
+                {
+                    *origin = ContextOrigin::ReasoningRemoved(id.to_owned());
+                }
+                if let Message::Tool { result } = message
+                    && let Some(Some(index)) = indices.get(result.tool_use_id.as_str())
+                    && let Some(id) = source.resolve(
+                        source.generation(),
+                        source.revision(),
+                        *index,
+                        &messages[*index],
+                    )
+                {
+                    *origin = if message == &messages[*index] {
+                        ContextOrigin::History(id.to_owned())
+                    } else {
+                        ContextOrigin::TransformedTool(id.to_owned())
+                    };
+                }
+            }
+        }
         if !continuation_parts.is_empty() {
+            origins.push(ContextOrigin::HostContinuation);
             owned_messages.push(Message::Multimodal {
                 parts: std::mem::take(continuation_parts),
             });
@@ -438,6 +554,11 @@ impl Agent {
             tool_definitions,
             estimated_tokens,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins,
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol,
         };
@@ -465,6 +586,7 @@ impl Agent {
                 continuation_parts,
                 private_tokens,
                 private_replays,
+                history_source,
             )
             .await?;
         self.seal_observed_request_plan(
@@ -486,6 +608,20 @@ impl Agent {
         history_source: Option<&crate::compaction::HistorySource>,
         checkpoint_observer: Option<&crate::checkpoint_progress::CheckpointObserver>,
     ) -> AgentResult<ProviderRequestPlan> {
+        plan.origins
+            .resize(plan.messages.len(), ContextOrigin::Unresolved);
+        if let Some(source) = history_source {
+            for (index, (message, origin)) in
+                plan.messages.iter().zip(&mut plan.origins).enumerate()
+            {
+                if matches!(origin, ContextOrigin::Unresolved)
+                    && let Some(id) =
+                        source.resolve(source.generation(), source.revision(), index, message)
+                {
+                    *origin = ContextOrigin::History(id.to_owned());
+                }
+            }
+        }
         if let Some(limit) = request_context_limit {
             use crate::compaction::RequestPressure;
             let prior = if let Some(source) = history_source {
@@ -613,6 +749,7 @@ impl Agent {
                         "action": "Consider compact_context at a safe task boundary; admission is not installation."
                     }
                 }).to_string();
+                plan.origins.push(ContextOrigin::PressureNotice);
                 plan.messages.push(Message::Multimodal {
                     parts: vec![ContentPart::Text { text }],
                 });
@@ -672,6 +809,31 @@ impl Agent {
                 .saturating_add(plan.ephemeral_image_tokens);
             omitted += 1;
             if estimated <= limit {
+                plan.omitted_messages = plan
+                    .omitted_messages
+                    .saturating_add(removed.iter().filter(|omitted| **omitted).count());
+                for (index, was_removed) in removed.iter().enumerate() {
+                    if *was_removed {
+                        plan.omitted_origins.push(
+                            plan.origins
+                                .get(index)
+                                .cloned()
+                                .unwrap_or(ContextOrigin::Unresolved),
+                        );
+                    }
+                }
+                plan.origins = removed
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, removed)| !**removed)
+                    .map(|(index, _)| {
+                        plan.origins
+                            .get(index)
+                            .cloned()
+                            .unwrap_or(ContextOrigin::Unresolved)
+                    })
+                    .chain(std::iter::once(ContextOrigin::BudgetNotice))
+                    .collect();
                 plan.messages = candidate;
                 plan.estimated_tokens = estimated;
                 plan.omitted_tool_exchanges = plan.omitted_tool_exchanges.saturating_add(omitted);

@@ -9,13 +9,13 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-talos-core = { version = "0.11.2", path = "../talos-core" }
-talos-permission = { version = "0.11.2", path = "../talos-permission" }
-talos-sandbox = { version = "0.11.2", path = "../talos-sandbox" }
-talos-skill = { version = "0.11.2", path = "../talos-skill" }
-talos-plugin = { version = "0.11.2", path = "../talos-plugin" }
-talos-memory = { version = "0.11.2", path = "../talos-memory" }
-talos-session = { version = "0.11.2", path = "../talos-session" }
+talos-core = { version = "0.11.6", path = "../talos-core" }
+talos-permission = { version = "0.11.6", path = "../talos-permission" }
+talos-sandbox = { version = "0.11.6", path = "../talos-sandbox" }
+talos-skill = { version = "0.11.6", path = "../talos-skill" }
+talos-plugin = { version = "0.11.6", path = "../talos-plugin" }
+talos-memory = { version = "0.11.6", path = "../talos-memory" }
+talos-session = { version = "0.11.6", path = "../talos-session" }
 async-trait = "0.1.92"
 cap-std = { version = "4.0.3", default-features = false }
 cap-fs-ext = "4.0.3"
@@ -33,7 +33,7 @@ uuid = { version = "1.26.0", features = ["v4"] }
 [dev-dependencies]
 serde_json = "1"
 tempfile = "3"
-talos-tools = { version = "0.11.2", path = "../talos-tools", default-features = false, features = ["git", "file-write", "search", "document", "code-intelligence", "image", "shell", "network", "search-integration-test"] }
+talos-tools = { version = "0.11.6", path = "../talos-tools", default-features = false, features = ["git", "file-write", "search", "document", "code-intelligence", "image", "shell", "network", "search-integration-test"] }
 tokio = { version = "1.53.1", features = ["test-util", "macros", "rt"] }
 
 [lints]

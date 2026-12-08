@@ -388,7 +388,20 @@ async fn cancelled_plan_receipt_prevents_descendant_delayed_write() {
     let mut command = tokio::process::Command::new("sh");
     command.current_dir(root.path()).args([
         "-c",
-        "(sleep 1; printf forbidden > delayed) & printf ready > ready; wait",
+        r#"sh -c '
+            echo $$ > descendant && touch ready || exit 1
+            attempts=0
+            while test ! -f release; do
+                test -f ready || exit 1
+                if test "$attempts" -ge 200; then
+                    touch fixture-expired
+                    exit 1
+                fi
+                attempts=$((attempts + 1))
+                sleep 0.1
+            done
+            printf forbidden > delayed
+        ' & wait"#,
     ]);
     let task = tokio::spawn(async move {
         plan.run_command(command, std::time::Duration::from_secs(10), 1024)
@@ -407,7 +420,19 @@ async fn cancelled_plan_receipt_prevents_descendant_delayed_write() {
         .wait(std::time::Duration::from_secs(3))
         .await
         .expect("confirmed cleanup");
-    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let pid = std::fs::read_to_string(root.path().join("descendant")).expect("ready descendant");
+    let pid: u32 = pid.trim().parse().expect("descendant pid");
+    std::fs::write(root.path().join("release"), b"release").expect("release after cleanup");
+    let observed = std::process::Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "stat="])
+        .output()
+        .expect("observe descendant after receipt");
+    assert!(
+        observed.stderr.is_empty() && ((observed.status.code() == Some(1) && observed.stdout.is_empty())
+            || (observed.status.success() && String::from_utf8_lossy(&observed.stdout).trim().starts_with('Z'))),
+        "descendant still live or observation failed: {observed:?}"
+    );
+    assert!(!root.path().join("fixture-expired").exists());
     assert!(!root.path().join("delayed").exists());
 }
 
@@ -623,6 +648,16 @@ async fn git_configuration_path_discovery_includes_absent_global_candidates() {
     assert!(paths.iter().all(|path| !path.exists()));
     assert!(!home.exists());
     assert!(!xdg.exists());
+}
+
+#[tokio::test]
+async fn git_configuration_path_discovery_identifies_unsuccessful_query() {
+    let root = fixture();
+    let mut plan = prepare(root.path());
+    plan.environment.insert("GIT_CONFIG_COUNT".into(), "invalid".into());
+    let error = plan.inspect_config_paths("GIT_CONFIG_GLOBAL").await.expect_err("invalid Git configuration");
+    let GitToolError::InvalidInput(reason) = error else { panic!("expected discovery refusal") };
+    assert_eq!(reason, "Git configuration path discovery unavailable (GIT_CONFIG_GLOBAL, exit code Some(128)); use a separately authorized invocation");
 }
 
 #[test]

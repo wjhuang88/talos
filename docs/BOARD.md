@@ -1,16 +1,22 @@
+## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
+
+[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Refinement / Unclaimed. [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Intake / Unclaimed, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. No iteration, implementation claim, native dependency admission or product behavior change.
+
+## HOST-TRUST-001 / #1154 — external native-program trust research
+
+[Owner](backlog/active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Complete / Closed upon owner-first closeout publication; #1157 effective, [I350 proposal](proposals/i350-external-native-program-trust-boundary.md), documentary research only; no operative policy or runtime implementation. #919 retains targeted compatibility scope and current refusal, A retained, B1/runtime NOT APPROVED. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
+
+## INTEGRATION-002 / #623
+
+[I349](iterations/I349-embedded-runtime-auto-review.md) Complete / Closed; implementation #1142, Completion Commit `4096be765c85bf535af95d72e76b4fbc6f661932`, published SDK 0.11.5 verified.
+
 ## MCP client transport migration / #1079
 
 [Owner](tasks/rmcp-client-session-migration.md). Complete. Implementation #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered.
 
 ## TEST-005 / #1069 — deterministic testing and CI reliability
 
-[TEST-005](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) / [#1069](https://github.com/wjhuang88/talos/issues/1069): Intake / Unclaimed, project-level Epic; remains open.
-
-[TEST-005-A](backlog/active/TEST-005-A-ci-failure-census.md) / [#1070](https://github.com/wjhuang88/talos/issues/1070): Complete / Closed in [I342](iterations/I342-ci-failure-census.md); the #1094 owner-first closeout merged and #1070 is closed. Read-only census published via #1090 at `972137e5cb0aa4bb8ae98562c0fb233286863cce`; no implementation or CI gate changes.
-
-[TEST-005-B](backlog/active/TEST-005-B-repository-wide-oracle-audit.md) / [#1092](https://github.com/wjhuang88/talos/issues/1092): Complete / Closed on closeout publication in [I343](iterations/I343-repository-wide-oracle-audit.md). Evidence #1096 merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`: eight tests manually traced across five crates; the other 18 have inventory-only coverage. Existing owners retain prioritized residuals. Reconcile #1092 only after closeout reaches main. C registration #1098 has merged.
-
-[TEST-005-C](backlog/active/TEST-005-C-deterministic-test-contracts.md) / [#1097](https://github.com/wjhuang88/talos/issues/1097): Complete / Closed on closeout publication; I344 selects the testing SOP and review criteria for Codex.
+All seven work items are complete. The [Epic acceptance record](backlog/active/TEST-005-deterministic-testing-ci-reliability.md) links the child owners, implementation commits and remaining independently tracked findings. [Closeout #1174](https://github.com/wjhuang88/talos/pull/1174)
 
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
@@ -24,9 +30,9 @@
 
 [Owner](backlog/active/GIT-FEATURE-001-standalone-ignore-dependency.md) / [#1041](https://github.com/wjhuang88/talos/issues/1041): Complete. Implementation `d0168b12` passed native CI and independent retrospective review. #1034 integrated the fix.
 
-## MCP-002 / #1033 — stdio MCP process supervision intake
+## MCP-002 / #1033 — stdio MCP process supervision
 
-[Owner](backlog/active/MCP-002-stdio-process-supervision.md) / [#1033](https://github.com/wjhuang88/talos/issues/1033): Intake / Unclaimed; native macOS acceptance pending. No claim or implementation; MCP-001 remains Complete.
+[Owner](backlog/active/MCP-002-stdio-process-supervision.md) / [#1033](https://github.com/wjhuang88/talos/issues/1033): Complete / Closed upon publication. [I352](iterations/I352-supervised-stdio-mcp.md) records native macOS acceptance and [implementation #1198](https://github.com/wjhuang88/talos/pull/1198). Completion Commit `fe9bd8871038b20b01ac7af4b48441559c1c7aca`.
 
 ## GIT-002 — Fetch / Rebase / Pull strategy planning
 
@@ -111,7 +117,7 @@ Recovery PR #917, approval history, edit locations and background retain separat
 
 [SEARCH-001-D3-T1](backlog/active/SEARCH-001-D3-T1-bing-synthetic-negative-conformance.md) / [I326](iterations/I326-search-bing-synthetic-negative-conformance.md) / [#941](https://github.com/wjhuang88/talos/issues/941): claim [#943](https://github.com/wjhuang88/talos/pull/943) merged; bounded test implementation [#944](https://github.com/wjhuang88/talos/pull/944) merged at Completion Commit `9cbc615cebb119ead9706a4d00159d7151639606` after exact-head CI43428872719 8/8, independent review and CAS. Five synthetic-only cases characterize ad/organic false positive, DOM drift, unadmitted new Bing hosts and root-reachability/query-403 distinction. Parser false-positive **not fixed**; new Bing hosts, real regional reachability or provider rights not admitted. #937/#624 remain Open; #941 close only after owner-first record merges.
 
-## GIT-COMPAT-001 / I324 — targeted old-Git query compatibility (Active; native acceptance failed)
+## GIT-COMPAT-001 / I324 — targeted old-Git query compatibility (Active / Claimed; production decision-blocked)
 
 [November 21 native handoff](reference/WINDOWS-VALIDATION-2026-11-21-I324.md), tested
 `2bbd3c34`: official MinGit and installed Scoop Git 2.36.1 confirm five unsupported
@@ -120,7 +126,7 @@ cleanup; both matrix reruns exit 0. Format and 15 candidate tests pass; original
 17 MiB Checkout/Commit preparation still fails on environment guard. Product
 acceptance remains failed; no permission change or Complete claim.
 
-[GIT-COMPAT-001](backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [I324](iterations/I324-git-236-preflight-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): [claim #920](https://github.com/wjhuang88/talos/pull/920) effective at `067dd3d4`; Draft #928 and Proposed ADR review #931 remain unmerged. **2026-11-19 maintainer correction:** retain compatible approved Git CLI and replace only unsupported query forms (initially `git var GIT_ATTR_SYSTEM/GLOBAL`), not the entire preflight; the older all-gix/zero-CLI design is superseded. [November 17 native Windows evidence](reference/WINDOWS-VALIDATION-2026-11-17-I324.md), exact candidate `71c923b9`: 12 candidate tests pass, original Git 2.36 suite 272 pass / 113 fail; controlled environment 305 pass / 80 fail. Actual prepared large Checkout/Commit acceptance failed; The Windows gitdir conditional candidate was added and passed remote CI #4415 8/8, but real 2.36.1 full Checkout/Commit, new substitute-path child evidence and independent security review remain open. ADR-089 authority and separate snapshot/TUI Review owners are unchanged.
+[GIT-COMPAT-001](backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [I324](iterations/I324-git-236-preflight-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): **In Progress / Claimed; production decision-blocked**, #920 effective. Six test-only candidates merged (#928/#1138/#1140/#1148/#1151/#1152); #931 non-operative proposal and #1153 decision evidence merged. I350 closed via #1162/#1180; A retained, B1/runtime NOT APPROVED, no ordinary Scoop closure evidence or original 17 MiB product acceptance. Existing supported CLI and final writer unchanged. Explicit security/support-scope decision or concrete new evidence required before production. #919 Open.
 
 Native Windows follow-up (2026-11-10, source `c065236a`):
 [validation evidence](reference/WINDOWS-VALIDATION-2026-11-10.md) records TUI 652,
@@ -359,6 +365,7 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 | v0.10.1 publication | Complete / Released | [Release task](tasks/2026-09-22-v0101-publication.md) | Completion Commit `ab71e02a`; tag `v0.10.1`; GitHub workflow `35692271800` succeeded; five archive checksums verified; 21 crates published and externally retrieved through Cargo. Yanked transitive dependency warning retained in owner. |
 | v0.11.0 publication | Complete / Released | [Release task](tasks/2026-11-30-v0110-publication.md) | Completion Commit `8956bb523`. Five verified GitHub archives and 21 published crates. |
 | v0.11.2 publication | Complete / Released | [Release task](tasks/2026-12-01-v0112-publication.md) | Completion Commit `f2ba81f2`; tag `v0.11.2`; workflow `46563589183`; five archive checksums verified; 21 crates published. |
+| v0.11.5 publication | Complete / Released | [Release task](tasks/2026-12-05-v0115-publication.md) | Completion Commit `7d5e2087`. Five archives verified and 21 crates published. |
 | v0.11.1 publication | Complete / Released | [Release task](tasks/2026-11-30-v0111-publication.md) | Completion Commit `83c5cc8f`; tag `v0.11.1`; release workflow `46458464813`; five archive checksums verified; all 21 registry-enabled crates published and Cargo lookup verified. |
 | I273 Bounded Model Decisions | Complete / Closed | [I273](iterations/I273-bounded-model-decisions.md) / #285 | Implementations #559/#562 merged as `e4173caf`/`edc0b09a`; exact-head CI runs `34838903222`/`34918446844` 5/5; owner closeout recorded. |
 | I277 Desktop Mock Visual and Localization Slice | Implementation delivered; acceptance Deferred | [I277](iterations/I277-desktop-mock-visual-i18n.md) / [DESKTOP-001-D3](backlog/active/DESKTOP-001-D3-mock-visual-i18n.md) / #29 | #571/#573 merged as 707b538e/8caf2b3a. Maintainer defers remaining human/device checks because conditions are unavailable; resume when available, non-blocking for I282. Owner evidence state remains Review / Claimed. |
@@ -432,9 +439,9 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 | Desktop D0 Renderer/Host Boundary | Complete / I194 | [DESKTOP-001-D0](backlog/active/DESKTOP-001-D0-renderer-host-boundary.md) / [I194](iterations/I194-desktop-renderer-host-boundary.md) / [DESKTOP-001](backlog/active/DESKTOP-001-desktop-product-direction.md) | Completion Commit `0a47208ce6fad23c706ebede8b3d07111b9303dc`; persistent source evidence is in the [dependency/security matrix](reference/DESKTOP-I194-DEPENDENCY-SECURITY-MATRIX.md). Subsequent ADR-059 acceptance governs I277's isolated renderer work; D0 completion is not implementation evidence. |
 | Runtime Session And Protocol Foundations | RUNTIME-005 Complete / Closed | [SESSION-008](backlog/active/SESSION-008-interrupted-turn-partial-persistence.md) / [RUNTIME-005](backlog/active/RUNTIME-005-bounded-graceful-shutdown.md) / [RUNTIME-005-C](backlog/active/RUNTIME-005-C-ordered-finalizer-durable-closure.md) / [I217](iterations/I217-runtime005c-ordered-finalizer-durable-closure.md) | A/B/C Completion Commits `6719c876`/`c123328d`/`44e840d7`; Issue #45 closed after I263 evidence `0f021a6f` and merge `239a01cc`; Issue #49 closed after evidence-bearing closeout. |
 | Runtime Single-Direct-Dependency SDK Facade | Complete / Closed | [RUNTIME-006](backlog/active/RUNTIME-006-single-dependency-sdk-facade.md) / [I280](iterations/I280-runtime006-single-dependency-sdk.md) / [Issue #234](https://github.com/wjhuang88/talos/issues/234) | Completion Commit `007ca29d`; implementation #584 and owner closeout #585 merged; no release. |
-| Session Semantic Rebaseline | Refinement / Unclaimed | [SESSION-011](backlog/active/SESSION-011-session-semantic-rebaseline.md) / Issue #612 | Architecture/coordination owner only; preserve TLOG/durable-session invariants and decompose bounded child migrations before implementation. |
+| Session Semantic Rebaseline | Complete / Closed (I353) | [SESSION-011](backlog/active/SESSION-011-session-semantic-rebaseline.md) / Issue #612 | Architecture/coordination owner only; preserve TLOG/durable-session invariants and decompose bounded child migrations before implementation. |
 | Runtime Event Compatibility Closeout | Refinement / Unclaimed | [RUNTIME-008](backlog/active/RUNTIME-008-runtime-event-compatibility-closeout.md) / Issue #613 | Deprecation/removal owner for legacy SessionEvent/UI compatibility; no canonical event redesign or public removal is authorized. |
-| Structured Submission SDK Migration | Refinement / Unclaimed | [RUNTIME-009](backlog/active/RUNTIME-009-structured-submission-sdk-migration.md) / Issue #614 | Public tracked submit/reconcile and canonical admission convergence remain unclaimed; preserve ADR-056/058 custody and settlement semantics. |
+| Structured Submission SDK Migration | Complete / Closed | [RUNTIME-009](backlog/active/RUNTIME-009-structured-submission-sdk-migration.md) / Issue #614 | #1197 merged at `1f7cf730`. |
 | Language Provider Composition Closure | Refinement / Unclaimed | [LANG-004](backlog/active/LANG-004-language-provider-composition-migration-closure.md) / Issue #616 | Multi-provider router, deterministic lifecycle/fallback and per-language ownership-transfer closure; no implementation authorization. |
 | Supervised Background Command Jobs | Complete / Closed; B-D2 and I223 terminal | [TOOL-024](backlog/active/TOOL-024-background-command-jobs.md) / [I228](iterations/I228-tool024d2-interactive-projection-and-acceptance.md) / [I223](iterations/I223-issue59-deferred-human-validation-cleanup.md) / [Issue #378](https://github.com/wjhuang88/talos/issues/378) | All V59-B1/C1/D1/D2/FINAL passed; evidence merge `00bf2d5d` and I223 Completion Commit `a5fbc22e` recorded. |
 | TUI Native Selection And Copy | Complete | [TUI-046](backlog/active/TUI-046-native-text-selection-copy.md) / [I186](iterations/I186-tui-visible-cell-selection.md) / [matrix](reference/TUI-NATIVE-SELECTION-MATRIX.md) / Issue #134 | A completion `f9848827` plus B completion `a5115f5c`; final CI `31481069023`, independent review `4905391760` and both terminal rows passed. |
@@ -480,13 +487,6 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 | Frame-aware browser contract / #618 | Complete / Closed | [WEB-007-F](backlog/active/WEB-007-F-frame-aware-contract.md) | PR #683 merged as `06a5f6e6`; exact-head CI and Agent-role security/API review passed. Native browser/CDP/process-carrier remains downstream residual. |
 | SEARCH-001 global zero-config web search / #624 | Epic Open — E/F/G/I provider admission remains Blocked | [SEARCH-001](backlog/active/SEARCH-001-zero-config-global-search.md) / [A](backlog/active/SEARCH-001-A-architecture-migration-contract.md) / [B](backlog/active/SEARCH-001-B-compatible-search-backends.md) | A/I288 architecture **Complete / Closed** via source #629 `4567bf85`; B/I292 private seam/fixtures **Complete / Closed** via source #660 `7728f768`, on owner-first reconciliation publication. Parent #624 Open, #644 ZERO-ADMISSION Closed, #848/#957 blocked external rights/regional gates. No default-provider or production routing activation. |
 | See owner documents and Product Backlog for the full retained historical and future inventory. | Reference | [Product Backlog](backlog/PRODUCT-BACKLOG.md) | Owner docs remain authoritative. |
-
-## I169 Closeout (2026-08-06)
-
-- TUI-044 / I169 are **Complete**; ADR-056 is **Accepted**; Issue #119 is completed and closed.
-- Completion is bound to PR #131 merge commit `685d3b4f4088a172551f8c844a89f5dee9469430`, exact accepted Head `90165cace4625c0f27616b3e1b9871bcb6a10186`, CI `31010166558` and rebuilt real-terminal acceptance.
-- Issue #136 remains independently Open and non-blocking for direct `/delete` recovery-command wording.
-- Recovery PR #120 and its branch remain immutable archival evidence.
 
 ## Auto Review Locale — 2026-10-11
 
@@ -550,3 +550,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## TUI-055 / #280
 
 [I341](iterations/I341-tui-narrow-table-layout.md) completed in #1073 and shipped in v0.11.0. Completion commit `09a5d0437`.
+
+[SESSION-011-A](backlog/active/SESSION-011-A-context-snapshot.md) owns I353-A context implementation under #612. Parent SESSION-011 coordinates architectural acceptance.

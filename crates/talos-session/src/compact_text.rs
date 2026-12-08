@@ -220,6 +220,44 @@ pub(crate) fn rewrite_archived_records(
     )
 }
 
+#[cfg(test)]
+thread_local! {
+    // Consumed once by synchronous append on the current test thread.
+    pub(crate) static EXPIRE_RECEIPT_STAGE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+fn receipt_deadline(_stage: &'static str) -> std::time::Instant {
+    let now = std::time::Instant::now();
+    #[cfg(test)]
+    if EXPIRE_RECEIPT_STAGE.with(|stage| {
+        if stage.get() == Some(_stage) {
+            stage.set(None);
+            true
+        } else {
+            false
+        }
+    }) {
+        return now;
+    }
+    now + std::time::Duration::from_secs(5)
+}
+
+// Add the operation only to the receipt module's fixed diagnostic strings.
+// Other errors retain their original type and handling.
+fn receipt_operation(error: SessionError, operation: &'static str) -> SessionError {
+    match error {
+        SessionError::ParseError(reason)
+            if matches!(
+                reason.as_str(),
+                "fork receipt deadline exceeded" | "fork inheritance receipt unavailable"
+            ) =>
+        {
+            SessionError::ParseError(format!("{operation}: {reason}"))
+        }
+        other => other,
+    }
+}
+
 fn rewrite_records(
     path: &Path,
     prior: &[SessionEntry],
@@ -246,9 +284,12 @@ fn rewrite_records(
         (&mut source)
             .take(64 * 1024 * 1024 + 1)
             .read_to_end(&mut original)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let receipt = crate::fork_receipt::load(path, deadline)?;
-        let records = receipt.current_records(path, &original, deadline)?;
+        let deadline = receipt_deadline("rewrite");
+        let receipt = crate::fork_receipt::load(path, deadline)
+            .map_err(|error| receipt_operation(error, "rewrite load"))?;
+        let records = receipt
+            .current_records(path, &original, deadline)
+            .map_err(|error| receipt_operation(error, "rewrite validation"))?;
         fork_receipt = Some((receipt, records, deadline));
     } else {
         source.read_to_end(&mut original)?;
@@ -366,21 +407,12 @@ fn rewrite_records(
         let mut physical_length = original.len();
         for entry in appended {
             let raw = encode_entry(entry).into_bytes();
-            physical_length = physical_length
-                .checked_add(raw.len())
-                .filter(|n| *n <= 64 * 1024 * 1024)
-                .ok_or_else(|| {
-                    SessionError::DurableTurn("fork physical transcript byte bound exceeded".into())
-                })?;
-            length = length
-                .checked_add(raw.len())
-                .filter(|n| *n <= 64 * 1024 * 1024)
-                .ok_or_else(|| {
-                    SessionError::DurableTurn("fork transcript byte bound exceeded".into())
-                })?;
+            (physical_length, length) = fork_append_lengths(physical_length, length, raw.len())?;
             records.push(raw);
         }
-        receipt.validate_records(&records, deadline)?;
+        receipt
+            .validate_records(&records, deadline)
+            .map_err(|error| receipt_operation(error, "rewrite appended records"))?;
     }
     let current = crate::recovery_stamp::from_file(&source)
         .map_err(|_| SessionError::DurableTurn("cannot recheck original transcript".into()))?;
@@ -417,7 +449,7 @@ fn rewrite_records(
 }
 
 // A format header is tiny; never scan an unbounded malformed first line.
-fn existing_creation_header(
+pub(crate) fn existing_creation_header(
     path: &Path,
     identity: &crate::identity_custody::IdentityLease,
 ) -> Result<Option<Vec<u8>>, SessionError> {
@@ -540,9 +572,12 @@ fn read_tlog_entries(path: &Path) -> Result<Vec<SessionEntry>, SessionError> {
     if prefix == crate::fork_receipt::ENVELOPE {
         let mut data = Vec::new();
         file.take(64 * 1024 * 1024 + 1).read_to_end(&mut data)?;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let receipt = crate::fork_receipt::load(path, deadline)?;
-        receipt.current_records(path, &data, deadline)?;
+        let deadline = receipt_deadline("read");
+        let receipt = crate::fork_receipt::load(path, deadline)
+            .map_err(|error| receipt_operation(error, "read load"))?;
+        receipt
+            .current_records(path, &data, deadline)
+            .map_err(|error| receipt_operation(error, "read validation"))?;
         // Store semantics remain the physical entries (including the marker).
         // Full history restoration uses ArchiveRecoveryEvidence separately.
         return parse_tlog_bytes(&data[crate::fork_receipt::ENVELOPE.len()..]);
@@ -818,6 +853,24 @@ fn scan_tlog_file(path: &Path) -> Result<SessionInfo, SessionError> {
     })
 }
 
+fn fork_append_lengths(
+    physical_length: usize,
+    length: usize,
+    appended: usize,
+) -> Result<(usize, usize), SessionError> {
+    let physical_length = physical_length
+        .checked_add(appended)
+        .filter(|n| *n <= 64 * 1024 * 1024)
+        .ok_or_else(|| {
+            SessionError::DurableTurn("fork physical transcript byte bound exceeded".into())
+        })?;
+    let length = length
+        .checked_add(appended)
+        .filter(|n| *n <= 64 * 1024 * 1024)
+        .ok_or_else(|| SessionError::DurableTurn("fork transcript byte bound exceeded".into()))?;
+    Ok((physical_length, length))
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -830,6 +883,21 @@ mod tests {
     use crate::store::SessionStore;
     use chrono::TimeZone;
     use std::io::Read;
+
+    #[test]
+    fn fork_append_byte_boundary_is_inclusive_and_rejects_overflow() {
+        const LIMIT: usize = 64 * 1024 * 1024;
+        assert_eq!(
+            fork_append_lengths(LIMIT - 1, LIMIT - 2, 1).expect("exact fit"),
+            (LIMIT, LIMIT - 1)
+        );
+        for physical in [LIMIT, usize::MAX] {
+            assert!(matches!(fork_append_lengths(physical, LIMIT - 1, 1),
+                Err(SessionError::DurableTurn(reason)) if reason == "fork physical transcript byte bound exceeded"));
+        }
+        assert!(matches!(fork_append_lengths(1, LIMIT, 1),
+            Err(SessionError::DurableTurn(reason)) if reason == "fork transcript byte bound exceeded"));
+    }
 
     #[test]
     fn atomic_replacement_preserves_header_and_refuses_malformed_header_without_mutation() {

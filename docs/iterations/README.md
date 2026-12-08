@@ -1,8 +1,24 @@
-[I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — #1097, complete, evidence #1101.
+[I352: Supervised stdio MCP cleanup on macOS](I352-supervised-stdio-mcp.md) — MCP-002 / #1033, Complete / Closed upon publication. [Implementation #1198](https://github.com/wjhuang88/talos/pull/1198), Completion Commit `fe9bd8871038b20b01ac7af4b48441559c1c7aca`, CI 47767611109 12/12.
 
-[I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) - TEST-005-B / #1092 Complete / Closed on closeout publication; #1096 evidence merged at `5138771cf6dc21c89aa089072bb556672f8d86d2`. Reconcile #1092 after closeout reaches main.
+[I351: Host-selected turn steering](I351-turn-scoped-steering.md) — I351 / #1170 — Complete / Closed upon owner-first closeout publication; #1175 merged, Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`, CI #5176 12/12. Remaining #614 SDK migration stays Refinement / Unclaimed.
 
-[I342: CI failure census](I342-ci-failure-census.md) - TEST-005-A / #1070, Complete / Closed on closeout publication; #1090 evidence merged at `972137e5cb0aa4bb8ae98562c0fb233286863cce`.
+[I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Complete / Closed upon owner-first closeout publication; #1157 effective. Documentary research only, no operative policy or runtime change. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
+
+[I349: Embedded Runtime Auto review](I349-embedded-runtime-auto-review.md) — #623, Complete / Closed; implementation #1142, Completion Commit `4096be765c85bf535af95d72e76b4fbc6f661932`, published SDK 0.11.5 verified.
+
+[I348: Continuous CI quality](I348-continuous-ci-quality.md) — Complete.
+
+[I347: Reproducibility qualification](I347-test-reproducibility-qualification.md) — Complete.
+
+[I346: Prioritized test remediation](I346-prioritized-test-remediation.md) — Complete.
+
+[I345: Shared deterministic test infrastructure](I345-shared-test-infrastructure.md) — Complete.
+
+[I344: Deterministic test contracts](I344-deterministic-test-contracts.md) — Complete.
+
+[I343: Repository-wide test oracle audit](I343-repository-wide-oracle-audit.md) — Complete.
+
+[I342: CI failure census](I342-ci-failure-census.md) — Complete.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
 
@@ -44,9 +60,9 @@ All four child implementations are merged, ending with Bedrock #1009.
 
 # Iterations
 
-## I324 / GIT-COMPAT-001 — proposed Git 2.36 preflight claim
+## I324 / GIT-COMPAT-001 — Active / Claimed; production decision-blocked
 
-[I324](I324-git-236-preflight-compatibility.md) / [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): governance-only proposed [claim #920](https://github.com/wjhuang88/talos/pull/920), ineffective until merge. Native Windows Git 2.36 compatibility and independently reviewed unchanged prepared authorization are required; GIT-SNAPSHOT-001 and other Review/Active owners remain separate.
+[I324](I324-git-236-preflight-compatibility.md) / [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) / [#919](https://github.com/wjhuang88/talos/issues/919): #920 effective, six test-only candidates and #1153 decision evidence merged. I350 closed; no operative security change or native original Scoop acceptance. A retained, B1/runtime NOT APPROVED; #919 Open pending explicit decision/concrete evidence.
 
 ## I322 / STORE-002 C — Complete / Closed
 
@@ -520,3 +536,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## TUI-055 / #280
 
 [I341](I341-tui-narrow-table-layout.md) completed in #1073 and shipped in v0.11.0. Completion commit `09a5d0437`.
+
+[I353 Session context provenance and SDK admission](I353-session-context-and-sdk-admission.md) — Complete. #1199 and #1197 delivered #612 and #614.
+
+[I354 STORE-002 conformance](I354-store-002-conformance.md) — F activation proposed for #670.

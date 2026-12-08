@@ -19,14 +19,8 @@ fn configured(provider: &str, model: &str, root: &str) -> Config {
 }
 
 #[test]
-fn packaged_endpoints_reach_real_adapters_including_a_reviewed_origin_change() {
+fn packaged_endpoints_reach_real_adapters() {
     for (provider, model, root, expected) in [
-        (
-            "freemodel",
-            "gpt-5.4",
-            "https://cc.freemodel.dev/v1",
-            "https://api.freemodel.dev/v1/chat/completions",
-        ),
         (
             "zenmux",
             "anthropic/claude-sonnet-4.5",
@@ -35,7 +29,7 @@ fn packaged_endpoints_reach_real_adapters_including_a_reviewed_origin_change() {
         ),
         (
             "ofox",
-            "anthropic/claude-sonnet-4.5",
+            "anthropic/claude-sonnet-4.6",
             "https://api.ofox.ai/v1",
             "https://api.ofox.ai/anthropic/v1/messages",
         ),
@@ -121,11 +115,28 @@ fn explicit_wire_rollback_does_not_reuse_a_different_catalog_wire_endpoint() {
 }
 
 #[test]
-fn omitted_provider_root_cannot_relocate_credentials_to_an_adapter_default_on_rollback() {
+fn retired_freemodel_keeps_its_provider_origin_on_wire_rollback() {
     let mut config = configured("freemodel", "gpt-5.4", "https://cc.freemodel.dev/v1");
+    let provider = config.providers.get_mut("freemodel").expect("provider");
+    provider.base_url = None;
+    provider.protocol = ProviderProtocol::AnthropicMessages;
+    let preview = build_configured_provider(&config, "vendor-key")
+        .expect("rollback adapter")
+        .request_preview(&[])
+        .expect("preview");
+    assert_eq!(preview["url"], "https://cc.freemodel.dev/v1/messages");
+}
+
+#[test]
+fn omitted_provider_root_cannot_relocate_credentials_to_an_adapter_default_on_rollback() {
+    let mut config = configured(
+        "zenmux",
+        "anthropic/claude-sonnet-4.5",
+        "https://zenmux.ai/api/v1",
+    );
     config
         .providers
-        .get_mut("freemodel")
+        .get_mut("zenmux")
         .expect("provider")
         .base_url = None;
     let preview = build_configured_provider(&config, "vendor-key")
@@ -134,23 +145,23 @@ fn omitted_provider_root_cannot_relocate_credentials_to_an_adapter_default_on_ro
         .expect("preview");
     assert_eq!(
         preview["url"],
-        "https://api.freemodel.dev/v1/chat/completions"
+        "https://zenmux.ai/api/anthropic/v1/messages"
     );
     config
         .providers
-        .get_mut("freemodel")
+        .get_mut("zenmux")
         .expect("provider")
-        .protocol = ProviderProtocol::AnthropicMessages;
+        .protocol = ProviderProtocol::OpenAIChat;
     let preview = build_configured_provider(&config, "vendor-key")
         .expect("rollback adapter")
         .request_preview(&[])
         .expect("preview");
-    assert_eq!(preview["url"], "https://cc.freemodel.dev/v1/messages");
+    assert_eq!(preview["url"], "https://zenmux.ai/api/v1/chat/completions");
     assert!(
         !preview["url"]
             .as_str()
             .expect("url")
-            .contains("api.anthropic.com")
+            .contains("api.openai.com")
     );
 }
 

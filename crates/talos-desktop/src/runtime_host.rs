@@ -1652,6 +1652,17 @@ async fn run_host(
 async fn stop_host(handle: RuntimeHandle) -> RuntimeOutput {
     match handle.shutdown().await {
         Ok(()) => RuntimeOutput::Stopped,
+        #[cfg(test)]
+        Err(talos_runtime::RuntimeError::ShutdownIncomplete { report }) => {
+            RuntimeOutput::Error(format!(
+                "runtime shutdown incomplete: active_turn={:?}, durable={:?}, finalizers={:?}, actor={:?}, deadline_exhausted={}",
+                report.active_turn(),
+                report.durable_reconciliation(),
+                report.finalizers(),
+                report.actor(),
+                report.deadline_exhausted(),
+            ))
+        }
         Err(error) => RuntimeOutput::Error(format!("runtime shutdown failed: {error}")),
     }
 }
@@ -4250,6 +4261,23 @@ mod tests {
         }
         assert!(pending.push(RuntimeOutput::Stopped).is_err());
         assert_eq!(pending.queue.len(), EVENT_CAPACITY);
+    }
+
+    #[tokio::test]
+    async fn shutdown_reports_failed_durable_reconciliation() {
+        let workspace = TestWorkspace::new();
+        let blocked_root = workspace.0.join("file");
+        std::fs::write(&blocked_root, b"").expect("create non-directory workspace root");
+        let handle = RuntimeBuilder::new()
+            .provider(Arc::new(MockProvider::new()))
+            .workspace_root(&blocked_root)
+            .build()
+            .expect("build runtime");
+
+        let RuntimeOutput::Error(message) = stop_host(handle).await else {
+            panic!("shutdown should report the failed durable phase");
+        };
+        assert!(message.contains("durable=Failed"), "{message}");
     }
 
     #[tokio::test(flavor = "current_thread")]

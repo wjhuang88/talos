@@ -195,8 +195,7 @@ impl AppServerSession {
             .join(".talos")
             .join("runtime")
             .join(format!("{session_id}.tlog"));
-        let pending_store =
-            PendingSubmissionStore::for_session_file(&pending_session_file, &session_id);
+        let pending_store = PendingSubmissionStore::transient(&pending_session_file, &session_id);
 
         let actor = Self {
             agent: Arc::new(agent),
@@ -483,6 +482,51 @@ impl AppServerSession {
         self.runtime_lease = None;
     }
 
+    async fn run_custody_fenced(&mut self) {
+        // Preserve observational reconciliation while refusing execution
+        // whose quota cannot be accounted for from orphan Running rows.
+        while let Some(op) = self.sq_rx.recv().await {
+            match op {
+                SessionOp::SubmitStructured { submission } => {
+                    self.emit_admission_rejection(
+                        &submission,
+                        SubmissionRejectionReason::SessionClosed,
+                        None,
+                    );
+                }
+                SessionOp::SubmitStructuredTracked {
+                    submission,
+                    receipt_tx,
+                } => {
+                    self.emit_admission_rejection(
+                        &submission,
+                        SubmissionRejectionReason::SessionClosed,
+                        receipt_tx.as_ref(),
+                    );
+                }
+                SessionOp::ReconcileStructured { submission }
+                | SessionOp::SubmitStructuredReconcile { submission } => {
+                    self.reconcile_submission(&submission, None);
+                }
+                SessionOp::ReconcileStructuredTracked {
+                    submission,
+                    receipt_tx,
+                }
+                | SessionOp::SubmitStructuredReconcileTracked {
+                    submission,
+                    receipt_tx,
+                } => {
+                    self.reconcile_submission(&submission, receipt_tx.as_ref());
+                }
+                SessionOp::Shutdown => break,
+                _ => self.emit_custody_error(
+                    "execution is fenced by unresolved durable custody",
+                    &"reconcile the original Turn before resuming",
+                ),
+            }
+        }
+    }
+
     async fn run_owned(&mut self) {
         let reconciliation_ok = self.reconcile_running_submissions();
         let recovery_fenced = !reconciliation_ok
@@ -504,48 +548,7 @@ impl AppServerSession {
                 }
             };
         if recovery_fenced {
-            // Preserve observational reconciliation while refusing execution
-            // whose quota cannot be accounted for from orphan Running rows.
-            while let Some(op) = self.sq_rx.recv().await {
-                match op {
-                    SessionOp::SubmitStructured { submission } => {
-                        self.emit_admission_rejection(
-                            &submission,
-                            SubmissionRejectionReason::SessionClosed,
-                            None,
-                        );
-                    }
-                    SessionOp::SubmitStructuredTracked {
-                        submission,
-                        receipt_tx,
-                    } => {
-                        self.emit_admission_rejection(
-                            &submission,
-                            SubmissionRejectionReason::SessionClosed,
-                            receipt_tx.as_ref(),
-                        );
-                    }
-                    SessionOp::ReconcileStructured { submission }
-                    | SessionOp::SubmitStructuredReconcile { submission } => {
-                        self.reconcile_submission(&submission, None);
-                    }
-                    SessionOp::ReconcileStructuredTracked {
-                        submission,
-                        receipt_tx,
-                    }
-                    | SessionOp::SubmitStructuredReconcileTracked {
-                        submission,
-                        receipt_tx,
-                    } => {
-                        self.reconcile_submission(&submission, receipt_tx.as_ref());
-                    }
-                    SessionOp::Shutdown => break,
-                    _ => self.emit_custody_error(
-                        "execution is fenced by unresolved Running custody",
-                        &"reconcile the original Turn before resuming",
-                    ),
-                }
-            }
+            self.run_custody_fenced().await;
             return;
         }
 
@@ -613,7 +616,7 @@ impl AppServerSession {
         > = None;
         let mut cancel_token: Option<CancellationToken> = None;
         let mut resume_user_after_cancel = false;
-        let mut paused = self.restore_pending_submissions(
+        let Some(mut paused) = self.restore_pending_submissions(
             &mut pending,
             &mut pending_items,
             &mut pending_bytes,
@@ -621,7 +624,10 @@ impl AppServerSession {
             &mut pending_image_bytes,
             &mut recent_submission_ids,
             &mut recent_item_ids,
-        );
+        ) else {
+            self.run_custody_fenced().await;
+            return;
+        };
         let mut shutting_down = false;
         let mut compact = manual_compaction::ManualCompaction::new(self.session_generation);
 
@@ -819,6 +825,18 @@ impl AppServerSession {
                         pending_image_bytes = pending_image_bytes.saturating_sub(image_bytes);
                     }
                     let structured = current_structured.take();
+                    // The worker has joined. Only batches never handed to it remain queued.
+                    pending.retain(|submission| {
+                        if submission.selected_turn().is_none() {
+                            return true;
+                        }
+                        if !self.release_targeted_submission(submission) {
+                            shutting_down = true;
+                        }
+                        subtract_submission_totals(submission, &mut pending_items, &mut pending_bytes,
+                            &mut pending_images, &mut pending_image_bytes);
+                        false
+                    });
                     match completed.and_then(Result::ok).flatten() {
                         Some(mut record) => {
                             let completion_events = std::mem::take(&mut record.completion_events);
@@ -1013,6 +1031,16 @@ impl AppServerSession {
                             continue;
                         }
                     }
+                    // Legacy wire shapes still enter the same custody path as structured user turns.
+                    let op = match op {
+                        SessionOp::Submit { message } => SessionOp::SubmitStructured {
+                            submission: StructuredSubmission::user_turn(self.session_generation, message, Vec::new()),
+                        },
+                        SessionOp::SubmitMultimodal { text, attachments } => SessionOp::SubmitStructured {
+                            submission: StructuredSubmission::user_turn(self.session_generation, text, attachments),
+                        },
+                        other => other,
+                    };
                     match op {
                         SessionOp::CancelCompact { session_generation, operation_id } => {
                             compact.cancel_operation(self, session_generation, operation_id);
@@ -1020,50 +1048,7 @@ impl AppServerSession {
                         SessionOp::Compact { session_generation, operation_id } => {
                             compact.admit(self, session_generation, operation_id);
                         }
-                        SessionOp::Submit { message } => {
-                            submission_counter = submission_counter.saturating_add(1);
-                            let submission = compatibility_submission(
-                                submission_counter,
-                                self.session_generation,
-                                SubmissionKind::UserTurn,
-                                message,
-                                Vec::new(),
-                            );
-                            if self.accept_submission(
-                                submission,
-                                &mut pending,
-                                &mut pending_items,
-                                &mut pending_bytes,
-                                &mut pending_images,
-                                &mut pending_image_bytes,
-                                &mut recent_submission_ids,
-                                &mut recent_item_ids,
-                            ) {
-                                paused = false;
-                            }
-                        }
-                        SessionOp::SubmitMultimodal { text, attachments } => {
-                            submission_counter = submission_counter.saturating_add(1);
-                            let submission = compatibility_submission(
-                                submission_counter,
-                                self.session_generation,
-                                SubmissionKind::UserTurn,
-                                text,
-                                attachments,
-                            );
-                            if self.accept_submission(
-                                submission,
-                                &mut pending,
-                                &mut pending_items,
-                                &mut pending_bytes,
-                                &mut pending_images,
-                                &mut pending_image_bytes,
-                                &mut recent_submission_ids,
-                                &mut recent_item_ids,
-                            ) {
-                                paused = false;
-                            }
-                        }
+                        SessionOp::Submit { .. } | SessionOp::SubmitMultimodal { .. } => unreachable!("normalized user turn"),
                         SessionOp::PreviewRequest { message } => {
                             submission_counter = submission_counter.saturating_add(1);
                             let submission = compatibility_submission(
@@ -1087,9 +1072,10 @@ impl AppServerSession {
                             }
                         }
                         SessionOp::SubmitStructured { submission } => {
-                            let resumes = submission.source != SubmissionSource::Scheduler;
+                            let resumes = submission.source != SubmissionSource::Scheduler && submission.selected_turn().is_none();
                             if self.accept_durable_submission(
                                 submission,
+                                current_structured.as_ref(),
                                 &mut pending,
                                 &mut pending_items,
                                 &mut pending_bytes,
@@ -1107,9 +1093,10 @@ impl AppServerSession {
                             submission,
                             receipt_tx,
                         } => {
-                            let resumes = submission.source != SubmissionSource::Scheduler;
+                            let resumes = submission.source != SubmissionSource::Scheduler && submission.selected_turn().is_none();
                             if self.accept_durable_submission(
                                 submission,
+                                current_structured.as_ref(),
                                 &mut pending,
                                 &mut pending_items,
                                 &mut pending_bytes,
@@ -1461,7 +1448,10 @@ impl AppServerSession {
             .iter()
             .position(|submission| submission.source == SubmissionSource::User)?;
         let submission = pending.remove(index)?;
-        if submission.common_kind() != Some(SubmissionKind::UserTurn) {
+        if !matches!(
+            submission.common_kind(),
+            Some(SubmissionKind::UserTurn | SubmissionKind::SelectedTurn(_))
+        ) {
             pending.insert(index, submission);
             return None;
         }

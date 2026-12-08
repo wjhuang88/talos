@@ -656,7 +656,57 @@ pub mod composition;
 #[cfg(feature = "local-storage")]
 pub mod local_storage;
 
-pub use talos_agent::auto_resolver::AutoDecisionReport;
+pub use talos_agent::auto_resolver::{AutoDecisionReport, AutoRiskClass};
+
+/// Decision observed during approval, before final permission admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuntimeReviewOutcome {
+    /// Model recommended a single invocation.
+    AutoApproveOnce,
+    /// Assessment deferred to the configured host approval channel.
+    FallbackToHost,
+    /// Host approved the request.
+    HostApproved,
+    /// Host denied the request.
+    Denied,
+}
+
+/// Redacted decision event correlated with a product tool call.
+pub struct RuntimeReviewEvent {
+    /// Opaque permission-session identity.
+    pub session_id: String,
+    /// SHA-256 of the product tool call ID.
+    pub call_id_digest: String,
+    /// Decision source and disposition.
+    pub outcome: RuntimeReviewOutcome,
+}
+
+type ReviewSink = Arc<dyn Fn(RuntimeReviewEvent) + Send + Sync>;
+
+fn emit_review(sink: &Option<ReviewSink>, outcome: RuntimeReviewOutcome) {
+    if let Some(sink) = sink
+        && let Some((session_id, call_id_digest)) =
+            talos_agent::permission_pipeline::review_correlation()
+    {
+        sink(RuntimeReviewEvent {
+            session_id,
+            call_id_digest,
+            outcome,
+        });
+    }
+}
+
+/// Host policy for the dedicated, tool-free permission assessment model.
+pub struct RuntimeAutoEvaluator {
+    /// Dedicated evaluator chosen by the embedding host.
+    pub model: Arc<dyn LanguageModel>,
+    /// Maximum elapsed time for a single assessment.
+    pub timeout: std::time::Duration,
+    /// Maximum dispatches across this runtime, including failed attempts.
+    pub max_assessments: u64,
+    /// Locally classified risk classes eligible for model evaluation.
+    pub allowed_risks: Vec<AutoRiskClass>,
+}
 pub use talos_agent::evaluator::{
     EvaluatorAdmission, EvaluatorAssessor, EvaluatorError, EvaluatorFailure, EvaluatorOutcome,
     EvaluatorRequest, IndependentEvaluator, ProviderEvaluatorAssessor, ValidationEvidence,
@@ -878,7 +928,7 @@ pub use talos_core::session::{
 };
 pub use talos_core::submission::{
     PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
-    SubmissionReceiptDisposition, SubmissionRejectionReason, SubmissionSource,
+    SubmissionReceipt, SubmissionReceiptDisposition, SubmissionRejectionReason, SubmissionSource,
 };
 pub use talos_core::tool::{
     AgentTool, AtomicCreateCapability, AuthorizedToolInvocation, BrowserRawArguments,
@@ -929,6 +979,10 @@ pub enum RuntimeError {
     /// The builder cannot create a runtime without a provider.
     #[error("runtime provider is required")]
     MissingProvider,
+
+    /// The permission session could not invalidate outstanding approval proposals.
+    #[error("permission session invalidation failed")]
+    PermissionInvalidationFailed,
 
     /// A command could not be sent because the runtime actor is closed.
     #[error("runtime command channel is closed")]
@@ -1087,7 +1141,20 @@ struct RuntimeSandboxFallbackHandler {
 }
 
 struct RuntimeApprovalResolver {
+    review_sink: Option<ReviewSink>,
     inner: Arc<dyn ApprovalHandler>,
+}
+
+impl RuntimeApprovalResolver {
+    fn record(&self, choice: &ApprovalChoice) {
+        emit_review(
+            &self.review_sink,
+            match choice {
+                ApprovalChoice::Deny => RuntimeReviewOutcome::Denied,
+                _ => RuntimeReviewOutcome::HostApproved,
+            },
+        );
+    }
 }
 
 #[async_trait]
@@ -1098,7 +1165,7 @@ impl ApprovalResolver for RuntimeApprovalResolver {
         _remaining: std::time::Duration,
         explanation: Option<&str>,
     ) -> Result<ApprovalObservation, ApprovalResolverError> {
-        Ok(self
+        let result = self
             .inner
             .request_scoped_approval_observed(
                 &request.tool_name,
@@ -1107,7 +1174,9 @@ impl ApprovalResolver for RuntimeApprovalResolver {
                 &request.preview,
                 explanation,
             )
-            .await)
+            .await;
+        self.record(result.choice());
+        Ok(result)
     }
 
     async fn resolve_with_explanation(
@@ -1116,7 +1185,7 @@ impl ApprovalResolver for RuntimeApprovalResolver {
         _remaining: std::time::Duration,
         explanation: &str,
     ) -> Result<ApprovalChoice, ApprovalResolverError> {
-        Ok(self
+        let result = self
             .inner
             .request_scoped_approval_with_explanation(
                 &request.tool_name,
@@ -1125,7 +1194,9 @@ impl ApprovalResolver for RuntimeApprovalResolver {
                 &request.preview,
                 explanation,
             )
-            .await)
+            .await;
+        self.record(&result);
+        Ok(result)
     }
 
     async fn resolve(
@@ -1133,7 +1204,7 @@ impl ApprovalResolver for RuntimeApprovalResolver {
         request: PermissionApprovalRequest,
         _remaining: std::time::Duration,
     ) -> Result<ApprovalChoice, ApprovalResolverError> {
-        Ok(self
+        let result = self
             .inner
             .request_scoped_approval(
                 &request.tool_name,
@@ -1141,7 +1212,9 @@ impl ApprovalResolver for RuntimeApprovalResolver {
                 &request.summary_fields,
                 &request.preview,
             )
-            .await)
+            .await;
+        self.record(&result);
+        Ok(result)
     }
 
     fn grant_source(&self) -> GrantSource {
@@ -1188,7 +1261,9 @@ pub struct RuntimeBuilder {
     model_context_limit: u32,
     approval_handler: Option<Arc<dyn ApprovalHandler>>,
     auto_assistance: bool,
+    auto_evaluator: Option<RuntimeAutoEvaluator>,
     permission_mode: PermissionMode,
+    review_sink: Option<ReviewSink>,
     auto_report_sink: Option<Arc<dyn Fn(AutoDecisionReport) + Send + Sync>>,
     custom_prompt: Option<String>,
     append_prompt: Option<String>,
@@ -1266,7 +1341,9 @@ impl RuntimeBuilder {
             model_context_limit: 128_000,
             approval_handler: None,
             auto_assistance: false,
+            auto_evaluator: None,
             permission_mode: PermissionMode::Headless,
+            review_sink: None,
             auto_report_sink: None,
             custom_prompt: None,
             append_prompt: None,
@@ -1443,12 +1520,31 @@ impl RuntimeBuilder {
         self
     }
 
+    /// Selects a separate model, timeout and maximum dispatch count for permission assessment.
+    /// Zero dispatches routes eligible requests through manual fallback.
+    /// Enabling assistance and configuring manual fallback remain explicit.
+    pub fn auto_evaluator(mut self, evaluator: RuntimeAutoEvaluator) -> Result<Self, &'static str> {
+        let timeout = evaluator.timeout;
+        if timeout < std::time::Duration::from_millis(1) || timeout == std::time::Duration::MAX {
+            return Err("Auto assessment requires a finite timeout of at least one millisecond");
+        }
+        self.auto_evaluator = Some(evaluator);
+        Ok(self)
+    }
+
     /// Selects the permission evaluation mode; defaults to `Headless`.
     /// Interactive hosts must also supply an approval handler. This does not
     /// grant permissions or bypass explicit human checkpoints.
     #[must_use]
     pub fn permission_mode(mut self, mode: PermissionMode) -> Self {
         self.permission_mode = mode;
+        self
+    }
+
+    /// Receives correlated decisions without tool arguments or model output.
+    #[must_use]
+    pub fn review_sink(mut self, sink: Arc<dyn Fn(RuntimeReviewEvent) + Send + Sync>) -> Self {
+        self.review_sink = Some(sink);
         self
     }
 
@@ -1735,7 +1831,19 @@ impl RuntimeBuilder {
                 inner: handler.clone(),
             }) as Arc<dyn SandboxFallbackHandler>
         });
-        let provider_for_auto = provider.clone();
+        let install_auto = self.auto_evaluator.is_some() || self.auto_assistance;
+        let (auto_assessor, assessment_timeout) = match self.auto_evaluator {
+            Some(config) => (
+                ProviderAutoPermissionAssessor::new(config.model)
+                    .with_assessment_budget(config.max_assessments)
+                    .with_allowed_risks(config.allowed_risks),
+                config.timeout,
+            ),
+            None => (
+                ProviderAutoPermissionAssessor::new(provider.clone()),
+                std::time::Duration::MAX,
+            ),
+        };
         if let Some(receipt) = self
             .sandbox
             .as_ref()
@@ -1771,9 +1879,13 @@ impl RuntimeBuilder {
             .map_err(|error| RuntimeError::Agent(AgentError::ToolError(error.to_string())))?;
         let permission_state = Arc::new(PermissionSessionState::new((*agent_engine).clone()));
         let fallback_resolver = approval_handler.clone().map(|handler| {
-            Arc::new(RuntimeApprovalResolver { inner: handler }) as Arc<dyn ApprovalResolver>
+            Arc::new(RuntimeApprovalResolver {
+                inner: handler,
+                review_sink: self.review_sink.clone(),
+            }) as Arc<dyn ApprovalResolver>
         });
-        let resolver = if self.auto_assistance {
+        let mut session_auto = None;
+        let resolver = if install_auto {
             fallback_resolver.clone().map(|fallback| {
                 let lease = match ManagedWorkspaceLease::for_permission_session(
                     self.workspace_root.clone(),
@@ -1793,16 +1905,34 @@ impl RuntimeBuilder {
                         return fallback;
                     }
                 };
+                let control = AutoPermissionControl::new(self.auto_assistance);
+                session_auto = Some(control.clone());
                 let resolver = AutoPermissionResolver::new(
-                    Arc::new(ProviderAutoPermissionAssessor::new(provider_for_auto)),
+                    Arc::new(auto_assessor),
                     fallback,
                     lease,
-                    std::time::Duration::MAX,
-                    AutoPermissionControl::new(true),
+                    assessment_timeout,
+                    control,
                 );
-                let resolver = match self.auto_report_sink.clone() {
-                    Some(sink) => resolver.with_report_sink(sink),
-                    None => resolver,
+                let legacy = self.auto_report_sink.clone();
+                let events = self.review_sink.clone();
+                let resolver = if legacy.is_some() || events.is_some() {
+                    resolver.with_report_sink(Arc::new(move |report| {
+                        match report.outcome.as_str() {
+                            "allow_once" => {
+                                emit_review(&events, RuntimeReviewOutcome::AutoApproveOnce)
+                            }
+                            "human_required" => {
+                                emit_review(&events, RuntimeReviewOutcome::FallbackToHost)
+                            }
+                            _ => {}
+                        }
+                        if let Some(sink) = &legacy {
+                            sink(report);
+                        }
+                    }))
+                } else {
+                    resolver
                 };
                 Arc::new(resolver) as Arc<dyn ApprovalResolver>
             })
@@ -1810,7 +1940,7 @@ impl RuntimeBuilder {
             fallback_resolver
         };
         agent = agent.with_permission_pipeline(
-            permission_state,
+            permission_state.clone(),
             PermissionContext::new(
                 self.permission_mode,
                 if resolver.is_some() {
@@ -1933,6 +2063,7 @@ impl RuntimeBuilder {
             actor_task,
             runtime,
             finalizers,
+            Some((session_auto, permission_state)),
         );
 
         Ok(RuntimeHandle {
@@ -1960,7 +2091,36 @@ pub struct RuntimeHandle {
     primary_drop_armed: bool,
 }
 
+/// Availability and current mode of this session's configured Auto reviewer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuntimeAutoStatus {
+    /// A reviewer could not be installed or was not requested.
+    Unavailable,
+    /// The host has disabled model assessment.
+    Disabled,
+    /// Eligible requests may use the configured reviewer.
+    Enabled,
+}
+
 impl RuntimeHandle {
+    /// Reports the effective Auto mode, including failure to acquire a workspace lease.
+    pub fn auto_status(&self) -> RuntimeAutoStatus {
+        self.coordinator.auto_status()
+    }
+
+    /// Changes session Auto mode, invalidating outstanding permission proposals and
+    /// unstarted admissions before returning. Installed session grants are retained.
+    pub fn set_auto_enabled(&mut self, enabled: bool) -> RuntimeResult<RuntimeAutoStatus> {
+        self.coordinator.set_auto_enabled(enabled)
+    }
+
+    /// Close admission and revoke grants and pending decisions before switching accounts. Rebuild the
+    /// Runtime with the new account's provider and assessment configuration.
+    pub fn revoke_account(&mut self) -> RuntimeResult<()> {
+        self.coordinator.initiate_default();
+        self.coordinator.revoke_account()
+    }
+
     /// Fork the committed durable tip while the Actor is idle, returning the
     /// child UUID. The active runtime remains bound to its original session.
     /// Busy sessions and existing destination identities are rejected.
@@ -2005,10 +2165,47 @@ impl RuntimeHandle {
         .await
     }
 
+    /// Generation to bind to new structured submissions.
+    pub fn session_generation(&self) -> u64 {
+        self.session_generation
+    }
+
+    /// Submits an immutable batch and waits for the admission receipt.
+    pub async fn submit_structured_tracked(
+        &self,
+        submission: StructuredSubmission,
+    ) -> RuntimeResult<SubmissionReceipt> {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        self.send_admitted(SessionOp::SubmitStructuredTracked {
+            submission,
+            receipt_tx: Some(tx),
+        })
+        .await?;
+        rx.recv().await.ok_or(RuntimeError::CommandChannelClosed)
+    }
+
+    /// Queries durable custody without admitting a batch.
+    pub async fn reconcile_structured_tracked(
+        &self,
+        submission: StructuredSubmission,
+    ) -> RuntimeResult<SubmissionReceipt> {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        self.send_admitted(SessionOp::ReconcileStructuredTracked {
+            submission,
+            receipt_tx: Some(tx),
+        })
+        .await?;
+        rx.recv().await.ok_or(RuntimeError::CommandChannelClosed)
+    }
+
     /// Submits a user message as a new turn.
     pub async fn submit(&self, message: impl Into<String>) -> RuntimeResult<()> {
-        self.send_admitted(SessionOp::Submit {
-            message: message.into(),
+        self.send_admitted(SessionOp::SubmitStructured {
+            submission: StructuredSubmission::user_turn(
+                self.session_generation,
+                message.into(),
+                Vec::new(),
+            ),
         })
         .await
     }
@@ -3386,6 +3583,7 @@ mod tests {
             actor_task,
             tokio::runtime::Handle::current(),
             registry,
+            None,
         );
 
         let report = coordinator
@@ -3736,6 +3934,153 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn selected_turn_missed_final_request_returns_input_to_host() {
+        tokio::time::timeout(Duration::from_secs(15), async {
+            let root = tempfile::tempdir().expect("workspace");
+            let entered = Arc::new(Notify::new());
+            let release = Arc::new(Notify::new());
+            struct CountedGate(GatedModel, Arc<AtomicUsize>);
+            #[async_trait]
+            impl LanguageModel for CountedGate {
+                async fn stream(
+                    &self,
+                    messages: &[Message],
+                ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+                    self.1.fetch_add(1, Ordering::SeqCst);
+                    self.0.stream(messages).await
+                }
+            }
+            let calls = Arc::new(AtomicUsize::new(0));
+            let open = |name: &str| {
+                RuntimeBuilder::new()
+                    .provider(Arc::new(CountedGate(
+                        GatedModel {
+                            entered: entered.clone(),
+                            release: release.clone(),
+                        },
+                        calls.clone(),
+                    )))
+                    .durable_session(
+                        DurableSession::open_or_create(root.path(), name).expect("session"),
+                    )
+                    .build()
+                    .expect("runtime")
+            };
+            let mut runtime = open("expert");
+            let sibling = open("sibling");
+            let generation = runtime.session_generation();
+            let batch = |id: &str, kind| StructuredSubmission {
+                id: id.into(),
+                sender_generation: generation,
+                source: SubmissionSource::User,
+                items: vec![SubmissionItem {
+                    id: format!("item-{id}"),
+                    enqueue_sequence: 1,
+                    kind,
+                    text: id.into(),
+                    attachments: vec![],
+                }],
+            };
+            let initial = runtime
+                .submit_structured_tracked(batch("initial", SubmissionKind::UserTurn))
+                .await
+                .expect("initial");
+            entered.notified().await;
+            let steering = batch(
+                "supplement",
+                SubmissionKind::SelectedTurn(initial.receipt_id.parse().expect("receipt")),
+            );
+            let accepted = runtime
+                .submit_structured_tracked(steering.clone())
+                .await
+                .expect("admit");
+            assert_eq!(
+                accepted.disposition,
+                SubmissionReceiptDisposition::AcceptedPending
+            );
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(steering.clone())
+                    .await
+                    .expect("retry")
+                    .receipt_id,
+                accepted.receipt_id
+            );
+            assert_eq!(
+                sibling
+                    .submit_structured_tracked(steering.clone())
+                    .await
+                    .expect("sibling")
+                    .disposition,
+                SubmissionReceiptDisposition::Rejected {
+                    reason: SubmissionRejectionReason::TargetTurnUnavailable
+                }
+            );
+            let mut conflict = steering.clone();
+            conflict.items[0].kind = SubmissionKind::SelectedTurn(uuid::Uuid::new_v4());
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(conflict)
+                    .await
+                    .expect("changed target")
+                    .disposition,
+                SubmissionReceiptDisposition::Rejected {
+                    reason: SubmissionRejectionReason::IdentityConflict
+                }
+            );
+            release.notify_one();
+            collect_until_turn_completed(&mut runtime)
+                .await
+                .expect("initial completion");
+            let released = SubmissionReceiptDisposition::AlreadyAccepted {
+                state: PendingSubmissionState::TerminalCancelled,
+                turn_id: None,
+            };
+            assert_eq!(
+                runtime
+                    .reconcile_structured_tracked(steering.clone())
+                    .await
+                    .expect("settlement")
+                    .disposition,
+                released
+            );
+            assert_eq!(
+                runtime
+                    .submit_structured_tracked(steering.clone())
+                    .await
+                    .expect("settled retry")
+                    .disposition,
+                released
+            );
+            assert_eq!(calls.load(Ordering::SeqCst), 1);
+            runtime
+                .submit_structured_tracked(batch("explicit resume", SubmissionKind::UserTurn))
+                .await
+                .expect("resume");
+            entered.notified().await;
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
+            release.notify_one();
+            collect_until_turn_completed(&mut runtime)
+                .await
+                .expect("resume completion");
+            runtime.shutdown().await.expect("shutdown");
+            sibling.shutdown().await.expect("sibling shutdown");
+            let reopened = open("expert");
+            assert_eq!(
+                reopened
+                    .reconcile_structured_tracked(steering)
+                    .await
+                    .expect("reconcile after restart")
+                    .disposition,
+                released
+            );
+            reopened.shutdown().await.expect("shutdown");
+        })
+        .await
+        .expect("bounded regression");
+    }
+
+    #[tokio::test]
     async fn finish_current_never_starts_pre_fence_pending_work() {
         let entered = Arc::new(Notify::new());
         let release = Arc::new(Notify::new());
@@ -3931,6 +4276,7 @@ mod tests {
             actor_task,
             runtime_handle,
             RuntimeFinalizerRegistry::freeze(Vec::new()).expect("empty registry is valid"),
+            None,
         );
         let runtime = RuntimeHandle {
             session_generation: 0,
@@ -4214,6 +4560,7 @@ mod tests {
         use talos_core::tool::{ToolNetworkEndpoint, ToolNetworkManifest, ToolNetworkScope};
         let records = Arc::new(StdMutex::new(Vec::new()));
         let resolver = RuntimeApprovalResolver {
+            review_sink: None,
             inner: Arc::new(RecordingApprovalHandler::new(
                 ApprovalChoice::AlwaysApprove,
                 records.clone(),
@@ -4290,6 +4637,7 @@ mod tests {
             }
         }
         let observed = RuntimeApprovalResolver {
+            review_sink: None,
             inner: Arc::new(ObservingHost),
         }
         .resolve_observed(
@@ -4826,6 +5174,226 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_sdk_runtime_lease_fences_execution_until_release() {
+        use talos_session::SessionRuntimeLease;
+
+        for explicit in [false, true] {
+            let home = tempfile::tempdir().expect("isolated SDK home");
+            let workspace = tempfile::tempdir().expect("isolated workspace");
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let manager = profile.custom_session_manager();
+            let direct = manager
+                .create_or_open_session("i334-lease")
+                .expect("selected Session");
+            let foreign = manager
+                .create_or_open_session("i334-foreign")
+                .expect("foreign Session");
+            for (session, sentinel) in [
+                (&direct, "selected sentinel"),
+                (&foreign, "foreign sentinel"),
+            ] {
+                session
+                    .commit_turn(
+                        "prior",
+                        &[
+                            Message::User {
+                                content: sentinel.into(),
+                            },
+                            Message::Assistant {
+                                content: "prior response".into(),
+                                tool_calls: vec![],
+                                reasoning: None,
+                            },
+                        ],
+                        &Default::default(),
+                    )
+                    .expect("seed committed history");
+            }
+            let selected_id = direct.id();
+            let selected_path = direct.file_path().to_owned();
+            let selected_bytes = std::fs::read(&selected_path).expect("selected transcript");
+            let foreign_bytes = std::fs::read(foreign.file_path()).expect("foreign transcript");
+            let lease = SessionRuntimeLease::acquire(&selected_path).expect("external lease");
+            let executions = Arc::new(AtomicUsize::new(0));
+            let approvals = Arc::new(StdMutex::new(Vec::new()));
+            let provider = Arc::new(
+                MockProvider::new()
+                    .with_tool_call(
+                        "record_write",
+                        serde_json::json!({"message": "i334 lease fixture"}),
+                    )
+                    .with_response("i334 lease released"),
+            );
+            let build = || {
+                let builder = RuntimeBuilder::new()
+                    .provider(provider.clone())
+                    .workspace_root(workspace.path())
+                    .tool(Arc::new(RecordingWriteTool {
+                        executions: executions.clone(),
+                    }))
+                    .approval_handler(Arc::new(RecordingApprovalHandler::new(
+                        ApprovalChoice::ApproveOnce,
+                        approvals.clone(),
+                    )));
+                if explicit {
+                    builder
+                        .durable_session_from_custom_local_profile(&profile, "i334-lease")
+                        .expect("explicit binding")
+                } else {
+                    builder.durable_session(direct.clone())
+                }
+            };
+
+            tokio::time::timeout(Duration::from_secs(30), async {
+                // Publication is not authorization: the Actor checks ownership
+                // before recovery/execution, after the handle may be returned.
+                let mut rejected = build().build_async().await.expect("published handle");
+                match rejected.submit("must not execute").await {
+                    Ok(())
+                    | Err(RuntimeError::RuntimeClosing | RuntimeError::CommandChannelClosed) => {}
+                    Err(error) => panic!("unexpected submission result: {error}"),
+                }
+                loop {
+                    match rejected.next_event().await.expect("custody error event") {
+                        SessionEvent::Error { message } => {
+                            assert!(
+                                message.starts_with("cannot start Session execution or recovery:")
+                                    && message
+                                        .contains("Session is in use or runtime lock unavailable"),
+                                "{message}"
+                            );
+                            break;
+                        }
+                        SessionEvent::TurnStarted { .. }
+                        | SessionEvent::TurnCompleted { .. }
+                        | SessionEvent::TurnEvent { .. } => panic!("contended actor started work"),
+                        _ => {}
+                    }
+                }
+                // Use the structured report: failed startup need not report
+                // successful durable reconciliation.
+                let report = rejected
+                    .shutdown_with(
+                        ShutdownOptions::interrupt(Duration::from_secs(10))
+                            .expect("valid shutdown options"),
+                    )
+                    .await
+                    .expect("shutdown report");
+                assert_eq!(report.actor(), ShutdownActorOutcome::Joined);
+                assert_eq!(report.active_turn(), ShutdownActiveTurnOutcome::Idle);
+                assert!(!report.deadline_exhausted());
+                // The finalizer registry can retain event senders after Actor join.
+                // Drain only buffered events; channel closure is not a custody contract.
+                while let Ok(event) = rejected.event_rx.try_recv() {
+                    assert!(
+                        !matches!(
+                            event,
+                            SessionEvent::TurnStarted { .. }
+                                | SessionEvent::TurnCompleted { .. }
+                                | SessionEvent::TurnEvent { .. }
+                        ),
+                        "contended actor emitted a turn"
+                    );
+                }
+                assert!(matches!(
+                    rejected.submit("still closed").await,
+                    Err(RuntimeError::RuntimeClosing | RuntimeError::CommandChannelClosed)
+                ));
+                assert_eq!(provider.queue_len(), 2, "no model stream consumed");
+                assert_eq!(executions.load(Ordering::SeqCst), 0);
+                assert!(approvals.lock().expect("approval records").is_empty());
+                assert_eq!(
+                    std::fs::read(&selected_path).expect("selected transcript"),
+                    selected_bytes
+                );
+                assert_eq!(
+                    std::fs::read(foreign.file_path()).expect("foreign transcript"),
+                    foreign_bytes
+                );
+                assert!(SessionRuntimeLease::acquire(&selected_path).is_err());
+            })
+            .await
+            .expect("bounded rejection and actor join");
+
+            drop(lease);
+            tokio::time::timeout(Duration::from_secs(30), async {
+                // Same binding, model queue, and tool: positive control after
+                // ownership is released, not a different permission path.
+                let mut runtime = build().build_async().await.expect("new runtime");
+                runtime.submit("may execute").await.expect("submit");
+                let status = collect_until_turn_completed(&mut runtime)
+                    .await
+                    .expect("turn completion");
+                assert!(matches!(
+                    status,
+                    TurnCompletionStatus::Success { final_text, .. }
+                        if final_text == "i334 lease released"
+                ));
+                assert!(SessionRuntimeLease::acquire(&selected_path).is_err());
+                runtime.shutdown().await.expect("shutdown");
+            })
+            .await
+            .expect("bounded positive control and shutdown");
+            assert_eq!(provider.queue_len(), 0);
+            assert_eq!(executions.load(Ordering::SeqCst), 1);
+            {
+                let records = approvals.lock().expect("approval records");
+                assert_eq!(records.len(), 1);
+                assert_eq!(records[0].tool_name, "record_write");
+                assert_eq!(
+                    records[0].arguments,
+                    serde_json::json!({"message": "i334 lease fixture"})
+                );
+            }
+            let reopened = manager
+                .create_or_open_session("i334-lease")
+                .expect("reopen selected");
+            assert_eq!(reopened.id(), selected_id);
+            assert_eq!(reopened.file_path(), selected_path.as_path());
+            let messages = reopened.read_messages().expect("persisted history");
+            assert!(matches!(
+                messages.first(),
+                Some(Message::User { content }) if content == "selected sentinel"
+            ));
+            assert!(messages.iter().all(|message| !matches!(
+                message,
+                Message::User { content } if content == "must not execute" || content == "still closed"
+            )));
+            let calls: Vec<_> = messages
+                .iter()
+                .filter_map(|message| match message {
+                    Message::Assistant { tool_calls, .. } => Some(tool_calls.as_slice()),
+                    _ => None,
+                })
+                .flatten()
+                .collect();
+            let results: Vec<_> = messages
+                .iter()
+                .filter_map(|message| match message {
+                    Message::Tool { result } => Some(result),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].name, "record_write");
+            assert_eq!(results.len(), 1);
+            assert_eq!(results[0].tool_use_id, calls[0].id);
+            assert!(!results[0].is_error);
+            assert_eq!(results[0].content, "recorded: i334 lease fixture");
+            assert!(matches!(
+                messages.last(),
+                Some(Message::Assistant { content, .. }) if content == "i334 lease released"
+            ));
+            assert_eq!(
+                std::fs::read(foreign.file_path()).expect("foreign transcript"),
+                foreign_bytes
+            );
+            SessionRuntimeLease::acquire(&selected_path).expect("released runtime lease");
+        }
+    }
+
     #[tokio::test]
     async fn artifact_registry_observes_real_permission_gated_write() {
         let root = tempfile::tempdir().expect("workspace");
@@ -4936,6 +5504,39 @@ mod tests {
         assert_eq!(executions.load(Ordering::SeqCst), 1);
 
         runtime.shutdown().await.expect("shutdown succeeds");
+    }
+
+    #[tokio::test]
+    async fn configured_disabled_reviewer_can_toggle_until_account_revocation() {
+        let dir = tempfile::tempdir().expect("workspace");
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(MockProvider::new()))
+            .workspace_root(dir.path())
+            .approval_handler(Arc::new(RecordingApprovalHandler::new(
+                ApprovalChoice::Deny,
+                Arc::new(StdMutex::new(Vec::new())),
+            )))
+            .auto_evaluator(RuntimeAutoEvaluator {
+                model: Arc::new(MockProvider::new()),
+                timeout: std::time::Duration::from_secs(1),
+                max_assessments: 1,
+                allowed_risks: vec![AutoRiskClass::BoundedReadOnlyCommand],
+            })
+            .expect("valid settings")
+            .build()
+            .expect("runtime");
+        assert_eq!(runtime.auto_status(), RuntimeAutoStatus::Disabled);
+        assert_eq!(
+            runtime.set_auto_enabled(true).expect("enable"),
+            RuntimeAutoStatus::Enabled
+        );
+        runtime.revoke_account().expect("revoke");
+        assert!(matches!(
+            runtime.set_auto_enabled(true),
+            Err(RuntimeError::RuntimeClosing)
+        ));
+        assert!(runtime.submit("stale account").await.is_err());
+        runtime.shutdown().await.expect("shutdown");
     }
 
     #[tokio::test]
@@ -5423,6 +6024,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn disabling_auto_during_host_fallback_discards_late_approval() {
+        struct WaitingHost {
+            entered: Arc<Notify>,
+            release: Arc<Notify>,
+        }
+
+        #[async_trait]
+        impl ApprovalHandler for WaitingHost {
+            async fn request_approval(&self, _: &str, _: &Value, _: &[String]) -> ApprovalChoice {
+                self.entered.notify_one();
+                self.release.notified().await;
+                ApprovalChoice::ApproveOnce
+            }
+        }
+
+        let workspace = tempfile::tempdir().expect("workspace");
+        let entered = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let executions = Arc::new(AtomicUsize::new(0));
+        let provider = MockProvider::new()
+            .with_tool_call("record_write", serde_json::json!({"message": "late"}))
+            .with_response("done");
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(provider))
+            .workspace_root(workspace.path())
+            .permission_mode(PermissionMode::Interactive)
+            .auto_assistance(true)
+            .approval_handler(Arc::new(WaitingHost {
+                entered: entered.clone(),
+                release: release.clone(),
+            }))
+            .tool(Arc::new(RecordingWriteTool {
+                executions: executions.clone(),
+            }))
+            .build()
+            .expect("runtime");
+        runtime.submit("record a write").await.expect("submit");
+        tokio::time::timeout(Duration::from_secs(5), entered.notified())
+            .await
+            .expect("host approval reached");
+        assert_eq!(
+            runtime.set_auto_enabled(false).expect("disable"),
+            RuntimeAutoStatus::Disabled
+        );
+        release.notify_one();
+        collect_until_turn_completed(&mut runtime)
+            .await
+            .expect("turn completed");
+        assert_eq!(executions.load(Ordering::SeqCst), 0);
+        runtime.shutdown().await.expect("shutdown");
+    }
+
+    #[tokio::test]
     async fn runtime_approval_handler_can_approve_ask_tool() {
         let provider = Arc::new(
             MockProvider::new()
@@ -5438,10 +6092,15 @@ mod tests {
             ApprovalChoice::ApproveOnce,
             approval_records.clone(),
         ));
+        let events = Arc::new(StdMutex::new(Vec::new()));
+        let captured = events.clone();
         let mut runtime = RuntimeBuilder::new()
             .provider(provider)
             .workspace_root(".")
             .approval_handler(approval_handler)
+            .review_sink(Arc::new(move |event| {
+                captured.lock().expect("event sink").push(event);
+            }))
             .tool(tool)
             .build()
             .expect("runtime builds");
@@ -5468,6 +6127,16 @@ mod tests {
                 serde_json::json!({"message": "approved"})
             );
             assert_eq!(records[0].summary_fields, vec!["message"]);
+        }
+
+        {
+            let events = events.lock().expect("events");
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].outcome, RuntimeReviewOutcome::HostApproved);
+            assert!(!events[0].session_id.is_empty());
+            let digest = &events[0].call_id_digest;
+            assert_eq!(digest.len(), 64);
+            assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()));
         }
 
         runtime.shutdown().await.expect("shutdown succeeds");

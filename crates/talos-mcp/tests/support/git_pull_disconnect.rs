@@ -43,6 +43,30 @@ async fn transport_error_reaps_running_pull_and_preserves_completed_integration(
     running_pull_connection_failure(true).await;
 }
 
+// Invoked as the hook descendant in a separate test process. The exclusive
+// lock stays held until the write has completed or the process is terminated.
+#[test]
+fn hook_writer() {
+    if std::env::var_os("TALOS_TEST_PULL_HOOK_WRITER").is_none() {
+        return;
+    }
+    let lock = std::fs::File::create("hook-writer.lock").expect("writer lock");
+    lock.lock().expect("own writer lock");
+    std::fs::write("hook-started", "ready").expect("ready");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while !Path::new("release-effect").exists() {
+        if !Path::new("hook-started").exists() {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            std::fs::write("hook-expired", "expired").expect("timeout marker");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::fs::write("delayed-effect", "forbidden").expect("write");
+}
+
 async fn running_pull_connection_failure(transport_error: bool) {
     tokio::time::timeout(Duration::from_secs(20), async {
         let root = tempfile::tempdir().expect("workspace");
@@ -69,11 +93,11 @@ async fn running_pull_connection_failure(transport_error: bool) {
         let expected_head = git(root.path(), &["rev-parse", "HEAD"]);
         git(root.path(), &["checkout", "main"]);
         let hook = root.path().join(".git/hooks/post-merge");
-        std::fs::write(
-            &hook,
-            "#!/bin/sh\n(while test ! -f release-effect; do sleep 0.01; done; printf forbidden > delayed-effect) &\nprintf observed > hook-started\nwait\n",
-        )
-        .expect("hook");
+        let executable = std::env::current_exe().expect("integration test binary");
+        let executable = executable.to_str().expect("UTF-8 test binary path").replace("'", r"'\''");
+        std::fs::write(&hook, format!(
+            "#!/bin/sh\nTALOS_TEST_PULL_HOOK_WRITER=1 '{executable}' --exact disconnect::hook_writer &\nwait\n"
+        )).expect("hook");
         #[cfg(unix)]
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755))
             .expect("executable hook");
@@ -132,8 +156,10 @@ async fn running_pull_connection_failure(transport_error: bool) {
         }
         task.await.expect("connection cleanup joined");
         assert_eq!(observed.load(Ordering::SeqCst), transport_error);
+        let writer = std::fs::File::open(root.path().join("hook-writer.lock")).expect("hook writer lock file");
+        writer.try_lock().expect("writer released lock before cleanup receipt");
         std::fs::write(root.path().join("release-effect"), "release\n").expect("release barrier");
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!root.path().join("hook-expired").exists());
         assert!(!root.path().join("delayed-effect").exists());
         assert_eq!(git(root.path(), &["rev-parse", "HEAD"]), expected_head);
         assert_eq!(std::fs::read_to_string(root.path().join("file")).expect("integrated file"), "after\n");

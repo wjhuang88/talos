@@ -38,7 +38,7 @@ Talos 是一个 Rust 原生的本地编码 Agent，面向希望在自己机器�
 运行时的开发者。它提供终端 UI、模型提供商适配、会话历史、内置编码工具、显式权限控制、
 运行时 Skills、MCP/RPC 集成和项目治理支持，同时保持默认本地、边界清晰、可审计。
 
-Talos 已发布第一条稳定的 pre-1.0 release 线。当前工作区版本是 `v0.11.2`。它已经可以用于
+Talos 已发布第一条稳定的 pre-1.0 release 线。当前工作区版本是 `v0.11.6`。它已经可以用于
 本地编码工作流，但仍然处于 1.0 之前：API、命令界面和存储格式仍可能随着产品化加固继续演进。
 本 README 只描述已经发布或当前已实现的用户可见能力；只读 loopback dashboard 之外的 Web
 控制面扩展、超出已发布 shared Skills 目录的 dotagents 兼容、更广泛的插件载体和高级文档解析等研究方向请查看[项目状态](#项目状态)。
@@ -69,7 +69,7 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ## 当前 Release 边界
 
-`v0.11.2` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
+`v0.11.6` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
 插件市场、浏览器自动化控制面或自主后台守护进程。
 
 当前已发布/已实现：
@@ -131,18 +131,18 @@ iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.2 sh
+  | TALOS_VERSION=v0.11.6 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.2'
+$env:TALOS_VERSION = 'v0.11.6'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-请将 `v0.11.2` 替换为
+请将 `v0.11.6` 替换为
 [GitHub Releases](https://github.com/wjhuang88/talos/releases) 中存在的 tag。安装器会覆盖目标
 安装目录中的 Talos 二进制文件，但不会回退配置或会话数据。Talos 仍处于 pre-1.0；运行旧版本前
 建议备份 `~/.talos`，也可以同时设置 `TALOS_INSTALL_DIR`，在隔离目录中试用旧版本。需要恢复到
@@ -699,6 +699,18 @@ args = ["/path/to/workspace"]
 env = {}
 ```
 
+嵌入式宿主可以调用 `talos_mcp::client::transport::McpTransport::connect_supervised_stdio`
+启用 stdio 进程托管。宿主先启动受托管的服务，再把服务的异步 stdout、stdin 和持有清理职责
+的守卫传给构造函数。Talos 完成 MCP 初始化后返回可交给 `McpDispatcher` 的传输对象。
+初始化失败、超时或取消都会释放守卫。连接建立后，最后一个传输对象或 dispatcher 引用释放时，
+守卫也会释放。
+
+守卫释放时应立即请求清理，避免阻塞或 panic。即使调用方仍持有连接，宿主也应在服务退出时
+触发同一套清理流程。宿主负责清理期限、错误报告和完成确认。在 macOS 上，配合托管的服务及
+其 helper 可以分别接入该连接的私有通道，在通道关闭时退出，包含处于不同进程组的 helper。
+如果进程无法配合，宿主需要有能力确认对所有待清理后代进程的控制权。配置文件中的普通
+`stdio` 启动只托管直接子进程。
+
 Talos 会在 TUI、print、inline、interactive 和 RPC 模式的首个模型回合前启动已配置的
 服务并发现工具。工具名称使用 `mcp:<server>:<tool>` 格式。只读标注会被保留，其他 MCP
 工具进入正常批准流程；无法交互批准时默认拒绝。单个服务启动失败不会中止会话，每个
@@ -838,7 +850,7 @@ GitHub Release 工作流由 tag 触发：
 创建 tag 前，请运行与 CI 和 Release workflow 相同的预检：
 
 ```bash
-./scripts/release_preflight.sh v0.11.2
+./scripts/release_preflight.sh v0.11.6
 ```
 
 仓库通过 `rust-toolchain.toml` 固定 Rust/Clippy 工具链；不要使用其他工具链直接发布。
@@ -847,7 +859,7 @@ Release 工作流在 macOS runner 上构建 Linux、macOS 和 Windows 产物。
 
 post-v0.2.0 加固素材集中在
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。已发布的
-`v0.11.2` release 公告和下载以 GitHub Releases 为准。
+`v0.11.6` release 公告和下载以 GitHub Releases 为准。
 
 ## 项目状态
 

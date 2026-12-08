@@ -17,7 +17,11 @@ use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc};
 use tokio::task::{JoinError, JoinHandle};
 
-use crate::RuntimeResult;
+use crate::{
+    AutoPermissionControl, PermissionSessionState, RuntimeAutoStatus, RuntimeError, RuntimeResult,
+};
+
+type SessionPermissions = (Option<AutoPermissionControl>, Arc<PermissionSessionState>);
 
 const LEGACY_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(30);
 static NEXT_SHUTDOWN_PLAN_ID: AtomicU64 = AtomicU64::new(1);
@@ -403,6 +407,7 @@ pub(crate) struct ShutdownCoordinator {
     changed: Notify,
     runtime: Handle,
     finalizers: RuntimeFinalizerRegistry,
+    permissions: Option<SessionPermissions>,
 }
 
 impl ShutdownCoordinator {
@@ -412,6 +417,7 @@ impl ShutdownCoordinator {
         actor_task: JoinHandle<()>,
         runtime: Handle,
         finalizers: RuntimeFinalizerRegistry,
+        permissions: Option<SessionPermissions>,
     ) -> Arc<Self> {
         Arc::new(Self {
             admission,
@@ -421,7 +427,49 @@ impl ShutdownCoordinator {
             changed: Notify::new(),
             runtime,
             finalizers,
+            permissions,
         })
+    }
+
+    pub(crate) fn auto_status(&self) -> RuntimeAutoStatus {
+        match self
+            .permissions
+            .as_ref()
+            .and_then(|(control, _)| control.as_ref())
+        {
+            Some(control) if control.is_enabled() => RuntimeAutoStatus::Enabled,
+            Some(_) => RuntimeAutoStatus::Disabled,
+            None => RuntimeAutoStatus::Unavailable,
+        }
+    }
+
+    pub(crate) fn set_auto_enabled(&self, enabled: bool) -> RuntimeResult<RuntimeAutoStatus> {
+        let state = self.state();
+        if !matches!(*state, CoordinatorState::Open) {
+            return Err(RuntimeError::RuntimeClosing);
+        }
+        if let Some((Some(control), permissions)) = &self.permissions {
+            control.set_enabled(false);
+            permissions
+                .invalidate_pending()
+                .map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
+            if enabled {
+                control.set_enabled(true);
+            }
+        }
+        Ok(self.auto_status())
+    }
+
+    pub(crate) fn revoke_account(&self) -> RuntimeResult<()> {
+        if let Some((control, permissions)) = &self.permissions {
+            if let Some(control) = control {
+                control.set_enabled(false);
+            }
+            permissions
+                .clear()
+                .map_err(|_| RuntimeError::PermissionInvalidationFailed)?;
+        }
+        Ok(())
     }
 
     fn state(&self) -> MutexGuard<'_, CoordinatorState> {
@@ -456,7 +504,15 @@ impl ShutdownCoordinator {
                     deadline,
                     active_at_fence,
                 };
-                *self.state() = CoordinatorState::Closing(plan);
+                {
+                    let mut state = self.state();
+                    if let Some((Some(control), permissions)) = &self.permissions {
+                        control.set_enabled(false);
+                        // A poisoned permission store already rejects admission.
+                        let _ = permissions.invalidate_pending();
+                    }
+                    *state = CoordinatorState::Closing(plan);
+                }
                 self.changed.notify_waiters();
                 if matches!(options.active_turn_policy, ActiveTurnPolicy::Interrupt) {
                     for entry in &self.finalizers.entries {
@@ -809,6 +865,7 @@ mod tests {
             tokio::spawn(async {}),
             Handle::current(),
             RuntimeFinalizerRegistry::freeze(entries).expect("valid registry"),
+            None,
         );
         // Exercise only the Tokio-clock stage; shutdown reports use the real std clock.
         let accepted_at = tokio::time::Instant::now();

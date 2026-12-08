@@ -51,7 +51,9 @@ fn boundary<T>(f: impl FnOnce() -> Result<T, SessionError>) -> Result<T, Session
 
 fn check(deadline: Instant) -> Result<(), SessionError> {
     if Instant::now() >= deadline {
-        Err(invalid())
+        Err(SessionError::ParseError(
+            "fork receipt deadline exceeded".into(),
+        ))
     } else {
         Ok(())
     }
@@ -1765,22 +1767,89 @@ mod tests {
     }
 
     #[test]
+    fn append_reports_expired_receipt_stage_without_mutation() {
+        let root = tempfile::tempdir().expect("root");
+        let (head, receipt, bytes, _) = fixture(root.path());
+        receipt.record_intent(&head, deadline()).expect("intent");
+        write_synced(&head, &bytes);
+        receipt.publish(&head, deadline()).expect("publish");
+        let suffix = decode(&raw("next", Some("c"), "suffix")).expect("suffix");
+        for stage in ["read", "rewrite"] {
+            crate::compact_text::EXPIRE_RECEIPT_STAGE.with(|next| next.set(Some(stage)));
+            let error = crate::CompactTextSessionStore
+                .append_entry(&head, &suffix)
+                .expect_err("expired stage");
+            let SessionError::ParseError(reason) = error else {
+                panic!("unexpected error: {error}");
+            };
+            assert_eq!(
+                reason,
+                format!("{stage} load: fork receipt deadline exceeded")
+            );
+            assert_eq!(std::fs::read(&head).expect("head after refusal"), bytes);
+        }
+        crate::CompactTextSessionStore
+            .append_entry(&head, &suffix)
+            .expect("valid retry");
+    }
+
+    #[test]
+    fn altered_inherited_head_reports_first_failed_receipt_operation() {
+        let root = tempfile::tempdir().expect("root");
+        let (head, receipt, bytes, _) = fixture(root.path());
+        receipt.record_intent(&head, deadline()).expect("intent");
+        write_synced(&head, &bytes);
+        receipt.publish(&head, deadline()).expect("publish");
+        let store = crate::CompactTextSessionStore;
+        let prior = store.read_entries(&head).expect("published receipt");
+        let suffix = decode(&raw("next", Some("c"), "suffix")).expect("suffix");
+        let mut altered = bytes;
+        let offset = altered
+            .windows(5)
+            .position(|part| part == b"three")
+            .expect("fixture content");
+        altered[offset] = b'T';
+        std::fs::write(&head, &altered).expect("alter inherited content");
+        let read = store
+            .append_entry(&head, &suffix)
+            .expect_err("reject before rewrite");
+        assert!(
+            matches!(read, SessionError::ParseError(ref reason) if reason == "read validation: fork inheritance receipt unavailable"),
+            "{read}"
+        );
+        assert_eq!(std::fs::read(&head).expect("after read refusal"), altered);
+        let rewrite =
+            crate::compact_text::rewrite_preserving_records(&head, &prior, 0, &[], &[suffix])
+                .expect_err("reject before replacement");
+        assert!(
+            matches!(rewrite, SessionError::ParseError(ref reason) if reason == "rewrite validation: fork inheritance receipt unavailable"),
+            "{rewrite}"
+        );
+        assert_eq!(
+            std::fs::read(&head).expect("after rewrite refusal"),
+            altered
+        );
+    }
+
+    #[test]
     fn append_cannot_exceed_physical_limit_when_logical_records_still_fit() {
         let root = tempfile::tempdir().expect("root");
         let (head, template, _, _) = fixture(root.path());
-        let suffix = raw("next", Some("large"), "small suffix");
+        // Keep the inherited head small so reading and validating it does not
+        // consume the native I/O budget before the append bound is reached.
+        let records = vec![raw("base", None, "small head")];
         let header = b"TALOS\t1\t123\n";
         let overhead = ENVELOPE.len() + header.len();
-        let target_raw_len = MAX_BYTES - suffix.len() - overhead / 2;
-        let mut content = "x".repeat(target_raw_len);
-        let initial = raw("large", None, &content);
-        content.truncate(content.len() - (initial.len() - target_raw_len));
-        drop(initial);
-        let records = vec![raw("large", None, &content)];
-        drop(content);
-        assert_eq!(records[0].len(), target_raw_len);
-        assert!(target_raw_len + suffix.len() <= MAX_BYTES);
-        assert!(target_raw_len + overhead + suffix.len() > MAX_BYTES);
+        let target = MAX_BYTES - records[0].len() - overhead / 2;
+        let mut suffix = decode(&raw("next", Some("base"), "")).expect("suffix");
+        // encode_entry includes the decimal content length; at this boundary
+        // it has the same digit count as the target record size.
+        let empty_size = crate::compact_text::encode_entry(&suffix).len();
+        suffix.content = "x".repeat(target - empty_size - (target.to_string().len() - 1));
+        let suffix_size = crate::compact_text::encode_entry(&suffix).len();
+        assert_eq!(suffix_size, target);
+        assert!(records[0].len() + suffix_size <= MAX_BYTES);
+        assert!(records[0].len() + overhead + suffix_size > MAX_BYTES);
         let (receipt, bytes) = Receipt::capture(
             (
                 template.parent,
@@ -1804,16 +1873,14 @@ mod tests {
         receipt.publish(&head, deadline()).expect("publish");
         let expected = crate::compaction_locator::digest(&bytes);
         drop(bytes);
-        let error = crate::CompactTextSessionStore
-            .append_entry(&head, &decode(&suffix).expect("suffix"))
-            .expect_err("physical limit rejects before publication");
+        let result = crate::CompactTextSessionStore.append_entry(&head, &suffix);
+        let unchanged = crate::compaction_locator::digest(
+            &std::fs::read(&head).expect("read head after append attempt"),
+        ) == expected;
         assert!(
-            error.to_string().contains("physical transcript byte bound"),
-            "{error}"
-        );
-        assert_eq!(
-            crate::compaction_locator::digest(&std::fs::read(&head).expect("unchanged head")),
-            expected
+            matches!(&result, Err(SessionError::DurableTurn(reason)) if reason == "fork physical transcript byte bound exceeded")
+                && unchanged,
+            "physical limit must reject without mutation: result={result:?}, unchanged={unchanged}"
         );
     }
 

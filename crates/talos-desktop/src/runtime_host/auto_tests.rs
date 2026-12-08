@@ -142,6 +142,9 @@ async fn exercise_auto(enabled: bool, allow: bool) {
         NEXT.fetch_add(1, Ordering::SeqCst)
     )));
     std::fs::create_dir(&workspace.0).expect("unique workspace");
+    #[cfg(windows)]
+    let native = talos_tools::windows_shell_test_observer::ShellObserver::register(&workspace.0)
+        .expect("register unique shell workspace");
     let shell = if cfg!(windows) { "powershell" } else { "bash" };
     let calls = if enabled && !allow { 2 } else { 1 };
     let mut conversation = MockProvider::new();
@@ -219,6 +222,11 @@ async fn exercise_auto(enabled: bool, allow: bool) {
     .await;
     let execution_before_shutdown = observed.snapshot();
     if outcome.is_err() {
+        #[cfg(windows)]
+        eprintln!(
+            "Windows foreground stage before shutdown: {}",
+            native.stage()
+        );
         // Preserve evidence even if the independent cleanup watchdog also fails.
         eprintln!(
             "Auto test watchdog: stages={stages:?}, assessments={}, reports={reports:?}, approvals={approvals}, results={results:?}, explanations={explanations:?}, execution_before_shutdown={execution_before_shutdown:?}",
@@ -255,6 +263,8 @@ async fn exercise_auto(enabled: bool, allow: bool) {
             results[0]
         );
     } else {
+        #[cfg(windows)]
+        assert_eq!(native.stage(), "leader_exit_observed");
         let expected = workspace.0.canonicalize().expect("canonical workspace");
         // Windows canonicalize may add the extended-path prefix while shell
         // output intentionally uses the user-facing drive path.

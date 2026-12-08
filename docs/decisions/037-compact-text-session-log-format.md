@@ -76,12 +76,10 @@ old one. This is a Log-Structured Merge (LSM) pattern applied to session logs:
 Benefits: append-only preserved, natural compression of cold data, granular access (LLM reads only
 head segment), crash safety (failed compaction leaves old segment intact).
 
-### Why fork uses snapshot references
+### Historical fork design
 
-When forking, the new session references the parent by `(parent_session_uuid, parent_segment_id,
-parent_record_offset)` — a snapshot of the parent state at fork time. The parent may later compact
-(archiving its head segment), but archived segments are immutable and non-deletable while referenced.
-This provides copy-on-write semantics without copying segment files.
+The original design proposed a snapshot reference into an archived parent segment.
+Current child recovery uses the paths in section 6 and ADR-105.
 
 ## Decision
 
@@ -125,8 +123,7 @@ TALOS\tv1\t<session_uuid>\t<segment_id>\t<prev_segment_id|none>\t<created_ts>\t<
 S\t<segment_id>\t<status>\t<prev_segment_id|none>\t<record_count>\t<orig_bytes>\t<archived_bytes|->\t<created_ts>\t<archived_ts|->\t<archive_format|->\t<ref_count>\n
 ```
 
-`status`: `active` / `archived` / `compressed`. `ref_count` prevents deletion of segments referenced
-by forks.
+`status`: `active` / `archived` / `compressed`. `ref_count` was reserved by the original parent-reference design.
 
 ### 4. Session Directory Layout
 
@@ -162,10 +159,12 @@ Legacy single-file JSONL sessions are read as a single "legacy segment" with `pr
 
 ### 6. Fork
 
-Fork copies head.tlog entries to a new session file. Since compaction bounds
-head.tlog size, this is a simple and sufficient operation. No COW snapshot
-references, parent_ref, or ref_count tracking is needed — the forked session
-is fully independent from the parent.
+For an ordinary branch, `Session::fork` copies entries through the selected
+entry. The direct API refuses receipt-bound history and legacy archive count
+placeholders. Startup, TUI and REPL use the receipt-backed publisher for archived
+history. Its child owns the historical bytes required for recovery after parent
+removal. Durable committed-tip forks also validate the committed parent prefix
+before publishing the child. See [ADR-105](105-selected-session-history-recovery.md#archived-fork-compatibility-and-receipt-migration).
 
 ### 7. Compression (per ADR-036)
 

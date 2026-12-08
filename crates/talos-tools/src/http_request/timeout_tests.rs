@@ -27,7 +27,9 @@ async fn timeout_override_preserves_disabled_redirects() {
     let address = listener.local_addr().expect("address");
     let server = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.expect("connection");
-        super::test_support::read_request_headers(&mut stream).await;
+        crate::http_test_support::read_request_headers(&mut stream)
+            .await
+            .expect("fixture request headers");
         stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: /redirected\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             .await.expect("response");
     });

@@ -1,5 +1,5 @@
 use super::*;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 
 pub(super) async fn tool_with_download(
     body: &'static [u8],
@@ -18,11 +18,9 @@ async fn tool_with_download_action(
     let server = tokio::spawn(async move {
         tokio::time::timeout(Duration::from_secs(5), async move {
             let (mut stream, _) = listener.accept().await.expect("accept proxy");
-            let mut headers = Vec::new();
-            while !headers.ends_with(b"\r\n\r\n") {
-                assert!(headers.len() < 16 * 1024);
-                headers.push(stream.read_u8().await.expect("request"));
-            }
+            crate::http_test_support::read_request_headers(&mut stream)
+                .await
+                .expect("proxy request headers");
             action();
             stream
                 .write_all(
