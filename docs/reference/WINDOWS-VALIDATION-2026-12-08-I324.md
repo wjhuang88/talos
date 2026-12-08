@@ -66,3 +66,12 @@ Code Integrity Operational 已启用。2026-11-21 00:55:38（UTC+8）的四条�
 最终写入进程未观察到。现有进程链对应夹具初始化或独立属性查询。第二轮未获得经审查的产品验收候选，未重跑产品用例。原始日志保留本机。
 
 第二轮按停止条件结束，#919 保持开放。若继续路线 A，请由维护者与安全负责人核实具体强制策略在发现至写入期间对目标 Git 及用户态 DLL 的覆盖。取得足以评审的新证据及经审查的候选 SHA 后，再执行原机 17 MiB Checkout 和 Commit 验收。若改变部署或支持范围，需另行作出明确决策。
+
+## 管理员复核及属性来源代码评审
+
+2026-12-08 13:02:53 UTC+08:00 在管理员、非 SYSTEM 令牌下，CiTool 列表退出码和 OperationResult 均为 0。Endpoint 策略 60fd87f8-4593-44a0-91b0-2e0da022f248 版本 10.0.29526.0 生效，含 UMCI 选项；活动文件 SHA-256 为 AB4FB92A017505BD36C01C5DD8E65BD1CED8EC5AB3FBF20BC1CD69D0CE0DDB47，与历史 3099 事件相符。未取得逐文件规则判定。脱敏模块表的 70 行对应独立探针的 3 个 EXE 和按进程分别列出的 67 条 DLL 路径；哈希和签名取自后续核查时的磁盘文件。原始策略及 ETL 留存原机。
+
+- [逐文件回件](../tasks/evidence/git-compat-001/windows-2026-12-08/git-module-assessment.csv)
+- [GLOBAL 与 SYSTEM 输入契约评审](../tasks/evidence/git-compat-001/windows-2026-12-08/attribute-input-review.md)
+
+GLOBAL 可复用已有的路径计算。SYSTEM 仍缺少将已绑定的启动器与实际写入时的属性来源关联的可信依据。原环境产品验收仍未通过。
