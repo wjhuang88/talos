@@ -12,7 +12,7 @@ Status: Active upon claim merge after B delivery
 | Work Slice | I358 independent helper workspace, private backend interface and mock domain adapter |
 | Claimed At | 2026-12-08 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1216 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested full #1192 delivery; activation requires B on main and merge of this record. |
 | Implementation PR | Pending |
