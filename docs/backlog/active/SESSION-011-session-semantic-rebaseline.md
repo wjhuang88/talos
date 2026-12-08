@@ -1,13 +1,15 @@
 # SESSION-011: Session Semantic Rebaseline
 
-> Document status: Active / Claimed
+> Document status: Complete / Closed
+
+Completion Commit: 24c64e98f21e2dd832e20b286bf7f129620e05ff
 
 | Field | Value |
 |---|---|
 | Story ID | SESSION-011 |
 | Type | Session Architecture / Migration Governance |
 | Priority | P1 |
-| Status | Active / Claimed |
+| Status | Complete / Closed |
 | Source | [GitHub Issue #612](https://github.com/wjhuang88/talos/issues/612) |
 | Selected Iteration | I353 |
 | Depends On | ADR-037; ADR-039; ADR-042; ADR-056; ADR-058; SESSION-004; SESSION-009 |
@@ -16,7 +18,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | Coordinate architecture acceptance and child ownership. I353-A owns implementation of context provenance and sealed dispatch correlation. |
@@ -25,7 +27,7 @@
 | Governance Claim PR | #1196 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | Maintainer requested work on #612 and #614 on 2026-12-06 |
-| Implementation PR | Not started |
+| Implementation PR | [#1199](https://github.com/wjhuang88/talos/pull/1199) |
 | Last Updated | 2026-12-07 |
 | Handoff / Release Condition | Refine architecture truth, compatibility paths and child ownership before selecting any implementation slice |
 
@@ -64,3 +66,18 @@ Use [ADR-105](../../decisions/105-selected-session-history-recovery.md#archived-
 | What became final? | DurableSession finalizes the turn with its transcript outcome. A conflicting retry preserves the first terminal result. See `partial_finalization_conflicting_retry_preserves_original_state`. |
 
 ADR-037 fork reconciliation landed in #1191. Event projection consumers migrate under #613 before legacy event removal. #614 owns convenience admission and receipt reconciliation. Future multi-client attach and replay belong to #46 and consume these session identities and settlement records. A context provenance model that classifies loss for *every* prompt transformation remains to be verified separately from existing checkpoint source binding.
+
+## I353 verification
+
+SESSION-011-A records the provider dispatch and archive/fork acceptance for #1199.
+RUNTIME-009 records the separately merged SDK admission implementation in #1197
+and its receipt, restart and write-failure evidence. Event projection compatibility
+remains owned by #613 and multi-client replay remains owned by #46.
+
+After #1197, convenience submission carries the generation bound to its
+RuntimeHandle. The runtime test
+`empty_shutdown_preserves_receipts_without_creating_pending_storage` retains
+the old handle across shutdown and verifies that a subsequent submit returns
+`RuntimeClosing`. The store test
+`runtime_generation_survives_store_reopen_and_advances_atomically` covers
+generation persistence and advancement across reopen.

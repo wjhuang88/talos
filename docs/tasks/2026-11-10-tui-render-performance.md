@@ -1,5 +1,8 @@
 # TUI-PERF-001：TUI 事件驱动渲染与资源优化
 
+Historical paths under `evidence/tui-perf-001/` refer to the [archived performance evidence](https://github.com/wjhuang88/talos/tree/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001). The measurements and acceptance decisions are recorded below.
+
+
 > Document status: Review / Claimed — implementation stage merged; acceptance pending #923
 > Created: 2026-11-10
 > Owner: 本文；Board 仅为派生入口。
@@ -391,7 +394,7 @@ separate producers. Add controlled regressions for approval closure and legacy
 EOF as well as canonical FIFO Content::End. These are audit findings, not fixes.
 
 Initial three-round debug idle data and its limitations are retained in
-[evidence/tui-perf-001/initial-idle](evidence/tui-perf-001/initial-idle/README.md).
+[evidence/tui-perf-001/initial-idle](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/initial-idle/README.md).
 CPU median 2.371%, range 2.270–2.404%; steady terminal bytes zero, but all three
 runs made 237 draw/layout/diff calls including startup and 234 timer wakes.
 This confirms repeated computation, not P0 completion or a final budget.
@@ -453,7 +456,7 @@ P0 build checkpoint: both source-bound builds at `52263c6279c3fb068332d63edb6a37
 exit 0. Release explicitly uses `CARGO_PROFILE_RELEASE_DEBUG=1` and
 `CARGO_PROFILE_RELEASE_STRIP=false`; `readelf -S` confirms `.debug_info`,
 `.debug_line` and `.symtab`. Binary hashes and build settings are retained in
-[baseline-build/receipt.json](evidence/tui-perf-001/baseline-build/receipt.json).
+[baseline-build/receipt.json](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/baseline-build/receipt.json).
 The release six-scenario / three-history / three-round matrix is running at
 `/tmp/talos-p0-release-full`; only its final validated manifest can establish
 completion. Do not rebuild or run tests during this measurement. Debug matrix,
@@ -504,7 +507,7 @@ receipt rather than relabeling this binary.
 
 The source-bound release matrix exited 0 with all 54 cases validated. Raw reports,
 per-round metrics and summary are retained in
-[release-baseline](evidence/tui-perf-001/release-baseline/README.md).
+[release-baseline](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/release-baseline/README.md).
 Idle CPU medians range from 0.334% to 0.370%; 10,000-entry resize has a 10.004%
 median (9.770–10.134%). These are pre-optimization measurements, not savings.
 The large-history resize cost requires inspection before the P4 decision.
@@ -1197,7 +1200,7 @@ Current implementation tip: `a04ab9e0` (local, not pushed). New snapshot test MS
 passed under the same guard: normal exit0,2.202s, peak837.2M, swap0.
 
 P4 allocation follow-up is now recorded in
-[heaptrack-p4-guarded](evidence/tui-perf-001/heaptrack-p4-guarded/README.md).
+[heaptrack-p4-guarded](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/heaptrack-p4-guarded/README.md).
 Three serial alternating P3/P4 pairs: median allocation calls13386688→765612;
 reported peak heap43.56M→26.11M. Six normal exits0, total3min50.941s, guard peak
 453.8M/swap0. These whole-run capped profiler observations are not CPU/latency
@@ -1462,7 +1465,7 @@ segment capacity to remaining source bytes/viewport cells.41 projection tests
 passed. Corrected profiler runs with57 steady rebuilds each report whole-run
 allocation calls21282134→11422251, rounded peak heap26.37M→26.26M; these are
 allocation observations, not a latency or leak-free claim. Evidence:
-[reserved-lines-evaluation](evidence/tui-perf-001/reserved-lines-evaluation/README.md).
+[reserved-lines-evaluation](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/reserved-lines-evaluation/README.md).
 Its latest ordinary Debug resize P95 upper bounds164.247866/170.772531/160.545278ms
 do not establish the150ms gate; P99 bounds remain below200ms. The patch is not
 covered by the previously passing full preflight and is pending final review.
@@ -1493,7 +1496,7 @@ measurement as e7ccb938. Both passed independent incremental static review.
 The final standard preflight passed normally0:5317 Rust tests,0failed/ignored,
 workspace check/Clippy, formatting, governance/claims and external SDK fixture.
 The new Rust boundary/saturation test is included. MSVC cargo-xwin tests/examples
-also passed0. Evidence: [converged-preflight](evidence/tui-perf-001/converged-preflight/README.md).
+also passed0. Evidence: [converged-preflight](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/converged-preflight/README.md).
 No new performance experiment was run. Code is frozen; unresolved resize/heap
 and native acceptance remain open. These local passes do not authorize marking
 the task Complete or replacing final-head remote gates.
@@ -1589,7 +1592,7 @@ native Windows remain untested; terminal CPU/PSS was not measured. Queue preview
 is delegated to the other session, not included as a pass for this task.
 
 Focused measurement source is fixed to `1eabf296`; results and raw evidence are
-in [focused-followup](evidence/tui-perf-001/focused-followup/README.md).
+in [focused-followup](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/focused-followup/README.md).
 Three resize-only rounds pass sample/metrics checks and Debug event-latency
 thresholds, but did not inject keyboard input. They cannot alone close resize
 input acceptance; a separate three-round keyboard-probe run addresses that gap.
@@ -1630,7 +1633,7 @@ checks/review and platform gates remain required if the candidate is retained.
 Candidate measurement result: all3 concurrent-input resize rounds pass exact
 Debug P95<=150ms (1/110,0/109,0/112 exceed150ms), P99upper150.102260/149.815583/
 149.082021ms <=200ms. No skipped probes; actual resize/coverage validators pass.
-[Candidate evidence](evidence/tui-perf-001/segment-copy/README.md) binds source
+[Candidate evidence](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/segment-copy/README.md) binds source
 patch and binary hashes. Retain as a local candidate pending long-segment/Release
 regression validation, full-source gates and review. No claim of an exact causal
 speedup: baseline/candidate samples were not interleaved. No full-task completion.
@@ -1692,7 +1695,7 @@ and short-segment copying. All six fixture median costs are within20% of old
 projection in this microbenchmark; this is not full-workload resource acceptance.
 43 focused tests passed; independent static review approves. New Debug resize/input
 three rounds pass150/200ms with0/115,3/115,0/111 events over150ms and P99 upper
-148.640179/155.596768/149.782736ms. Evidence: [bounded-segment](evidence/tui-perf-001/bounded-segment/README.md).
+148.640179/155.596768/149.782736ms. Evidence: [bounded-segment](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/bounded-segment/README.md).
 Runtime correction is committed locally as293ce0a2; validation results follow.
 CI43341349202 ended: Windows workspace passed; macOS long-history source-binding
 failure still blocks merge. Isolated contention probes have not reproduced that
@@ -1785,7 +1788,7 @@ of stale hardcoded569/failure in the analysis script (fixed and rerun).570 count
 effective screen-size changes; raw resize events589. Full event replay was not independently repeated; reviewer verified grouping,
 raw coverage, archived scripts and all21 archive checksums and approved this
 evidence batch.
-See [archived follow-up](evidence/tui-perf-001/sampler-boundary/README.md).
+See [archived follow-up](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/sampler-boundary/README.md).
 
 Status remains Review/Claimed. Debug479ms long-tail, final-head CI and existing
 native/platform residuals remain open. Next diagnostic must add CPU/fault/off-CPU
@@ -1814,7 +1817,7 @@ acceptance budget waived. Debugger input maximum36.756401ms is diagnostic only.
 
 Single-core/2GiB high/3GiB max/no-swap guards retained;40.144s wall,5.779s CPU,
 496.7MiB peak,swap0. All local jobs terminal. Source/commands/raw pairs/metrics
-and limitations are [archived](evidence/tui-perf-001/frame-breakpoint/README.md).
+and limitations are [archived](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/frame-breakpoint/README.md).
 Next: publish the reviewed stable sampler/evidence batch after existing CI ends;
 keep the unreproduced479ms issue and native/platform gates in Review.
 
@@ -1945,7 +1948,7 @@ Final MSVC cross-check and integrated real-workspace measurement subsequently pa
 | Candidate delivery | #960 merged as 3b1b1f67; exact 4c9bf99d independent Agent review and applicable CI passed; whole-task acceptance remains open |
 | Whole-task completion | Not achieved: original 479ms tail, source-attested native resources/deferred operations, second terminal and native Windows still require evidence |
 
-See [raw data and measurement limits](evidence/tui-perf-001/git-idle-watch/README.md).
+See [raw data and measurement limits](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/git-idle-watch/README.md).
 No existing acceptance row is removed or marked Complete by this checkpoint.
 
 
@@ -2006,14 +2009,14 @@ native build/source evidence and native Windows acceptance remain unresolved.
 The macOS bounded notification backend remains unavailable with polling fallback.
 
 Raw native samples, source snapshot and confirmation limits are archived in
-[evidence/native-post960](evidence/tui-perf-001/native-post960/README.md).
+[evidence/native-post960](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/native-post960/README.md).
 
 ### Native idle follow-up — 2026-11-17
 
 Evidence PR #965 merged as6d5651df after all8 CI jobs passed and exact-head Agent
 review; original SQLite concurrency regression passed419session tests.
 New installed-source-bound Ghostty observations are archived in
-[native-idle-20261117](evidence/tui-perf-001/native-idle-20261117/README.md).
+[native-idle-20261117](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/native-idle-20261117/README.md).
 Fresh mock empty-workspace CPU0.1000/0.1667/0.1667% meets the debug0.20% threshold
 for three30s windows. Real-session2.6667% remains preserved and unexplained;
 these workloads differ. No zero-frame, full memory, Git-only causality or whole-task
@@ -2029,7 +2032,7 @@ In the immediate discussion this accepts the repeated passing Debug transcript
 input validations and closes further investigation of the historical 479ms sample
 as an acceptance blocker. The same-binary follow-up P99 upper bounds were
 3.422221ms and 3.461222ms against the unchanged 35ms budget; see
-[the preserved diagnosis](evidence/tui-perf-001/bounded-segment/long-tail-diagnosis.md.gz).
+[the preserved diagnosis](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/bounded-segment/long-tail-diagnosis.md.gz).
 
 Disposition: accepted by maintainer on repeated passing validation. The original
 479.239045ms failed sample remains in the evidence archive; its cause is unknown.
@@ -2050,16 +2053,16 @@ subsequent stat with key1 returned file-not-found, confirming the denied write
 was absent. Screenshots show production tool/permission execution with auto off;
 this closes the previously display-only approval observation for these operations.
 Installed binary hash matches source-b2a7d471 receipt; post-operation geometry92x47.
-See [operation evidence and limits](evidence/tui-perf-001/native-approval-20261117/README.md).
+See [operation evidence and limits](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/native-approval-20261117/README.md).
 No long-tail reruns. Native Windows remains unavailable/unwaived; full task remains
 Review / Claimed. This checkpoint does not claim all native operation paths passed.
 
 ### 2026-11-29 native Windows follow-up
 
 The maintainer observed normal typing and resize/redraw during streaming in Windows
-Terminal with the Debug replay binary. The [observation](evidence/tui-perf-001/windows-20261129/923-windows-visible.json)
-records the executable hash. The [32-second process sample](evidence/tui-perf-001/windows-20261129/923-windows-idle-raw.json)
-contains one sample per second. The [45-second summary](evidence/tui-perf-001/windows-20261129/923-windows-idle-summary.json)
+Terminal with the Debug replay binary. The [observation](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/windows-20261129/923-windows-visible.json)
+records the executable hash. The [32-second process sample](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/windows-20261129/923-windows-idle-raw.json)
+contains one sample per second. The [45-second summary](https://github.com/wjhuang88/talos/blob/e26bd0aaaedc9a770a43e34858226a71bda3002e/docs/tasks/evidence/tui-perf-001/windows-20261129/923-windows-idle-summary.json)
 retains endpoints only. Native MSVC talos-tui library tests passed (723/723),
 including a focused rerun of the 22 cancellation tests. Visible input latency was
 assessed qualitatively. The maintainer also confirmed that Esc stopped a live CLI response in Windows Terminal and the same session answered a follow-up request.

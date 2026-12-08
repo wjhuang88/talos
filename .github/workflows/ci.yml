@@ -13,6 +13,8 @@ concurrency:
 permissions:
   contents: read
   issues: read
+  actions: read
+  pull-requests: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -50,12 +52,19 @@ jobs:
         id: classify
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           if [[ "${EVENT_NAME}" != "pull_request" ]]; then
+            if proof=$(python3 scripts/verified_pr_ci.py "$GITHUB_SHA"); then
+              echo "full_validation=false" >> "$GITHUB_OUTPUT"
+              echo "reason=verified PR CI $proof" >> "$GITHUB_OUTPUT"
+              echo "Reusing $proof" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "full_validation=true" >> "${GITHUB_OUTPUT}"
             echo "reason=non-pull-request event" >> "${GITHUB_OUTPUT}"
             exit 0

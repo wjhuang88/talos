@@ -28,3 +28,6 @@
 .agent-governance/*
 !.agent-governance/manifest.yaml
 .sisyphus/
+
+# Local Windows validation transcripts
+/windows-*-validation.log
