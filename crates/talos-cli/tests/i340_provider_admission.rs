@@ -134,9 +134,9 @@ async fn run_case(family: Family, mode: Mode, key_source: KeySource) {
     fs::create_dir_all(&cwd).expect("fixture work directory");
     let key_config = match key_source {
         KeySource::Inline => format!("api_key = \"{KEY}\""),
-        KeySource::Environment | KeySource::StoredOverEnvironment | KeySource::MissingEnvironment => {
-            String::from("api_key_env = \"TALOS_I340_FIXTURE_KEY\"")
-        }
+        KeySource::Environment
+        | KeySource::StoredOverEnvironment
+        | KeySource::MissingEnvironment => String::from("api_key_env = \"TALOS_I340_FIXTURE_KEY\""),
         KeySource::InlineOverStoredAndEnvironment => {
             format!("api_key = \"{KEY}\"\napi_key_env = \"TALOS_I340_FIXTURE_KEY\"")
         }
@@ -171,8 +171,11 @@ backoff_max_ms = 1
         _ => None,
     };
     if let Some(key) = stored {
-        fs::write(config.join("credentials.toml"), format!("fixture = \"{key}\"\n"))
-            .expect("fixture stored credential");
+        fs::write(
+            config.join("credentials.toml"),
+            format!("fixture = \"{key}\"\n"),
+        )
+        .expect("fixture stored credential");
     }
 
     let stdout = temp.path().join("stdout");
