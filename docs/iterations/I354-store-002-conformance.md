@@ -71,15 +71,15 @@ Phase 1 is accepted only if all of the following remain unchanged unless an inde
 - `cargo test --locked -p talos-session --lib search` passed 8 tests. The SessionIndex fixtures exercise BM25, phrase queries, limits, snippets and absence of results. The manager fixture verifies that a new Session becomes searchable after index update.
 - `cargo test --locked -p talos-session --lib binding` passed 18 tests. The durable binding fixtures exercise identity and byte preservation across reopen, schema initialization rollback, migration preserving existing rows, and typed busy exhaustion.
 - Session lexical search belongs to the derived SessionIndex projection. External session identity mappings belong to the authoritative durable bindings store. See the [capability inventory](../reference/STORE-002-I321-CAPABILITY-AUTHORITY-INVENTORY-2026-11-10.md).
-- These runs establish existing local behavior. Substitutable lexical retrieval and remote domain bindings still require interface evidence before parent closure.
+- These runs establish existing local behavior. The lexical interface and the public domain transaction fixture are covered below.
 
 ## Capability evidence at `4db5841e`
 
 | Requirement | Evidence | Remaining verification |
 |---|---|---|
 | Profile distinguishes supported capabilities | `profile_offers_only_local_implemented_capabilities` checks all seven capability IDs and verifies that discovery creates no files. | Confirm on the feature-enabled CI path. |
-| Derived vector hits resolve authority | `external_index_hit_resolves_authoritative_source` implements the public trait in an integration test and resolves an ID through ExplorationPersistence, checking URL and content hash. | The fixture covers source records. Chunk-level citations and standalone lexical substitution still need proof. |
-| Remote relational substitution | The existing domain traits expose storage operations and their domain invariants. | Verify an external implementation against representative transaction and conflict behavior. |
+| Derived vector hits resolve authority | `external_index_hit_resolves_authoritative_source` implements the public trait in an integration test and resolves an ID through ExplorationPersistence, checking URL and content hash. | The follow-up in #1206 uses a lexical hit to cite its persisted chunk and recovers the corresponding source. |
+| Remote relational substitution | The existing domain traits expose storage operations and their domain invariants. | The #1206 external consumer exercises duplicate chunk conflicts, rollback and retry. A remote implementation remains with SERVER-002. |
 
 ## Local lexical interfaces
 
@@ -94,3 +94,9 @@ Phase 1 is accepted only if all of the following remain unchanged unless an inde
 | Paths, failure behavior and current product authorities | The profile uses existing constructors. Its tests cover missing paths, corrupt files, and transcript reopen. Product Host wiring and permission authority are outside the F diff. |
 | FTS behavior | The Session, Memory and Exploration adapters call their original query methods. The tests cover ranking, limits, excerpts and source IDs. |
 | Storage engines and dependency scope | SQLite and FTS5 remain the relational and lexical implementations. TLOG and JSONL remain the log implementations. The lexical adapters add only workspace edges to talos-core. |
+
+## F acceptance evidence from the reviewed candidates
+
+- #1205 at `0cf52c1a7` supplies profile discovery, direct/profile fault and transcript checks, lexical retrieval for SessionIndex, MemoryStore and ExplorationStore, and the external vector adapter contract. The Memory regression reopens the database to verify retrieval access bookkeeping. The independent API review approved this revision.
+- #1206 at `27b6f3659` exercises an external consumer of the domain transaction through `dyn ExplorationPersistence`. Duplicate chunk IDs cause the operation to fail. A source lookup and lexical query return no result, retry succeeds, and the returned chunk ID supports a citation. Vector candidates resolve a source URL and content hash from the authoritative repository. Independent review reproduced the locked test. The observable rollback guarantee covers domain queries.
+- The local implementation remains the reference for future SERVER-002 implementations of these operations. Phase 1 excludes a production remote database, object storage engine, and vector backend. Actual backend qualification belongs to the corresponding implementation task.
