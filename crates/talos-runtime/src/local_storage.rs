@@ -213,6 +213,107 @@ mod tests {
     }
 
     #[test]
+    fn corrupt_existing_stores_preserve_domain_errors_and_bytes() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let profile = LocalStorageProfile::under_home_dir(dir.path());
+        std::fs::create_dir_all(profile.memory_db().parent().expect("database directory"))
+            .expect("create fixture directory");
+        let corrupt = [0xab; 4096];
+        for path in [
+            profile.memory_db(),
+            profile.exploration_db(),
+            profile.learned_index_db(),
+        ] {
+            std::fs::write(path, corrupt).expect("write corrupt fixture");
+        }
+
+        fn check<E: std::fmt::Display>(direct: E, selected: E) {
+            assert_eq!(
+                std::mem::discriminant(&direct),
+                std::mem::discriminant(&selected)
+            );
+            assert_eq!(direct.to_string(), selected.to_string());
+        }
+
+        check(
+            MemoryStore::open(profile.memory_db())
+                .err()
+                .expect("direct memory error"),
+            profile
+                .memory_if_exists()
+                .err()
+                .expect("selected memory error"),
+        );
+        check(
+            ExplorationStore::open(profile.exploration_db())
+                .err()
+                .expect("direct exploration error"),
+            profile
+                .exploration_if_exists()
+                .err()
+                .expect("selected exploration error"),
+        );
+        check(
+            KnowledgeStore::open(profile.learned_index_db().to_str().expect("fixture path"))
+                .err()
+                .expect("direct knowledge error"),
+            profile
+                .learned_knowledge_if_exists()
+                .err()
+                .expect("selected knowledge error"),
+        );
+        for path in [
+            profile.memory_db(),
+            profile.exploration_db(),
+            profile.learned_index_db(),
+        ] {
+            assert_eq!(
+                std::fs::read(path).expect("read failed-open fixture"),
+                corrupt
+            );
+        }
+    }
+
+    #[test]
+    fn profile_and_direct_session_managers_reopen_the_same_record_chain() {
+        use talos_core::message::Message;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let profile = LocalStorageProfile::under_home_dir(dir.path());
+        let direct = SessionManager::with_dir(dir.path().join(".talos/sessions"));
+        let session = direct.create_session("cross-entry", "").expect("create");
+        session
+            .append(&Message::User {
+                content: "first".into(),
+            })
+            .expect("direct append");
+        let id = session.id;
+        let first = session.read_entries().expect("direct read")[0].id.clone();
+        drop(session);
+        drop(direct);
+
+        let selected = profile
+            .custom_session_manager()
+            .get_session(&id)
+            .expect("profile reopen");
+        assert_eq!(selected.read_entries().expect("profile read")[0].id, first);
+        selected
+            .append(&Message::User {
+                content: "second".into(),
+            })
+            .expect("profile append");
+        drop(selected);
+
+        let reopened = SessionManager::with_dir(dir.path().join(".talos/sessions"))
+            .get_session(&id)
+            .expect("direct reopen");
+        let entries = reopened.read_entries().expect("direct replay");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].id, first);
+        assert_eq!(entries[1].parent_id.as_deref(), Some(first.as_str()));
+    }
+
+    #[test]
     fn selected_todo_repository_reuses_session_directory_and_domain_contract() {
         let dir = tempfile::tempdir().expect("tempdir");
         let profile = LocalStorageProfile::under_home_dir(dir.path());
