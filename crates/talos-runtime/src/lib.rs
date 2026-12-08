@@ -5177,6 +5177,17 @@ mod tests {
     #[cfg(feature = "local-storage")]
     #[tokio::test]
     async fn i334_sdk_durable_shutdown_interrupts_active_turn() {
+        check_durable_interrupt(false).await;
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_sdk_durable_standalone_interrupt() {
+        check_durable_interrupt(true).await;
+    }
+
+    #[cfg(feature = "local-storage")]
+    async fn check_durable_interrupt(standalone: bool) {
         use talos_session::SessionRuntimeLease;
 
         for explicit in [false, true] {
@@ -5202,10 +5213,31 @@ mod tests {
                 builder.durable_session(session.clone())
             };
             tokio::time::timeout(Duration::from_secs(30), async {
-                let runtime = builder.build_async().await.expect("build runtime");
+                let mut runtime = builder.build_async().await.expect("build runtime");
                 runtime.submit("interrupt probe").await.expect("submit");
                 entered.notified().await;
                 assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
+                if standalone {
+                    runtime.interrupt().await.expect("interrupt active turn");
+                    loop {
+                        match runtime.next_event().await.expect("runtime event") {
+                            SessionEvent::TurnEvent {
+                                payload: TurnEventPayload::Completed { status },
+                                ..
+                            } => {
+                                assert!(matches!(status, TurnCompletionStatus::Cancelled));
+                                break;
+                            }
+                            SessionEvent::Error { message } => panic!("{message}"),
+                            _ => {}
+                        }
+                    }
+                    assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
+                    release.notify_one();
+                    runtime.shutdown().await.expect("shutdown after interrupt");
+                    SessionRuntimeLease::acquire(session.file_path()).expect("released lease");
+                    return;
+                }
                 let timeout = Duration::from_secs(10);
                 let options = ShutdownOptions::interrupt(timeout).expect("valid interrupt timeout");
                 let report = runtime
