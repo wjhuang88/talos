@@ -1,8 +1,12 @@
 # I354 STORE-002 local storage conformance
 
-Status: Planned
+Status: Active / Claimed upon merge of #1204
 
 Source: [#670](https://github.com/wjhuang88/talos/issues/670). Proposed F activation, effective only after the governance claim reaches main.
+
+## Selection inventory
+
+I354 continues accepted STORE-002 A–E. Carry forward the I352 selection dispositions for I164, I249, I277, I302, I318, I324 and I329. I352 and I353 have since completed. The open I334 shutdown, I339 hosted search, I340 provider authorization and TUI performance acceptance candidates retain their owners. F exercises the existing storage profile at its domain boundaries. Host wiring and cross-host equivalence remain with ARCH-035. At selection, #1204 was the sole open STORE-002 F candidate.
 
 ## Deliverable
 
