@@ -1,6 +1,10 @@
+[I357 managed desktop host](backlog/active/COMPUTER-001-C-host-admission.md) — #1192 / C, activation requires B delivery and #1215 merge.
+
+[I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
+
 ## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
 
-[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Refinement / Unclaimed. [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Intake / Unclaimed, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. No iteration, implementation claim, native dependency admission or product behavior change.
+[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Intake / Unclaimed, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. I355 covers documentary feasibility only.
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
@@ -556,3 +560,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## STORE-002 / I354 completion
 
 A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.
+
+[I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, activation after B delivery and #1216 merge.

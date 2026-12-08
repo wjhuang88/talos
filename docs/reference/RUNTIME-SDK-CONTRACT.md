@@ -7,6 +7,16 @@ pre-1.0 contract: the surface is usable but not yet semver-stable. REL-002 gates
 
 ## Supported Embedding Surface
 
+### Desktop executor domain contract
+
+A host can implement the async public trait `talos_core::computer::ComputerExecutor` and pass a reference to a caller expecting `&dyn ComputerExecutor`. Parse original bytes with `ComputerRequest::parse` before dispatch. The request and response vocabulary is in [ADR-111](../decisions/111-computer-executor-domain-contract.md). Default runtime composition advertises no desktop tool. Native desktop access needs a separately admitted host and backend.
+
+The [runnable external consumer](../../crates/talos-core/tests/computer_contract.rs) supplies a mock desktop, dispatches a window request and checks the typed outcome after replacing the window. From the repository root, run:
+
+```sh
+cargo test --locked -p talos-core --test computer_contract
+```
+
 ### I316 process input migration (next minor only)
 
 The direct `talos-tools` public structs `BashInput`, `ExecInput` and `ExecStep`

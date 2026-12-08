@@ -400,9 +400,9 @@ jobs:
             if ($listed -notcontains "${test}: test") {
               throw "Required Windows validation regression is missing: $test"
             }
-            cargo test -p talos-tools --features project-management --locked --lib $test -- --exact --nocapture
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          cargo test -p talos-tools --features project-management --locked --lib -- --exact --test-threads=1 --nocapture @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Structured Git executable and path identity guard tests
         # Independent evidence must still run after a Desktop failure.
@@ -467,13 +467,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Focused PowerShell process, permission, and timeout tests
+        shell: pwsh
         run: |
-          cargo test -p talos-tools --locked windows_spawned_powershell_child_cannot_observe_dangerous_parent_environment -- --nocapture
-          cargo test -p talos-tools --locked platform_command_removes_dangerous_environment_variables -- --nocapture
-          cargo test -p talos-tools --locked test_shell_template_rejects_cross_platform_path_expansion -- --nocapture
-          cargo test -p talos-tools --locked continuous_output_does_not_reset_timeout_deadline -- --nocapture
-          cargo test -p talos-tools --locked timeout_does_not_wait_for_descendant_pipe_eof -- --nocapture
-          cargo test -p talos-tools --locked test_shell_metacharacters_pipe -- --nocapture
+          $tests = @(
+            'bash_tool::tests::test_shell_template_rejects_cross_platform_path_expansion',
+            'bash_tool::tests::continuous_output_does_not_reset_timeout_deadline',
+            'bash_tool::tests::timeout_does_not_wait_for_descendant_pipe_eof',
+            'bash_tool::tests::test_shell_metacharacters_pipe'
+          )
+          $listed = @(cargo test -p talos-tools --features shell --locked --lib -- --list)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($test in $tests) {
+            if ($listed -notcontains "${test}: test") {
+              throw "Required PowerShell regression is missing: $test"
+            }
+          }
+          cargo test -p talos-tools --features shell --locked --lib -- --exact --test-threads=1 --nocapture @tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $integration = 'windows_spawned_powershell_child_cannot_observe_dangerous_parent_environment'
+          $listed = @(cargo test -p talos-tools --features shell --locked --test windows_powershell_acceptance -- --list)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($listed -notcontains "${integration}: test") {
+            throw "Required PowerShell integration regression is missing: $integration"
+          }
+          cargo test -p talos-tools --features shell --locked --test windows_powershell_acceptance -- --exact --nocapture $integration
+          exit $LASTEXITCODE
 
       # Keep cold compilation outside the workspace execution watchdog. The
       # full checkpoint uses its package feature set, which can produce a

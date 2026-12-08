@@ -1,6 +1,10 @@
+[I357 managed desktop host](active/COMPUTER-001-C-host-admission.md) — #1192 / C, activation requires B delivery and #1215 merge.
+
+[I356 desktop executor contract](active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
+
 ## COMPUTER-001 / #1192 — managed computer use (intake only)
 
-[Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Refinement / Unclaimed (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, remains Intake / Unclaimed; independent functional work may proceed after its own gates. No iteration selected.
+[Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Complete in I355 (#1211) (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, remains Intake / Unclaimed; independent functional work may proceed after its own gates. I355 selects A only.
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
@@ -446,3 +450,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## STORE-002 / I354 completion
 
 A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.
+
+[I358 standalone desktop helper](active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, activation after B delivery and #1216 merge.

@@ -149,6 +149,8 @@ impl LanguageModel for Model {
             tools.iter().any(|tool| tool.name == "browser"),
             self.registered
         );
+        assert!(tools.iter().all(|tool| tool.name != "computer"));
+        assert!(protected.iter().all(|name| name != "computer"));
         let (tx, rx) = mpsc::channel(4);
         if self.registered && self.requests.fetch_add(1, Ordering::SeqCst) == 0 {
             tx.send(ProviderInvocationEvent::BrowserToolCall {
