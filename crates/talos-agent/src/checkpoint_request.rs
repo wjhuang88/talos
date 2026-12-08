@@ -616,6 +616,8 @@ impl Agent {
         Checkpoint::check_reclamation(old_tokens, TokenEstimator::estimate_text(&rendered))
             .map_err(|error| CompactionError::CompactionFailed(error.to_string()))?;
         let mut candidate = Vec::with_capacity(plan.messages.len() - eligible.len() + 1);
+        let covered_messages = eligible.len();
+        let origins = plan.checkpoint_origins(&eligible);
         let first = eligible[0];
         for (index, message) in plan.messages.iter().enumerate() {
             if index == first {
@@ -654,6 +656,8 @@ impl Agent {
         }
         // Only this final swap changes derived request state. Raw Actor messages
         // and persistence start indices are never touched.
+        plan.origins = origins;
+        plan.checkpoint_covered_messages = covered_messages;
         plan.messages = candidate;
         plan.estimated_tokens = estimated;
         Ok(())
@@ -983,6 +987,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: before,
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -1148,6 +1157,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -1310,6 +1324,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -1548,6 +1567,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: before,
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -1629,6 +1653,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: before,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -1737,6 +1766,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: before,
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -1797,6 +1831,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -1859,6 +1898,17 @@ mod tests {
             plan.messages.first(),
             Some(Message::Context { .. })
         ));
+        use crate::request_plan::ContextOrigin;
+        assert_eq!(plan.origins.len(), plan.messages.len());
+        assert!(matches!(
+            plan.origins.first(),
+            Some(ContextOrigin::Checkpoint)
+        ));
+        for (offset, origin) in plan.origins.iter().skip(1).enumerate() {
+            assert!(matches!(origin, ContextOrigin::History(id)
+                if id == &format!("generation:42:entry:{}", offset + 20)));
+        }
+        assert_eq!(plan.checkpoint_covered_messages, 20);
         assert_eq!(&plan.messages[plan.messages.len() - 20..], &original[20..]);
         assert!(plan.estimated_tokens < limit);
         assert_eq!(
@@ -1889,6 +1939,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: agent.estimate_provider_request_tokens(&original, &[]),
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -1900,6 +1955,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!(plan.messages, original);
+        assert_eq!(plan.checkpoint_covered_messages, 0);
         assert_eq!(plan.estimated_tokens, before);
     }
 
@@ -1917,6 +1973,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: 100,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -1971,6 +2032,11 @@ mod tests {
             messages: original.clone(),
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2037,6 +2103,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2087,6 +2158,11 @@ mod tests {
             messages: original.clone(),
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2158,6 +2234,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2208,6 +2289,11 @@ mod tests {
                 parameters: serde_json::json!({}),
             }],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2243,6 +2329,11 @@ mod tests {
             messages: original.clone(),
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2300,6 +2391,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -2344,6 +2440,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: limit,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2483,6 +2584,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2573,6 +2679,11 @@ mod tests {
                 tool_definitions: vec![],
                 estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
                 ephemeral_image_tokens: 0,
+                snapshot_id: uuid::Uuid::new_v4(),
+                omitted_origins: Vec::new(),
+                origins: Vec::new(),
+                checkpoint_covered_messages: 0,
+                omitted_messages: 0,
                 omitted_tool_exchanges: 0,
                 tool_protocol: ToolProtocol::Native,
             };
@@ -2610,6 +2721,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: agent.estimate_provider_request_tokens(&raw, &[]),
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2657,6 +2773,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: before,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2706,6 +2827,11 @@ mod tests {
             messages: original.clone(),
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2797,6 +2923,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2846,6 +2977,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -2908,6 +3044,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -3000,6 +3141,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -3048,6 +3194,11 @@ mod tests {
             messages: original.clone(),
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -3142,6 +3293,7 @@ mod tests {
                 &mut vec![],
                 &PrivateTokens::default(),
                 None,
+                None,
             )
             .await
             .expect("observe");
@@ -3220,6 +3372,11 @@ mod tests {
             messages,
             tool_definitions: vec![],
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -3292,6 +3449,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: before,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };
@@ -3355,6 +3517,11 @@ mod tests {
             tool_definitions: vec![],
             estimated_tokens: before,
             ephemeral_image_tokens: 0,
+            snapshot_id: uuid::Uuid::new_v4(),
+            omitted_origins: Vec::new(),
+            origins: Vec::new(),
+            checkpoint_covered_messages: 0,
+            omitted_messages: 0,
             omitted_tool_exchanges: 0,
             tool_protocol: ToolProtocol::Native,
         };

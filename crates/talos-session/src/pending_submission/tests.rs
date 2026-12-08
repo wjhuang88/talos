@@ -1179,3 +1179,60 @@ fn fork_snapshot_rejects_advanced_generation_with_missing_or_stale_identity() {
         .expect("count");
     assert_eq!(count, 0, "snapshot does not repair inconsistent authority");
 }
+
+#[test]
+fn transient_custody_is_shared_by_clones_and_isolated_between_actors() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let file = dir.path().join("session.tlog");
+    let store = PendingSubmissionStore::transient(&file, "session-1");
+    let reader = store.clone();
+    let isolated = PendingSubmissionStore::transient(&file, "session-1");
+    let payload = submission();
+    let (receipt, _) = store.accept(&payload).expect("admit submission");
+    drop(store);
+    let record = reader.get(&payload.id).expect("read").expect("record");
+    assert_eq!(record.receipt_id, receipt);
+    assert!(isolated.get(&payload.id).expect("isolated read").is_none());
+    drop(reader);
+    assert_eq!(dir.path().read_dir().expect("inspect storage").count(), 0);
+}
+
+#[test]
+fn failed_custody_write_allows_retry_after_reopen() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let file = dir.path().join("session.tlog");
+    let open = || PendingSubmissionStore::for_session_file(&file, "session-1");
+    let store = open();
+    let connection = store.connection().expect("open journal");
+    ensure_schema(&connection).expect("initialize schema");
+    connection
+        .execute_batch(
+            "CREATE TRIGGER fail_admission AFTER INSERT ON pending_submissions
+         BEGIN SELECT RAISE(ABORT, 'injected write failure'); END;",
+        )
+        .expect("install fault");
+    let payload = submission();
+    assert!(store.accept(&payload).is_err());
+    assert!(
+        store
+            .get(&payload.id)
+            .expect("lookup after rollback")
+            .is_none()
+    );
+    connection
+        .execute_batch("DROP TRIGGER fail_admission")
+        .expect("restore writes");
+    drop(connection);
+    drop(store);
+
+    let (receipt, disposition) = open().accept(&payload).expect("retry");
+    assert_eq!(disposition, SubmissionReceiptDisposition::AcceptedPending);
+    let reopened = open();
+    let (retry_receipt, disposition) = reopened.accept(&payload).expect("repeat");
+    assert_eq!(retry_receipt, receipt);
+    assert!(matches!(
+        disposition,
+        SubmissionReceiptDisposition::AlreadyAccepted { .. }
+    ));
+    assert_eq!(reopened.recover_unstarted().expect("recover").len(), 1);
+}

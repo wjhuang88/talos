@@ -238,19 +238,22 @@ pub(crate) async fn run_inline_mode(cli: Cli) -> Result<()> {
             continue;
         }
 
-        let _ = handle
+        let op = if input == "/compact" {
+            crate::mode_runtime::manual_compact_operation(session_generation)?
+        } else {
+            match request_preview_payload(input) {
+                Some(message) => SessionOp::PreviewRequest { message },
+                None => SessionOp::Submit {
+                    message: input.to_string(),
+                },
+            }
+        };
+        let (op, request_id) = crate::mode_runtime::identify_user_turn(op, session_generation);
+        handle
             .sq_tx
-            .send(if input == "/compact" {
-                crate::mode_runtime::manual_compact_operation(session_generation)?
-            } else {
-                match request_preview_payload(input) {
-                    Some(message) => SessionOp::PreviewRequest { message },
-                    None => SessionOp::Submit {
-                        message: input.to_string(),
-                    },
-                }
-            })
-            .await;
+            .send(op)
+            .await
+            .map_err(|_| anyhow::anyhow!("session command channel closed"))?;
 
         let mut turn_done = false;
         while let Some(event) = eq_rx.recv().await {
@@ -328,6 +331,15 @@ pub(crate) async fn run_inline_mode(cli: Cli) -> Result<()> {
                             eprintln!("\nError: {message}");
                         }
                     }
+                    turn_done = true;
+                    break;
+                }
+                SessionEvent::SubmissionRejected {
+                    submission_id,
+                    reason,
+                    ..
+                } if request_id.as_ref() == Some(&submission_id) => {
+                    eprintln!("Request not started: {reason:?}.");
                     turn_done = true;
                     break;
                 }

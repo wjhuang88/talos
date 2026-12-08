@@ -1212,6 +1212,16 @@ establish admission retain their structured submission and use
 `reconcile_structured_tracked` queries custody without submitting another turn.
 Observe completion separately from command delivery and admission.
 
+Each convenience submit creates a fresh user submission ID. Calling it twice
+requests two turns. For retryable work, create a structured submission once,
+keep its ID and payload, and reuse both across attempts. Reusing an admitted
+ID with changed content yields `IdentityConflict`.
+
+Configure `RuntimeBuilder::durable_session` when receipts must survive a
+runtime restart. Reopen the same session to reconcile the original submission.
+A runtime created without session persistence holds its admission records in
+memory for the lifetime of its actor.
+
 Start a structured user turn using `RuntimeHandle::submit_structured_tracked` with
 the handle's session generation. Observe `StructuredSubmissionStarted` for its
 turn ID and initial receipt UUID. Submit supplemental user items with a new stable

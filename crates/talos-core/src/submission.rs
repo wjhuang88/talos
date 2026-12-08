@@ -96,6 +96,23 @@ pub struct StructuredSubmission {
 }
 
 impl StructuredSubmission {
+    /// Creates a new interactive turn bound to the receiving session generation.
+    pub fn user_turn(sender_generation: u64, text: String, attachments: Vec<ContentPart>) -> Self {
+        let id = uuid::Uuid::new_v4().to_string();
+        Self {
+            items: vec![SubmissionItem {
+                id: format!("{id}-0"),
+                enqueue_sequence: 0,
+                kind: SubmissionKind::UserTurn,
+                text,
+                attachments,
+            }],
+            id,
+            source: SubmissionSource::User,
+            sender_generation,
+        }
+    }
+
     /// Returns aggregate UTF-8 text bytes using saturating accounting.
     #[must_use]
     pub fn total_text_bytes(&self) -> usize {

@@ -46,7 +46,7 @@ session history, built-in coding tools, explicit permissions, runtime Skills, MC
 and project-governance support while keeping the default core local and auditable.
 
 Talos has published its first stable pre-1.0 release line. The current release version in this
-workspace is `v0.11.5`. It is usable for local coding workflows, but still pre-1.0: APIs, command
+workspace is `v0.11.6`. It is usable for local coding workflows, but still pre-1.0: APIs, command
 surfaces, and storage formats may change as the product hardens. This README describes shipped
 user-facing behavior; research tracks such as web control expansion beyond the read-only loopback
 dashboard, broader dotagents compatibility, plugin carriers, and advanced document ingestion are tracked separately under
@@ -152,7 +152,7 @@ does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
 ## Current Release Boundary
 
-`v0.11.5` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.11.6` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
@@ -218,18 +218,18 @@ Install or roll back to a specific release by using its complete Git tag:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.5 sh
+  | TALOS_VERSION=v0.11.6 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.5'
+$env:TALOS_VERSION = 'v0.11.6'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-Replace `v0.11.5` with a tag listed on
+Replace `v0.11.6` with a tag listed on
 [GitHub Releases](https://github.com/wjhuang88/talos/releases). The installer overwrites the Talos
 binary in the selected install directory; it does not roll back configuration or session data.
 Because Talos is pre-1.0, back up `~/.talos` before running an older binary, or test it in an
@@ -1233,6 +1233,21 @@ args = ["/path/to/workspace"]
 env = {}
 ```
 
+Embedding hosts can opt into supervised stdio with
+`talos_mcp::client::transport::McpTransport::connect_supervised_stdio`. Start the service under
+a host supervisor, then pass its async stdout and stdin and an owned cleanup guard to the
+constructor. Talos initializes MCP and returns a transport for use with `McpDispatcher`.
+Failed, timed-out and cancelled initialization release the guard. After connection, the last
+transport or dispatcher reference releases it.
+
+The guard must request cleanup without blocking or panicking. The host observes service exit and
+starts the same cleanup even when a caller retains the connection. The host defines the cleanup
+deadline, reports failures and confirms completion if the application needs to wait for it.
+On macOS, a cooperative service and its helpers can each enroll in a private host lifetime channel
+and exit when that channel closes, including helpers in other process groups. Use a supervisor with
+verified ownership over all required descendants when a service or helper cannot cooperate.
+Configured `stdio` launches supervise only the direct child.
+
 Streamable HTTP (recommended for remote servers):
 
 ```toml
@@ -1396,8 +1411,9 @@ RUST_LOG=talos=debug talos
   ambiguous branches, conflicting records and corrupt sources are refused. The unreleased startup
   path restores uniquely proven original messages without rewriting those files; normal context
   limits still apply: existing source-bound checkpoint folding reduces eligible history before
-  continuation; failed summaries or irreducible context pause submission. Archived-session forks
-  are currently refused because preserving their archive provenance in a child is not yet supported.
+  continuation; failed summaries or irreducible context pause submission. Startup, TUI and REPL forks use a receipt to preserve the verified
+  archive prefix in an independent child. Direct `Session::fork` refuses legacy count placeholders.
+  See [archived fork compatibility](docs/decisions/105-selected-session-history-recovery.md#archived-fork-compatibility-and-receipt-migration).
 - **Model picker is empty**: unauthenticated providers are omitted from `/model`. Use `/connect`
   to set up credentials first.
 
@@ -1442,7 +1458,7 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.11.5
+./scripts/release_preflight.sh v0.11.6
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
@@ -1452,7 +1468,7 @@ The release workflow builds Linux, macOS, and Windows artifacts from a macOS run
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-is the source of truth for the published `v0.11.5` release announcement and downloads.
+is the source of truth for the published `v0.11.6` release announcement and downloads.
 
 ## Project Status
 

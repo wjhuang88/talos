@@ -2200,8 +2200,12 @@ impl RuntimeHandle {
 
     /// Submits a user message as a new turn.
     pub async fn submit(&self, message: impl Into<String>) -> RuntimeResult<()> {
-        self.send_admitted(SessionOp::Submit {
-            message: message.into(),
+        self.send_admitted(SessionOp::SubmitStructured {
+            submission: StructuredSubmission::user_turn(
+                self.session_generation,
+                message.into(),
+                Vec::new(),
+            ),
         })
         .await
     }

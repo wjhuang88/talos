@@ -1,3 +1,5 @@
+[I352: Supervised stdio MCP cleanup on macOS](I352-supervised-stdio-mcp.md) — MCP-002 / #1033, Complete / Closed upon publication. [Implementation #1198](https://github.com/wjhuang88/talos/pull/1198), Completion Commit `fe9bd8871038b20b01ac7af4b48441559c1c7aca`, CI 47767611109 12/12.
+
 [I351: Host-selected turn steering](I351-turn-scoped-steering.md) — I351 / #1170 — Complete / Closed upon owner-first closeout publication; #1175 merged, Completion Commit `025669f3c3453d81c7b390348d61b2ad4ea15773`, CI #5176 12/12. Remaining #614 SDK migration stays Refinement / Unclaimed.
 
 [I350: External native-program trust boundary research](I350-external-native-program-trust.md) — HOST-TRUST-001 / #1154, Complete / Closed upon owner-first closeout publication; #1157 effective. Documentary research only, no operative policy or runtime change. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
@@ -534,3 +536,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## TUI-055 / #280
 
 [I341](I341-tui-narrow-table-layout.md) completed in #1073 and shipped in v0.11.0. Completion commit `09a5d0437`.
+
+[I353 Session context provenance and SDK admission](I353-session-context-and-sdk-admission.md) — Complete. #1199 and #1197 delivered #612 and #614.

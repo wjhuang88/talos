@@ -749,72 +749,66 @@ impl DurableSession {
                 CREATE TEMP TABLE fork_calls(turn_id TEXT NOT NULL, id TEXT NOT NULL, pending INTEGER NOT NULL, PRIMARY KEY(turn_id,id));",
                 )
                 .map_err(sql_error)?;
-            while offset < source.source_end() {
-                let page = source
-                    .read_page(offset, deadline, || stopped())
-                    .map_err(source_error)?;
-                for entry in page.entries {
-                    check()?;
-                    if entry.id.is_empty() || entry.parent_id != previous_entry {
-                        return Err(SessionError::DurableTurn(
-                            "fork parent chain is invalid".into(),
-                        ));
-                    }
-                    connection
-                        .execute("INSERT INTO fork_entries(id) VALUES(?1)", [&entry.id])
-                        .map_err(sql_error)?;
-                    previous_entry = Some(entry.id.clone());
-                    let turn = entry.metadata.turn_id.as_deref().ok_or_else(|| {
-                        SessionError::DurableTurn("fork entry has no turn identity".into())
-                    })?;
-                    if entry.role == "assistant" {
-                        let mut remaining = entry.content.as_str();
-                        while let Some(start) = remaining.find("```json-tool") {
-                            check()?;
-                            let inner = &remaining[start + "```json-tool".len()..];
-                            let mut stream = serde_json::Deserializer::from_str(inner)
-                                .into_iter::<serde_json::Value>();
-                            let object = stream.next().and_then(Result::ok).ok_or_else(|| {
-                                SessionError::DurableTurn("fork tool block is malformed".into())
+            let mut validate_entry = |entry: &SessionEntry| -> Result<(), SessionError> {
+                check()?;
+                if entry.id.is_empty() || entry.parent_id != previous_entry {
+                    return Err(SessionError::DurableTurn(
+                        "fork parent chain is invalid".into(),
+                    ));
+                }
+                connection
+                    .execute("INSERT INTO fork_entries(id) VALUES(?1)", [&entry.id])
+                    .map_err(sql_error)?;
+                previous_entry = Some(entry.id.clone());
+                let turn = entry.metadata.turn_id.as_deref().ok_or_else(|| {
+                    SessionError::DurableTurn("fork entry has no turn identity".into())
+                })?;
+                if entry.role == "assistant" {
+                    let mut remaining = entry.content.as_str();
+                    while let Some(start) = remaining.find("```json-tool") {
+                        check()?;
+                        let inner = &remaining[start + "```json-tool".len()..];
+                        let mut stream = serde_json::Deserializer::from_str(inner)
+                            .into_iter::<serde_json::Value>();
+                        let object = stream.next().and_then(Result::ok).ok_or_else(|| {
+                            SessionError::DurableTurn("fork tool block is malformed".into())
+                        })?;
+                        let call_id = object
+                            .get("id")
+                            .and_then(serde_json::Value::as_str)
+                            .filter(|id| !id.is_empty())
+                            .ok_or_else(|| {
+                                SessionError::DurableTurn("fork tool identity is missing".into())
                             })?;
-                            let call_id = object
-                                .get("id")
-                                .and_then(serde_json::Value::as_str)
-                                .filter(|id| !id.is_empty())
-                                .ok_or_else(|| {
-                                    SessionError::DurableTurn(
-                                        "fork tool identity is missing".into(),
-                                    )
-                                })?;
-                            if object
-                                .get("name")
-                                .and_then(serde_json::Value::as_str)
-                                .is_none_or(str::is_empty)
-                                || object.get("args").is_none()
-                            {
-                                return Err(SessionError::DurableTurn(
-                                    "fork tool block is incomplete".into(),
-                                ));
-                            }
-                            remaining = inner[stream.byte_offset()..]
-                                .trim_start()
-                                .strip_prefix("```")
-                                .ok_or_else(|| {
-                                    SessionError::DurableTurn("fork tool block is unclosed".into())
-                                })?;
-                            connection
-                                .execute(
-                                    "INSERT INTO fork_calls(turn_id,id,pending) VALUES(?1,?2,1)",
-                                    params![turn, call_id],
-                                )
-                                .map_err(sql_error)?;
+                        if object
+                            .get("name")
+                            .and_then(serde_json::Value::as_str)
+                            .is_none_or(str::is_empty)
+                            || object.get("args").is_none()
+                        {
+                            return Err(SessionError::DurableTurn(
+                                "fork tool block is incomplete".into(),
+                            ));
                         }
-                    } else if entry.role == "system"
-                        && (entry.content.starts_with("__OK__:")
-                            || entry.content.starts_with("__ERROR__:"))
-                    {
-                        let (_, call_id, _) = crate::jsonl::parse_tool_result(&entry.content);
-                        if connection
+                        remaining = inner[stream.byte_offset()..]
+                            .trim_start()
+                            .strip_prefix("```")
+                            .ok_or_else(|| {
+                                SessionError::DurableTurn("fork tool block is unclosed".into())
+                            })?;
+                        connection
+                            .execute(
+                                "INSERT INTO fork_calls(turn_id,id,pending) VALUES(?1,?2,1)",
+                                params![turn, call_id],
+                            )
+                            .map_err(sql_error)?;
+                    }
+                } else if entry.role == "system"
+                    && (entry.content.starts_with("__OK__:")
+                        || entry.content.starts_with("__ERROR__:"))
+                {
+                    let (_, call_id, _) = crate::jsonl::parse_tool_result(&entry.content);
+                    if connection
                             .execute(
                                 "UPDATE fork_calls SET pending=0 WHERE turn_id=?1 AND id=?2 AND pending=1",
                                 params![turn, call_id],
@@ -826,45 +820,75 @@ impl DurableSession {
                                 "fork tool result is unpaired".into(),
                             ));
                         }
-                    }
-                    if active_turn
-                        .as_deref()
-                        .is_some_and(|current| current != turn)
-                    {
-                        return Err(SessionError::DurableTurn(
-                            "fork contains an incomplete turn".into(),
-                        ));
-                    }
-                    if active_turn.is_none() {
-                        connection
-                            .execute("INSERT INTO fork_turns(id) VALUES(?1)", [turn])
-                            .map_err(sql_error)?;
-                    }
-                    active_turn = Some(turn.to_owned());
-                    if is_turn_transcript_outcome_content(&entry.content) {
-                        let pending: bool = connection
+                }
+                if active_turn
+                    .as_deref()
+                    .is_some_and(|current| current != turn)
+                {
+                    return Err(SessionError::DurableTurn(
+                        "fork contains an incomplete turn".into(),
+                    ));
+                }
+                if active_turn.is_none() {
+                    connection
+                        .execute("INSERT INTO fork_turns(id) VALUES(?1)", [turn])
+                        .map_err(sql_error)?;
+                }
+                active_turn = Some(turn.to_owned());
+                if is_turn_transcript_outcome_content(&entry.content) {
+                    let pending: bool = connection
                             .query_row(
                                 "SELECT EXISTS(SELECT 1 FROM fork_calls WHERE turn_id=?1 AND pending=1)",
                                 [turn],
                                 |row| row.get(0),
                             )
                             .map_err(sql_error)?;
-                        if pending {
-                            return Err(SessionError::DurableTurn(
-                                "fork contains an incomplete tool batch".into(),
-                            ));
-                        }
-                        let terminal = decode_turn_transcript_outcome(&entry.content)
-                            .filter(|terminal| terminal.version == 1 && terminal.turn_id == turn)
-                            .ok_or_else(|| {
-                                SessionError::DurableTurn("fork terminal is invalid".into())
-                            })?;
-                        let _ = terminal;
-                        crate::HistoryRecoveryReceipt::from_terminal_entry(&entry).ok_or_else(
-                            || SessionError::DurableTurn("fork receipt is invalid".into()),
-                        )?;
-                        active_turn = None;
+                    if pending {
+                        return Err(SessionError::DurableTurn(
+                            "fork contains an incomplete tool batch".into(),
+                        ));
                     }
+                    let terminal = decode_turn_transcript_outcome(&entry.content)
+                        .filter(|terminal| terminal.version == 1 && terminal.turn_id == turn)
+                        .ok_or_else(|| {
+                            SessionError::DurableTurn("fork terminal is invalid".into())
+                        })?;
+                    let _ = terminal;
+                    crate::HistoryRecoveryReceipt::from_terminal_entry(entry).ok_or_else(|| {
+                        SessionError::DurableTurn("fork receipt is invalid".into())
+                    })?;
+                    active_turn = None;
+                }
+                Ok(())
+            };
+            let mut archive = None;
+            while offset < source.source_end() {
+                let page = source
+                    .read_page(offset, deadline, || stopped())
+                    .map_err(source_error)?;
+                if offset == 0
+                    && page
+                        .entries
+                        .first()
+                        .is_some_and(SessionEntry::is_compaction_placeholder)
+                {
+                    let evidence = self
+                        .session()
+                        .inspect_archive_recovery(deadline, || stopped())?;
+                    for entry in evidence.entries() {
+                        validate_entry(entry)?;
+                    }
+                    let tip = evidence
+                        .entries()
+                        .last()
+                        .ok_or_else(|| SessionError::DurableTurn("empty archived fork".into()))?;
+                    let records =
+                        evidence.original_record_prefix(&tip.id, deadline, || stopped())?;
+                    archive = Some((evidence, records));
+                    break;
+                }
+                for entry in page.entries {
+                    validate_entry(&entry)?;
                 }
                 if page.next_offset <= offset {
                     return Err(SessionError::DurableTurn(
@@ -922,8 +946,33 @@ impl DurableSession {
             #[cfg(windows)]
             crate::recovery_stamp::verify_local_volume(&file)
                 .map_err(|e| SessionError::DurableTurn(e.to_string()))?;
-            seal.copy_to_staging(&mut file, deadline, || stopped())
-                .map_err(source_error)?;
+            if let Some((evidence, records)) = &archive {
+                use std::io::Write;
+                evidence.check_with_unpublished_child(&path, deadline, &|| stopped())?;
+                let lease = crate::identity_custody::require_not_retired(self.file_path())?;
+                let header =
+                    crate::compact_text::existing_creation_header(self.file_path(), &lease)?
+                        .ok_or_else(|| {
+                            SessionError::DurableTurn("archived fork header missing".into())
+                        })?;
+                if header.starts_with(crate::fork_receipt::ENVELOPE) {
+                    return Err(SessionError::DurableTurn(
+                        "fork receipt requires independent child publication".into(),
+                    ));
+                }
+                // Windows opens the child with write-through. Batch small TLOG
+                // records while keeping cancellation checks and the final sync.
+                let mut writer = std::io::BufWriter::with_capacity(64 * 1024, &mut file);
+                writer.write_all(&header)?;
+                for record in records {
+                    check()?;
+                    writer.write_all(record)?;
+                }
+                writer.flush()?;
+            } else {
+                seal.copy_to_staging(&mut file, deadline, || stopped())
+                    .map_err(source_error)?;
+            }
             #[cfg(test)]
             fork_crash_probe("copied");
             file.sync_all()?;
@@ -966,6 +1015,9 @@ impl DurableSession {
             // A commit error can have an uncertain outcome. Preserve the file
             // once commit is attempted; recovery must reconcile it with bindings.
             seal.check_current().map_err(source_error)?;
+            if let Some((evidence, _)) = &archive {
+                evidence.check_with_unpublished_child(&path, deadline, &|| stopped())?;
+            }
             unpublished.1 = true;
             #[cfg(test)]
             fork_crash_probe("precommit");
