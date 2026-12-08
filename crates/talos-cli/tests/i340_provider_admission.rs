@@ -10,6 +10,7 @@ use tokio::{
 };
 
 const KEY: &str = "i340-cli-synthetic-key";
+const OTHER_KEY: &str = "i340-cli-unselected-key";
 const TEXT: &str = "i340 fixture success";
 
 #[derive(Clone, Copy, Debug)]
@@ -109,6 +110,9 @@ async fn capture(socket: &mut TcpStream, family: Family) {
 enum KeySource {
     Inline,
     Environment,
+    InlineOverStoredAndEnvironment,
+    StoredOverEnvironment,
+    MissingEnvironment,
 }
 
 async fn run_case(family: Family, mode: Mode, key_source: KeySource) {
@@ -130,7 +134,12 @@ async fn run_case(family: Family, mode: Mode, key_source: KeySource) {
     fs::create_dir_all(&cwd).expect("fixture work directory");
     let key_config = match key_source {
         KeySource::Inline => format!("api_key = \"{KEY}\""),
-        KeySource::Environment => String::from("api_key_env = \"TALOS_I340_FIXTURE_KEY\""),
+        KeySource::Environment | KeySource::StoredOverEnvironment | KeySource::MissingEnvironment => {
+            String::from("api_key_env = \"TALOS_I340_FIXTURE_KEY\"")
+        }
+        KeySource::InlineOverStoredAndEnvironment => {
+            format!("api_key = \"{KEY}\"\napi_key_env = \"TALOS_I340_FIXTURE_KEY\"")
+        }
     };
     fs::write(
         config.join("config.toml"),
@@ -155,6 +164,16 @@ backoff_max_ms = 1
         ),
     )
     .expect("fixture config");
+
+    let stored = match key_source {
+        KeySource::InlineOverStoredAndEnvironment => Some(OTHER_KEY),
+        KeySource::StoredOverEnvironment => Some(KEY),
+        _ => None,
+    };
+    if let Some(key) = stored {
+        fs::write(config.join("credentials.toml"), format!("fixture = \"{key}\"\n"))
+            .expect("fixture stored credential");
+    }
 
     let stdout = temp.path().join("stdout");
     let stderr = temp.path().join("stderr");
@@ -181,8 +200,13 @@ backoff_max_ms = 1
         .stderr(Stdio::from(fs::File::create(&stderr).expect("stderr")))
         .kill_on_drop(true);
     match key_source {
-        KeySource::Inline => command.env_remove("TALOS_I340_FIXTURE_KEY"),
+        KeySource::Inline | KeySource::MissingEnvironment => {
+            command.env_remove("TALOS_I340_FIXTURE_KEY")
+        }
         KeySource::Environment => command.env("TALOS_I340_FIXTURE_KEY", KEY),
+        KeySource::InlineOverStoredAndEnvironment | KeySource::StoredOverEnvironment => {
+            command.env("TALOS_I340_FIXTURE_KEY", OTHER_KEY)
+        }
     };
     let mut child = command.spawn().expect("run real talos binary");
     let result = tokio::time::timeout(Duration::from_secs(45), async {
@@ -243,13 +267,18 @@ backoff_max_ms = 1
     };
     let out = fs::read_to_string(stdout).expect("stdout text");
     let err = fs::read_to_string(stderr).expect("stderr text");
-    assert_eq!(counts, [1, 0], "{family:?} {mode:?}");
+    let missing = matches!(key_source, KeySource::MissingEnvironment);
+    assert_eq!(counts, [u32::from(!missing), 0], "{family:?} {mode:?}");
+    assert!(!out.contains(OTHER_KEY) && !err.contains(OTHER_KEY));
     assert!(
         !out.contains(KEY) && !err.contains(KEY),
         "credential leaked"
     );
     assert!(!out.contains("upstream secret echo") && !err.contains("upstream secret echo"));
-    if matches!(mode, Mode::Success) {
+    if missing {
+        assert_eq!(status.code(), Some(1), "{family:?} missing key");
+        assert!(!out.contains(TEXT));
+    } else if matches!(mode, Mode::Success) {
         assert!(status.success(), "{family:?} positive exit");
         assert_eq!(out.trim_end(), TEXT);
     } else {
@@ -294,5 +323,18 @@ async fn actual_cli_static_auth_refusals_are_terminal() {
 async fn actual_cli_sends_configured_environment_key() {
     for family in [Family::Anthropic, Family::Chat, Family::Responses] {
         run_case(family, Mode::Success, KeySource::Environment).await;
+    }
+}
+
+#[tokio::test]
+async fn actual_cli_preserves_static_key_precedence_and_missing_key() {
+    for family in [Family::Anthropic, Family::Chat, Family::Responses] {
+        for source in [
+            KeySource::InlineOverStoredAndEnvironment,
+            KeySource::StoredOverEnvironment,
+            KeySource::MissingEnvironment,
+        ] {
+            run_case(family, Mode::Success, source).await;
+        }
     }
 }

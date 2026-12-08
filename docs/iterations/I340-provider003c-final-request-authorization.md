@@ -156,3 +156,9 @@ Integrated main `dd159d58145f61d14c34ba22f745d6d3855a4178` via `507a7fd5a2a4c720
 The Windows workspace log records a pass for `temporary_credentials_sign_the_final_request_sent_to_fixture` at `f54f9504c4ee3ba628b05af2649749396b15c838`. The fixture compares the signed Authorization value with the value received after the shared HTTP handoff, and checks the method, URI, body and signed headers. [CI #5251, all 12 jobs passed](https://github.com/wjhuang88/talos/actions/runs/47736578264).
 
 The CLI fixture now covers static 401 and 403 responses and positive `api_key_env` requests for Anthropic Messages, OpenAI Chat and OpenAI Responses. Each environment-key case sets the synthetic credential on its own child process and checks the captured header, CLI output and request counts. Execution evidence for these CLI additions is pending.
+
+### Static credential precedence candidate (2026-12-08)
+
+[CI5290 attempt 2](https://github.com/wjhuang88/talos/actions/runs/47963590613/attempts/2) passed all 12 jobs on `7679223cc60dad430d5caaf0cf89760dbab677a6`. Windows job 147277330216 and macOS job 147277332878 confirm all three named CLI tests (18 cases) and the Bedrock signed-wire test. First-attempt Windows workspace failure did not recur; root cause remains unconfirmed.
+
+New test `actual_cli_preserves_static_key_precedence_and_missing_key` exercises inline over stored and environment, stored over environment, and missing configured environment variable across all three ordinary protocols. Expected wire credential is distinct from the unselected canary; missing key requires zero connections and exit 1. No production changes. New tests pending exact-head CI; no local pinned toolchain verification or completion claim.
