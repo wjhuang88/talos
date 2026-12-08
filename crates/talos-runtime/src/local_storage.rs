@@ -12,6 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
+use talos_core::storage_capability::StorageCapabilityKind;
 use talos_evolution::{EvolutionResult, store::KnowledgeStore};
 use talos_exploration::{ExplorationError, ExplorationStore};
 use talos_memory::{MemoryStore, MemoryStoreError};
@@ -44,6 +45,16 @@ impl LocalStorageProfile {
     /// Select current local filenames beneath a supplied home directory.
     pub fn under_home_dir(home: impl AsRef<Path>) -> Self {
         Self::under_talos_root(home.as_ref().join(".talos"))
+    }
+
+    /// Report whether this profile supplies an implementation for a capability.
+    /// This describes the selected backends without opening or probing any files.
+    pub fn supports(&self, kind: StorageCapabilityKind) -> bool {
+        use StorageCapabilityKind::*;
+        match kind {
+            Log | Relational | LexicalSearch => true,
+            Object | VectorSearch | Embedding | Rerank => false,
+        }
     }
 
     /// The selected `.talos` root.
@@ -311,6 +322,19 @@ mod tests {
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].id, first);
         assert_eq!(entries[1].parent_id.as_deref(), Some(first.as_str()));
+    }
+
+    #[test]
+    fn profile_offers_only_local_implemented_capabilities() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let profile = LocalStorageProfile::under_home_dir(dir.path());
+        let supported: Vec<_> = StorageCapabilityKind::ALL
+            .into_iter()
+            .filter(|kind| profile.supports(*kind))
+            .collect();
+        use StorageCapabilityKind::{LexicalSearch, Log, Relational};
+        assert_eq!(supported, [Log, Relational, LexicalSearch]);
+        assert!(!profile.talos_root().exists());
     }
 
     #[test]

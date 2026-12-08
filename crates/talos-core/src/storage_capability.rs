@@ -95,6 +95,28 @@ impl StorageCapabilityKind {
     }
 }
 
+/// A candidate in a derived vector index. The domain store owns its payload.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VectorSearchHit {
+    /// Stable domain identifier used to look up the authoritative record.
+    pub record_id: String,
+    /// Backend similarity score, with higher values indicating closer matches.
+    pub similarity: f32,
+}
+
+/// Read-only nearest-neighbor retrieval within one domain's index.
+///
+/// A composition can leave this capability unbound. Callers supply embeddings
+/// in the model space used to build the selected index.
+pub trait VectorSearch {
+    /// The backend's query error.
+    type Error;
+
+    /// Return up to `limit` candidates ordered by decreasing similarity.
+    fn nearest(&self, embedding: &[f32], limit: usize)
+    -> Result<Vec<VectorSearchHit>, Self::Error>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
