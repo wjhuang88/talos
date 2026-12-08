@@ -1,0 +1,408 @@
+//! Host-side limits for model-visible desktop metadata.
+
+use std::sync::Arc;
+use talos_core::computer::{
+    ComputerExecutor, ComputerFailure, ComputerRequest, ComputerRequestError, ComputerSuccess,
+};
+use tokio::sync::Mutex;
+use tokio::time::{Instant, sleep_until};
+use tokio_util::sync::CancellationToken;
+
+/// Executor that can acknowledge cancellation and report effects at termination.
+#[async_trait::async_trait]
+pub trait ManagedComputerExecutor: ComputerExecutor {
+    /// Stop issuing effects when signalled. Return only after cleanup; report
+    /// partial or indeterminate effects explicitly if completion cannot be proved.
+    async fn execute_managed(
+        &self,
+        request: ComputerRequest,
+        cancellation: CancellationToken,
+    ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure>;
+}
+
+/// Trusted host policy consulted immediately before a desktop operation.
+pub trait ComputerPermissionResolver: Send + Sync {
+    /// Decide access to the exact immutable request including its target and payload.
+    fn allows(&self, request: &ComputerRequest) -> bool;
+}
+
+/// Failures from parsing, admission, execution or result projection.
+#[derive(Debug, thiserror::Error)]
+pub enum ComputerHostError {
+    /// Original bytes failed strict domain parsing.
+    #[error(transparent)]
+    InvalidRequest(#[from] ComputerRequestError),
+    /// Host policy refused this invocation.
+    #[error("desktop operation denied")]
+    Denied,
+    /// The deadline supplied by the host passed before dispatch.
+    #[error("desktop invocation expired")]
+    Expired,
+    /// The host invalidated this preparation before dispatch.
+    #[error("desktop invocation revoked")]
+    Revoked,
+    /// The executor returned a typed failure.
+    #[error("desktop execution failed: {0:?}")]
+    Execution(ComputerFailure),
+    /// The backend response exceeded host limits.
+    #[error(transparent)]
+    Projection(#[from] ProjectionError),
+}
+
+/// Explicit host for one desktop. Callers share this instance to serialize operations.
+pub struct ComputerHost {
+    executor: Arc<dyn ManagedComputerExecutor>,
+    permissions: Arc<dyn ComputerPermissionResolver>,
+    // False while a previous dispatch lacks a terminal receipt.
+    ready: Mutex<bool>,
+}
+
+impl ComputerHost {
+    /// Bind the selected executor and its host-owned permission resolver.
+    pub fn new(
+        executor: Arc<dyn ManagedComputerExecutor>,
+        permissions: Arc<dyn ComputerPermissionResolver>,
+    ) -> Self {
+        Self {
+            executor,
+            permissions,
+            ready: Mutex::new(true),
+        }
+    }
+
+    /// Prepare a one-use invocation from original bytes without dispatching it.
+    pub fn prepare(
+        &self,
+        bytes: &[u8],
+        deadline: Instant,
+        revocation: CancellationToken,
+    ) -> Result<PreparedComputerRequest<'_>, ComputerHostError> {
+        Ok(PreparedComputerRequest {
+            host: self,
+            request: ComputerRequest::parse(bytes)?,
+            deadline,
+            revocation,
+        })
+    }
+}
+
+/// One parsed request bound to its originating host.
+pub struct PreparedComputerRequest<'a> {
+    host: &'a ComputerHost,
+    deadline: Instant,
+    revocation: CancellationToken,
+    request: ComputerRequest,
+}
+
+impl PreparedComputerRequest<'_> {
+    /// Resolve permission after acquiring the desktop slot, dispatch once, and project metadata.
+    pub async fn execute(self) -> Result<String, ComputerHostError> {
+        let mut ready = tokio::select! {
+            biased;
+            () = self.revocation.cancelled() => return Err(ComputerHostError::Revoked),
+            () = sleep_until(self.deadline) => return Err(ComputerHostError::Expired),
+            guard = self.host.ready.lock() => guard,
+        };
+        if !*ready {
+            return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
+        }
+        if !self.host.permissions.allows(&self.request) {
+            return Err(ComputerHostError::Denied);
+        }
+        if self.revocation.is_cancelled() {
+            return Err(ComputerHostError::Revoked);
+        }
+        if Instant::now() >= self.deadline {
+            return Err(ComputerHostError::Expired);
+        }
+        let cancellation = self.revocation.child_token();
+        let _cancel_on_drop = cancellation.clone().drop_guard();
+        *ready = false;
+        let execution = self
+            .host
+            .executor
+            .execute_managed(self.request, cancellation.clone());
+        tokio::pin!(execution);
+        let result = tokio::select! {
+            biased;
+            () = cancellation.cancelled() => None,
+            () = sleep_until(self.deadline) => None,
+            receipt = &mut execution => Some(receipt),
+        };
+        let receipt = match result {
+            Some(receipt) => receipt,
+            None => {
+                cancellation.cancel();
+                tokio::time::timeout(std::time::Duration::from_secs(2), execution)
+                    .await
+                    .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?
+            }
+        };
+        *ready = true;
+        let output = receipt.map_err(ComputerHostError::Execution)?;
+        if self.revocation.is_cancelled() || Instant::now() >= self.deadline {
+            return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
+        }
+        Ok(project_metadata(&output.result)?)
+    }
+}
+
+/// Maximum number of identities returned by one desktop operation.
+pub const MAX_DESKTOP_ITEMS: usize = 256;
+/// Maximum encoded size of one model-visible metadata result.
+pub const MAX_DESKTOP_METADATA_BYTES: usize = 16 * 1024;
+
+/// Result projection exceeded an admission limit.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum ProjectionError {
+    /// The backend returned too many items.
+    #[error("desktop result item count exceeds host limit")]
+    TooManyItems,
+    /// The model-visible representation exceeds the byte budget.
+    #[error("desktop result exceeds host byte limit")]
+    TooLarge,
+    /// The domain metadata could not be encoded.
+    #[error("invalid desktop metadata")]
+    Invalid,
+}
+
+/// Encode a bounded metadata projection without image bytes or request content.
+pub fn project_metadata(result: &ComputerSuccess) -> Result<String, ProjectionError> {
+    let count = match result {
+        ComputerSuccess::Applications(items) => items.len(),
+        ComputerSuccess::Windows(items) => items.len(),
+        ComputerSuccess::Capabilities(items) => items.len(),
+        ComputerSuccess::Observed { elements, .. } => elements.len(),
+        ComputerSuccess::Completed {} | ComputerSuccess::SessionOpened(_) => 1,
+    };
+    if count > MAX_DESKTOP_ITEMS {
+        return Err(ProjectionError::TooManyItems);
+    }
+    // Every variable-size member is a counted list of fixed-size domain tokens.
+    let encoded = serde_json::to_string(result).map_err(|_| ProjectionError::Invalid)?;
+    if encoded.len() > MAX_DESKTOP_METADATA_BYTES {
+        return Err(ProjectionError::TooLarge);
+    }
+    Ok(encoded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn denied_preparation_never_delegates() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        struct Deny;
+        impl ComputerPermissionResolver for Deny {
+            fn allows(&self, _: &ComputerRequest) -> bool {
+                false
+            }
+        }
+        struct Counting(AtomicUsize);
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Counting {
+            async fn execute(
+                &self,
+                _: ComputerRequest,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Err(ComputerFailure::Unsupported)
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Counting {
+            async fn execute_managed(
+                &self,
+                request: ComputerRequest,
+                _: CancellationToken,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                self.execute(request).await
+            }
+        }
+        let executor = Arc::new(Counting(AtomicUsize::new(0)));
+        let host = ComputerHost::new(executor.clone(), Arc::new(Deny));
+        let bytes = br#"{"version":"talos.computer.executor/v1","operation":{"capabilities":{}}}"#;
+        let later = Instant::now() + std::time::Duration::from_secs(60);
+        let token = CancellationToken::new();
+        let result = host
+            .prepare(bytes, later, token.clone())
+            .expect("valid request")
+            .execute()
+            .await;
+        assert!(matches!(result, Err(ComputerHostError::Denied)));
+        let slot = host.ready.lock().await;
+        let pending = host
+            .prepare(bytes, later, token.clone())
+            .expect("valid request");
+        token.cancel();
+        assert!(matches!(
+            pending.execute().await,
+            Err(ComputerHostError::Revoked)
+        ));
+        let expired = host
+            .prepare(bytes, Instant::now(), CancellationToken::new())
+            .expect("valid request");
+        assert!(matches!(
+            expired.execute().await,
+            Err(ComputerHostError::Expired)
+        ));
+        drop(slot);
+        assert_eq!(executor.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn revocation_after_acceptance_reaches_backend_and_preserves_receipt() {
+        struct Allow;
+        impl ComputerPermissionResolver for Allow {
+            fn allows(&self, _: &ComputerRequest) -> bool {
+                true
+            }
+        }
+        struct Backend(tokio::sync::Notify);
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Backend {
+            async fn execute(
+                &self,
+                _: ComputerRequest,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                panic!("managed dispatch must supply cancellation")
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Backend {
+            async fn execute_managed(
+                &self,
+                _: ComputerRequest,
+                token: CancellationToken,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                self.0.notify_one();
+                token.cancelled().await;
+                Err(ComputerFailure::PartialEffect)
+            }
+        }
+        let backend = Arc::new(Backend(tokio::sync::Notify::new()));
+        let host = ComputerHost::new(backend.clone(), Arc::new(Allow));
+        let token = CancellationToken::new();
+        let request = host
+            .prepare(
+                br#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}"#,
+                Instant::now() + std::time::Duration::from_secs(30),
+                token.clone(),
+            )
+            .expect("valid request");
+        let (receipt, ()) = tokio::join!(request.execute(), async {
+            backend.0.notified().await;
+            token.cancel();
+        });
+        assert!(matches!(
+            receipt,
+            Err(ComputerHostError::Execution(ComputerFailure::PartialEffect))
+        ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lost_cleanup_receipt_blocks_following_dispatches() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::sync::mpsc;
+
+        struct Allow;
+        impl ComputerPermissionResolver for Allow {
+            fn allows(&self, _: &ComputerRequest) -> bool {
+                true
+            }
+        }
+        struct Unresponsive {
+            accepted: mpsc::UnboundedSender<CancellationToken>,
+            calls: AtomicUsize,
+        }
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Unresponsive {
+            async fn execute(
+                &self,
+                _: ComputerRequest,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                panic!("expected managed execution")
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Unresponsive {
+            async fn execute_managed(
+                &self,
+                _: ComputerRequest,
+                token: CancellationToken,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                self.accepted.send(token).expect("acceptance observer");
+                std::future::pending().await
+            }
+        }
+
+        let bytes = br#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}"#;
+        for abort_caller in [false, true] {
+            let (accepted, mut receiver) = mpsc::unbounded_channel();
+            let executor = Arc::new(Unresponsive {
+                accepted,
+                calls: AtomicUsize::new(0),
+            });
+            let host = Arc::new(ComputerHost::new(executor.clone(), Arc::new(Allow)));
+            let token = CancellationToken::new();
+            let deadline = Instant::now() + std::time::Duration::from_secs(30);
+            let running = tokio::spawn({
+                let host = host.clone();
+                let token = token.clone();
+                async move {
+                    host.prepare(bytes, deadline, token)
+                        .expect("valid request")
+                        .execute()
+                        .await
+                }
+            });
+            let delivered_token = receiver.recv().await.expect("executor accepted request");
+            if abort_caller {
+                running.abort();
+                assert!(running.await.expect_err("aborted caller").is_cancelled());
+            } else {
+                token.cancel();
+                assert!(matches!(
+                    running.await.expect("caller finished"),
+                    Err(ComputerHostError::Execution(ComputerFailure::Indeterminate))
+                ));
+            }
+            assert!(delivered_token.is_cancelled());
+            let next = host
+                .prepare(bytes, deadline, CancellationToken::new())
+                .expect("valid next request")
+                .execute()
+                .await;
+            assert!(matches!(
+                next,
+                Err(ComputerHostError::Execution(ComputerFailure::Indeterminate))
+            ));
+            assert_eq!(executor.calls.load(Ordering::SeqCst), 1);
+        }
+    }
+
+    #[test]
+    fn checks_inventory_count_and_actual_encoded_size_separately() {
+        let id = "00000000-0000-0000-0000-000000000001";
+        for (variant, count, expected) in [
+            ("applications", MAX_DESKTOP_ITEMS, Ok(())),
+            (
+                "applications",
+                MAX_DESKTOP_ITEMS + 1,
+                Err(ProjectionError::TooManyItems),
+            ),
+            ("windows", MAX_DESKTOP_ITEMS, Err(ProjectionError::TooLarge)),
+        ] {
+            let item = if variant == "windows" {
+                serde_json::json!({"session":id,"window":id})
+            } else {
+                serde_json::json!(id)
+            };
+            let result = serde_json::from_value(serde_json::json!({variant: vec![item; count]}))
+                .expect("valid domain metadata");
+            assert_eq!(project_metadata(&result).map(|_| ()), expected);
+        }
+    }
+}

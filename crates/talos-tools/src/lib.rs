@@ -39,6 +39,8 @@ pub mod bash_tool;
 pub mod browser_executor;
 #[cfg(feature = "network")]
 pub mod browser_page;
+#[cfg(feature = "computer")]
+pub mod computer_host;
 #[cfg(any(
     feature = "file-write",
     feature = "shell",
