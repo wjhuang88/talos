@@ -546,3 +546,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 [I353 Session context provenance and SDK admission](I353-session-context-and-sdk-admission.md) — Complete. #1199 and #1197 delivered #612 and #614.
 
 [I354 STORE-002 conformance](I354-store-002-conformance.md) — Complete. #1205 and #1206 delivered F for #670.
+
+[I358 standalone desktop helper](I358-computer-helper.md) — COMPUTER-001-D / #1192, activation after B delivery and #1216 merge.
