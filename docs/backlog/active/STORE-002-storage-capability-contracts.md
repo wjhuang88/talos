@@ -1,6 +1,6 @@
 # STORE-002: Storage And Retrieval Capability Contracts
 
-**Status**: Complete / Closed — I328 E bounded claim only; A/B, C and D accepted; STORE-002 parent #670 remains Open for unclaimed F
+**Status**: Active / Claimed — I354 F proposed, effective upon governance merge; A–E accepted
 
 **Type**: Architecture / Contract Convergence
 
@@ -31,18 +31,18 @@ Vector search, embedding, and other unavailable capabilities must have explicit 
 
 | Field | Value |
 |---|---|
-| Claim State | Closed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
-| Executing Agent | ChatGPT / GPT-6 |
-| Work Slice | STORE-002 I328 E only: select one explicit behavior-preserving default-local composition over accepted SessionStore, PendingSubmissionPersistence, TodoPersistence, MemoryPersistence, KnowledgePersistence and ExplorationPersistence with current TLOG/JSONL/SQLite/FTS5 stores. Preserve existing paths, default-vs-custom Session startup reconciliation, lazy optional opens, typed errors, pending fences and domain authority. No duplicate domain traits, SQL/schema/formats, generic CRUD/registry, runtime/CLI/TUI/Desktop/SDK/Server Host wiring, new backend, F-wide parity or #897 E2/E3. |
-| Claimed At | 2026-11-16 |
+| Executing Agent | Codex |
+| Work Slice | I354 F: characterize local storage contracts against existing stores, audit every #670 acceptance criterion, document SERVER-002 and Zvec binding points. Preserve current storage semantics and coordinate Host work separately under #897. |
+| Claimed At | 2026-12-08 |
 | Source Issue | #670 |
-| Governance Claim PR | #955 |
+| Governance Claim PR | Pending PR number |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Governance #955 merged `b524c7a9a0833cf9293c0fd77a730e1fb7fc1184`; implementation #956 merged **Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`** after [exact-head CI #4339](https://github.com/wjhuang88/talos/actions/runs/44040504951) SUCCESS 8/8, independent [exact-head API/integration APPROVE](https://github.com/wjhuang88/talos/pull/956#issuecomment-6941991031), separately approved protected source/hash review, and [single-maintainer merge-time CAS](https://github.com/wjhuang88/talos/pull/956#issuecomment-6946993092). No separate human approval is asserted. |
-| Implementation PR | #956 (merged; Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`) |
-| Last Updated | 2026-11-17 |
-| Handoff / Release Condition | I328 E implementation accepted and claim Closed. Parent #670 stays Open for separately claimed F broad conformance. ARCH-035 #897 E2/E3 Host composition is now **eligible for its own fresh claim**, not implemented or implicitly activated by E; ServerHost remains blocked until its separate gates. |
+| Authorization Evidence | Maintainer requested closure of #670; effective on target-branch merge. |
+| Implementation PR | Pending |
+| Last Updated | 2026-12-08 |
+| Handoff / Release Condition | Merge conformance evidence, record accepted implementation SHA and verify every parent acceptance criterion before closing #670. |
 
 ## Governance
 
