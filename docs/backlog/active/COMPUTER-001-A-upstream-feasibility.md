@@ -16,7 +16,7 @@ Status: Active (I355; effective on claim merge)
 | Work Slice | Documentary backend feasibility and controlled PoC plan only |
 | Claimed At | 2026-12-08 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1210 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective on target-branch merge. |
 | Implementation PR | Pending |
