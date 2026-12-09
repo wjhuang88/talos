@@ -1,4 +1,6 @@
 //! Native adapters for the independently built desktop helper.
+#[cfg(all(target_os = "linux", feature = "atspi"))]
+pub mod atspi;
 #[cfg(target_os = "linux")]
 pub mod niri;
 #[cfg(all(target_os = "linux", feature = "x11"))]
