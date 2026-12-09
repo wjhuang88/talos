@@ -92,8 +92,15 @@ pub async fn set_value(
     authorized: impl Fn() -> bool,
 ) -> SetValueReceipt {
     if value.len() > MAX_TEXT_BYTES
-        || !authorized()
-        || !is_descendant(connection, owner.clone(), window, element, deadline).await
+        || !descendant_while(
+            connection,
+            owner.clone(),
+            window,
+            element,
+            deadline,
+            &authorized,
+        )
+        .await
     {
         return SetValueReceipt::Refused;
     }

@@ -88,6 +88,41 @@ revoked, the target resizes, or the target is destroyed. This library path
 currently qualifies viewable borderless direct children of the fixture root
 with no child windows, a 24-bit TrueColor visual and 32-bit pixels. The host must keep the authorized observation alive between inventory and capture. Product entry-point integration remains pending.
 
+### Linux qualification matrix
+
+These observations apply to the standalone helper and the named test sessions.
+Product entry points still require an authorized executor and target binding.
+
+| Session | Window inventory and focus | Window capture | Targeted text replacement |
+| --- | --- | --- | --- |
+| X11 (private Xvfb) | Capture fixture supplies its own window identity | Covered borderless X11 target passed the XComposite pixel and lifetime checks above | GTK 4.24.2 AT-SPI fixture passed |
+| Wayland (nested niri 26.04) | Native inventory and focus passed on one IPC connection | Start returned success; the Winit backend supplied no GBM device and delivered no frame | GTK 4.24.2 AT-SPI fixture passed |
+| GNOME Wayland | Untested | Untested | Untested |
+| KDE Plasma Wayland | Untested | Untested | Untested |
+| COSMIC Wayland | Untested | Untested | Untested |
+
+At niri revision `8ed0da4`, the screencast implementation requests a GBM
+device before initializing PipeWire. Both Winit and Headless return `None`.
+Exposing the host render node reproduced the same failure in the nested session.
+Qualifying this capture route requires an isolated TTY/DRM session and a pixel
+comparison of overlapping fixture windows.
+[Backend selection](https://github.com/YaLTeR/niri/blob/8ed0da4/src/backend/mod.rs#L159-L169) · [Screencast initialization](https://github.com/YaLTeR/niri/blob/8ed0da4/src/screencasting/mod.rs#L81-L86)
+
+From the helper directory, run the GTK fixture with Bubblewrap, Xvfb, D-Bus,
+Python GObject bindings for GTK 4 and AT-SPI, and niri for the second replay:
+
+```sh
+cargo build --locked --features atspi --example qualify_atspi
+sh qualification/linux/atspi/replay.sh /absolute/path/to/Xvfb target/debug/examples/qualify_atspi x11
+sh qualification/linux/atspi/replay.sh /absolute/path/to/Xvfb target/debug/examples/qualify_atspi niri
+```
+
+The application reads both entries after each attempted write. The fixture covers
+Unicode replacement, wrong-window and stale-object refusal, the UTF-8 byte limit,
+revocation checks and loss of the reply after mutation. This exercises AT-SPI
+EditableText in GTK. Keyboard injection, arbitrary toolkits and mapping an X11
+or niri window identity to an accessible object require separate qualification.
+
 ### Windows WGC candidate qualification (I360)
 
 Use a disposable interactive Windows desktop with the candidate xcap 0.9.11
