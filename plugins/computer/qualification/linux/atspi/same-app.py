@@ -33,6 +33,9 @@ def swap():
 def report():
     print(json.dumps({r:e.get_text() for r,(_,e) in windows.items()}, ensure_ascii=False), flush=True)
     return True
+empty = Gtk.Window(title="Fixture-Empty")
+empty.set_child(Gtk.Label(label="Read only"))
+empty.present()
 create("A")
 create("B")
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, replace)

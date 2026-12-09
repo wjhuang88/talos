@@ -82,6 +82,14 @@ async fn discover(
     Ok(windows)
 }
 
+/// A semantic snapshot, including its identity when no editable controls are present.
+pub struct EditableObservation {
+    /// Identity of the inventoried window and this observation.
+    pub observation: ObservationRef,
+    /// Editable descendants bound to this observation.
+    pub elements: Vec<ElementRef>,
+}
+
 /// A session inventory bound to one authorized accessibility connection.
 pub struct WindowInventory {
     connection: Connection,
@@ -167,7 +175,7 @@ impl WindowInventory {
         window: crate::WindowRef,
         deadline: Instant,
         authorized: impl Fn() -> bool,
-    ) -> Option<Vec<ElementRef>> {
+    ) -> Option<EditableObservation> {
         self.elements.clear();
         if !self.contains(window) || !authorized() {
             return None;
@@ -240,7 +248,10 @@ impl WindowInventory {
             return None;
         }
         self.elements = bindings;
-        Some(refs)
+        Some(EditableObservation {
+            observation,
+            elements: refs,
+        })
     }
 
     /// Consume one control reference and use the original bus under live authorization.

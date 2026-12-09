@@ -126,41 +126,77 @@ async fn registry_replay(
     );
     let mut inventory = WindowInventory::new(conn, session, owner);
     let first = inventory.refresh(deadline, || true).await.ok_or("first")?;
-    assert_eq!(first.len(), 2);
-    assert!(first.iter().all(|w| inventory.contains(*w)));
-    let old = inventory
-        .observe_editable(first[0], deadline, || true)
-        .await
-        .ok_or("observe")?;
-    assert_eq!(old.len(), 1);
+    assert_eq!(first.len(), 3);
+    let mut old = None;
+    let mut empty_count = 0;
+    for window in &first {
+        let snapshot = inventory
+            .observe_editable(*window, deadline, || true)
+            .await
+            .ok_or("observe")?;
+        assert!(snapshot.observation.window == *window);
+        if snapshot.elements.is_empty() {
+            empty_count += 1;
+            let next = inventory
+                .observe_editable(*window, deadline, || true)
+                .await
+                .ok_or("repeat empty observation")?;
+            assert!(next.elements.is_empty() && next.observation.window == *window);
+            assert!(next.observation.observation != snapshot.observation.observation);
+        } else {
+            assert_eq!(snapshot.elements.len(), 1);
+            old = Some(snapshot.elements[0]);
+        }
+    }
+    assert_eq!(empty_count, 1);
     let second = inventory.refresh(deadline, || true).await.ok_or("second")?;
-    assert_eq!(second.len(), 2);
+    assert_eq!(second.len(), 3);
     assert!(first.iter().all(|w| !inventory.contains(*w)));
     assert!(second.iter().all(|w| inventory.contains(*w)));
     use talos_computer_helper::atspi::SetValueReceipt::{Accepted, Refused};
     assert_eq!(
-        inventory.replace(old[0], "stale", deadline, || true).await,
+        inventory
+            .replace(
+                old.ok_or("missing editable control")?,
+                "stale",
+                deadline,
+                || true
+            )
+            .await,
         Refused
     );
-    for (i, window) in second.iter().enumerate() {
+    let mut writes = 0;
+    for window in &second {
         let refs = inventory
             .observe_editable(*window, deadline, || true)
             .await
             .ok_or("observe refreshed")?;
-        assert_eq!(refs.len(), 1);
+        assert!(refs.observation.window == *window);
+        if refs.elements.is_empty() {
+            continue;
+        }
+        assert_eq!(refs.elements.len(), 1);
+        assert!(refs.elements[0].observation == refs.observation);
         assert_eq!(
             inventory
-                .replace(refs[0], &format!("registry-{i}"), deadline, || true)
+                .replace(
+                    refs.elements[0],
+                    &format!("registry-{writes}"),
+                    deadline,
+                    || { true }
+                )
                 .await,
             Accepted
         );
         assert_eq!(
             inventory
-                .replace(refs[0], "replayed", deadline, || true)
+                .replace(refs.elements[0], "replayed", deadline, || true)
                 .await,
             Refused
         );
+        writes += 1;
     }
+    assert_eq!(writes, 2);
     let remaining = std::cell::Cell::new(3_usize);
     let revoke_during_scan = || {
         let allowed = remaining.get();
@@ -176,6 +212,8 @@ async fn registry_replay(
     assert_eq!(remaining.get(), 0);
     assert!(inventory.refresh(deadline, || false).await.is_none());
     assert!(second.iter().all(|w| !inventory.contains(*w)));
-    println!("Two fresh windows, old tokens discarded, denied refresh invalidated all tokens.");
+    println!(
+        "Two editable windows and a distinct empty snapshot, old tokens discarded, denied refresh invalidated all tokens."
+    );
     Ok(())
 }
