@@ -36,4 +36,6 @@ try:
     print(json.dumps(result["structuredContent"]))
 finally:
     process.stdin.close()
-    process.wait(timeout=5)
+    exit_code = process.wait(timeout=5)
+    if exit_code:
+        raise subprocess.CalledProcessError(exit_code, process.args)
