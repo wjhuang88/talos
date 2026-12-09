@@ -15,7 +15,7 @@ Status: Active upon claim merge after B delivery
 | Governance Claim PR | #1216 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested full #1192 delivery; activation requires B on main and merge of this record. |
-| Implementation PR | Pending |
+| Implementation PR | #1219 |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Merge exported-subtree build, mock contract evidence and operator instructions; E/F supply approved native backends and H consumes the formal carrier. |
 
