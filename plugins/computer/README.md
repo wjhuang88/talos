@@ -25,3 +25,13 @@ The example serializes SDK requests, starts the fixture and decodes its output
 with the public success and failure types. Successful validation exits zero.
 The stdin/stdout interface is a development harness. Production transport,
 installation and signing belong to PLUGIN-002.
+
+## Linux candidate qualification (I359)
+
+On 2026-12-09 the I355 candidate at `2982298a342024a05cb759faa2121f1543e57616` built with `cargo +1.99.0 build --locked --bin computer-use-linux`. The local debug executable had SHA-256 `e82b4dd48e0d61c71213179730c6c3eebf9a70e431af2e6300e9a49f73318e5e`.
+
+On Arch Linux, Xvfb 21.1.26-1 provided a disposable 800×600 X11 display without a window manager. The test used private PID, network and mount namespaces, a fresh home and runtime directory, a private D-Bus session and no host input devices. Running the candidate's `doctor` exited 0. Its D-Bus introspection activated desktop portal services, including the permission store and documents portal. The documents portal's FUSE mount failed in this environment. Consequently, the upstream doctor is unsuitable for implicit Talos capability discovery.
+
+The report preferred xdotool for input and X11 for screenshots and listed zero window-control routes. The upstream X11 screenshot path reads the root drawable. The run exercised diagnostics only. Window-private capture, target-bound input, cancellation, and desktop-specific Wayland behavior still require separate native tests before advertising those capabilities.
+
+A second Xvfb run mapped two 200×140 Xlib windows with separate key-event counters. A positive control focused each window in turn and delivered one key to each. With B still focused, the candidate's stdio MCP fixture sent `press_key` naming A by title. The candidate reported it could not focus the target; both counters remained at one. This is a measured refusal on bare Xvfb. It establishes neither successful target-bound delivery nor behavior under a compositor. In the same session the candidate's screenshot command reported an 800×600 X11 PNG (8,750 bytes), the dimensions of the entire display. This route cannot be advertised as a private capture of either 200×140 window.
