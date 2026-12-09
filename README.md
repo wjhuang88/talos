@@ -1,5 +1,12 @@
 # Talos
 
+[![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
+
+[中文文档](README.zh-CN.md)
+
 ### SQLite migration (development candidate)
 
 The SQLite upgrade candidate uses bundled SQLite 3.54.1 and rusqlite 0.43.
@@ -32,13 +39,6 @@ Neither mechanism is an aggregate process-tree quota. Tool output describes the
 policy; it does not turn best-effort setup into proof of enforcement. Permissions
 still apply to the full request. This development change requires next-minor API
 migration and is not a 0.10 patch-release promise.
-
-[![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
-
-[中文文档](README.zh-CN.md)
 
 Talos is a Rust-native local coding agent for developers who want a safety-first runtime they can
 inspect, extend, and operate from their own machine. It combines a terminal UI, provider adapters,
