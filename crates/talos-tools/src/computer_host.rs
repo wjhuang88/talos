@@ -234,9 +234,11 @@ impl PreparedComputerRequest<'_> {
                 {
                     return Err(ComputerHostError::Revoked);
                 }
-                projected
-                    .images
-                    .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
+                if self.host.permissions.allows_image_disclosure(&self.request) {
+                    projected
+                        .images
+                        .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
+                }
             }
         }
         Ok(projected)
@@ -450,6 +452,10 @@ pub fn project_metadata(result: &ComputerSuccess) -> Result<String, ProjectionEr
         return Err(ProjectionError::TooManyItems);
     }
     // Every variable-size member is a counted list of fixed-size domain tokens.
+    encode_metadata(result)
+}
+
+fn encode_metadata(result: &impl serde::Serialize) -> Result<String, ProjectionError> {
     let encoded = serde_json::to_string(result).map_err(|_| ProjectionError::Invalid)?;
     if encoded.len() > MAX_DESKTOP_METADATA_BYTES {
         return Err(ProjectionError::TooLarge);
@@ -460,6 +466,19 @@ pub fn project_metadata(result: &ComputerSuccess) -> Result<String, ProjectionEr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn metadata_budget_counts_encoded_bytes_including_json_quotes() {
+        let at_limit = "x".repeat(MAX_DESKTOP_METADATA_BYTES - 2);
+        assert_eq!(
+            encode_metadata(&at_limit).expect("exact byte limit").len(),
+            MAX_DESKTOP_METADATA_BYTES
+        );
+        assert_eq!(
+            encode_metadata(&(at_limit + "x")),
+            Err(ProjectionError::TooLarge)
+        );
+    }
 
     #[tokio::test]
     async fn denied_preparation_never_delegates() {
@@ -732,8 +751,9 @@ mod tests {
 
     #[tokio::test]
     async fn only_separately_authorized_observations_transfer_live_pixels() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
         struct AllowCapture {
-            disclose: bool,
+            allowed_checks: AtomicUsize,
         }
         impl ComputerPermissionResolver for AllowCapture {
             fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
@@ -744,7 +764,9 @@ mod tests {
                 ))
             }
             fn allows_image_disclosure(&self, _: &ComputerRequest) -> bool {
-                self.disclose
+                self.allowed_checks
+                    .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                    .is_ok()
             }
         }
         struct Camera {
@@ -795,14 +817,17 @@ mod tests {
             .expect("encode PNG");
         let png = png.into_inner();
         let expiry = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        for disclose in [false, true] {
+        for allowed_checks in 0..=2 {
+            let disclose = allowed_checks == 2;
             let host = ComputerHost::new(
                 Arc::new(Camera {
                     dispatch: DesktopDispatch::default(),
                     png: png.clone(),
                     expiry,
                 }),
-                Arc::new(AllowCapture { disclose }),
+                Arc::new(AllowCapture {
+                    allowed_checks: AtomicUsize::new(allowed_checks),
+                }),
             );
             let payload = br#"{"version":"talos.computer.executor/v1","operation":{"observe":{"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"}}}"#;
             let tool = ManagedComputerTool::new(
