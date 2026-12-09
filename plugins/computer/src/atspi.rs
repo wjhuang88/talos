@@ -8,6 +8,8 @@ use zbus::{
     zvariant::{ObjectPath, OwnedObjectPath},
 };
 
+const MAX_TEXT_BYTES: usize = 16 * 1024;
+
 /// Check whether an observed element currently descends from a window on the same
 /// unique bus owner. Callers supply trusted inventory coordinates on the original
 /// connection. This query alone does not authorize an operation.
@@ -74,7 +76,10 @@ pub async fn set_value(
     deadline: Instant,
     authorized: impl Fn() -> bool,
 ) -> SetValueReceipt {
-    if !authorized() || !is_descendant(connection, owner.clone(), window, element, deadline).await {
+    if value.len() > MAX_TEXT_BYTES
+        || !authorized()
+        || !is_descendant(connection, owner.clone(), window, element, deadline).await
+    {
         return SetValueReceipt::Refused;
     }
     let prepare = async {

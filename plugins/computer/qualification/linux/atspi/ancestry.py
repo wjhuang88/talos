@@ -63,6 +63,10 @@ for check, expected, after in [(1,"Refused","目标✓"), (2,"Refused","目标�
     assert run.stdout.strip() == expected, (run.stdout,run.stderr)
     report({"A":after,"B":""})
 print("Verified pre-dispatch refusals and post-dispatch indeterminate receipt against GTK readback.")
+oversized = "é" * 8192 + "x"  # 16 KiB plus one UTF-8 byte
+over = subprocess.run(["/probe", owner, win, path, oversized], capture_output=True, text=True)
+assert over.stdout.strip() == "Refused", over.stderr
+report({"A":"新值","B":""})
 old_identity = identity(a)
 os.kill(pid, signal.SIGUSR1)
 fresh = wait_for_entries(old_identity)
