@@ -12,7 +12,7 @@ Status: Active
 | Work Slice | I360 Windows/macOS Cua qualification and optional platform adapters |
 | Claimed At | 2026-12-09 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending backfill |
+| Governance Claim PR | #1224 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests full #1192 delivery. Activation takes effect on main. |
 | Implementation PR | Not started |
