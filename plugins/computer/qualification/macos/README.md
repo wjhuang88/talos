@@ -2,7 +2,11 @@
 
 Use a disposable unlocked macOS desktop. The candidate enumerates visible windows.
 Record macOS and Xcode versions, screen recording permission, display scale and
-the probe digest with the result. A denied permission is a separate test case.
+the probe digest with the result. Run first with Screen Recording denied.
+The probe checks its own CoreGraphics permission before enumerating windows.
+For that case require exit code 77, the denial diagnostic, and zero pixel counts.
+Repeat with permission granted and require exit code zero and both pixel counts.
+Recheck the permission after changing it or relaunching the terminal.
 
 In a clean xcap checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`,
 copy the adjacent Windows qualification's `wgc_pixels.rs` to

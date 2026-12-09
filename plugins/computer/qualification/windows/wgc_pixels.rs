@@ -9,6 +9,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     if nonce.len() != 32 || !nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("invalid fixture nonce".into());
     }
+    // The candidate itself only warns when the macOS preflight fails.
+    #[cfg(target_os = "macos")]
+    if !objc2_core_graphics::CGPreflightScreenCaptureAccess() {
+        eprintln!("screen recording permission denied before inventory");
+        std::process::exit(77);
+    }
     let windows = Window::all()?;
     let mut cover_index = None;
     for (role, expected) in [("cover", [255, 0, 0]), ("target", [0, 255, 0])] {
