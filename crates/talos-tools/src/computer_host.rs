@@ -40,10 +40,28 @@ pub trait ManagedComputerExecutor: ComputerExecutor {
     ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure>;
 }
 
+/// Non-cloneable approval issued by trusted policy for one exact operation.
+pub struct ComputerGrant {
+    request: ComputerRequest,
+    expires: Instant,
+    revoked: CancellationToken,
+}
+
+impl ComputerGrant {
+    /// Bind approval to an immutable request, expiry and policy-owned invalidation signal.
+    pub fn new(request: ComputerRequest, expires: Instant, revoked: CancellationToken) -> Self {
+        Self {
+            request,
+            expires,
+            revoked,
+        }
+    }
+}
+
 /// Trusted host policy consulted immediately before a desktop operation.
 pub trait ComputerPermissionResolver: Send + Sync {
     /// Decide access to the exact immutable request including its target and payload.
-    fn allows(&self, request: &ComputerRequest) -> bool;
+    fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant>;
 
     /// Explicit consent to disclose pixels for this exact observation to the model.
     fn allows_image_disclosure(&self, _request: &ComputerRequest) -> bool {
@@ -101,6 +119,7 @@ impl ComputerHost {
     ) -> Result<PreparedComputerRequest<'_>, ComputerHostError> {
         Ok(PreparedComputerRequest {
             host: self,
+            grant: None,
             request: ComputerRequest::parse(bytes)?,
             deadline,
             revocation,
@@ -111,6 +130,7 @@ impl ComputerHost {
 /// One parsed request bound to its originating host.
 pub struct PreparedComputerRequest<'a> {
     host: &'a ComputerHost,
+    grant: Option<ComputerGrant>,
     deadline: Instant,
     revocation: CancellationToken,
     request: ComputerRequest,
@@ -126,22 +146,32 @@ impl PreparedComputerRequest<'_> {
     pub async fn execute_with_attachments(
         self,
     ) -> Result<PreparedExecutionOutput, ComputerHostError> {
+        if self.revocation.is_cancelled() {
+            return Err(ComputerHostError::Revoked);
+        }
+        if Instant::now() >= self.deadline {
+            return Err(ComputerHostError::Expired);
+        }
+        let grant = self
+            .grant
+            .or_else(|| self.host.permissions.take_grant(&self.request))
+            .filter(|grant| grant.request == self.request)
+            .ok_or(ComputerHostError::Denied)?;
+        let deadline = self.deadline.min(grant.expires);
         let mut ready = tokio::select! {
             biased;
             () = self.revocation.cancelled() => return Err(ComputerHostError::Revoked),
-            () = sleep_until(self.deadline) => return Err(ComputerHostError::Expired),
+            () = sleep_until(deadline) => return Err(ComputerHostError::Expired),
+            () = grant.revoked.cancelled() => return Err(ComputerHostError::Revoked),
             guard = self.host.executor.desktop_dispatch().ready.lock() => guard,
         };
         if !*ready {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
         }
-        if !self.host.permissions.allows(&self.request) {
-            return Err(ComputerHostError::Denied);
-        }
-        if self.revocation.is_cancelled() {
+        if self.revocation.is_cancelled() || grant.revoked.is_cancelled() {
             return Err(ComputerHostError::Revoked);
         }
-        if Instant::now() >= self.deadline {
+        if Instant::now() >= deadline {
             return Err(ComputerHostError::Expired);
         }
         let cancellation = self.revocation.child_token();
@@ -155,7 +185,8 @@ impl PreparedComputerRequest<'_> {
         let result = tokio::select! {
             biased;
             () = cancellation.cancelled() => None,
-            () = sleep_until(self.deadline) => None,
+            () = grant.revoked.cancelled() => None,
+            () = sleep_until(deadline) => None,
             receipt = &mut execution => Some(receipt),
         };
         let receipt = match result {
@@ -169,7 +200,9 @@ impl PreparedComputerRequest<'_> {
         };
         *ready = true;
         let output = receipt.map_err(ComputerHostError::Execution)?;
-        if self.revocation.is_cancelled() || Instant::now() >= self.deadline {
+        if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
+            || Instant::now() >= deadline
+        {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
         }
         let operation = self.request.clone().into_operation();
@@ -196,7 +229,9 @@ impl PreparedComputerRequest<'_> {
                 let (bytes, expiry) = image.into_live_png().ok_or(ProjectionError::Invalid)?;
                 crate::bounded_png::validate_png(&bytes, *width, *height)
                     .map_err(|_| ProjectionError::Invalid)?;
-                if self.revocation.is_cancelled() || Instant::now() >= self.deadline {
+                if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
+                    || Instant::now() >= deadline
+                {
                     return Err(ComputerHostError::Revoked);
                 }
                 projected
@@ -292,27 +327,43 @@ impl PreparedToolInvocation for DesktopInvocation {
     async fn authorize(
         self: Box<Self>,
     ) -> Result<Box<dyn AuthorizedToolInvocation>, PreparedInvocationError> {
-        if self.session.is_cancelled()
-            || Instant::now() >= self.deadline
-            || !self.host.permissions.allows(&self.request)
-        {
+        if self.session.is_cancelled() || Instant::now() >= self.deadline {
             return Err(PreparedInvocationError::Denied);
         }
-        Ok(self)
+        let grant = self
+            .host
+            .permissions
+            .take_grant(&self.request)
+            .filter(|grant| {
+                grant.request == self.request
+                    && !grant.revoked.is_cancelled()
+                    && Instant::now() < grant.expires
+            })
+            .ok_or(PreparedInvocationError::Denied)?;
+        Ok(Box::new(AuthorizedDesktop {
+            invocation: *self,
+            grant,
+        }))
     }
 }
 
+struct AuthorizedDesktop {
+    invocation: DesktopInvocation,
+    grant: ComputerGrant,
+}
+
 #[async_trait::async_trait]
-impl AuthorizedToolInvocation for DesktopInvocation {
+impl AuthorizedToolInvocation for AuthorizedDesktop {
     async fn execute(self: Box<Self>) -> ToolExecutionOutput {
         self.execute_with_attachments().await.output
     }
     async fn execute_with_attachments(self: Box<Self>) -> PreparedExecutionOutput {
         let prepared = PreparedComputerRequest {
-            host: &self.host,
-            request: self.request,
-            deadline: self.deadline,
-            revocation: self.session,
+            host: &self.invocation.host,
+            grant: Some(self.grant),
+            request: self.invocation.request,
+            deadline: self.invocation.deadline,
+            revocation: self.invocation.session,
         };
         prepared
             .execute_with_attachments()
@@ -415,8 +466,8 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         struct Deny;
         impl ComputerPermissionResolver for Deny {
-            fn allows(&self, _: &ComputerRequest) -> bool {
-                false
+            fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
+                None
             }
         }
         struct Counting(AtomicUsize, DesktopDispatch);
@@ -470,16 +521,53 @@ mod tests {
             expired.execute().await,
             Err(ComputerHostError::Expired)
         ));
+        struct GrantPolicy(CancellationToken);
+        impl ComputerPermissionResolver for GrantPolicy {
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    Instant::now() + std::time::Duration::from_secs(60),
+                    self.0.clone(),
+                ))
+            }
+        }
+        let revoke = CancellationToken::new();
+        let shared_host =
+            ComputerHost::new(executor.clone(), Arc::new(GrantPolicy(revoke.clone())));
+        let tool = ManagedComputerTool::new(
+            Arc::new(shared_host),
+            CancellationToken::new(),
+            std::time::Duration::from_secs(60),
+        );
+        let authorized = tool
+            .prepare_computer_invocation(bytes)
+            .await
+            .expect("original bytes")
+            .authorize()
+            .await
+            .expect("grant issued");
+        let waiting = authorized.execute_with_attachments();
+        tokio::pin!(waiting);
+        tokio::select! {
+            biased;
+            _ = &mut waiting => panic!("must wait for desktop slot"),
+            () = std::future::ready(()) => {}
+        }
+        revoke.cancel();
+        let receipt = waiting.await;
+        assert!(receipt.output.result.is_error);
+        assert!(receipt.output.result.content.contains("revoked"));
+        assert!(receipt.images.is_empty());
         drop(slot);
         assert_eq!(executor.0.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test(start_paused = true)]
     async fn revocation_after_acceptance_reaches_backend_and_preserves_receipt() {
-        struct Allow;
-        impl ComputerPermissionResolver for Allow {
-            fn allows(&self, _: &ComputerRequest) -> bool {
-                true
+        struct Once(std::sync::Mutex<Option<ComputerGrant>>);
+        impl ComputerPermissionResolver for Once {
+            fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
+                self.0.lock().expect("test policy").take()
             }
         }
         struct Backend(tokio::sync::Notify, DesktopDispatch);
@@ -511,23 +599,43 @@ mod tests {
             tokio::sync::Notify::new(),
             DesktopDispatch::default(),
         ));
-        let host = ComputerHost::new(backend.clone(), Arc::new(Allow));
+        let bytes = br#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}"#;
         let token = CancellationToken::new();
-        let request = host
-            .prepare(
-                br#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}"#,
-                Instant::now() + std::time::Duration::from_secs(30),
-                token.clone(),
-            )
-            .expect("valid request");
-        let (receipt, ()) = tokio::join!(request.execute(), async {
+        let grant = ComputerGrant::new(
+            ComputerRequest::parse(bytes).expect("exact request"),
+            Instant::now() + std::time::Duration::from_secs(60),
+            token.clone(),
+        );
+        let host = ComputerHost::new(
+            backend.clone(),
+            Arc::new(Once(std::sync::Mutex::new(Some(grant)))),
+        );
+        let tool = ManagedComputerTool::new(
+            Arc::new(host),
+            CancellationToken::new(),
+            std::time::Duration::from_secs(60),
+        );
+        let authorized = tool
+            .prepare_computer_invocation(bytes)
+            .await
+            .expect("prepare")
+            .authorize()
+            .await
+            .expect("consume grant");
+        assert!(
+            tool.prepare_computer_invocation(bytes)
+                .await
+                .expect("repeat preparation")
+                .authorize()
+                .await
+                .is_err()
+        );
+        let (receipt, ()) = tokio::join!(authorized.execute_with_attachments(), async {
             backend.0.notified().await;
             token.cancel();
         });
-        assert!(matches!(
-            receipt,
-            Err(ComputerHostError::Execution(ComputerFailure::PartialEffect))
-        ));
+        assert!(receipt.output.result.is_error);
+        assert!(receipt.output.result.content.contains("PartialEffect"));
     }
 
     #[tokio::test(start_paused = true)]
@@ -537,8 +645,12 @@ mod tests {
 
         struct Allow;
         impl ComputerPermissionResolver for Allow {
-            fn allows(&self, _: &ComputerRequest) -> bool {
-                true
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    Instant::now() + std::time::Duration::from_secs(60),
+                    CancellationToken::new(),
+                ))
             }
         }
         struct Unresponsive {
@@ -624,8 +736,12 @@ mod tests {
             disclose: bool,
         }
         impl ComputerPermissionResolver for AllowCapture {
-            fn allows(&self, _: &ComputerRequest) -> bool {
-                true
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    Instant::now() + std::time::Duration::from_secs(60),
+                    CancellationToken::new(),
+                ))
             }
             fn allows_image_disclosure(&self, _: &ComputerRequest) -> bool {
                 self.disclose
