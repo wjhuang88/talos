@@ -142,6 +142,103 @@ mod tests {
         }
     }
     #[tokio::test]
+    async fn desktop_input_and_model_metadata_are_absent_from_reopened_history() {
+        use talos_core::computer::{
+            ComputerExecutor, ComputerFailure, ComputerOutput, ComputerRequest,
+        };
+        use talos_tools::computer_host::{
+            ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopDispatch,
+            ManagedComputerExecutor, ManagedComputerTool,
+        };
+        use tokio_util::sync::CancellationToken;
+
+        struct Desktop(DesktopDispatch);
+        impl ComputerPermissionResolver for Desktop {
+            fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
+                None
+            }
+        }
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Desktop {
+            async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
+                panic!("persistence must never dispatch")
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Desktop {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.0
+            }
+            async fn execute_managed(
+                &self,
+                request: ComputerRequest,
+                _: CancellationToken,
+            ) -> Result<ComputerOutput, ComputerFailure> {
+                self.execute(request).await
+            }
+        }
+        let desktop = Arc::new(Desktop(DesktopDispatch::default()));
+        let host = ComputerHost::new(desktop.clone(), desktop);
+        let tool = ManagedComputerTool::new(
+            Arc::new(host),
+            CancellationToken::new(),
+            std::time::Duration::from_secs(1),
+        );
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(tool));
+        let agent = Agent::new(Arc::new(Model), registry);
+        let call = ToolCall {
+            id: "desktop-call".into(),
+            name: "computer".into(),
+            input: serde_json::json!({"operation":{"type_text":{"text":"private-desktop-input"}}}),
+        };
+        let result = ToolResult::success("private-observation-metadata");
+        assert_eq!(
+            agent.project_tool_result("computer", &result).content,
+            "desktop invocation finished"
+        );
+        let history = vec![
+            Message::Assistant {
+                content: String::new(),
+                reasoning: None,
+                tool_calls: vec![call],
+            },
+            Message::Tool {
+                result: MessageToolResult {
+                    tool_use_id: "desktop-call".into(),
+                    content: result.content,
+                    is_error: false,
+                },
+            },
+        ];
+        let snapshot = agent.persistence_snapshot(&history, &PrivateTokens::default(), None);
+        let dir = tempfile::tempdir().expect("temporary session root");
+        let session =
+            talos_session::DurableSession::open_or_create(dir.path(), "desktop").expect("session");
+        session
+            .finalize_turn_with_recovery(
+                "turn",
+                &snapshot.messages,
+                &talos_session::PersistencePolicy {
+                    persist_raw_tool_output: true,
+                    persist_reasoning: false,
+                },
+                talos_session::TurnTranscriptOutcome::Success,
+                &snapshot.recovery,
+            )
+            .expect("persist");
+        drop(session);
+        let reopened = talos_session::DurableSession::open_existing(dir.path(), "desktop")
+            .expect("reopen")
+            .expect("session");
+        let entries = reopened.session().read_entries().expect("entries");
+        let transcript = serde_json::to_string(&entries).expect("serialized transcript");
+        assert!(transcript.contains("desktop invocation finished"));
+        assert!(!transcript.contains("private-desktop-input"));
+        assert!(!transcript.contains("private-observation-metadata"));
+    }
+
+    #[tokio::test]
     async fn real_read_snapshot_recovers_only_persisted_numbered_text_after_restart() {
         RECOVERY_EXECUTION
             .scope(uuid::Uuid::new_v4(), async {
