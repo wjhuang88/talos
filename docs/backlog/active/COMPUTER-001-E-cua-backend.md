@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1224 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests full #1192 delivery. Activation takes effect on main. |
-| Implementation PR | Not started |
+| Implementation PR | #1237 (merged macOS capture fixture), #1232 (merged Windows capture fixture) |
 | Last Updated | 2026-12-09 |
 | Handoff / Release Condition | Merge reviewed adapters and retain verified support matrix and native evidence for both platforms. |
 
