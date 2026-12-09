@@ -11,6 +11,7 @@ use tokio::{
 
 const KEY: &str = "i340-cli-synthetic-key";
 const OTHER_KEY: &str = "i340-cli-unselected-key";
+const REDIRECT_MARKER: &str = "i340-cli-redirect-destination";
 const TEXT: &str = "i340 fixture success";
 
 #[derive(Clone, Copy, Debug)]
@@ -245,7 +246,7 @@ backoff_max_ms = 1
                             };
                             let body = "i340 upstream secret echo i340-cli-synthetic-key";
                             format!(
-                                "HTTP/1.1 307 Temporary Redirect\r\nLocation: {location}/forbidden\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                "HTTP/1.1 307 Temporary Redirect\r\nLocation: {location}/{REDIRECT_MARKER}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                                 body.len()
                             )
                         }
@@ -288,6 +289,7 @@ backoff_max_ms = 1
         assert_eq!(status.code(), Some(1), "{family:?} {mode:?}");
         assert!(!out.contains(TEXT), "failed request emitted success text");
         if matches!(mode, Mode::CrossOrigin | Mode::SameOrigin) {
+            assert!(!out.contains(REDIRECT_MARKER) && !err.contains(REDIRECT_MARKER));
             assert!(
                 err.contains("inference HTTP redirect rejected"),
                 "missing redirect diagnosis"
