@@ -1,12 +1,16 @@
 # COMPUTER-001-D Standalone desktop helper incubation
 
-Status: Active upon claim merge after B delivery
+Status: Complete
+
+Completion Commit: 294d0e7d94175bbdf05c88fabc10f5e8bce35040
+
+Validation: exported locked build and tests, SDK round trip, cancellation after acceptance and bounded fixture cleanup. Independent review and all 12 CI checks passed in [#1219](https://github.com/wjhuang88/talos/pull/1219).
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | I358 independent helper workspace, private backend interface and mock domain adapter |
@@ -15,7 +19,7 @@ Status: Active upon claim merge after B delivery
 | Governance Claim PR | #1216 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested full #1192 delivery; activation requires B on main and merge of this record. |
-| Implementation PR | #1219 |
+| Implementation PR | #1219 (merged) |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Merge exported-subtree build, mock contract evidence and operator instructions; E/F supply approved native backends and H consumes the formal carrier. |
 
