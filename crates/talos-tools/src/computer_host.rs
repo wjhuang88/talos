@@ -192,6 +192,119 @@ impl PreparedComputerRequest<'_> {
     }
 }
 
+/// Explicitly installed desktop tool bound to a host, session lifetime and operation timeout.
+pub struct ManagedComputerTool {
+    host: Arc<ComputerHost>,
+    session: CancellationToken,
+    timeout: std::time::Duration,
+}
+
+impl ManagedComputerTool {
+    /// Bind a host without probing or starting a desktop.
+    pub fn new(
+        host: Arc<ComputerHost>,
+        session: CancellationToken,
+        timeout: std::time::Duration,
+    ) -> Self {
+        Self {
+            host,
+            session,
+            timeout,
+        }
+    }
+}
+
+use talos_core::tool::{
+    AgentTool, AuthorizedToolInvocation, PreparedInvocationError, PreparedToolInvocation,
+    ToolResult, ToolResultProjection,
+};
+
+#[async_trait::async_trait]
+impl AgentTool for ManagedComputerTool {
+    fn name(&self) -> &str {
+        "computer"
+    }
+    fn description(&self) -> &str {
+        "Host-authorized desktop observation and interaction"
+    }
+    fn parameters(&self) -> serde_json::Value {
+        schemars::schema_for!(ComputerRequest).to_value()
+    }
+    fn requires_original_invocation(&self) -> bool {
+        true
+    }
+    async fn execute(&self, _: serde_json::Value) -> ToolResult {
+        ToolResult::error("original desktop invocation required")
+    }
+    fn project_input(&self, _: &serde_json::Value) -> serde_json::Value {
+        serde_json::json!({})
+    }
+    fn project_result(&self, result: &ToolResult) -> ToolResultProjection {
+        ToolResultProjection {
+            model_content: result.content.clone(),
+            display_content: "desktop invocation finished".into(),
+            persistence_content: "desktop invocation finished".into(),
+        }
+    }
+    async fn prepare_computer_invocation(
+        &self,
+        original: &[u8],
+    ) -> Result<Box<dyn PreparedToolInvocation>, PreparedInvocationError> {
+        let request =
+            ComputerRequest::parse(original).map_err(|_| PreparedInvocationError::Denied)?;
+        let deadline = Instant::now()
+            .checked_add(self.timeout)
+            .ok_or(PreparedInvocationError::Denied)?;
+        Ok(Box::new(DesktopInvocation {
+            host: self.host.clone(),
+            request,
+            deadline,
+            session: self.session.child_token(),
+        }))
+    }
+}
+
+struct DesktopInvocation {
+    host: Arc<ComputerHost>,
+    request: ComputerRequest,
+    deadline: Instant,
+    session: CancellationToken,
+}
+
+#[async_trait::async_trait]
+impl PreparedToolInvocation for DesktopInvocation {
+    async fn authorize(
+        self: Box<Self>,
+    ) -> Result<Box<dyn AuthorizedToolInvocation>, PreparedInvocationError> {
+        if self.session.is_cancelled()
+            || Instant::now() >= self.deadline
+            || !self.host.permissions.allows(&self.request)
+        {
+            return Err(PreparedInvocationError::Denied);
+        }
+        Ok(self)
+    }
+}
+
+#[async_trait::async_trait]
+impl AuthorizedToolInvocation for DesktopInvocation {
+    async fn execute(self: Box<Self>) -> ToolExecutionOutput {
+        self.execute_with_attachments().await.output
+    }
+    async fn execute_with_attachments(self: Box<Self>) -> PreparedExecutionOutput {
+        let prepared = PreparedComputerRequest {
+            host: &self.host,
+            request: self.request,
+            deadline: self.deadline,
+            revocation: self.session,
+        };
+        prepared
+            .execute_with_attachments()
+            .await
+            .unwrap_or_else(|error| ToolExecutionOutput::error(error.to_string()).into())
+    }
+}
+
 /// Maximum number of identities returned by one desktop operation.
 pub const MAX_DESKTOP_ITEMS: usize = 256;
 /// Maximum encoded size of one model-visible metadata result.
@@ -494,16 +607,33 @@ mod tests {
                 Arc::new(AllowCapture { disclose }),
             );
             let payload = br#"{"version":"talos.computer.executor/v1","operation":{"observe":{"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"}}}"#;
-            let mut output = host
-                .prepare(
-                    payload,
-                    Instant::now() + std::time::Duration::from_secs(30),
-                    CancellationToken::new(),
-                )
-                .expect("observation")
-                .execute_with_attachments()
+            let tool = ManagedComputerTool::new(
+                Arc::new(host),
+                CancellationToken::new(),
+                std::time::Duration::from_secs(30),
+            );
+            let tool: &dyn AgentTool = &tool;
+            assert!(
+                tool.execute(serde_json::from_slice(payload).expect("parsed input"))
+                    .await
+                    .is_error
+            );
+            let mut output = tool
+                .prepare_computer_invocation(payload)
                 .await
-                .expect("metadata");
+                .expect("original observation")
+                .authorize()
+                .await
+                .expect("exact approval")
+                .execute_with_attachments()
+                .await;
+            assert!(!output.output.result.is_error);
+            let projection = tool.project_result(&output.output.result);
+            assert_eq!(
+                projection.persistence_content,
+                "desktop invocation finished"
+            );
+            assert_eq!(projection.display_content, "desktop invocation finished");
             assert_eq!(output.images.len(), usize::from(disclose));
             if disclose {
                 let image = output.images.pop().expect("single attachment");
