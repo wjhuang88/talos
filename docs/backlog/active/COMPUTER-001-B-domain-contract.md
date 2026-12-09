@@ -1,12 +1,16 @@
 # COMPUTER-001-B: Versioned desktop executor contract
 
-Status: Active on claim merge
+Status: Complete
+
+Completion Commit: f7da92e72326eeafc3a47d4d4c81d86dfa2d0f2c
+
+Validation: independently reviewed implementation and passing CI in [#1214](https://github.com/wjhuang88/talos/pull/1214).
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | I356 desktop domain ADR, strict request/result schema, injected executor SPI and external mock conformance |
@@ -15,7 +19,7 @@ Status: Active on claim merge
 | Governance Claim PR | #1213 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested design and delivery of #1192; effective upon target-branch merge. |
-| Implementation PR | #1214 |
+| Implementation PR | #1214 (merged) |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Independently review API/security boundaries and merge verified public conformance before C and D. |
 

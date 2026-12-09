@@ -1,6 +1,6 @@
-[I357 managed desktop host](I357-computer-host.md) — #1192 / C, activation requires B delivery and #1215 merge.
+[I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
-[I356 desktop executor contract](../backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
+[I356 desktop executor contract](../backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
 
 [I355: Desktop backend feasibility](I355-computer-feasibility.md) — COMPUTER-001-A / #1192, Complete (#1211).
 
