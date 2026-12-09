@@ -11,3 +11,13 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["serde"] }
+
+[features]
+x11 = ["dep:x11rb"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "=0.14.0", optional = true, default-features = false, features = ["composite"] }
+
+[[example]]
+name = "qualify_x11_capture"
+required-features = ["x11"]
