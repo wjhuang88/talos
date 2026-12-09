@@ -19,6 +19,16 @@ struct Inventory {
     windows: Vec<NativeWindow>,
 }
 
+impl Inventory {
+    fn validate(&self) -> io::Result<()> {
+        let mut seen = HashSet::new();
+        if self.windows.len() > 165 || self.windows.iter().any(|w| !seen.insert(w.id)) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Deserialize)]
 struct Reply<T> {
     #[serde(rename = "Ok")]
@@ -49,30 +59,24 @@ impl NiriSession {
         cancelled: &AtomicBool,
     ) -> io::Result<Vec<Uuid>> {
         let reply: Inventory = self.exchange(b"\"Windows\"\n", deadline, cancelled)?;
-        // 165 window references fit within the v1 16 KiB receipt limit.
-        if reply.windows.len() > 165 {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        let mut live = HashSet::new();
+        reply.validate()?;
+        let mut next = HashMap::new();
         let mut tokens = Vec::new();
         for window in reply.windows {
-            if !live.insert(window.id) {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-            let token = match self.windows.entry(window.id) {
-                std::collections::hash_map::Entry::Occupied(entry) => *entry.get(),
-                std::collections::hash_map::Entry::Vacant(entry) => {
-                    let mut random = [0; 16];
-                    std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
-                    *entry.insert(uuid::Builder::from_random_bytes(random).into_uuid())
-                }
+            let token = if let Some(token) = self.windows.get(&window.id) {
+                *token
+            } else {
+                let mut random = [0; 16];
+                std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
+                uuid::Builder::from_random_bytes(random).into_uuid()
             };
+            next.insert(window.id, token);
             tokens.push(token);
         }
         if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
             return Err(io::ErrorKind::Interrupted.into());
         }
-        self.windows.retain(|id, _| live.contains(id));
+        self.windows = next;
         Ok(tokens)
     }
 
@@ -102,6 +106,9 @@ impl NiriSession {
                     FocusFailure::Unavailable
                 }
             })?;
+        inventory
+            .validate()
+            .map_err(|_| FocusFailure::Unavailable)?;
         if !inventory.windows.iter().any(|window| window.id == id) {
             self.windows.remove(&id);
             return Err(FocusFailure::StaleTarget);
@@ -110,9 +117,18 @@ impl NiriSession {
         if stopped() {
             return Err(FocusFailure::CancelledBeforeEffect);
         }
+        let mut wrote_action = false;
         let ack: String = self
-            .exchange(request.as_bytes(), deadline, cancelled)
-            .map_err(|_| FocusFailure::Indeterminate)?;
+            .exchange_tracked(request.as_bytes(), deadline, cancelled, &mut wrote_action)
+            .map_err(|_| {
+                if wrote_action {
+                    FocusFailure::Indeterminate
+                } else if stopped() {
+                    FocusFailure::CancelledBeforeEffect
+                } else {
+                    FocusFailure::Unavailable
+                }
+            })?;
         if ack != "Handled" || stopped() {
             return Err(FocusFailure::Indeterminate);
         }
@@ -133,9 +149,19 @@ impl NiriSession {
 
     fn exchange<T: DeserializeOwned>(
         &mut self,
+        request: &[u8],
+        deadline: Instant,
+        cancelled: &AtomicBool,
+    ) -> io::Result<T> {
+        self.exchange_tracked(request, deadline, cancelled, &mut false)
+    }
+
+    fn exchange_tracked<T: DeserializeOwned>(
+        &mut self,
         mut request: &[u8],
         deadline: Instant,
         cancelled: &AtomicBool,
+        wrote: &mut bool,
     ) -> io::Result<T> {
         let mut stream = self.stream.take().ok_or(io::ErrorKind::NotConnected)?;
         let remaining = || {
@@ -154,6 +180,7 @@ impl NiriSession {
             if written == 0 {
                 return Err(io::ErrorKind::WriteZero.into());
             }
+            *wrote = true;
             request = &request[written..];
         }
         let mut bytes = Vec::new();
@@ -211,6 +238,63 @@ pub enum FocusFailure {
 mod tests {
     use super::*;
     use std::io::{BufRead, BufReader};
+
+    #[test]
+    fn prewrite_cancel_leaves_peer_without_action_bytes() {
+        let (client, mut peer) = UnixStream::pair().expect("socket pair");
+        let mut session = NiriSession::new(client);
+        let mut written = false;
+        let result: io::Result<String> = session.exchange_tracked(
+            b"action",
+            Instant::now() + Duration::from_secs(5),
+            &AtomicBool::new(true),
+            &mut written,
+        );
+        assert_eq!(
+            result.expect_err("cancelled").kind(),
+            io::ErrorKind::Interrupted
+        );
+        assert!(!written);
+        assert_eq!(peer.read(&mut [0]).expect("closed socket"), 0);
+    }
+
+    #[test]
+    fn duplicate_inventory_neither_updates_tokens_nor_dispatches_focus() {
+        let (client, peer) = UnixStream::pair().expect("socket pair");
+        let mut session = NiriSession::new(client);
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                let mut peer = BufReader::new(peer);
+                for ids in [vec![9], vec![10, 10], vec![9, 9]] {
+                    let mut line = String::new();
+                    peer.read_line(&mut line).expect("inventory request");
+                    assert_eq!(line, "\"Windows\"\n");
+                    let windows: Vec<_> = ids
+                        .into_iter()
+                        .map(|id| serde_json::json!({"id":id}))
+                        .collect();
+                    writeln!(
+                        peer.get_mut(),
+                        "{}",
+                        serde_json::json!({"Ok":{"Windows":windows}})
+                    )
+                    .expect("reply");
+                }
+                let mut line = String::new();
+                assert_eq!(peer.read_line(&mut line).expect("end of session"), 0);
+            });
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let flag = AtomicBool::new(false);
+            let token = session.inventory(deadline, &flag).expect("inventory")[0];
+            assert!(session.inventory(deadline, &flag).is_err());
+            assert_eq!(session.windows, HashMap::from([(9, token)]));
+            assert_eq!(
+                session.focus(token, deadline, &flag),
+                Err(FocusFailure::Unavailable)
+            );
+            drop(session);
+        });
+    }
 
     #[test]
     fn action_disconnect_and_revocation_never_replay() {
