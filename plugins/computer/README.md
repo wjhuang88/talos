@@ -37,3 +37,14 @@ The report preferred xdotool for input and X11 for screenshots and listed zero w
 A second Xvfb run mapped two 200×140 Xlib windows with separate key-event counters. A positive control focused each window in turn and delivered one key to each. With B still focused, the candidate's stdio MCP fixture sent `press_key` naming A by title. The candidate reported it could not focus the target; both counters remained at one. This is a measured refusal on bare Xvfb. It establishes neither successful target-bound delivery nor behavior under a compositor. In the same session the candidate's screenshot command reported an 800×600 X11 PNG (8,750 bytes), the dimensions of the entire display. This route cannot be advertised as a private capture of either 200×140 window.
 
 On nested niri 26.04 (8ed0da4), using software rendering over the isolated Xvfb parent, the candidate's windows command found both native Wayland GTK entry windows. Their distinct compositor IDs, titles and focus flags matched niri IPC. Starting with B focused, a targeted press_key for A returned failure because the private portal lacked RemoteDesktop.CreateSession. An independent compositor query then showed A focused: a reported input failure can still change desktop state. The response reported no ydotool replay. After closing A, retrying discovery by its old window ID through a separate test request produced “No window matched” before input. This run measured inventory, focus change and stale-ID refusal; key delivery and revocation require independent evidence. Treat focus changes as effects when mapping upstream failures to the domain contract.
+
+### Replaying the Linux qualification
+
+Build the pinned candidate above. On an Arch Linux test host with bubblewrap, Xvfb, Xlib headers, a C compiler, xdotool, Python 3, jq, dbus-run-session, niri, zenity and software-rendering Mesa, run both commands from the exported helper directory. Supply the absolute paths to the built candidate and Xvfb. The C listener is a test window only and is compiled in a temporary directory.
+
+```sh
+sh qualification/linux/replay.sh x11 /absolute/path/to/computer-use-linux /absolute/path/to/Xvfb
+sh qualification/linux/replay.sh niri /absolute/path/to/computer-use-linux /absolute/path/to/Xvfb
+```
+
+For X11, record the positive control, screenshot dimensions and backend, targeted response and final event sequence (ready, A, B). For niri, compare the compositor and candidate window IDs, inspect the targeted response, then record the compositor's focused ID and the response for the destroyed target. Record local software versions and executable digest alongside the results. Portal availability may differ; inspect the actual effects on that session.
