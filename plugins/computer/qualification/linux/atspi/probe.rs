@@ -137,6 +137,19 @@ async fn registry_replay(conn: Connection) -> Result<(), Box<dyn Error>> {
             Refused
         );
     }
+    let remaining = std::cell::Cell::new(3_usize);
+    let revoke_during_scan = || {
+        let allowed = remaining.get();
+        remaining.set(allowed.saturating_sub(1));
+        allowed > 0
+    };
+    assert!(
+        inventory
+            .refresh(deadline, revoke_during_scan)
+            .await
+            .is_none()
+    );
+    assert_eq!(remaining.get(), 0);
     assert!(inventory.refresh(deadline, || false).await.is_none());
     assert!(second.iter().all(|w| !inventory.contains(*w)));
     println!("Two fresh windows, old tokens discarded, denied refresh invalidated all tokens.");

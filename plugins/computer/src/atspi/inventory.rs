@@ -33,25 +33,39 @@ async fn accessible<'a>(
         .await
 }
 
-async fn discover(connection: &Connection) -> zbus::Result<Vec<NativeWindow>> {
+async fn discover(
+    connection: &Connection,
+    authorized: &impl Fn() -> bool,
+) -> zbus::Result<Vec<NativeWindow>> {
+    let check = || {
+        authorized()
+            .then_some(())
+            .ok_or_else(|| zbus::Error::Failure("inventory authorization expired".into()))
+    };
     let registry = accessible(connection, "org.a11y.atspi.Registry", ROOT).await?;
     let mut windows = Vec::new();
     let mut remaining = 165;
+    check()?;
     for index in 0..child_count(&registry, 165).await? {
+        check()?;
         let (owner, root): (OwnedUniqueName, OwnedObjectPath) =
             registry.call("GetChildAtIndex", &(index as i32,)).await?;
         let app = accessible(connection, owner.as_str(), root.as_str()).await?;
+        check()?;
         let count = child_count(&app, remaining).await?;
         remaining -= count;
         for child in 0..count {
+            check()?;
             let (dest, path): (OwnedUniqueName, OwnedObjectPath) =
                 app.call("GetChildAtIndex", &(child as i32,)).await?;
             if dest != owner {
                 continue;
             }
             let window = accessible(connection, owner.as_str(), path.as_str()).await?;
+            check()?;
             let (parent_owner, parent_path): (String, OwnedObjectPath) =
                 window.get_property("Parent").await?;
+            check()?;
             let role: String = window.call("GetRoleName", &()).await?;
             if parent_owner == owner.as_str() && parent_path == root && role == "window" {
                 windows.push(NativeWindow {
@@ -96,7 +110,7 @@ impl WindowInventory {
         if !authorized() || Instant::now() >= deadline {
             return None;
         }
-        let windows = timeout_at(deadline, discover(&self.connection))
+        let windows = timeout_at(deadline, discover(&self.connection, &authorized))
             .await
             .ok()?
             .ok()?;
