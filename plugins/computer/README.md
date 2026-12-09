@@ -87,3 +87,27 @@ window returns 19,200 green pixels. It rejects a different session and a token f
 revoked, the target resizes, or the target is destroyed. This library path
 currently qualifies viewable borderless direct children of the fixture root
 with no child windows, a 24-bit TrueColor visual and 32-bit pixels. The host must keep the authorized observation alive between inventory and capture. Product entry-point integration remains pending.
+
+### Windows WGC candidate qualification (I360)
+
+Use a disposable interactive Windows desktop with the candidate xcap 0.9.11
+checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`. Copy
+`qualification/windows/wgc_pixels.rs` into that checkout's `examples`
+directory. From the checkout build the probe with:
+
+```powershell
+cargo +1.99.0 build --locked --example wgc_pixels --features wgc --target x86_64-pc-windows-msvc
+```
+
+Run `qualification/windows/replay-wgc.ps1 -Probe <path-to-wgc_pixels.exe>`
+from a Windows PowerShell STA session. The launcher creates two test windows at
+the same location, keeps their message loop running, and closes them on exit.
+The probe matches their process ID and per-run titles, verifies the cover is
+above the target, and checks the central pixels of each frame against its own
+window's solid color. Output contains dimensions and counts. Run only on the
+disposable test desktop because xcap enumerates visible windows.
+
+The locked MSVC probe cross-build succeeded on Linux. Capture under native
+Windows, DPI variations, permission withdrawal, and the Cua input path still
+require native qualification. This standalone candidate is outside the shipped
+helper dependency graph.
