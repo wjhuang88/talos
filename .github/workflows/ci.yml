@@ -159,9 +159,12 @@ jobs:
         run: |
           set -euo pipefail
           directory=plugins/computer/qualification/macos
+          sources=$(mktemp "$RUNNER_TEMP/swift-probes.XXXXXX")
+          trap 'rm -f "$sources"' EXIT
+          git diff --name-only -z --diff-filter=ACMRT "$BASE_SHA...HEAD" -- "$directory/*.swift" > "$sources"
           while IFS= read -r -d '' source; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
-          done < <(git diff --name-only -z --diff-filter=ACMRT "$BASE_SHA...HEAD" -- "$directory/*.swift")
+          done < "$sources"
 
       - name: Reduced documentation validation
         if: needs.classify-changes.result == 'success' && needs.classify-changes.outputs.full_validation == 'false'
