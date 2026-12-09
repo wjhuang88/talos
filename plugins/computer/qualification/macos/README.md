@@ -25,3 +25,11 @@ the cover to sort above the target and both captured interiors to match their
 respective colors. The probe prints dimensions and pixel counts. The launcher
 closes both windows after the probe exits and kills a probe still running after
 30 seconds. This fixture awaits native compilation and execution.
+
+### Passive Accessibility qualification
+
+Compile once with `swiftc check-ax.swift -o check-ax` in this directory. Run
+`./check-ax` on a disposable macOS desktop with Accessibility denied, granted,
+and then withdrawn for the responsible identity. Record that identity, executable
+digest and OS version. Expect exit statuses 77, 0 and 77 respectively, with no
+permission prompt in any run. Screen Recording permission is independent.
