@@ -67,6 +67,13 @@ oversized = "é" * 8192 + "x"  # 16 KiB plus one UTF-8 byte
 over = subprocess.run(["/probe", owner, win, path, oversized], capture_output=True, text=True)
 assert over.stdout.strip() == "Refused", over.stderr
 report({"A":"新值","B":""})
+for mismatch in ("session", "window", "observation", "element", "deadline"):
+    run = subprocess.run(
+        ["/probe", owner, win, path, "unexpected"],
+        env=dict(os.environ, FIXTURE_MISMATCH=mismatch), capture_output=True, text=True,
+    )
+    assert run.stdout.strip() == "Refused", (mismatch, run.stderr)
+    report({"A":"新值","B":""})
 old_identity = identity(a)
 os.kill(pid, signal.SIGUSR1)
 fresh = wait_for_entries(old_identity)

@@ -40,16 +40,44 @@ async fn qualify() -> Result<(), Box<dyn Error>> {
             checks.set(checks.get() + 1);
             checks.get() < revoke_at
         };
-        let receipt = talos_computer_helper::atspi::set_value(
+        use talos_computer_helper::{
+            WindowRef,
+            atspi::{ObservationRef, ObservedElement, SetValueReceipt},
+        };
+        use uuid::Uuid;
+        let observation = ObservationRef {
+            window: WindowRef {
+                session: Uuid::from_u128(1),
+                window: Uuid::from_u128(2),
+            },
+            observation: Uuid::from_u128(3),
+        };
+        let expires = tokio::time::Instant::now() + Duration::from_secs(2);
+        let bound = ObservedElement::bind(
             &conn,
-            owner,
-            &window,
-            &element,
-            value,
-            tokio::time::Instant::now() + Duration::from_secs(2),
-            authorized,
+            observation,
+            owner.into(),
+            window.into(),
+            element.into(),
+            expires,
         )
         .await;
+        let receipt = if let Some(bound) = bound {
+            let mut requested = bound.reference();
+            let mut deadline = expires;
+            match std::env::var("FIXTURE_MISMATCH").as_deref() {
+                Ok("session") => requested.observation.window.session = Uuid::nil(),
+                Ok("window") => requested.observation.window.window = Uuid::nil(),
+                Ok("observation") => requested.observation.observation = Uuid::nil(),
+                Ok("element") => requested.element = Uuid::nil(),
+                Ok("deadline") => deadline = tokio::time::Instant::now(),
+                Ok(_) => return Err(zbus::Error::Failure("unknown fixture case".into())),
+                Err(_) => {}
+            }
+            bound.replace(requested, value, deadline, authorized).await
+        } else {
+            SetValueReceipt::Refused
+        };
         println!("{receipt:?}");
         Ok::<_, zbus::Error>(receipt == talos_computer_helper::atspi::SetValueReceipt::Accepted)
     })

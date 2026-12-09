@@ -110,3 +110,103 @@ pub async fn set_value(
         _ => SetValueReceipt::Indeterminate,
     }
 }
+
+/// Opaque coordinates from a single trusted AT-SPI observation.
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElementRef {
+    /// Snapshot and owning window.
+    pub observation: ObservationRef,
+    /// Identity of the observed control.
+    pub element: uuid::Uuid,
+}
+
+/// A snapshot of a session-bound window.
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObservationRef {
+    /// Window identified by trusted AT-SPI inventory.
+    pub window: crate::WindowRef,
+    /// Snapshot identity.
+    pub observation: uuid::Uuid,
+}
+
+/// One observed target, bound to its original bus connection and unique owner.
+pub struct ObservedElement {
+    connection: Connection,
+    owner: zbus::names::OwnedUniqueName,
+    window: OwnedObjectPath,
+    element: OwnedObjectPath,
+    reference: ElementRef,
+    expires: Instant,
+}
+
+impl ObservedElement {
+    /// Bind coordinates obtained by trusted accessible-window inventory.
+    /// The caller supplies the mapping from its window token to the native window.
+    pub async fn bind(
+        connection: &Connection,
+        observation: ObservationRef,
+        owner: zbus::names::OwnedUniqueName,
+        window: OwnedObjectPath,
+        element: OwnedObjectPath,
+        expires: Instant,
+    ) -> Option<Self> {
+        use std::io::Read;
+        if !is_descendant(
+            connection,
+            owner.as_ref().clone(),
+            &window,
+            &element,
+            expires,
+        )
+        .await
+        {
+            return None;
+        }
+        let mut bytes = [0; 16];
+        std::fs::File::open("/dev/urandom")
+            .ok()?
+            .read_exact(&mut bytes)
+            .ok()?;
+        Some(Self {
+            connection: connection.clone(),
+            owner,
+            window,
+            element,
+            expires,
+            reference: ElementRef {
+                observation,
+                element: uuid::Builder::from_random_bytes(bytes).into_uuid(),
+            },
+        })
+    }
+
+    /// Return the opaque model-facing identity without disclosing bus coordinates.
+    pub fn reference(&self) -> ElementRef {
+        self.reference
+    }
+
+    /// Consume the observation and dispatch only for the exact reference under live authorization.
+    pub async fn replace(
+        self,
+        requested: ElementRef,
+        value: &str,
+        deadline: Instant,
+        authorized: impl Fn() -> bool,
+    ) -> SetValueReceipt {
+        if requested != self.reference {
+            return SetValueReceipt::Refused;
+        }
+        set_value(
+            &self.connection,
+            self.owner.as_ref().clone(),
+            &self.window,
+            &self.element,
+            value,
+            deadline.min(self.expires),
+            authorized,
+        )
+        .await
+    }
+}
