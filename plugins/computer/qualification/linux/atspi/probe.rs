@@ -38,6 +38,14 @@ async fn qualify() -> Result<(), Box<dyn Error>> {
         let checks = std::cell::Cell::new(0);
         let authorized = || {
             checks.set(checks.get() + 1);
+            if checks.get() == 2 && std::env::var_os("FIXTURE_PAUSE_BEFORE_WRITE").is_some() {
+                use std::io::{BufRead, Write};
+                println!("parent-checked");
+                if std::io::stdout().flush().is_err() {
+                    return false;
+                }
+                return matches!(std::io::stdin().lock().lines().next(), Some(Ok(line)) if line == "resume");
+            }
             checks.get() < revoke_at
         };
         let receipt = talos_computer_helper::atspi::set_value(

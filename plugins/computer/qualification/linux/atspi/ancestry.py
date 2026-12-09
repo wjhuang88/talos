@@ -78,6 +78,20 @@ report({"A":"","B":""})
 print('Same PID and bus owner: distinct element paths; GTK confirmed intended Unicode and rejected stale write after same-title recreation.')
 
 owner, path = identity(fresh["Fixture-A"])
+with subprocess.Popen(
+    ["/probe", owner, window_paths["Fixture-A"], path, "unexpected"],
+    env=dict(os.environ, FIXTURE_PAUSE_BEFORE_WRITE="1"),
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+) as race:
+    assert race.stdout.readline().strip() == "parent-checked"
+    os.kill(pid, signal.SIGHUP)
+    moved = wait_for_entries((owner, path))
+    assert identity(moved["Fixture-B"]) != (owner, path)
+    receipt, _ = race.communicate("resume\n", timeout=5)
+    assert receipt.strip() == "Indeterminate", receipt
+report({"A":"","B":""})
+fresh = moved
+owner, path = identity(fresh["Fixture-A"])
 with open("/tmp/gtk-reports") as reports:
     reports.seek(0, os.SEEK_END)
     disconnected = subprocess.run(
