@@ -11,14 +11,18 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
     let window = api.element_from_handle(window.parse::<isize>()?.into())?;
     let control = api.element_from_handle(control.parse::<isize>()?.into())?;
     let walker = api.get_control_view_walker()?;
-    let value = control.get_pattern::<UIValuePattern>()?;
     if window.get_process_id()? != pid
         || control.get_process_id()? != pid
         || window.get_name()? != format!("Talos-I360-{nonce}-target")
-        || value.is_readonly()?
-        || value.get_value()? != "initial"
     {
         return Err("fixture identity or target precondition failed".into());
+    }
+    if !api.compare_elements(&walker.get_parent(&control)?, &window)? {
+        return Ok(ExitCode::from(77));
+    }
+    let value = control.get_pattern::<UIValuePattern>()?;
+    if value.is_readonly()? || value.get_value()? != "initial" {
+        return Err("fixture value precondition failed".into());
     }
     if !api.compare_elements(&walker.get_parent(&control)?, &window)? {
         return Ok(ExitCode::from(77));
