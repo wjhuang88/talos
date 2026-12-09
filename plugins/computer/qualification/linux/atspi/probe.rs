@@ -111,11 +111,20 @@ async fn registry_replay(
     owner: zbus::names::OwnedUniqueName,
 ) -> Result<(), Box<dyn Error>> {
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
-    let mut inventory = talos_computer_helper::atspi::inventory::WindowInventory::new(
-        conn,
-        "00000000-0000-0000-0000-000000000001".parse()?,
-        owner,
+    use talos_computer_helper::atspi::inventory::WindowInventory;
+    let session = uuid::Uuid::from_u128(1);
+    let probe_owner = conn.unique_name().ok_or("missing probe identity")?.clone();
+    assert_ne!(probe_owner, owner);
+    let mut probe_only = WindowInventory::new(conn.clone(), session, probe_owner);
+    let unrelated = probe_only
+        .refresh(deadline, || true)
+        .await
+        .ok_or("probe inventory")?;
+    assert!(
+        unrelated.is_empty(),
+        "another qualified owner exposed GTK windows"
     );
+    let mut inventory = WindowInventory::new(conn, session, owner);
     let first = inventory.refresh(deadline, || true).await.ok_or("first")?;
     assert_eq!(first.len(), 2);
     assert!(first.iter().all(|w| inventory.contains(*w)));
