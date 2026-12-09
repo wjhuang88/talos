@@ -1,4 +1,5 @@
 //! Passive queries on a caller-supplied Linux accessibility connection.
+pub mod inventory;
 use std::collections::HashSet;
 use tokio::time::{Instant, timeout_at};
 use zbus::{
@@ -152,7 +153,6 @@ impl ObservedElement {
         element: OwnedObjectPath,
         expires: Instant,
     ) -> Option<Self> {
-        use std::io::Read;
         if !is_descendant(
             connection,
             owner.as_ref().clone(),
@@ -164,11 +164,6 @@ impl ObservedElement {
         {
             return None;
         }
-        let mut bytes = [0; 16];
-        std::fs::File::open("/dev/urandom")
-            .ok()?
-            .read_exact(&mut bytes)
-            .ok()?;
         Some(Self {
             connection: connection.clone(),
             owner,
@@ -177,7 +172,7 @@ impl ObservedElement {
             expires,
             reference: ElementRef {
                 observation,
-                element: uuid::Builder::from_random_bytes(bytes).into_uuid(),
+                element: new_token()?,
             },
         })
     }
@@ -209,4 +204,14 @@ impl ObservedElement {
         )
         .await
     }
+}
+
+fn new_token() -> Option<uuid::Uuid> {
+    use std::io::Read;
+    let mut bytes = [0; 16];
+    std::fs::File::open("/dev/urandom")
+        .ok()?
+        .read_exact(&mut bytes)
+        .ok()?;
+    Some(uuid::Builder::from_random_bytes(bytes).into_uuid())
 }

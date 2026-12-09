@@ -20,6 +20,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 #[cfg(target_os = "linux")]
 async fn qualify() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let conn = tokio::time::timeout(Duration::from_secs(3), fixture_connection()).await??;
+    if args == ["--registry"] {
+        return registry_replay(conn).await;
+    }
     let [destination, window, path, value] = args.as_slice() else {
         return Err("expected fixture owner, window, element, value".into());
     };
@@ -27,10 +31,6 @@ async fn qualify() -> Result<(), Box<dyn Error>> {
     let window = ObjectPath::try_from(window.as_str())?;
     let element = ObjectPath::try_from(path.as_str())?;
     let result = tokio::time::timeout(Duration::from_secs(3), async {
-        let session = Connection::session().await?;
-        let bus = Proxy::new(&session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus").await?;
-        let address: String = bus.call("GetAddress", &()).await?;
-        let conn = Builder::address(address.as_str())?.build().await?;
         let revoke_at = std::env::var("FIXTURE_REVOKE_AT")
             .ok()
             .and_then(|s| s.parse::<usize>().ok())
@@ -83,4 +83,62 @@ async fn qualify() -> Result<(), Box<dyn Error>> {
     })
     .await??;
     result.then_some(()).ok_or("write refused".into())
+}
+
+#[cfg(target_os = "linux")]
+async fn fixture_connection() -> zbus::Result<Connection> {
+    let session = Connection::session().await?;
+    let bus = Proxy::new(&session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus").await?;
+    let address: String = bus.call("GetAddress", &()).await?;
+    let conn = Builder::address(address.as_str())?.build().await?;
+    Ok(conn)
+}
+
+#[cfg(target_os = "linux")]
+async fn registry_replay(conn: Connection) -> Result<(), Box<dyn Error>> {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut inventory = talos_computer_helper::atspi::inventory::WindowInventory::new(
+        conn,
+        "00000000-0000-0000-0000-000000000001".parse()?,
+    );
+    let first = inventory.refresh(deadline, || true).await.ok_or("first")?;
+    assert_eq!(first.len(), 2);
+    assert!(first.iter().all(|w| inventory.contains(*w)));
+    let old = inventory
+        .observe_editable(first[0], deadline, || true)
+        .await
+        .ok_or("observe")?;
+    assert_eq!(old.len(), 1);
+    let second = inventory.refresh(deadline, || true).await.ok_or("second")?;
+    assert_eq!(second.len(), 2);
+    assert!(first.iter().all(|w| !inventory.contains(*w)));
+    assert!(second.iter().all(|w| inventory.contains(*w)));
+    use talos_computer_helper::atspi::SetValueReceipt::{Accepted, Refused};
+    assert_eq!(
+        inventory.replace(old[0], "stale", deadline, || true).await,
+        Refused
+    );
+    for (i, window) in second.iter().enumerate() {
+        let refs = inventory
+            .observe_editable(*window, deadline, || true)
+            .await
+            .ok_or("observe refreshed")?;
+        assert_eq!(refs.len(), 1);
+        assert_eq!(
+            inventory
+                .replace(refs[0], &format!("registry-{i}"), deadline, || true)
+                .await,
+            Accepted
+        );
+        assert_eq!(
+            inventory
+                .replace(refs[0], "replayed", deadline, || true)
+                .await,
+            Refused
+        );
+    }
+    assert!(inventory.refresh(deadline, || false).await.is_none());
+    assert!(second.iter().all(|w| !inventory.contains(*w)));
+    println!("Two fresh windows, old tokens discarded, denied refresh invalidated all tokens.");
+    Ok(())
 }

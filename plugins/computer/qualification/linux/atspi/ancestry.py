@@ -85,6 +85,17 @@ report({"A":"","B":""})
 print('Same PID and bus owner: distinct element paths; GTK confirmed intended Unicode and rejected stale write after same-title recreation.')
 
 owner, path = identity(fresh["Fixture-A"])
+subprocess.run(["/probe", "--registry"], check=True, timeout=5)
+with open("/tmp/gtk-reports") as reports:
+    reports.seek(0, os.SEEK_END)
+    os.kill(pid, signal.SIGUSR2)
+    for _ in range(100):
+        line = reports.readline()
+        if line:
+            break
+        time.sleep(.03)
+    values = json.loads(line)
+    assert sorted(values.values()) == ["registry-0", "registry-1"], values
 with open("/tmp/gtk-reports") as reports:
     reports.seek(0, os.SEEK_END)
     disconnected = subprocess.run(
@@ -92,5 +103,5 @@ with open("/tmp/gtk-reports") as reports:
         capture_output=True, text=True, timeout=5,
     )
     assert disconnected.stdout.strip() == "Indeterminate", disconnected
-    assert json.loads(reports.readline()) == {"A": "disconnect-fixture", "B": ""}
+    assert json.loads(reports.readline()) == {"A": "disconnect-fixture", "B": values["B"]}
 print("GTK exited during mutation; the peer lost its reply and reported Indeterminate.")
