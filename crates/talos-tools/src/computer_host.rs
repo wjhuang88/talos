@@ -847,6 +847,90 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn oversized_inventory_never_reaches_managed_tool_projections() {
+        struct Inventory(DesktopDispatch);
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Inventory {
+            async fn execute(
+                &self,
+                request: ComputerRequest,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                let ComputerOperation::ListWindows { session } = request.into_operation() else {
+                    return Err(ComputerFailure::Unsupported);
+                };
+                let entry = talos_core::computer::WindowRef {
+                    session,
+                    window: session,
+                };
+                Ok(talos_core::computer::ComputerOutput {
+                    result: ComputerSuccess::Windows(vec![entry; MAX_DESKTOP_ITEMS]),
+                    image: None,
+                })
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Inventory {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.0
+            }
+            async fn execute_managed(
+                &self,
+                request: ComputerRequest,
+                _: CancellationToken,
+            ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
+                self.execute(request).await
+            }
+        }
+        struct Allow;
+        impl ComputerPermissionResolver for Allow {
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    Instant::now() + std::time::Duration::from_secs(30),
+                    CancellationToken::new(),
+                ))
+            }
+        }
+        let host = ComputerHost::new(
+            Arc::new(Inventory(DesktopDispatch::default())),
+            Arc::new(Allow),
+        );
+        let tool = ManagedComputerTool::new(
+            Arc::new(host),
+            CancellationToken::new(),
+            std::time::Duration::from_secs(30),
+        );
+        let session = "00000000-0000-0000-0000-000000000013";
+        let value = serde_json::json!({"version":"talos.computer.executor/v1","operation":{"list_windows":{"session":session}}});
+        let raw = serde_json::to_vec(&value).expect("test request");
+        let output = tool
+            .prepare_computer_invocation(&raw)
+            .await
+            .expect("prepare")
+            .authorize()
+            .await
+            .expect("grant")
+            .execute_with_attachments()
+            .await;
+        assert!(output.output.result.is_error);
+        assert_eq!(
+            output.output.result.content,
+            "desktop result exceeds host byte limit"
+        );
+        assert!(output.images.is_empty());
+        assert!(output.output.next_provider_parts.is_empty());
+        assert_eq!(tool.project_input(&value), serde_json::json!({}));
+        let views = tool.project_result(&output.output.result);
+        for view in [
+            views.model_content,
+            views.display_content,
+            views.persistence_content,
+        ] {
+            assert!(!view.contains(session));
+        }
+    }
+
     #[test]
     fn rejects_receipts_from_another_operation_or_session() {
         let target: talos_core::computer::WindowRef = serde_json::from_value(serde_json::json!({
