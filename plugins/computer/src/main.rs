@@ -2,6 +2,7 @@ use serde::Deserialize;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use talos_computer_helper::WindowRef as Window;
 use uuid::Uuid;
 
 #[derive(Deserialize)]
@@ -16,13 +17,6 @@ struct Request {
 enum Operation {
     ListWindows { session: Uuid },
     FocusWindow(Window),
-}
-
-#[derive(Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
-struct Window {
-    session: Uuid,
-    window: Uuid,
 }
 
 #[derive(Clone, Copy, Deserialize, serde::Serialize)]

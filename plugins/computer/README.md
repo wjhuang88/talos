@@ -60,3 +60,20 @@ cargo run --locked --example niri_inventory -- "$NIRI_SOCKET"
 ```
 
 On nested niri 26.04, both window references were stable across repeated reads and both focus actions passed compositor readback. Socket-pair tests cover revocation and disconnect after dispatch. Keyboard input, private capture and production carrier integration remain pending.
+
+### Isolated X11 window capture qualification
+
+From this directory, build the optional Linux adapter and run its fixture with an
+absolute path to Xvfb. The launcher requires Bubblewrap and starts its own X server
+in private namespaces. The example creates both windows itself.
+
+```sh
+cargo build --locked --features x11 --example qualify_x11_capture
+sh qualification/linux/replay-helper-capture.sh target/debug/examples/qualify_x11_capture /absolute/path/to/Xvfb
+```
+
+The fixture checks that the visible region is red while capture of the covered
+window returns 19,200 green pixels. It rejects a different session and a token from an earlier observation before consulting the grant. It also checks refusal after a grant is
+revoked, the target resizes, or the target is destroyed. This library path
+currently qualifies viewable borderless direct children of the fixture root
+with no child windows, a 24-bit TrueColor visual and 32-bit pixels. The host must keep the authorized observation alive between inventory and capture. Product entry-point integration remains pending.
