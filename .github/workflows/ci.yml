@@ -151,6 +151,21 @@ jobs:
           fi
           git diff --check "${base_sha}...HEAD"
 
+      - name: Compile changed macOS computer qualification probes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          directory=plugins/computer/qualification/macos
+          sources=$(mktemp "$RUNNER_TEMP/swift-probes.XXXXXX")
+          trap 'rm -f "$sources"' EXIT
+          git diff --name-only -z --diff-filter=ACMRT "$BASE_SHA...HEAD" -- "$directory/*.swift" > "$sources"
+          while IFS= read -r -d '' source; do
+            swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
+          done < "$sources"
+
       - name: Reduced documentation validation
         if: needs.classify-changes.result == 'success' && needs.classify-changes.outputs.full_validation == 'false'
         shell: bash
