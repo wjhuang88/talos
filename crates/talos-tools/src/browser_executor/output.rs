@@ -306,7 +306,7 @@ impl BrowserArtifactStore {
         width: u32,
         height: u32,
     ) -> Result<BrowserArtifactRef, BrowserOutputError> {
-        validate_png(&bytes, width, height)?;
+        crate::bounded_png::validate_png(&bytes, width, height).map_err(|_| BrowserOutputError)?;
         let mut inner = self.inner.lock().map_err(|_| BrowserOutputError)?;
         purge_expired(&mut inner);
         if bytes.len() > ARTIFACT_MAX_BYTES
@@ -403,43 +403,6 @@ fn purge_expired(inner: &mut ArtifactStoreInner) {
     let now = Instant::now();
     inner.entries.retain(|_, entry| entry.expires > now);
     inner.bytes = inner.entries.values().map(|entry| entry.bytes.len()).sum();
-}
-
-fn validate_png(bytes: &[u8], width: u32, height: u32) -> Result<(), BrowserOutputError> {
-    const SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
-    if bytes.len() < 33 || bytes.len() > ARTIFACT_MAX_BYTES || &bytes[..8] != SIGNATURE {
-        return Err(BrowserOutputError);
-    }
-    let ihdr_len = u32::from_be_bytes(bytes[8..12].try_into().map_err(|_| BrowserOutputError)?);
-    if ihdr_len != 13 || &bytes[12..16] != b"IHDR" {
-        return Err(BrowserOutputError);
-    }
-    let actual_width =
-        u32::from_be_bytes(bytes[16..20].try_into().map_err(|_| BrowserOutputError)?);
-    let actual_height =
-        u32::from_be_bytes(bytes[20..24].try_into().map_err(|_| BrowserOutputError)?);
-    if actual_width != width
-        || actual_height != height
-        || !(1..=2048).contains(&width)
-        || !(1..=2048).contains(&height)
-        || u64::from(width) * u64::from(height) > 4_000_000
-    {
-        return Err(BrowserOutputError);
-    }
-    // Header checks bound the decode before allocation; full decoding rejects truncated or
-    // corrupt compressed data. Contain dependency panics at this untrusted byte boundary.
-    std::panic::catch_unwind(|| {
-        let mut reader =
-            image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png);
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(2048);
-        limits.max_image_height = Some(2048);
-        limits.max_alloc = Some(64 * 1024 * 1024);
-        reader.limits(limits);
-        reader.decode().map_err(|_| BrowserOutputError)
-    })
-    .map_err(|_| BrowserOutputError)??;
-    Ok(())
 }
 
 /// Output that passed structural validation; host isolation/redaction remains a separate gate.
