@@ -93,7 +93,10 @@ with no child windows, a 24-bit TrueColor visual and 32-bit pixels. The host mus
 Use a disposable interactive Windows desktop with the candidate xcap 0.9.11
 checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`. Copy
 `qualification/windows/wgc_pixels.rs` into that checkout's `examples`
-directory. From the checkout build the probe with:
+directory. Copy the supplied `qualification/windows/xcap-0.9.11.lock` to the
+checkout root as `Cargo.lock`. This qualification lockfile has SHA-256
+`2cc3879abdb132b9634e6d1cc11ec153432d793913c234d5cc7dc9dbd4e2ee79`.
+From the checkout build the probe with:
 
 ```powershell
 cargo +1.99.0 build --locked --example wgc_pixels --features wgc --target x86_64-pc-windows-msvc
