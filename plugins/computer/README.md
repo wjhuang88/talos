@@ -1,6 +1,6 @@
 # Desktop helper fixture
 
-This standalone Rust workspace exercises the v1 focus-window contract against
+This standalone Rust workspace exercises the v1 window inventory and focus contracts against
 a deterministic in-process desktop. It requires no display server or desktop
 permission. Run these commands from this directory or an exported copy.
 
@@ -14,7 +14,7 @@ The fixture recognizes session UUID 1 and window UUID 2 (in full UUID form).
 The sample prints `{"completed":{}}`. An unknown window prints `"stale_target"`.
 Malformed input exits unsuccessfully before dispatch.
 
-To exercise both outcomes with the Talos SDK, run from the Talos repository root:
+To enumerate the fixture window, focus its returned token, and check stale-target refusal with the Talos SDK, run from the Talos repository root:
 
 ```sh
 cargo build --locked --manifest-path plugins/computer/Cargo.toml

@@ -12,12 +12,13 @@ struct Request {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
+    ListWindows { session: Uuid },
     FocusWindow(Window),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct Window {
     session: Uuid,
@@ -27,12 +28,17 @@ struct Window {
 #[derive(Clone, Copy, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Failure {
+    Unsupported,
     StaleTarget,
     PartialEffect,
     Indeterminate,
 }
 
 trait Backend {
+    fn windows(&mut self, _: Uuid, _: &ExecutionControl<'_>) -> Result<Vec<Window>, Failure> {
+        Err(Failure::Unsupported)
+    }
+
     fn focus(&mut self, target: Window, control: &ExecutionControl<'_>) -> Result<(), Failure>;
 }
 
@@ -50,6 +56,16 @@ impl ExecutionControl<'_> {
 struct FixtureDesktop;
 
 impl Backend for FixtureDesktop {
+    fn windows(&mut self, session: Uuid, _: &ExecutionControl<'_>) -> Result<Vec<Window>, Failure> {
+        if session != Uuid::from_u128(1) {
+            return Err(Failure::StaleTarget);
+        }
+        Ok(vec![Window {
+            session,
+            window: Uuid::from_u128(2),
+        }])
+    }
+
     fn focus(&mut self, target: Window, control: &ExecutionControl<'_>) -> Result<(), Failure> {
         if control.stopped() {
             return Err(Failure::Indeterminate);
@@ -77,8 +93,12 @@ fn run_with_cancellation(
     let request: Request = serde_json::from_slice(bytes).map_err(|_| "invalid request")?;
     // Serde also accepts positional arrays for named structs. The wire format requires objects.
     let shape: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| "invalid request")?;
+    let payload_path = match request.operation {
+        Operation::FocusWindow(_) => "/operation/focus_window",
+        Operation::ListWindows { .. } => "/operation/list_windows",
+    };
     if !shape
-        .pointer("/operation/focus_window")
+        .pointer(payload_path)
         .is_some_and(serde_json::Value::is_object)
     {
         return Err("invalid request");
@@ -86,7 +106,6 @@ fn run_with_cancellation(
     if request.version != "talos.computer.executor/v1" {
         return Err("unsupported version");
     }
-    let Operation::FocusWindow(target) = request.operation;
     let control = ExecutionControl {
         cancelled,
         deadline: Instant::now() + Duration::from_secs(10),
@@ -94,9 +113,24 @@ fn run_with_cancellation(
     if control.stopped() {
         return Ok(r#""cancelled_before_effect""#.into());
     }
-    match backend.focus(target, &control) {
-        Ok(()) => Ok(r#"{"completed":{}}"#.into()),
-        Err(failure) => serde_json::to_string(&failure).map_err(|_| "invalid receipt"),
+    match request.operation {
+        Operation::ListWindows { session } => match backend.windows(session, &control) {
+            Ok(windows) => {
+                if windows.len() > 256 || windows.iter().any(|window| window.session != session) {
+                    return Err("invalid inventory");
+                }
+                let receipt = serde_json::json!({ "windows": windows }).to_string();
+                if receipt.len() > LIMIT {
+                    return Err("oversized inventory");
+                }
+                Ok(receipt)
+            }
+            Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
+        },
+        Operation::FocusWindow(target) => match backend.focus(target, &control) {
+            Ok(()) => Ok(r#"{"completed":{}}"#.into()),
+            Err(failure) => serde_json::to_string(&failure).map_err(|_| "invalid receipt"),
+        },
     }
 }
 
@@ -113,6 +147,31 @@ fn main() -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inventory_uses_the_authorized_session_and_object_payload() {
+        let session = Uuid::from_u128(1);
+        let request = |payload| {
+            serde_json::to_vec(&serde_json::json!({
+                "version": "talos.computer.executor/v1", "operation": {"list_windows": payload}
+            }))
+            .expect("request")
+        };
+        let valid = request(serde_json::json!({"session":session}));
+        let receipt = run(&valid, &mut FixtureDesktop).expect("inventory");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&receipt).expect("JSON"),
+            serde_json::json!({"windows":[{"session":session,"window":Uuid::from_u128(2)}]})
+        );
+        assert!(run(&request(serde_json::json!([session])), &mut FixtureDesktop).is_err());
+        assert!(
+            run(
+                &request(serde_json::json!({"session":session,"title":"unexpected"})),
+                &mut FixtureDesktop
+            )
+            .is_err()
+        );
+    }
 
     struct RejectDispatch;
 
