@@ -67,6 +67,13 @@ oversized = "é" * 8192 + "x"  # 16 KiB plus one UTF-8 byte
 over = subprocess.run(["/probe", owner, win, path, oversized], capture_output=True, text=True)
 assert over.stdout.strip() == "Refused", over.stderr
 report({"A":"新值","B":""})
+for mismatch in ("session", "window", "observation", "element", "deadline"):
+    run = subprocess.run(
+        ["/probe", owner, win, path, "unexpected"],
+        env=dict(os.environ, FIXTURE_MISMATCH=mismatch), capture_output=True, text=True,
+    )
+    assert run.stdout.strip() == "Refused", (mismatch, run.stderr)
+    report({"A":"新值","B":""})
 old_identity = identity(a)
 os.kill(pid, signal.SIGUSR1)
 fresh = wait_for_entries(old_identity)
@@ -92,6 +99,17 @@ with subprocess.Popen(
 report({"A":"","B":""})
 fresh = moved
 owner, path = identity(fresh["Fixture-A"])
+subprocess.run(["/probe", "--registry", owner], check=True, timeout=5)
+with open("/tmp/gtk-reports") as reports:
+    reports.seek(0, os.SEEK_END)
+    os.kill(pid, signal.SIGUSR2)
+    for _ in range(100):
+        line = reports.readline()
+        if line:
+            break
+        time.sleep(.03)
+    values = json.loads(line)
+    assert sorted(values.values()) == ["registry-0", "registry-1"], values
 with open("/tmp/gtk-reports") as reports:
     reports.seek(0, os.SEEK_END)
     disconnected = subprocess.run(
@@ -99,5 +117,5 @@ with open("/tmp/gtk-reports") as reports:
         capture_output=True, text=True, timeout=5,
     )
     assert disconnected.stdout.strip() == "Indeterminate", disconnected
-    assert json.loads(reports.readline()) == {"A": "disconnect-fixture", "B": ""}
+    assert json.loads(reports.readline()) == {"A": "disconnect-fixture", "B": values["B"]}
 print("GTK exited during mutation; the peer lost its reply and reported Indeterminate.")
