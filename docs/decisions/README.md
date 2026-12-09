@@ -30,6 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [112: Linux desktop backend qualification](112-linux-computer-backend-qualification.md) | Proposed | #1192 / I359 native niri inventory and focus. |
 | [111: Computer executor domain contract](111-computer-executor-domain-contract.md) | Accepted on #1220 merge | #1192 / I356 desktop executor contract. |
 | [110: Host-owned stdio MCP process supervision](110-host-supervised-stdio-mcp.md) | Accepted | #1033 / I352 host guard ownership and native macOS acceptance. |
 | [106: SQLite native upgrade](106-sqlite-native-upgrade-and-error-type-migration.md) | Proposed | Five-consumer dependency/type migration, old-data compatibility, native path comparison; no patch release. |
