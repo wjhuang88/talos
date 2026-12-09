@@ -88,6 +88,34 @@ revoked, the target resizes, or the target is destroyed. This library path
 currently qualifies viewable borderless direct children of the fixture root
 with no child windows, a 24-bit TrueColor visual and 32-bit pixels. The host must keep the authorized observation alive between inventory and capture. Product entry-point integration remains pending.
 
+### Linux qualification matrix
+
+These observations apply to the standalone helper and the named test sessions.
+Product entry points still require an authorized executor and target binding.
+
+| Session | Window inventory and focus | Window capture | Targeted text replacement |
+| --- | --- | --- | --- |
+| X11 (private Xvfb) | Capture fixture supplies its own window identity | Covered borderless X11 target passed the XComposite pixel and lifetime checks above | GTK 4.24.2 AT-SPI fixture passed |
+| Wayland (nested niri 26.04) | Native inventory and focus passed on one IPC connection | Recorder started, but the test session had no GBM device and delivered no frame | GTK 4.24.2 AT-SPI fixture passed |
+| GNOME Wayland | Untested | Untested | Untested |
+| KDE Plasma Wayland | Untested | Untested | Untested |
+| COSMIC Wayland | Untested | Untested | Untested |
+
+From the helper directory, run the GTK fixture with Bubblewrap, Xvfb, D-Bus,
+Python GObject bindings for GTK 4 and AT-SPI, and niri for the second replay:
+
+```sh
+cargo build --locked --features atspi --example qualify_atspi
+sh qualification/linux/atspi/replay.sh /absolute/path/to/Xvfb target/debug/examples/qualify_atspi x11
+sh qualification/linux/atspi/replay.sh /absolute/path/to/Xvfb target/debug/examples/qualify_atspi niri
+```
+
+The application reads both entries after each attempted write. The fixture covers
+Unicode replacement, wrong-window and stale-object refusal, the UTF-8 byte limit,
+revocation checks and loss of the reply after mutation. This exercises AT-SPI
+EditableText in GTK. Keyboard injection, arbitrary toolkits and mapping an X11
+or niri window identity to an accessible object require separate qualification.
+
 ### Windows WGC candidate qualification (I360)
 
 Use a disposable interactive Windows desktop with the candidate xcap 0.9.11
