@@ -1,0 +1,28 @@
+# COMPUTER-001-E Windows and macOS desktop backend
+
+Status: Active
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex |
+| Work Slice | I360 Windows/macOS Cua qualification and optional platform adapters |
+| Claimed At | 2026-12-09 |
+| Source Issue | #1192 |
+| Governance Claim PR | Pending backfill |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requests full #1192 delivery. Activation takes effect on main. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-09 |
+| Handoff / Release Condition | Merge reviewed adapters and retain verified support matrix and native evidence for both platforms. |
+
+## Deliverable and acceptance
+
+Start with I355's pinned Cua source. Review reachable native code, licenses, responsible signing identity, startup prompts and dependency exceptions before adoption. Build only the optional backend in the exported I358 helper. Keep shared contract changes coordinated with I359; E owns Windows and macOS platform modules and evidence. Document prerequisites, consent, denial and supported operations in the helper README.
+
+Use disposable interactive sessions and two instrumented windows with distinct visible markers and counters. Compare each captured image with the authorized target while the other window overlaps it. Verify Unicode and scaling, matched targets, successful input on A with zero input on B, and stale references after target recreation. Change foreground and revoke access during operations. Measure cancellation before and after dispatch, actor shutdown, session loss and cleanup. Require independent event evidence for successful delivery and preserve partial or indeterminate effects without replay.
+
+On Windows record OS build, console/RDP state, process integrity, UIA identity and DPI. Test UIPI denial; background delivery failure must never trigger a foreground retry. On macOS record OS build, responsible app identity, display scale and separate Screen Recording and Accessibility grants. Verify passive availability checks and observed behavior after each grant is withdrawn. Record the candidate revision, executable digest, command and actual result for every native run. Cross-compilation and noninteractive runner checks establish build compatibility only. I359 owns Linux. G owns product composition, and PLUGIN-002 owns shared distribution and trust.
