@@ -1,6 +1,6 @@
-[I357 managed desktop host](backlog/active/COMPUTER-001-C-host-admission.md) — #1192 / C, activation requires B delivery and #1215 merge.
+[I357 managed desktop host](backlog/active/COMPUTER-001-C-host-admission.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
-[I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
+[I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
 
 ## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
 
@@ -561,4 +561,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.
 
-[I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, activation after B delivery and #1216 merge.
+[I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, active under #1216, implementation PR #1219.

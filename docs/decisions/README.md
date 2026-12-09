@@ -30,6 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [111: Computer executor domain contract](111-computer-executor-domain-contract.md) | Accepted on #1220 merge | #1192 / I356 desktop executor contract. |
 | [110: Host-owned stdio MCP process supervision](110-host-supervised-stdio-mcp.md) | Accepted | #1033 / I352 host guard ownership and native macOS acceptance. |
 | [106: SQLite native upgrade](106-sqlite-native-upgrade-and-error-type-migration.md) | Proposed | Five-consumer dependency/type migration, old-data compatibility, native path comparison; no patch release. |
 | [104: Domain persistence and cross-host composition](104-host-composition-ownership-boundary.md) | Accepted on reviewed #936 merge **for ownership/placement only**; E2/E3 API, runtime wiring, native/local conformance and code separately gated. |
