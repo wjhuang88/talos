@@ -158,6 +158,8 @@ impl PreparedComputerRequest<'_> {
         if self.revocation.is_cancelled() || Instant::now() >= self.deadline {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
         }
+        let operation = self.request.clone().into_operation();
+        validate_receipt(&operation, &output.result)?;
         let metadata = project_metadata(&output.result)?;
         let mut projected = PreparedExecutionOutput::from(ToolExecutionOutput::success(metadata));
         if let Some(image) = output.image {
@@ -169,7 +171,7 @@ impl PreparedComputerRequest<'_> {
                     height,
                     ..
                 },
-            ) = (self.request.clone().into_operation(), &output.result)
+            ) = (operation, &output.result)
             else {
                 return Err(ProjectionError::Invalid.into());
             };
@@ -322,6 +324,52 @@ pub enum ProjectionError {
     /// The domain metadata could not be encoded.
     #[error("invalid desktop metadata")]
     Invalid,
+}
+
+fn validate_receipt(
+    operation: &ComputerOperation,
+    result: &ComputerSuccess,
+) -> Result<(), ProjectionError> {
+    use ComputerOperation as Op;
+    use ComputerSuccess as Success;
+
+    let matches = match (operation, result) {
+        (Op::Capabilities {}, Success::Capabilities(_))
+        | (Op::OpenSession {}, Success::SessionOpened(_))
+        | (Op::ListApplications { .. }, Success::Applications(_)) => true,
+        (Op::ListWindows { session }, Success::Windows(windows)) => {
+            if windows.len() > MAX_DESKTOP_ITEMS {
+                return Err(ProjectionError::TooManyItems);
+            }
+            windows.iter().all(|window| window.session == *session)
+        }
+        (
+            Op::Observe(target),
+            Success::Observed {
+                observation,
+                width,
+                height,
+                ..
+            },
+        ) => target == &observation.window && *width > 0 && *height > 0,
+        (
+            Op::CloseSession { .. }
+            | Op::FocusWindow(_)
+            | Op::Click { .. }
+            | Op::TypeText { .. }
+            | Op::PressKey { .. }
+            | Op::Scroll { .. }
+            | Op::InvokeElement(_)
+            | Op::SetValue { .. },
+            Success::Completed {},
+        ) => true,
+        _ => false,
+    };
+    if matches {
+        Ok(())
+    } else {
+        Err(ProjectionError::Invalid)
+    }
 }
 
 /// Encode a bounded metadata projection without image bytes or request content.
@@ -647,6 +695,49 @@ mod tests {
             );
             assert!(output.output.next_provider_parts.is_empty());
         }
+    }
+
+    #[test]
+    fn rejects_receipts_from_another_operation_or_session() {
+        let target: talos_core::computer::WindowRef = serde_json::from_value(serde_json::json!({
+            "session":"00000000-0000-0000-0000-000000000001",
+            "window":"00000000-0000-0000-0000-000000000002"
+        }))
+        .expect("valid target");
+        let wrong_window = talos_core::computer::WindowRef {
+            session: target.session,
+            window: target.session,
+        };
+        let wrong_observation = ComputerSuccess::Observed {
+            observation: talos_core::computer::ObservationRef {
+                window: wrong_window,
+                observation: target.window,
+            },
+            width: 1,
+            height: 1,
+            elements: vec![],
+        };
+        assert_eq!(
+            validate_receipt(
+                &ComputerOperation::Observe(target.clone()),
+                &wrong_observation
+            ),
+            Err(ProjectionError::Invalid)
+        );
+        let operation = ComputerOperation::ListWindows {
+            session: target.window,
+        };
+        assert_eq!(
+            validate_receipt(&operation, &ComputerSuccess::Windows(vec![target.clone()])),
+            Err(ProjectionError::Invalid)
+        );
+        assert_eq!(
+            validate_receipt(
+                &ComputerOperation::FocusWindow(target),
+                &ComputerSuccess::Applications(vec![])
+            ),
+            Err(ProjectionError::Invalid)
+        );
     }
 
     #[test]

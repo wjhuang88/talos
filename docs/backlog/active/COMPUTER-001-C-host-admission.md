@@ -15,7 +15,7 @@ Status: Active upon claim merge after B delivery
 | Governance Claim PR | #1215 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested full #1192 delivery. Effective on main after B implementation and claim merge. |
-| Implementation PR | Pending |
+| Implementation PR | #1218 |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Merge independently reviewed host implementation and acceptance evidence; transfer native platform and carrier qualification to D–I. |
 
