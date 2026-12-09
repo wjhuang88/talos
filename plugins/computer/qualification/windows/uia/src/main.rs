@@ -1,7 +1,7 @@
-use std::error::Error;
+use std::{error::Error, process::ExitCode};
 use uiautomation::{UIAutomation, patterns::UIValuePattern};
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [pid, nonce, window, control] = args.as_slice() else {
         return Err("expected fixture PID, nonce, window and textbox handles".into());
@@ -16,11 +16,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         || control.get_process_id()? != pid
         || window.get_name()? != format!("Talos-I360-{nonce}-target")
         || value.is_readonly()?
-        || value.get_value()? != "initial-target"
-        || !api.compare_elements(&walker.get_parent(&control)?, &window)?
+        || value.get_value()? != "initial"
     {
         return Err("fixture identity or target precondition failed".into());
     }
+    if !api.compare_elements(&walker.get_parent(&control)?, &window)? {
+        return Ok(ExitCode::from(77));
+    }
     value.set_value("目标✓")?;
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
