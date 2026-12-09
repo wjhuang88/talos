@@ -20,6 +20,16 @@ def replace():
     create("A")
     windows["B"][0].present()
     return True
+def swap():
+    wa, ea = windows["A"]
+    wb, eb = windows["B"]
+    wa.set_child(None)
+    wb.set_child(None)
+    wa.set_child(eb)
+    wb.set_child(ea)
+    windows.update(A=(wa, eb), B=(wb, ea))
+    return True
+
 def report():
     print(json.dumps({r:e.get_text() for r,(_,e) in windows.items()}, ensure_ascii=False), flush=True)
     return True
@@ -27,4 +37,5 @@ create("A")
 create("B")
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, replace)
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, report)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGHUP, swap)
 GLib.MainLoop().run()
