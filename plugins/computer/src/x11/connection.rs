@@ -3,11 +3,14 @@ use std::{
     io,
     net::Shutdown,
     os::unix::net::UnixStream,
+    sync::atomic::{AtomicBool, Ordering},
     sync::mpsc::{self, RecvTimeoutError},
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 use x11rb::rust_connection::{DefaultStream, RustConnection};
+
+pub(super) const METADATA_LIMIT: usize = 256 * 1024;
 
 /// Run setup, X requests and cleanup under one absolute deadline.
 ///
@@ -18,8 +21,12 @@ pub(super) fn with_connection<T>(
     screen: usize,
     auth: (Vec<u8>, Vec<u8>),
     deadline: Instant,
-    operation: impl FnOnce(&RustConnection) -> io::Result<T>,
+    revoked: &AtomicBool,
+    operation: impl FnOnce(&super::CaptureConnection) -> io::Result<T>,
 ) -> io::Result<T> {
+    if revoked.load(Ordering::Acquire) {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     if Instant::now() >= deadline {
         return Err(io::ErrorKind::TimedOut.into());
     }
@@ -27,10 +34,16 @@ pub(super) fn with_connection<T>(
     let (done, completed) = mpsc::channel::<()>();
     thread::scope(|scope| {
         let watchdog = thread::Builder::new().spawn_scoped(scope, move || {
-            if completed.recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                == Err(RecvTimeoutError::Timeout)
-            {
-                interrupt.shutdown(Shutdown::Both)?;
+            loop {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if revoked.load(Ordering::Acquire) || remaining.is_zero() {
+                    interrupt.shutdown(Shutdown::Both)?;
+                    break;
+                }
+                match completed.recv_timeout(remaining.min(Duration::from_millis(25))) {
+                    Err(RecvTimeoutError::Timeout) => continue,
+                    _ => break,
+                }
             }
             Ok::<_, io::Error>(())
         })?;
@@ -38,14 +51,22 @@ pub(super) fn with_connection<T>(
         let result = (move || {
             let _done = done;
             let (stream, _) = DefaultStream::from_unix_stream(socket)?;
-            let connection =
-                RustConnection::connect_to_stream_with_auth_info(stream, screen, auth.0, auth.1)
-                    .map_err(io::Error::other)?;
+            let connection = RustConnection::connect_to_stream_with_auth_info(
+                super::bounded_stream::BoundedStream::new(stream),
+                screen,
+                auth.0,
+                auth.1,
+            )
+            .map_err(io::Error::other)?;
+            connection.stream().limit_payload(METADATA_LIMIT);
             operation(&connection)
         })();
         watchdog
             .join()
             .map_err(|_| io::Error::other("X11 watchdog panicked"))??;
+        if revoked.load(Ordering::Acquire) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         if Instant::now() >= deadline {
             return Err(io::ErrorKind::TimedOut.into());
         }
@@ -59,12 +80,41 @@ mod tests {
     use std::{io::Read, time::Duration};
 
     #[test]
+    fn live_revocation_interrupts_wait_for_silent_peer() {
+        let (client, mut server) = UnixStream::pair().unwrap();
+        let revoked = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut setup = [0; 12];
+                server.read_exact(&mut setup).unwrap();
+                revoked.store(true, Ordering::Release);
+            });
+            let result: io::Result<()> = with_connection(
+                client,
+                0,
+                (vec![], vec![]),
+                Instant::now() + Duration::from_secs(60),
+                &revoked,
+                |_| panic!("silent server completed setup"),
+            );
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        });
+    }
+
+    #[test]
     fn silent_peer_cannot_hold_setup_open() {
         let (client, mut server) = UnixStream::pair().unwrap();
         let deadline = Instant::now() + Duration::from_millis(100);
-        let result: io::Result<()> = with_connection(client, 0, (vec![], vec![]), deadline, |_| {
-            panic!("silent server completed X11 setup");
-        });
+        let result: io::Result<()> = with_connection(
+            client,
+            0,
+            (vec![], vec![]),
+            deadline,
+            &AtomicBool::new(false),
+            |_| {
+                panic!("silent server completed X11 setup");
+            },
+        );
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
         let mut received = Vec::new();
         server.read_to_end(&mut received).unwrap();

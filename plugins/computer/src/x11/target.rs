@@ -16,12 +16,47 @@ use x11rb::{
             ChangeWindowAttributesAux, ConnectionExt, EventMask, MapState, Window, WindowClass,
         },
     },
-    rust_connection::RustConnection,
 };
+
+/// A captured window frame. Raw pixels stay separate from its serializable receipt.
+pub struct CapturedFrame {
+    /// Window and snapshot identity and source dimensions.
+    pub receipt: CaptureReceipt,
+    /// Opaque RGBA, in row-major order from the top left.
+    pub rgba: Vec<u8>,
+}
+
+/// Metadata for the v1 observed success payload.
+#[derive(serde::Serialize)]
+pub struct CaptureReceipt {
+    /// Snapshot distinct from the inventory token.
+    pub observation: SnapshotRef,
+    /// Width in source pixels.
+    pub width: u32,
+    /// Height in source pixels.
+    pub height: u32,
+    /// This pixel-only backend reports no accessibility elements.
+    pub elements: [Uuid; 0],
+}
+
+/// Identity of a single captured snapshot of an inventoried window.
+#[derive(serde::Serialize)]
+pub struct SnapshotRef {
+    /// Session and window of the original observation request.
+    pub window: WindowRef,
+    /// Fresh identity for the returned frame.
+    pub observation: Uuid,
+}
+
+fn fresh_id() -> io::Result<Uuid> {
+    let mut random = [0; 16];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
+    Ok(uuid::Builder::from_random_bytes(random).into_uuid())
+}
 
 /// An observation usable only during the lifetime of its dedicated connection.
 pub struct ObservedWindow<'a> {
-    connection: &'a RustConnection,
+    connection: &'a super::CaptureConnection,
     reference: WindowRef,
     window: Window,
     dimensions: (u16, u16),
@@ -29,7 +64,9 @@ pub struct ObservedWindow<'a> {
 }
 
 /// Limits and identity supplied by the trusted host for a fresh observation.
-pub struct ObservationRequest {
+pub struct ObservationRequest<'a> {
+    /// Live host withdrawal signal, including while waiting on X11.
+    pub revoked: &'a std::sync::atomic::AtomicBool,
     /// Host session that authorized inventory.
     pub session: Uuid,
     /// Native candidate from trusted discovery.
@@ -46,85 +83,94 @@ pub fn with_observed_window<T>(
     screen: usize,
     auth: (Vec<u8>, Vec<u8>),
     deadline: Instant,
-    request: ObservationRequest,
+    request: ObservationRequest<'_>,
     operation: impl FnOnce(ObservedWindow<'_>) -> io::Result<T>,
 ) -> io::Result<T> {
-    with_connection(socket, screen, auth, deadline, |connection| {
-        let ObservationRequest {
-            session,
-            locator,
-            byte_budget,
-        } = request;
-        let root = &connection.setup().roots[screen];
-        if connection.setup().roots.iter().any(|s| s.root == locator) {
-            return Err(ErrorKind::PermissionDenied.into());
-        }
-        let mask = EventMask::STRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_NOTIFY;
-        connection
-            .change_window_attributes(locator, &ChangeWindowAttributesAux::new().event_mask(mask))
-            .map_err(Error::other)?
-            .check()
-            .map_err(Error::other)?;
-        let tree = connection
-            .query_tree(locator)
-            .map_err(Error::other)?
-            .reply()
-            .map_err(Error::other)?;
-        let attributes = connection
-            .get_window_attributes(locator)
-            .map_err(Error::other)?
-            .reply()
-            .map_err(Error::other)?;
-        let geometry = connection
-            .get_geometry(locator)
-            .map_err(Error::other)?
-            .reply()
-            .map_err(Error::other)?;
-        if tree.parent != root.root
-            || !tree.children.is_empty()
-            || geometry.border_width != 0
-            || attributes.map_state != MapState::VIEWABLE
-            || attributes.class != WindowClass::INPUT_OUTPUT
-        {
-            return Err(ErrorKind::Unsupported.into());
-        }
-        let dimensions = (geometry.width, geometry.height);
-        let format = connection
-            .setup()
-            .pixmap_formats
-            .iter()
-            .find(|f| f.depth == geometry.depth)
-            .ok_or(ErrorKind::Unsupported)?;
-        let visual = root
-            .allowed_depths
-            .iter()
-            .filter(|d| d.depth == geometry.depth)
-            .flat_map(|d| &d.visuals)
-            .find(|v| v.visual_id == attributes.visual)
-            .ok_or(ErrorKind::Unsupported)?;
-        let layout = WindowImageLayout::new(
-            dimensions,
-            format,
-            visual,
-            connection.setup().image_byte_order,
-            byte_budget,
-        )
-        .ok_or(ErrorKind::Unsupported)?;
-        let mut random = [0; 16];
-        std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
-        let target = ObservedWindow {
-            reference: WindowRef {
+    with_connection(
+        socket,
+        screen,
+        auth,
+        deadline,
+        request.revoked,
+        |connection| {
+            let ObservationRequest {
                 session,
-                window: uuid::Builder::from_random_bytes(random).into_uuid(),
-            },
-            connection,
-            window: locator,
-            dimensions,
-            layout,
-        };
-        target.check_generation()?;
-        operation(target)
-    })
+                locator,
+                byte_budget,
+                ..
+            } = request;
+            let root = &connection.setup().roots[screen];
+            if connection.setup().roots.iter().any(|s| s.root == locator) {
+                return Err(ErrorKind::PermissionDenied.into());
+            }
+            let mask = EventMask::STRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_NOTIFY;
+            connection
+                .change_window_attributes(
+                    locator,
+                    &ChangeWindowAttributesAux::new().event_mask(mask),
+                )
+                .map_err(Error::other)?
+                .check()
+                .map_err(Error::other)?;
+            let tree = connection
+                .query_tree(locator)
+                .map_err(Error::other)?
+                .reply()
+                .map_err(Error::other)?;
+            let attributes = connection
+                .get_window_attributes(locator)
+                .map_err(Error::other)?
+                .reply()
+                .map_err(Error::other)?;
+            let geometry = connection
+                .get_geometry(locator)
+                .map_err(Error::other)?
+                .reply()
+                .map_err(Error::other)?;
+            if tree.parent != root.root
+                || !tree.children.is_empty()
+                || geometry.border_width != 0
+                || attributes.map_state != MapState::VIEWABLE
+                || attributes.class != WindowClass::INPUT_OUTPUT
+            {
+                return Err(ErrorKind::Unsupported.into());
+            }
+            let dimensions = (geometry.width, geometry.height);
+            let format = connection
+                .setup()
+                .pixmap_formats
+                .iter()
+                .find(|f| f.depth == geometry.depth)
+                .ok_or(ErrorKind::Unsupported)?;
+            let visual = root
+                .allowed_depths
+                .iter()
+                .filter(|d| d.depth == geometry.depth)
+                .flat_map(|d| &d.visuals)
+                .find(|v| v.visual_id == attributes.visual)
+                .ok_or(ErrorKind::Unsupported)?;
+            let layout = WindowImageLayout::new(
+                dimensions,
+                format,
+                visual,
+                connection.setup().image_byte_order,
+                byte_budget,
+            )
+            .ok_or(ErrorKind::Unsupported)?;
+            let target = ObservedWindow {
+                reference: WindowRef {
+                    session,
+                    window: fresh_id()?,
+                },
+                connection,
+                window: locator,
+                dimensions,
+                layout,
+            };
+            target.check_generation()?;
+            operation(target)
+        },
+    )
 }
 
 impl ObservedWindow<'_> {
@@ -159,7 +205,7 @@ impl ObservedWindow<'_> {
         self,
         requested: WindowRef,
         authorized: impl Fn(WindowRef) -> bool,
-    ) -> io::Result<Vec<u8>> {
+    ) -> io::Result<CapturedFrame> {
         if requested != self.reference || !authorized(requested) {
             return Err(ErrorKind::PermissionDenied.into());
         }
@@ -188,10 +234,22 @@ impl ObservedWindow<'_> {
             .map_err(Error::other)?
             .check()
             .map_err(Error::other)?;
+        let observation = fresh_id()?;
         self.check_generation()?;
         if !authorized(requested) {
             return Err(ErrorKind::PermissionDenied.into());
         }
-        Ok(pixels)
+        Ok(CapturedFrame {
+            receipt: CaptureReceipt {
+                observation: SnapshotRef {
+                    window: requested,
+                    observation,
+                },
+                width: self.dimensions.0.into(),
+                height: self.dimensions.1.into(),
+                elements: [],
+            },
+            rgba: pixels,
+        })
     }
 }

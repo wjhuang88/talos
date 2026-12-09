@@ -1,7 +1,12 @@
 //! Pixel layout validation for the XComposite window capture adapter.
+mod bounded_stream;
 mod connection;
+type CaptureConnection = x11rb::rust_connection::RustConnection<bounded_stream::BoundedStream>;
 mod target;
-pub use target::{ObservationRequest, ObservedWindow, with_observed_window};
+pub use target::{
+    CaptureReceipt, CapturedFrame, ObservationRequest, ObservedWindow, SnapshotRef,
+    with_observed_window,
+};
 use x11rb::protocol::xproto::{Format, GetImageReply, ImageOrder, VisualClass, Visualtype};
 
 /// A validated TrueColor layout for one bounded window image.
@@ -57,7 +62,7 @@ impl WindowImageLayout {
 /// Read one already-authorized, redirected window backing pixmap on its dedicated connection.
 /// The caller owns redirect cleanup and must revalidate the live target before disclosure.
 fn read_backing_pixmap(
-    connection: &x11rb::rust_connection::RustConnection,
+    connection: &CaptureConnection,
     pixmap: u32,
     dimensions: (u16, u16),
     layout: &WindowImageLayout,
@@ -76,6 +81,7 @@ fn read_backing_pixmap(
             "X11 backing geometry changed",
         ));
     }
+    connection.stream().limit_payload(layout.bytes);
     let reply = connection
         .get_image(
             ImageFormat::Z_PIXMAP,
@@ -89,6 +95,9 @@ fn read_backing_pixmap(
         .map_err(Error::other)?
         .reply()
         .map_err(Error::other)?;
+    connection
+        .stream()
+        .limit_payload(connection::METADATA_LIMIT);
     layout
         .into_rgba(reply)
         .ok_or_else(|| Error::new(ErrorKind::InvalidData, "unexpected X11 image layout"))

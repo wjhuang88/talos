@@ -73,6 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (vec![], vec![]),
             Instant::now() + Duration::from_secs(10),
             ObservationRequest {
+                revoked: &std::sync::atomic::AtomicBool::new(false),
                 session: Uuid::from_u128(1),
                 locator: target,
                 byte_budget: 76_800,
@@ -109,7 +110,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         match scenario {
             "overlap" => {
-                let pixels = result?;
+                let frame = result?;
+                let reference = previous.expect("observed window");
+                assert_eq!(frame.receipt.observation.window, reference);
+                assert_ne!(frame.receipt.observation.observation, reference.window);
+                assert_eq!((frame.receipt.width, frame.receipt.height), (160, 120));
+                let metadata = serde_json::to_value(&frame.receipt)?;
+                assert_eq!(
+                    metadata,
+                    serde_json::json!({
+                        "observation": {"window":reference, "observation":frame.receipt.observation.observation},
+                        "width":160, "height":120, "elements":[]
+                    })
+                );
+                let pixels = frame.rgba;
                 assert_eq!(pixels.len(), 76_800);
                 assert!(
                     pixels
@@ -120,11 +134,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
             "wrong-session" | "previous-observation" => {
-                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+                assert_eq!(
+                    result.err().expect("capture refused").kind(),
+                    io::ErrorKind::PermissionDenied
+                );
                 assert_eq!(checks.get(), 0);
             }
             "revoke" => {
-                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+                assert_eq!(
+                    result.err().expect("capture refused").kind(),
+                    io::ErrorKind::PermissionDenied
+                );
                 assert_eq!(checks.get(), 2);
             }
             _ => {
