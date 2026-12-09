@@ -562,3 +562,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.
 
 [I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
+[I359 Linux desktop backend](backlog/active/COMPUTER-001-F-linux-backend.md) — COMPUTER-001-F / #1192, activation via #1222.

@@ -12,7 +12,7 @@ Status: Active
 | Work Slice | I359 isolated Linux native qualification and optional Linux helper backend |
 | Claimed At | 2026-12-09 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending backfill |
+| Governance Claim PR | #1222 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests completion of #1192. Activation takes effect on main. |
 | Implementation PR | Not started |
