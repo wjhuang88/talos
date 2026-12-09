@@ -33,3 +33,12 @@ Compile once with `swiftc check-ax.swift -o check-ax` in this directory. Run
 and then withdrawn for the responsible identity. Record that identity, executable
 digest and OS version. Expect exit statuses 77, 0 and 77 respectively, with no
 permission prompt in any run. Screen Recording permission is independent.
+
+For semantic text replacement, compile the companion probe with
+`swiftc replace-ax.swift -o replace-ax`. Run
+`swift replay-ax.swift "$PWD/replace-ax" denied` before granting Accessibility,
+repeat with `granted`, and run `denied` again after withdrawal. Keep Screen
+Recording denied throughout. The launcher checks both text values inside its
+own process after the probe exits. The probe requires exactly one matching
+fixture window and one direct text field, verifies its owning window, and
+issues one AX value replacement. Native compilation and execution are pending.
