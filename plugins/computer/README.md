@@ -48,3 +48,15 @@ sh qualification/linux/replay.sh niri /absolute/path/to/computer-use-linux /abso
 ```
 
 For X11, record the positive control, screenshot dimensions and backend, targeted response and final event sequence (ready, A, B). For niri, compare the compositor and candidate window IDs, inspect the targeted response, then record the compositor's focused ID and the response for the destroyed target. Record local software versions and executable digest alongside the results. Portal availability may differ; inspect the actual effects on that session.
+
+### Native niri inventory and focus
+
+The Linux library accepts an already-connected compositor socket supplied by the caller. Inventory issues opaque references scoped to that connection. Focus rechecks existence, sends one ID-addressed action and reads back the compositor's focused window. Disconnect or revocation after dispatch produces an indeterminate outcome. No backend reconnect or retry occurs. The default stdin fixture continues to use its simulated desktop.
+
+In a disposable niri session with exactly two consenting fixture windows, run the following from the helper directory. The example focuses both fixture windows.
+
+```sh
+cargo run --locked --example niri_inventory -- "$NIRI_SOCKET"
+```
+
+On nested niri 26.04, both window references were stable across repeated reads and both focus actions passed compositor readback. Socket-pair tests cover revocation and disconnect after dispatch. Keyboard input, private capture and production carrier integration remain pending.
