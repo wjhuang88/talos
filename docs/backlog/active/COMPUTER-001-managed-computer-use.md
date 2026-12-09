@@ -58,6 +58,12 @@ Separate permission for startup/probe, inventory, observe/capture, semantic and 
 
 A/B design may proceed while PLUGIN-002 progresses; no implementation until effective child claim, accepted decisions and dependencies. C/D and E/F may parallelize only with distinct non-overlapping owners/claims. G cannot claim production E2E before reviewed transport; H/I may not duplicate PLUGIN-002 implementation or release ownership. Exact scope and child owner files finalized at intake, no iteration numbers reserved.
 
+## Backend selection acceptance for E, F and G
+
+For semantic observation, InvokeElement and SetValue, prefer the platform accessibility interface (Windows UI Automation, macOS Accessibility, Linux AT-SPI) when the control exposes the requested operation and the backend can verify its identity and authorization at dispatch. Preserve the requested effect: text replacement, text insertion and a physical key event have different semantics. Pixel capture uses its own window binding and capture grant.
+
+Exercise selection with two instrumented backends offering the same operation. An eligible accessibility backend must receive the call and the alternate backend must receive zero calls. If the capability is unavailable before dispatch, consider another backend only when it independently meets the same operation, authorization and target-binding requirements. On denial, revocation, stale identity, or uncertain delivery, assert zero alternate calls and zero retries. Record the selected interface and actual results for each platform during native acceptance.
+
 ## Completion / governance
 
 User-facing docs: tool availability, consent and OS permission setup, supported platform matrix, SDK explicit injection, failure diagnostics and migration/installation via #1189. Test negative cases, multiple sessions, stale target/coordinates, Unicode/DPI, malformed/oversized messages, helper crash/timeout/cancel, zero unauthorized effects, ephemeral screenshot budgets/privacy, no implicit permission escalation; native platform runs separate from cross-checks. Use pinned toolchain, --locked, fmt/clippy/tests and release_preflight as applicable, both governance validators and exact-head CI, independent security/API review, merge CAS. Record actual commit, CI, reviewer, device/session, backend revision, bundle digest and limitations. Never mark Complete without pre-existing implementation evidence and owner-first closeout.
