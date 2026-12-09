@@ -8,6 +8,11 @@ for name in A B; do id=$(xdotool search --name "^Fixture-$name$"); xdotool windo
 test "$(cat /tmp/events)" = "$(printf 'ready\nA\nB\n')"
 echo baseline-confirmed
 /candidate windows || echo windows-exit=$?
-/candidate screenshot || echo screenshot-exit=$?
-timeout 30 python3 /fixture/probe.py
+/candidate screenshot >/tmp/screen
+cat /tmp/screen
+jq -e '.width == 800 and .height == 600 and .source == "x11"' /tmp/screen
+timeout 30 python3 /fixture/probe.py >/tmp/refusal
+cat /tmp/refusal
+jq -e '.ok == false and (.message | contains("target window could not be focused"))' /tmp/refusal
 cat /tmp/events
+test "$(cat /tmp/events)" = "$(printf 'ready\nA\nB\n')"

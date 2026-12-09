@@ -23,13 +23,22 @@ for attempt in $(seq 1 100); do
   sleep .1
 done
 cat /tmp/windows
-timeout 15 /candidate windows
+timeout 15 /candidate windows >/tmp/candidate-windows
+cat /tmp/candidate-windows
 a=$(jq -r '.[]|select(.title=="Fixture-A")|.id' /tmp/windows)
 b=$(jq -r '.[]|select(.title=="Fixture-B")|.id' /tmp/windows)
+jq -e --argjson a "$a" --argjson b "$b" '.backend == "niri" and any(.windows[]; .window_id == $a and .title == "Fixture-A") and any(.windows[]; .window_id == $b and .title == "Fixture-B")' /tmp/candidate-windows
 niri msg action focus-window --id "$b"
-timeout 25 python3 /fixture/probe.py | tail -1
-niri msg -j focused-window | jq '{id,title}'
+niri msg -j focused-window >/tmp/focused
+jq -e --argjson id "$b" '.id == $id' /tmp/focused
+timeout 25 python3 /fixture/probe.py >/tmp/key-result
+jq -e '.ok == false and (.message | contains("remote desktop portal could not start"))' /tmp/key-result
+cat /tmp/key-result
+niri msg -j focused-window >/tmp/focused
+jq -e --argjson id "$a" '.id == $id' /tmp/focused
+cat /tmp/focused
 kill "$(jq -r '.[]|select(.title=="Fixture-A")|.pid' /tmp/windows)"
 for attempt in $(seq 1 50); do niri msg -j windows | jq -e 'all(.[];.title!="Fixture-A")' >/dev/null && break; sleep .1; done
-sed "s/title='Fixture-A'/window_id=$a/" /fixture/probe.py >/tmp/stale.py
-timeout 25 python3 /tmp/stale.py | tail -1
+timeout 25 python3 /fixture/probe.py "$a" >/tmp/stale-result
+cat /tmp/stale-result
+jq -e '.ok == false and (.message | contains("No window matched window_id"))' /tmp/stale-result
