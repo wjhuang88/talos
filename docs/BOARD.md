@@ -565,3 +565,5 @@ A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd
 [I359 Linux desktop backend](backlog/active/COMPUTER-001-F-linux-backend.md) — COMPUTER-001-F / #1192, AT-SPI inventory in review via #1239.
 
 [I360 Windows and macOS desktop backend](backlog/active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192, capture fixtures merged via #1232 and #1237, native execution pending.
+
+[I361 operator-selected native Git trust study](iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
