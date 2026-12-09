@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 #[derive(Deserialize)]
@@ -32,13 +33,27 @@ enum Failure {
 }
 
 trait Backend {
-    fn focus(&mut self, target: Window) -> Result<(), Failure>;
+    fn focus(&mut self, target: Window, control: &ExecutionControl<'_>) -> Result<(), Failure>;
+}
+
+struct ExecutionControl<'a> {
+    cancelled: &'a AtomicBool,
+    deadline: Instant,
+}
+
+impl ExecutionControl<'_> {
+    fn stopped(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire) || Instant::now() >= self.deadline
+    }
 }
 
 struct FixtureDesktop;
 
 impl Backend for FixtureDesktop {
-    fn focus(&mut self, target: Window) -> Result<(), Failure> {
+    fn focus(&mut self, target: Window, control: &ExecutionControl<'_>) -> Result<(), Failure> {
+        if control.stopped() {
+            return Err(Failure::Indeterminate);
+        }
         (target.session == Uuid::from_u128(1) && target.window == Uuid::from_u128(2))
             .then_some(())
             .ok_or(Failure::StaleTarget)
@@ -72,10 +87,14 @@ fn run_with_cancellation(
         return Err("unsupported version");
     }
     let Operation::FocusWindow(target) = request.operation;
-    if cancelled.load(Ordering::Acquire) {
+    let control = ExecutionControl {
+        cancelled,
+        deadline: Instant::now() + Duration::from_secs(10),
+    };
+    if control.stopped() {
         return Ok(r#""cancelled_before_effect""#.into());
     }
-    match backend.focus(target) {
+    match backend.focus(target, &control) {
         Ok(()) => Ok(r#"{"completed":{}}"#.into()),
         Err(failure) => serde_json::to_string(&failure).map_err(|_| "invalid receipt"),
     }
@@ -98,7 +117,7 @@ mod tests {
     struct RejectDispatch;
 
     impl Backend for RejectDispatch {
-        fn focus(&mut self, _: Window) -> Result<(), Failure> {
+        fn focus(&mut self, _: Window, _: &ExecutionControl<'_>) -> Result<(), Failure> {
             panic!("invalid request reached backend");
         }
     }
@@ -110,7 +129,7 @@ mod tests {
             failure: Failure,
         }
         impl Backend for Interrupted {
-            fn focus(&mut self, _: Window) -> Result<(), Failure> {
+            fn focus(&mut self, _: Window, _: &ExecutionControl<'_>) -> Result<(), Failure> {
                 self.calls += 1;
                 Err(self.failure)
             }
@@ -126,6 +145,47 @@ mod tests {
             );
             assert_eq!(backend.calls, 1);
         }
+    }
+
+    #[test]
+    fn cancellation_after_acceptance_releases_waiting_backend() {
+        use std::sync::mpsc::sync_channel;
+        struct Waiting(std::sync::mpsc::SyncSender<()>);
+        impl Backend for Waiting {
+            fn focus(&mut self, _: Window, control: &ExecutionControl<'_>) -> Result<(), Failure> {
+                self.0.try_send(()).expect("one dispatch");
+                while !control.stopped() {
+                    std::thread::park_timeout(Duration::from_millis(1));
+                }
+                Err(Failure::Indeterminate)
+            }
+        }
+        let cancelled = AtomicBool::new(false);
+        let (accepted, started) = sync_channel(1);
+        let (finished, receipt) = sync_channel(1);
+        std::thread::scope(|scope| {
+            let cancellation = &cancelled;
+            let worker = scope.spawn(move || {
+                let result = run_with_cancellation(
+                    include_bytes!("../v1/request.json"),
+                    &mut Waiting(accepted),
+                    cancellation,
+                );
+                finished.send(result).expect("receipt listener");
+            });
+            started
+                .recv_timeout(Duration::from_secs(5))
+                .expect("accepted");
+            cancelled.store(true, Ordering::Release);
+            assert_eq!(
+                receipt
+                    .recv_timeout(Duration::from_secs(5))
+                    .expect("cancel before fallback deadline")
+                    .expect("receipt"),
+                r#""indeterminate""#
+            );
+            worker.join().expect("backend exited");
+        });
     }
 
     #[test]
