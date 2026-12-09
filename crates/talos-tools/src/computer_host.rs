@@ -11,9 +11,26 @@ use tokio::sync::Mutex;
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
+/// Shared dispatch and quarantine state owned by a managed desktop backend.
+/// Backend handles for the same desktop must refer to the same state.
+pub struct DesktopDispatch {
+    ready: Mutex<bool>,
+}
+
+impl Default for DesktopDispatch {
+    fn default() -> Self {
+        Self {
+            ready: Mutex::new(true),
+        }
+    }
+}
+
 /// Executor that can acknowledge cancellation and report effects at termination.
 #[async_trait::async_trait]
 pub trait ManagedComputerExecutor: ComputerExecutor {
+    /// Return the persistent admission state of this desktop.
+    fn desktop_dispatch(&self) -> &DesktopDispatch;
+
     /// Stop issuing effects when signalled. Return only after cleanup; report
     /// partial or indeterminate effects explicitly if completion cannot be proved.
     async fn execute_managed(
@@ -61,8 +78,6 @@ pub enum ComputerHostError {
 pub struct ComputerHost {
     executor: Arc<dyn ManagedComputerExecutor>,
     permissions: Arc<dyn ComputerPermissionResolver>,
-    // False while a previous dispatch lacks a terminal receipt.
-    ready: Mutex<bool>,
 }
 
 impl ComputerHost {
@@ -74,7 +89,6 @@ impl ComputerHost {
         Self {
             executor,
             permissions,
-            ready: Mutex::new(true),
         }
     }
 
@@ -116,7 +130,7 @@ impl PreparedComputerRequest<'_> {
             biased;
             () = self.revocation.cancelled() => return Err(ComputerHostError::Revoked),
             () = sleep_until(self.deadline) => return Err(ComputerHostError::Expired),
-            guard = self.host.ready.lock() => guard,
+            guard = self.host.executor.desktop_dispatch().ready.lock() => guard,
         };
         if !*ready {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
@@ -405,7 +419,7 @@ mod tests {
                 false
             }
         }
-        struct Counting(AtomicUsize);
+        struct Counting(AtomicUsize, DesktopDispatch);
         #[async_trait::async_trait]
         impl ComputerExecutor for Counting {
             async fn execute(
@@ -418,6 +432,9 @@ mod tests {
         }
         #[async_trait::async_trait]
         impl ManagedComputerExecutor for Counting {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.1
+            }
             async fn execute_managed(
                 &self,
                 request: ComputerRequest,
@@ -426,7 +443,7 @@ mod tests {
                 self.execute(request).await
             }
         }
-        let executor = Arc::new(Counting(AtomicUsize::new(0)));
+        let executor = Arc::new(Counting(AtomicUsize::new(0), DesktopDispatch::default()));
         let host = ComputerHost::new(executor.clone(), Arc::new(Deny));
         let bytes = br#"{"version":"talos.computer.executor/v1","operation":{"capabilities":{}}}"#;
         let later = Instant::now() + std::time::Duration::from_secs(60);
@@ -437,7 +454,7 @@ mod tests {
             .execute()
             .await;
         assert!(matches!(result, Err(ComputerHostError::Denied)));
-        let slot = host.ready.lock().await;
+        let slot = host.executor.desktop_dispatch().ready.lock().await;
         let pending = host
             .prepare(bytes, later, token.clone())
             .expect("valid request");
@@ -465,7 +482,7 @@ mod tests {
                 true
             }
         }
-        struct Backend(tokio::sync::Notify);
+        struct Backend(tokio::sync::Notify, DesktopDispatch);
         #[async_trait::async_trait]
         impl ComputerExecutor for Backend {
             async fn execute(
@@ -477,6 +494,9 @@ mod tests {
         }
         #[async_trait::async_trait]
         impl ManagedComputerExecutor for Backend {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.1
+            }
             async fn execute_managed(
                 &self,
                 _: ComputerRequest,
@@ -487,7 +507,10 @@ mod tests {
                 Err(ComputerFailure::PartialEffect)
             }
         }
-        let backend = Arc::new(Backend(tokio::sync::Notify::new()));
+        let backend = Arc::new(Backend(
+            tokio::sync::Notify::new(),
+            DesktopDispatch::default(),
+        ));
         let host = ComputerHost::new(backend.clone(), Arc::new(Allow));
         let token = CancellationToken::new();
         let request = host
@@ -519,6 +542,7 @@ mod tests {
             }
         }
         struct Unresponsive {
+            dispatch: DesktopDispatch,
             accepted: mpsc::UnboundedSender<CancellationToken>,
             calls: AtomicUsize,
         }
@@ -533,6 +557,9 @@ mod tests {
         }
         #[async_trait::async_trait]
         impl ManagedComputerExecutor for Unresponsive {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.dispatch
+            }
             async fn execute_managed(
                 &self,
                 _: ComputerRequest,
@@ -548,6 +575,7 @@ mod tests {
         for abort_caller in [false, true] {
             let (accepted, mut receiver) = mpsc::unbounded_channel();
             let executor = Arc::new(Unresponsive {
+                dispatch: DesktopDispatch::default(),
                 accepted,
                 calls: AtomicUsize::new(0),
             });
@@ -576,7 +604,8 @@ mod tests {
                 ));
             }
             assert!(delivered_token.is_cancelled());
-            let next = host
+            let second_host = ComputerHost::new(executor.clone(), Arc::new(Allow));
+            let next = second_host
                 .prepare(bytes, deadline, CancellationToken::new())
                 .expect("valid next request")
                 .execute()
@@ -603,6 +632,7 @@ mod tests {
             }
         }
         struct Camera {
+            dispatch: DesktopDispatch,
             png: Vec<u8>,
             expiry: std::time::Instant,
         }
@@ -632,6 +662,9 @@ mod tests {
         }
         #[async_trait::async_trait]
         impl ManagedComputerExecutor for Camera {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.dispatch
+            }
             async fn execute_managed(
                 &self,
                 request: ComputerRequest,
@@ -649,6 +682,7 @@ mod tests {
         for disclose in [false, true] {
             let host = ComputerHost::new(
                 Arc::new(Camera {
+                    dispatch: DesktopDispatch::default(),
                     png: png.clone(),
                     expiry,
                 }),
