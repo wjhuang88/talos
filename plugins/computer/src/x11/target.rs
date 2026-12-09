@@ -56,6 +56,8 @@ fn fresh_id() -> io::Result<Uuid> {
 
 /// An observation usable only during the lifetime of its dedicated connection.
 pub struct ObservedWindow<'a> {
+    revoked: &'a std::sync::atomic::AtomicBool,
+    deadline: Instant,
     connection: &'a super::CaptureConnection,
     reference: WindowRef,
     window: Window,
@@ -158,6 +160,8 @@ pub fn with_observed_window<T>(
             )
             .ok_or(ErrorKind::Unsupported)?;
             let target = ObservedWindow {
+                revoked: request.revoked,
+                deadline,
                 reference: WindowRef {
                     session,
                     window: fresh_id()?,
@@ -177,6 +181,23 @@ impl ObservedWindow<'_> {
     /// Identity returned to the trusted inventory caller for this observation.
     pub fn reference(&self) -> WindowRef {
         self.reference
+    }
+
+    fn check_grant(
+        &self,
+        requested: WindowRef,
+        authorized: &impl Fn(WindowRef) -> bool,
+    ) -> io::Result<()> {
+        if self.reference != requested
+            || !authorized(requested)
+            || self.revoked.load(std::sync::atomic::Ordering::Acquire)
+        {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        if Instant::now() >= self.deadline {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        Ok(())
     }
 
     fn check_generation(&self) -> io::Result<()> {
@@ -206,9 +227,7 @@ impl ObservedWindow<'_> {
         requested: WindowRef,
         authorized: impl Fn(WindowRef) -> bool,
     ) -> io::Result<CapturedFrame> {
-        if requested != self.reference || !authorized(requested) {
-            return Err(ErrorKind::PermissionDenied.into());
-        }
+        self.check_grant(requested, &authorized)?;
         self.check_generation()?;
         let c = self.connection;
         composite::query_version(c, 0, 4)
@@ -236,9 +255,7 @@ impl ObservedWindow<'_> {
             .map_err(Error::other)?;
         let observation = fresh_id()?;
         self.check_generation()?;
-        if !authorized(requested) {
-            return Err(ErrorKind::PermissionDenied.into());
-        }
+        self.check_grant(requested, &authorized)?;
         Ok(CapturedFrame {
             receipt: CaptureReceipt {
                 observation: SnapshotRef {

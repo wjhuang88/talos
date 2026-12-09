@@ -80,6 +80,55 @@ mod tests {
     use std::{io::Read, time::Duration};
 
     #[test]
+    fn withdrawal_interrupts_an_outstanding_get_image() {
+        use std::io::Write;
+        use x11rb::protocol::xproto::{
+            ConnectionExt, GET_IMAGE_REQUEST, ImageFormat, Screen, Setup,
+        };
+        use x11rb::x11_utils::Serialize;
+
+        let (client, mut server) = UnixStream::pair().unwrap();
+        let revoked = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut handshake = [0; 12];
+                server.read_exact(&mut handshake).unwrap();
+                let mut setup = Setup {
+                    status: 1,
+                    protocol_major_version: 11,
+                    resource_id_base: 0x100000,
+                    resource_id_mask: 0xffff,
+                    maximum_request_length: u16::MAX,
+                    roots: vec![Screen::default()],
+                    ..Default::default()
+                };
+                setup.length = ((setup.serialize().len() - 8) / 4).try_into().unwrap();
+                server.write_all(&setup.serialize()).unwrap();
+                let mut request = [0; 20];
+                server.read_exact(&mut request).unwrap();
+                assert_eq!(request[0], GET_IMAGE_REQUEST);
+                revoked.store(true, Ordering::Release);
+                // Keep the peer alive without answering until the client closes its socket.
+                assert_eq!(server.read(&mut [0]).unwrap(), 0);
+            });
+            let result = with_connection(
+                client,
+                0,
+                (vec![], vec![]),
+                Instant::now() + Duration::from_secs(10),
+                &revoked,
+                |c| {
+                    c.get_image(ImageFormat::Z_PIXMAP, 1, 0, 0, 1, 1, u32::MAX)
+                        .map_err(io::Error::other)?
+                        .reply()
+                        .map_err(io::Error::other)
+                },
+            );
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        });
+    }
+
+    #[test]
     fn live_revocation_interrupts_wait_for_silent_peer() {
         let (client, mut server) = UnixStream::pair().unwrap();
         let revoked = AtomicBool::new(false);

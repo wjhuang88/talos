@@ -63,9 +63,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "wrong-session",
         "previous-observation",
         "revoke",
+        "revoke-before-return",
         "resize",
         "destroy",
     ] {
+        let revoked = std::sync::atomic::AtomicBool::new(false);
         let checks = Cell::new(0);
         let result = with_observed_window(
             UnixStream::connect(&path)?,
@@ -73,7 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (vec![], vec![]),
             Instant::now() + Duration::from_secs(10),
             ObservationRequest {
-                revoked: &std::sync::atomic::AtomicBool::new(false),
+                revoked: &revoked,
                 session: Uuid::from_u128(1),
                 locator: target,
                 byte_budget: 76_800,
@@ -101,11 +103,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     requested = previous.expect("prior observation");
                 }
                 previous = Some(reference);
-                observed.capture(requested, |checked| {
+                let captured = observed.capture(requested, |checked| {
                     assert_eq!(checked, reference);
                     checks.set(checks.get() + 1);
+                    if scenario == "revoke-before-return" && checks.get() == 2 {
+                        revoked.store(true, std::sync::atomic::Ordering::Release);
+                    }
                     scenario != "revoke" || checks.get() == 1
-                })
+                });
+                if scenario == "revoke-before-return" {
+                    assert_eq!(
+                        captured.as_ref().err().map(io::Error::kind),
+                        Some(io::ErrorKind::PermissionDenied)
+                    );
+                }
+                captured
             },
         );
         match scenario {
@@ -140,7 +152,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 assert_eq!(checks.get(), 0);
             }
-            "revoke" => {
+            "revoke" | "revoke-before-return" => {
                 assert_eq!(
                     result.err().expect("capture refused").kind(),
                     io::ErrorKind::PermissionDenied
