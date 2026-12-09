@@ -35,6 +35,7 @@ async fn accessible<'a>(
 
 async fn discover(
     connection: &Connection,
+    qualified_owner: &OwnedUniqueName,
     authorized: &impl Fn() -> bool,
 ) -> zbus::Result<Vec<NativeWindow>> {
     let check = || {
@@ -50,6 +51,9 @@ async fn discover(
         check()?;
         let (owner, root): (OwnedUniqueName, OwnedObjectPath) =
             registry.call("GetChildAtIndex", &(index as i32,)).await?;
+        if &owner != qualified_owner {
+            continue;
+        }
         let app = accessible(connection, owner.as_str(), root.as_str()).await?;
         check()?;
         let count = child_count(&app, remaining).await?;
@@ -81,6 +85,7 @@ async fn discover(
 /// A session inventory bound to one authorized accessibility connection.
 pub struct WindowInventory {
     connection: Connection,
+    qualified_owner: OwnedUniqueName,
     session: uuid::Uuid,
     windows: std::collections::HashMap<uuid::Uuid, NativeWindow>,
     elements: std::collections::HashMap<uuid::Uuid, ObservedElement>,
@@ -89,9 +94,16 @@ pub struct WindowInventory {
 
 impl WindowInventory {
     /// Construct an empty inventory without querying the desktop.
-    pub fn new(connection: Connection, session: uuid::Uuid) -> Self {
+    /// The trusted caller must independently qualify this application instance on
+    /// this connection for stable element identity across reparenting and destruction.
+    pub fn new(
+        connection: Connection,
+        session: uuid::Uuid,
+        qualified_owner: OwnedUniqueName,
+    ) -> Self {
         Self {
             connection,
+            qualified_owner,
             session,
             windows: Default::default(),
             elements: Default::default(),
@@ -110,10 +122,13 @@ impl WindowInventory {
         if !authorized() || Instant::now() >= deadline {
             return None;
         }
-        let windows = timeout_at(deadline, discover(&self.connection, &authorized))
-            .await
-            .ok()?
-            .ok()?;
+        let windows = timeout_at(
+            deadline,
+            discover(&self.connection, &self.qualified_owner, &authorized),
+        )
+        .await
+        .ok()?
+        .ok()?;
         let mut unique = HashSet::new();
         let mut next = std::collections::HashMap::new();
         let mut refs = Vec::new();
@@ -182,6 +197,9 @@ impl WindowInventory {
                         .iter()
                         .any(|i| i == "org.a11y.atspi.EditableText")
                 {
+                    if !authorized() {
+                        return None;
+                    }
                     let bound = ObservedElement::bind(
                         &self.connection,
                         observation,
@@ -189,6 +207,7 @@ impl WindowInventory {
                         native.path.clone(),
                         path.clone(),
                         deadline,
+                        &authorized,
                     )
                     .await?;
                     let reference = bound.reference();
@@ -197,9 +216,15 @@ impl WindowInventory {
                     }
                     refs.push(reference);
                 }
+                if !authorized() {
+                    return None;
+                }
                 let count = child_count(&proxy, remaining).await.ok()?;
                 remaining -= count;
                 for index in 0..count {
+                    if !authorized() {
+                        return None;
+                    }
                     let (owner, child): (OwnedUniqueName, OwnedObjectPath) =
                         proxy.call("GetChildAtIndex", &(index as i32,)).await.ok()?;
                     if owner != native.owner {

@@ -85,7 +85,7 @@ report({"A":"","B":""})
 print('Same PID and bus owner: distinct element paths; GTK confirmed intended Unicode and rejected stale write after same-title recreation.')
 
 owner, path = identity(fresh["Fixture-A"])
-subprocess.run(["/probe", "--registry"], check=True, timeout=5)
+subprocess.run(["/probe", "--registry", owner], check=True, timeout=5)
 with open("/tmp/gtk-reports") as reports:
     reports.seek(0, os.SEEK_END)
     os.kill(pid, signal.SIGUSR2)

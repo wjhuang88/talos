@@ -21,8 +21,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 async fn qualify() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let conn = tokio::time::timeout(Duration::from_secs(3), fixture_connection()).await??;
-    if args == ["--registry"] {
-        return registry_replay(conn).await;
+    if let [mode, owner] = args.as_slice()
+        && mode == "--registry"
+    {
+        return registry_replay(conn, UniqueName::try_from(owner.as_str())?.into()).await;
     }
     let [destination, window, path, value] = args.as_slice() else {
         return Err("expected fixture owner, window, element, value".into());
@@ -60,6 +62,7 @@ async fn qualify() -> Result<(), Box<dyn Error>> {
             window.into(),
             element.into(),
             expires,
+            || true,
         )
         .await;
         let receipt = if let Some(bound) = bound {
@@ -95,11 +98,15 @@ async fn fixture_connection() -> zbus::Result<Connection> {
 }
 
 #[cfg(target_os = "linux")]
-async fn registry_replay(conn: Connection) -> Result<(), Box<dyn Error>> {
+async fn registry_replay(
+    conn: Connection,
+    owner: zbus::names::OwnedUniqueName,
+) -> Result<(), Box<dyn Error>> {
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
     let mut inventory = talos_computer_helper::atspi::inventory::WindowInventory::new(
         conn,
         "00000000-0000-0000-0000-000000000001".parse()?,
+        owner,
     );
     let first = inventory.refresh(deadline, || true).await.ok_or("first")?;
     assert_eq!(first.len(), 2);

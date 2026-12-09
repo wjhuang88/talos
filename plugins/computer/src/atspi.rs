@@ -21,6 +21,17 @@ pub async fn is_descendant(
     element: &ObjectPath<'_>,
     deadline: Instant,
 ) -> bool {
+    descendant_while(connection, owner, window, element, deadline, || true).await
+}
+
+async fn descendant_while(
+    connection: &Connection,
+    owner: UniqueName<'_>,
+    window: &ObjectPath<'_>,
+    element: &ObjectPath<'_>,
+    deadline: Instant,
+    authorized: impl Fn() -> bool,
+) -> bool {
     timeout_at(deadline, async {
         let mut current = OwnedObjectPath::from(element.clone());
         let mut seen = HashSet::new();
@@ -35,6 +46,9 @@ pub async fn is_descendant(
                 .cache_properties(CacheProperties::No)
                 .build()
                 .await?;
+            if !authorized() {
+                break;
+            }
             let (parent_owner, parent): (String, OwnedObjectPath) =
                 proxy.get_property("Parent").await?;
             if parent_owner != owner.as_str() || seen.contains(&parent) {
@@ -152,13 +166,15 @@ impl ObservedElement {
         window: OwnedObjectPath,
         element: OwnedObjectPath,
         expires: Instant,
+        authorized: impl Fn() -> bool,
     ) -> Option<Self> {
-        if !is_descendant(
+        if !descendant_while(
             connection,
             owner.as_ref().clone(),
             &window,
             &element,
             expires,
+            authorized,
         )
         .await
         {
