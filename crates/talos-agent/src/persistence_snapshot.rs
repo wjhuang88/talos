@@ -144,7 +144,8 @@ mod tests {
     #[tokio::test]
     async fn desktop_input_and_model_metadata_are_absent_from_reopened_history() {
         use talos_core::computer::{
-            ComputerExecutor, ComputerFailure, ComputerOutput, ComputerRequest,
+            ComputerExecutor, ComputerFailure, ComputerOperation, ComputerOutput, ComputerRequest,
+            ComputerSuccess, ObservationRef, WindowRef,
         };
         use talos_tools::computer_host::{
             ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopDispatch,
@@ -152,16 +153,57 @@ mod tests {
         };
         use tokio_util::sync::CancellationToken;
 
+        const PNG: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 28, 116, 69, 88, 116, 76, 97, 98, 101, 108,
+            0, 112, 114, 105, 118, 97, 116, 101, 45, 100, 101, 115, 107, 116, 111, 112, 45, 112,
+            105, 120, 101, 108, 115, 197, 28, 13, 103, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99,
+            96, 96, 96, 0, 0, 0, 4, 0, 1, 246, 23, 56, 85, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96,
+            130,
+        ];
         struct Desktop(DesktopDispatch);
         impl ComputerPermissionResolver for Desktop {
-            fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
-                None
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    tokio::time::Instant::now() + std::time::Duration::from_secs(60),
+                    CancellationToken::new(),
+                ))
+            }
+            fn allows_image_disclosure(&self, _: &ComputerRequest) -> bool {
+                true
             }
         }
         #[async_trait::async_trait]
         impl ComputerExecutor for Desktop {
-            async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
-                panic!("persistence must never dispatch")
+            async fn execute(
+                &self,
+                request: ComputerRequest,
+            ) -> Result<ComputerOutput, ComputerFailure> {
+                match request.into_operation() {
+                    ComputerOperation::TypeText { text, .. } if text == "private-desktop-input" => {
+                        Ok(ComputerOutput {
+                            result: ComputerSuccess::Completed {},
+                            image: None,
+                        })
+                    }
+                    ComputerOperation::Observe(window) => Ok(ComputerOutput {
+                        result: ComputerSuccess::Observed {
+                            observation: ObservationRef {
+                                observation: window.window,
+                                window,
+                            },
+                            width: 1,
+                            height: 1,
+                            elements: Vec::new(),
+                        },
+                        image: talos_core::provider::EphemeralImage::png(
+                            PNG.to_vec(),
+                            std::time::Instant::now() + std::time::Duration::from_secs(60),
+                        ),
+                    }),
+                    _ => Err(ComputerFailure::Unsupported),
+                }
             }
         }
         #[async_trait::async_trait]
@@ -185,36 +227,84 @@ mod tests {
             std::time::Duration::from_secs(1),
         );
         let mut registry = ToolRegistry::new();
-        registry.register(Arc::new(tool));
+        let tool = Arc::new(tool);
+        registry.register(tool.clone());
         let agent = Agent::new(Arc::new(Model), registry);
-        let call = ToolCall {
-            id: "desktop-call".into(),
-            name: "computer".into(),
-            input: serde_json::json!({"operation":{"type_text":{"text":"private-desktop-input"}}}),
+        let window = WindowRef {
+            session: uuid::Uuid::new_v4(),
+            window: uuid::Uuid::new_v4(),
         };
-        let result = ToolResult::success("private-observation-metadata");
-        assert_eq!(
-            agent.project_tool_result("computer", &result).content,
-            "desktop invocation finished"
-        );
-        let history = vec![
-            Message::Assistant {
+        let private_target = window.window.to_string();
+        let operations = [
+            ComputerOperation::TypeText {
+                observation: ObservationRef {
+                    observation: window.window,
+                    window: window.clone(),
+                },
+                text: "private-desktop-input".into(),
+            },
+            ComputerOperation::Observe(window),
+        ];
+        let mut history = Vec::new();
+        let mut events = Vec::new();
+        for (index, operation) in operations.into_iter().enumerate() {
+            let request = ComputerRequest::new(operation).expect("valid SDK request");
+            let original = serde_json::to_vec(&request).expect("original bytes");
+            let call = ToolCall {
+                id: format!("call-{index}"),
+                name: "computer".into(),
+                input: serde_json::to_value(request).expect("input"),
+            };
+            events.push(agent.tool_call_event(&call, &Default::default()));
+            let output = tool
+                .prepare_computer_invocation(&original)
+                .await
+                .expect("prepared")
+                .authorize()
+                .await
+                .expect("authorized")
+                .execute_with_attachments()
+                .await;
+            assert!(!output.output.result.is_error);
+            assert_eq!(output.images.len(), index);
+            for image in output.images {
+                assert_eq!(
+                    image.into_live_png().expect("live provider attachment").0,
+                    PNG
+                );
+            }
+            let result = output.output.result;
+            if index == 1 {
+                assert!(result.content.contains(&private_target));
+            }
+            assert_eq!(
+                agent.project_tool_result("computer", &result).content,
+                "desktop invocation finished"
+            );
+            let id = call.id.clone();
+            history.push(Message::Assistant {
                 content: String::new(),
                 reasoning: None,
                 tool_calls: vec![call],
-            },
-            Message::Tool {
+            });
+            history.push(Message::Tool {
                 result: MessageToolResult {
-                    tool_use_id: "desktop-call".into(),
+                    tool_use_id: id,
                     content: result.content,
                     is_error: false,
                 },
-            },
-        ];
+            });
+        }
         let snapshot = agent.persistence_snapshot(&history, &PrivateTokens::default(), None);
         let dir = tempfile::tempdir().expect("temporary session root");
         let session =
             talos_session::DurableSession::open_or_create(dir.path(), "desktop").expect("session");
+        for event in &events {
+            session
+                .session()
+                .append_event(event)
+                .expect("record diagnostic");
+        }
         session
             .finalize_turn_with_recovery(
                 "turn",
@@ -235,7 +325,9 @@ mod tests {
         let transcript = serde_json::to_string(&entries).expect("serialized transcript");
         assert!(transcript.contains("desktop invocation finished"));
         assert!(!transcript.contains("private-desktop-input"));
-        assert!(!transcript.contains("private-observation-metadata"));
+        assert!(!transcript.contains(&private_target));
+        assert!(!transcript.contains("private-desktop-pixels"));
+        assert!(!transcript.contains("iVBORw0KGgo"));
     }
 
     #[tokio::test]
