@@ -13,7 +13,7 @@ try {
         $form.Text = "Talos-I360-$nonce-$role"
         $box = New-Object Windows.Forms.TextBox
         $boxes += $box
-        $box.Text = 'initial'
+        $box.Text = if ($role -eq 'target') { 'initial' } else { 'cover-sentinel' }
         $box.Tag = 0
         $box.add_TextChanged({ param($sender, $eventArgs) $sender.Tag = 1 + [int]$sender.Tag })
         $form.Controls.Add($box)
@@ -35,13 +35,13 @@ try {
         $child.Dispose()
         $child = $null
         if ($index -eq 1) {
-            if ($exitCode -ne 77 -or $boxes[0].Text -cne 'initial' -or $boxes[1].Text -cne 'initial' -or
+            if ($exitCode -ne 77 -or $boxes[0].Text -cne 'initial' -or $boxes[1].Text -cne 'cover-sentinel' -or
                 $boxes[0].Tag -ne 0 -or $boxes[1].Tag -ne 0) { throw 'Wrong-parent refusal failed' }
         }
     }
     $expected = -join ([char[]]@(0x76EE, 0x6807, 0x2713))
     if ($exitCode -ne 0 -or $boxes[0].Text -cne $expected -or $boxes[0].Tag -lt 1 -or
-        $boxes[1].Text -cne 'initial' -or $boxes[1].Tag -ne 0) { throw 'UIA readback failed' }
+        $boxes[1].Text -cne 'cover-sentinel' -or $boxes[1].Tag -ne 0) { throw 'UIA readback failed' }
     Write-Output 'Target received Unicode via UIA; cover reported zero text changes.'
 } finally {
     if ($null -ne $child) {
