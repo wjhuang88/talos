@@ -4,13 +4,17 @@ Use a disposable unlocked macOS desktop. The candidate enumerates visible window
 Record macOS and Xcode versions, screen recording permission, display scale and
 the probe digest with the result. Run first with Screen Recording denied.
 The probe checks its own CoreGraphics permission before enumerating windows.
-For that case require exit code 77, the denial diagnostic, and zero pixel counts.
-Repeat with permission granted and require exit code zero and both pixel counts.
+With permission denied, expect exit 77 and the diagnostic
+`screen recording permission denied before inventory`. This path exits before
+sampling, so the probe prints no pixel-count lines. With permission granted,
+expect exit 0 and four lines in order: `target target`, `cover cover`,
+`overlap cover`, and `overlap target`. Each reports dimensions and the number
+of central RGBA pixels. The probe checks window IDs internally.
 Recheck the permission after changing it or relaunching the terminal.
 
 In a clean xcap checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`,
-copy the adjacent Windows qualification's `wgc_pixels.rs` to
-`examples/fixture_pixels.rs` and its `xcap-0.9.11.lock` to `Cargo.lock`.
+copy `paired_pixels.rs` to `examples/fixture_pixels.rs` and the adjacent
+Windows qualification's `xcap-0.9.11.lock` to `Cargo.lock`.
 The probe uses xcap's platform-selected window API. Build the macOS path
 with the repository-pinned Rust toolchain:
 
@@ -20,11 +24,18 @@ swift /absolute/path/to/replay-window.swift "$PWD/target/debug/examples/fixture_
 ```
 
 The launcher owns two overlapping AppKit windows and keeps the main run loop
-active while the probe matches its PID and per-run titles. Acceptance requires
-the cover to sort above the target and both captured interiors to match their
-respective colors. The probe prints dimensions and pixel counts. The launcher
-closes both windows after the probe exits and kills a probe still running after
-30 seconds. This fixture awaits native compilation and execution.
+active while the probe matches its PID and per-run titles. It captures each
+window in isolation and checks its identity, bounds and stacking order before
+sampling the overlapping windows. Each central RGBA region must match its own
+baseline and differ from the other window's baseline. The launcher closes both
+windows after the probe exits.
+
+The [paired native run](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7578329195)
+passed on macOS 26.5.2 arm64 at 2× display scale. The earlier
+[absolute RGB check](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573993702)
+failed on captured color values. The paired probe compares captured samples in
+the same format. Each phase starts a new probe process. Revocation during an
+active capture session requires separate evidence.
 
 ### Passive Accessibility qualification
 
@@ -41,4 +52,5 @@ repeat with `granted`, and run `denied` again after withdrawal. Keep Screen
 Recording denied throughout. The launcher checks both text values inside its
 own process after the probe exits. The probe requires exactly one matching
 fixture window and one direct text field, verifies its owning window, and
-issues one AX value replacement. Native compilation and execution are pending.
+issues one AX value replacement. The native run confirmed denial, grant and
+withdrawal, including Unicode replacement with Screen Recording disabled.

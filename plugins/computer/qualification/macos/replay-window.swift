@@ -25,25 +25,34 @@ func fixture(_ role: String, _ color: NSColor) -> NSWindow {
 
 let target = fixture("target", NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1))
 let cover = fixture("cover", NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
-let child = Process()
-child.executableURL = probe
-child.arguments = [String(getpid()), nonce]
+let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                       attributes: [.posixPermissions: 0o700])
+let phases = ["target", "cover", "overlap"]
 
 func finish(_ status: Int32) -> Never {
+    try? FileManager.default.removeItem(at: directory)
     target.close()
     cover.close()
     exit(status)
 }
 
-DispatchQueue.main.async {
+func runPhase(_ index: Int) {
+    let phase = phases[index]
+    let child = Process()
+    child.executableURL = probe
+    child.arguments = [String(getpid()), nonce, phase, directory.path]
     app.activate(ignoringOtherApps: true)
-    target.orderFrontRegardless()
-    cover.orderFrontRegardless()
+    if phase == "cover" { target.orderOut(nil) } else { target.orderFrontRegardless() }
+    if phase == "target" { cover.orderOut(nil) } else { cover.orderFrontRegardless() }
     target.displayIfNeeded()
     cover.displayIfNeeded()
     child.terminationHandler = { process in
         DispatchQueue.main.async {
-            finish(process.terminationStatus)
+            if process.terminationStatus != 0 || index + 1 == phases.count {
+                finish(process.terminationStatus)
+            }
+            runPhase(index + 1)
         }
     }
     do {
@@ -57,4 +66,5 @@ DispatchQueue.main.async {
         kill(child.processIdentifier, SIGKILL)
     }
 }
+DispatchQueue.main.async { runPhase(0) }
 app.run()

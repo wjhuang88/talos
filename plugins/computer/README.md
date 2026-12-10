@@ -97,9 +97,28 @@ Product entry points still require an authorized executor and target binding.
 | --- | --- | --- | --- |
 | X11 (private Xvfb) | Capture fixture supplies its own window identity | Covered borderless X11 target passed the XComposite pixel and lifetime checks above | GTK 4.24.2 AT-SPI fixture passed |
 | Wayland (nested niri 26.04) | Native inventory and focus passed on one IPC connection | Start returned success; the Winit backend supplied no GBM device and delivered no frame | GTK 4.24.2 AT-SPI fixture passed |
-| GNOME Wayland | Untested | Untested | Untested |
-| KDE Plasma Wayland | Untested | Untested | Untested |
-| COSMIC Wayland | Untested | Untested | Untested |
+| Mutter 51.2 (headless, default plugin) | Untested | Untested | GTK AT-SPI Unicode replacement and stale-target refusal passed |
+| Full GNOME Shell Wayland session | Untested | Untested | Untested |
+| KWin 6.8.4 (virtual Wayland output) | Untested | Untested | GTK AT-SPI Unicode replacement and stale-target refusal passed |
+| Full KDE Plasma Wayland session | Untested | Untested | Untested |
+| cosmic-comp (Winit over Xvfb) | Untested | Untested | GTK AT-SPI Unicode replacement and stale-target refusal passed |
+| Full COSMIC Wayland session | Untested | Untested | Untested |
+
+Mutter ran with its default plugin and `--headless --no-x11 --virtual-monitor 800x600`.
+The COSMIC fixture used Arch package `cosmic-comp 1:1.12.0-1` (binary revision
+`0681eaf68324d2afd8cac175d1e10a22b7d34cdf`) with `COSMIC_BACKEND=winit` and
+`--no-xwayland` over a private Xvfb display. In each session GTK connected over
+Wayland and independently read back the text. Both replays rejected stale targets
+after window recreation and returned an indeterminate receipt when the target
+exited during mutation. [Mutter run evidence](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573309975)
+
+The KWin run used an isolated D-Bus session with software rendering and an 800×600
+virtual output. Start the compositor inside the disposable fixture environment with
+`kwin_wayland --virtual --socket wayland-qualify --width 800 --height 600`.
+Once the socket is ready, set `WAYLAND_DISPLAY=wayland-qualify`, `GDK_BACKEND=wayland`
+and `GTK_A11Y=atspi` for the existing GTK fixture and AT-SPI probe. The fixture
+verified the text in its own process after replacement and reported loss of the
+reply when the target exited during mutation. [Run evidence](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573198418)
 
 At niri revision `8ed0da4`, the screencast implementation requests a GBM
 device before initializing PipeWire. Both Winit and Headless return `None`.

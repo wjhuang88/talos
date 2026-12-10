@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1246 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests design and development closure for #1192. |
-| Implementation PR | #1249 (provider ingress and Agent admission) |
+| Implementation PR | #1249 (provider ingress), #1251 (SDK and default registries), #1250 (semantic observation), #1253 (CLI diagnostics), #1255 (SDK interruption), #1257 (accessibility selection) |
 | Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Record independently reviewed product-entry tests and native and E2E residuals. |
 
@@ -33,4 +33,10 @@ The merged C host and D helper permit local composition work once its claim take
 
 ## Provider ingress validation
 
-The signed Gemini native HTTP fixture runs the real provider, Agent session and injected ComputerHost. The executor receives one capabilities request under an exact grant and zero under denial. Both cases send the tool response and signed model turn on the next HTTP request. Compatibility fixtures check original bytes, duplicate rejection and signed public projection. These tests use an instrumented executor. Native platform qualification, semantic observation and application entry-point acceptance remain open.
+The signed Gemini native HTTP fixture runs the real provider, Agent session and injected ComputerHost. The executor receives one capabilities request under an exact grant and zero under denial. Both cases send the tool response and signed model turn on the next HTTP request. Compatibility fixtures check original bytes, duplicate rejection and signed public projection. These tests use an instrumented executor. The implementation reached main in `91edbcf17879afa830b0dba17a88866d8843b538`.
+
+## Product integration evidence
+
+SDK injection and default registry tests reached main in `92a9ea43830c9ea1ced69113bed38a21bcd69d65` (#1251). They exercise explicit SDK registration and inspect the default CLI, TUI and Desktop tool inventories. Native executor selection in those applications remains open.
+
+The #1257 candidate at `62651492` covers explicit selection between two adapters sharing a desktop. The computer-enabled tools library suite passed 51 tests with `cargo test --locked -p talos-tools --features computer --lib`. Instrumented adapters verify that revocation during qualification or before the first execution poll produces zero dispatches and zero fallback queries. E and F own native qualification. Full G acceptance still requires product integration with qualified adapters and the trusted carrier.

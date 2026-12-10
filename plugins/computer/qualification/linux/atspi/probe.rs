@@ -188,7 +188,17 @@ async fn registry_replay(
             continue;
         }
         assert_eq!(refs.elements.len(), 1);
-        assert!(refs.elements[0].observation == refs.observation);
+        let target = refs.elements[0];
+        assert!(target.observation == refs.observation);
+        assert!(inventory.contains_editable(target));
+        let mut stale = target;
+        stale.observation.observation = uuid::Uuid::nil();
+        assert!(!inventory.contains_editable(stale));
+        assert_eq!(
+            inventory.replace(stale, "stale", deadline, || true).await,
+            Refused
+        );
+        assert!(inventory.contains_editable(target));
         assert_eq!(
             inventory
                 .replace(
@@ -206,6 +216,7 @@ async fn registry_replay(
                 .await,
             Refused
         );
+        assert!(!inventory.contains_editable(target));
         writes += 1;
     }
     assert_eq!(writes, 2);
