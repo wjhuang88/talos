@@ -4,8 +4,12 @@ Use a disposable unlocked macOS desktop. The candidate enumerates visible window
 Record macOS and Xcode versions, screen recording permission, display scale and
 the probe digest with the result. Run first with Screen Recording denied.
 The probe checks its own CoreGraphics permission before enumerating windows.
-For that case require exit code 77, the denial diagnostic, and zero pixel counts.
-Repeat with permission granted and require exit code zero and both pixel counts.
+With permission denied, expect exit 77 and the diagnostic
+`screen recording permission denied before inventory`. This path exits before
+sampling, so the probe prints no pixel-count lines. With permission granted,
+expect exit 0 and four lines in order: `target target`, `cover cover`,
+`overlap cover`, and `overlap target`. Each reports dimensions and the number
+of central RGBA pixels. The probe checks window IDs internally.
 Recheck the permission after changing it or relaunching the terminal.
 
 In a clean xcap checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`,
