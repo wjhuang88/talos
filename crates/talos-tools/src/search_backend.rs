@@ -12,6 +12,8 @@ use thiserror::Error;
 
 // Controlled transport infrastructure used by the protected compatibility route.
 mod transport;
+// Inactive, stateless hosted MCP search execution; no router registration.
+mod hosted_mcp;
 // Owner for one prepared manifest, candidate set and shared dispatch budget.
 mod composition;
 // Owned bridge from prepared composition into the core network invocation carrier.
