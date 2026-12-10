@@ -12,11 +12,11 @@ Status: Active (effective only upon claim PR merge).
 | Work Slice | HOST-TRUST-002 / #1241 documentary threat-model and proposed ADR |
 | Claimed At | 2026-12-09 |
 | Source Issue | #1241 |
-| Governance Claim PR | Draft number pending backfill |
+| Governance Claim PR | [#1247](https://github.com/wjhuang88/talos/pull/1247) |
 | Authorization Mode | Independent review |
 | Authorization Evidence | [Maintainer research intake](https://github.com/wjhuang88/talos/issues/919#issuecomment-7518699789) |
 | Implementation PR | Pending effective claim |
-| Last Updated | 2026-12-09 |
+| Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Independent security review records viability or infeasibility and residuals for #919. |
 
 Story: HOST-TRUST-002 / #1241 — In Progress upon claim merge.
