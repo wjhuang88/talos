@@ -63,15 +63,28 @@ Locked graph inspection on the source tree of `9766061a` against `7d5e2087` cove
 
 ### Operator limits and failure handling
 
-A hosted invocation has one 30-second transport budget. Initialize, initialized notification, tools/list and tools/call share a ceiling of four sequential POSTs, 16 KiB per POST and 64 KiB outbound in total. The shared transport allows eight request units for compound hops. A proxy hop consumes the same invocation budget. Redirect allowance is zero. Response limits are 64 KiB per response and 256 KiB per invocation. The decoder bounds SSE events at 32, JSON nesting at 32 and tokens at 8192.
+Preparation accepts a nonblank query of at most 4096 UTF-8 bytes and a requested result count of 1–20. The 30-second transport deadline starts when execution constructs the transport. Initialize, initialized notification, tools/list and tools/call share a ceiling of four sequential POSTs, 16 KiB per POST and 64 KiB outbound in total. The shared transport allows eight request units for compound hops. A proxy hop consumes the same invocation budget. Redirect allowance is zero. Response limits are 64 KiB per response and 256 KiB per invocation. The decoder bounds SSE events at 32, JSON nesting at 32 and tokens at 8192. Joined SSE data is bounded at 16 KiB per event. Projection admits at most 20 rows and 32 KiB of text, with URL, title and snippet capped at 2048, 512 and 2048 bytes respectively.
 
-A 401 or 403 ends the invocation with an authentication error, 429 with a rate-limit error, and 5xx with an HTTP error. Protocol, schema, tool, result and budget failures terminate the sequence. Cancellation, deadline expiry and loss of authority stop further sends. Cancellation after a POST has been sent cannot undo remote processing. For rollback, revert the isolated hosted execution change and its model dependency edge in the manifests and locks together, then rerun generic stdio and HTTP/SSE compatibility checks.
+A 401 or 403 ends the invocation with an authentication error, 429 with a rate-limit error, and 5xx with an HTTP error. Protocol, schema, tool, result and budget failures terminate the sequence. Cancellation, deadline expiry and loss of authority stop further sends. Authorization is checked at logical send boundaries. An already-started CONNECT/TLS/POST compound hop can finish after revocation. Cancellation after transmission cannot undo remote processing. For rollback, revert the isolated hosted execution change and its model dependency edge in the manifests and locks together, then rerun generic stdio and HTTP/SSE compatibility checks.
+
+Terminal errors use the following codes. Hosted suffixes below use the `hosted_mcp_` prefix.
+
+| Condition | Suffix |
+|---|---|
+| Invalid query or requested count, outbound budget exceeded | `invalid_query`, `outbound_limit` |
+| HTTP 401/403, 429, other unexpected non-2xx status reaching the status check | `auth`, `rate_limit`, `http_status_<status>` |
+| Unexpected success status or malformed protocol, response metadata, version or correlation ID | `invalid_protocol`, `invalid_response_metadata`, `invalid_version`, `invalid_id` |
+| JSON depth, token or SSE event budget exceeded | `json_depth`, `json_tokens`, `sse_limit` |
+| Tool schema mismatch, RPC failure, tool-reported failure | `schema`, `rpc_error`, `tool_error` |
+| Invalid result projection, empty results | `invalid_result`, `no_results` |
+
+Transport errors retain the `search_transport_` prefix. Scope, authority, proxy, address and redirect failures use `invalid_request`, `unauthorized`, `unsupported_proxy`, `address_denied` and `redirect_denied`. Connection failures use `dns_failed`, `connection_refused`, `network_failed` or `request_failed`. Budget, encoding and timeout failures use `request_limit`, `response_limit`, `response_encoding` or `deadline`.
 
 ### Source validation and graph provenance
 
 [CI #5244](https://github.com/wjhuang88/talos/actions/runs/47669394398) passed all 12 jobs on `a315f8cd7e1ad35075a4b91a7ad17c19743ce934` against `36923e7584bdeb086480ed340f2afe59c521dbe6`, including native workspace validation and issue/owner reconciliation. The [advisory source review](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7460232446) found no blocking source issue. Protected authorization and merge-time CAS remain open.
 
-The historical [macOS graph receipt](https://github.com/wjhuang88/talos/actions/runs/47315352932/job/144982678612) executed the [locked graph assertions](https://github.com/wjhuang88/talos/blob/680edbb278d4e12f3ccf4d5bcdb4878b8e0384e6/scripts/i339_final_graph_receipt.py) at `680edbb2` against `73667070`. The job passed the graph assertions even though the overall workflow failed. This receipt covers five target-specific normal trees, isolated network activation, SDK feature selection and workspace rmcp rows. The later inspection at `9766061a` has no linked execution receipt here. Current-head graph reproduction, Windows dev-feature unification and applicability of Linux musl, all-target/all-feature and MSRV checks remain open for explicit disposition. Native CI success alone does not establish these results.
+The historical [macOS graph receipt](https://github.com/wjhuang88/talos/actions/runs/47315352932/job/144982678612) executed the [locked graph assertions](https://github.com/wjhuang88/talos/blob/680edbb278d4e12f3ccf4d5bcdb4878b8e0384e6/scripts/i339_final_graph_receipt.py) at `680edbb2` against `73667070`. The job passed the graph assertions even though the overall workflow failed. This receipt covers five target-specific normal trees, isolated network activation, SDK feature selection and workspace rmcp rows. The later inspection at `9766061a` has no linked execution receipt here. At `3e162eaf` the five-target receipt and two musl target trees passed against `36923e75`. Windows Desktop normal/build/dev trees added only feature-empty rmcp for both architectures. See [PR #1059](https://github.com/wjhuang88/talos/pull/1059) for the commands and [CI #5246](https://github.com/wjhuang88/talos/actions/runs/47735241923) for the 12 native and governance job results. Archived command output and expanded build/MSRV dispositions remain pending. Native CI success alone does not establish these results.
 
 ## Completion evidence
 
