@@ -135,6 +135,18 @@ async fn registry_replay(
             .await
             .ok_or("observe")?;
         assert!(snapshot.observation.window == *window);
+        let receipt = snapshot.domain_receipt();
+        assert_eq!(
+            receipt["semantic_observed"]["observation"]["window"],
+            serde_json::to_value(window)?
+        );
+        assert_eq!(
+            receipt["semantic_observed"]["elements"]
+                .as_array()
+                .ok_or("missing semantic elements")?
+                .len(),
+            snapshot.elements.len()
+        );
         if snapshot.elements.is_empty() {
             empty_count += 1;
             let next = inventory
