@@ -126,6 +126,8 @@ mod tests {
         };
         let anthropic_start = block(r#""name":"computer","input":{}"#);
         let invalid_routes = [
+            ("delta", r#"{"index":0,"delta":{"type":"input_json_delta","partial_json":"{}","text":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"delta":{"type":"input_json_delta","partial_json":"{}","partial_json":"private-route-sentinel"}}"#),
             ("delta", r#"{"index":0,"delta":{"type":"text_delta","text":"private-route-sentinel"}}"#),
             ("delta", r#"{"index":0,"delta":{"type":"thinking_delta","thinking":"private-route-sentinel"}}"#),
             ("delta", r#"{"index":0,"index":1,"delta":{"type":"input_json_delta","partial_json":"private-route-sentinel"}}"#),

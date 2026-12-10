@@ -98,13 +98,21 @@ struct ThinkingBlockState {
 #[derive(serde::Deserialize)]
 struct BlockRoute {
     index: u32,
-    delta: Option<DeltaRoute>,
+    delta: Option<Box<serde_json::value::RawValue>>,
 }
 
 #[derive(serde::Deserialize)]
 struct DeltaRoute {
     #[serde(rename = "type")]
     kind: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolInputDelta {
+    #[serde(rename = "type")]
+    kind: String,
+    partial_json: String,
 }
 
 fn block_route(event: &str) -> Option<BlockRoute> {
@@ -373,7 +381,24 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                             .await;
                         return;
                     };
-                    if tool_use_blocks.contains_key(&index) != (route.kind == "input_json_delta") {
+                    if let Some(block) = tool_use_blocks.get_mut(&index) {
+                        match serde_json::from_str::<ToolInputDelta>(route.get()) {
+                            Ok(delta) if delta.kind == "input_json_delta" => {
+                                block.input_json.push_str(&delta.partial_json);
+                                continue;
+                            }
+                            _ => {
+                                let _ = tx
+                                    .send(AgentEvent::Error {
+                                        message: "invalid tool input delta".into(),
+                                    })
+                                    .await;
+                                return;
+                            }
+                        }
+                    }
+                    if !matches!(serde_json::from_str::<DeltaRoute>(route.get()), Ok(delta) if delta.kind != "input_json_delta")
+                    {
                         let _ = tx
                             .send(AgentEvent::Error {
                                 message: "content delta conflicts with active block".into(),
@@ -389,15 +414,6 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                                     delta: text.clone(),
                                 })
                                 .await;
-                        }
-                    }
-                    if let Some(partial) = data.get("delta")
-                        && partial.get("type").and_then(|t| t.as_str()) == Some("input_json_delta")
-                    {
-                        if let Some(json_str) = partial.get("partial_json").and_then(|p| p.as_str())
-                            && let Some(block) = tool_use_blocks.get_mut(&index)
-                        {
-                            block.input_json.push_str(json_str);
                         }
                     }
                     if let Some(delta) = data.get("delta") {
