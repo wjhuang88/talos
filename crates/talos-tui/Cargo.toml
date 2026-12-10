@@ -12,9 +12,9 @@ rust-version.workspace = true
 notify = { version = "8.2.0", default-features = false, features = ["macos_kqueue"] }
 ignore = "0.4.33"
 gix = { version = "0.90.0", default-features = false, features = ["basic", "status", "revision", "blob-diff", "index", "sha1"] }
-talos-core = { version = "0.11.6", path = "../talos-core" }
-talos-permission = { version = "0.11.6", path = "../talos-permission" }
-talos-conversation = { version = "0.11.6", path = "../talos-conversation" }
+talos-core = { version = "0.11.7", path = "../talos-core" }
+talos-permission = { version = "0.11.7", path = "../talos-permission" }
+talos-conversation = { version = "0.11.7", path = "../talos-conversation" }
 ratatui = { version = "0.30", features = ["scrolling-regions"] }
 unicode-width = "0.2"
 unicode-segmentation = "1.13.3"
@@ -24,12 +24,12 @@ futures = "0.3.34"
 serde_json = "1.0.151"
 tui-markdown = "0.3.9"
 mermaid-text = "0.57"
-talos-text = { version = "0.11.6", path = "../talos-text", features = ["code-intelligence"] }
+talos-text = { version = "0.11.7", path = "../talos-text", features = ["code-intelligence"] }
 
 [dev-dependencies]
 tokio = { version = "1.53.1", features = ["test-util"] }
 tempfile = "3"
-talos-plugin = { version = "0.11.6", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
+talos-plugin = { version = "0.11.7", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
 
 [features]
 # Explicit acceptance invocation requires independently built real Bundles.
