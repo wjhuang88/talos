@@ -95,11 +95,39 @@ struct ThinkingBlockState {
     signature: String,
 }
 
-fn original_tool_input(event_text: &str) -> Result<String, ()> {
+#[derive(serde::Deserialize)]
+struct BlockRoute {
+    index: u32,
+    delta: Option<Box<serde_json::value::RawValue>>,
+}
+
+#[derive(serde::Deserialize)]
+struct DeltaRoute {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolInputDelta {
+    #[serde(rename = "type")]
+    kind: String,
+    partial_json: String,
+}
+
+fn block_route(event: &str) -> Option<BlockRoute> {
+    let mut lines = event
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("data:"));
+    let route = serde_json::from_str(lines.next()?).ok()?;
+    lines.next().is_none().then_some(route)
+}
+
+fn original_tool_input(event_text: &str, protected: bool) -> Result<String, ()> {
     #[derive(serde::Deserialize)]
     struct Start {
-        #[serde(rename = "type")]
-        _kind: String,
+        #[serde(default, rename = "type")]
+        _kind: Option<String>,
         #[serde(rename = "index")]
         _index: u32,
         content_block: Block,
@@ -111,7 +139,7 @@ fn original_tool_input(event_text: &str) -> Result<String, ()> {
         #[serde(rename = "id")]
         _id: String,
         #[serde(rename = "name")]
-        _name: String,
+        name: String,
         input: Box<serde_json::value::RawValue>,
     }
     let lines: Vec<_> = event_text
@@ -123,7 +151,21 @@ fn original_tool_input(event_text: &str) -> Result<String, ()> {
     }
     let start: Start = serde_json::from_str(lines[0].trim()).map_err(|_| ())?;
     let raw = start.content_block.input.get();
-    talos_core::tool::BrowserRawArguments::parse_original(raw).map_err(|_| ())?;
+    if !protected {
+        return Ok(String::new());
+    }
+    if start.content_block.name == "computer" {
+        // A streamed tool_use starts with an empty object followed by input_json_delta.
+        if !raw
+            .strip_prefix('{')
+            .and_then(|inner| inner.strip_suffix('}'))
+            .is_some_and(|inner| inner.trim().is_empty())
+        {
+            talos_core::computer::ComputerRequest::parse(raw.as_bytes()).map_err(|_| ())?;
+        }
+    } else {
+        talos_core::tool::BrowserRawArguments::parse_original(raw).map_err(|_| ())?;
+    }
     Ok(raw.to_owned())
 }
 
@@ -277,21 +319,25 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                                 .and_then(|n| n.as_str())
                                 .unwrap_or("")
                                 .to_string();
-                            let original_input = if tx.is_browser(&name) {
-                                match original_tool_input(&event_text) {
-                                    Ok(input) => Some(input),
-                                    Err(()) => {
-                                        let _ = tx
-                                            .send(AgentEvent::Error {
-                                                message: "invalid original browser arguments"
-                                                    .into(),
-                                            })
-                                            .await;
-                                        return;
-                                    }
+                            if tool_use_blocks.contains_key(&index) {
+                                let _ = tx
+                                    .send(AgentEvent::Error {
+                                        message: "duplicate active tool block".into(),
+                                    })
+                                    .await;
+                                return;
+                            }
+                            let protected = tx.is_browser(&name);
+                            let original_input = match original_tool_input(&event_text, protected) {
+                                Ok(input) => protected.then_some(input),
+                                Err(()) => {
+                                    let _ = tx
+                                        .send(AgentEvent::Error {
+                                            message: "invalid original browser arguments".into(),
+                                        })
+                                        .await;
+                                    return;
                                 }
-                            } else {
-                                None
                             };
                             tool_use_blocks.insert(
                                 index,
@@ -323,6 +369,43 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 }
                 Some("content_block_delta") => {
+                    let Some(BlockRoute {
+                        index,
+                        delta: Some(route),
+                    }) = block_route(&event_text)
+                    else {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "invalid content delta route".into(),
+                            })
+                            .await;
+                        return;
+                    };
+                    if let Some(block) = tool_use_blocks.get_mut(&index) {
+                        match serde_json::from_str::<ToolInputDelta>(route.get()) {
+                            Ok(delta) if delta.kind == "input_json_delta" => {
+                                block.input_json.push_str(&delta.partial_json);
+                                continue;
+                            }
+                            _ => {
+                                let _ = tx
+                                    .send(AgentEvent::Error {
+                                        message: "invalid tool input delta".into(),
+                                    })
+                                    .await;
+                                return;
+                            }
+                        }
+                    }
+                    if !matches!(serde_json::from_str::<DeltaRoute>(route.get()), Ok(delta) if delta.kind != "input_json_delta")
+                    {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "content delta conflicts with active block".into(),
+                            })
+                            .await;
+                        return;
+                    }
                     if let Some(text) = extract_text_delta(&data) {
                         text_accumulator.push_str(&text);
                         if !tx.buffers_compat_text(protocol) {
@@ -331,16 +414,6 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                                     delta: text.clone(),
                                 })
                                 .await;
-                        }
-                    }
-                    if let Some(partial) = data.get("delta")
-                        && partial.get("type").and_then(|t| t.as_str()) == Some("input_json_delta")
-                    {
-                        let index = data.get("index").and_then(|i| i.as_u64()).unwrap_or(0) as u32;
-                        if let Some(json_str) = partial.get("partial_json").and_then(|p| p.as_str())
-                            && let Some(block) = tool_use_blocks.get_mut(&index)
-                        {
-                            block.input_json.push_str(json_str);
                         }
                     }
                     if let Some(delta) = data.get("delta") {
@@ -368,7 +441,14 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 }
                 Some("content_block_stop") => {
-                    let index = data.get("index").and_then(|i| i.as_u64()).unwrap_or(0) as u32;
+                    let Some(BlockRoute { index, delta: None }) = block_route(&event_text) else {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "invalid content stop route".into(),
+                            })
+                            .await;
+                        return;
+                    };
                     if let Some(block) = tool_use_blocks.remove(&index)
                         && emit_tool_block(&tx, block).await.is_err()
                     {
@@ -513,12 +593,8 @@ pub(crate) fn parse_invocation_text_calls(
             .find(close)
             .ok_or("unterminated compatibility tool block")?;
         if sender.is_browser(&call.name) {
-            let arguments = crate::browser_text_arguments::extract(&inner[..end], &call.name)?;
-            events.push(ProviderInvocationEvent::BrowserToolCall {
-                id: call.id,
-                name: call.name,
-                arguments,
-            });
+            let raw = crate::browser_text_arguments::extract(&inner[..end], &call.name)?;
+            events.push(crate::openai_sse::protected_call(call.id, call.name, raw)?);
         } else {
             events.push(ProviderInvocationEvent::Legacy(AgentEvent::ToolCall {
                 call,
@@ -824,7 +900,7 @@ mod tests {
             "\"name\":\"browser\",\"input\":{\"url\":\"https://a.test\",",
             "\"url\":\"https://b.test\"}}}"
         );
-        assert!(original_tool_input(event).is_err());
+        assert!(original_tool_input(event, true).is_err());
     }
 
     #[tokio::test]

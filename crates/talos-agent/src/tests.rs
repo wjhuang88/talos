@@ -551,7 +551,9 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
             .execute_original_tool(
                 &context,
                 &call,
-                talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
+                crate::prepared_execution::OriginalArguments::Browser(
+                    talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
+                ),
             )
             .await;
         assert_eq!(first.output.result.is_error, denied);
@@ -562,7 +564,10 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                 .execute_original_tool(
                     &context,
                     &call,
-                    talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
+                    crate::prepared_execution::OriginalArguments::Browser(
+                        talos_core::tool::BrowserRawArguments::parse_original("{}")
+                            .expect("arguments"),
+                    ),
                 )
                 .await;
             assert!(replay.output.result.is_error);
