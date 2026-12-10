@@ -90,6 +90,16 @@ pub struct EditableObservation {
     pub elements: Vec<ElementRef>,
 }
 
+impl EditableObservation {
+    /// Encode the host's semantic observation receipt without exposing native locators.
+    pub fn domain_receipt(&self) -> serde_json::Value {
+        serde_json::json!({"semantic_observed": {
+            "observation": self.observation,
+            "elements": self.elements.iter().map(|reference| reference.element).collect::<Vec<_>>(),
+        }})
+    }
+}
+
 /// A session inventory bound to one authorized accessibility connection.
 pub struct WindowInventory {
     connection: Connection,

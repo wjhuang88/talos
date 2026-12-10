@@ -1,10 +1,10 @@
 //! Host-side limits for model-visible desktop metadata.
 
 use std::sync::Arc;
-use talos_core::computer::ComputerOperation;
 use talos_core::computer::{
     ComputerExecutor, ComputerFailure, ComputerRequest, ComputerRequestError, ComputerSuccess,
 };
+use talos_core::computer::{ComputerOperation, InputTarget, ObservationRef};
 use talos_core::provider::EphemeralImage;
 use talos_core::tool::{PreparedExecutionOutput, ToolExecutionOutput};
 use tokio::sync::Mutex;
@@ -14,13 +14,21 @@ use tokio_util::sync::CancellationToken;
 /// Shared dispatch and quarantine state owned by a managed desktop backend.
 /// Backend handles for the same desktop must refer to the same state.
 pub struct DesktopDispatch {
-    ready: Mutex<bool>,
+    state: Mutex<DispatchState>,
+}
+
+struct DispatchState {
+    ready: bool,
+    pixel: Option<(ObservationRef, u32, u32)>,
 }
 
 impl Default for DesktopDispatch {
     fn default() -> Self {
         Self {
-            ready: Mutex::new(true),
+            state: Mutex::new(DispatchState {
+                ready: true,
+                pixel: None,
+            }),
         }
     }
 }
@@ -158,14 +166,14 @@ impl PreparedComputerRequest<'_> {
             .filter(|grant| grant.request == self.request)
             .ok_or(ComputerHostError::Denied)?;
         let deadline = self.deadline.min(grant.expires);
-        let mut ready = tokio::select! {
+        let mut state = tokio::select! {
             biased;
             () = self.revocation.cancelled() => return Err(ComputerHostError::Revoked),
             () = sleep_until(deadline) => return Err(ComputerHostError::Expired),
             () = grant.revoked.cancelled() => return Err(ComputerHostError::Revoked),
-            guard = self.host.executor.desktop_dispatch().ready.lock() => guard,
+            guard = self.host.executor.desktop_dispatch().state.lock() => guard,
         };
-        if !*ready {
+        if !state.ready {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
         }
         if self.revocation.is_cancelled() || grant.revoked.is_cancelled() {
@@ -174,9 +182,37 @@ impl PreparedComputerRequest<'_> {
         if Instant::now() >= deadline {
             return Err(ComputerHostError::Expired);
         }
+        let operation = self.request.clone().into_operation();
+        match &operation {
+            ComputerOperation::Click {
+                target: InputTarget::Pixel { observation, x, y },
+            }
+            | ComputerOperation::Scroll {
+                target: InputTarget::Pixel { observation, x, y },
+                ..
+            } => {
+                if !state
+                    .pixel
+                    .as_ref()
+                    .is_some_and(|(id, width, height)| id == observation && x < width && y < height)
+                {
+                    return Err(ComputerHostError::Execution(ComputerFailure::StaleTarget));
+                }
+            }
+            _ => {}
+        }
+        // A new observation supersedes the previous pixel basis even if capture fails.
+        if matches!(
+            operation,
+            ComputerOperation::Observe(_)
+                | ComputerOperation::ObserveSemantic(_)
+                | ComputerOperation::CloseSession { .. }
+        ) {
+            state.pixel = None;
+        }
         let cancellation = self.revocation.child_token();
         let _cancel_on_drop = cancellation.clone().drop_guard();
-        *ready = false;
+        state.ready = false;
         let execution = self
             .host
             .executor
@@ -198,14 +234,13 @@ impl PreparedComputerRequest<'_> {
                     .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?
             }
         };
-        *ready = true;
+        state.ready = true;
         let output = receipt.map_err(ComputerHostError::Execution)?;
         if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
             || Instant::now() >= deadline
         {
             return Err(ComputerHostError::Execution(ComputerFailure::Indeterminate));
         }
-        let operation = self.request.clone().into_operation();
         validate_receipt(&operation, &output.result)?;
         let metadata = project_metadata(&output.result)?;
         let mut projected = PreparedExecutionOutput::from(ToolExecutionOutput::success(metadata));
@@ -240,6 +275,15 @@ impl PreparedComputerRequest<'_> {
                         .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
                 }
             }
+        }
+        if let ComputerSuccess::Observed {
+            observation,
+            width,
+            height,
+            ..
+        } = &output.result
+        {
+            state.pixel = Some((observation.clone(), *width, *height));
         }
         Ok(projected)
     }
@@ -410,6 +454,9 @@ fn validate_receipt(
             }
             windows.iter().all(|window| window.session == *session)
         }
+        (Op::ObserveSemantic(target), Success::SemanticObserved { observation, .. }) => {
+            target == &observation.window
+        }
         (
             Op::Observe(target),
             Success::Observed {
@@ -445,7 +492,8 @@ pub fn project_metadata(result: &ComputerSuccess) -> Result<String, ProjectionEr
         ComputerSuccess::Applications(items) => items.len(),
         ComputerSuccess::Windows(items) => items.len(),
         ComputerSuccess::Capabilities(items) => items.len(),
-        ComputerSuccess::Observed { elements, .. } => elements.len(),
+        ComputerSuccess::Observed { elements, .. }
+        | ComputerSuccess::SemanticObserved { elements, .. } => elements.len(),
         ComputerSuccess::Completed {} | ComputerSuccess::SessionOpened(_) => 1,
     };
     if count > MAX_DESKTOP_ITEMS {
@@ -524,7 +572,7 @@ mod tests {
             .execute()
             .await;
         assert!(matches!(result, Err(ComputerHostError::Denied)));
-        let slot = host.executor.desktop_dispatch().ready.lock().await;
+        let slot = host.executor.desktop_dispatch().state.lock().await;
         let pending = host
             .prepare(bytes, later, token.clone())
             .expect("valid request");
@@ -750,6 +798,148 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn semantic_observation_with_capture_denied_never_dispatches_pixel_input() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use talos_core::computer::{ComputerOutput, ElementRef, WindowRef};
+
+        struct SemanticOnly;
+        impl ComputerPermissionResolver for SemanticOnly {
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                if matches!(
+                    request.clone().into_operation(),
+                    ComputerOperation::Observe(_)
+                ) {
+                    return None;
+                }
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    Instant::now() + std::time::Duration::from_secs(30),
+                    CancellationToken::new(),
+                ))
+            }
+        }
+        struct Backend {
+            state: DesktopDispatch,
+            calls: AtomicUsize,
+        }
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Backend {
+            async fn execute(
+                &self,
+                request: ComputerRequest,
+            ) -> Result<ComputerOutput, ComputerFailure> {
+                let count = self.calls.fetch_add(1, Ordering::SeqCst);
+                let result = match request.into_operation() {
+                    ComputerOperation::ObserveSemantic(window) => {
+                        let elements = if count == 0 {
+                            vec![]
+                        } else {
+                            vec![window.window]
+                        };
+                        let observation = ObservationRef {
+                            observation: if count == 0 {
+                                window.session
+                            } else {
+                                window.window
+                            },
+                            window,
+                        };
+                        ComputerSuccess::SemanticObserved {
+                            observation,
+                            elements,
+                        }
+                    }
+                    ComputerOperation::SetValue { target, value } => {
+                        assert_eq!(target.element, target.observation.window.window);
+                        assert_eq!(value, "replacement");
+                        ComputerSuccess::Completed {}
+                    }
+                    _ => panic!("unexpected capture or input dispatch"),
+                };
+                Ok(ComputerOutput {
+                    result,
+                    image: None,
+                })
+            }
+        }
+        #[async_trait::async_trait]
+        impl ManagedComputerExecutor for Backend {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.state
+            }
+            async fn execute_managed(
+                &self,
+                request: ComputerRequest,
+                _: CancellationToken,
+            ) -> Result<ComputerOutput, ComputerFailure> {
+                self.execute(request).await
+            }
+        }
+        async fn run(
+            host: &ComputerHost,
+            op: ComputerOperation,
+        ) -> Result<PreparedExecutionOutput, ComputerHostError> {
+            let bytes =
+                serde_json::to_vec(&ComputerRequest::new(op).expect("request")).expect("serialize");
+            host.prepare(
+                &bytes,
+                Instant::now() + std::time::Duration::from_secs(30),
+                CancellationToken::new(),
+            )?
+            .execute_with_attachments()
+            .await
+        }
+        let backend = Arc::new(Backend {
+            state: DesktopDispatch::default(),
+            calls: AtomicUsize::new(0),
+        });
+        let host = ComputerHost::new(backend.clone(), Arc::new(SemanticOnly));
+        let window: WindowRef = serde_json::from_value(serde_json::json!({"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"})).expect("window");
+        assert!(matches!(
+            run(&host, ComputerOperation::Observe(window.clone())).await,
+            Err(ComputerHostError::Denied)
+        ));
+        for count in 0..2 {
+            let output = run(&host, ComputerOperation::ObserveSemantic(window.clone()))
+                .await
+                .expect("semantic snapshot");
+            assert!(output.images.is_empty());
+            let ComputerSuccess::SemanticObserved {
+                observation,
+                elements,
+            } = serde_json::from_str(&output.output.result.content).expect("metadata")
+            else {
+                panic!("semantic result")
+            };
+            assert_eq!(elements.len(), count);
+            if let Some(element) = elements.first() {
+                run(
+                    &host,
+                    ComputerOperation::SetValue {
+                        target: ElementRef {
+                            observation: observation.clone(),
+                            element: *element,
+                        },
+                        value: "replacement".into(),
+                    },
+                )
+                .await
+                .expect("semantic write");
+            }
+            let target = InputTarget::Pixel {
+                observation,
+                x: 0,
+                y: 0,
+            };
+            assert!(matches!(
+                run(&host, ComputerOperation::Click { target }).await,
+                Err(ComputerHostError::Execution(ComputerFailure::StaleTarget))
+            ));
+        }
+        assert_eq!(backend.calls.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
     async fn only_separately_authorized_observations_transfer_live_pixels() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         struct AllowCapture {
@@ -771,6 +961,8 @@ mod tests {
         }
         struct Camera {
             dispatch: DesktopDispatch,
+            width: u32,
+            height: u32,
             png: Vec<u8>,
             expiry: std::time::Instant,
         }
@@ -780,8 +972,17 @@ mod tests {
                 &self,
                 request: ComputerRequest,
             ) -> Result<talos_core::computer::ComputerOutput, ComputerFailure> {
-                let ComputerOperation::Observe(window) = request.into_operation() else {
-                    return Err(ComputerFailure::Unsupported);
+                let window = match request.into_operation() {
+                    ComputerOperation::Observe(window) => window,
+                    ComputerOperation::Click {
+                        target: InputTarget::Pixel { .. },
+                    } => {
+                        return Ok(talos_core::computer::ComputerOutput {
+                            result: ComputerSuccess::Completed {},
+                            image: None,
+                        });
+                    }
+                    _ => return Err(ComputerFailure::Unsupported),
                 };
                 let observation = talos_core::computer::ObservationRef {
                     observation: window.window,
@@ -790,8 +991,8 @@ mod tests {
                 Ok(talos_core::computer::ComputerOutput {
                     result: ComputerSuccess::Observed {
                         observation,
-                        width: 1,
-                        height: 1,
+                        width: self.width,
+                        height: self.height,
                         elements: Vec::new(),
                     },
                     image: EphemeralImage::png(self.png.clone(), self.expiry),
@@ -811,64 +1012,107 @@ mod tests {
                 self.execute(request).await
             }
         }
-        let mut png = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::new_rgb8(1, 1)
-            .write_to(&mut png, image::ImageFormat::Png)
-            .expect("encode PNG");
-        let png = png.into_inner();
-        let expiry = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        for allowed_checks in 0..=2 {
-            let disclose = allowed_checks == 2;
-            let host = ComputerHost::new(
-                Arc::new(Camera {
-                    dispatch: DesktopDispatch::default(),
-                    png: png.clone(),
-                    expiry,
-                }),
-                Arc::new(AllowCapture {
-                    allowed_checks: AtomicUsize::new(allowed_checks),
-                }),
-            );
-            let payload = br#"{"version":"talos.computer.executor/v1","operation":{"observe":{"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"}}}"#;
-            let tool = ManagedComputerTool::new(
-                Arc::new(host),
-                CancellationToken::new(),
-                std::time::Duration::from_secs(30),
-            );
-            let tool: &dyn AgentTool = &tool;
-            assert!(
-                tool.execute(serde_json::from_slice(payload).expect("parsed input"))
+        for scale in [1, 2] {
+            let (width, height) = (160 * scale, 100 * scale);
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::new_rgb8(width, height)
+                .write_to(&mut png, image::ImageFormat::Png)
+                .expect("encode PNG");
+            let png = png.into_inner();
+            let expiry = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            for allowed_checks in 0..=2 {
+                let disclose = allowed_checks == 2;
+                let host = ComputerHost::new(
+                    Arc::new(Camera {
+                        dispatch: DesktopDispatch::default(),
+                        png: png.clone(),
+                        width,
+                        height,
+                        expiry,
+                    }),
+                    Arc::new(AllowCapture {
+                        allowed_checks: AtomicUsize::new(allowed_checks),
+                    }),
+                );
+                let payload = br#"{"version":"talos.computer.executor/v1","operation":{"observe":{"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"}}}"#;
+                let host = Arc::new(host);
+                let tool = ManagedComputerTool::new(
+                    host.clone(),
+                    CancellationToken::new(),
+                    std::time::Duration::from_secs(30),
+                );
+                let tool: &dyn AgentTool = &tool;
+                assert!(
+                    tool.execute(serde_json::from_slice(payload).expect("parsed input"))
+                        .await
+                        .is_error
+                );
+                let mut output = tool
+                    .prepare_computer_invocation(payload)
                     .await
-                    .is_error
-            );
-            let mut output = tool
-                .prepare_computer_invocation(payload)
-                .await
-                .expect("original observation")
-                .authorize()
-                .await
-                .expect("exact approval")
-                .execute_with_attachments()
-                .await;
-            assert!(!output.output.result.is_error);
-            let projection = tool.project_result(&output.output.result);
-            assert_eq!(
-                projection.persistence_content,
-                "desktop invocation finished"
-            );
-            assert_eq!(projection.display_content, "desktop invocation finished");
-            assert_eq!(output.images.len(), usize::from(disclose));
-            if disclose {
-                let image = output.images.pop().expect("single attachment");
-                assert_eq!(image.into_live_png(), Some((png.clone(), expiry)));
+                    .expect("original observation")
+                    .authorize()
+                    .await
+                    .expect("exact approval")
+                    .execute_with_attachments()
+                    .await;
+                assert!(!output.output.result.is_error);
+                let projection = tool.project_result(&output.output.result);
+                assert_eq!(
+                    projection.persistence_content,
+                    "desktop invocation finished"
+                );
+                assert_eq!(projection.display_content, "desktop invocation finished");
+                assert_eq!(output.images.len(), usize::from(disclose));
+                if disclose {
+                    let image = output.images.pop().expect("single attachment");
+                    assert_eq!(image.into_live_png(), Some((png.clone(), expiry)));
+                }
+                let metadata: serde_json::Value =
+                    serde_json::from_str(&output.output.result.content).expect("metadata JSON");
+                assert_eq!(
+                    metadata["observed"].as_object().expect("observation").len(),
+                    4
+                );
+                assert!(output.output.next_provider_parts.is_empty());
+                assert_eq!(metadata["observed"]["width"], width);
+                assert_eq!(metadata["observed"]["height"], height);
+                let observation: ObservationRef =
+                    serde_json::from_value(metadata["observed"]["observation"].clone())
+                        .expect("snapshot identity");
+                for (x, y, valid) in [
+                    (width - 1, height - 1, true),
+                    (width, 0, false),
+                    (0, height, false),
+                ] {
+                    let request = ComputerRequest::new(ComputerOperation::Click {
+                        target: InputTarget::Pixel {
+                            observation: observation.clone(),
+                            x,
+                            y,
+                        },
+                    })
+                    .expect("click");
+                    let bytes = serde_json::to_vec(&request).expect("serialize");
+                    let result = host
+                        .prepare(
+                            &bytes,
+                            Instant::now() + std::time::Duration::from_secs(30),
+                            CancellationToken::new(),
+                        )
+                        .expect("prepare click")
+                        .execute()
+                        .await;
+                    if valid {
+                        result.expect("inside source pixels");
+                    } else {
+                        assert!(matches!(
+                            result,
+                            Err(ComputerHostError::Execution(ComputerFailure::StaleTarget))
+                        ));
+                    }
+                }
             }
-            let metadata: serde_json::Value =
-                serde_json::from_str(&output.output.result.content).expect("metadata JSON");
-            assert_eq!(
-                metadata["observed"].as_object().expect("observation").len(),
-                4
-            );
-            assert!(output.output.next_provider_parts.is_empty());
         }
     }
 
