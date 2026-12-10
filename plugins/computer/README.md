@@ -98,8 +98,17 @@ Product entry points still require an authorized executor and target binding.
 | X11 (private Xvfb) | Capture fixture supplies its own window identity | Covered borderless X11 target passed the XComposite pixel and lifetime checks above | GTK 4.24.2 AT-SPI fixture passed |
 | Wayland (nested niri 26.04) | Native inventory and focus passed on one IPC connection | Start returned success; the Winit backend supplied no GBM device and delivered no frame | GTK 4.24.2 AT-SPI fixture passed |
 | GNOME Wayland | Untested | Untested | Untested |
-| KDE Plasma Wayland | Untested | Untested | Untested |
+| KWin 6.8.4 (virtual Wayland output) | Untested | Untested | GTK AT-SPI Unicode replacement and stale-target refusal passed |
+| Full KDE Plasma Wayland session | Untested | Untested | Untested |
 | COSMIC Wayland | Untested | Untested | Untested |
+
+The KWin run used an isolated D-Bus session with software rendering and an 800×600
+virtual output. Start the compositor inside the disposable fixture environment with
+`kwin_wayland --virtual --socket wayland-qualify --width 800 --height 600`.
+Once the socket is ready, set `WAYLAND_DISPLAY=wayland-qualify`, `GDK_BACKEND=wayland`
+and `GTK_A11Y=atspi` for the existing GTK fixture and AT-SPI probe. The fixture
+verified the text in its own process after replacement and reported loss of the
+reply when the target exited during mutation. [Run evidence](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573198418)
 
 At niri revision `8ed0da4`, the screencast implementation requests a GBM
 device before initializing PipeWire. Both Winit and Headless return `None`.
