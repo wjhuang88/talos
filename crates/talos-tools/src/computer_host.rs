@@ -269,7 +269,7 @@ impl PreparedComputerRequest<'_> {
             }
             Ok(())
         };
-        let executor = self.host.select_executor(&operation, &check_authority)?;
+        let executor = self.host.select_executor(&operation, check_authority)?;
         check_authority()?;
         let cancellation = self.revocation.child_token();
         let _cancel_on_drop = cancellation.clone().drop_guard();
