@@ -76,6 +76,15 @@ pub trait AgentTool: Send + Sync {
         Err(super::PreparedInvocationError::Denied)
     }
 
+    /// Prepare original desktop transport bytes. Composition must pass the unmodified
+    /// provider payload; unadapted tools and wrappers deny this route.
+    async fn prepare_computer_invocation(
+        &self,
+        _original: &[u8],
+    ) -> Result<Box<dyn super::PreparedToolInvocation>, super::PreparedInvocationError> {
+        Err(super::PreparedInvocationError::Denied)
+    }
+
     /// Selects and validates the execution mode before permission evaluation.
     ///
     /// Schema validation remains owned by [`ToolRegistry`](super::ToolRegistry).

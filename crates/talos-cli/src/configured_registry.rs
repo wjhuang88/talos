@@ -38,7 +38,7 @@ fn register_builtin(
 
 fn build_product_registry(
     shared: SharedToolContributions,
-    scheduler_tools: Vec<Arc<dyn AgentTool>>,
+    caller_tools: Vec<Arc<dyn AgentTool>>,
     todo_contributions: Vec<ToolContribution>,
 ) -> Result<ToolRegistry> {
     let mut registry = ToolRegistry::new();
@@ -56,14 +56,14 @@ fn build_product_registry(
     register_builtin(&mut registry, shared.git_read)?;
     register_builtin(&mut registry, shared.git_mutation)?;
     register_builtin(&mut registry, todo_contributions)?;
-    for tool in scheduler_tools {
+    for tool in caller_tools {
         registry.register(tool);
     }
     Ok(registry)
 }
 
 pub(crate) fn build_print_tool_registry_with_search(
-    scheduler_tools: Vec<Arc<dyn AgentTool>>,
+    caller_tools: Vec<Arc<dyn AgentTool>>,
     workspace_root: PathBuf,
     search: SearchToolConfiguration,
 ) -> Result<ToolRegistry> {
@@ -71,7 +71,7 @@ pub(crate) fn build_print_tool_registry_with_search(
         contribution_groups_with_search(SharedToolProfile::Product, workspace_root, search)?;
     build_product_registry(
         shared,
-        scheduler_tools,
+        caller_tools,
         default_todo_tool_contributions(Uuid::new_v4()),
     )
 }
@@ -79,7 +79,7 @@ pub(crate) fn build_print_tool_registry_with_search(
 pub(crate) fn build_tui_tool_registry_with_search(
     workspace_root: PathBuf,
     session_id: Uuid,
-    scheduler_tools: Vec<Arc<dyn AgentTool>>,
+    caller_tools: Vec<Arc<dyn AgentTool>>,
     atomic_create: Option<talos_core::tool::SharedAtomicCreateCapability>,
     language_provider: Option<LoadedLanguageContext>,
     search: SearchToolConfiguration,
@@ -93,7 +93,7 @@ pub(crate) fn build_tui_tool_registry_with_search(
     )?;
     build_product_registry(
         shared,
-        scheduler_tools,
+        caller_tools,
         default_todo_tool_contributions(session_id),
     )
 }
@@ -124,6 +124,55 @@ pub(crate) fn build_mcp_tool_registry_with_search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_registries_preserve_explicit_managed_computer_registration() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let tool: Arc<dyn AgentTool> = crate::computer_entry::managed_tool();
+        let print = build_print_tool_registry_with_search(
+            vec![tool.clone()],
+            workspace.path().to_owned(),
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("print/inline registry");
+        let tui = build_tui_tool_registry_with_search(
+            workspace.path().to_owned(),
+            Uuid::new_v4(),
+            vec![tool.clone()],
+            None,
+            None,
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("TUI registry");
+        for registry in [print, tui] {
+            let registered = registry.get("computer").expect("explicit managed host");
+            assert!(std::ptr::addr_eq(registered, tool.as_ref()));
+        }
+    }
+
+    #[test]
+    fn print_inline_and_tui_omit_computer_without_an_injected_host() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let print = build_print_tool_registry_with_search(
+            Vec::new(),
+            workspace.path().to_owned(),
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("print/inline registry");
+        let tui = build_tui_tool_registry_with_search(
+            workspace.path().to_owned(),
+            Uuid::new_v4(),
+            Vec::new(),
+            None,
+            None,
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("TUI registry");
+        for registry in [print, tui] {
+            assert!(registry.get("computer").is_none());
+            assert!(registry.get("read").is_some());
+        }
+    }
 
     #[test]
     fn configured_product_and_mcp_keep_web_search_builtin_identity() {

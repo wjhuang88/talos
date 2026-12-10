@@ -1,6 +1,10 @@
 # I357 Managed desktop host
 
-Status: Active upon claim merge after B delivery
+Status: Complete
+
+Completion Commit: 47e13442e893f54e99376e069425e5ea9419b4b6
+
+Validation: independently reviewed implementation and passing CI in [#1218](https://github.com/wjhuang88/talos/pull/1218).
 
 [COMPUTER-001-C](../backlog/active/COMPUTER-001-C-host-admission.md) owns the runnable managed-tool conformance suite and SDK reference. The suite must drive permission resolution and the final dispatch gate through the same API an embedding host uses, observe executor call counts and inspect the output sent to the model and durable history.
 

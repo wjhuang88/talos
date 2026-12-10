@@ -129,6 +129,7 @@ fn every_v1_operation_round_trips_as_original_bytes() {
         json!({"list_applications":{"session":id}}),
         json!({"list_windows":{"session":id}}),
         json!({"observe":window}),
+        json!({"observe_semantic":window}),
         json!({"focus_window":window}),
         json!({"click":{"target":pixel}}),
         json!({"click":{"target":{"element":element}}}),

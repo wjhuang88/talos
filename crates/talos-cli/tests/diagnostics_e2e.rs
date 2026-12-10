@@ -156,3 +156,20 @@ fn json_output_workspace_root_is_valid_json_string() {
         "workspace_root must be a JSON string, not raw path"
     );
 }
+
+#[test]
+fn computer_diagnostic_runs_without_a_display_or_session() {
+    let workspace = tempdir().expect("workspace");
+    let output = Command::new(talos_bin())
+        .args(["diagnostics", "computer"])
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DBUS_SESSION_BUS_ADDRESS")
+        .current_dir(workspace.path())
+        .output()
+        .expect("diagnostics");
+    assert!(output.status.success());
+    let message = String::from_utf8(output.stdout).expect("text");
+    assert!(message.contains("no configured desktop executor"));
+    assert!(message.contains("RuntimeBuilder::tool"));
+}

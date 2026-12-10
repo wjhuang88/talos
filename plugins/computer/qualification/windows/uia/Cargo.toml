@@ -1,0 +1,8 @@
+[workspace]
+
+[package]
+name = "i360-uia-qualification"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+uiautomation = "=0.25.3"

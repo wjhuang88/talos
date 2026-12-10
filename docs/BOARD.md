@@ -1,6 +1,10 @@
-[I357 managed desktop host](backlog/active/COMPUTER-001-C-host-admission.md) — #1192 / C, activation requires B delivery and #1215 merge.
+## v0.11.7 / #1252
 
-[I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
+[Patch release owner](tasks/2026-12-10-v0117-publication.md). Release candidate in #1256.
+
+[I357 managed desktop host](backlog/active/COMPUTER-001-C-host-admission.md) — COMPUTER-001-C complete; implementation merged in #1218.
+
+[I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
 
 ## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
 
@@ -561,4 +565,11 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.
 
-[I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, activation after B delivery and #1216 merge.
+[I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
+[I359 Linux desktop backend](backlog/active/COMPUTER-001-F-linux-backend.md) — COMPUTER-001-F / #1192, AT-SPI inventory in review via #1239.
+
+[I360 Windows and macOS desktop backend](backlog/active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192, capture fixtures merged via #1232 and #1237, native execution pending.
+
+[I361 operator-selected native Git trust study](iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
+
+[I362 Explicit computer executor composition](backlog/active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192, activation on claim merge.

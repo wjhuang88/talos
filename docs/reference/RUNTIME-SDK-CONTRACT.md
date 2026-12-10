@@ -17,6 +17,42 @@ The [runnable external consumer](../../crates/talos-core/tests/computer_contract
 cargo test --locked -p talos-core --test computer_contract
 ```
 
+### Managed desktop host
+
+Enable the optional `computer` feature of `talos-tools` for the managed host API. Supply one persistent `DesktopDispatch` per desktop through the backend, a `ManagedComputerExecutor` that acknowledges cancellation after cleanup, and a host-owned `ComputerPermissionResolver`. Give `ManagedComputerTool::new` the host, a session cancellation token and a finite timeout. Registration and permission resolution are separate operations. A resolver can inspect the exact validated request before dispatch; image disclosure has a separate default-deny decision.
+
+The standalone CLI reports its current desktop executor availability with `talos diagnostics computer`. This diagnostic can run without a desktop session.
+
+For SDK composition, register the prepared tool on the builder before starting the runtime:
+
+```rust
+let tool = talos_tools::computer_host::ManagedComputerTool::new(
+    std::sync::Arc::new(host),
+    session_cancellation.child_token(),
+    std::time::Duration::from_secs(30),
+);
+let runtime = talos_runtime::RuntimeBuilder::new()
+    .provider(provider)
+    .tool(std::sync::Arc::new(tool))
+    .build()?;
+```
+
+The embedding application owns the parent cancellation token. Cancel it when the desktop grant or session ends. The runtime advertises the tool to an integrity-aware provider only after explicit registration. Registration and a text-only turn perform zero desktop operations. The SDK integration test exercises both the default and injected configurations:
+
+```sh
+cargo test --locked -p talos-runtime --test i362_computer_composition
+```
+
+Both CLI print and inline startup accept a prepared managed tool from their in-process caller. The TUI asks its caller for a tool using the current session UUID each time it prepares a runtime. Desktop opens the durable session before asking for its tool, so a failed restore cannot request a binding. The stock application launchers supply no host. Installing a native helper alone does not enable these entry points.
+
+When two adapters serve the same desktop, attach the qualified accessibility adapter with `ComputerHost::with_accessibility_executor`. Both adapters must return the same persistent `DesktopDispatch`. For semantic observation, element invocation and value changes, the host checks the accessibility adapter first. Implement `supports_semantic` using previously established capability and target information. Return `Ok(false)` only when the capability is unavailable. Propagate denial, revocation, stale targets and uncertain effects as errors. The host can select the other adapter only before dispatch. Explicit pixel observations use the primary executor.
+
+An embedding host supplies the original transport bytes to `AgentTool::prepare_computer_invocation`, consumes the preparation through `authorize`, runs its final hook, then consumes the authorization through `execute_with_attachments`. Preserve the session token across related calls. If execution loses its cleanup receipt, subsequent dispatch through every host sharing that desktop state returns indeterminate. Establish backend quiescence before replacing the host. Pass images only to the immediate provider request and use `project_result` for history and display. The embedded mock tests exercise these paths with:
+
+```sh
+cargo test --locked -p talos-tools --no-default-features --features computer --lib computer_host::tests
+```
+
 ### I316 process input migration (next minor only)
 
 The direct `talos-tools` public structs `BashInput`, `ExecInput` and `ExecStep`
@@ -1251,3 +1287,12 @@ turn ID and does not authorize re-delivery. A first submission rejected with
 SDK source compatibility: downstream exhaustive matches on the pre-1.0 enums
 `SubmissionKind` and `SubmissionRejectionReason` must handle the new variants
 when upgrading. Previously serialized variants keep their original encoding.
+
+## Model-initiated image reads
+
+Register the workspace-scoped `read_image` tool and pass the selected model's
+confirmed capability to `RuntimeBuilder::image_input_capability`. Only
+`ImageInputCapability::Supported` presents the tool to the provider. Omitted,
+unknown and unsupported capabilities hide it. The host's permission policy
+still controls each read. When switching models, rebuild the runtime with the
+new provider and its capability. User-selected images use `StructuredSubmission`.

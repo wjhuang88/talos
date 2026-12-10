@@ -39,9 +39,19 @@ use crate::registry::{
 use crate::skill_runtime::{RuntimeSkills, apply_runtime_skills, discover_runtime_skills};
 use talos_tools::CapStdAtomicCreateCapability;
 
+/// Supplies a managed tool for the session being prepared, including after a session switch.
+pub(crate) type SessionComputerTool = Arc<
+    dyn Fn(uuid::Uuid) -> Option<Arc<talos_tools::computer_host::ManagedComputerTool>>
+        + Send
+        + Sync,
+>;
+
 /// Inputs that are stable across all runtime reconstructions in one TUI process.
 #[derive(Clone)]
 pub(crate) struct TuiRuntimeBuilder {
+    #[cfg(test)]
+    provider_override: Option<Arc<dyn talos_core::provider::LanguageModel>>,
+    computer: Option<SessionComputerTool>,
     hooks: Arc<HookRegistry>,
     workspace_root: PathBuf,
     session_manager: SessionManager,
@@ -114,6 +124,9 @@ impl TuiRuntimeBuilder {
         mock: bool,
     ) -> Self {
         Self {
+            #[cfg(test)]
+            provider_override: None,
+            computer: None,
             hooks,
             workspace_root,
             session_manager,
@@ -124,6 +137,11 @@ impl TuiRuntimeBuilder {
             auto_control: None,
             auto_report_sink: None,
         }
+    }
+
+    pub(crate) fn with_computer(mut self, computer: Option<SessionComputerTool>) -> Self {
+        self.computer = computer;
+        self
     }
 
     pub(crate) fn with_auto_control(mut self, control: AutoPermissionControl) -> Self {
@@ -171,6 +189,9 @@ impl TuiRuntimeBuilder {
         };
         let provider = build_provider(&runtime_config, &api_key, self.mock)?;
 
+        #[cfg(test)]
+        let provider = self.provider_override.clone().unwrap_or(provider);
+
         let mcp_runtime = McpSessionRuntime::start(&runtime_config.mcp, self.hooks.clone())
             .await
             .context("failed to start MCP runtime")?;
@@ -190,7 +211,12 @@ impl TuiRuntimeBuilder {
             crate::mode_print::configured_registry::build_tui_tool_registry_with_search(
                 self.workspace_root.clone(),
                 session.id,
-                Vec::new(),
+                self.computer
+                    .as_ref()
+                    .and_then(|bind| bind(session.id))
+                    .into_iter()
+                    .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
+                    .collect(),
                 atomic_create_capability.clone(),
                 language_provider_context,
                 search,
@@ -319,5 +345,66 @@ impl TuiRuntimeBuilder {
         initial_history: Vec<Message>,
     ) -> Result<BuiltTuiRuntime> {
         Ok(self.prepare(config, session).await?.finish(initial_history))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn preparing_each_session_resolves_its_own_computer_binding() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().to_owned();
+        let manager = SessionManager::with_dir(root.join("sessions"));
+        let first = manager
+            .create_session("first", "workspace")
+            .expect("first session");
+        let second = manager
+            .create_session("second", "workspace")
+            .expect("second session");
+        let (ui, _outputs) = tokio::sync::mpsc::unbounded_channel();
+        let approval = Arc::new(TuiApprovalHandler::new(ui, root.clone()));
+        let (bindings, mut requests) = tokio::sync::mpsc::unbounded_channel();
+        let selected = first.id;
+        let mut builder = TuiRuntimeBuilder::new(
+            Arc::new(HookRegistry::new()),
+            root,
+            manager,
+            approval,
+            Vec::new(),
+            false,
+            true,
+        )
+        .with_computer(Some(Arc::new(move |id| {
+            bindings.send(id).expect("test receiver");
+            (id == selected).then(crate::computer_entry::managed_tool)
+        })));
+        let config = Config::default();
+        for session in [&first, &second, &first] {
+            builder.provider_override = Some(Arc::new(crate::computer_entry::InspectDefinitions {
+                registered: session.id == selected,
+            }));
+            let prepared = builder
+                .prepare(&config, session)
+                .await
+                .expect("prepare session");
+            assert_eq!(
+                prepared
+                    .agent
+                    .run("text only".into())
+                    .await
+                    .expect("TUI turn"),
+                "done"
+            );
+            assert_eq!(
+                requests.try_recv().expect("one binding request"),
+                session.id
+            );
+            assert!(matches!(
+                requests.try_recv(),
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+            ));
+        }
     }
 }

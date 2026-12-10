@@ -11,6 +11,8 @@ use clap::Subcommand;
 /// Subcommands for `talos diagnostics`.
 #[derive(Subcommand, Clone)]
 pub(crate) enum DiagnosticsCommand {
+    /// Explain desktop tool availability in this CLI without querying the desktop.
+    Computer,
     /// Print a read-only status summary (release, toolchain, session format,
     /// workspace trust, residual gates). Secrets are masked.
     Status {
@@ -23,6 +25,27 @@ pub(crate) enum DiagnosticsCommand {
 /// Entry point for `talos diagnostics` subcommands.
 pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()> {
     match command {
+        DiagnosticsCommand::Computer => {
+            let registry =
+                crate::mode_print::configured_registry::build_print_tool_registry_with_search(
+                    Vec::new(),
+                    std::env::current_dir()?,
+                    Default::default(),
+                )?;
+            if registry
+                .get("computer")
+                .is_some_and(|tool| tool.requires_original_invocation())
+            {
+                println!(
+                    "Computer tool registered. Each desktop operation requires host authorization."
+                );
+            } else {
+                println!(
+                    "Computer tool unavailable: this CLI has no configured desktop executor. Embedding applications can register a ManagedComputerTool with RuntimeBuilder::tool."
+                );
+            }
+            Ok(())
+        }
         DiagnosticsCommand::Status { json } => run_diagnostics_status(json),
     }
 }

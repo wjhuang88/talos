@@ -403,10 +403,21 @@ mod tests {
             .launch()
             .await
             .expect("launcher succeeds");
-        let control = launched.control;
-        let _ = launched.events;
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        assert!(control.terminate().await.is_ok());
+        let mut events = launched.events;
+        match events
+            .recv()
+            .await
+            .expect("launcher must report completion")
+        {
+            BackgroundProcessEvent::Exited(exit) => assert!(exit.success),
+            BackgroundProcessEvent::SupervisionFailed(error) => panic!("{error}"),
+            BackgroundProcessEvent::Output(_) => panic!("true should produce no output"),
+        }
+        launched
+            .control
+            .terminate()
+            .await
+            .expect("terminate already-exited group");
     }
 
     #[tokio::test]

@@ -917,6 +917,7 @@ pub use talos_core::message::{
     AgentEvent, AssistantReasoning, ContentDigest, ContentPart, Message, MessageToolResult,
     ReasoningBlock, StopReason, SystemCacheMarker, SystemCacheType, ToolCall, Usage,
 };
+pub use talos_core::model::ImageInputCapability;
 pub use talos_core::provider::{
     DecisionRequestLimits, EphemeralImage, LanguageModel, ProviderError, ProviderInvocationEvent,
     ProviderInvocationStream, ProviderProgress, ProviderResult, Receiver, ToolDefinition,
@@ -1245,6 +1246,7 @@ impl SandboxFallbackHandler for RuntimeSandboxFallbackHandler {
 /// permission-aware adapter, and unresolved `Ask` decisions are denied instead
 /// of being executed.
 pub struct RuntimeBuilder {
+    image_input_capability: ImageInputCapability,
     provider: Option<Arc<dyn LanguageModel>>,
     tools: Vec<RuntimeToolRegistration>,
     workspace_root: PathBuf,
@@ -1325,6 +1327,7 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            image_input_capability: ImageInputCapability::Unknown,
             provider: None,
             tools: Vec::new(),
             workspace_root: PathBuf::from("."),
@@ -1361,6 +1364,15 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn provider(mut self, provider: Arc<dyn LanguageModel>) -> Self {
         self.provider = Some(provider);
+        self
+    }
+
+    /// Sets the selected model's image-input capability. Only a confirmed
+    /// supported model is offered a registered `read_image` tool. The default
+    /// is unknown. Rebuild the runtime with the new capability when switching models.
+    #[must_use]
+    pub fn image_input_capability(mut self, capability: ImageInputCapability) -> Self {
+        self.image_input_capability = capability;
         self
     }
 
@@ -1873,7 +1885,8 @@ impl RuntimeBuilder {
                 self.sandbox_fallback_policy,
                 fallback_handler,
             )
-        };
+        }
+        .with_image_input_supported(self.image_input_capability.allows_attachment());
         agent
             .enable_model_checkpoint_tools()
             .map_err(|error| RuntimeError::Agent(AgentError::ToolError(error.to_string())))?;
@@ -5177,6 +5190,17 @@ mod tests {
     #[cfg(feature = "local-storage")]
     #[tokio::test]
     async fn i334_sdk_durable_shutdown_interrupts_active_turn() {
+        check_durable_interrupt(false).await;
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_sdk_durable_standalone_interrupt() {
+        check_durable_interrupt(true).await;
+    }
+
+    #[cfg(feature = "local-storage")]
+    async fn check_durable_interrupt(standalone: bool) {
         use talos_session::SessionRuntimeLease;
 
         for explicit in [false, true] {
@@ -5202,10 +5226,31 @@ mod tests {
                 builder.durable_session(session.clone())
             };
             tokio::time::timeout(Duration::from_secs(30), async {
-                let runtime = builder.build_async().await.expect("build runtime");
+                let mut runtime = builder.build_async().await.expect("build runtime");
                 runtime.submit("interrupt probe").await.expect("submit");
                 entered.notified().await;
                 assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
+                if standalone {
+                    runtime.interrupt().await.expect("interrupt active turn");
+                    loop {
+                        match runtime.next_event().await.expect("runtime event") {
+                            SessionEvent::TurnEvent {
+                                payload: TurnEventPayload::Completed { status },
+                                ..
+                            } => {
+                                assert!(matches!(status, TurnCompletionStatus::Cancelled));
+                                break;
+                            }
+                            SessionEvent::Error { message } => panic!("{message}"),
+                            _ => {}
+                        }
+                    }
+                    assert!(SessionRuntimeLease::acquire(session.file_path()).is_err());
+                    release.notify_one();
+                    runtime.shutdown().await.expect("shutdown after interrupt");
+                    SessionRuntimeLease::acquire(session.file_path()).expect("released lease");
+                    return;
+                }
                 let timeout = Duration::from_secs(10);
                 let options = ShutdownOptions::interrupt(timeout).expect("valid interrupt timeout");
                 let report = runtime

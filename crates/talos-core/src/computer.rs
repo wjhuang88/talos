@@ -54,6 +54,8 @@ pub enum ComputerOperation {
     },
     /// Request a fresh observation of a window returned by inventory.
     Observe(WindowRef),
+    /// Request a fresh accessibility snapshot without capture or pixel coordinates.
+    ObserveSemantic(WindowRef),
     /// Request focus for one inventoried window.
     FocusWindow(WindowRef),
     /// Click once at an observation-relative pixel or semantic element.
@@ -180,6 +182,8 @@ pub enum ComputerCapability {
     ListWindows,
     /// Support for the corresponding domain operation.
     Observe,
+    /// Accessibility-only observation, independent of pixel capture permission.
+    ObserveSemantic,
     /// Support for the corresponding domain operation.
     FocusWindow,
     /// Support for the corresponding domain operation.
@@ -218,6 +222,13 @@ pub enum ComputerSuccess {
         /// Height in source pixels.
         height: u32,
         /// Semantic element tokens scoped to this snapshot.
+        elements: Vec<uuid::Uuid>,
+    },
+    /// Accessibility snapshot issued without capturing pixels.
+    SemanticObserved {
+        /// Fresh identity, scoped to the requested window.
+        observation: ObservationRef,
+        /// Accessibility element tokens within this snapshot.
         elements: Vec<uuid::Uuid>,
     },
     /// The executor confirmed completion of the requested action.

@@ -58,13 +58,23 @@ Separate permission for startup/probe, inventory, observe/capture, semantic and 
 
 A/B design may proceed while PLUGIN-002 progresses; no implementation until effective child claim, accepted decisions and dependencies. C/D and E/F may parallelize only with distinct non-overlapping owners/claims. G cannot claim production E2E before reviewed transport; H/I may not duplicate PLUGIN-002 implementation or release ownership. Exact scope and child owner files finalized at intake, no iteration numbers reserved.
 
+## Backend selection acceptance for E, F and G
+
+For semantic observation, InvokeElement and SetValue, prefer the platform accessibility interface (Windows UI Automation, macOS Accessibility, Linux AT-SPI) when the control exposes the requested operation and the backend can verify its identity and authorization at dispatch. Preserve the requested effect: text replacement, text insertion and a physical key event have different semantics. Pixel capture uses its own window binding and capture grant.
+
+Exercise selection with two instrumented backends offering the same operation. An eligible accessibility backend must receive the call and the alternate backend must receive zero calls. If the capability is unavailable before dispatch, consider another backend only when it independently meets the same operation, authorization and target-binding requirements. On denial, revocation, stale identity, or uncertain delivery, assert zero alternate calls and zero retries. Record the selected interface and actual results for each platform during native acceptance.
+
+G must exercise a semantic-only observation through the managed host with capture permission denied. Return the session, window, fresh observation identity and editable element identities, including a valid observation for a window with zero controls. Require zero screenshot calls and zero image bytes. For a writable control, verify an authorized SetValue succeeds using the same identities. For a pixel-targeted operation using that semantic-only observation, require refusal before input dispatch.
+
+For an independently authorized pixel observation, bind source-pixel dimensions to the captured window and validate the image against them. Exercise the existing image receipt and disclosure path at 1× and 2×. In the [GTK/X11 measurement](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7551993794), AT-SPI reported 160 × 100 at both scales while the same window measured 320 × 200 pixels at 2×. The existing v1 host requires positive pixel dimensions for every observation. Record the compatible contract or migration decision before changing that public API and retain the existing pixel receipt fixtures.
+
 ## Completion / governance
 
 User-facing docs: tool availability, consent and OS permission setup, supported platform matrix, SDK explicit injection, failure diagnostics and migration/installation via #1189. Test negative cases, multiple sessions, stale target/coordinates, Unicode/DPI, malformed/oversized messages, helper crash/timeout/cancel, zero unauthorized effects, ephemeral screenshot budgets/privacy, no implicit permission escalation; native platform runs separate from cross-checks. Use pinned toolchain, --locked, fmt/clippy/tests and release_preflight as applicable, both governance validators and exact-head CI, independent security/API review, merge CAS. Record actual commit, CI, reviewer, device/session, backend revision, bundle digest and limitations. Never mark Complete without pre-existing implementation evidence and owner-first closeout.
 
 Required Reads: AGENTS.md; docs/sop/REQUIREMENT-INTAKE.md, NEW-FEATURE.md, AGENT-COLLABORATION.md, START-ITERATION.md, DOC-CHECK.md, LOCAL-DEV.md; ADR-027/072/073/086; docs/reference/I295-BROWSER-HOST-MIGRATION.md; PLUGIN-002 owner and #1189; WEB-007/#452 and #618/#683; HOST-TRUST-001 and #1033 as relevant. Upstream candidate references: https://github.com/trycua/cua/tree/main/libs/cua-driver and https://github.com/agent-sh/computer-use-linux (pin and inspect in A).
 
-Resume: A documentary feasibility completed through #1211 (I355). Select B for the versioned contract, strict schema, SDK injection and mock conformance. Native E/F/G and #1189 carrier/delivery gates remain open.
+Resume: A documentary feasibility completed through #1211 (I355). B contract delivered in #1214 and C host delivered in #1218. D mock helper delivered in #1219. I359 selects F on merge of #1222. Review Linux dependency and platform decisions before native implementation. E activates through I360 on merge of #1224. G–I and #1189 carrier/delivery gates remain open.
 
 ## State/Status Owners
 
@@ -76,3 +86,7 @@ This owner is authoritative for the domain Epic; child owner documents will be c
 - [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md), [WEB-007](WEB-007-optional-managed-browser-tool-core.md), [WEB-007-F](WEB-007-F-frame-aware-contract.md), [HOST-TRUST-001](HOST-TRUST-001-external-native-program-trust.md).
 - [ADR-027](../../decisions/027-plugin-runtime-boundary.md), [ADR-072](../../decisions/072-capability-provider-bundle-boundary.md), [ADR-073](../../decisions/073-bundle-manifest-migration-contract.md), [ADR-086](../../decisions/086-frame-aware-browser-invocation-boundary.md), [I295 migration](../../reference/I295-BROWSER-HOST-MIGRATION.md).
 - #1033 and existing native trust decisions before any process-hardening or dependency work.
+
+### 2026-12-10 G dependency clarification
+
+On merge of #1246, [G's explicit composition slice](COMPUTER-001-G-product-composition.md) may use the delivered C host and D helper interfaces to develop provider ingress, semantic observation and injected SDK/application entry points while E/F qualify native backends. The C/D/E/F dependency in the baseline table applies to full G acceptance. Record native standalone results separately from injected-host tests. Production end-to-end acceptance requires a reviewed transport. H/I retain their original carrier and distribution gates under #1189.

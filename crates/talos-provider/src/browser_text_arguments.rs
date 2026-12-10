@@ -2,7 +2,6 @@
 //! Envelope deserialization rejects duplicate routing keys before they can change tool identity.
 
 use serde::Deserialize;
-use talos_core::tool::BrowserRawArguments;
 
 /// Release only prose after the complete compatibility batch has passed validation.
 pub(crate) fn outside_tool_blocks(text: &str) -> Result<String, &'static str> {
@@ -38,10 +37,7 @@ struct Envelope<'a> {
     id: Option<&'a str>,
 }
 
-pub(crate) fn extract(
-    content: &str,
-    expected_name: &str,
-) -> Result<BrowserRawArguments, &'static str> {
+pub(crate) fn extract<'a>(content: &'a str, expected_name: &str) -> Result<&'a str, &'static str> {
     let content = content.trim();
     let (name, raw) = if content.starts_with('{') {
         let envelope: Envelope<'_> = serde_json::from_str(content)
@@ -58,12 +54,154 @@ pub(crate) fn extract(
     if name != expected_name {
         return Err("ambiguous protected compatibility tool identity");
     }
-    BrowserRawArguments::parse_original(raw).map_err(|_| "invalid original browser arguments")
+    Ok(raw)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::extract;
+    fn extract(
+        content: &str,
+        name: &str,
+    ) -> Result<talos_core::tool::BrowserRawArguments, &'static str> {
+        let raw = super::extract(content, name)?;
+        talos_core::tool::BrowserRawArguments::parse_original(raw)
+            .map_err(|_| "invalid original browser arguments")
+    }
+
+    #[test]
+    fn computer_compat_preserves_exact_bytes_and_rejects_duplicate_operation() {
+        use crate::{anthropic_stream::parse_invocation_text_calls, openai_sse::InvocationSender};
+        use talos_core::{provider::ProviderInvocationEvent, tool::ToolProtocol};
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let sender = InvocationSender::Original {
+            tx,
+            browser_tools: vec!["computer".into()],
+        };
+        for (valid, args) in [
+            (
+                true,
+                r#"{ "version":"talos.computer.executor/v1", "operation":{"capabilities":{}} }"#,
+            ),
+            (
+                false,
+                r#"{"version":"talos.computer.executor/v1","operation":{"capabilities":{},"capabilities":{}}}"#,
+            ),
+        ] {
+            let text =
+                format!(r#"<tool_call>{{"name":"computer","id":"c","args":{args}}}</tool_call>"#);
+            let events = parse_invocation_text_calls(&text, ToolProtocol::TalosStrict, &sender);
+            if valid {
+                let events = events.expect("valid nested request");
+                assert!(
+                    matches!(events.as_slice(), [ProviderInvocationEvent::ComputerToolCall { arguments, .. }] if arguments.as_ref() == args.as_bytes())
+                );
+            } else {
+                assert!(events.is_err());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn conflicting_stream_routes_emit_only_start_and_safe_error() {
+        use crate::openai_sse::InvocationSender;
+        use std::time::Duration;
+        use talos_core::{
+            message::AgentEvent, provider::ProviderInvocationEvent, tool::ToolProtocol,
+        };
+
+        let chunk = |tool| {
+            format!(
+                "data: {}\n\n",
+                serde_json::json!({"choices":[{"delta":{"tool_calls":[tool]}}]})
+            )
+        };
+        let start = chunk(
+            serde_json::json!({"index":0,"id":"a","function":{"name":"computer","arguments":"private-route-sentinel"}}),
+        );
+        let block = |fields: &str| {
+            format!(
+                "event: content_block_start\ndata: {{\"index\":0,\"content_block\":{{\"type\":\"tool_use\",\"id\":\"a\",{fields}}}}}\n\n"
+            )
+        };
+        let anthropic_start = block(r#""name":"computer","input":{}"#);
+        let invalid_routes = [
+            ("delta", r#"{"index":0,"delta":{"type":"input_json_delta","partial_json":"{}","text":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"delta":{"type":"input_json_delta","partial_json":"{}","partial_json":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"delta":{"type":"text_delta","text":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"delta":{"type":"thinking_delta","thinking":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"index":1,"delta":{"type":"input_json_delta","partial_json":"private-route-sentinel"}}"#),
+            ("delta", r#"{"delta":{"type":"input_json_delta","partial_json":"private-route-sentinel"}}"#),
+            ("stop", r#"{"index":4294967296}"#),
+            ("stop", r#"{"index":1,"index":0}"#),
+        ].map(|(kind, raw)| (true, format!("{anthropic_start}event: content_block_{kind}\ndata: {raw}\n\n")));
+        for (anthropic, body) in [
+            (
+                false,
+                start.clone()
+                    + &chunk(serde_json::json!({"index":0,"function":{"name":"ordinary"}})),
+            ),
+            (
+                false,
+                start + &chunk(serde_json::json!({"index":0,"id":"b"})),
+            ),
+            (
+                true,
+                anthropic_start
+                    + &block(r#""name":"ordinary","input":{"text":"private-route-sentinel"}"#),
+            ),
+            (
+                true,
+                block(
+                    r#""name":"computer","name":"ordinary","input":{"text":"private-route-sentinel"}"#,
+                ),
+            ),
+        ].into_iter().chain(invalid_routes) {
+            let mut server = mockito::Server::new_async().await;
+            let _mock = server.mock("GET", "/").with_body(body).create_async().await;
+            let response = reqwest::get(server.url()).await.expect("fixture response");
+            let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+            let sender = InvocationSender::Original {
+                tx,
+                browser_tools: vec!["computer".into()],
+            };
+            let timeout = Duration::from_secs(5);
+            if anthropic {
+                crate::anthropic_stream::parse_sse_stream_with_integrity(
+                    response,
+                    sender,
+                    timeout,
+                    timeout,
+                    ToolProtocol::Native,
+                )
+                .await;
+            } else {
+                crate::openai_sse::parse_sse_stream_with_integrity(
+                    response,
+                    sender,
+                    timeout,
+                    timeout,
+                    ToolProtocol::Native,
+                )
+                .await;
+            }
+            let mut errors = 0;
+            while let Some(event) = rx.recv().await {
+                match event {
+                    ProviderInvocationEvent::Legacy(AgentEvent::TurnStart) => {}
+                    ProviderInvocationEvent::Legacy(AgentEvent::ToolCallStarted { name }) => {
+                        assert_eq!(name, "computer")
+                    }
+                    ProviderInvocationEvent::Legacy(AgentEvent::Error { message }) => {
+                        assert!(!message.contains("private-route-sentinel"));
+                        errors += 1;
+                    }
+                    _ => panic!("unexpected event after conflicting routing"),
+                }
+            }
+            assert_eq!(errors, 1);
+        }
+    }
 
     #[tokio::test]
     async fn protected_text_sse_preserves_evidence_without_leaking_argument_text() {

@@ -1,0 +1,40 @@
+# I360 Windows and macOS Cua admission
+
+Status: Platform design under review. Native conformance pending.
+
+## Candidate boundary
+
+At Cua revision `984e28bed634c17e576cd294ad89c06d5197b834`, the upstream lockfile identifies both platform crates as 0.73.6. Windows resolves the windows crate to 0.61.3. macOS resolves objc2 to 0.5.2 and its AppKit bindings to 0.2.2; the platform manifest enables ScreenCaptureKit's macos_15_0 feature. Both target-specific manifests include clipboard-rs and both platform crates reference cursor-overlay. These are declared dependencies. Runtime availability, actual clipboard access, minimum deployable OS and redistribution coverage require separate checks on the selected artifact. [Lockfile](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/Cargo.lock) · [Windows manifest](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-windows/Cargo.toml) · [macOS manifest](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-macos/Cargo.toml)
+
+## Required adapter behavior
+
+Start from an explicitly supplied platform instance and a host-authorized session. Resolve opaque session/window references within that instance. Select the operation and exact target at dispatch; keep platform handles, process identifiers, window titles and full upstream replies out of persisted receipts. A lost instance invalidates its references. Preserve a typed uncertain result if an effect might have crossed the boundary before disconnect. Disable automatic redispatch.
+
+On Windows qualify background-targeted input separately from focus changes and foreground input. A refusal of the background path terminates that operation. On macOS query passive permission status before invoking any path that may prompt. Treat Screen Recording and Accessibility as independent grants. Validate final target identity and authorization again before image disclosure. The I360 two-window fixtures must demonstrate these behaviors on the selected native implementations.
+
+Keep platform integration confined to the optional exported helper. Record exact artifact digest, reachable libraries and notices before admission. H/I remain dependent on PLUGIN-002 for trusted carrier, installation and official release. The maintainer retained #1189 as unclaimed on 2026-12-09. [Disposition](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7539080339)
+
+## Window enumeration
+
+The Windows list_windows tool enumerates processes as well as windows, including when filtering by PID. Its blocking task uses unwrap_or_default on the join result. A worker failure can therefore produce the same empty inventory as a successful scan. Require a distinguishable platform error before using an empty result to invalidate references. On macOS the unfiltered path asks WindowServer for a Space snapshot and returns window titles, owning applications and geometry. The current Space filter defaults to false. The Talos adapter must project only the authorized session's opaque references. Neither source inspection nor the upstream read_only annotation establishes passive behavior on a native device. [Windows implementation](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-windows/src/tools/list_windows.rs) · [macOS implementation](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-macos/src/tools/list_windows.rs)
+
+## macOS permission checks
+
+At the pinned revision, permissions::status::current_status reads separate accessibility and screen_recording booleans using AXIsProcessTrusted and CGPreflightScreenCaptureAccess. Permission requests are separate functions. Use the status path for an explicit probe and qualify the entire startup path under the signed responsible identity. Never infer permission to disclose pixels from a nonempty window inventory. Native acceptance must include a populated test desktop with the Screen Recording grant withdrawn, and a separate case with Accessibility withdrawn while Screen Recording remains available. Record OS prompts, image disclosure and both windows' input counters independently. [Pinned status and request functions](https://github.com/trycua/cua/blob/984e28bed634c17e576cd294ad89c06d5197b834/libs/cua-driver/rust/crates/platform-macos/src/permissions/status.rs)
+
+## Cross-platform open-source comparison
+
+Evaluate each operation against the same observable result on Windows, macOS, X11 and native Wayland. Require a stable target at delivery, no unsolicited permission prompt, bounded cancellation, private pixels under overlap, and no release after revocation. Keep runtime dependencies in the optional helper. A shared API reduces maintenance only for the operations that pass these gates.
+
+| Candidate / source revision | Window capture or input behavior | Admission disposition |
+|---|---|---|
+| scap 0.1.0-beta.1, MIT, c03f15a4 | On macOS and Windows the engines explicitly branch on a Window target. Linux target enumeration returns an empty list and the portal selection advertises all source types returned by the portal. | Compare first on Windows/macOS for a window-only stream, first-frame latency, stop/revoke and resource cleanup. Stock Linux selection does not bind the previously authorized window. |
+| xcap 0.9.11, Apache-2.0, 7ed7ef15 | macOS asks CoreGraphics for the specified window. Windows uses HWND with GDI or WGC according to build configuration. Linux window capture calls X GetImage on the window; its monitor implementation has separate platform routes. | Compare single-frame behavior against scap on Windows/macOS. Direct window GetImage failed the occluded-target pixel control on isolated Xvfb; require a verified backend before selecting xcap on X11. The tested XComposite named-pixmap behavior cannot be attributed to xcap's different read path. Native Wayland remains separate. |
+| Enigo 0.6.1, MIT, 24beca2a | Shared keyboard text/key methods take text or a key and direction, without an authorized window identifier. | Exclude from target-bound input through this interface. A focus precheck cannot guarantee delivery after a focus race. Retain Cua's targeted pathways for qualification. |
+| x11rb 0.14.0, MIT OR Apache-2.0 | Linux/X11 protocol building block for a Rust adapter using the XComposite path qualified under I359. | Evaluate as an X11-only fallback. It adds a platform-specific implementation and needs independent lifecycle, privacy and build validation. |
+
+On 24-bit Xvfb, the X11 protocol-level reproduction of xcap’s direct window GetImage request returned zero green pixels out of 19,200 for the fully occluded green target (sample pixel zero). The same fixture using XComposite returned all 19,200 green pixels. This comparison exercised the underlying request rather than the complete xcap binary. It demonstrates a fidelity failure in this environment, not disclosure of the red covering window.
+
+The niri GBM failure occurred before a PipeWire node was announced. A different client of that same stream still needs a functioning compositor producer. Continue the isolated GBM-enabled test separately. None of the candidates above has passed Talos native acceptance across all three operating systems. No dependency was added during this comparison.
+
+Sources: [scap Linux target selection](https://github.com/helmerapp/scap/blob/c03f15a4631f40cd8d2e36807befb83b314cfeb7/src/capturer/engine/linux/portal.rs), [scap platform engines](https://github.com/helmerapp/scap/tree/c03f15a4631f40cd8d2e36807befb83b314cfeb7/src/capturer/engine), [xcap platform sources](https://github.com/nashaofu/xcap/tree/7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8/src), [Enigo traits](https://github.com/enigo-rs/enigo/blob/24beca2abfd89e2b2b291db90248e1a17e6f84c1/src/lib.rs), [x11rb](https://docs.rs/x11rb/0.14.0/x11rb/protocol/composite/index.html).

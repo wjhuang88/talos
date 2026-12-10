@@ -1,6 +1,6 @@
-[I357 managed desktop host](I357-computer-host.md) — #1192 / C, activation requires B delivery and #1215 merge.
+[I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
-[I356 desktop executor contract](../backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B, active upon #1213 merge.
+[I356 desktop executor contract](I356-computer-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
 
 [I355: Desktop backend feasibility](I355-computer-feasibility.md) — COMPUTER-001-A / #1192, Complete (#1211).
 
@@ -547,4 +547,11 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 [I354 STORE-002 conformance](I354-store-002-conformance.md) — Complete. #1205 and #1206 delivered F for #670.
 
-[I358 standalone desktop helper](I358-computer-helper.md) — COMPUTER-001-D / #1192, activation after B delivery and #1216 merge.
+[I358 standalone desktop helper](I358-computer-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
+[I359 Linux desktop backend](I359-computer-linux.md) — COMPUTER-001-F / #1192, activation via #1222.
+
+[I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192, activation via #1224.
+
+[I361 operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
+
+[I362 Explicit computer executor composition](I362-computer-composition.md) — COMPUTER-001-G / #1192, activation on claim merge.

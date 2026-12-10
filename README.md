@@ -1,5 +1,12 @@
 # Talos
 
+[![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
+
+[中文文档](README.zh-CN.md)
+
 ### SQLite migration (development candidate)
 
 The SQLite upgrade candidate uses bundled SQLite 3.54.1 and rusqlite 0.43.
@@ -33,20 +40,13 @@ policy; it does not turn best-effort setup into proof of enforcement. Permission
 still apply to the full request. This development change requires next-minor API
 migration and is not a 0.10 patch-release promise.
 
-[![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
-
-[中文文档](README.zh-CN.md)
-
 Talos is a Rust-native local coding agent for developers who want a safety-first runtime they can
 inspect, extend, and operate from their own machine. It combines a terminal UI, provider adapters,
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
 Talos has published its first stable pre-1.0 release line. The current release version in this
-workspace is `v0.11.6`. It is usable for local coding workflows, but still pre-1.0: APIs, command
+workspace is `v0.11.7`. It is usable for local coding workflows, but still pre-1.0: APIs, command
 surfaces, and storage formats may change as the product hardens. This README describes shipped
 user-facing behavior; research tracks such as web control expansion beyond the read-only loopback
 dashboard, broader dotagents compatibility, plugin carriers, and advanced document ingestion are tracked separately under
@@ -152,7 +152,7 @@ does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
 ## Current Release Boundary
 
-`v0.11.6` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
@@ -218,18 +218,18 @@ Install or roll back to a specific release by using its complete Git tag:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.6 sh
+  | TALOS_VERSION=v0.11.7 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.6'
+$env:TALOS_VERSION = 'v0.11.7'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-Replace `v0.11.6` with a tag listed on
+Replace `v0.11.7` with a tag listed on
 [GitHub Releases](https://github.com/wjhuang88/talos/releases). The installer overwrites the Talos
 binary in the selected install directory; it does not roll back configuration or session data.
 Because Talos is pre-1.0, back up `~/.talos` before running an older binary, or test it in an
@@ -1458,7 +1458,7 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.11.6
+./scripts/release_preflight.sh v0.11.7
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
@@ -1468,7 +1468,7 @@ The release workflow builds Linux, macOS, and Windows artifacts from a macOS run
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-is the source of truth for the published `v0.11.6` release announcement and downloads.
+is the source of truth for the published `v0.11.7` release announcement and downloads.
 
 ## Project Status
 

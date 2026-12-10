@@ -1,12 +1,12 @@
 # ADR-111 Computer executor domain contract
 
-Status: Proposed for I356 security and public API review.
+Status: Accepted for the I356 domain contract on maintainer merge of #1220. Public API and security review covered #1214 at f7da92e72326eeafc3a47d4d4c81d86dfa2d0f2c. Native backend qualification and PLUGIN-002 transport have separate acceptance gates.
 
 ## Context
 
 [I355](../proposals/I355-desktop-backend-feasibility.md) found that window resolution and actual input delivery can be separated by a focus change. macOS permission prompts can occur on startup. Linux capability depends on the graphical session. A host needs an explicit executor contract before it can safely expose a model tool.
 
-## Proposed decision
+## Decision
 
 Parse bounded original JSON bytes into a closed, versioned domain request. Reject unknown and duplicate fields, unknown operations and unsupported versions before any delegation. A session-scoped observation identifies its target, generation and geometry. Element and pixel actions refer to that observation. A stale observation requires a fresh observation and authorization. A backend unable to bind the target at delivery reports unsupported. Background delivery failure never authorizes a foreground retry.
 

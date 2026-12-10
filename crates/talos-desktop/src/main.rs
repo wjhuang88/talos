@@ -1,4 +1,7 @@
 //! Desktop window with a GPUI presentation boundary and embedded Talos Runtime host.
+#[cfg(test)]
+#[path = "../../talos-cli/src/computer_entry_tests.rs"]
+mod computer_entry;
 mod input;
 mod presentation;
 mod provider;

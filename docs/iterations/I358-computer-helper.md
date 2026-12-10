@@ -1,6 +1,10 @@
 # I358 Standalone computer helper
 
-Status: Active upon claim merge after B delivery
+Status: Complete
+
+Completion Commit: 294d0e7d94175bbdf05c88fabc10f5e8bce35040
+
+Validation: exported locked build and tests, SDK round trip, cancellation after acceptance and bounded fixture cleanup. Independent review and all 12 CI checks passed in [#1219](https://github.com/wjhuang88/talos/pull/1219).
 
 [COMPUTER-001-D](../backlog/active/COMPUTER-001-D-standalone-helper.md) owns the independently buildable exported subtree and mock backend adapter. Its acceptance commands must work after copying the subtree outside Talos. Publish the commands in the helper README and preserve the default workspace graph.
 

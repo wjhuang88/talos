@@ -1,12 +1,16 @@
 # COMPUTER-001-C: Managed desktop host admission and projection
 
-Status: Active upon claim merge after B delivery
+Status: Complete
+
+Completion Commit: 47e13442e893f54e99376e069425e5ea9419b4b6
+
+Validation: independently reviewed implementation and passing CI in [#1218](https://github.com/wjhuang88/talos/pull/1218).
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | I357 opt-in ComputerHost and ManagedComputerTool, permission-bound preparation, dispatch, cancellation and safe projection |
@@ -15,7 +19,7 @@ Status: Active upon claim merge after B delivery
 | Governance Claim PR | #1215 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested full #1192 delivery. Effective on main after B implementation and claim merge. |
-| Implementation PR | Pending |
+| Implementation PR | #1218 (merged) |
 | Last Updated | 2026-12-08 |
 | Handoff / Release Condition | Merge independently reviewed host implementation and acceptance evidence; transfer native platform and carrier qualification to D–I. |
 
