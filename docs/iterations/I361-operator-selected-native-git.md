@@ -38,3 +38,7 @@ The evidence matrix must name the enforcer, principal, asset, validity interval 
 ## Publication
 
 Both governance validators, exact-head CI, independent review and merge-time CAS precede activation. Start the documentary research branch from the effective claim merge or a later main. Record completion and the review disposition separately.
+
+## Execution record
+
+2026-12-10: [Research PR #1248](https://github.com/wjhuang88/talos/pull/1248) submits the ordinary Scoop feasibility assessment for independent security review. Product acceptance remains with #919.
