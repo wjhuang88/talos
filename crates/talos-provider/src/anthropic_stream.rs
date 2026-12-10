@@ -95,6 +95,26 @@ struct ThinkingBlockState {
     signature: String,
 }
 
+#[derive(serde::Deserialize)]
+struct BlockRoute {
+    index: u32,
+    delta: Option<DeltaRoute>,
+}
+
+#[derive(serde::Deserialize)]
+struct DeltaRoute {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+fn block_route(event: &str) -> Option<BlockRoute> {
+    let mut lines = event
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("data:"));
+    let route = serde_json::from_str(lines.next()?).ok()?;
+    lines.next().is_none().then_some(route)
+}
+
 fn original_tool_input(event_text: &str, protected: bool) -> Result<String, ()> {
     #[derive(serde::Deserialize)]
     struct Start {
@@ -341,6 +361,26 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 }
                 Some("content_block_delta") => {
+                    let Some(BlockRoute {
+                        index,
+                        delta: Some(route),
+                    }) = block_route(&event_text)
+                    else {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "invalid content delta route".into(),
+                            })
+                            .await;
+                        return;
+                    };
+                    if tool_use_blocks.contains_key(&index) != (route.kind == "input_json_delta") {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "content delta conflicts with active block".into(),
+                            })
+                            .await;
+                        return;
+                    }
                     if let Some(text) = extract_text_delta(&data) {
                         text_accumulator.push_str(&text);
                         if !tx.buffers_compat_text(protocol) {
@@ -354,7 +394,6 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     if let Some(partial) = data.get("delta")
                         && partial.get("type").and_then(|t| t.as_str()) == Some("input_json_delta")
                     {
-                        let index = data.get("index").and_then(|i| i.as_u64()).unwrap_or(0) as u32;
                         if let Some(json_str) = partial.get("partial_json").and_then(|p| p.as_str())
                             && let Some(block) = tool_use_blocks.get_mut(&index)
                         {
@@ -386,7 +425,14 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 }
                 Some("content_block_stop") => {
-                    let index = data.get("index").and_then(|i| i.as_u64()).unwrap_or(0) as u32;
+                    let Some(BlockRoute { index, delta: None }) = block_route(&event_text) else {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "invalid content stop route".into(),
+                            })
+                            .await;
+                        return;
+                    };
                     if let Some(block) = tool_use_blocks.remove(&index)
                         && emit_tool_block(&tx, block).await.is_err()
                     {

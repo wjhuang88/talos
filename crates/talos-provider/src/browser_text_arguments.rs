@@ -125,6 +125,14 @@ mod tests {
             )
         };
         let anthropic_start = block(r#""name":"computer","input":{}"#);
+        let invalid_routes = [
+            ("delta", r#"{"index":0,"delta":{"type":"text_delta","text":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"delta":{"type":"thinking_delta","thinking":"private-route-sentinel"}}"#),
+            ("delta", r#"{"index":0,"index":1,"delta":{"type":"input_json_delta","partial_json":"private-route-sentinel"}}"#),
+            ("delta", r#"{"delta":{"type":"input_json_delta","partial_json":"private-route-sentinel"}}"#),
+            ("stop", r#"{"index":4294967296}"#),
+            ("stop", r#"{"index":1,"index":0}"#),
+        ].map(|(kind, raw)| (true, format!("{anthropic_start}event: content_block_{kind}\ndata: {raw}\n\n")));
         for (anthropic, body) in [
             (
                 false,
@@ -146,7 +154,7 @@ mod tests {
                     r#""name":"computer","name":"ordinary","input":{"text":"private-route-sentinel"}"#,
                 ),
             ),
-        ] {
+        ].into_iter().chain(invalid_routes) {
             let mut server = mockito::Server::new_async().await;
             let _mock = server.mock("GET", "/").with_body(body).create_async().await;
             let response = reqwest::get(server.url()).await.expect("fixture response");
