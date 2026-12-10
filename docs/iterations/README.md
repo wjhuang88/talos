@@ -1,3 +1,5 @@
+[I361: Operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241. Claim and activation proposed in #1247, effective on merge. I324 retains #919 production acceptance.
+
 [I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
 [I356 desktop executor contract](I356-computer-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
