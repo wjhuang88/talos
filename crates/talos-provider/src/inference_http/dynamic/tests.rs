@@ -929,3 +929,83 @@ fn production_enrollment_rejects_untrusted_acquisition_urls() {
     }
     assert!(Destination::new(approved, Method::POST, inference).is_ok());
 }
+
+#[tokio::test]
+async fn request_route_and_forbidden_header_substitutions_never_send() {
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut a = mockito::Server::new_async().await;
+    let mut b = mockito::Server::new_async().await;
+    let origin = endpoint(&a);
+    let sender = Sender::new(Destination::fixture(fixture.binding, origin.clone()).unwrap())
+        .unwrap();
+    let forbidden_a = a
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let forbidden_b = b
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let forbidden_get = a
+        .mock("GET", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let (_cancel, signal) = cancellation_pair();
+    let mut wrong_method = request(origin.clone());
+    *wrong_method.method_mut() = Method::GET;
+    let mut wrong_path = origin.clone();
+    wrong_path.set_path("/other");
+    let mut wrong_query = origin.clone();
+    wrong_query.set_query(Some("wire=two"));
+    for req in [
+        wrong_method,
+        request(wrong_path),
+        request(wrong_query),
+        request(endpoint(&b)),
+    ] {
+        let result = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                selected(fixture.binding, req),
+                policy(ReplayPermission::AdapterVerified, 2),
+                deadline(),
+                signal.clone(),
+            )
+            .await;
+        assert!(matches!(result, Err(AdmissionError::Destination)));
+    }
+    for name in [
+        header::HOST,
+        header::AUTHORIZATION,
+        header::PROXY_AUTHORIZATION,
+        header::COOKIE,
+    ] {
+        let mut req = request(origin.clone());
+        req.headers_mut()
+            .insert(name, header::HeaderValue::from_static("untrusted"));
+        let result = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                selected(fixture.binding, req),
+                policy(ReplayPermission::AdapterVerified, 2),
+                deadline(),
+                signal.clone(),
+            )
+            .await;
+        assert!(matches!(result, Err(AdmissionError::Request)));
+    }
+    forbidden_get.assert_async().await;
+    forbidden_a.assert_async().await;
+    forbidden_b.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    fixture
+        .resolver
+        .validate_current(fixture.binding, lease, deadline())
+        .expect("rejected requests preserve the current lease");
+}
