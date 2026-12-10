@@ -1281,3 +1281,12 @@ turn ID and does not authorize re-delivery. A first submission rejected with
 SDK source compatibility: downstream exhaustive matches on the pre-1.0 enums
 `SubmissionKind` and `SubmissionRejectionReason` must handle the new variants
 when upgrading. Previously serialized variants keep their original encoding.
+
+## Model-initiated image reads
+
+Register the workspace-scoped `read_image` tool and pass the selected model's
+confirmed capability to `RuntimeBuilder::image_input_capability`. Only
+`ImageInputCapability::Supported` presents the tool to the provider. Omitted,
+unknown and unsupported capabilities hide it. The host's permission policy
+still controls each read. When switching models, rebuild the runtime with the
+new provider and its capability. User-selected images use `StructuredSubmission`.

@@ -917,6 +917,7 @@ pub use talos_core::message::{
     AgentEvent, AssistantReasoning, ContentDigest, ContentPart, Message, MessageToolResult,
     ReasoningBlock, StopReason, SystemCacheMarker, SystemCacheType, ToolCall, Usage,
 };
+pub use talos_core::model::ImageInputCapability;
 pub use talos_core::provider::{
     DecisionRequestLimits, EphemeralImage, LanguageModel, ProviderError, ProviderInvocationEvent,
     ProviderInvocationStream, ProviderProgress, ProviderResult, Receiver, ToolDefinition,
@@ -1245,6 +1246,7 @@ impl SandboxFallbackHandler for RuntimeSandboxFallbackHandler {
 /// permission-aware adapter, and unresolved `Ask` decisions are denied instead
 /// of being executed.
 pub struct RuntimeBuilder {
+    image_input_capability: ImageInputCapability,
     provider: Option<Arc<dyn LanguageModel>>,
     tools: Vec<RuntimeToolRegistration>,
     workspace_root: PathBuf,
@@ -1325,6 +1327,7 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            image_input_capability: ImageInputCapability::Unknown,
             provider: None,
             tools: Vec::new(),
             workspace_root: PathBuf::from("."),
@@ -1361,6 +1364,15 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn provider(mut self, provider: Arc<dyn LanguageModel>) -> Self {
         self.provider = Some(provider);
+        self
+    }
+
+    /// Sets the selected model's image-input capability. Only a confirmed
+    /// supported model is offered a registered `read_image` tool. The default
+    /// is unknown. Rebuild the runtime with the new capability when switching models.
+    #[must_use]
+    pub fn image_input_capability(mut self, capability: ImageInputCapability) -> Self {
+        self.image_input_capability = capability;
         self
     }
 
@@ -1873,7 +1885,8 @@ impl RuntimeBuilder {
                 self.sandbox_fallback_policy,
                 fallback_handler,
             )
-        };
+        }
+        .with_image_input_supported(self.image_input_capability.allows_attachment());
         agent
             .enable_model_checkpoint_tools()
             .map_err(|error| RuntimeError::Agent(AgentError::ToolError(error.to_string())))?;

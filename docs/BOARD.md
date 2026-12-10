@@ -1,3 +1,7 @@
+## v0.11.7 / #1252
+
+[Patch release owner](tasks/2026-12-10-v0117-publication.md). Release candidate in #1256.
+
 [I357 managed desktop host](backlog/active/COMPUTER-001-C-host-admission.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
 [I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
