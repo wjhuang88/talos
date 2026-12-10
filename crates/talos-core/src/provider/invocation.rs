@@ -10,6 +10,15 @@ pub enum ProviderInvocationEvent {
     TransientReplay(std::sync::Arc<super::TransientReplay>),
     /// Existing event without original browser argument evidence.
     Legacy(AgentEvent),
+    /// Computer invocation validated directly against the original provider argument bytes.
+    ComputerToolCall {
+        /// Provider call identity within this request.
+        id: String,
+        /// Tool name selected from the active request.
+        name: String,
+        /// Sensitive original bytes for managed admission, never projected to conversation events.
+        arguments: Box<[u8]>,
+    },
     /// Complete browser invocation validated at trusted original transport ingress.
     /// Arguments remain sensitive and must not be forwarded to observer channels.
     BrowserToolCall {
@@ -29,6 +38,9 @@ impl std::fmt::Debug for ProviderInvocationEvent {
                 f.write_str("ProviderInvocationEvent::TransientReplay { .. }")
             }
             Self::Legacy(_) => f.write_str("ProviderInvocationEvent::Legacy { .. }"),
+            Self::ComputerToolCall { .. } => {
+                f.write_str("ProviderInvocationEvent::ComputerToolCall { .. }")
+            }
             Self::BrowserToolCall { .. } => {
                 f.write_str("ProviderInvocationEvent::BrowserToolCall { .. }")
             }

@@ -18,6 +18,31 @@ pub(crate) enum InvocationSender {
     },
 }
 
+pub(crate) fn protected_call(
+    id: String,
+    name: String,
+    raw: &str,
+) -> Result<talos_core::provider::ProviderInvocationEvent, &'static str> {
+    use talos_core::provider::ProviderInvocationEvent;
+    if name == "computer" {
+        talos_core::computer::ComputerRequest::parse(raw.as_bytes())
+            .map_err(|_| "invalid original computer arguments")?;
+        Ok(ProviderInvocationEvent::ComputerToolCall {
+            id,
+            name,
+            arguments: raw.as_bytes().into(),
+        })
+    } else {
+        let arguments = talos_core::tool::BrowserRawArguments::parse_original(raw)
+            .map_err(|_| "invalid original browser arguments")?;
+        Ok(ProviderInvocationEvent::BrowserToolCall {
+            id,
+            name,
+            arguments,
+        })
+    }
+}
+
 impl InvocationSender {
     pub(crate) fn try_send(&self, event: AgentEvent) -> Result<(), ()> {
         match self {
@@ -83,27 +108,17 @@ impl InvocationSender {
         if let Self::Original { tx, browser_tools } = self
             && browser_tools.contains(&name)
         {
-            let arguments = match talos_core::tool::BrowserRawArguments::parse_original(raw) {
-                Ok(arguments) => arguments,
-                Err(_) => {
-                    let _ = self
-                        .send(AgentEvent::Error {
-                            message: "invalid original browser arguments".into(),
-                        })
-                        .await;
+            let event = match protected_call(id, name, raw) {
+                Ok(event) => event,
+                Err(message) => {
+                    self.send(AgentEvent::Error {
+                        message: message.into(),
+                    })
+                    .await?;
                     return Err(());
                 }
             };
-            return tx
-                .send(
-                    talos_core::provider::ProviderInvocationEvent::BrowserToolCall {
-                        id,
-                        name,
-                        arguments,
-                    },
-                )
-                .await
-                .map_err(|_| ());
+            return tx.send(event).await.map_err(|_| ());
         }
         let input = match serde_json::from_str(raw) {
             Ok(input) => input,

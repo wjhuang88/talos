@@ -19,18 +19,32 @@ fn failure(
         .into()
 }
 
+pub(crate) enum OriginalArguments {
+    Browser(BrowserRawArguments),
+    Computer(Box<[u8]>),
+}
+
+impl OriginalArguments {
+    pub(crate) fn operation(&self) -> Option<&'static str> {
+        match self {
+            Self::Browser(arguments) => arguments
+                .fields()
+                .get("operation")
+                .and_then(serde_json::Value::as_str)
+                .and_then(PreparedInvocationError::browser_operation),
+            Self::Computer(_) => None,
+        }
+    }
+}
+
 impl Agent {
     pub(crate) async fn execute_original_tool(
         &self,
         context: &HookContext,
         call: &ToolCall,
-        arguments: BrowserRawArguments,
+        arguments: OriginalArguments,
     ) -> talos_core::tool::PreparedExecutionOutput {
-        let operation = arguments
-            .fields()
-            .get("operation")
-            .and_then(serde_json::Value::as_str)
-            .and_then(PreparedInvocationError::browser_operation);
+        let operation = arguments.operation();
         let Some(tool) = self.tools.get(&call.name) else {
             return failure(PreparedFailureCode::UnsupportedOperation, operation);
         };
@@ -41,7 +55,14 @@ impl Agent {
         let admission = tokio::time::timeout_at(
             deadline,
             std::panic::AssertUnwindSafe(async {
-                tool.prepare_original_invocation(arguments).await
+                match arguments {
+                    OriginalArguments::Browser(arguments) => {
+                        tool.prepare_original_invocation(arguments).await
+                    }
+                    OriginalArguments::Computer(arguments) => {
+                        tool.prepare_computer_invocation(&arguments).await
+                    }
+                }
             })
             .catch_unwind(),
         )
@@ -74,7 +95,7 @@ impl Agent {
         let decision = if matches!(&authorization, Ok(Ok(Ok(_)))) {
             PermissionDecision::Allow
         } else {
-            PermissionDecision::Deny("browser authorization unavailable".into())
+            PermissionDecision::Deny("tool authorization unavailable".into())
         };
         if !matches!(
             tokio::time::timeout_at(

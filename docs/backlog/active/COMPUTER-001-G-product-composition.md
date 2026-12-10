@@ -1,6 +1,6 @@
 # COMPUTER-001-G Product composition
 
-Status: Active upon claim merge
+Status: Active
 
 ## Collaboration Claim
 
@@ -15,7 +15,7 @@ Status: Active upon claim merge
 | Governance Claim PR | #1246 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests design and development closure for #1192. |
-| Implementation PR | Pending effective claim |
+| Implementation PR | Provider ingress candidate in preparation |
 | Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Record independently reviewed product-entry tests and native and E2E residuals. |
 
@@ -30,3 +30,7 @@ Source: #1192. Parent: [Managed Computer Use](COMPUTER-001-managed-computer-use.
 ## Dependencies and evidence
 
 The merged C host and D helper permit local composition work once its claim takes effect. E and F retain platform qualification and native evidence. Record fixture, native standalone and reviewed end-to-end results separately. Production helper dispatch requires the trusted carrier from #1189. Formal installation and cross-repository delivery stay with its owner. Document opt-in configuration, supported operations and unavailable-backend diagnostics alongside the implementation.
+
+## Provider ingress validation
+
+The signed Gemini native HTTP fixture runs the real provider, Agent session and injected ComputerHost. The executor receives one capabilities request under an exact grant and zero under denial. Both cases send the tool response and signed model turn on the next HTTP request. Compatibility fixtures check original bytes, duplicate rejection and signed public projection. These tests use an instrumented executor. Native platform qualification, semantic observation and application entry-point acceptance remain open.

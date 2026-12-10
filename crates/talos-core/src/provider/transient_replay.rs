@@ -68,6 +68,29 @@ impl TransientReplay {
         }
         let mut private_values = Vec::new();
         for (safe, raw) in public_calls.iter().zip(private_calls) {
+            if safe.name == "computer"
+                && safe.input == serde_json::json!({})
+                && raw.input != safe.input
+            {
+                // Only admit known domain keys before collecting private scalar values.
+                // The provider separately validates duplicates against original transport bytes.
+                let bytes = serde_json::to_vec(&raw.input).map_err(|_| invalid())?;
+                crate::computer::ComputerRequest::parse(&bytes).map_err(|_| invalid())?;
+                fn collect(value: &serde_json::Value, values: &mut Vec<String>) {
+                    match value {
+                        serde_json::Value::Object(fields) => {
+                            for child in fields.values() {
+                                collect(child, values);
+                            }
+                        }
+                        serde_json::Value::String(s) if !s.is_empty() && !values.contains(s) => {
+                            values.push(s.clone())
+                        }
+                        _ => {}
+                    }
+                }
+                collect(&raw.input["operation"], &mut private_values);
+            }
             if safe.input == serde_json::json!({"protocolVersion":2})
                 && safe.input != raw.input
                 && let Some(fields) = raw.input.as_object()
@@ -215,6 +238,17 @@ impl TransientReplay {
                             .all(|(key, value)| fields.get(key) == Some(value))
                 })
         })
+    }
+
+    /// Checks original computer argument bytes against the selected private signed call.
+    pub fn matches_computer_call(&self, id: &str, original: &[u8]) -> bool {
+        if crate::computer::ComputerRequest::parse(original).is_err() {
+            return false;
+        }
+        let Ok(input) = serde_json::from_slice::<serde_json::Value>(original) else {
+            return false;
+        };
+        matches!(&self.private, Message::Assistant { tool_calls, .. } if tool_calls.iter().any(|call| call.id == id && call.name == "computer" && call.input == input))
     }
 
     /// Exact whole-message binding, including marker, text, IDs, names and inputs.

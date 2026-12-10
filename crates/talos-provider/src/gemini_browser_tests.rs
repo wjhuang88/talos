@@ -373,3 +373,139 @@ async fn browser_batch_with_unknown_field_is_rejected_before_protected_output() 
         .expect("shutdown");
     actor.await.expect("Actor joins");
 }
+
+#[tokio::test]
+async fn signed_native_computer_round_reaches_only_the_authorized_host() {
+    use talos_core::computer::{
+        ComputerExecutor, ComputerFailure, ComputerOperation, ComputerOutput, ComputerRequest,
+        ComputerSuccess,
+    };
+    use talos_tools::computer_host::{
+        ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopDispatch,
+        ManagedComputerExecutor, ManagedComputerTool,
+    };
+    use tokio_util::sync::CancellationToken;
+
+    struct Desktop {
+        dispatch: DesktopDispatch,
+        calls: AtomicUsize,
+    }
+    #[async_trait::async_trait]
+    impl ComputerExecutor for Desktop {
+        async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
+            panic!("expected managed dispatch");
+        }
+    }
+    #[async_trait::async_trait]
+    impl ManagedComputerExecutor for Desktop {
+        fn desktop_dispatch(&self) -> &DesktopDispatch {
+            &self.dispatch
+        }
+        async fn execute_managed(
+            &self,
+            request: ComputerRequest,
+            _: CancellationToken,
+        ) -> Result<ComputerOutput, ComputerFailure> {
+            assert!(matches!(
+                request.into_operation(),
+                ComputerOperation::Capabilities {}
+            ));
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(ComputerOutput {
+                result: ComputerSuccess::Capabilities(vec![]),
+                image: None,
+            })
+        }
+    }
+    struct Policy(bool);
+    impl ComputerPermissionResolver for Policy {
+        fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+            self.0.then(|| {
+                ComputerGrant::new(
+                    request.clone(),
+                    tokio::time::Instant::now() + Duration::from_secs(60),
+                    CancellationToken::new(),
+                )
+            })
+        }
+    }
+
+    for allowed in [true, false] {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().canonicalize().expect("root");
+        let desktop = Arc::new(Desktop {
+            dispatch: DesktopDispatch::default(),
+            calls: AtomicUsize::new(0),
+        });
+        let host = ComputerHost::new(desktop.clone(), Arc::new(Policy(allowed)));
+        let mut tools = ToolRegistry::new();
+        tools.register(Arc::new(ManagedComputerTool::new(
+            Arc::new(host),
+            CancellationToken::new(),
+            Duration::from_secs(60),
+        )));
+        let mut server = mockito::Server::new_async().await;
+        let parts = json!([{"functionCall":{"id":"desktop-1","name":"computer","args":{"version":"talos.computer.executor/v1","operation":{"capabilities":{}}}},"thoughtSignature":"fixture-signature"}]);
+        let first = server
+            .mock("POST", "/")
+            .match_request(|req| {
+                !String::from_utf8_lossy(req.body().expect("body")).contains("functionResponse")
+            })
+            .with_body(wire(parts.clone()))
+            .expect(1)
+            .create_async()
+            .await;
+        let second = server
+            .mock("POST", "/")
+            .match_request(move |req| {
+                let body: Value = serde_json::from_slice(req.body().expect("body")).expect("JSON");
+                body["contents"].as_array().is_some_and(|contents| {
+                    contents
+                        .iter()
+                        .any(|item| item["role"] == "model" && item["parts"] == parts)
+                }) && body.to_string().contains("functionResponse")
+            })
+            .with_body(wire(json!([{"text":"done"}])))
+            .expect(1)
+            .create_async()
+            .await;
+        let agent = talos_agent::Agent::with_security(
+            Arc::new(provider(server.url())),
+            tools,
+            None,
+            None,
+            root.clone(),
+        )
+        .with_reasoning_identity(Some("google".into()), Some("model".into()), true);
+        let (mut handle, mut actor) = talos_agent::session::AppServerSession::new(
+            agent,
+            SessionConfig {
+                runtime_policy: RuntimePolicy::interactive(),
+                workspace_root: root,
+                initial_history: vec![],
+                model_context_limit: 128_000,
+            },
+        );
+        let task = tokio::spawn(async move { actor.run().await });
+        handle
+            .sq_tx
+            .send(SessionOp::Submit {
+                message: "query capabilities".into(),
+            })
+            .await
+            .expect("submit");
+        assert!(matches!(
+            complete(&mut handle.eq_rx).await,
+            TurnCompletionStatus::Success { .. }
+        ));
+        handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("shutdown");
+        task.await.expect("actor joined");
+        first.assert_async().await;
+        second.assert_async().await;
+        assert_eq!(desktop.calls.load(Ordering::SeqCst), usize::from(allowed));
+    }
+}

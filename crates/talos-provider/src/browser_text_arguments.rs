@@ -2,7 +2,6 @@
 //! Envelope deserialization rejects duplicate routing keys before they can change tool identity.
 
 use serde::Deserialize;
-use talos_core::tool::BrowserRawArguments;
 
 /// Release only prose after the complete compatibility batch has passed validation.
 pub(crate) fn outside_tool_blocks(text: &str) -> Result<String, &'static str> {
@@ -38,10 +37,7 @@ struct Envelope<'a> {
     id: Option<&'a str>,
 }
 
-pub(crate) fn extract(
-    content: &str,
-    expected_name: &str,
-) -> Result<BrowserRawArguments, &'static str> {
+pub(crate) fn extract<'a>(content: &'a str, expected_name: &str) -> Result<&'a str, &'static str> {
     let content = content.trim();
     let (name, raw) = if content.starts_with('{') {
         let envelope: Envelope<'_> = serde_json::from_str(content)
@@ -58,12 +54,53 @@ pub(crate) fn extract(
     if name != expected_name {
         return Err("ambiguous protected compatibility tool identity");
     }
-    BrowserRawArguments::parse_original(raw).map_err(|_| "invalid original browser arguments")
+    Ok(raw)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::extract;
+    fn extract(
+        content: &str,
+        name: &str,
+    ) -> Result<talos_core::tool::BrowserRawArguments, &'static str> {
+        let raw = super::extract(content, name)?;
+        talos_core::tool::BrowserRawArguments::parse_original(raw)
+            .map_err(|_| "invalid original browser arguments")
+    }
+
+    #[test]
+    fn computer_compat_preserves_exact_bytes_and_rejects_duplicate_operation() {
+        use crate::{anthropic_stream::parse_invocation_text_calls, openai_sse::InvocationSender};
+        use talos_core::{provider::ProviderInvocationEvent, tool::ToolProtocol};
+
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let sender = InvocationSender::Original {
+            tx,
+            browser_tools: vec!["computer".into()],
+        };
+        for (valid, args) in [
+            (
+                true,
+                r#"{ "version":"talos.computer.executor/v1", "operation":{"capabilities":{}} }"#,
+            ),
+            (
+                false,
+                r#"{"version":"talos.computer.executor/v1","operation":{"capabilities":{},"capabilities":{}}}"#,
+            ),
+        ] {
+            let text =
+                format!(r#"<tool_call>{{"name":"computer","id":"c","args":{args}}}</tool_call>"#);
+            let events = parse_invocation_text_calls(&text, ToolProtocol::TalosStrict, &sender);
+            if valid {
+                let events = events.expect("valid nested request");
+                assert!(
+                    matches!(events.as_slice(), [ProviderInvocationEvent::ComputerToolCall { arguments, .. }] if arguments.as_ref() == args.as_bytes())
+                );
+            } else {
+                assert!(events.is_err());
+            }
+        }
+    }
 
     #[tokio::test]
     async fn protected_text_sse_preserves_evidence_without_leaking_argument_text() {

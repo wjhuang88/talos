@@ -1120,7 +1120,7 @@ impl Agent {
             if checkpoint_observer.is_some() {
                 maintenance_plan = Some((plan.clone(), messages.len()));
             }
-            let browser_tool_names: Vec<String> = plan
+            let original_tool_names: Vec<String> = plan
                 .tool_definitions
                 .iter()
                 .filter(|definition| {
@@ -1146,7 +1146,7 @@ impl Agent {
                 &plan.tool_definitions,
                 plan.tool_protocol,
                 progress_tx,
-                &browser_tool_names,
+                &original_tool_names,
                 std::mem::take(&mut pending_images),
                 replay,
             );
@@ -1256,6 +1256,7 @@ impl Agent {
                 let original_event = matches!(
                     &invocation_event,
                     ProviderInvocationEvent::BrowserToolCall { .. }
+                        | ProviderInvocationEvent::ComputerToolCall { .. }
                 );
                 let event = match invocation_event {
                     ProviderInvocationEvent::TransientReplay(replay) => {
@@ -1312,12 +1313,51 @@ impl Agent {
                         continue;
                     }
                     ProviderInvocationEvent::Legacy(event) => event,
+                    ProviderInvocationEvent::ComputerToolCall {
+                        id,
+                        name,
+                        arguments,
+                    } => {
+                        if name != "computer"
+                            || !original_tool_names.contains(&name)
+                            || original_calls.contains_key(&id)
+                            || turn_private_replay.as_ref().is_some_and(|replay| {
+                                !replay.matches_computer_call(&id, &arguments)
+                            })
+                        {
+                            break 'turn_loop (
+                                Err(AgentError::UnexpectedEvent(
+                                    "invalid computer invocation binding".into(),
+                                )),
+                                TurnStatus::UnexpectedEvent,
+                            );
+                        }
+                        original_calls.insert(
+                            id.clone(),
+                            (
+                                name.clone(),
+                                prepared_execution::OriginalArguments::Computer(arguments),
+                            ),
+                        );
+                        AgentEvent::ToolCall {
+                            call: ToolCall {
+                                id,
+                                name,
+                                input: serde_json::json!({}),
+                            },
+                            provenance: ToolProvenance::Native,
+                            summary_fields: Vec::new(),
+                        }
+                    }
                     ProviderInvocationEvent::BrowserToolCall {
                         id,
                         name,
                         arguments,
                     } => {
-                        if !browser_tool_names.contains(&name) || original_calls.contains_key(&id) {
+                        if name == "computer"
+                            || !original_tool_names.contains(&name)
+                            || original_calls.contains_key(&id)
+                        {
                             break 'turn_loop (
                                 Err(AgentError::UnexpectedEvent(
                                     "browser invocation identity is invalid".into(),
@@ -1335,7 +1375,13 @@ impl Agent {
                                 TurnStatus::UnexpectedEvent,
                             );
                         }
-                        original_calls.insert(id.clone(), (name.clone(), arguments));
+                        original_calls.insert(
+                            id.clone(),
+                            (
+                                name.clone(),
+                                prepared_execution::OriginalArguments::Browser(arguments),
+                            ),
+                        );
                         AgentEvent::ToolCall {
                             call: ToolCall {
                                 id,
@@ -1376,12 +1422,12 @@ impl Agent {
                     );
                 }
                 if let AgentEvent::ToolCall { call, .. } = &event
-                    && browser_tool_names.contains(&call.name)
+                    && original_tool_names.contains(&call.name)
                     && !original_event
                 {
                     break 'turn_loop (
                         Err(AgentError::UnexpectedEvent(
-                            "browser tool call lacks original argument evidence".into(),
+                            "protected tool call lacks original argument evidence".into(),
                         )),
                         TurnStatus::UnexpectedEvent,
                     );
@@ -1858,9 +1904,7 @@ impl Agent {
                         } else {
                             talos_core::tool::PreparedInvocationError::Failure {
                                 code: talos_core::tool::PreparedFailureCode::InvalidReference,
-                                operation: arguments.fields().get("operation")
-                                    .and_then(serde_json::Value::as_str)
-                                    .and_then(talos_core::tool::PreparedInvocationError::browser_operation),
+                                operation: arguments.operation(),
                             }
                             .into_output()
                             .into()

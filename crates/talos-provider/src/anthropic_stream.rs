@@ -111,7 +111,7 @@ fn original_tool_input(event_text: &str) -> Result<String, ()> {
         #[serde(rename = "id")]
         _id: String,
         #[serde(rename = "name")]
-        _name: String,
+        name: String,
         input: Box<serde_json::value::RawValue>,
     }
     let lines: Vec<_> = event_text
@@ -123,7 +123,18 @@ fn original_tool_input(event_text: &str) -> Result<String, ()> {
     }
     let start: Start = serde_json::from_str(lines[0].trim()).map_err(|_| ())?;
     let raw = start.content_block.input.get();
-    talos_core::tool::BrowserRawArguments::parse_original(raw).map_err(|_| ())?;
+    if start.content_block.name == "computer" {
+        // A streamed tool_use starts with an empty object followed by input_json_delta.
+        if !raw
+            .strip_prefix('{')
+            .and_then(|inner| inner.strip_suffix('}'))
+            .is_some_and(|inner| inner.trim().is_empty())
+        {
+            talos_core::computer::ComputerRequest::parse(raw.as_bytes()).map_err(|_| ())?;
+        }
+    } else {
+        talos_core::tool::BrowserRawArguments::parse_original(raw).map_err(|_| ())?;
+    }
     Ok(raw.to_owned())
 }
 
@@ -513,12 +524,8 @@ pub(crate) fn parse_invocation_text_calls(
             .find(close)
             .ok_or("unterminated compatibility tool block")?;
         if sender.is_browser(&call.name) {
-            let arguments = crate::browser_text_arguments::extract(&inner[..end], &call.name)?;
-            events.push(ProviderInvocationEvent::BrowserToolCall {
-                id: call.id,
-                name: call.name,
-                arguments,
-            });
+            let raw = crate::browser_text_arguments::extract(&inner[..end], &call.name)?;
+            events.push(crate::openai_sse::protected_call(call.id, call.name, raw)?);
         } else {
             events.push(ProviderInvocationEvent::Legacy(AgentEvent::ToolCall {
                 call,

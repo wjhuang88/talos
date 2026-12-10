@@ -8,6 +8,14 @@ use talos_core::provider::{
     ProviderError, ProviderInvocationEvent, ProviderResult, TransientReplay,
 };
 
+fn protected_projection(name: &str) -> serde_json::Value {
+    if name == "computer" {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({"protocolVersion":2})
+    }
+}
+
 fn invalid() -> ProviderError {
     ProviderError::InvalidResponse("invalid Gemini private replay response".into())
 }
@@ -44,6 +52,15 @@ pub(crate) fn prepare(
                     name: name.clone(),
                     input: serde_json::to_value(arguments.fields()).map_err(|_| invalid())?,
                 },
+                ProviderInvocationEvent::ComputerToolCall {
+                    id,
+                    name,
+                    arguments,
+                } => ToolCall {
+                    id: id.clone(),
+                    name: name.clone(),
+                    input: serde_json::from_slice(arguments).map_err(|_| invalid())?,
+                },
                 ProviderInvocationEvent::Legacy(AgentEvent::ToolCall { call, .. }) => call.clone(),
                 _ => return Err(invalid()),
             };
@@ -52,7 +69,7 @@ pub(crate) fn prepare(
             }
             let mut safe = raw.clone();
             if sink.is_browser(&raw.name) {
-                safe.input = serde_json::json!({"protocolVersion":2});
+                safe.input = protected_projection(&raw.name);
             }
             raw_calls.push(raw);
             safe_calls.push(safe);
@@ -81,19 +98,15 @@ pub(crate) fn prepare(
                 };
                 raw_calls.push(raw.clone());
                 if sink.is_browser(&name) {
-                    let arguments =
-                        talos_core::tool::BrowserRawArguments::parse_original(&arguments)
-                            .map_err(|_| invalid())?;
                     safe_calls.push(ToolCall {
                         id: id.clone(),
                         name: name.clone(),
-                        input: serde_json::json!({"protocolVersion":2}),
+                        input: protected_projection(&name),
                     });
-                    calls.push(ProviderInvocationEvent::BrowserToolCall {
-                        id,
-                        name,
-                        arguments,
-                    });
+                    calls.push(
+                        crate::openai_sse::protected_call(id, name, &arguments)
+                            .map_err(|_| invalid())?,
+                    );
                 } else {
                     safe_calls.push(raw.clone());
                     calls.push(ProviderInvocationEvent::Legacy(AgentEvent::ToolCall {
@@ -195,7 +208,7 @@ mod tests {
         let (tx, _rx) = tokio::sync::mpsc::channel(32);
         let sink = InvocationSender::Original {
             tx,
-            browser_tools: vec!["browser".into()],
+            browser_tools: vec!["browser".into(), "computer".into()],
         };
         let blocks = vec![
             crate::gemini_replay::encode(
@@ -222,6 +235,36 @@ mod tests {
             protocol,
             false,
         )
+    }
+
+    #[test]
+    fn signed_computer_call_binds_original_and_hides_nested_values() {
+        let session = "00112233-4455-6677-8899-aabbccddeeff";
+        let raw = format!(
+            r#"{{"version":"talos.computer.executor/v1","operation":{{"list_windows":{{"session":"{session}"}}}}}}"#
+        );
+        let text = format!(r#"<tool_call>{{"name":"computer","id":"c","args":{raw}}}</tool_call>"#);
+        let events = prepare_text(&text, ToolProtocol::TalosStrict, StopReason::EndTurn)
+            .expect("signed computer request");
+        let [
+            ProviderInvocationEvent::TransientReplay(replay),
+            ProviderInvocationEvent::ComputerToolCall { arguments, .. },
+            ProviderInvocationEvent::Legacy(AgentEvent::TurnEnd { .. }),
+        ] = events.as_slice()
+        else {
+            panic!("expected private custody, transient call and turn end");
+        };
+        assert_eq!(arguments.as_ref(), raw.as_bytes());
+        assert!(replay.matches_computer_call("c", arguments));
+        assert!(!replay.matches_computer_call("different", arguments));
+        assert!(!replay.matches_computer_call(
+            "c",
+            raw.replace("list_windows", "list_applications").as_bytes()
+        ));
+        assert!(replay.private_values().any(|value| value == session));
+        let public = serde_json::to_string(replay.projected_message()).expect("public projection");
+        assert!(!public.contains(session));
+        assert!(!public.contains("list_windows"));
     }
 
     #[test]
