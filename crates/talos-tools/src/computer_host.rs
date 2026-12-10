@@ -39,6 +39,13 @@ pub trait ManagedComputerExecutor: ComputerExecutor {
     /// Return the persistent admission state of this desktop.
     fn desktop_dispatch(&self) -> &DesktopDispatch;
 
+    /// Check a previously qualified semantic capability for the exact target without I/O.
+    /// Return false only for an unavailable capability. Denial, revocation, stale identity
+    /// and uncertain effects must return their typed error and terminate selection.
+    fn supports_semantic(&self, _operation: &ComputerOperation) -> Result<bool, ComputerFailure> {
+        Ok(false)
+    }
+
     /// Stop issuing effects when signalled. Return only after cleanup; report
     /// partial or indeterminate effects explicitly if completion cannot be proved.
     async fn execute_managed(
@@ -102,6 +109,7 @@ pub enum ComputerHostError {
 
 /// Explicit host for one desktop. Callers share this instance to serialize operations.
 pub struct ComputerHost {
+    accessibility: Option<Arc<dyn ManagedComputerExecutor>>,
     executor: Arc<dyn ManagedComputerExecutor>,
     permissions: Arc<dyn ComputerPermissionResolver>,
 }
@@ -113,9 +121,54 @@ impl ComputerHost {
         permissions: Arc<dyn ComputerPermissionResolver>,
     ) -> Self {
         Self {
+            accessibility: None,
             executor,
             permissions,
         }
+    }
+
+    /// Prefer a qualified accessibility adapter for semantic operations. Both adapters
+    /// must share the same desktop dispatch state and enforce the request at delivery.
+    pub fn with_accessibility_executor(
+        mut self,
+        adapter: Arc<dyn ManagedComputerExecutor>,
+    ) -> Result<Self, ComputerFailure> {
+        if !std::ptr::eq(adapter.desktop_dispatch(), self.executor.desktop_dispatch()) {
+            return Err(ComputerFailure::StaleTarget);
+        }
+        self.accessibility = Some(adapter);
+        Ok(self)
+    }
+
+    fn select_executor(
+        &self,
+        operation: &ComputerOperation,
+        check_authority: impl Fn() -> Result<(), ComputerHostError>,
+    ) -> Result<&dyn ManagedComputerExecutor, ComputerHostError> {
+        if let Some(accessibility) = &self.accessibility
+            && matches!(
+                operation,
+                ComputerOperation::ObserveSemantic(_)
+                    | ComputerOperation::InvokeElement(_)
+                    | ComputerOperation::SetValue { .. }
+            )
+        {
+            if accessibility
+                .supports_semantic(operation)
+                .map_err(ComputerHostError::Execution)?
+            {
+                return Ok(accessibility.as_ref());
+            }
+            check_authority()?;
+            if !self
+                .executor
+                .supports_semantic(operation)
+                .map_err(ComputerHostError::Execution)?
+            {
+                return Err(ComputerHostError::Execution(ComputerFailure::Unsupported));
+            }
+        }
+        Ok(self.executor.as_ref())
     }
 
     /// Prepare a one-use invocation from original bytes without dispatching it.
@@ -207,23 +260,40 @@ impl PreparedComputerRequest<'_> {
         ) {
             state.pixel = None;
         }
+        let check_authority = || {
+            if self.revocation.is_cancelled() || grant.revoked.is_cancelled() {
+                return Err(ComputerHostError::Revoked);
+            }
+            if Instant::now() >= deadline {
+                return Err(ComputerHostError::Expired);
+            }
+            Ok(())
+        };
+        let executor = self.host.select_executor(&operation, &check_authority)?;
+        check_authority()?;
         let cancellation = self.revocation.child_token();
         let _cancel_on_drop = cancellation.clone().drop_guard();
         state.ready = false;
-        let execution = self
-            .host
-            .executor
-            .execute_managed(self.request.clone(), cancellation.clone());
+        let execution = executor.execute_managed(self.request.clone(), cancellation.clone());
         tokio::pin!(execution);
+        let mut started = false;
         let result = tokio::select! {
             biased;
             () = cancellation.cancelled() => None,
             () = grant.revoked.cancelled() => None,
             () = sleep_until(deadline) => None,
-            receipt = &mut execution => Some(receipt),
+            receipt = std::future::poll_fn(|cx| {
+                started = true;
+                execution.as_mut().poll(cx)
+            }) => Some(receipt),
         };
         let receipt = match result {
             Some(receipt) => receipt,
+            None if !started => {
+                state.ready = true;
+                check_authority()?;
+                return Err(ComputerHostError::Revoked);
+            }
             None => {
                 cancellation.cancel();
                 tokio::time::timeout(std::time::Duration::from_secs(2), execution)
@@ -502,6 +572,207 @@ fn encode_metadata(result: &impl serde::Serialize) -> Result<String, ProjectionE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn accessibility_selection_dispatches_at_most_once() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use talos_core::computer::{ComputerOutput, WindowRef};
+
+        struct Allow;
+        impl ComputerPermissionResolver for Allow {
+            fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+                Some(ComputerGrant::new(
+                    request.clone(),
+                    Instant::now() + std::time::Duration::from_secs(60),
+                    CancellationToken::new(),
+                ))
+            }
+        }
+        struct Adapter {
+            state: Arc<DesktopDispatch>,
+            capability: Result<bool, ComputerFailure>,
+            revoke_on_probe: Option<CancellationToken>,
+            revoke_before_poll: Option<CancellationToken>,
+            probes: AtomicUsize,
+            calls: AtomicUsize,
+        }
+        impl Adapter {
+            fn new(
+                state: Arc<DesktopDispatch>,
+                capability: Result<bool, ComputerFailure>,
+            ) -> Arc<Self> {
+                Arc::new(Self {
+                    state,
+                    capability,
+                    revoke_on_probe: None,
+                    revoke_before_poll: None,
+                    probes: AtomicUsize::new(0),
+                    calls: AtomicUsize::new(0),
+                })
+            }
+            fn counts(&self) -> (usize, usize) {
+                (
+                    self.probes.load(Ordering::SeqCst),
+                    self.calls.load(Ordering::SeqCst),
+                )
+            }
+        }
+        #[async_trait::async_trait]
+        impl ComputerExecutor for Adapter {
+            async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Err(ComputerFailure::Unsupported)
+            }
+        }
+        impl ManagedComputerExecutor for Adapter {
+            fn desktop_dispatch(&self) -> &DesktopDispatch {
+                &self.state
+            }
+            fn supports_semantic(&self, _: &ComputerOperation) -> Result<bool, ComputerFailure> {
+                self.probes.fetch_add(1, Ordering::SeqCst);
+                if let Some(token) = &self.revoke_on_probe {
+                    token.cancel();
+                }
+                self.capability
+            }
+            fn execute_managed<'a, 'task>(
+                &'a self,
+                request: ComputerRequest,
+                _: CancellationToken,
+            ) -> std::pin::Pin<
+                Box<dyn Future<Output = Result<ComputerOutput, ComputerFailure>> + Send + 'task>,
+            >
+            where
+                'a: 'task,
+                Self: 'task,
+            {
+                // Revoke exactly between future construction and its first poll.
+                if let Some(token) = &self.revoke_before_poll {
+                    token.cancel();
+                }
+                self.execute(request)
+            }
+        }
+        let window: WindowRef = serde_json::from_value(serde_json::json!({"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"})).expect("window");
+        let semantic = ComputerOperation::ObserveSemantic(window.clone());
+        for (preferred_available, before_poll) in [(false, false), (true, false), (true, true)] {
+            let state = Arc::new(DesktopDispatch::default());
+            let revoke = CancellationToken::new();
+            let mut preferred = Adapter::new(state.clone(), Ok(preferred_available));
+            let adapter = Arc::get_mut(&mut preferred).expect("sole owner");
+            if before_poll {
+                adapter.revoke_before_poll = Some(revoke.clone());
+            } else {
+                adapter.revoke_on_probe = Some(revoke.clone());
+            }
+            let fallback = Adapter::new(state, Ok(true));
+            let host = ComputerHost::new(fallback.clone(), Arc::new(Allow))
+                .with_accessibility_executor(preferred.clone())
+                .expect("shared desktop");
+            let bytes =
+                serde_json::to_vec(&ComputerRequest::new(semantic.clone()).expect("request"))
+                    .expect("serialize");
+            let result = host
+                .prepare(
+                    &bytes,
+                    Instant::now() + std::time::Duration::from_secs(60),
+                    revoke,
+                )
+                .expect("prepare")
+                .execute()
+                .await;
+            assert!(matches!(result, Err(ComputerHostError::Revoked)));
+            assert_eq!(preferred.counts(), (1, 0));
+            assert_eq!(fallback.counts(), (0, 0));
+        }
+        use ComputerFailure::{Denied, Indeterminate, Revoked, StaleTarget, Unsupported};
+        for (op, preferred, fallback, expected_error, preferred_counts, fallback_counts) in [
+            (
+                semantic.clone(),
+                Ok(true),
+                true,
+                Unsupported,
+                (1, 1),
+                (0, 0),
+            ),
+            (
+                semantic.clone(),
+                Ok(false),
+                true,
+                Unsupported,
+                (1, 0),
+                (1, 1),
+            ),
+            (
+                semantic.clone(),
+                Ok(false),
+                false,
+                Unsupported,
+                (1, 0),
+                (1, 0),
+            ),
+            (semantic.clone(), Err(Denied), true, Denied, (1, 0), (0, 0)),
+            (
+                semantic.clone(),
+                Err(Revoked),
+                true,
+                Revoked,
+                (1, 0),
+                (0, 0),
+            ),
+            (
+                semantic.clone(),
+                Err(StaleTarget),
+                true,
+                StaleTarget,
+                (1, 0),
+                (0, 0),
+            ),
+            (
+                semantic,
+                Err(Indeterminate),
+                true,
+                Indeterminate,
+                (1, 0),
+                (0, 0),
+            ),
+            (
+                ComputerOperation::Observe(window),
+                Ok(true),
+                true,
+                Unsupported,
+                (0, 0),
+                (0, 1),
+            ),
+        ] {
+            let state = Arc::new(DesktopDispatch::default());
+            let a11y = Adapter::new(state.clone(), preferred);
+            let primary = Adapter::new(state, Ok(fallback));
+            let host = ComputerHost::new(primary.clone(), Arc::new(Allow))
+                .with_accessibility_executor(a11y.clone())
+                .expect("shared desktop");
+            let bytes =
+                serde_json::to_vec(&ComputerRequest::new(op).expect("request")).expect("serialize");
+            let result = host
+                .prepare(
+                    &bytes,
+                    Instant::now() + std::time::Duration::from_secs(60),
+                    CancellationToken::new(),
+                )
+                .expect("prepare")
+                .execute()
+                .await;
+            assert!(
+                matches!(result, Err(ComputerHostError::Execution(error)) if error == expected_error)
+            );
+            assert_eq!(a11y.counts(), preferred_counts);
+            assert_eq!(primary.counts(), fallback_counts);
+            assert!(matches!(
+                host.with_accessibility_executor(Adapter::new(Arc::default(), Ok(true))),
+                Err(StaleTarget)
+            ));
+        }
+    }
 
     #[test]
     fn metadata_budget_counts_encoded_bytes_including_json_quotes() {
