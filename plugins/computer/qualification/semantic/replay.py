@@ -1,6 +1,9 @@
 """Drive the helper from the private native two-window launcher."""
 import argparse
 import json
+import os
+import signal
+import sys
 import subprocess
 import uuid
 
@@ -46,4 +49,14 @@ if __name__ == "__main__":
         parser.add_argument(argument)
     parser.add_argument("window", nargs="?")
     options = parser.parse_args()
+    if sys.platform == "darwin":
+        # Foundation can already have placed this driver in its own group.
+        if os.getpgrp() != os.getpid():
+            os.setpgid(0, 0)
+
+        def timed_out(signum, frame):
+            raise TimeoutError("native helper replay exceeded its deadline")
+
+        signal.signal(signal.SIGALRM, timed_out)
+        signal.alarm(25)
     replay(options.helper, options.pid, options.nonce, options.window)

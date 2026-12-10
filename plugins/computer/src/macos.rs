@@ -1,13 +1,19 @@
 //! Application-scoped macOS accessibility inventory.
 use accessibility::{AXAttribute, AXUIElement};
 
+/// Passively check the responsible process's AX grant without requesting a prompt.
+pub fn trusted() -> bool {
+    std::panic::catch_unwind(macos_accessibility_client::accessibility::application_is_trusted)
+        .unwrap_or(false)
+}
+
 /// Read retained windows from a previously bound application while its grant is live.
 pub fn windows(
     application: &AXUIElement,
     authorized: impl Fn() -> bool,
 ) -> Option<Vec<AXUIElement>> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if !authorized() {
+        if !authorized() || !trusted() {
             return None;
         }
         application.set_messaging_timeout(2.0).ok()?;
@@ -34,7 +40,7 @@ pub fn replace_value(
     let Some((window, field)) = binding.take(target) else {
         return WriteOutcome::Refused;
     };
-    let authorized = || binding.is_live() && authorized();
+    let authorized = || binding.is_live() && authorized() && trusted();
     let mut dispatched = false;
     let confirmed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Option<bool> {
         if text.len() > 16 * 1024 || text.contains('\0') || !authorized() {
@@ -72,7 +78,7 @@ pub fn observe(
     expires: std::time::Instant,
     authorized: impl Fn() -> bool,
 ) -> Option<crate::semantic_binding::SemanticBinding<(AXUIElement, AXUIElement)>> {
-    let live = || std::time::Instant::now() < expires && authorized();
+    let live = || std::time::Instant::now() < expires && authorized() && trusted();
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if !windows(application, &live)?.contains(window) {
             return None;

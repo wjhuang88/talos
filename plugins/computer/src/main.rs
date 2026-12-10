@@ -195,6 +195,39 @@ fn run_with_cancellation(
     }
 }
 
+#[cfg(any(
+    test,
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
+fn serve_session(
+    mut input: impl io::BufRead,
+    mut output: impl io::Write,
+    backend: &mut impl Backend,
+) -> Result<(), &'static str> {
+    use io::BufRead;
+    loop {
+        let mut frame = Vec::new();
+        let count = (&mut input)
+            .take(LIMIT as u64 + 2)
+            .read_until(b'\n', &mut frame)
+            .map_err(|_| "fixture input failed")?;
+        if count == 0 {
+            return Ok(());
+        }
+        if frame.pop() != Some(b'\n') || frame.len() > LIMIT {
+            return Err("invalid fixture frame");
+        }
+        let receipt = run(&frame, backend)?;
+        writeln!(output, "{receipt}")
+            .and_then(|_| output.flush())
+            .map_err(|_| "fixture output failed")?;
+        if receipt == r#""indeterminate""# {
+            return Ok(());
+        }
+    }
+}
+
 fn main() -> Result<(), &'static str> {
     if let Some(command) = std::env::args().nth(1) {
         #[cfg(any(
@@ -245,6 +278,24 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn uncertain_receipt_ends_session_before_next_dispatch() {
+        struct Uncertain(usize);
+        impl Backend for Uncertain {
+            fn focus(&mut self, _: Window, _: &ExecutionControl<'_>) -> Result<(), Failure> {
+                self.0 += 1;
+                Err(Failure::Indeterminate)
+            }
+        }
+        let request = include_str!("../v1/request.json").trim();
+        let input = format!("{request}\n{request}\n");
+        let mut backend = Uncertain(0);
+        let mut output = Vec::new();
+        serve_session(input.as_bytes(), &mut output, &mut backend).expect("session receipt");
+        assert_eq!(backend.0, 1);
+        assert_eq!(output, b"\"indeterminate\"\n");
     }
 
     struct RejectDispatch;

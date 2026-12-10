@@ -47,7 +47,12 @@ DispatchQueue.main.async {
     }
     do { try child.run() } catch { finish(1) }
     DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
-        if child.isRunning { kill(child.processIdentifier, SIGKILL) }
+        if child.isRunning {
+            let pid = child.processIdentifier
+            // The driver establishes its own group before starting the helper.
+            if helperReplay && getpgid(pid) == pid { kill(-pid, SIGKILL) }
+            else { kill(pid, SIGKILL) }
+        }
     }
 }
 app.run()

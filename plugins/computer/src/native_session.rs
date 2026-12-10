@@ -104,7 +104,6 @@ impl Backend for NativeSession {
 
 /// Private two-window qualification entry. The launcher owns the target application.
 pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
-    use std::io::{BufRead, Read, Write};
     let [pid, nonce, session, rest @ ..] = args else {
         return Err("expected fixture identity");
     };
@@ -126,6 +125,9 @@ pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
         use accessibility::{AXAttribute, AXUIElement};
         if !rest.is_empty() {
             return Err("unexpected fixture arguments");
+        }
+        if !talos_computer_helper::macos::trusted() {
+            return Err("Accessibility permission denied");
         }
         let application = AXUIElement::application(pid as i32);
         let mut matches = talos_computer_helper::macos::windows(&application, || true)
@@ -169,23 +171,9 @@ pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
             snapshot: None,
         }
     };
-    let mut input = std::io::stdin().lock();
-    let mut output = std::io::stdout().lock();
-    loop {
-        let mut frame = Vec::new();
-        let count = (&mut input)
-            .take(super::LIMIT as u64 + 2)
-            .read_until(b'\n', &mut frame)
-            .map_err(|_| "fixture input failed")?;
-        if count == 0 {
-            return Ok(());
-        }
-        if frame.pop() != Some(b'\n') || frame.len() > super::LIMIT {
-            return Err("invalid fixture frame");
-        }
-        let receipt = super::run(&frame, &mut backend)?;
-        writeln!(output, "{receipt}")
-            .and_then(|_| output.flush())
-            .map_err(|_| "fixture output failed")?;
-    }
+    super::serve_session(
+        std::io::stdin().lock(),
+        std::io::stdout().lock(),
+        &mut backend,
+    )
 }
