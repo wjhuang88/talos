@@ -21,6 +21,7 @@ $child = $null
 try {
     foreach ($role in @('target', 'cover')) {
         $form = New-Object Windows.Forms.Form
+        $form.FormBorderStyle = [Windows.Forms.FormBorderStyle]::None
         $forms += $form
         $form.Text = "Talos-I360-$nonce-$role"
         $box = New-Object Windows.Forms.TextBox
