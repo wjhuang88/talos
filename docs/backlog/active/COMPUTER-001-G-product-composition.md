@@ -12,7 +12,7 @@ Status: Active upon claim merge
 | Work Slice | I362 explicit computer executor composition and provider-to-host conformance |
 | Claimed At | 2026-12-10 |
 | Source Issue | #1192 |
-| Governance Claim PR | Pending PR creation |
+| Governance Claim PR | #1246 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests design and development closure for #1192. |
 | Implementation PR | Pending effective claim |

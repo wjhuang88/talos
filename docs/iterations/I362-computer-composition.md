@@ -7,3 +7,5 @@ Status: Active upon claim merge
 ## Selection and dependency disposition
 
 Carry forward I361's selection inventory. Retain I249 deferred planning, I302/I318 review, I324 compatibility, I329 rights gate, I334 runtime, I339 search, I340 provider and I361 native Git research. Coordinate with I334 and I340 on shared entry points. I359 and I360 continue platform qualification. C and D have delivered the host and helper interfaces. G may exercise the injected host while E and F qualify native adapters. Their platform gates still apply to full G acceptance. Preserve the parent acceptance matrix for semantic and pixel operations and the separate carrier and release dependencies for H and I.
+
+Validation requires both governance validators for activation. For implementation run locked provider, agent and computer-enabled tools tests, entry-point tests and release preflight. Record the exact commands, executed test counts and outcomes.
