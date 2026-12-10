@@ -43,4 +43,4 @@ PR #1257 reached main in `f6998b123`. Its candidate at `62651492` covers explici
 
 Semantic observation landed in `454e5c4ce` (#1250). The managed-host fixture exercised capture denial and rejected pixel input against semantic identities before dispatch. The separate GTK replay on X11 and nested niri verified empty and editable semantic observations and Unicode replacement. See [ADR-115](../../decisions/115-computer-semantic-observation.md) for the platform and fixture evidence.
 
-SDK interruption tests reached main in `63e845a1d` (#1255). The instrumented executor observes cancellation after dispatch. Losing the cleanup receipt quarantines the desktop and prevents a second dispatch.
+SDK interruption tests reached main in `63e845a1d` (#1255). After dispatch and SDK interruption, the test verifies that the cancellation token delivered to the instrumented executor is cancelled. Losing the cleanup receipt quarantines the desktop and prevents a second dispatch.
