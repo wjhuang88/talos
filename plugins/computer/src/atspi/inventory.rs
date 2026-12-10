@@ -264,6 +264,16 @@ impl WindowInventory {
         })
     }
 
+    /// Check a previously observed editable target without contacting the desktop.
+    /// Dispatch still revalidates ancestry and authorization against the original bus.
+    pub fn contains_editable(&self, target: ElementRef) -> bool {
+        self.contains(target.observation.window)
+            && self
+                .elements
+                .get(&target.element)
+                .is_some_and(|bound| bound.reference() == target && Instant::now() < bound.expires)
+    }
+
     /// Consume one control reference and use the original bus under live authorization.
     pub async fn replace(
         &mut self,
@@ -272,7 +282,7 @@ impl WindowInventory {
         deadline: Instant,
         authorized: impl Fn() -> bool,
     ) -> SetValueReceipt {
-        if !self.contains(target.observation.window) {
+        if !self.contains_editable(target) {
             return SetValueReceipt::Refused;
         }
         let Some(bound) = self.elements.remove(&target.element) else {
