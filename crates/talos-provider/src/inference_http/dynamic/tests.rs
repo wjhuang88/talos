@@ -937,8 +937,8 @@ async fn request_route_and_forbidden_header_substitutions_never_send() {
     let mut a = mockito::Server::new_async().await;
     let mut b = mockito::Server::new_async().await;
     let origin = endpoint(&a);
-    let sender = Sender::new(Destination::fixture(fixture.binding, origin.clone()).unwrap())
-        .unwrap();
+    let sender =
+        Sender::new(Destination::fixture(fixture.binding, origin.clone()).unwrap()).unwrap();
     let forbidden_a = a
         .mock("POST", mockito::Matcher::Any)
         .expect(0)
