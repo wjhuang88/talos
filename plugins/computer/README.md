@@ -180,6 +180,8 @@ cargo build --locked --features macos-ax
 swift qualification/macos/replay-ax.swift "$(command -v python3)" granted "$PWD/qualification/semantic/replay.py" "$PWD/target/debug/talos-computer-helper"
 ```
 
+Repeat the macOS command with `denied` after withdrawing Accessibility from the responsible identity. The helper must exit before inventory with the passive denial diagnostic, and AppKit must read both original field values. This run checks startup with the grant withdrawn. Live withdrawal requires keeping the original helper process running.
+
 Windows, from PowerShell in the interactive desktop:
 
 ```powershell

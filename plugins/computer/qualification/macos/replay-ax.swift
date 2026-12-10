@@ -2,7 +2,7 @@ import AppKit
 import Darwin
 import Foundation
 
-let helperReplay = CommandLine.arguments.count == 5 && CommandLine.arguments[2] == "granted"
+let helperReplay = CommandLine.arguments.count == 5
 guard (CommandLine.arguments.count == 3 || helperReplay), ["granted", "denied"].contains(CommandLine.arguments[2])
 else { exit(2) }
 let granted = CommandLine.arguments[2] == "granted"
@@ -12,8 +12,8 @@ let nonce = UUID().uuidString
 let child = Process()
 child.executableURL = URL(fileURLWithPath: CommandLine.arguments[1])
 if helperReplay {
-    // Arguments: absolute Python executable, granted, replay.py, native helper.
-    child.arguments = [CommandLine.arguments[3], CommandLine.arguments[4], String(getpid()), nonce]
+    // The driver verifies the exact native denial before exiting successfully.
+    child.arguments = [CommandLine.arguments[3], CommandLine.arguments[4], String(getpid()), nonce] + (granted ? [] : ["--denied"])
 } else {
     child.arguments = [String(getpid()), nonce]
 }
@@ -39,7 +39,7 @@ DispatchQueue.main.async {
     for window in windows { window.orderFrontRegardless(); window.displayIfNeeded() }
     child.terminationHandler = { process in
         DispatchQueue.main.async {
-            let ok = process.terminationReason == .exit && process.terminationStatus == (granted ? 0 : 77)
+            let ok = process.terminationReason == .exit && process.terminationStatus == ((helperReplay || granted) ? 0 : 77)
                 && fields[0].stringValue == (granted ? "目标✓" : "initial")
                 && fields[1].stringValue == "initial"
             finish(ok ? 0 : 1)

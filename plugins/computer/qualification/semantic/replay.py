@@ -8,11 +8,17 @@ import subprocess
 import uuid
 
 
-def replay(helper, pid, nonce, window):
+def replay(helper, pid, nonce, window, denied=False):
     session = str(uuid.uuid4())
     args = [helper, "--qualification-session", pid, nonce, session]
     if window:
         args.append(window)
+    if denied:
+        result = subprocess.run(args, input="", capture_output=True, encoding="utf-8", timeout=10)
+        if (result.returncode != 1 or result.stdout or
+                result.stderr.strip() != 'Error: "Accessibility permission denied"'):
+            raise RuntimeError("expected passive AX denial before inventory: " + repr(result))
+        return
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           encoding="utf-8") as child:
         def call(operation):
@@ -48,6 +54,7 @@ if __name__ == "__main__":
     for argument in ("helper", "pid", "nonce"):
         parser.add_argument(argument)
     parser.add_argument("window", nargs="?")
+    parser.add_argument("--denied", action="store_true")
     options = parser.parse_args()
     if sys.platform == "darwin":
         # Foundation can already have placed this driver in its own group.
@@ -59,4 +66,4 @@ if __name__ == "__main__":
 
         signal.signal(signal.SIGALRM, timed_out)
         signal.alarm(25)
-    replay(options.helper, options.pid, options.nonce, options.window)
+    replay(options.helper, options.pid, options.nonce, options.window, options.denied)
