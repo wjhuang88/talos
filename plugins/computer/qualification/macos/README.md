@@ -9,8 +9,8 @@ Repeat with permission granted and require exit code zero and both pixel counts.
 Recheck the permission after changing it or relaunching the terminal.
 
 In a clean xcap checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`,
-copy the adjacent Windows qualification's `wgc_pixels.rs` to
-`examples/fixture_pixels.rs` and its `xcap-0.9.11.lock` to `Cargo.lock`.
+copy `paired_pixels.rs` to `examples/fixture_pixels.rs` and the adjacent
+Windows qualification's `xcap-0.9.11.lock` to `Cargo.lock`.
 The probe uses xcap's platform-selected window API. Build the macOS path
 with the repository-pinned Rust toolchain:
 
@@ -24,7 +24,14 @@ active while the probe matches its PID and per-run titles. Acceptance requires
 the cover to sort above the target and both captured interiors to match their
 respective colors. The probe prints dimensions and pixel counts. The launcher
 closes both windows after the probe exits and kills a probe still running after
-30 seconds. This fixture awaits native compilation and execution.
+30 seconds. On the [native run](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573993702),
+the denial check passed. With permission granted, the captured interiors were
+uniform and distinct, but the absolute RGB assertion failed. The probe does
+not normalize captured pixels to the sRGB space used by the fixture.
+For the pending window-identity check, capture each window in isolation,
+then compare its dimensions and central RGBA region after overlap with that
+window's baseline. Verify the window identities, bounds and stacking order
+before sampling. Swapping the two distinct baselines must fail.
 
 ### Passive Accessibility qualification
 
@@ -41,4 +48,5 @@ repeat with `granted`, and run `denied` again after withdrawal. Keep Screen
 Recording denied throughout. The launcher checks both text values inside its
 own process after the probe exits. The probe requires exactly one matching
 fixture window and one direct text field, verifies its owning window, and
-issues one AX value replacement. Native compilation and execution are pending.
+issues one AX value replacement. The native run confirmed denial, grant and
+withdrawal, including Unicode replacement with Screen Recording disabled.
