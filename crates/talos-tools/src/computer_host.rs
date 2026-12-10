@@ -190,14 +190,11 @@ impl PreparedComputerRequest<'_> {
             | ComputerOperation::Scroll {
                 target: InputTarget::Pixel { observation, x, y },
                 ..
-            } => {
-                if !state
-                    .pixel
-                    .as_ref()
-                    .is_some_and(|(id, width, height)| id == observation && x < width && y < height)
-                {
-                    return Err(ComputerHostError::Execution(ComputerFailure::StaleTarget));
-                }
+            } if !state.pixel.as_ref().is_some_and(|(id, width, height)| {
+                id == observation && x < width && y < height
+            }) =>
+            {
+                return Err(ComputerHostError::Execution(ComputerFailure::StaleTarget));
             }
             _ => {}
         }
