@@ -21,6 +21,8 @@ cargo test --locked -p talos-core --test computer_contract
 
 Enable the optional `computer` feature of `talos-tools` for the managed host API. Supply one persistent `DesktopDispatch` per desktop through the backend, a `ManagedComputerExecutor` that acknowledges cancellation after cleanup, and a host-owned `ComputerPermissionResolver`. Give `ManagedComputerTool::new` the host, a session cancellation token and a finite timeout. Registration and permission resolution are separate operations. A resolver can inspect the exact validated request before dispatch; image disclosure has a separate default-deny decision.
 
+The standalone CLI reports its current desktop executor availability with `talos diagnostics computer`. This diagnostic can run without a desktop session.
+
 For SDK composition, register the prepared tool on the builder before starting the runtime:
 
 ```rust
