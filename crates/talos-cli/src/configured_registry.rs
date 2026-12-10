@@ -125,55 +125,10 @@ pub(crate) fn build_mcp_tool_registry_with_search(
 mod tests {
     use super::*;
 
-    use async_trait::async_trait;
-    use talos_core::computer::{
-        ComputerExecutor, ComputerFailure, ComputerOutput, ComputerRequest,
-    };
-    use talos_tools::computer_host::{
-        ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopDispatch,
-        ManagedComputerExecutor, ManagedComputerTool,
-    };
-    use tokio_util::sync::CancellationToken;
-
-    struct IdleDesktop(DesktopDispatch);
-
-    #[async_trait]
-    impl ComputerExecutor for IdleDesktop {
-        async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
-            panic!("registration must not probe the desktop")
-        }
-    }
-
-    #[async_trait]
-    impl ManagedComputerExecutor for IdleDesktop {
-        fn desktop_dispatch(&self) -> &DesktopDispatch {
-            &self.0
-        }
-        async fn execute_managed(
-            &self,
-            _: ComputerRequest,
-            _: CancellationToken,
-        ) -> Result<ComputerOutput, ComputerFailure> {
-            panic!("a text-only turn must not dispatch")
-        }
-    }
-
-    impl ComputerPermissionResolver for IdleDesktop {
-        fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
-            panic!("registration must not ask for a desktop grant")
-        }
-    }
-
     #[test]
     fn product_registries_preserve_explicit_managed_computer_registration() {
         let workspace = tempfile::tempdir().expect("workspace");
-        let desktop = Arc::new(IdleDesktop(DesktopDispatch::default()));
-        let host = ComputerHost::new(desktop.clone(), desktop);
-        let tool: Arc<dyn AgentTool> = Arc::new(ManagedComputerTool::new(
-            Arc::new(host),
-            CancellationToken::new(),
-            std::time::Duration::from_secs(30),
-        ));
+        let tool: Arc<dyn AgentTool> = crate::computer_entry::managed_tool();
         let print = build_print_tool_registry_with_search(
             vec![tool.clone()],
             workspace.path().to_owned(),

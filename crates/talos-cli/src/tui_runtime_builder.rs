@@ -49,6 +49,8 @@ pub(crate) type SessionComputerTool = Arc<
 /// Inputs that are stable across all runtime reconstructions in one TUI process.
 #[derive(Clone)]
 pub(crate) struct TuiRuntimeBuilder {
+    #[cfg(test)]
+    provider_override: Option<Arc<dyn talos_core::provider::LanguageModel>>,
     computer: Option<SessionComputerTool>,
     hooks: Arc<HookRegistry>,
     workspace_root: PathBuf,
@@ -122,6 +124,8 @@ impl TuiRuntimeBuilder {
         mock: bool,
     ) -> Self {
         Self {
+            #[cfg(test)]
+            provider_override: None,
             computer: None,
             hooks,
             workspace_root,
@@ -184,6 +188,9 @@ impl TuiRuntimeBuilder {
             Err(error) => return Err(anyhow!(error.to_string())),
         };
         let provider = build_provider(&runtime_config, &api_key, self.mock)?;
+
+        #[cfg(test)]
+        let provider = self.provider_override.clone().unwrap_or(provider);
 
         let mcp_runtime = McpSessionRuntime::start(&runtime_config.mcp, self.hooks.clone())
             .await
@@ -359,7 +366,8 @@ mod tests {
         let (ui, _outputs) = tokio::sync::mpsc::unbounded_channel();
         let approval = Arc::new(TuiApprovalHandler::new(ui, root.clone()));
         let (bindings, mut requests) = tokio::sync::mpsc::unbounded_channel();
-        let builder = TuiRuntimeBuilder::new(
+        let selected = first.id;
+        let mut builder = TuiRuntimeBuilder::new(
             Arc::new(HookRegistry::new()),
             root,
             manager,
@@ -370,14 +378,25 @@ mod tests {
         )
         .with_computer(Some(Arc::new(move |id| {
             bindings.send(id).expect("test receiver");
-            None
+            (id == selected).then(crate::computer_entry::managed_tool)
         })));
         let config = Config::default();
         for session in [&first, &second, &first] {
-            let _prepared = builder
+            builder.provider_override = Some(Arc::new(crate::computer_entry::InspectDefinitions {
+                registered: session.id == selected,
+            }));
+            let prepared = builder
                 .prepare(&config, session)
                 .await
                 .expect("prepare session");
+            assert_eq!(
+                prepared
+                    .agent
+                    .run("text only".into())
+                    .await
+                    .expect("TUI turn"),
+                "done"
+            );
             assert_eq!(
                 requests.try_recv().expect("one binding request"),
                 session.id

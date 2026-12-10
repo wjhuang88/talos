@@ -2481,6 +2481,51 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn provider_observes_only_the_bound_sessions_computer() {
+        use crate::computer_entry::{InspectDefinitions, managed_tool};
+
+        let workspace = TestWorkspace::new();
+        let storage = workspace.0.join("sessions");
+        let selected = talos_session::DurableSession::open_or_create(&storage, "selected")
+            .expect("selected session")
+            .id();
+        for (external_id, registered) in [("selected", true), ("other", false)] {
+            let mut host = RuntimeHost::start_with(
+                move || {
+                    Ok((
+                        Arc::new(InspectDefinitions { registered }),
+                        128_000,
+                        false,
+                        None,
+                    ))
+                },
+                workspace.0.clone(),
+                Some(DurableBinding {
+                    computer: Some(Box::new(move |id| (id == selected).then(managed_tool))),
+                    root: storage.clone(),
+                    external_id: external_id.into(),
+                    mode: DurableOpenMode::Create,
+                }),
+            )
+            .expect("start");
+            host.try_send(RuntimeCommand::Submit("text only".into()))
+                .expect("submit");
+            loop {
+                match host.recv().await.expect("turn result") {
+                    RuntimeOutput::Completed { status } => {
+                        assert_eq!(status, TerminalStatus::Success);
+                        break;
+                    }
+                    RuntimeOutput::Error(error) => panic!("desktop turn failed: {error}"),
+                    _ => {}
+                }
+            }
+            host.try_send(RuntimeCommand::Shutdown).expect("shutdown");
+            while !matches!(host.recv().await, Some(RuntimeOutput::Stopped) | None) {}
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn opening_a_missing_existing_session_does_not_create_a_binding() {
         let workspace = TestWorkspace::new();
         let storage = workspace.0.join(".talos").join("desktop-sessions");

@@ -34,7 +34,10 @@ use crate::session_setup::{
 use crate::skill_runtime::{RuntimeSkills, apply_runtime_skills, discover_runtime_skills};
 use crate::{Cli, build_hook_registry};
 
-pub(crate) async fn run_inline_mode(cli: Cli) -> Result<()> {
+pub(crate) async fn run_inline_mode(
+    cli: Cli,
+    computer: Option<Arc<talos_tools::computer_host::ManagedComputerTool>>,
+) -> Result<()> {
     let mut config = Config::load().context("failed to load configuration")?;
 
     if !cli.attach.is_empty() {
@@ -70,7 +73,10 @@ pub(crate) async fn run_inline_mode(cli: Cli) -> Result<()> {
     let search = crate::mode_print::search_configuration::project_search_configuration(&config)?;
     let mut registry =
         crate::mode_print::configured_registry::build_print_tool_registry_with_search(
-            Vec::new(),
+            computer
+                .into_iter()
+                .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
+                .collect(),
             workspace_root.clone(),
             search,
         )?;

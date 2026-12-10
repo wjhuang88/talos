@@ -16,6 +16,9 @@ mod approval;
 mod background_projection;
 mod clipboard_image;
 mod colors;
+#[cfg(test)]
+#[path = "computer_entry_tests.rs"]
+mod computer_entry;
 mod dashboard_helpers;
 mod diagnostics;
 mod event_loop;
@@ -550,7 +553,7 @@ async fn main() -> Result<()> {
     }
 
     if cli.inline {
-        return run_inline_mode(cli).await;
+        return run_inline_mode(cli, None).await;
     }
 
     if cli.repl {
