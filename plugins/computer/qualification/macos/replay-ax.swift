@@ -2,7 +2,8 @@ import AppKit
 import Darwin
 import Foundation
 
-guard CommandLine.arguments.count == 3, ["granted", "denied"].contains(CommandLine.arguments[2])
+let helperReplay = CommandLine.arguments.count == 5 && CommandLine.arguments[2] == "granted"
+guard (CommandLine.arguments.count == 3 || helperReplay), ["granted", "denied"].contains(CommandLine.arguments[2])
 else { exit(2) }
 let granted = CommandLine.arguments[2] == "granted"
 let app = NSApplication.shared
@@ -10,7 +11,12 @@ app.setActivationPolicy(.regular)
 let nonce = UUID().uuidString
 let child = Process()
 child.executableURL = URL(fileURLWithPath: CommandLine.arguments[1])
-child.arguments = [String(getpid()), nonce]
+if helperReplay {
+    // Arguments: absolute Python executable, granted, replay.py, native helper.
+    child.arguments = [CommandLine.arguments[3], CommandLine.arguments[4], String(getpid()), nonce]
+} else {
+    child.arguments = [String(getpid()), nonce]
+}
 var windows: [NSWindow] = []
 var fields: [NSTextField] = []
 for role in ["target", "cover"] {

@@ -1,7 +1,19 @@
-param([Parameter(Mandatory=$true)][string]$Probe)
+[CmdletBinding(DefaultParameterSetName='Probe')]
+param(
+    [Parameter(Mandatory=$true, ParameterSetName='Probe')][string]$Probe,
+    [Parameter(Mandatory=$true, ParameterSetName='Helper')][string]$Helper,
+    [Parameter(Mandatory=$true, ParameterSetName='Helper')][string]$Python
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
-$probePath = (Resolve-Path -LiteralPath $Probe).Path
+$helperMode = $PSCmdlet.ParameterSetName -eq 'Helper'
+if ($helperMode) {
+    $helperPath = (Resolve-Path -LiteralPath $Helper).Path
+    $driverPath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../semantic/replay.py')).Path
+    $pythonPath = (Get-Command $Python -CommandType Application -ErrorAction Stop).Source
+} else {
+    $probePath = (Resolve-Path -LiteralPath $Probe).Path
+}
 $nonce = [Guid]::NewGuid().ToString('N')
 $forms = @()
 $boxes = @()
@@ -21,9 +33,15 @@ try {
     }
     $forms[1].Activate()
     [Windows.Forms.Application]::DoEvents()
-    foreach ($index in @(1, 0)) {
-        $child = Start-Process -FilePath $probePath -ArgumentList @("$PID", $nonce,
+    $indices = if ($helperMode) { 0 } else { @(1, 0) }
+    foreach ($index in $indices) {
+        if ($helperMode) {
+            $arguments = @(('"{0}"' -f $driverPath), ('"{0}"' -f $helperPath), "$PID", $nonce, $forms[0].Handle.ToInt64())
+            $child = Start-Process -FilePath $pythonPath -ArgumentList $arguments -NoNewWindow -PassThru
+        } else {
+            $child = Start-Process -FilePath $probePath -ArgumentList @("$PID", $nonce,
             $forms[0].Handle.ToInt64(), $boxes[$index].Handle.ToInt64()) -NoNewWindow -PassThru
+        }
         $timer = [Diagnostics.Stopwatch]::StartNew()
         while (!$child.HasExited) {
             [Windows.Forms.Application]::DoEvents()
@@ -45,7 +63,11 @@ try {
     Write-Output 'Target received Unicode via UIA; cover reported zero text changes.'
 } finally {
     if ($null -ne $child) {
-        if (!$child.HasExited) { $child.Kill(); $child.WaitForExit() }
+        if (!$child.HasExited) {
+            if ($helperMode) { & taskkill.exe /PID $child.Id /T /F | Out-Null }
+            else { $child.Kill() }
+            $child.WaitForExit()
+        }
         $child.Dispose()
     }
     foreach ($form in $forms) { $form.Dispose() }

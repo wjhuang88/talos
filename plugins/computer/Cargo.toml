@@ -8,11 +8,14 @@ edition = "2024"
 publish = false
 
 [dependencies]
+getrandom = { version = "=0.4.4", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["serde"] }
 
 [features]
+macos-ax = ["dep:getrandom", "dep:accessibility", "dep:core-foundation"]
+windows-uia = ["dep:getrandom", "dep:uiautomation"]
 atspi = ["dep:zbus", "dep:tokio"]
 x11 = ["dep:x11rb"]
 
@@ -29,3 +32,10 @@ required-features = ["x11"]
 name = "qualify_atspi"
 path = "qualification/linux/atspi/probe.rs"
 required-features = ["atspi"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+accessibility = { version = "=0.2.0", optional = true }
+core-foundation = { version = "=0.10.1", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+uiautomation = { version = "=0.25.3", optional = true }

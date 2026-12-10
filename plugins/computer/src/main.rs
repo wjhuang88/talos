@@ -1,3 +1,8 @@
+#[cfg(any(
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
+mod native_session;
 use serde::Deserialize;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,8 +20,15 @@ struct Request {
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
-    ListWindows { session: Uuid },
+    ListWindows {
+        session: Uuid,
+    },
     FocusWindow(Window),
+    ObserveSemantic(Window),
+    SetValue {
+        target: talos_computer_helper::ElementRef,
+        value: String,
+    },
 }
 
 #[derive(Clone, Copy, Deserialize, serde::Serialize)]
@@ -30,6 +42,23 @@ enum Failure {
 
 trait Backend {
     fn windows(&mut self, _: Uuid, _: &ExecutionControl<'_>) -> Result<Vec<Window>, Failure> {
+        Err(Failure::Unsupported)
+    }
+
+    fn observe_semantic(
+        &mut self,
+        _: Window,
+        _: &ExecutionControl<'_>,
+    ) -> Result<(talos_computer_helper::ObservationRef, Vec<Uuid>), Failure> {
+        Err(Failure::Unsupported)
+    }
+
+    fn set_value(
+        &mut self,
+        _: talos_computer_helper::ElementRef,
+        _: &str,
+        _: &ExecutionControl<'_>,
+    ) -> Result<(), Failure> {
         Err(Failure::Unsupported)
     }
 
@@ -88,6 +117,8 @@ fn run_with_cancellation(
     // Serde also accepts positional arrays for named structs. The wire format requires objects.
     let shape: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| "invalid request")?;
     let payload_path = match request.operation {
+        Operation::ObserveSemantic(_) => "/operation/observe_semantic",
+        Operation::SetValue { .. } => "/operation/set_value",
         Operation::FocusWindow(_) => "/operation/focus_window",
         Operation::ListWindows { .. } => "/operation/list_windows",
     };
@@ -96,6 +127,20 @@ fn run_with_cancellation(
         .is_some_and(serde_json::Value::is_object)
     {
         return Err("invalid request");
+    }
+    if matches!(request.operation, Operation::SetValue { .. }) {
+        for path in [
+            "/operation/set_value/target",
+            "/operation/set_value/target/observation",
+            "/operation/set_value/target/observation/window",
+        ] {
+            if !shape
+                .pointer(path)
+                .is_some_and(serde_json::Value::is_object)
+            {
+                return Err("invalid target");
+            }
+        }
     }
     if request.version != "talos.computer.executor/v1" {
         return Err("unsupported version");
@@ -121,6 +166,28 @@ fn run_with_cancellation(
             }
             Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
         },
+        Operation::ObserveSemantic(window) => match backend.observe_semantic(window, &control) {
+            Ok((observation, elements)) => {
+                if observation.window != window
+                    || elements.len() > 256
+                    || elements
+                        .iter()
+                        .collect::<std::collections::HashSet<_>>()
+                        .len()
+                        != elements.len()
+                {
+                    return Err("invalid semantic observation");
+                }
+                Ok(serde_json::json!({"semantic_observed": {"observation": observation, "elements": elements}}).to_string())
+            }
+            Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
+        },
+        Operation::SetValue { target, value } => {
+            match backend.set_value(target, &value, &control) {
+                Ok(()) => Ok(r#"{"completed":{}}"#.into()),
+                Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
+            }
+        }
         Operation::FocusWindow(target) => match backend.focus(target, &control) {
             Ok(()) => Ok(r#"{"completed":{}}"#.into()),
             Err(failure) => serde_json::to_string(&failure).map_err(|_| "invalid receipt"),
@@ -129,6 +196,19 @@ fn run_with_cancellation(
 }
 
 fn main() -> Result<(), &'static str> {
+    if let Some(command) = std::env::args().nth(1) {
+        #[cfg(any(
+            all(target_os = "macos", feature = "macos-ax"),
+            all(target_os = "windows", feature = "windows-uia")
+        ))]
+        if command == "--qualification-session" {
+            let args: Vec<_> = std::env::args().skip(2).collect();
+            return std::panic::catch_unwind(|| native_session::replay(&args))
+                .unwrap_or(Err("native qualification interrupted"));
+        }
+        let _ = command;
+        return Err("unknown helper mode");
+    }
     let mut bytes = Vec::new();
     io::stdin()
         .take(LIMIT as u64 + 1)

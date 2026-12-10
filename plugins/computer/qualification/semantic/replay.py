@@ -1,0 +1,49 @@
+"""Drive the helper from the private native two-window launcher."""
+import argparse
+import json
+import subprocess
+import uuid
+
+
+def replay(helper, pid, nonce, window):
+    session = str(uuid.uuid4())
+    args = [helper, "--qualification-session", pid, nonce, session]
+    if window:
+        args.append(window)
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          encoding="utf-8") as child:
+        def call(operation):
+            request = {"version": "talos.computer.executor/v1", "operation": operation}
+            child.stdin.write(json.dumps(request) + "\n")
+            child.stdin.flush()
+            return json.loads(child.stdout.readline())
+
+        try:
+            inventory = call({"list_windows": {"session": session}})
+            [target_window] = inventory["windows"]
+            if target_window["session"] != session:
+                raise RuntimeError("inventory session mismatch")
+            snapshot = call({"observe_semantic": target_window})["semantic_observed"]
+            if snapshot["observation"]["window"] != target_window:
+                raise RuntimeError("observation window mismatch")
+            [element] = snapshot["elements"]
+            target = {"observation": snapshot["observation"], "element": element}
+            if call({"set_value": {"target": target, "value": "目标✓"}}) != {"completed": {}}:
+                raise RuntimeError("write failed")
+            if call({"set_value": {"target": target, "value": "replayed"}}) != "stale_target":
+                raise RuntimeError("helper accepted consumed reference")
+            child.stdin.close()
+            if child.wait(timeout=5) != 0:
+                raise RuntimeError("helper exited unsuccessfully")
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for argument in ("helper", "pid", "nonce"):
+        parser.add_argument(argument)
+    parser.add_argument("window", nargs="?")
+    options = parser.parse_args()
+    replay(options.helper, options.pid, options.nonce, options.window)
