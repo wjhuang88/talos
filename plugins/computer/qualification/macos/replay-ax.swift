@@ -3,9 +3,10 @@ import Darwin
 import Foundation
 
 let helperReplay = CommandLine.arguments.count == 5
-guard (CommandLine.arguments.count == 3 || helperReplay), ["granted", "denied"].contains(CommandLine.arguments[2])
+guard (CommandLine.arguments.count == 3 || helperReplay), (helperReplay ? ["granted", "denied", "withdraw"] : ["granted", "denied"]).contains(CommandLine.arguments[2])
 else { exit(2) }
 let granted = CommandLine.arguments[2] == "granted"
+let withdraw = CommandLine.arguments[2] == "withdraw"
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let nonce = UUID().uuidString
@@ -13,7 +14,7 @@ let child = Process()
 child.executableURL = URL(fileURLWithPath: CommandLine.arguments[1])
 if helperReplay {
     // The driver verifies the exact native denial before exiting successfully.
-    child.arguments = [CommandLine.arguments[3], CommandLine.arguments[4], String(getpid()), nonce] + (granted ? [] : ["--denied"])
+    child.arguments = [CommandLine.arguments[3], CommandLine.arguments[4], String(getpid()), nonce] + (withdraw ? ["--withdraw"] : (granted ? [] : ["--denied"]))
 } else {
     child.arguments = [String(getpid()), nonce]
 }
@@ -46,7 +47,7 @@ DispatchQueue.main.async {
         }
     }
     do { try child.run() } catch { finish(1) }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + (withdraw ? 180 : 30)) {
         if child.isRunning {
             let pid = child.processIdentifier
             // The driver establishes its own group before starting the helper.

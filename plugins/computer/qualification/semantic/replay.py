@@ -8,7 +8,7 @@ import subprocess
 import uuid
 
 
-def replay(helper, pid, nonce, window, denied=False):
+def replay(helper, pid, nonce, window, denied=False, withdraw=False):
     session = str(uuid.uuid4())
     args = [helper, "--qualification-session", pid, nonce, session]
     if window:
@@ -37,6 +37,18 @@ def replay(helper, pid, nonce, window, denied=False):
                 raise RuntimeError("observation window mismatch")
             [element] = snapshot["elements"]
             target = {"observation": snapshot["observation"], "element": element}
+            if withdraw:
+                print(f"Helper PID {child.pid}: withdraw Accessibility, then press Enter.", flush=True)
+                input()
+                # Use a new observation request: an expired element token could also refuse a write.
+                response = call({"observe_semantic": target_window})
+                if response != "stale_target":
+                    raise RuntimeError("semantic observation remained available after withdrawal")
+                print(f"Helper PID {child.pid}: post-withdrawal observation refused", flush=True)
+                child.stdin.close()
+                if child.wait(timeout=5) != 0:
+                    raise RuntimeError("helper exited unsuccessfully")
+                return
             if call({"set_value": {"target": target, "value": "目标✓"}}) != {"completed": {}}:
                 raise RuntimeError("write failed")
             if call({"set_value": {"target": target, "value": "replayed"}}) != "stale_target":
@@ -55,6 +67,7 @@ if __name__ == "__main__":
         parser.add_argument(argument)
     parser.add_argument("window", nargs="?")
     parser.add_argument("--denied", action="store_true")
+    parser.add_argument("--withdraw", action="store_true")
     options = parser.parse_args()
     if sys.platform == "darwin":
         # Foundation can already have placed this driver in its own group.
@@ -65,5 +78,5 @@ if __name__ == "__main__":
             raise TimeoutError("native helper replay exceeded its deadline")
 
         signal.signal(signal.SIGALRM, timed_out)
-        signal.alarm(25)
-    replay(options.helper, options.pid, options.nonce, options.window, options.denied)
+        signal.alarm(175 if options.withdraw else 25)
+    replay(options.helper, options.pid, options.nonce, options.window, options.denied, options.withdraw)
