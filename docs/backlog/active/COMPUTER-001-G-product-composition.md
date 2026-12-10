@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1246 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests design and development closure for #1192. |
-| Implementation PR | Provider ingress candidate in preparation |
+| Implementation PR | #1249 (provider ingress and Agent admission) |
 | Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Record independently reviewed product-entry tests and native and E2E residuals. |
 

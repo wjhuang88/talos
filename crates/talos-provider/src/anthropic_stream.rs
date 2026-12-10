@@ -95,11 +95,11 @@ struct ThinkingBlockState {
     signature: String,
 }
 
-fn original_tool_input(event_text: &str) -> Result<String, ()> {
+fn original_tool_input(event_text: &str, protected: bool) -> Result<String, ()> {
     #[derive(serde::Deserialize)]
     struct Start {
-        #[serde(rename = "type")]
-        _kind: String,
+        #[serde(default, rename = "type")]
+        _kind: Option<String>,
         #[serde(rename = "index")]
         _index: u32,
         content_block: Block,
@@ -123,6 +123,9 @@ fn original_tool_input(event_text: &str) -> Result<String, ()> {
     }
     let start: Start = serde_json::from_str(lines[0].trim()).map_err(|_| ())?;
     let raw = start.content_block.input.get();
+    if !protected {
+        return Ok(String::new());
+    }
     if start.content_block.name == "computer" {
         // A streamed tool_use starts with an empty object followed by input_json_delta.
         if !raw
@@ -288,21 +291,25 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                                 .and_then(|n| n.as_str())
                                 .unwrap_or("")
                                 .to_string();
-                            let original_input = if tx.is_browser(&name) {
-                                match original_tool_input(&event_text) {
-                                    Ok(input) => Some(input),
-                                    Err(()) => {
-                                        let _ = tx
-                                            .send(AgentEvent::Error {
-                                                message: "invalid original browser arguments"
-                                                    .into(),
-                                            })
-                                            .await;
-                                        return;
-                                    }
+                            if tool_use_blocks.contains_key(&index) {
+                                let _ = tx
+                                    .send(AgentEvent::Error {
+                                        message: "duplicate active tool block".into(),
+                                    })
+                                    .await;
+                                return;
+                            }
+                            let protected = tx.is_browser(&name);
+                            let original_input = match original_tool_input(&event_text, protected) {
+                                Ok(input) => protected.then_some(input),
+                                Err(()) => {
+                                    let _ = tx
+                                        .send(AgentEvent::Error {
+                                            message: "invalid original browser arguments".into(),
+                                        })
+                                        .await;
+                                    return;
                                 }
-                            } else {
-                                None
                             };
                             tool_use_blocks.insert(
                                 index,
@@ -831,7 +838,7 @@ mod tests {
             "\"name\":\"browser\",\"input\":{\"url\":\"https://a.test\",",
             "\"url\":\"https://b.test\"}}}"
         );
-        assert!(original_tool_input(event).is_err());
+        assert!(original_tool_input(event, true).is_err());
     }
 
     #[tokio::test]

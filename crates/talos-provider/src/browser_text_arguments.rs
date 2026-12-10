@@ -103,6 +103,97 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn conflicting_stream_routes_emit_only_start_and_safe_error() {
+        use crate::openai_sse::InvocationSender;
+        use std::time::Duration;
+        use talos_core::{
+            message::AgentEvent, provider::ProviderInvocationEvent, tool::ToolProtocol,
+        };
+
+        let chunk = |tool| {
+            format!(
+                "data: {}\n\n",
+                serde_json::json!({"choices":[{"delta":{"tool_calls":[tool]}}]})
+            )
+        };
+        let start = chunk(
+            serde_json::json!({"index":0,"id":"a","function":{"name":"computer","arguments":"private-route-sentinel"}}),
+        );
+        let block = |fields: &str| {
+            format!(
+                "event: content_block_start\ndata: {{\"index\":0,\"content_block\":{{\"type\":\"tool_use\",\"id\":\"a\",{fields}}}}}\n\n"
+            )
+        };
+        let anthropic_start = block(r#""name":"computer","input":{}"#);
+        for (anthropic, body) in [
+            (
+                false,
+                start.clone()
+                    + &chunk(serde_json::json!({"index":0,"function":{"name":"ordinary"}})),
+            ),
+            (
+                false,
+                start + &chunk(serde_json::json!({"index":0,"id":"b"})),
+            ),
+            (
+                true,
+                anthropic_start
+                    + &block(r#""name":"ordinary","input":{"text":"private-route-sentinel"}"#),
+            ),
+            (
+                true,
+                block(
+                    r#""name":"computer","name":"ordinary","input":{"text":"private-route-sentinel"}"#,
+                ),
+            ),
+        ] {
+            let mut server = mockito::Server::new_async().await;
+            let _mock = server.mock("GET", "/").with_body(body).create_async().await;
+            let response = reqwest::get(server.url()).await.expect("fixture response");
+            let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+            let sender = InvocationSender::Original {
+                tx,
+                browser_tools: vec!["computer".into()],
+            };
+            let timeout = Duration::from_secs(5);
+            if anthropic {
+                crate::anthropic_stream::parse_sse_stream_with_integrity(
+                    response,
+                    sender,
+                    timeout,
+                    timeout,
+                    ToolProtocol::Native,
+                )
+                .await;
+            } else {
+                crate::openai_sse::parse_sse_stream_with_integrity(
+                    response,
+                    sender,
+                    timeout,
+                    timeout,
+                    ToolProtocol::Native,
+                )
+                .await;
+            }
+            let mut errors = 0;
+            while let Some(event) = rx.recv().await {
+                match event {
+                    ProviderInvocationEvent::Legacy(AgentEvent::TurnStart) => {}
+                    ProviderInvocationEvent::Legacy(AgentEvent::ToolCallStarted { name }) => {
+                        assert_eq!(name, "computer")
+                    }
+                    ProviderInvocationEvent::Legacy(AgentEvent::Error { message }) => {
+                        assert!(!message.contains("private-route-sentinel"));
+                        errors += 1;
+                    }
+                    _ => panic!("unexpected event after conflicting routing"),
+                }
+            }
+            assert_eq!(errors, 1);
+        }
+    }
+
+    #[tokio::test]
     async fn protected_text_sse_preserves_evidence_without_leaking_argument_text() {
         use crate::openai_sse::InvocationSender;
         use std::time::Duration;

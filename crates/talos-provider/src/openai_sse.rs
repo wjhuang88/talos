@@ -408,9 +408,23 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                 return;
             }
 
-            let chunk: OpenAIStreamChunk = match serde_json::from_value(data.clone()) {
-                Ok(c) => c,
-                Err(_) => continue,
+            let mut lines = event_text
+                .lines()
+                .filter_map(|line| line.trim().strip_prefix("data:"));
+            let Some(raw) = lines.next() else { continue };
+            if raw.trim().is_empty() {
+                continue;
+            }
+            let chunk: OpenAIStreamChunk = match serde_json::from_str(raw) {
+                Ok(c) if lines.next().is_none() => c,
+                _ => {
+                    let _ = tx
+                        .send(AgentEvent::Error {
+                            message: "invalid provider stream frame".into(),
+                        })
+                        .await;
+                    return;
+                }
             };
 
             if let Some((input, output, reasoning)) = extract_openai_usage(&data) {
@@ -466,6 +480,24 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                         tool_call_args.push(String::new());
                     }
 
+                    let changed_id = tc.id.as_ref().is_some_and(|id| {
+                        !tool_call_ids[idx].is_empty() && id != &tool_call_ids[idx]
+                    });
+                    let changed_name = tc
+                        .function
+                        .as_ref()
+                        .and_then(|f| f.name.as_ref())
+                        .is_some_and(|name| {
+                            !tool_call_names[idx].is_empty() && name != &tool_call_names[idx]
+                        });
+                    if changed_id || changed_name {
+                        let _ = tx
+                            .send(AgentEvent::Error {
+                                message: "conflicting tool call identity".into(),
+                            })
+                            .await;
+                        return;
+                    }
                     if let Some(ref id) = tc.id {
                         tool_call_ids[idx] = id.clone();
                     }
