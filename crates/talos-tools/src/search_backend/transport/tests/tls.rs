@@ -854,6 +854,8 @@ async fn hosted_once_is_bound_to_original_proxy_and_invalidated_by_policy_reload
     };
     let mut configured_proxy = hosted_proxy_snapshot(&fixture, &url, "").expect("approved proxy");
     let manifest = scope_for(&configured_proxy);
+    let invocation = manifest.invocation_id();
+    let original_proxy = configured_proxy.endpoint().clone();
     let (session, authority) = super::hosted::admit_once(&manifest, "fixture");
     let resolver = dns(fixture.port("proxy_port"));
     let mut approved = HostedTransport::new(
@@ -875,6 +877,14 @@ async fn hosted_once_is_bound_to_original_proxy_and_invalidated_by_policy_reload
     )
     .expect("replacement configuration")
     .expect("selected replacement");
+    // Keep both the live grant and invocation fixed while varying the CONNECT destination.
+    assert_eq!(authority.check(invocation, &original_proxy), Ok(()));
+    assert_eq!(
+        authority.check(invocation, configured_proxy.endpoint()),
+        Err(ToolNetworkAuthorizationError::Mismatch)
+    );
+
+    // A separately prepared transport also requires its own invocation grant.
     let mut replacement = HostedTransport::new(
         scope_for(&configured_proxy),
         url,
