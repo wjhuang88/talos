@@ -164,16 +164,20 @@ mod tests {
     fn strict_crlf_lf_multiline_and_exact_limits() {
         let input = ":ping\r\n\r\nevent: message\r\ndata: é\r\ndata: b\r\n\r\ndata:  c\n\n";
         assert_eq!(
-            collect(input, strict(2, 4)).unwrap(),
+            collect(input, strict(2, 4)).expect("collect bounded events"),
             vec![(Some("message".into()), "é\nb".into()), (None, " c".into())]
         );
         assert_eq!(collect(input, strict(2, 3)), Err(SseError::DataLimit));
         assert_eq!(collect(input, strict(1, 4)), Err(SseError::EventLimit));
         assert_eq!(
-            collect("data:\n\n", strict(1, 0)).unwrap(),
+            collect("data:\n\n", strict(1, 0)).expect("collect empty data event"),
             vec![(None, String::new())]
         );
-        assert!(collect(":ping\n\n", strict(0, 0)).unwrap().is_empty());
+        assert!(
+            collect(":ping\n\n", strict(0, 0))
+                .expect("parse heartbeat")
+                .is_empty()
+        );
     }
 
     #[test]

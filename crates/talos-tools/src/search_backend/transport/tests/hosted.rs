@@ -51,7 +51,7 @@ async fn hosted_fixed_headers_and_four_post_budget() {
     assert_eq!(
         t.post(HostedPhase::Established, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("fifth POST exceeds request limit"),
         HostedPostError::Transport(TransportError::RequestLimit)
     );
     assert_eq!(server.count(), 4);
@@ -122,7 +122,10 @@ async fn hosted_3xx_is_terminal_even_with_permissive_injected_manifest() {
             },
         )
         .await;
-    assert_eq!(result.unwrap_err(), TransportError::Redirect);
+    assert_eq!(
+        result.expect_err("redirect must be rejected"),
+        TransportError::Redirect
+    );
     assert_eq!(server.count(), 1);
     assert!(server.request(0).starts_with("POST /mcp "));
 }
@@ -139,18 +142,18 @@ async fn hosted_oversize_outbound_and_advertised_body_are_bounded() {
         url,
         resolver.clone(),
     )
-    .unwrap();
+    .expect("create fixture transport");
     assert_eq!(
         t.post(HostedPhase::Initialize, vec![0; 16385])
             .await
-            .unwrap_err(),
+            .expect_err("oversize request must fail"),
         HostedPostError::OutboundLimit
     );
     assert_eq!(resolver.calls.load(Ordering::Relaxed), 0);
     assert_eq!(
         t.post(HostedPhase::Initialize, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("oversize response must fail"),
         HostedPostError::Transport(TransportError::ResponseLimit)
     );
     assert_eq!(t.received_bytes(), 0);
@@ -175,18 +178,18 @@ async fn hosted_actual_stream_bound_and_error_body_drop() {
         url,
         dns(server.port),
     )
-    .unwrap();
+    .expect("create fixture transport");
     let response = t
         .post(HostedPhase::Initialize, b"{}".to_vec())
         .await
-        .unwrap();
+        .expect("receive rate-limit status");
     assert_eq!(response.status, 429);
     assert!(response.body.is_empty());
     assert_eq!(t.received_bytes(), 0);
     assert_eq!(
         t.post(HostedPhase::Initialize, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("reject oversized body"),
         HostedPostError::Transport(TransportError::ResponseLimit)
     );
     assert!(t.received_bytes() <= 65536);
@@ -218,11 +221,11 @@ async fn hosted_metadata_rejects_session_and_compression_without_body_use() {
             url,
             dns(server.port),
         )
-        .unwrap();
+        .expect("create fixture transport");
         assert_eq!(
             t.post(HostedPhase::Initialize, b"{}".to_vec())
                 .await
-                .unwrap_err(),
+                .expect_err("reject invalid response"),
             error
         );
         assert_eq!(t.received_bytes(), 0);
@@ -245,12 +248,12 @@ async fn hosted_exact_receive_budget_and_notification_metadata() {
         url,
         dns(server.port),
     )
-    .unwrap();
+    .expect("create fixture transport");
     for _ in 0..4 {
         let response = t
             .post(HostedPhase::Established, vec![b'x'; 16384])
             .await
-            .unwrap();
+            .expect("send bounded payload");
         assert_eq!(response.body.len(), 65536);
     }
     assert_eq!(t.received_bytes(), 262144);
@@ -265,11 +268,11 @@ async fn hosted_exact_receive_budget_and_notification_metadata() {
         url,
         dns(server.port),
     )
-    .unwrap();
+    .expect("create fixture transport");
     let response = t
         .post(HostedPhase::Established, b"{}".to_vec())
         .await
-        .unwrap();
+        .expect("receive fixture response");
     assert_eq!(response.status, 202);
     assert_eq!(response.media, None);
     assert!(response.body.is_empty());
@@ -366,7 +369,9 @@ async fn hosted_search_both_profiles_exact_four_posts_and_projection() {
                 event.len()
             ),
         ]);
-        let rows = execute_search(&server, profile).await.unwrap();
+        let rows = execute_search(&server, profile)
+            .await
+            .expect("execute fixture search");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].url, "https://result.invalid/page");
         assert_eq!(rows[0].title, "fixture");
@@ -382,8 +387,10 @@ async fn hosted_search_both_profiles_exact_four_posts_and_projection() {
         .enumerate()
         {
             let raw = server.request(index);
-            let (_, body) = raw.split_once("\r\n\r\n").unwrap();
-            let envelope: Value = serde_json::from_str(body).unwrap();
+            let (_, body) = raw
+                .split_once("\r\n\r\n")
+                .expect("split HTTP headers from body");
+            let envelope: Value = serde_json::from_str(body).expect("decode request envelope");
             assert_eq!(envelope["method"], *method);
             match index {
                 0 => assert_eq!(envelope["id"], 1),
@@ -663,7 +670,8 @@ impl SearchDns for SecondLookupDns {
 #[tokio::test]
 async fn hosted_search_mixed_dns_answers_stop_before_any_connection() {
     let server = Server::new(vec![]);
-    let prepared = prepare_search(&server, Profile::Exa, "fixture".into()).unwrap();
+    let prepared =
+        prepare_search(&server, Profile::Exa, "fixture".into()).expect("prepare Exa query");
     let authority = Arc::new(Authority {
         manifest: prepared.manifest().clone(),
         revoked: Arc::new(AtomicBool::new(false)),
@@ -692,7 +700,8 @@ async fn hosted_search_mixed_dns_answers_stop_before_any_connection() {
 async fn hosted_search_dns_drift_or_revocation_on_second_lookup_stops_next_post() {
     for revoke in [false, true] {
         let server = Server::new(vec![init_response(), initialized_response()]);
-        let prepared = prepare_search(&server, Profile::Exa, "fixture".into()).unwrap();
+        let prepared =
+            prepare_search(&server, Profile::Exa, "fixture".into()).expect("prepare Exa query");
         let revoked = Arc::new(AtomicBool::new(false));
         let authority = Arc::new(Authority {
             manifest: prepared.manifest().clone(),
@@ -737,18 +746,18 @@ async fn hosted_revocation_between_posts_stops_before_dns() {
         revoked: revoked.clone(),
     });
     let resolver = dns(server.port);
-    let mut transport =
-        HostedTransport::new(manifest, url, authority, resolver.clone(), None).unwrap();
+    let mut transport = HostedTransport::new(manifest, url, authority, resolver.clone(), None)
+        .expect("create fixture transport");
     transport
         .post(HostedPhase::Initialize, b"{}".to_vec())
         .await
-        .unwrap();
+        .expect("send initialize request");
     revoked.store(true, Ordering::Relaxed);
     assert_eq!(
         transport
             .post(HostedPhase::Established, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("reject follow-up POST"),
         HostedPostError::Transport(TransportError::Unauthorized)
     );
     assert_eq!(resolver.calls.load(Ordering::Relaxed), 1);
@@ -758,7 +767,8 @@ async fn hosted_revocation_between_posts_stops_before_dns() {
 #[tokio::test]
 async fn hosted_search_abort_drops_connection_without_follow_up() {
     let server = Server::new(vec![]);
-    let prepared = prepare_search(&server, Profile::Parallel, "fixture".into()).unwrap();
+    let prepared = prepare_search(&server, Profile::Parallel, "fixture".into())
+        .expect("prepare Parallel query");
     let authority = Arc::new(Authority {
         manifest: prepared.manifest().clone(),
         revoked: Arc::new(AtomicBool::new(false)),
@@ -834,19 +844,19 @@ async fn hosted_actual_permission_clear_revokes_next_post_before_dns() {
     let manifest = manifest(&[(&url, Method::POST)], loopback(), 0);
     let (state, authority) = admit_once(&manifest, "fixture");
     let resolver = dns(server.port);
-    let mut transport =
-        HostedTransport::new(manifest, url, authority, resolver.clone(), None).unwrap();
+    let mut transport = HostedTransport::new(manifest, url, authority, resolver.clone(), None)
+        .expect("create fixture transport");
     let response = transport
         .post(HostedPhase::Initialize, b"{}".to_vec())
         .await
-        .unwrap();
+        .expect("send initialize request");
     assert_eq!(response.status, 200);
     state.clear().expect("clear");
     assert_eq!(
         transport
             .post(HostedPhase::Established, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("reject revoked POST"),
         HostedPostError::Transport(TransportError::Unauthorized)
     );
     assert_eq!(resolver.calls.load(Ordering::Relaxed), 1);
@@ -871,7 +881,8 @@ impl SearchDns for DeadlineDns {
 #[tokio::test(start_paused = true)]
 async fn hosted_search_dns_ready_at_deadline_cannot_start_connection() {
     let server = Server::new(vec![]);
-    let prepared = prepare_search(&server, Profile::Exa, "fixture".into()).unwrap();
+    let prepared =
+        prepare_search(&server, Profile::Exa, "fixture".into()).expect("prepare Exa query");
     let authority = Arc::new(Authority {
         manifest: prepared.manifest().clone(),
         revoked: Arc::new(AtomicBool::new(false)),

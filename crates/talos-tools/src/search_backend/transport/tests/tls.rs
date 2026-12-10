@@ -898,7 +898,7 @@ async fn hosted_once_is_bound_to_original_proxy_and_invalidated_by_policy_reload
         replacement
             .post(HostedPhase::Initialize, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("reject unapproved proxy"),
         denied
     );
     assert_eq!(resolver.calls.load(Ordering::Relaxed), 0);
@@ -917,7 +917,7 @@ async fn hosted_once_is_bound_to_original_proxy_and_invalidated_by_policy_reload
         approved
             .post(HostedPhase::Established, b"{}".to_vec())
             .await
-            .unwrap_err(),
+            .expect_err("reject invalidated approval"),
         denied
     );
     assert_eq!(resolver.calls.load(Ordering::Relaxed), 1);

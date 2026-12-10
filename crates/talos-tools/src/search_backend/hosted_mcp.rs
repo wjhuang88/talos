@@ -609,11 +609,17 @@ mod tests {
             let mut remaining = MAX_OUTBOUND;
             for (message, expected) in outbound.iter().zip(expected) {
                 let before = remaining;
-                let bytes = encode(&mut remaining, message).unwrap();
+                let bytes = encode(&mut remaining, message).expect("encode request envelope");
                 assert_eq!(before - remaining, bytes.len());
-                assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), expected);
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&bytes).expect("decode request envelope"),
+                    expected
+                );
                 let mut exact = bytes.len();
-                assert_eq!(encode(&mut exact, message).unwrap(), bytes);
+                assert_eq!(
+                    encode(&mut exact, message).expect("encode at exact byte limit"),
+                    bytes
+                );
                 assert_eq!(exact, 0);
                 let mut one_under = bytes.len() - 1;
                 assert!(matches!(
