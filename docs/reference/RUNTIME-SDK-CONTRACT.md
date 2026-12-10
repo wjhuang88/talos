@@ -43,6 +43,8 @@ The embedding application owns the parent cancellation token. Cancel it when the
 cargo test --locked -p talos-runtime --test i362_computer_composition
 ```
 
+The CLI print startup accepts a prepared managed tool from its in-process caller. The TUI asks its caller for a tool using the current session UUID each time it prepares a runtime. Desktop opens the durable session before asking for its tool, so a failed restore cannot request a binding. The stock application launchers supply no host. Installing a native helper alone does not enable these entry points.
+
 An embedding host supplies the original transport bytes to `AgentTool::prepare_computer_invocation`, consumes the preparation through `authorize`, runs its final hook, then consumes the authorization through `execute_with_attachments`. Preserve the session token across related calls. If execution loses its cleanup receipt, subsequent dispatch through every host sharing that desktop state returns indeterminate. Establish backend quiescence before replacing the host. Pass images only to the immediate provider request and use `project_result` for history and display. The embedded mock tests exercise these paths with:
 
 ```sh

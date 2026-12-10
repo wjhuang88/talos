@@ -20,6 +20,7 @@ path = "src/main.rs"
 required-features = ["desktop-ui"]
 
 [dependencies]
+talos-tools = { version = "0.11.7", path = "../talos-tools", default-features = false, features = ["computer"] }
 talos-runtime = { version = "0.11.7", path = "../talos-runtime", features = ["shared-composition"] }
 talos-sandbox = { version = "0.11.7", path = "../talos-sandbox" }
 talos-config = { version = "0.11.7", path = "../talos-config" }

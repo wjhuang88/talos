@@ -38,7 +38,7 @@ fn register_builtin(
 
 fn build_product_registry(
     shared: SharedToolContributions,
-    scheduler_tools: Vec<Arc<dyn AgentTool>>,
+    caller_tools: Vec<Arc<dyn AgentTool>>,
     todo_contributions: Vec<ToolContribution>,
 ) -> Result<ToolRegistry> {
     let mut registry = ToolRegistry::new();
@@ -56,14 +56,14 @@ fn build_product_registry(
     register_builtin(&mut registry, shared.git_read)?;
     register_builtin(&mut registry, shared.git_mutation)?;
     register_builtin(&mut registry, todo_contributions)?;
-    for tool in scheduler_tools {
+    for tool in caller_tools {
         registry.register(tool);
     }
     Ok(registry)
 }
 
 pub(crate) fn build_print_tool_registry_with_search(
-    scheduler_tools: Vec<Arc<dyn AgentTool>>,
+    caller_tools: Vec<Arc<dyn AgentTool>>,
     workspace_root: PathBuf,
     search: SearchToolConfiguration,
 ) -> Result<ToolRegistry> {
@@ -71,7 +71,7 @@ pub(crate) fn build_print_tool_registry_with_search(
         contribution_groups_with_search(SharedToolProfile::Product, workspace_root, search)?;
     build_product_registry(
         shared,
-        scheduler_tools,
+        caller_tools,
         default_todo_tool_contributions(Uuid::new_v4()),
     )
 }
@@ -79,7 +79,7 @@ pub(crate) fn build_print_tool_registry_with_search(
 pub(crate) fn build_tui_tool_registry_with_search(
     workspace_root: PathBuf,
     session_id: Uuid,
-    scheduler_tools: Vec<Arc<dyn AgentTool>>,
+    caller_tools: Vec<Arc<dyn AgentTool>>,
     atomic_create: Option<talos_core::tool::SharedAtomicCreateCapability>,
     language_provider: Option<LoadedLanguageContext>,
     search: SearchToolConfiguration,
@@ -93,7 +93,7 @@ pub(crate) fn build_tui_tool_registry_with_search(
     )?;
     build_product_registry(
         shared,
-        scheduler_tools,
+        caller_tools,
         default_todo_tool_contributions(session_id),
     )
 }
@@ -124,6 +124,76 @@ pub(crate) fn build_mcp_tool_registry_with_search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use async_trait::async_trait;
+    use talos_core::computer::{
+        ComputerExecutor, ComputerFailure, ComputerOutput, ComputerRequest,
+    };
+    use talos_tools::computer_host::{
+        ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopDispatch,
+        ManagedComputerExecutor, ManagedComputerTool,
+    };
+    use tokio_util::sync::CancellationToken;
+
+    struct IdleDesktop(DesktopDispatch);
+
+    #[async_trait]
+    impl ComputerExecutor for IdleDesktop {
+        async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
+            panic!("registration must not probe the desktop")
+        }
+    }
+
+    #[async_trait]
+    impl ManagedComputerExecutor for IdleDesktop {
+        fn desktop_dispatch(&self) -> &DesktopDispatch {
+            &self.0
+        }
+        async fn execute_managed(
+            &self,
+            _: ComputerRequest,
+            _: CancellationToken,
+        ) -> Result<ComputerOutput, ComputerFailure> {
+            panic!("a text-only turn must not dispatch")
+        }
+    }
+
+    impl ComputerPermissionResolver for IdleDesktop {
+        fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
+            panic!("registration must not ask for a desktop grant")
+        }
+    }
+
+    #[test]
+    fn product_registries_preserve_explicit_managed_computer_registration() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let desktop = Arc::new(IdleDesktop(DesktopDispatch::default()));
+        let host = ComputerHost::new(desktop.clone(), desktop);
+        let tool: Arc<dyn AgentTool> = Arc::new(ManagedComputerTool::new(
+            Arc::new(host),
+            CancellationToken::new(),
+            std::time::Duration::from_secs(30),
+        ));
+        let print = build_print_tool_registry_with_search(
+            vec![tool.clone()],
+            workspace.path().to_owned(),
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("print/inline registry");
+        let tui = build_tui_tool_registry_with_search(
+            workspace.path().to_owned(),
+            Uuid::new_v4(),
+            vec![tool.clone()],
+            None,
+            None,
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("TUI registry");
+        for registry in [print, tui] {
+            let registered = registry.get("computer").expect("explicit managed host");
+            assert!(std::ptr::addr_eq(registered, tool.as_ref()));
+        }
+    }
 
     #[test]
     fn print_inline_and_tui_omit_computer_without_an_injected_host() {

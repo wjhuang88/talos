@@ -2005,9 +2005,9 @@ impl DesktopWindow {
         });
         live.session_external_id = Some(session_id.clone());
         let host_result = if live.resume_existing {
-            RuntimeHost::configured_for_existing_session(workspace.clone(), session_id)
+            RuntimeHost::configured_for_existing_session(workspace.clone(), session_id, None)
         } else {
-            RuntimeHost::configured_for_session(workspace.clone(), session_id)
+            RuntimeHost::configured_for_session(workspace.clone(), session_id, None)
         };
         let mut host = match host_result {
             Ok(host) => host,

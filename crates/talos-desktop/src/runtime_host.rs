@@ -654,7 +654,12 @@ enum DurableOpenMode {
     Existing,
 }
 
+pub(crate) type SessionComputerTool = Box<
+    dyn FnOnce(uuid::Uuid) -> Option<Arc<talos_tools::computer_host::ManagedComputerTool>> + Send,
+>;
+
 struct DurableBinding {
+    computer: Option<SessionComputerTool>,
     root: PathBuf,
     external_id: String,
     mode: DurableOpenMode,
@@ -1010,22 +1015,35 @@ impl RuntimeHost {
     pub(crate) fn configured_for_session(
         workspace_root: impl Into<PathBuf>,
         external_id: impl Into<String>,
+        computer: Option<SessionComputerTool>,
     ) -> Result<Self, String> {
-        Self::configured_with_identity(workspace_root.into(), Some(external_id.into()), false)
+        Self::configured_with_identity(
+            workspace_root.into(),
+            Some(external_id.into()),
+            false,
+            computer,
+        )
     }
 
     /// Load configuration and open only an existing durable session identity.
     pub(crate) fn configured_for_existing_session(
         workspace_root: impl Into<PathBuf>,
         external_id: impl Into<String>,
+        computer: Option<SessionComputerTool>,
     ) -> Result<Self, String> {
-        Self::configured_with_identity(workspace_root.into(), Some(external_id.into()), true)
+        Self::configured_with_identity(
+            workspace_root.into(),
+            Some(external_id.into()),
+            true,
+            computer,
+        )
     }
 
     fn configured_with_identity(
         workspace_root: PathBuf,
         external_id: Option<String>,
         existing_only: bool,
+        computer: Option<SessionComputerTool>,
     ) -> Result<Self, String> {
         let session_root = workspace_root.join(".talos").join("desktop-sessions");
         let external_id = external_id.unwrap_or_else(|| workspace_external_id(&workspace_root));
@@ -1042,6 +1060,7 @@ impl RuntimeHost {
             },
             workspace_root,
             Some(DurableBinding {
+                computer,
                 root: session_root,
                 external_id,
                 mode: if existing_only {
@@ -1234,6 +1253,13 @@ impl RuntimeHost {
                                         evaluator: report.evaluator,
                                     });
                                 }));
+                            if let (Some(binding), Some(session)) =
+                                (durable_identity, &durable_session)
+                                && let Some(tool) =
+                                    binding.computer.and_then(|bind| bind(session.id()))
+                            {
+                                builder = builder.tool(tool);
+                            }
                             #[cfg(test)]
                             if let Some(observer) = observer {
                                 let mut hooks = talos_runtime::RuntimeHookRegistry::new();
@@ -2464,6 +2490,9 @@ mod tests {
             move || Ok((provider, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
+                computer: Some(Box::new(|_| {
+                    panic!("missing session requested a desktop binding")
+                })),
                 root: storage.clone(),
                 external_id: external_id.into(),
                 mode: DurableOpenMode::Existing,
@@ -2491,11 +2520,20 @@ mod tests {
         let storage = workspace.0.join(".talos").join("desktop-sessions");
         let external_id = "desktop-test-session".to_owned();
         let provider = Arc::new(MockProvider::new().with_response("durable response"));
+        let (bindings, mut requests) = tokio::sync::mpsc::unbounded_channel();
+        let capture_id = move || -> SessionComputerTool {
+            let bindings = bindings.clone();
+            Box::new(move |id| {
+                bindings.send(id).expect("binding receiver");
+                None
+            })
+        };
         let configured = provider.clone();
         let mut host = RuntimeHost::start_with(
             move || Ok((configured, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
+                computer: Some(capture_id()),
                 root: storage.clone(),
                 external_id: external_id.clone(),
                 mode: DurableOpenMode::Create,
@@ -2527,6 +2565,10 @@ mod tests {
             "desktop-test-session",
         )
         .expect("session opens");
+        assert_eq!(
+            requests.try_recv().expect("created session binding"),
+            session.id()
+        );
         let transcript = session.transcript(None, 50).expect("transcript reads");
         assert!(
             transcript
@@ -2546,6 +2588,7 @@ mod tests {
             move || Ok((provider, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
+                computer: Some(capture_id()),
                 root: storage.clone(),
                 external_id: external_id.clone(),
                 mode: DurableOpenMode::Existing,
@@ -2580,6 +2623,10 @@ mod tests {
                 other => panic!("unexpected output during shutdown: {other:?}"),
             }
         }
+        assert_eq!(
+            requests.try_recv().expect("restored session binding"),
+            session.id()
+        );
         assert!(stopped, "host must report its terminal stop");
     }
 
@@ -2607,6 +2654,7 @@ mod tests {
             move || Ok((configured, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
+                computer: None,
                 root: storage,
                 external_id,
                 mode: DurableOpenMode::Create,
@@ -2906,6 +2954,7 @@ mod tests {
             move || Ok((configured, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
+                computer: None,
                 root: storage.clone(),
                 external_id: external_id.clone(),
                 mode: DurableOpenMode::Create,
@@ -2955,6 +3004,7 @@ mod tests {
             move || Ok((replay_provider, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
+                computer: None,
                 root: storage.clone(),
                 external_id: external_id.clone(),
                 mode: DurableOpenMode::Existing,
@@ -4197,6 +4247,7 @@ mod tests {
                 move || Ok((configured, 128_000, false, None)),
                 workspace.0.clone(),
                 Some(DurableBinding {
+                    computer: None,
                     root: storage.clone(),
                     external_id,
                     mode: DurableOpenMode::Existing,

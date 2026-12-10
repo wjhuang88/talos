@@ -33,7 +33,10 @@ pub(crate) mod configured_registry;
 #[path = "search_configuration.rs"]
 pub(crate) mod search_configuration;
 
-pub(crate) async fn run_print_mode(cli: Cli) -> Result<()> {
+pub(crate) async fn run_print_mode(
+    cli: Cli,
+    computer: Option<Arc<talos_tools::computer_host::ManagedComputerTool>>,
+) -> Result<()> {
     let mut config = Config::load().context("failed to load configuration")?;
 
     if let Some(ref model) = cli.model {
@@ -60,7 +63,10 @@ pub(crate) async fn run_print_mode(cli: Cli) -> Result<()> {
     let hooks = build_hook_registry(true);
     let search = search_configuration::project_search_configuration(&config)?;
     let mut registry = configured_registry::build_print_tool_registry_with_search(
-        Vec::new(),
+        computer
+            .into_iter()
+            .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
+            .collect(),
         workspace_root.clone(),
         search,
     )?;

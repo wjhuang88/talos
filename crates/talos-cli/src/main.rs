@@ -542,11 +542,11 @@ async fn main() -> Result<()> {
     }
 
     if cli.print {
-        return run_print_mode(cli).await;
+        return run_print_mode(cli, None).await;
     }
 
     if cli.tui {
-        return run_tui_mode(cli, dashboard_activity.unwrap_or_default()).await;
+        return run_tui_mode(cli, None, dashboard_activity.unwrap_or_default()).await;
     }
 
     if cli.inline {
@@ -558,10 +558,10 @@ async fn main() -> Result<()> {
     }
 
     if !io::stdin().is_terminal() {
-        return run_print_mode(cli).await;
+        return run_print_mode(cli, None).await;
     }
 
-    run_tui_mode(cli, dashboard_activity.unwrap_or_default()).await
+    run_tui_mode(cli, None, dashboard_activity.unwrap_or_default()).await
 }
 
 pub(crate) fn build_hook_registry(include_evolution: bool) -> Arc<HookRegistry> {
