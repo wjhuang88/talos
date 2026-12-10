@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1246 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests design and development closure for #1192. |
-| Implementation PR | #1249 (provider ingress), #1251 (SDK and default registries), #1250 (semantic observation), #1253 (CLI diagnostics), #1255 (SDK interruption), #1257 (accessibility selection) |
+| Implementation PR | #1249 (provider ingress), #1251 (SDK and default registries), #1250 (semantic observation), #1253 (CLI diagnostics), #1255 (SDK interruption), #1257 (accessibility selection), #1260 (application entry points) |
 | Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Record independently reviewed product-entry tests and native and E2E residuals. |
 
@@ -37,6 +37,10 @@ The signed Gemini native HTTP fixture runs the real provider, Agent session and 
 
 ## Product integration evidence
 
-SDK injection and default registry tests reached main in `92a9ea43830c9ea1ced69113bed38a21bcd69d65` (#1251). They exercise explicit SDK registration and inspect the default CLI, TUI and Desktop tool inventories. Native executor selection in those applications remains open.
+SDK injection and default registry tests reached main in `92a9ea43830c9ea1ced69113bed38a21bcd69d65` (#1251). They exercise explicit SDK registration and inspect the default CLI, TUI and Desktop tool inventories. CLI availability diagnostics reached main in `89b86b369`. Application entry points accept explicit injection as of `3e4666db7`, including session-scoped TUI and Desktop binding. Native helper dispatch through an installed application remains open.
 
-The #1257 candidate at `62651492` covers explicit selection between two adapters sharing a desktop. The computer-enabled tools library suite passed 51 tests with `cargo test --locked -p talos-tools --features computer --lib`. Instrumented adapters verify that revocation during qualification or before the first execution poll produces zero dispatches and zero fallback queries. E and F own native qualification. Full G acceptance still requires product integration with qualified adapters and the trusted carrier.
+PR #1257 reached main in `f6998b123`. Its candidate at `62651492` covers explicit selection between two adapters sharing a desktop. The computer-enabled tools library suite passed 51 tests with `cargo test --locked -p talos-tools --features computer --lib`. Instrumented adapters verify that revocation during qualification or before the first execution poll produces zero dispatches and zero fallback queries. E and F own native qualification. Full G acceptance still requires product integration with qualified adapters and the trusted carrier.
+
+Semantic observation landed in `454e5c4ce` (#1250). The managed-host fixture exercised capture denial and rejected pixel input against semantic identities before dispatch. The separate GTK replay on X11 and nested niri verified empty and editable semantic observations and Unicode replacement. See [ADR-115](../../decisions/115-computer-semantic-observation.md) for the platform and fixture evidence.
+
+SDK interruption tests reached main in `63e845a1d` (#1255). After dispatch and SDK interruption, the test verifies that the cancellation token delivered to the instrumented executor is cancelled. Losing the cleanup receipt quarantines the desktop and prevents a second dispatch.

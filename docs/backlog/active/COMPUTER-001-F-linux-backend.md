@@ -15,8 +15,8 @@ Status: Active
 | Governance Claim PR | #1222 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests completion of #1192. Activation takes effect on main. |
-| Implementation PR | #1239 (AT-SPI inventory and one-use references, in review) |
-| Last Updated | 2026-12-09 |
+| Implementation PR | #1239 (AT-SPI inventory and one-use references, merged at `4a58741654a533bf78fb22195ede7287897087b3`) |
+| Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Merge independently reviewed Linux implementation, native evidence and support matrix. |
 
 ## Acceptance
