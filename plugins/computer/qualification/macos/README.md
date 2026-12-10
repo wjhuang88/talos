@@ -24,18 +24,18 @@ swift /absolute/path/to/replay-window.swift "$PWD/target/debug/examples/fixture_
 ```
 
 The launcher owns two overlapping AppKit windows and keeps the main run loop
-active while the probe matches its PID and per-run titles. Acceptance requires
-the cover to sort above the target and both captured interiors to match their
-respective colors. The probe prints dimensions and pixel counts. The launcher
-closes both windows after the probe exits and kills a probe still running after
-30 seconds. On the [native run](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573993702),
-the denial check passed. With permission granted, the captured interiors were
-uniform and distinct, but the absolute RGB assertion failed. The probe does
-not normalize captured pixels to the sRGB space used by the fixture.
-For the pending window-identity check, capture each window in isolation,
-then compare its dimensions and central RGBA region after overlap with that
-window's baseline. Verify the window identities, bounds and stacking order
-before sampling. Swapping the two distinct baselines must fail.
+active while the probe matches its PID and per-run titles. It captures each
+window in isolation and checks its identity, bounds and stacking order before
+sampling the overlapping windows. Each central RGBA region must match its own
+baseline and differ from the other window's baseline. The launcher closes both
+windows after the probe exits.
+
+The [paired native run](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7578329195)
+passed on macOS 26.5.2 arm64 at 2× display scale. The earlier
+[absolute RGB check](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7573993702)
+failed on captured color values. The paired probe compares captured samples in
+the same format. Each phase starts a new probe process. Revocation during an
+active capture session requires separate evidence.
 
 ### Passive Accessibility qualification
 
