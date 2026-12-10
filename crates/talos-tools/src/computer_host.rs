@@ -1502,6 +1502,34 @@ mod tests {
             session: target.session,
             window: target.session,
         };
+        let wrong_semantic = ComputerSuccess::SemanticObserved {
+            observation: ObservationRef {
+                window: wrong_window.clone(),
+                observation: target.window,
+            },
+            elements: vec![],
+        };
+        assert_eq!(
+            validate_receipt(
+                &ComputerOperation::ObserveSemantic(target.clone()),
+                &wrong_semantic
+            ),
+            Err(ProjectionError::Invalid)
+        );
+        let matching_semantic = ComputerSuccess::SemanticObserved {
+            observation: ObservationRef {
+                window: target.clone(),
+                observation: target.window,
+            },
+            elements: vec![],
+        };
+        assert_eq!(
+            validate_receipt(
+                &ComputerOperation::Observe(target.clone()),
+                &matching_semantic
+            ),
+            Err(ProjectionError::Invalid)
+        );
         let wrong_observation = ComputerSuccess::Observed {
             observation: talos_core::computer::ObservationRef {
                 window: wrong_window,
