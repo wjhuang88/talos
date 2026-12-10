@@ -553,3 +553,5 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 [I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192, activation via #1224.
 
 [I361 operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
+
+[I362 Explicit computer executor composition](I362-computer-composition.md) — COMPUTER-001-G / #1192, activation on claim merge.
