@@ -1,6 +1,6 @@
 ## v0.11.7 / #1252
 
-[Patch release owner](tasks/2026-12-10-v0117-publication.md). Claim proposed on the release branch.
+[Patch release owner](tasks/2026-12-10-v0117-publication.md). Claim proposed in #1254 on the release branch.
 
 ## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
 
