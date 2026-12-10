@@ -69,12 +69,14 @@ fn organic() -> &'static str {
 fn local_plan(server: &Server) -> (ToolNetworkManifest, PreparedBingDualHost) {
     let fixed = ToolNetworkManifest::new(
         ToolNetworkScope::new_configuration(
-            PreparedBingDualHost::destinations().unwrap().to_vec(),
+            PreparedBingDualHost::destinations()
+                .expect("destinations should succeed")
+                .to_vec(),
             None,
             vec![],
             0,
         )
-        .unwrap(),
+        .expect("to vec should succeed"),
     );
     let mut plan = PreparedBingDualHost::prepare_with(
         &fixed,

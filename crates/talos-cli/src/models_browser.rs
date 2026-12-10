@@ -670,11 +670,11 @@ mod tests {
         let row = rows
             .iter()
             .find(|row| row.provider == "amazon-bedrock" && row.model_id == "amazon.nova-lite-v1:0")
-            .unwrap()
+            .expect("find should be present")
             .clone();
         let mut state = CatalogBrowserState::new(rows);
         let mut output = Vec::new();
-        select_row(&mut output, &mut config, &mut state, &row).unwrap();
+        select_row(&mut output, &mut config, &mut state, &row).expect("select row should succeed");
         assert!(output.is_empty());
         assert!(state.message.contains("AWS_REGION"));
         assert!(!config.providers.contains_key("amazon-bedrock"));
@@ -715,10 +715,10 @@ mod tests {
             config
                 .providers
                 .get_mut("azure")
-                .unwrap()
+                .expect("get mut should be present")
                 .models
                 .get_mut(&model_id)
-                .unwrap()
+                .expect("get mut should be present")
                 .azure_shape = shape;
             let rows = build_browser_rows(&config);
             let row = rows
@@ -731,23 +731,30 @@ mod tests {
                 format!("azure-openai (Configured); {expected}")
             );
         }
-        config.providers.get_mut("azure").unwrap().base_url =
-            Some("https://override.invalid".into());
+        config
+            .providers
+            .get_mut("azure")
+            .expect("get mut should be present")
+            .base_url = Some("https://override.invalid".into());
         assert!(!config.model_authentication_configured("azure", &model_id));
         let rows = build_browser_rows(&config);
         let row = rows
             .iter()
             .find(|row| row.provider == "azure" && row.model_id == model_id)
-            .unwrap();
+            .expect("find should be present");
         assert!(row.effective_protocol.ends_with("invalid Azure profile"));
-        config.providers.get_mut("azure").unwrap().base_url = None;
         config
             .providers
             .get_mut("azure")
-            .unwrap()
+            .expect("get mut should be present")
+            .base_url = None;
+        config
+            .providers
+            .get_mut("azure")
+            .expect("get mut should be present")
             .models
             .get_mut(&model_id)
-            .unwrap()
+            .expect("get mut should be present")
             .protocol = Some(ProviderProtocol::OpenAIChat);
         assert!(!config.model_authentication_configured("azure", &model_id));
     }

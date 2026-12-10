@@ -144,7 +144,7 @@ mod tests {
             token_estimate: Some(5),
         };
         contract
-            .insert_source_with_chunks(&source, &[chunk.clone()])
+            .insert_source_with_chunks(&source, std::slice::from_ref(&chunk))
             .expect("atomic source and chunk");
         assert_eq!(contract.count_sources().expect("count"), 1);
         let persisted = contract

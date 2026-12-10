@@ -368,7 +368,7 @@ mod tests {
         let mut stream = ConverseStream::default();
         stream
             .accept("messageStart", json!({"role":"assistant"}))
-            .unwrap();
+            .expect("accept should succeed");
         stream
     }
 
@@ -376,26 +376,26 @@ mod tests {
     fn interleaved_calls_wait_for_stop_metadata_and_clean_eof() {
         let mut stream = started();
         for (index, id) in [(0, "first"), (1, "second")] {
-            assert!(stream.accept("contentBlockStart",json!({"contentBlockIndex":index,"start":{"toolUse":{"toolUseId":id,"name":"read"}}})).unwrap().is_none());
+            assert!(stream.accept("contentBlockStart",json!({"contentBlockIndex":index,"start":{"toolUse":{"toolUseId":id,"name":"read"}}})).expect("accept should succeed").is_none());
         }
         for index in [1, 0] {
             for fragment in ["{", "}"] {
-                assert!(stream.accept("contentBlockDelta",json!({"contentBlockIndex":index,"delta":{"toolUse":{"input":fragment}}})).unwrap().is_none());
+                assert!(stream.accept("contentBlockDelta",json!({"contentBlockIndex":index,"delta":{"toolUse":{"input":fragment}}})).expect("accept should succeed").is_none());
             }
             stream
                 .accept("contentBlockStop", json!({"contentBlockIndex":index}))
-                .unwrap();
+                .expect("accept should succeed");
         }
         stream
             .accept("messageStop", json!({"stopReason":"tool_use"}))
-            .unwrap();
+            .expect("accept should succeed");
         stream
             .accept(
                 "metadata",
                 json!({"usage":{"inputTokens":11,"outputTokens":3,"cacheReadInputTokens":7}}),
             )
-            .unwrap();
-        let events = stream.finish().unwrap();
+            .expect("accept should succeed");
+        let events = stream.finish().expect("finish should succeed");
         assert!(
             matches!(&events[..],[AgentEvent::ToolCall{call:a,..},AgentEvent::ToolCall{call:b,..},AgentEvent::TurnEnd{stop_reason:StopReason::ToolUse,usage}] if a.id=="first" && b.id=="second" && usage.input_tokens==11 && usage.cache_read_tokens==7)
         );
@@ -409,22 +409,22 @@ mod tests {
                 let mut stream = ConverseStream::new(protocol);
                 stream
                     .accept("messageStart", json!({"role":"assistant"}))
-                    .unwrap();
+                    .expect("accept should succeed");
                 for fragment in [&text[..10], &text[10..]] {
                     stream
                         .accept(
                             "contentBlockDelta",
                             json!({"contentBlockIndex":0,"delta":{"text":fragment}}),
                         )
-                        .unwrap();
+                        .expect("accept should succeed");
                 }
                 stream
                     .accept("contentBlockStop", json!({"contentBlockIndex":0}))
-                    .unwrap();
+                    .expect("accept should succeed");
                 stream
                     .accept("messageStop", json!({"stopReason":reason}))
-                    .unwrap();
-                let events = stream.finish().unwrap();
+                    .expect("accept should succeed");
+                let events = stream.finish().expect("finish should succeed");
                 if reason == "end_turn" {
                     assert!(
                         matches!(&events[..], [AgentEvent::ToolCall{call,..},AgentEvent::TurnEnd{stop_reason:StopReason::ToolUse,..}] if call.id=="r" && call.name=="read")
@@ -456,20 +456,20 @@ mod tests {
                         "contentBlockDelta",
                         json!({"contentBlockIndex":0,"delta":{"reasoningContent":fragment}})
                     )
-                    .unwrap()
+                    .expect("accept should succeed")
                     .is_none()
             );
         }
         stream
             .accept("contentBlockStop", json!({"contentBlockIndex":0}))
-            .unwrap();
+            .expect("accept should succeed");
         assert_eq!(
             stream.signed.get(&0),
             Some(&(" thought ".into(), " AB ".into()))
         );
         stream
             .accept("messageStop", json!({"stopReason":"end_turn"}))
-            .unwrap();
+            .expect("accept should succeed");
         assert!(stream.finish().is_err());
     }
 
@@ -482,16 +482,16 @@ mod tests {
                 "contentBlockStart",
                 json!({"contentBlockIndex":0,"start":{"toolUse":{"toolUseId":"a","name":"b"}}}),
             )
-            .unwrap();
+            .expect("accept should succeed");
         stream
             .accept(
                 "contentBlockDelta",
                 json!({"contentBlockIndex":0,"delta":{"toolUse":{"input":"{}"}}}),
             )
-            .unwrap();
+            .expect("accept should succeed");
         stream
             .accept("contentBlockStop", json!({"contentBlockIndex":0}))
-            .unwrap();
+            .expect("accept should succeed");
         assert!(
             stream
                 .accept(
@@ -511,23 +511,23 @@ mod tests {
                     "contentBlockDelta",
                     json!({"contentBlockIndex":index,"delta":{"text":text}}),
                 )
-                .unwrap();
+                .expect("accept should succeed");
             stream
                 .accept("contentBlockStop", json!({"contentBlockIndex":index}))
-                .unwrap();
+                .expect("accept should succeed");
         }
         stream
             .accept(
                 "contentBlockDelta",
                 json!({"contentBlockIndex":0,"delta":{"reasoningContent":{"signature":"sig"}}}),
             )
-            .unwrap();
+            .expect("accept should succeed");
         stream
             .accept("contentBlockStop", json!({"contentBlockIndex":0}))
-            .unwrap();
+            .expect("accept should succeed");
         stream
             .accept("messageStop", json!({"stopReason":"end_turn"}))
-            .unwrap();
+            .expect("accept should succeed");
         assert!(stream.finish_bound("p", "m", "route").is_err());
 
         let mut stream = started();
@@ -537,7 +537,7 @@ mod tests {
                     "contentBlockDelta",
                     json!({"contentBlockIndex":index,"delta":{"text":""}}),
                 )
-                .unwrap();
+                .expect("accept should succeed");
         }
         assert!(
             stream
@@ -563,7 +563,7 @@ mod tests {
                 "contentBlockDelta",
                 json!({"contentBlockIndex":0,"delta":{"text":"partial"}}),
             )
-            .unwrap();
+            .expect("accept should succeed");
         assert!(
             stream
                 .accept("messageStop", json!({"stopReason":"end_turn"}))

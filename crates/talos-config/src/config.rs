@@ -996,12 +996,15 @@ mod bedrock_host_tests {
             },
         );
         assert!(config.validate().is_ok());
-        assert_eq!(config.api_key().unwrap(), "");
+        assert_eq!(config.api_key().expect("api key should succeed"), "");
         assert!(config.model_authentication_configured("regional", "example"));
-        let profile = config.providers.get_mut("regional").unwrap();
+        let profile = config
+            .providers
+            .get_mut("regional")
+            .expect("get mut should be present");
         profile.api_key = Some("unrelated".into());
         profile.base_url = Some("https://example.org".into());
-        assert_eq!(config.api_key().unwrap(), "");
+        assert_eq!(config.api_key().expect("api key should succeed"), "");
         assert!(config.validate().is_err());
         assert!(!config.model_authentication_configured("regional", "example"));
     }

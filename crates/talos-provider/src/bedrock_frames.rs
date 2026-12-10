@@ -67,7 +67,7 @@ mod tests {
 
     fn frame() -> Vec<u8> {
         let mut bytes = Vec::new();
-        write_message_to(&Message::new("event"), &mut bytes).unwrap();
+        write_message_to(&Message::new("event"), &mut bytes).expect("new should succeed");
         bytes
     }
 
@@ -103,17 +103,27 @@ mod tests {
         let bytes = frame();
         for split in 1..bytes.len() {
             let mut reader = FrameReader::default();
-            assert!(reader.next(&mut &bytes[..split]).unwrap().is_none());
+            assert!(
+                reader
+                    .next(&mut &bytes[..split])
+                    .expect("next should succeed")
+                    .is_none()
+            );
             let rest = [&bytes[split..], &bytes].concat();
             let mut chunk = rest.as_slice();
             for _ in 0..2 {
                 assert_eq!(
-                    reader.next(&mut chunk).unwrap().unwrap().payload().as_ref(),
+                    reader
+                        .next(&mut chunk)
+                        .expect("next should be present")
+                        .expect("next should succeed")
+                        .payload()
+                        .as_ref(),
                     b"event"
                 );
             }
             assert!(chunk.is_empty());
-            reader.finish().unwrap();
+            reader.finish().expect("finish should succeed");
         }
     }
 
@@ -122,7 +132,12 @@ mod tests {
         let bytes = frame();
         for end in 1..bytes.len() {
             let mut reader = FrameReader::default();
-            assert!(reader.next(&mut &bytes[..end]).unwrap().is_none());
+            assert!(
+                reader
+                    .next(&mut &bytes[..end])
+                    .expect("next should succeed")
+                    .is_none()
+            );
             assert!(reader.finish().is_err());
         }
         for offset in [0, 8, 12, bytes.len() - 1] {

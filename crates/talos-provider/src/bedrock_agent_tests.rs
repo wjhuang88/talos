@@ -8,7 +8,7 @@ use talos_core::tool::{ToolProtocol, ToolRegistry};
 fn response(native: bool, text: &str) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut add = |name: &'static str, body: Value| {
-        let mut frame = Message::new(serde_json::to_vec(&body).unwrap());
+        let mut frame = Message::new(serde_json::to_vec(&body).expect("to vec should succeed"));
         for (k, v) in [
             (":message-type", "event"),
             (":event-type", name),
@@ -16,7 +16,7 @@ fn response(native: bool, text: &str) -> Vec<u8> {
         ] {
             frame = frame.add_header(Header::new(k, HeaderValue::String(v.into())));
         }
-        write_message_to(&frame, &mut bytes).unwrap();
+        write_message_to(&frame, &mut bytes).expect("write message to should succeed");
     };
     add("messageStart", json!({"role":"assistant"}));
     if native || text.starts_with("<tool_call>") {
@@ -62,39 +62,46 @@ fn response(native: bool, text: &str) -> Vec<u8> {
 fn bedrock_factory_agent_rounds() {
     // Scope region and the test marker to a child process, including parallel test runs.
     if std::env::var_os("TALOS_TEST_BEDROCK_AGENT_CHILD").is_none() {
-        let result = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "bedrock_agent_tests::bedrock_factory_agent_rounds",
-                "--nocapture",
-            ])
-            .env("AWS_REGION", "us-east-1")
-            .env("TALOS_TEST_BEDROCK_AGENT_CHILD", "1")
-            .status()
-            .unwrap();
+        let result = std::process::Command::new(
+            std::env::current_exe().expect("current exe should succeed"),
+        )
+        .args([
+            "--exact",
+            "bedrock_agent_tests::bedrock_factory_agent_rounds",
+            "--nocapture",
+        ])
+        .env("AWS_REGION", "us-east-1")
+        .env("TALOS_TEST_BEDROCK_AGENT_CHILD", "1")
+        .status()
+        .expect("status should succeed");
         assert!(result.success());
         return;
     }
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        for protocol in [
-            ToolProtocol::Native,
-            ToolProtocol::Compat,
-            ToolProtocol::TalosStrict,
-        ] {
-            round(protocol).await;
-        }
-    });
+    tokio::runtime::Runtime::new()
+        .expect("new should succeed")
+        .block_on(async {
+            for protocol in [
+                ToolProtocol::Native,
+                ToolProtocol::Compat,
+                ToolProtocol::TalosStrict,
+            ] {
+                round(protocol).await;
+            }
+        });
 }
 
 async fn round(protocol: ToolProtocol) {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let dir = tempfile::tempdir().expect("tempdir should succeed");
+    let root = dir
+        .path()
+        .canonicalize()
+        .expect("canonicalize should succeed");
     let tool_image = root.join("tool.png");
     image::RgbaImage::from_pixel(1, 1, image::Rgba([0u8, 255, 0, 255]))
         .save(&tool_image)
-        .unwrap();
-    let tool_bytes =
-        base64::engine::general_purpose::STANDARD.encode(std::fs::read(tool_image).unwrap());
+        .expect("save should succeed");
+    let tool_bytes = base64::engine::general_purpose::STANDARD
+        .encode(std::fs::read(tool_image).expect("read should succeed"));
     let first_image = tool_bytes.clone();
     let mut server = mockito::Server::new_async().await;
     let native = protocol == ToolProtocol::Native;
@@ -107,8 +114,8 @@ async fn round(protocol: ToolProtocol) {
         let image_path = root.join(format!("{label}.png"));
         image::RgbaImage::from_pixel(1, 1, image::Rgba(color))
             .save(&image_path)
-            .unwrap();
-        let bytes = std::fs::read(&image_path).unwrap();
+            .expect("save should succeed");
+        let bytes = std::fs::read(&image_path).expect("read should succeed");
         parts.push(ContentPart::Text { text: label.into() });
         parts.push(ContentPart::Image {
             path: image_path,
@@ -124,14 +131,19 @@ async fn round(protocol: ToolProtocol) {
         .mock("POST", path)
         .match_header("x-amz-security-token", "fixture-token")
         .match_request(move |r| {
-            let body: Value = serde_json::from_slice(r.body().unwrap()).unwrap();
-            let ordered = body["messages"].as_array().unwrap().iter().any(|m| {
-                m["content"].as_array().is_some_and(|blocks| {
-                    blocks
-                        .windows(expected.len())
-                        .any(|window| window == expected.as_slice())
-                })
-            });
+            let body: Value = serde_json::from_slice(r.body().expect("body should succeed"))
+                .expect("body should succeed");
+            let ordered = body["messages"]
+                .as_array()
+                .expect("as array should be present")
+                .iter()
+                .any(|m| {
+                    m["content"].as_array().is_some_and(|blocks| {
+                        blocks
+                            .windows(expected.len())
+                            .any(|window| window == expected.as_slice())
+                    })
+                });
             ordered
                 && body.get("toolConfig").is_some() == native
                 && !body.to_string().contains(&first_image)
@@ -146,10 +158,11 @@ async fn round(protocol: ToolProtocol) {
     let second = server
         .mock("POST", path)
         .match_request(move |r| {
-            let body: Value = serde_json::from_slice(r.body().unwrap()).unwrap();
+            let body: Value = serde_json::from_slice(r.body().expect("body should succeed"))
+                .expect("body should succeed");
             body["messages"]
                 .as_array()
-                .unwrap()
+                .expect("as array should be present")
                 .iter()
                 .flat_map(|m| m["content"].as_array().into_iter().flatten())
                 .filter(|block| {
@@ -160,10 +173,14 @@ async fn round(protocol: ToolProtocol) {
                 && body
                     .to_string()
                     .contains("attached to next provider request")
-                && body["messages"].as_array().unwrap().iter().any(|m| {
-                    m["content"][1]["reasoningContent"]["reasoningText"]
-                        == json!({"text":"private thought","signature":" sig "})
-                })
+                && body["messages"]
+                    .as_array()
+                    .expect("as array should be present")
+                    .iter()
+                    .any(|m| {
+                        m["content"][1]["reasoningContent"]["reasoningText"]
+                            == json!({"text":"private thought","signature":" sig "})
+                    })
         })
         .with_header("content-type", "application/vnd.amazon.eventstream")
         .with_body(response(false, "done"))
@@ -182,12 +199,12 @@ async fn round(protocol: ToolProtocol) {
         },
     );
     let provider = crate::bedrock_provider::FIXTURE
-        .scope(server.url().parse().unwrap(), async {
+        .scope(server.url().parse().expect("parse should succeed"), async {
             crate::openai_responses::factory::build_configured_provider(
                 &config,
-                &config.api_key().unwrap(),
+                &config.api_key().expect("api key should succeed"),
             )
-            .unwrap()
+            .expect("api key should succeed")
         })
         .await;
     let mut registry = ToolRegistry::new();
@@ -216,8 +233,8 @@ async fn round(protocol: ToolProtocol) {
         ),
     )
     .await
-    .unwrap()
-    .unwrap();
+    .expect("run streaming should succeed")
+    .expect("run streaming should succeed");
     assert_eq!(answer, "done");
     first.assert_async().await;
     second.assert_async().await;
@@ -230,31 +247,42 @@ async fn dropping_receiver_closes_incomplete_http_response() {
     use talos_core::{message::Message as History, provider::LanguageModel};
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = format!("http://{}", listener.local_addr().unwrap())
-        .parse()
-        .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind should succeed");
+    let endpoint = format!(
+        "http://{}",
+        listener.local_addr().expect("local addr should succeed")
+    )
+    .parse()
+    .expect("parse should succeed");
     let server = tokio::spawn(async move {
-        let (socket, _) = listener.accept().await.unwrap();
+        let (socket, _) = listener.accept().await.expect("accept should succeed");
         let mut socket = BufReader::new(socket);
         let mut length = None;
         loop {
             let mut line = String::new();
-            assert_ne!(socket.read_line(&mut line).await.unwrap(), 0);
+            assert_ne!(
+                socket
+                    .read_line(&mut line)
+                    .await
+                    .expect("read line should succeed"),
+                0
+            );
             if line == "\r\n" {
                 break;
             }
             if let Some((key, value)) = line.split_once(':')
                 && key.eq_ignore_ascii_case("content-length")
             {
-                length = Some(value.trim().parse::<usize>().unwrap());
+                length = Some(value.trim().parse::<usize>().expect("trim should succeed"));
             }
         }
         socket
-            .read_exact(&mut vec![0; length.unwrap()])
+            .read_exact(&mut vec![0; length.expect("test value should be present")])
             .await
-            .unwrap();
-        socket.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/vnd.amazon.eventstream\r\nContent-Length: 1024\r\n\r\n\x00").await.unwrap();
+            .expect("read exact should succeed");
+        socket.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/vnd.amazon.eventstream\r\nContent-Length: 1024\r\n\r\n\x00").await.expect("write all should succeed");
         // Hold a partial frame open until the client's cancellation reaches the wire.
         match socket.read(&mut [0]).await {
             Ok(0) => {}
@@ -272,7 +300,7 @@ async fn dropping_receiver_closes_incomplete_http_response() {
                 true,
                 Default::default(),
             )
-            .unwrap()
+            .expect("default should succeed")
         })
         .await;
     let receiver = provider
@@ -280,12 +308,12 @@ async fn dropping_receiver_closes_incomplete_http_response() {
             content: "hello".into(),
         }])
         .await
-        .unwrap();
+        .expect("stream should succeed");
     drop(receiver);
     tokio::time::timeout(Duration::from_secs(5), server)
         .await
-        .unwrap()
-        .unwrap();
+        .expect("from secs should succeed")
+        .expect("from secs should succeed");
 }
 
 #[tokio::test]
@@ -303,7 +331,7 @@ async fn textual_modes_reject_orphan_results_before_dispatch() {
         true,
         Default::default(),
     )
-    .unwrap();
+    .expect("default should succeed");
     let history = [History::Tool {
         result: MessageToolResult {
             tool_use_id: "orphan".into(),
@@ -316,7 +344,7 @@ async fn textual_modes_reject_orphan_results_before_dispatch() {
         let error = provider
             .stream_with_protocol(&history, &[], mode, progress)
             .await
-            .unwrap_err();
+            .expect_err("stream with protocol should fail");
         assert!(error.to_string().contains("no matching call"));
     }
 }
@@ -343,11 +371,11 @@ async fn signed_history_requires_live_custody_and_enabled_replay_before_http() {
             }],
         });
     }
-    let attachment = Arc::new(TransientReplay::new(public, private).unwrap());
+    let attachment = Arc::new(TransientReplay::new(public, private).expect("new should succeed"));
     let history = [attachment.projected_message().clone()];
     assert!(
         !serde_json::to_string(&history)
-            .unwrap()
+            .expect("to string should succeed")
             .contains("private-signature")
     );
     for (enabled, custody) in [(false, vec![attachment]), (true, vec![])] {
@@ -359,7 +387,7 @@ async fn signed_history_requires_live_custody_and_enabled_replay_before_http() {
             enabled,
             Default::default(),
         )
-        .unwrap();
+        .expect("default should succeed");
         let (progress, _) = tokio::sync::mpsc::unbounded_channel();
         let result = provider
             .stream_with_replay_context(

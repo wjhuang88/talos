@@ -207,7 +207,7 @@ mod tests {
         let user = Message::User {
             content: "before".into(),
         };
-        let wire = build(std::slice::from_ref(&user), &[], None).unwrap();
+        let wire = build(std::slice::from_ref(&user), &[], None).expect("from ref should succeed");
         let digest = fingerprint(&json!([]), &wire["messages"], "route");
         let signed = Message::Assistant {
             content: "answer".into(),
@@ -266,7 +266,7 @@ mod tests {
                 },
             });
         }
-        let body = build(&messages, &[], Some(42)).unwrap();
+        let body = build(&messages, &[], Some(42)).expect("build should succeed");
         let blocks = &body["messages"][2]["content"];
         assert_eq!(blocks[0]["toolResult"]["toolUseId"], "b");
         assert_eq!(blocks[0]["toolResult"]["status"], "error");

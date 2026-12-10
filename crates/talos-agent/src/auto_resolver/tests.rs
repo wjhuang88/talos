@@ -3137,35 +3137,36 @@ async fn prior_provider_approval_cannot_override_registered_invocation_policy_or
             );
             assert_eq!(state.grant_count().expect("grants"), 0);
             assert!(!root.path().join("note.txt").exists());
-            let captured = payloads.lock().expect("payloads");
-            assert_eq!(
-                captured.len(),
+            {
+                let captured = payloads.lock().expect("payloads");
+                assert_eq!(
+                    captured.len(),
+                    if matches!(scenario, "allow" | "replay") {
+                        2
+                    } else {
+                        1
+                    },
+                    "{tool}/{scenario}, report: {:?}",
+                    resolver.last_report()
+                );
                 if matches!(scenario, "allow" | "replay") {
-                    2
-                } else {
-                    1
-                },
-                "{tool}/{scenario}, report: {:?}",
-                resolver.last_report()
-            );
-            if matches!(scenario, "allow" | "replay") {
-                let expected_schema = match tool {
-                    "exec" => "ordinary-invocation/v1",
-                    "schedule" => "builtin-action/v1",
-                    "edit" => "file-mutation/v1",
-                    "web_search" => "builtin-network/v1",
-                    "git_pull" => "prepared-command/v1",
-                    _ => "builtin-invocation/v1",
-                };
-                assert_eq!(captured[1]["schema"], expected_schema);
-                let entries = captured[1]["approval_history"]["entries"]
-                    .as_array()
-                    .expect("prior");
-                assert_eq!(entries.len(), 1);
-                assert_eq!(entries[0]["model_decision"], "allow_once");
-                assert_ne!(captured[0]["request_digest"], captured[1]["request_digest"]);
+                    let expected_schema = match tool {
+                        "exec" => "ordinary-invocation/v1",
+                        "schedule" => "builtin-action/v1",
+                        "edit" => "file-mutation/v1",
+                        "web_search" => "builtin-network/v1",
+                        "git_pull" => "prepared-command/v1",
+                        _ => "builtin-invocation/v1",
+                    };
+                    assert_eq!(captured[1]["schema"], expected_schema);
+                    let entries = captured[1]["approval_history"]["entries"]
+                        .as_array()
+                        .expect("prior");
+                    assert_eq!(entries.len(), 1);
+                    assert_eq!(entries[0]["model_decision"], "allow_once");
+                    assert_ne!(captured[0]["request_digest"], captured[1]["request_digest"]);
+                }
             }
-            drop(captured);
             let _ = resolver
                 .resolve_with_auto_assessment(
                     shell_approval_request(root.path(), &state, "ls -l"),

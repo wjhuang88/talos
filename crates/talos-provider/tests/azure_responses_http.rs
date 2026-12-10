@@ -29,9 +29,11 @@ fn azure_bound_provider(
     reasoning: bool,
     deployment: &str,
 ) -> Arc<dyn LanguageModel> {
-    let mut config = Config::default();
-    config.provider = "azure-fixture".into();
-    config.model = "gpt-test".into();
+    let mut config = Config {
+        provider: "azure-fixture".into(),
+        model: "gpt-test".into(),
+        ..Default::default()
+    };
     config.providers.insert(
         config.provider.clone(),
         ProviderConfig {
@@ -62,7 +64,6 @@ fn azure_bound_provider(
                 max_attempts: retries,
                 backoff_base_ms: 1,
                 backoff_max_ms: 1,
-                ..Default::default()
             },
             ..Default::default()
         },

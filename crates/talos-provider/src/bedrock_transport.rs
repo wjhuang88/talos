@@ -148,7 +148,7 @@ mod tests {
             .post("https://example.amazonaws.com/")
             .body(Vec::new())
             .build()
-            .unwrap();
+            .expect("build should succeed");
         let credentials = Credentials::new(
             "AKIDEXAMPLE",
             "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
@@ -157,7 +157,8 @@ mod tests {
             "aws-test-suite",
         );
         let now = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1440938160);
-        sign_request(&mut request, "service", "us-east-1", credentials, now).unwrap();
+        sign_request(&mut request, "service", "us-east-1", credentials, now)
+            .expect("sign request should succeed");
         assert_eq!(
             request.headers()[header::AUTHORIZATION],
             concat!(
@@ -186,7 +187,7 @@ mod tests {
             .header(header::CONTENT_TYPE, "application/json")
             .body(payload)
             .build()
-            .unwrap();
+            .expect("build should succeed");
         let credentials = Credentials::new(
             "TEST",
             "fixture-secret",
@@ -201,10 +202,17 @@ mod tests {
             credentials,
             SystemTime::UNIX_EPOCH,
         )
-        .unwrap();
+        .expect("sign request should succeed");
         assert!(request.headers()[header::AUTHORIZATION].is_sensitive());
         assert!(request.headers()["x-amz-security-token"].is_sensitive());
-        assert!(client.execute(request).await.unwrap().status().is_success());
+        assert!(
+            client
+                .execute(request)
+                .await
+                .expect("execute should succeed")
+                .status()
+                .is_success()
+        );
         fixture.assert_async().await;
     }
 }

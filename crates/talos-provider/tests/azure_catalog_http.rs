@@ -54,9 +54,11 @@ async fn catalog_default_and_explicit_shapes_route_through_factory() {
             .expect(1)
             .create_async()
             .await;
-        let mut config = Config::default();
-        config.provider = "azure".into();
-        config.model = "gpt-4.1".into();
+        let mut config = Config {
+            provider: "azure".into(),
+            model: "gpt-4.1".into(),
+            ..Default::default()
+        };
         config.providers.insert(
             "azure".into(),
             ProviderConfig {
