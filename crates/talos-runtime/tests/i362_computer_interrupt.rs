@@ -13,7 +13,7 @@ use talos_runtime::{
     ToolProtocol, Usage,
 };
 use talos_tools::computer_host::{
-    ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopDispatch,
+    ComputerGrant, ComputerHost, ComputerHostError, ComputerPermissionResolver, DesktopDispatch,
     ManagedComputerExecutor, ManagedComputerTool,
 };
 use tokio::sync::{mpsc, oneshot};
@@ -113,7 +113,7 @@ async fn runtime_interrupt_cancels_dispatched_computer_operation() {
     let runtime = RuntimeBuilder::new()
         .provider(Arc::new(CallComputer))
         .tool(Arc::new(ManagedComputerTool::new(
-            host,
+            host.clone(),
             CancellationToken::new(),
             Duration::from_secs(60),
         )))
@@ -129,5 +129,20 @@ async fn runtime_interrupt_cancels_dispatched_computer_operation() {
         .await
         .expect("executor cancellation");
     runtime.shutdown().await.expect("shutdown");
+    // The interrupted caller dropped the execution before collecting a cleanup receipt.
+    // A fresh grant on the same desktop must still respect its quarantine.
+    let next = host
+        .prepare(
+            br#"{"version":"talos.computer.executor/v1","operation":{"capabilities":{}}}"#,
+            tokio::time::Instant::now() + Duration::from_secs(60),
+            CancellationToken::new(),
+        )
+        .expect("next preparation")
+        .execute()
+        .await;
+    assert!(matches!(
+        next,
+        Err(ComputerHostError::Execution(ComputerFailure::Indeterminate))
+    ));
     assert_eq!(desktop.calls.load(Ordering::SeqCst), 1);
 }
