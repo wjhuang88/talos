@@ -207,14 +207,15 @@ fn scoped(
         .expect("scope"),
     )
 }
+fn fixture_root() -> reqwest::Certificate {
+    reqwest::Certificate::from_pem(include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/search-tls/root.pem"
+    )))
+    .expect("public test CA")
+}
 fn trusted(mut transport: SearchTransport) -> SearchTransport {
-    transport.fixture_roots.push(
-        reqwest::Certificate::from_pem(include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/fixtures/search-tls/root.pem"
-        )))
-        .expect("public test CA"),
-    );
+    transport.fixture_roots.push(fixture_root());
     transport
 }
 fn count(receipt: &serde_json::Value, key: &str) -> u64 {
@@ -760,13 +761,7 @@ fn hosted_tls_transport(
         proxy,
     )
     .expect("hosted transport");
-    transport.trust_fixture_root(
-        reqwest::Certificate::from_pem(include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/fixtures/search-tls/root.pem"
-        )))
-        .expect("public test CA"),
-    );
+    transport.trust_fixture_root(fixture_root());
     transport
 }
 
@@ -841,6 +836,93 @@ async fn hosted_proxy_denial_and_tls_identity_failure_never_send_application_pos
         assert!(requests(&receipt).is_empty());
         assert_eq!(count(&receipt, "plain_connections"), 0);
     }
+}
+
+#[tokio::test]
+async fn hosted_once_is_bound_to_original_proxy_and_invalidated_by_policy_reload() {
+    use crate::search_backend::transport::hosted::HostedPostError;
+
+    let fixture = Fixture::new("leaf.pem", "tunnel");
+    let url = fixture.url("127.0.0.1", "/mcp");
+    let scope_for = |proxy: &TransportProxy| {
+        scoped(
+            &[(&url, Method::POST)],
+            Some(proxy.endpoint().clone()),
+            loopback(),
+            0,
+        )
+    };
+    let mut configured_proxy = hosted_proxy_snapshot(&fixture, &url, "").expect("approved proxy");
+    let manifest = scope_for(&configured_proxy);
+    let (session, authority) = super::hosted::admit_once(&manifest, "fixture");
+    let resolver = dns(fixture.port("proxy_port"));
+    let mut approved = HostedTransport::new(
+        manifest,
+        url.clone(),
+        authority.clone(),
+        resolver.clone(),
+        Some(configured_proxy.clone()),
+    )
+    .expect("approved transport");
+    approved.trust_fixture_root(fixture_root());
+
+    // Replace the selected proxy after approval. The new socket is a witness for
+    // unexpected traffic, including a CONNECT that fails before a TLS request.
+    configured_proxy = TransportProxy::from_snapshot(
+        &format!("http://127.0.0.1:{}", fixture.port("plain_port")),
+        "",
+        &[endpoint(&url, &Method::POST)],
+    )
+    .expect("replacement configuration")
+    .expect("selected replacement");
+    let mut replacement = HostedTransport::new(
+        scope_for(&configured_proxy),
+        url,
+        authority,
+        resolver.clone(),
+        Some(configured_proxy),
+    )
+    .expect("prepare replacement");
+    let denied = HostedPostError::Transport(TransportError::Unauthorized);
+    assert_eq!(
+        replacement
+            .post(HostedPhase::Initialize, b"{}".to_vec())
+            .await
+            .unwrap_err(),
+        denied
+    );
+    assert_eq!(resolver.calls.load(Ordering::Relaxed), 0);
+    assert_eq!(
+        approved
+            .post(HostedPhase::Initialize, b"{}".to_vec())
+            .await
+            .expect("frozen route")
+            .status,
+        200
+    );
+    session
+        .replace_policy(talos_permission::PermissionEngine::new())
+        .expect("reload policy");
+    assert_eq!(
+        approved
+            .post(HostedPhase::Established, b"{}".to_vec())
+            .await
+            .unwrap_err(),
+        denied
+    );
+    assert_eq!(resolver.calls.load(Ordering::Relaxed), 1);
+
+    let receipt = fixture.finish();
+    assert_eq!(count(&receipt, "proxy_connections"), 1);
+    assert_eq!(count(&receipt, "plain_connections"), 0);
+    assert_eq!(count(&receipt, "tls_connections"), 1);
+    assert_eq!(requests(&receipt).len(), 1);
+    assert!(
+        requests(&receipt)[0]
+            .as_str()
+            .expect("POST")
+            .starts_with("POST /mcp HTTP/1.1")
+    );
 }
 
 #[tokio::test]

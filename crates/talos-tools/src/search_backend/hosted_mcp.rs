@@ -640,6 +640,11 @@ mod tests {
             Err(HostedError::Protocol)
         );
         let nested = format!("{}0{}", "[".repeat(32), "]".repeat(32));
+        assert!(
+            DecodeBudget::new()
+                .json(&nested[1..nested.len() - 1])
+                .is_ok()
+        );
         assert_eq!(DecodeBudget::new().json(&nested), Err(HostedError::Depth));
         let mut budget = DecodeBudget::new();
         budget.tokens = 5;
@@ -679,6 +684,41 @@ mod tests {
             DecodeBudget::new().reply(reply(data.trim_end().into()), 1),
             Err(HostedError::Protocol)
         );
+    }
+
+    #[test]
+    fn sse_data_at_production_limit_and_one_byte_over() {
+        let json = r#"{"jsonrpc":"2.0","id":1,"result":{}}"#;
+        for size in [16 * 1024, 16 * 1024 + 1] {
+            let body = format!("data: {json}{}\r\n\r\n", " ".repeat(size - json.len()));
+            let response = HostedResponse {
+                status: 200,
+                media: Some(HostedMedia::Sse),
+                body: body.into_bytes(),
+            };
+            let expected = if size == 16 * 1024 {
+                Ok(json!({}))
+            } else {
+                Err(HostedError::Events)
+            };
+            assert_eq!(DecodeBudget::new().reply(response, 1), expected);
+        }
+    }
+
+    #[test]
+    fn projection_charges_rows_beyond_the_requested_count() {
+        let url = "https://result.invalid/";
+        let title = "x";
+        let snippet = "s".repeat(2048 - url.len() - title.len());
+        let row = json!({"url":url, "title":title, "snippet":snippet});
+        let mut rows = vec![row; 16];
+        let result = project(json!({"structuredContent":{"results":rows}}), 1).expect("32 KiB");
+        assert_eq!(result.len(), 1);
+        rows[15]["snippet"] = json!(format!("{snippet}s"));
+        assert!(matches!(
+            project(json!({"structuredContent":{"results":rows}}), 1),
+            Err(HostedError::Result)
+        ));
     }
 
     #[test]
