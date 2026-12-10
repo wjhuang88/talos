@@ -21,6 +21,26 @@ cargo test --locked -p talos-core --test computer_contract
 
 Enable the optional `computer` feature of `talos-tools` for the managed host API. Supply one persistent `DesktopDispatch` per desktop through the backend, a `ManagedComputerExecutor` that acknowledges cancellation after cleanup, and a host-owned `ComputerPermissionResolver`. Give `ManagedComputerTool::new` the host, a session cancellation token and a finite timeout. Registration and permission resolution are separate operations. A resolver can inspect the exact validated request before dispatch; image disclosure has a separate default-deny decision.
 
+For SDK composition, register the prepared tool on the builder before starting the runtime:
+
+```rust
+let tool = talos_tools::computer_host::ManagedComputerTool::new(
+    std::sync::Arc::new(host),
+    session_cancellation.child_token(),
+    std::time::Duration::from_secs(30),
+);
+let runtime = talos_runtime::RuntimeBuilder::new()
+    .provider(provider)
+    .tool(std::sync::Arc::new(tool))
+    .build()?;
+```
+
+The embedding application owns the parent cancellation token. Cancel it when the desktop grant or session ends. The runtime advertises the tool to an integrity-aware provider only after explicit registration. Registration and a text-only turn perform zero desktop operations. The SDK integration test exercises both the default and injected configurations:
+
+```sh
+cargo test --locked -p talos-runtime --test i362_computer_composition
+```
+
 An embedding host supplies the original transport bytes to `AgentTool::prepare_computer_invocation`, consumes the preparation through `authorize`, runs its final hook, then consumes the authorization through `execute_with_attachments`. Preserve the session token across related calls. If execution loses its cleanup receipt, subsequent dispatch through every host sharing that desktop state returns indeterminate. Establish backend quiescence before replacing the host. Pass images only to the immediate provider request and use `project_result` for history and display. The embedded mock tests exercise these paths with:
 
 ```sh

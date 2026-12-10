@@ -126,6 +126,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn print_inline_and_tui_omit_computer_without_an_injected_host() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let print = build_print_tool_registry_with_search(
+            Vec::new(),
+            workspace.path().to_owned(),
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("print/inline registry");
+        let tui = build_tui_tool_registry_with_search(
+            workspace.path().to_owned(),
+            Uuid::new_v4(),
+            Vec::new(),
+            None,
+            None,
+            SearchToolConfiguration::DuckDuckGo,
+        )
+        .expect("TUI registry");
+        for registry in [print, tui] {
+            assert!(registry.get("computer").is_none());
+            assert!(registry.get("read").is_some());
+        }
+    }
+
+    #[test]
     fn configured_product_and_mcp_keep_web_search_builtin_identity() {
         let product = build_print_tool_registry_with_search(
             Vec::new(),

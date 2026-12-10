@@ -4000,6 +4000,16 @@ mod tests {
 
     #[async_trait::async_trait]
     impl LanguageModel for PausedProvider {
+        async fn stream_with_tools(
+            &self,
+            messages: &[talos_runtime::Message],
+            tools: &[talos_runtime::ToolDefinition],
+        ) -> talos_runtime::ProviderResult<talos_runtime::Receiver<AgentEvent>> {
+            assert!(tools.iter().any(|tool| tool.name == "read"));
+            assert!(tools.iter().all(|tool| tool.name != "computer"));
+            self.stream(messages).await
+        }
+
         async fn stream(
             &self,
             _: &[talos_runtime::Message],

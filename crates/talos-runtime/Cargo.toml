@@ -42,7 +42,7 @@ uuid = { version = "1.26.0", features = ["v4"] }
 
 [dev-dependencies]
 talos-provider = { version = "0.11.6", path = "../talos-provider" }
-talos-tools = { version = "0.11.6", path = "../talos-tools", default-features = false, features = ["file-write", "network", "git"] }
+talos-tools = { version = "0.11.6", path = "../talos-tools", default-features = false, features = ["file-write", "network", "git", "computer"] }
 tempfile = "3"
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "sync", "test-util"] }
 
