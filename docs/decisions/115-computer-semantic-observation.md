@@ -8,7 +8,7 @@ ADR-111's v1 Observe returns source-pixel dimensions. A Linux GTK window measure
 
 ## Decision
 
-Retain the existing Observe request, Observed response and image receipt. Introduce an independently advertised ObserveSemantic request with a distinct SemanticObserved response carrying the window-scoped observation identity and zero or more element identities. This response carries no geometry or pixels. The selected executor invokes only its accessibility adapter for this request. The host rejects an unexpected image or mismatched receipt. An exact semantic grant authorizes no capture. SetValue accepts only an element bound to a current observation. Pixel operations require a current pixel observation for the same session and window at dispatch; inability to prove that binding results in refusal.
+Retain the existing Observe request, Observed response and image receipt. Introduce an independently advertised ObserveSemantic request with a distinct SemanticObserved response carrying the window-scoped observation identity and zero or more element identities. This response carries no geometry or pixels. The selected executor invokes only its accessibility adapter for this request. The host rejects an unexpected image or mismatched receipt. An exact semantic grant authorizes no capture. SetValue accepts only an element bound to a current observation. A metadata-only pixel receipt supplies no input basis. The host validates the supplied live PNG against the receipt dimensions even when model disclosure is denied. Pixel operations require a current pixel observation for the same session and window at dispatch; inability to prove that binding results in refusal.
 
 ## Compatibility and migration
 

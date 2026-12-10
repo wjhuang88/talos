@@ -260,29 +260,20 @@ impl PreparedComputerRequest<'_> {
             if target != observation.window {
                 return Err(ProjectionError::Invalid.into());
             }
-            if self.host.permissions.allows_image_disclosure(&self.request) {
-                let (bytes, expiry) = image.into_live_png().ok_or(ProjectionError::Invalid)?;
-                crate::bounded_png::validate_png(&bytes, *width, *height)
-                    .map_err(|_| ProjectionError::Invalid)?;
-                if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
-                    || Instant::now() >= deadline
-                {
-                    return Err(ComputerHostError::Revoked);
-                }
-                if self.host.permissions.allows_image_disclosure(&self.request) {
-                    projected
-                        .images
-                        .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
-                }
+            let disclose = self.host.permissions.allows_image_disclosure(&self.request);
+            let (bytes, expiry) = image.into_live_png().ok_or(ProjectionError::Invalid)?;
+            crate::bounded_png::validate_png(&bytes, *width, *height)
+                .map_err(|_| ProjectionError::Invalid)?;
+            if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
+                || Instant::now() >= deadline
+            {
+                return Err(ComputerHostError::Revoked);
             }
-        }
-        if let ComputerSuccess::Observed {
-            observation,
-            width,
-            height,
-            ..
-        } = &output.result
-        {
+            if disclose && self.host.permissions.allows_image_disclosure(&self.request) {
+                projected
+                    .images
+                    .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
+            }
             state.pixel = Some((observation.clone(), *width, *height));
         }
         Ok(projected)
@@ -1020,13 +1011,13 @@ mod tests {
                 .expect("encode PNG");
             let png = png.into_inner();
             let expiry = std::time::Instant::now() + std::time::Duration::from_secs(30);
-            for allowed_checks in 0..=2 {
+            for (allowed_checks, wrong_size) in [(0, false), (1, false), (2, false), (0, true)] {
                 let disclose = allowed_checks == 2;
                 let host = ComputerHost::new(
                     Arc::new(Camera {
                         dispatch: DesktopDispatch::default(),
                         png: png.clone(),
-                        width,
+                        width: width + u32::from(wrong_size),
                         height,
                         expiry,
                     }),
@@ -1056,6 +1047,38 @@ mod tests {
                     .expect("exact approval")
                     .execute_with_attachments()
                     .await;
+                if wrong_size {
+                    assert!(output.output.result.is_error);
+                    assert!(output.images.is_empty());
+                    let window: talos_core::computer::WindowRef = serde_json::from_value(serde_json::json!({"window":"00000000-0000-0000-0000-000000000001","session":"00000000-0000-0000-0000-000000000002"})).expect("target");
+                    let observation = ObservationRef {
+                        observation: window.window,
+                        window,
+                    };
+                    let request = ComputerRequest::new(ComputerOperation::Click {
+                        target: InputTarget::Pixel {
+                            observation,
+                            x: 0,
+                            y: 0,
+                        },
+                    })
+                    .expect("request");
+                    let bytes = serde_json::to_vec(&request).expect("encode");
+                    let click = host
+                        .prepare(
+                            &bytes,
+                            Instant::now() + std::time::Duration::from_secs(30),
+                            CancellationToken::new(),
+                        )
+                        .expect("prepare")
+                        .execute()
+                        .await;
+                    assert!(matches!(
+                        click,
+                        Err(ComputerHostError::Execution(ComputerFailure::StaleTarget))
+                    ));
+                    continue;
+                }
                 assert!(!output.output.result.is_error);
                 let projection = tool.project_result(&output.output.result);
                 assert_eq!(
