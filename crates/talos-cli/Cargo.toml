@@ -28,7 +28,7 @@ talos-mcp = { version = "0.11.7", path = "../talos-mcp" }
 # I009-S5 begin
 talos-rpc = { version = "0.11.7", path = "../talos-rpc" }
 # I009-S5 end
-talos-tools = { version = "0.11.7", path = "../talos-tools", features = ["coding"] }
+talos-tools = { version = "0.11.7", path = "../talos-tools", features = ["coding", "computer"] }
 talos-runtime = { version = "0.11.7", path = "../talos-runtime", features = ["shared-composition", "language-provider"] }
 talos-session = { version = "0.11.7", path = "../talos-session" }
 talos-memory = { version = "0.11.7", path = "../talos-memory" }

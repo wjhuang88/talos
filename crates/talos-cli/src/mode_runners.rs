@@ -278,6 +278,7 @@ pub(crate) fn resolve_model_info(config: &Config) -> ModelInfo {
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_tui_mode(
     cli: Cli,
+    computer: Option<crate::tui_runtime_builder::SessionComputerTool>,
     dashboard_activity: talos_dashboard::DashboardActivityFeed,
 ) -> Result<()> {
     if !cli.attach.is_empty() {
@@ -398,6 +399,7 @@ pub(crate) async fn run_tui_mode(
         !cli.no_context,
         cli.mock,
     )
+    .with_computer(computer.clone())
     .with_auto_control(auto_control.clone())
     .with_auto_report_sink(auto_report_sink.clone());
     let initial_runtime_builder = TuiRuntimeBuilder::new(
@@ -409,6 +411,7 @@ pub(crate) async fn run_tui_mode(
         !cli.no_context,
         mock_for_startup,
     )
+    .with_computer(computer)
     .with_auto_control(auto_control.clone())
     .with_auto_report_sink(auto_report_sink);
 
