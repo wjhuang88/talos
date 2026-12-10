@@ -30,3 +30,7 @@ On Windows record OS build, console/RDP state, process integrity, UIA identity a
 ### Negative acceptance
 
 For denial, revocation or a stale target detected before delegation, both windows' input counters must stay at their baseline. For a change after dispatch, record any observed effect on A, verify zero unintended input on B, report PartialEffect for known partial effects or Indeterminate for unconfirmed effects, and never replay. After macOS Screen Recording revocation verify zero new image disclosures. After Accessibility revocation verify input refusal and unchanged input counters. Mark a platform/operation combination unavailable whenever effect-time target binding cannot be established.
+
+## macOS paired-window capture evidence
+
+On macOS 26.5.2 arm64 at 2× scale, the same Alacritty launcher ran the pinned xcap probe with Screen Recording denied and granted. Denial exited 77 before inventory with zero pixel-count lines. Grant exited 0. Each overlapping window matched its own isolated baseline (480×424, 50,880 sampled pixels) and differed from the other baseline. The tested Talos revision was `44bb6fba6`. This qualifies the standalone probe on this configuration. Installed helper dispatch and Windows qualification require separate evidence. [Device transcript and binary digest](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7578329195)
