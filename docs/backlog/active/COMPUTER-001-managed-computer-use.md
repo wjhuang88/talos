@@ -86,3 +86,7 @@ This owner is authoritative for the domain Epic; child owner documents will be c
 - [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md), [WEB-007](WEB-007-optional-managed-browser-tool-core.md), [WEB-007-F](WEB-007-F-frame-aware-contract.md), [HOST-TRUST-001](HOST-TRUST-001-external-native-program-trust.md).
 - [ADR-027](../../decisions/027-plugin-runtime-boundary.md), [ADR-072](../../decisions/072-capability-provider-bundle-boundary.md), [ADR-073](../../decisions/073-bundle-manifest-migration-contract.md), [ADR-086](../../decisions/086-frame-aware-browser-invocation-boundary.md), [I295 migration](../../reference/I295-BROWSER-HOST-MIGRATION.md).
 - #1033 and existing native trust decisions before any process-hardening or dependency work.
+
+### 2026-12-10 G dependency clarification
+
+On merge of #1246, [G's explicit composition slice](COMPUTER-001-G-product-composition.md) may use the delivered C host and D helper interfaces to develop provider ingress, semantic observation and injected SDK/application entry points while E/F qualify native backends. The C/D/E/F dependency in the baseline table applies to full G acceptance. Record native standalone results separately from injected-host tests. Production end-to-end acceptance requires a reviewed transport. H/I retain their original carrier and distribution gates under #1189.

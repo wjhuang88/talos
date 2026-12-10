@@ -457,3 +457,5 @@ A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd
 [I360 Windows and macOS desktop backend](active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192, activation via #1224.
 
 [I361 operator-selected native Git trust study](../iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
+
+[I362 Explicit computer executor composition](active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192, activation on claim merge.
