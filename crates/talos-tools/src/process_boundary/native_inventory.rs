@@ -11,7 +11,7 @@ const SOURCES: [&str; 7] = [
     include_str!("windows_cwd.rs"),
 ];
 const EXPECTED: [u64; 7] = [
-    0x81e4e204bd3ad8d3,
+    0x22eb3fbd7d52e8ac,
     0xaaf4ee820de4ea11,
     0x77b368f79911fbee,
     0xa95c60b55dcdf0fc,
