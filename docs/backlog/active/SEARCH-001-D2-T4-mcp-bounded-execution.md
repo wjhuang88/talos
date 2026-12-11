@@ -1,10 +1,10 @@
 # SEARCH-001-D2-T4: Bounded Hosted MCP Search Execution
 
-**Status**: In Progress / Claimed PROPOSED — effective only upon #1040 merge
+**Status**: In Progress / Claimed
 **Type**: Bounded Rust implementation / protected Network/API
 **Parent**: [SEARCH-001-D2 / #848](SEARCH-001-D2-keyless-mcp-admission.md); [SEARCH-001 / #624](SEARCH-001-zero-config-global-search.md)
 **Source Issue**: [#1039](https://github.com/wjhuang88/talos/issues/1039)
-**Selected Iteration**: [I339](../../iterations/I339-search-mcp-bounded-execution.md), proposed activation via #1040, ineffective until merge
+**Selected Iteration**: [I339](../../iterations/I339-search-mcp-bounded-execution.md), activated by merged #1040
 **Prerequisite**: [I337 / #1015](SEARCH-001-D2-T3-mcp-offline-observation.md) Complete / Closed, Completion Commit `9eddf0c5703d77f89bd754c5bf22c5b26bc84a6f`
 
 ## Collaboration Claim
@@ -19,10 +19,10 @@
 | Source Issue | #1039 |
 | Governance Claim PR | #1040 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Maintainer directs continuing technical work; #1040 proposed atomic claim, effective only on merge after independent protected Network/API/security review, exact-head CI, both governance validators and CAS; no supplier rights granted. |
-| Implementation PR | Not started |
-| Last Updated | 2026-11-27 |
-| Handoff / Release Condition | No implementation until finalized claim and activation merge; independent protected Network/API/security review required. |
+| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Production source requires independent protected review. |
+| Implementation PR | #1059 |
+| Last Updated | 2026-12-06 |
+| Handoff / Release Condition | Independent protected Network/API/security review, exact-head CI and merge-time CAS. |
 
 ## Objective
 
@@ -49,3 +49,7 @@ Before implementation closeout, use the repository-pinned Rust toolchain and run
 ## Required reads
 
 AGENTS.md, docs/sop/AGENT-COLLABORATION.md, docs/sop/START-ITERATION.md, ADR-085/090, I337 fixture reference, talos-mcp client transport/dispatcher/facade, talos-agent and talos-tools Cargo manifests, existing prepared SearchTransport and permission contracts.
+
+## Implementation evidence
+
+See the [native and dependency verification record](../../iterations/I339-search-mcp-bounded-execution.md#verification-evidence) for Draft #1059. Protected review remains pending.

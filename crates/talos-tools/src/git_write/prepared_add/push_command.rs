@@ -59,20 +59,6 @@ pub(super) fn push_diagnostic(bytes: &[u8]) -> String {
     }
 }
 
-#[cfg(test)]
-mod diagnostic_tests {
-    use super::push_diagnostic;
-    #[test]
-    fn preserves_rejection_and_masks_credentials() {
-        let output = push_diagnostic(b"To https://user:password@example.invalid/repo\n ! [rejected] main -> main (fetch first)\nerror: failed to push some refs\nAuthorization: Bearer secret\n");
-        assert!(output.contains("(fetch first)"));
-        assert!(output.contains("error: failed to push some refs"));
-        assert!(output.contains("https://***@example.invalid/repo"));
-        assert!(!output.contains("password"));
-        assert!(!output.contains("Bearer secret"));
-    }
-}
-
 impl AddPlan {
     pub(super) async fn discover_push_command(
         mut self: Box<Self>,
@@ -177,5 +163,19 @@ impl AddPlan {
         }
         self.repository.revalidate_location()?;
         Ok("Native Push completed using Git's configured transport and refspec behavior".into())
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::push_diagnostic;
+    #[test]
+    fn preserves_rejection_and_masks_credentials() {
+        let output = push_diagnostic(b"To https://user:password@example.invalid/repo\n ! [rejected] main -> main (fetch first)\nerror: failed to push some refs\nAuthorization: Bearer secret\n");
+        assert!(output.contains("(fetch first)"));
+        assert!(output.contains("error: failed to push some refs"));
+        assert!(output.contains("https://***@example.invalid/repo"));
+        assert!(!output.contains("password"));
+        assert!(!output.contains("Bearer secret"));
     }
 }

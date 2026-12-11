@@ -117,8 +117,8 @@ mod tests {
         let exception = Message::new(r#"{"message":"private detail"}"#)
             .add_header(string_header(":message-type", "exception"));
         let mut wire = Vec::new();
-        write_message_to(&stop, &mut wire).unwrap();
-        write_message_to(&exception, &mut wire).unwrap();
+        write_message_to(&stop, &mut wire).expect("write message to should succeed");
+        write_message_to(&exception, &mut wire).expect("write message to should succeed");
         let mut server = mockito::Server::new_async().await;
         let fixture = server
             .mock("POST", "/")
@@ -131,12 +131,20 @@ mod tests {
             .post(server.url())
             .send()
             .await
-            .unwrap();
-        let mut reader = ResponseReader::new(response).unwrap();
-        let (name, value) = reader.next().await.unwrap().unwrap();
+            .expect("send should succeed");
+        let mut reader = ResponseReader::new(response).expect("new should succeed");
+        let (name, value) = reader
+            .next()
+            .await
+            .expect("next should be present")
+            .expect("next should succeed");
         assert_eq!(name, "messageStop");
         assert_eq!(value["stopReason"], "end_turn");
-        let error = reader.next().await.unwrap_err().to_string();
+        let error = reader
+            .next()
+            .await
+            .expect_err("next should fail")
+            .to_string();
         assert!(error.contains("service error"));
         assert!(!error.contains("private detail"));
         fixture.assert_async().await;

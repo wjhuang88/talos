@@ -1,6 +1,6 @@
 # Iteration I339: Bounded Hosted MCP Search Execution (SEARCH-001-D2-T4)
 
-> Document status: Active / Claimed PROPOSED — effective only upon #1040 merge
+> Document status: Active / Claimed
 > Published plan date: 2026-11-27
 > Planned objective: implement a bounded, inactive-by-default search-scoped MCP execution path; no admission or external traffic.
 > MVP deliverable: runnable local-only Rust execution and negative fixtures, with approved dependency and authority boundary.
@@ -18,10 +18,10 @@
 | Source Issue | #1039 |
 | Governance Claim PR | #1040 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Maintainer directs continuing technical work; #1040 proposed atomic claim, effective only on merge after independent protected Network/API/security review, exact-head CI, both governance validators and CAS; no supplier rights granted. |
-| Implementation PR | Not started |
-| Last Updated | 2026-11-27 |
-| Handoff / Release Condition | No implementation until finalized claim and activation merge; independent protected Network/API/security review required. |
+| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Production source requires independent protected review. |
+| Implementation PR | #1059 |
+| Last Updated | 2026-12-06 |
+| Handoff / Release Condition | Independent protected Network/API/security review, exact-head CI and merge-time CAS. |
 
 ## Published baseline
 
@@ -53,11 +53,38 @@ Update owner, operator-facing test/limits reference, derived views; remove isola
 
 ## Iteration inventory and non-overlap
 
-I337 and I335 are terminal; I331 remains terminal source-only. D3-T3b/#957 and #1000 remain externally blocked, Browser/#891 separate. Parallel I324 Git, I334 ARCH-035 and I338 Provider work retain their owners; I324 research PRs #1037 and #1043 merged; I334/#1035 and I338/#1034 remain separately owned. #1041 intake is included unchanged from #1042 in this governance batch to satisfy global reconciliation, without claiming Git implementation. No competing search claim found; repeat live inventory before merge. MCP-002/#1033 intake owns stdio supervision; #199 owns generic resilience. No parent claim or new authorization by draft creation. I339 is proposed only until atomic claim merge.
+I337 and I335 are terminal; I331 remains terminal source-only. D3-T3b/#957 and #1000 remain externally blocked, Browser/#891 separate. Parallel I324 Git, I334 ARCH-035 and I338 Provider work retain their owners; I324 research PRs #1037 and #1043 merged; I334/#1035 and I338/#1034 remain separately owned. #1041 intake is included unchanged from #1042 in this governance batch to satisfy global reconciliation, without claiming Git implementation. No competing search claim found; repeat live inventory before merge. MCP-002/#1033 intake owns stdio supervision; #199 owns generic resilience. No parent claim or new authorization by draft creation. The claim subsequently became effective at #1040 merge.
 
 ## Verification evidence
 
-Not started; no source or local validation claim.
+[CI #5213](https://github.com/wjhuang88/talos/actions/runs/47519231548) passed all 12 jobs on `205cd0f94f06eb7304f4085aaff3472ba62fd946`. Both [Windows](https://github.com/wjhuang88/talos/actions/runs/47519231548/job/145672287218) and [macOS](https://github.com/wjhuang88/talos/actions/runs/47519231548/job/145672287225) passed the fixed-invocation proxy membership test and the real Talos stdio initialize/list/status/exit regression. The proxy fixture replaces selected configuration in memory.
+
+Locked graph inspection on the source tree of `9766061a` against `7d5e2087` covered five target triples. The isolated network feature activated model-only rmcp. SDK coding activated it while default and local-storage omitted it. Windows Desktop already enabled coding/network and gained model-only rmcp. The Windows shell observer alone did not activate it. Native execution evidence is recorded separately above.
+
+### Operator limits and failure handling
+
+Preparation accepts a nonblank query of at most 4096 UTF-8 bytes and a requested result count of 1–20. The 30-second transport deadline starts when execution constructs the transport. Initialize, initialized notification, tools/list and tools/call share a ceiling of four sequential POSTs, 16 KiB per POST and 64 KiB outbound in total. The shared transport allows eight request units for compound hops. A proxy hop consumes the same invocation budget. Redirect allowance is zero. Response limits are 64 KiB per response and 256 KiB per invocation. The decoder bounds SSE events at 32, JSON nesting at 32 and tokens at 8192. Joined SSE data is bounded at 16 KiB per event. Projection admits at most 20 rows and 32 KiB of text, with URL, title and snippet capped at 2048, 512 and 2048 bytes respectively.
+
+A 401 or 403 ends the invocation with an authentication error, 429 with a rate-limit error, and 5xx with an HTTP error. Protocol, schema, tool, result and budget failures terminate the sequence. Cancellation, deadline expiry and loss of authority stop further sends. Authorization is checked at logical send boundaries. An already-started CONNECT/TLS/POST compound hop can finish after revocation. Cancellation after transmission cannot undo remote processing. For rollback, revert the isolated hosted execution change and its model dependency edge in the manifests and locks together, then rerun generic stdio and HTTP/SSE compatibility checks.
+
+Terminal errors use the following codes. Hosted suffixes below use the `hosted_mcp_` prefix.
+
+| Condition | Suffix |
+|---|---|
+| Invalid query or requested count, outbound budget exceeded | `invalid_query`, `outbound_limit` |
+| HTTP 401/403, 429, other unexpected non-2xx status reaching the status check | `auth`, `rate_limit`, `http_status_<status>` |
+| Unexpected success status or malformed protocol, response metadata, version or correlation ID | `invalid_protocol`, `invalid_response_metadata`, `invalid_version`, `invalid_id` |
+| JSON depth, token or SSE event budget exceeded | `json_depth`, `json_tokens`, `sse_limit` |
+| Tool schema mismatch, RPC failure, tool-reported failure | `schema`, `rpc_error`, `tool_error` |
+| Invalid result projection, empty results | `invalid_result`, `no_results` |
+
+Transport errors retain the `search_transport_` prefix. Scope, authority, proxy, address and redirect failures use `invalid_request`, `unauthorized`, `unsupported_proxy`, `address_denied` and `redirect_denied`. Connection failures use `dns_failed`, `connection_refused`, `network_failed` or `request_failed`. Budget, encoding and timeout failures use `request_limit`, `response_limit`, `response_encoding` or `deadline`.
+
+### Source validation and graph provenance
+
+[CI #5244](https://github.com/wjhuang88/talos/actions/runs/47669394398) passed all 12 jobs on `a315f8cd7e1ad35075a4b91a7ad17c19743ce934` against `36923e7584bdeb086480ed340f2afe59c521dbe6`, including native workspace validation and issue/owner reconciliation. The [advisory source review](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7460232446) found no blocking source issue. Protected authorization and merge-time CAS remain open.
+
+The historical [macOS graph receipt](https://github.com/wjhuang88/talos/actions/runs/47315352932/job/144982678612) executed the [locked graph assertions](https://github.com/wjhuang88/talos/blob/680edbb278d4e12f3ccf4d5bcdb4878b8e0384e6/scripts/i339_final_graph_receipt.py) at `680edbb2` against `73667070`. The job passed the graph assertions even though the overall workflow failed. This receipt covers five target-specific normal trees, isolated network activation, SDK feature selection and workspace rmcp rows. The later inspection at `9766061a` has no linked execution receipt here. At `3e162eaf` the five-target receipt and two musl target trees passed against `36923e75`. Windows Desktop normal/build/dev trees added only feature-empty rmcp for both architectures. See [PR #1059](https://github.com/wjhuang88/talos/pull/1059) for the commands and [CI #5246](https://github.com/wjhuang88/talos/actions/runs/47735241923) for the 12 native and governance job results. Archived command output and expanded build/MSRV dispositions remain pending. Native CI success alone does not establish these results.
 
 ## Completion evidence
 

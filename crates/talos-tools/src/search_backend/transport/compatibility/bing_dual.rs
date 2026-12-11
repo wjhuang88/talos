@@ -553,7 +553,9 @@ mod tests {
         assert!(PreparedBingDualHost::prepare(&manifest, "valid", 0).is_err());
         let redirecting = ToolNetworkManifest::new(
             ToolNetworkScope::new_configuration(
-                PreparedBingDualHost::destinations().unwrap().to_vec(),
+                PreparedBingDualHost::destinations()
+                    .expect("destinations should succeed")
+                    .to_vec(),
                 None,
                 vec![],
                 1,

@@ -100,6 +100,8 @@ def tls_handler(raw):
             record("requests", bytes(data).decode("ascii"))
             if data.startswith(b"GET /downgrade "):
                 response = f"HTTP/1.1 302 Redirect\r\nLocation: http://127.0.0.1:{plain_port}/target?q=fixture-query\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode()
+            elif data.startswith(b"POST /mcp "):
+                response = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
             elif data.startswith(b"GET /redirect "):
                 response = b"HTTP/1.1 307 Redirect\r\nLocation: /search\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             else:

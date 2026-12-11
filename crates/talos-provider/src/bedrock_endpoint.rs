@@ -46,7 +46,7 @@ mod tests {
             "us-east-1",
             "arn:aws:bedrock:us-east-1:123:inference-profile/example",
         )
-        .unwrap();
+        .expect("converse stream should succeed");
         assert_eq!(
             url.host_str(),
             Some("bedrock-runtime.us-east-1.amazonaws.com")
@@ -64,7 +64,7 @@ mod tests {
         assert!(converse_stream("us-east-1", "model?query").is_err());
         assert_eq!(
             converse_stream("cn-north-1", "example:0")
-                .unwrap()
+                .expect("converse stream should succeed")
                 .host_str(),
             Some("bedrock-runtime.cn-north-1.amazonaws.com.cn")
         );

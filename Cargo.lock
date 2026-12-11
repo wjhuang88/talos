@@ -10239,6 +10239,7 @@ dependencies = [
  "rcgen",
  "regex",
  "reqwest",
+ "rmcp",
  "rustix",
  "rustls",
  "same-file",
