@@ -44,3 +44,7 @@ PR #1257 reached main in `f6998b123`. Its candidate at `62651492` covers explici
 Semantic observation landed in `454e5c4ce` (#1250). The managed-host fixture exercised capture denial and rejected pixel input against semantic identities before dispatch. The separate GTK replay on X11 and nested niri verified empty and editable semantic observations and Unicode replacement. See [ADR-115](../../decisions/115-computer-semantic-observation.md) for the platform and fixture evidence.
 
 SDK interruption tests reached main in `63e845a1d` (#1255). After dispatch and SDK interruption, the test verifies that the cancellation token delivered to the instrumented executor is cancelled. Losing the cleanup receipt quarantines the desktop and prevents a second dispatch.
+
+## Post-merge acceptance, 2026-12-11
+
+The macOS host suite passed 10 instrumented-executor tests at `6a902359e`, including at-most-once dispatch and quarantine after a lost cleanup receipt. The Windows device reproduced a completed write without a caller receipt. Once #1189 supplies the trusted carrier, G/H must reproduce the interruption through an installed application, independently read the target and count dispatches across reconnect. I owns clean-install three-platform acceptance against published artifacts. [Host suite](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7612050323) · [Carrier handoff](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7591964538)

@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1224 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests full #1192 delivery. Activation takes effect on main. |
-| Implementation PR | #1237 (merged macOS capture fixture), #1232 (merged Windows capture fixture) |
+| Implementation PR | #1237 (merged macOS capture fixture), #1232 (merged Windows capture fixture), #1264, #1266 (Windows WGC qualification) |
 | Last Updated | 2026-12-09 |
 | Handoff / Release Condition | Merge reviewed adapters and retain verified support matrix and native evidence for both platforms. |
 
@@ -38,3 +38,15 @@ On macOS 26.5.2 arm64 at 2× scale, the same Alacritty launcher ran the pinned x
 ## macOS live Screen Recording withdrawal
 
 At Talos revision `f6998b123` on macOS 26.5.2 arm64, probe PID 53794 captured one 480×424 frame from fixture window 10229 before withdrawal. After withdrawal, TCC recorded denial for the Alacritty launcher while the same probe's preflight still returned true. Window identity revalidation failed before the second capture call. The probe exited with status 1 and delivered zero new images. The capture API's post-withdrawal result remains unmeasured. [Device transcript, source and binary digest](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7580039595)
+
+## Post-merge acceptance, 2026-12-11
+
+The standalone helpers merged in `793115816` (#1264). On macOS, a live AX withdrawal refused the pending write with unchanged fields. At final candidate `6a902359e` the helper exited after logout while its driver held stdin open. No write was sent in the logout case. The 10 host regression tests used injected executors. [AX withdrawal](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7608101396) · [Logout](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7611866321) · [Host regression](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7612050323)
+
+Windows at `9ebea74e` verified UIA Unicode replacement on A, unchanged B, consumed and recreated target refusal, and loss of the receipt after an effective write. Subsequent shared session checks compile to the original cancellation predicate on Windows. This evidence applies to the measured UIA operations. G/H own installed-host cancellation and preventing replay after an uncertain write. [Windows device evidence](https://github.com/wjhuang88/talos/pull/1264#issuecomment-7592235975)
+
+At main revision `793115816`, the Windows UIA probe passed its same-integrity positive control. Against an elevated fixture, the medium-integrity probe stopped at the ValuePattern precondition before SetValue. Independent readbacks showed both baseline values and zero text changes. The specific failing predicate and native SetValue error remain unmeasured. [Cross-integrity device receipt](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614530102)
+
+The WGC qualification fix merged in `e5332a1c2` (#1266). On Windows 26H2 at 144 DPI, the manifested probe verified both the cover and fully occluded target in six alternating runs across PowerShell 7 and Windows PowerShell. Each launcher passed three runs. The device record retains the original timeout and missing exit status. [WGC device receipt](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614329210)
+
+Windows real logoff and cross-session cleanup are deferred under [Issue #1267](https://github.com/wjhuang88/talos/issues/1267). The same-session control ended after the driver closed stdin. Resume real logoff qualification on a disposable interactive session when the maintainer schedules it.
