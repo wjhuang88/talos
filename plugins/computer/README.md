@@ -164,10 +164,13 @@ above the target, and checks the central pixels of each frame against its own
 window's solid color. Output contains dimensions and counts. Run only on the
 disposable test desktop because xcap enumerates visible windows.
 
-The locked MSVC probe cross-build succeeded on Linux. Capture under native
-Windows, DPI variations, permission withdrawal, and the Cua input path still
-require native qualification. This standalone candidate is outside the shipped
-helper dependency graph.
+On Windows 26H2 build 26300.9974 at 150% system scale, Windows PowerShell
+(`powershell.exe -NoProfile -STA`) passed three consecutive replays. Each
+480×360 frame matched all 43,200 sampled interior pixels. On the same desktop,
+PowerShell 7 (`pwsh`) timed out. A diagnostic xcap build received frames but
+rejected the requested region as out of bounds. Other DPI settings, permission
+withdrawal and the Cua input path still require native qualification.
+This standalone candidate is outside the shipped helper dependency graph.
 
 ### macOS and Windows semantic helper replay
 

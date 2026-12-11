@@ -23,7 +23,9 @@ try {
     }
     [Windows.Forms.Application]::DoEvents()
     if ($forms[0].Bounds -ne $forms[1].Bounds) { throw 'Fixture windows do not overlap exactly' }
-    $child = Start-Process -FilePath $probePath -ArgumentList @("$PID", $nonce) -PassThru -NoNewWindow
+    $start = New-Object Diagnostics.ProcessStartInfo($probePath, "$PID $nonce")
+    $start.UseShellExecute = $false
+    $child = [Diagnostics.Process]::Start($start)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while (!$child.HasExited) {
         [Windows.Forms.Application]::DoEvents()
