@@ -57,6 +57,8 @@ Before the first Issue or component changes owner, establish the following basel
 
 Record the receiving repository's baseline commit, reviewed SOP mapping, validation run and receiving maintainer in #1189 before authorizing the first transfer. Track gaps against their owners. Plugin release and installed-host acceptance remain at their existing delivery stages.
 
+Receiving baseline: [plugin commit 898d873](https://github.com/wjhuang88/talos-plugins/commit/898d87325340025d95ae4dd09bbec58bd070172d), maintainer `wjhuang88`. The [procedure map](https://github.com/wjhuang88/talos-plugins/blob/898d87325340025d95ae4dd09bbec58bd070172d/docs/procedures.md) covers all 16 host SOPs at the pinned revision. The [push CI run](https://github.com/wjhuang88/talos-plugins/actions/runs/48828445028) passed the governance check and its missing-source negative fixture. A clean HTTPS clone passed `python3 scripts/governance.py`. Review of the mapping, component claims, release automation and installed-host qualification remain pending.
+
 ### Migrate CI and establish independent plugin releases
 
 Stage 0 delivers a reviewed job/step inventory for each component. Include local preflight scripts, path filters, required-check names, aggregate jobs, caches, release triggers, artifact consumers and runner/credential owners. Record the replacement check and its first successful run before retiring a source check.
