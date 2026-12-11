@@ -90,3 +90,7 @@ This owner is authoritative for the domain Epic; child owner documents will be c
 ### 2026-12-10 G dependency clarification
 
 On merge of #1246, [G's explicit composition slice](COMPUTER-001-G-product-composition.md) may use the delivered C host and D helper interfaces to develop provider ingress, semantic observation and injected SDK/application entry points while E/F qualify native backends. The C/D/E/F dependency in the baseline table applies to full G acceptance. Record native standalone results separately from injected-host tests. Production end-to-end acceptance requires a reviewed transport. H/I retain their original carrier and distribution gates under #1189.
+
+### 2026-12-11 post-merge handoff
+
+E records the macOS and Windows standalone helper evidence from #1264, F the Linux focus-race replay from #1263, and G the injected entry points from #1260. Their Story owners retain the operation-specific acceptance gaps. H awaits the reviewed #1189 carrier to verify authorization, disconnection and recovery. I requires published artifacts and clean three-platform installations. Keep #1192 open through these gates.
