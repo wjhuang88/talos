@@ -150,10 +150,10 @@ checkout at `7ed7ef15fdc98a27c3e3a0d52034e592b55f3ae8`. Copy
 directory. Copy the supplied `qualification/windows/xcap-0.9.11.lock` to the
 checkout root as `Cargo.lock`. This qualification lockfile has SHA-256
 `2cc3879abdb132b9634e6d1cc11ec153432d793913c234d5cc7dc9dbd4e2ee79`.
-From the checkout build the probe with:
+Copy `qualification/windows/wgc_pixels.manifest` to the checkout root. Build the probe with its per-monitor DPI declaration:
 
 ```powershell
-cargo +1.99.0 build --locked --example wgc_pixels --features wgc --target x86_64-pc-windows-msvc
+cargo +1.99.0-x86_64-pc-windows-msvc rustc --locked --example wgc_pixels --features wgc --target x86_64-pc-windows-msvc -- -C link-arg=/MANIFEST:EMBED -C link-arg=/MANIFESTINPUT:wgc_pixels.manifest
 ```
 
 Run `qualification/windows/replay-wgc.ps1 -Probe <path-to-wgc_pixels.exe>`
@@ -164,10 +164,15 @@ above the target, and checks the central pixels of each frame against its own
 window's solid color. Output contains dimensions and counts. Run only on the
 disposable test desktop because xcap enumerates visible windows.
 
-The locked MSVC probe cross-build succeeded on Linux. Capture under native
-Windows, DPI variations, permission withdrawal, and the Cua input path still
-require native qualification. This standalone candidate is outside the shipped
-helper dependency graph.
+On Windows 26H2 build 26300.9974 at 150% system scale, the DPI-aware probe
+passed three consecutive paired-window replays per launcher. PowerShell 7
+(`pwsh -NoProfile -STA`) produced 320×240 frames with 19,200 interior pixels
+checked per window. Windows PowerShell (`powershell.exe -NoProfile -STA`)
+produced 480×360 frames with 43,200 interior pixels checked per window.
+Without the manifest, the PowerShell 7 run timed out after xcap rejected the
+requested region as out of bounds. Other DPI settings, permission
+withdrawal and the Cua input path still require native qualification.
+This standalone candidate is outside the shipped helper dependency graph.
 
 ### macOS and Windows semantic helper replay
 
