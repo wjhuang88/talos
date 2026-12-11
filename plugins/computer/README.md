@@ -168,3 +168,25 @@ The locked MSVC probe cross-build succeeded on Linux. Capture under native
 Windows, DPI variations, permission withdrawal, and the Cua input path still
 require native qualification. This standalone candidate is outside the shipped
 helper dependency graph.
+
+### macOS and Windows semantic helper replay
+
+From this helper directory, use a disposable unlocked desktop and Python 3. The launcher owns two windows. The helper session resolves the launcher's target window, observes its editable control, applies one Unicode value and refuses a second request using the consumed reference. The launcher checks both windows independently.
+
+macOS, with Accessibility granted to the responsible launch identity:
+
+```sh
+cargo build --locked --features macos-ax
+swift qualification/macos/replay-ax.swift "$(command -v python3)" granted "$PWD/qualification/semantic/replay.py" "$PWD/target/debug/talos-computer-helper"
+```
+
+Repeat the macOS command with `denied` after withdrawing Accessibility from the responsible identity. The helper must exit before inventory with the passive denial diagnostic, and AppKit must read both original field values. This run checks startup with the grant withdrawn. For live withdrawal, start the same command with `withdraw` while AX is granted. At the printed helper PID, withdraw Accessibility from the responsible identity and press Enter in the launching terminal. Record the permission transition, PID and outcome. This run checks refusal of a fresh semantic observation and both original field values. It issues no write after withdrawal.
+
+Windows, from PowerShell in the interactive desktop:
+
+```powershell
+cargo build --locked --features windows-uia
+.\qualification\windows\uia\replay-uia.ps1 -Helper .\target\debug\talos-computer-helper.exe -Python python.exe
+```
+
+Record the commit, binary digest, exit code, OS and permission state. These commands exercise the standalone helper's qualification entry. Installed application dispatch requires the trusted carrier.

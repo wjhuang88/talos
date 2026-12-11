@@ -133,25 +133,7 @@ pub async fn set_value(
     }
 }
 
-/// Opaque coordinates from a single trusted AT-SPI observation.
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ElementRef {
-    /// Snapshot and owning window.
-    pub observation: ObservationRef,
-    /// Identity of the observed control.
-    pub element: uuid::Uuid,
-}
-
-/// A snapshot of a session-bound window.
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ObservationRef {
-    /// Window identified by trusted AT-SPI inventory.
-    pub window: crate::WindowRef,
-    /// Snapshot identity.
-    pub observation: uuid::Uuid,
-}
+pub use crate::{ElementRef, ObservationRef};
 
 /// One observed target, bound to its original bus connection and unique owner.
 pub struct ObservedElement {

@@ -1,3 +1,8 @@
+#[cfg(any(
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
+mod native_session;
 use serde::Deserialize;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,8 +20,15 @@ struct Request {
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
-    ListWindows { session: Uuid },
+    ListWindows {
+        session: Uuid,
+    },
     FocusWindow(Window),
+    ObserveSemantic(Window),
+    SetValue {
+        target: talos_computer_helper::ElementRef,
+        value: String,
+    },
 }
 
 #[derive(Clone, Copy, Deserialize, serde::Serialize)]
@@ -30,6 +42,23 @@ enum Failure {
 
 trait Backend {
     fn windows(&mut self, _: Uuid, _: &ExecutionControl<'_>) -> Result<Vec<Window>, Failure> {
+        Err(Failure::Unsupported)
+    }
+
+    fn observe_semantic(
+        &mut self,
+        _: Window,
+        _: &ExecutionControl<'_>,
+    ) -> Result<(talos_computer_helper::ObservationRef, Vec<Uuid>), Failure> {
+        Err(Failure::Unsupported)
+    }
+
+    fn set_value(
+        &mut self,
+        _: talos_computer_helper::ElementRef,
+        _: &str,
+        _: &ExecutionControl<'_>,
+    ) -> Result<(), Failure> {
         Err(Failure::Unsupported)
     }
 
@@ -88,6 +117,8 @@ fn run_with_cancellation(
     // Serde also accepts positional arrays for named structs. The wire format requires objects.
     let shape: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| "invalid request")?;
     let payload_path = match request.operation {
+        Operation::ObserveSemantic(_) => "/operation/observe_semantic",
+        Operation::SetValue { .. } => "/operation/set_value",
         Operation::FocusWindow(_) => "/operation/focus_window",
         Operation::ListWindows { .. } => "/operation/list_windows",
     };
@@ -96,6 +127,20 @@ fn run_with_cancellation(
         .is_some_and(serde_json::Value::is_object)
     {
         return Err("invalid request");
+    }
+    if matches!(request.operation, Operation::SetValue { .. }) {
+        for path in [
+            "/operation/set_value/target",
+            "/operation/set_value/target/observation",
+            "/operation/set_value/target/observation/window",
+        ] {
+            if !shape
+                .pointer(path)
+                .is_some_and(serde_json::Value::is_object)
+            {
+                return Err("invalid target");
+            }
+        }
     }
     if request.version != "talos.computer.executor/v1" {
         return Err("unsupported version");
@@ -121,6 +166,28 @@ fn run_with_cancellation(
             }
             Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
         },
+        Operation::ObserveSemantic(window) => match backend.observe_semantic(window, &control) {
+            Ok((observation, elements)) => {
+                if observation.window != window
+                    || elements.len() > 256
+                    || elements
+                        .iter()
+                        .collect::<std::collections::HashSet<_>>()
+                        .len()
+                        != elements.len()
+                {
+                    return Err("invalid semantic observation");
+                }
+                Ok(serde_json::json!({"semantic_observed": {"observation": observation, "elements": elements}}).to_string())
+            }
+            Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
+        },
+        Operation::SetValue { target, value } => {
+            match backend.set_value(target, &value, &control) {
+                Ok(()) => Ok(r#"{"completed":{}}"#.into()),
+                Err(error) => serde_json::to_string(&error).map_err(|_| "invalid receipt"),
+            }
+        }
         Operation::FocusWindow(target) => match backend.focus(target, &control) {
             Ok(()) => Ok(r#"{"completed":{}}"#.into()),
             Err(failure) => serde_json::to_string(&failure).map_err(|_| "invalid receipt"),
@@ -128,7 +195,53 @@ fn run_with_cancellation(
     }
 }
 
+#[cfg(any(
+    test,
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
+fn serve_session(
+    mut input: impl io::BufRead,
+    mut output: impl io::Write,
+    backend: &mut impl Backend,
+) -> Result<(), &'static str> {
+    use io::BufRead;
+    loop {
+        let mut frame = Vec::new();
+        let count = (&mut input)
+            .take(LIMIT as u64 + 2)
+            .read_until(b'\n', &mut frame)
+            .map_err(|_| "fixture input failed")?;
+        if count == 0 {
+            return Ok(());
+        }
+        if frame.pop() != Some(b'\n') || frame.len() > LIMIT {
+            return Err("invalid fixture frame");
+        }
+        let receipt = run(&frame, backend)?;
+        writeln!(output, "{receipt}")
+            .and_then(|_| output.flush())
+            .map_err(|_| "fixture output failed")?;
+        if receipt == r#""indeterminate""# {
+            return Ok(());
+        }
+    }
+}
+
 fn main() -> Result<(), &'static str> {
+    if let Some(command) = std::env::args().nth(1) {
+        #[cfg(any(
+            all(target_os = "macos", feature = "macos-ax"),
+            all(target_os = "windows", feature = "windows-uia")
+        ))]
+        if command == "--qualification-session" {
+            let args: Vec<_> = std::env::args().skip(2).collect();
+            return std::panic::catch_unwind(|| native_session::replay(&args))
+                .unwrap_or(Err("native qualification interrupted"));
+        }
+        let _ = command;
+        return Err("unknown helper mode");
+    }
     let mut bytes = Vec::new();
     io::stdin()
         .take(LIMIT as u64 + 1)
@@ -164,6 +277,135 @@ mod tests {
                 &mut FixtureDesktop
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn uncertain_receipt_ends_session_before_next_dispatch() {
+        struct Uncertain(usize);
+        impl Backend for Uncertain {
+            fn focus(&mut self, _: Window, _: &ExecutionControl<'_>) -> Result<(), Failure> {
+                self.0 += 1;
+                Err(Failure::Indeterminate)
+            }
+        }
+        let request = include_str!("../v1/request.json").trim();
+        let input = format!("{request}\n{request}\n");
+        let mut backend = Uncertain(0);
+        let mut output = Vec::new();
+        serve_session(input.as_bytes(), &mut output, &mut backend).expect("session receipt");
+        assert_eq!(backend.0, 1);
+        assert_eq!(output, b"\"indeterminate\"\n");
+    }
+
+    struct SemanticFixture {
+        observation: talos_computer_helper::ObservationRef,
+        elements: Vec<Uuid>,
+        writes: Vec<(talos_computer_helper::ElementRef, String)>,
+    }
+
+    impl Backend for SemanticFixture {
+        fn focus(&mut self, _: Window, _: &ExecutionControl<'_>) -> Result<(), Failure> {
+            panic!("unexpected focus")
+        }
+
+        fn observe_semantic(
+            &mut self,
+            _: Window,
+            _: &ExecutionControl<'_>,
+        ) -> Result<(talos_computer_helper::ObservationRef, Vec<Uuid>), Failure> {
+            Ok((self.observation, self.elements.clone()))
+        }
+
+        fn set_value(
+            &mut self,
+            target: talos_computer_helper::ElementRef,
+            value: &str,
+            _: &ExecutionControl<'_>,
+        ) -> Result<(), Failure> {
+            self.writes.push((target, value.to_owned()));
+            Ok(())
+        }
+    }
+
+    fn semantic_request(operation: serde_json::Value) -> Vec<u8> {
+        serde_json::to_vec(
+            &serde_json::json!({"version":"talos.computer.executor/v1","operation":operation}),
+        )
+        .expect("request")
+    }
+
+    fn semantic_fixture() -> SemanticFixture {
+        SemanticFixture {
+            observation: talos_computer_helper::ObservationRef {
+                window: Window {
+                    session: Uuid::from_u128(1),
+                    window: Uuid::from_u128(2),
+                },
+                observation: Uuid::from_u128(3),
+            },
+            elements: vec![Uuid::from_u128(4)],
+            writes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn semantic_observation_and_replacement_round_trip() {
+        use serde_json::json;
+        let mut backend = semantic_fixture();
+        let observation = backend.observation;
+        let element = backend.elements[0];
+        let request = semantic_request(json!({"observe_semantic": observation.window}));
+        let receipt = run(&request, &mut backend).expect("observe");
+        let receipt: serde_json::Value = serde_json::from_str(&receipt).expect("JSON receipt");
+        assert_eq!(
+            receipt,
+            json!({"semantic_observed":{"observation":observation,"elements":[element]}})
+        );
+        let target = talos_computer_helper::ElementRef {
+            observation,
+            element,
+        };
+        let request = semantic_request(json!({"set_value":{"target":target,"value":"目标✓"}}));
+        assert_eq!(
+            run(&request, &mut backend).expect("replace"),
+            r#"{"completed":{}}"#
+        );
+        assert!(backend.writes == [(target, "目标✓".to_owned())]);
+    }
+
+    #[test]
+    fn positional_semantic_targets_are_rejected_before_dispatch() {
+        use serde_json::json;
+        let mut backend = semantic_fixture();
+        let obs = backend.observation;
+        let element = backend.elements[0];
+        for target in [
+            json!([obs, element]),
+            json!({"observation":[obs.window,obs.observation],"element":element}),
+            json!({"observation":{"window":[obs.window.session,obs.window.window],"observation":obs.observation},"element":element}),
+        ] {
+            let request = semantic_request(json!({"set_value":{"target":target,"value":"value"}}));
+            assert_eq!(run(&request, &mut backend), Err("invalid target"));
+        }
+        assert!(backend.writes.is_empty());
+    }
+
+    #[test]
+    fn semantic_receipt_rejects_wrong_window_and_duplicate_elements() {
+        let mut backend = semantic_fixture();
+        let request =
+            semantic_request(serde_json::json!({"observe_semantic":backend.observation.window}));
+        backend.elements.push(backend.elements[0]);
+        assert_eq!(
+            run(&request, &mut backend),
+            Err("invalid semantic observation")
+        );
+        backend.elements.pop();
+        backend.observation.window.window = Uuid::from_u128(5);
+        assert_eq!(
+            run(&request, &mut backend),
+            Err("invalid semantic observation")
         );
     }
 
