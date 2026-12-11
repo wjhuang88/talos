@@ -1,21 +1,25 @@
 # I363 Legacy Git command approval
 
-Status: Proposed activation, effective only upon claim merge to main.
+Status: In Progress
+
+Activation and claim are effective only upon PR #1269 merge to main; until then this is a proposal.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed upon governance merge |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / Codex |
 | Source Issue | #1268 |
 | Work Slice | D2 eligibility, reviewed command authority and ordinary one-use human approval for independently eligible native Git operations |
 | Claimed At | 2026-12-12 |
-| Governance Claim PR | Branch governance/1268-manual-git-approval |
-| Authorization Mode | Maintainer-directed proposal |
+| Governance Claim PR | #1269 |
+| Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer approved pursuing D2 and standard approval UI. Separate acceptance of security policy is required. |
-| Implementation PR | Pending |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-12 |
+| Handoff / Release Condition | ADR acceptance, independent security review, implementation and native acceptance required before completion; otherwise explicit governed handoff or release. |
 
 ## Selection and change control
 
