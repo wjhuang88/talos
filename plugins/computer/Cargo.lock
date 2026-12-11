@@ -593,6 +593,7 @@ dependencies = [
  "core-foundation",
  "getrandom",
  "macos-accessibility-client",
+ "rustix",
  "serde",
  "serde_json",
  "tokio",

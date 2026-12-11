@@ -22,13 +22,28 @@ pub(super) struct NativeSession {
     pub(super) snapshot: Option<SemanticBinding<(Handle, Handle)>>,
 }
 
+#[cfg(target_os = "macos")]
+fn console_session_live() -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let uid = rustix::process::getuid().as_raw();
+    uid != 0 && std::fs::metadata("/dev/console").is_ok_and(|device| device.uid() == uid)
+}
+
+fn session_live(control: &ExecutionControl<'_>) -> bool {
+    #[cfg(target_os = "macos")]
+    if !console_session_live() {
+        return false;
+    }
+    !control.stopped()
+}
+
 impl Backend for NativeSession {
     fn windows(
         &mut self,
         session: Uuid,
         control: &ExecutionControl<'_>,
     ) -> Result<Vec<Window>, Failure> {
-        if control.stopped() || session != self.window.session {
+        if !session_live(control) || session != self.window.session {
             return Err(Failure::StaleTarget);
         }
         Ok(vec![self.window])
@@ -40,10 +55,10 @@ impl Backend for NativeSession {
         control: &ExecutionControl<'_>,
     ) -> Result<(ObservationRef, Vec<Uuid>), Failure> {
         self.snapshot = None;
-        if window != self.window || control.stopped() {
+        if window != self.window || !session_live(control) {
             return Err(Failure::StaleTarget);
         }
-        let live = || !control.stopped();
+        let live = || session_live(control);
         #[cfg(target_os = "macos")]
         let snapshot = talos_computer_helper::macos::observe(
             &self.application,
@@ -74,7 +89,7 @@ impl Backend for NativeSession {
         control: &ExecutionControl<'_>,
     ) -> Result<(), Failure> {
         let snapshot = self.snapshot.as_mut().ok_or(Failure::StaleTarget)?;
-        let live = || !control.stopped();
+        let live = || session_live(control);
         #[cfg(target_os = "macos")]
         let outcome = talos_computer_helper::macos::replace_value(
             &self.application,
@@ -129,8 +144,24 @@ pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
         if !talos_computer_helper::macos::trusted() {
             return Err("Accessibility permission denied");
         }
+        if !console_session_live() {
+            return Err("fixture console session unavailable");
+        }
+        // The driver can survive logout and keep stdin open indefinitely.
+        std::thread::Builder::new()
+            .name("console-session".into())
+            .spawn(|| {
+                loop {
+                    if !console_session_live() {
+                        // End this standalone process even with a blocked pipe or AX call.
+                        std::process::exit(1);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+            })
+            .map_err(|_| "fixture console monitor unavailable")?;
         let application = AXUIElement::application(pid as i32);
-        let mut matches = talos_computer_helper::macos::windows(&application, || true)
+        let mut matches = talos_computer_helper::macos::windows(&application, console_session_live)
             .ok_or("fixture inventory unavailable")?
             .into_iter()
             .filter(|w| {
