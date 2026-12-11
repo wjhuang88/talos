@@ -12,6 +12,10 @@ app.setActivationPolicy(.regular)
 let nonce = UUID().uuidString
 let child = Process()
 child.executableURL = URL(fileURLWithPath: CommandLine.arguments[1])
+let confirmationPipe = withdraw ? Pipe() : nil
+if let confirmationPipe {
+    child.standardInput = confirmationPipe
+}
 if helperReplay {
     // The driver verifies the exact native denial before exiting successfully.
     child.arguments = [CommandLine.arguments[3], CommandLine.arguments[4], String(getpid()), nonce] + (withdraw ? ["--withdraw"] : (granted ? [] : ["--denied"]))
@@ -47,6 +51,13 @@ DispatchQueue.main.async {
         }
     }
     do { try child.run() } catch { finish(1) }
+    if let confirmationPipe {
+        DispatchQueue.global().async {
+            guard readLine() != nil else { return }
+            try? confirmationPipe.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
+            try? confirmationPipe.fileHandleForWriting.close()
+        }
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + (withdraw ? 180 : 30)) {
         if child.isRunning {
             let pid = child.processIdentifier
