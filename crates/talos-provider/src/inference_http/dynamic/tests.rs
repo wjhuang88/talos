@@ -126,10 +126,16 @@ pub(super) fn authority(binding: Binding) -> Authority {
 }
 
 fn selected(binding: Binding, request: Request) -> SelectedRequest {
-    SelectedRequest {
-        authority: authority(binding),
-        request,
+    selected_with_authority(authority(binding), request)
+}
+
+fn selected_with_authority(authority: Authority, request: Request) -> SelectedRequest {
+    if request.body().and_then(reqwest::Body::as_bytes).is_none() {
+        return SelectedRequest::single_use(authority, request).expect("one-use fixture");
     }
+    let headers = request.headers().clone();
+    SelectedRequest::buffered(authority, request, PAYLOAD.as_bytes(), &headers)
+        .expect("approved fixture bytes")
 }
 
 fn deadline() -> Instant {
@@ -837,10 +843,7 @@ async fn independent_tenant_resource_issuer_and_exchange_substitutions_never_sen
             .send_with_replay(
                 &fixture.resolver,
                 lease,
-                SelectedRequest {
-                    authority: alternate,
-                    request: request(origin.clone()),
-                },
+                selected_with_authority(alternate, request(origin.clone())),
                 policy(ReplayPermission::AdapterVerified, 2),
                 deadline(),
                 signal.clone(),
@@ -1008,4 +1011,91 @@ async fn request_route_and_forbidden_header_substitutions_never_send() {
         .resolver
         .validate_current(fixture.binding, lease, deadline())
         .expect("rejected requests preserve the current lease");
+}
+
+#[tokio::test]
+async fn buffered_selection_rejects_payload_and_header_substitution() {
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut server = mockito::Server::new_async().await;
+    let mut other = mockito::Server::new_async().await;
+    let origin = endpoint(&server);
+    let approved = request(origin.clone());
+    let headers = approved.headers().clone();
+    let sender =
+        Sender::new(Destination::fixture(fixture.binding, origin.clone()).unwrap()).unwrap();
+    let forbidden = server
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let forbidden_other = other
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let mut payload = request(origin.clone());
+    *payload.body_mut() = Some(reqwest::Body::from(r#"{"model":"other"}"#));
+    let mut content_type = request(origin.clone());
+    content_type.headers_mut().insert(
+        header::CONTENT_TYPE,
+        header::HeaderValue::from_static("text/plain"),
+    );
+    let mut accept = request(origin.clone());
+    accept.headers_mut().insert(
+        header::ACCEPT,
+        header::HeaderValue::from_static("application/json"),
+    );
+    for candidate in [payload, content_type, accept] {
+        assert!(matches!(
+            SelectedRequest::buffered(
+                authority(fixture.binding),
+                candidate,
+                PAYLOAD.as_bytes(),
+                &headers,
+            ),
+            Err(AdmissionError::Request)
+        ));
+    }
+    forbidden.assert_async().await;
+    forbidden_other.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    fixture
+        .resolver
+        .validate_current(fixture.binding, lease, deadline())
+        .expect("rejected selections preserve the lease");
+    forbidden.remove_async().await;
+    let positive = server
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-bearer")
+        .match_header("content-type", "application/json")
+        .match_body(PAYLOAD)
+        .with_status(200)
+        .expect(1)
+        .create_async()
+        .await;
+    let selected = SelectedRequest::buffered(
+        authority(fixture.binding),
+        approved,
+        PAYLOAD.as_bytes(),
+        &headers,
+    )
+    .expect("independently approved bytes and headers");
+    let (_cancel, signal) = cancellation_pair();
+    let response = sender
+        .send_with_replay(
+            &fixture.resolver,
+            lease,
+            selected,
+            policy(ReplayPermission::AdapterVerified, 2),
+            deadline(),
+            signal,
+        )
+        .await
+        .expect("approved request dispatch");
+    assert_eq!(response.status(), 200);
+    positive.assert_async().await;
+    forbidden_other.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
 }

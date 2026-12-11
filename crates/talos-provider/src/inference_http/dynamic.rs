@@ -47,10 +47,57 @@ struct Authority {
     exchange: Url,
 }
 
-struct SelectedRequest {
-    authority: Authority,
-    request: Request,
+// Only trusted adapter composition may construct a selection. The buffered
+// approval is the adapter's independently authorized final bytes and headers,
+// not a snapshot supplied by a project override or catalog entry.
+mod selection {
+    use super::{AdmissionError, Authority, Request, Result, header};
+
+    pub(super) struct SelectedRequest {
+        authority: Authority,
+        request: Request,
+        reproducible: bool,
+    }
+
+    impl SelectedRequest {
+        pub(super) fn buffered(
+            authority: Authority,
+            request: Request,
+            approved_body: &[u8],
+            approved_headers: &header::HeaderMap,
+        ) -> Result<Self> {
+            if request.body().and_then(reqwest::Body::as_bytes) != Some(approved_body)
+                || request.headers() != approved_headers
+            {
+                return Err(AdmissionError::Request);
+            }
+            Ok(Self {
+                authority,
+                request,
+                reproducible: true,
+            })
+        }
+
+        // The trusted builder transfers the actual one-use body by ownership.
+        // No mutable access or replacement is exposed after selection.
+        pub(super) fn single_use(authority: Authority, request: Request) -> Result<Self> {
+            if !request.body().is_some_and(|body| body.as_bytes().is_none()) {
+                return Err(AdmissionError::Request);
+            }
+            Ok(Self {
+                authority,
+                request,
+                reproducible: false,
+            })
+        }
+
+        pub(super) fn into_parts(self) -> (Authority, Request, bool) {
+            (self.authority, self.request, self.reproducible)
+        }
+    }
 }
+
+use selection::SelectedRequest;
 
 // Created only by trusted enrollment composition, never project configuration.
 // The exact generation-bound Binding is retained, not just its audience UUID.
@@ -222,17 +269,17 @@ impl Sender {
         deadline: Instant,
         mut cancellation: Cancellation,
     ) -> Result<AdmittedResponse> {
-        let SelectedRequest { authority, request } = selected;
+        let (authority, request, reproducible) = selected.into_parts();
         self.destination.validate(&authority, &request)?;
         let binding = authority.binding;
         check_live(deadline, &cancellation)?;
         let mut remaining = policy.max_retries;
-        let mut template =
-            if policy.permission == ReplayPermission::AdapterVerified && remaining > 0 {
-                request.try_clone()
-            } else {
-                None
-            };
+        let may_replay = reproducible && policy.permission == ReplayPermission::AdapterVerified;
+        let mut template = if may_replay && remaining > 0 {
+            request.try_clone()
+        } else {
+            None
+        };
         let mut next = request;
         let mut recovered = false;
         loop {
