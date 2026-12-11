@@ -1,12 +1,12 @@
 # I361: Operator-selected native Git trust contract
 
-Status: Active (effective only upon claim PR merge).
+Status: Complete / Closed.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / Codex |
 | Work Slice | HOST-TRUST-002 / #1241 documentary threat-model and proposed ADR |
@@ -15,11 +15,11 @@ Status: Active (effective only upon claim PR merge).
 | Governance Claim PR | #1245 |
 | Authorization Mode | Independent review |
 | Authorization Evidence | [Maintainer research intake](https://github.com/wjhuang88/talos/issues/919#issuecomment-7518699789) |
-| Implementation PR | Pending effective claim |
-| Last Updated | 2026-12-09 |
-| Handoff / Release Condition | Independent security review records viability or infeasibility and residuals for #919. |
+| Implementation PR | [#1248](https://github.com/wjhuang88/talos/pull/1248) — merged |
+| Last Updated | 2026-12-10 |
+| Handoff / Release Condition | Closed on owner-first closeout publication; #919 handoff delivered; no operative change. |
 
-Story: HOST-TRUST-002 / #1241 — In Progress upon claim merge.
+Story: HOST-TRUST-002 / #1241 — Complete / Closed upon owner-first closeout publication.
 
 ## Selection and dispositions
 
@@ -42,3 +42,9 @@ Both governance validators, exact-head CI, independent review and merge-time CAS
 ## Execution record
 
 2026-12-10: [Research PR #1248](https://github.com/wjhuang88/talos/pull/1248) submits the ordinary Scoop feasibility assessment for independent security review. Product acceptance remains with #919.
+
+## Completion — 2026-12-10
+
+Research PR #1248 merged at `0feec6746e0bd9d252e550bf1b0fe653958d3102`. Exact Head `2df25fb13908fc77f32307e00946ab12d5e4be10`; [CI #5537](https://github.com/wjhuang88/talos/actions/runs/48511212338) six successful and six scope-skipped jobs, including both governance checks. Copilot COMMENTED with zero open findings but requested security-owner judgment; not formal APPROVED. [Maintainer decision](https://github.com/wjhuang88/talos/pull/1248#issuecomment-7581786021) accepts documentary research and retains A, rejects B production authorization. [#919 handoff](https://github.com/wjhuang88/talos/issues/919#issuecomment-7581792024) delivered. Writer/dependency/source equivalence remains unverified; Linux/macOS portability undetermined. No native rerun, runtime or policy change. Local validator execution not established. Close #1241 only after this administrative publication merges; #919 remains open.
+
+Completion Commit: 0feec6746e0bd9d252e550bf1b0fe653958d3102
