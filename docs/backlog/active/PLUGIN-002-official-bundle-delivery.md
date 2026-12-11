@@ -42,6 +42,61 @@ Migration gates, for each domain:
 
 Status remains Intake / Unclaimed; no stage or ADR accepted, no implementation authorization. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
 
+## Stage 0 requirement and Issue migration
+
+### Initialize the receiving repository
+
+For this maintainer workspace, the Talos checkout is `/home/wjhuang/WorkSpace/personal/talos` and the plugin checkout is its sibling `/home/wjhuang/WorkSpace/personal/talos-plugins`. These paths locate the working copies; cross-repository builds consume versioned contracts and artifacts.
+
+Before the first Issue or component changes owner, establish the following baseline on the default branch of `wjhuang88/talos-plugins`:
+
+1. Initialize Git and the default branch, confirm maintainer access, and publish a README with the project scope, contribution entry point and supported host/plugin boundary. Record the license decision before importing source.
+2. Publish an AGENTS.md task router, governance manifest and documentation index. Establish owners and indexes for requirements, backlog, roadmap, iterations, architecture decisions, proposals, long-running tasks, release evidence and lessons learned. Derive the Board from owner records.
+3. Map every Talos SOP to its plugin-repository counterpart, a shared versioned reference, or a documented reason it applies only to the host or one historical task. Cover intake, claims and handoff, iteration planning and execution, change control, Git and review, local development, testing, dependency upgrades, documentation checks, release and rollback, and feedback. Include plugin-specific steps for contract compatibility, per-platform verification, bundle provenance and cross-repository cutover.
+4. Install executable governance and claim checks and wire them into pull-request CI. Document who can approve, merge and publish. From a clean clone, follow the router through a real migration candidate, verify owner/Issue/Board traceability and run the documented checks. Exercise a failing governance fixture to confirm CI rejects it before expensive jobs.
+
+Record the receiving repository's baseline commit, reviewed SOP mapping, validation run and receiving maintainer in #1189 before authorizing the first transfer. Track gaps against their owners. Plugin release and installed-host acceptance remain at their existing delivery stages.
+
+Receiving baseline: [plugin commit 898d873](https://github.com/wjhuang88/talos-plugins/commit/898d87325340025d95ae4dd09bbec58bd070172d), maintainer `wjhuang88`. The [procedure map](https://github.com/wjhuang88/talos-plugins/blob/898d87325340025d95ae4dd09bbec58bd070172d/docs/procedures.md) covers all 16 host SOPs at the pinned revision. The [push CI run](https://github.com/wjhuang88/talos-plugins/actions/runs/48828445028) passed the governance check and its missing-source negative fixture. A clean HTTPS clone passed `python3 scripts/governance.py`. Review of the mapping, component claims, release automation and installed-host qualification remain pending.
+
+### Migrate CI and establish independent plugin releases
+
+Stage 0 delivers a reviewed job/step inventory for each component. Include local preflight scripts, path filters, required-check names, aggregate jobs, caches, release triggers, artifact consumers and runner/credential owners. Record the replacement check and its first successful run before retiring a source check.
+
+| Current Talos responsibility | Destination at component cutover |
+|---|---|
+| `ci.yml` job `macos-plugins` calls `scripts/validate_language_plugins.sh`. The script builds Rust/Python WASM, checks the plugin workspace and packages both bundles. | Move those producer steps to plugin CI. Publish candidate bundles once for consumer tests. |
+| The same script invokes host guest verification, installed-language examples and TUI/tools/CLI acceptance. | Keep host assertions and the Bundle Test Kit in Talos. Use versioned fixtures or digest-pinned bundles for host PRs. Exercise the candidate pair in one installed Talos session at cutover. |
+| macOS workspace preflight compiles Computer qualification probes. The plugin tree also contains Linux and Windows qualification scripts. | Move backend probes and device qualification with the helper. Record which scripts actually run in CI and which need a native device receipt. Keep host permission, discovery and lifecycle checks in Talos. |
+| Talos workspace preflight, Desktop checks, host release, Pages and Actions maintenance. | Retain host workflows. Update the affected change filters and aggregate required check when removing a producer job. Configure plugin cache retention and workflow permissions independently. |
+
+**Plugin PR CI.** Run governance and change classification first. Gate expensive jobs on success. Documentation-only changes run applicable governance checks; a change to shared packaging, contracts, lockfiles or CI expands coverage to all affected plugins. Run locked format/build/test/lint checks for the relevant workspaces, build portable guests once, and run native backend tests on the supported Linux, macOS and Windows targets. Keep interactive device receipts tied to the candidate SHA and platform. The required aggregate check must reject missing, failed or cancelled required jobs. PR jobs use read-only credentials.
+
+**Plugin release.** Stage 0 must decide and document the release unit (individual plugin or coordinated bundle), immutable tag format, compatibility range and supported artifact matrix. A protected plugin release tag selects the reviewed source SHA independently of Talos releases. Reuse successful CI evidence only for that SHA and equivalent inputs. Build any missing release artifacts once, then test those exact bytes against a pinned released host or versioned Test Kit without a sibling checkout. Verify installation, compatibility rejection, upgrade and rollback. Publish the verified bytes with a versioned manifest, target, digest, signature and provenance through a restricted publish job after every required target passes. Record the release URL, source SHA and artifact digests in the migration owner. Roll back to a prior verified release without moving tags.
+
+**Cutover evidence.** Link both repositories' workflow runs, matching producer/consumer digests and required-check settings. Demonstrate that a broken plugin prevents publication and that ordinary host changes can validate against pinned bundles without triggering a plugin release. Remove duplicate builds, source-path dependencies and obsolete required checks only after equivalent coverage passes. Keep installed-host and real-platform delivery gates at their published stages.
+
+### Map and transfer requirements
+
+Inventory open Issues, backlog Stories and requirements without Issues. For each record, identify the source ID, destination repository, receiving owner, dependencies, acceptance criteria, evidence and target cutover stage. Decide whether to retain, transfer or split the item.
+
+Talos retains the host contracts, permission policy, discovery, installer and Bundle Test Kit. [wjhuang88/talos-plugins](https://github.com/wjhuang88/talos-plugins) takes ownership of plugin implementations, backend tests, packaging and release tasks as each component moves. Review #616, #452 and #1192 for mixed scope. Keep #1189 as the cross-repository index.
+
+Stage 0 delivers the reviewed mapping. At component cutover, transfer whole Issues or create linked plugin-side children for mixed work. Preserve claims, implementation commits, device receipts and deferred acceptance such as #1267. Verify the receiving owner and repository-qualified links, then synchronize both backlogs, Boards and Issue registers. Close product requirements only against their original acceptance criteria.
+
+| Source in talos | Proposed disposition and receiving scope | Cutover evidence |
+|---|---|---|
+| #616 (open) | Split at language extraction. Keep provider composition and host migration in #616. Assign Rust and Python guest builds and packaging to a plugin-side child. | Independently built guests pass the pinned Test Kit and both serve requests in one installed-host session. |
+| #452 (open), #618 (closed), PR #683 (merged), #508 (closed) | Keep BrowserHost, frame/origin authorization and the read-only connector in Talos. Assign the official interactive executor implementation to a plugin-side child under #452 at stage 5. | Record real authorized browser calls through the released component and the production carrier. |
+| #1192 (open), #1267 (open) | Keep Computer contracts, host authorization and integrated acceptance with COMPUTER-001. Assign private backends and backend tests at extraction. Keep Windows logoff and cross-session cleanup traceable to #1267. | Stage 6 needs native receipts for each required platform plus integrated disconnect recovery, backend dispatch counts and independent target readback. |
+| #1189 (open) | Retain as cross-repository index. Talos owns installer, discovery, carrier and Test Kit release. The plugin repository owns examples, pinned Test Kit consumption and official Bundle publication. | Record both release revisions and artifact digests before stage 7 installed-host verification. |
+
+## Stage 0 Test Kit and language extraction baseline
+
+At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
+
+Both language guests share `plugins/languages/guest/src/lib.rs`, which imports `symbol.rs` and `symbol_queries.rs` directly from the host checkout. Stage 1 must replace both imports and exercise the exported guest build with no host source tree present.
+
 ## I356 domain payload compatibility
 
 Fixture revision `d1df3c93` contains the [v1 payloads](../../../crates/talos-core/tests/fixtures/computer/v1). The domain owns the version, operation, session/window tokens, completed result and stale-target error. Stage 0 retains correlation, framing, authentication and transport negotiation; none of the three fixtures carries these fields. The external executor test consumes the same request with live and replaced mock targets. This establishes compatibility with the documented ownership split. Byte-level carrier interoperability remains pending its implementation and stage 5 tests.
