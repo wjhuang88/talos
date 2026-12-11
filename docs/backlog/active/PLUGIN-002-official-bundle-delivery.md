@@ -1,6 +1,6 @@
 # PLUGIN-002 Official plugin bundle delivery
 
-Status: Intake / Unclaimed
+Status: In Progress (stage 0 specification)
 
 Source: [GitHub Issue #1189](https://github.com/wjhuang88/talos/issues/1189)
 
@@ -10,18 +10,18 @@ Track the proposed standalone plugin project and user-level official bundle disc
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Cross-repository official plugin bundle delivery |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | Stage 0 documentary contract and migration specification |
+| Claimed At | 2026-12-12 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1271 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer selected local stage 0 plan; exact-head governance checks and merge evidence tracked in #1271 |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-06 |
-| Handoff / Release Condition | Select a bounded delivery phase after reconciling existing plugin owners |
+| Last Updated | 2026-12-12 |
+| Handoff / Release Condition | Publish reviewed stage 0 specification, record remaining decision gates and release this slice before component implementation |
 
 
 ## Stage 0 claim scope
@@ -46,7 +46,7 @@ Migration gates, for each domain:
 3. Integrate official carrier and Bundle on host, verify install, disabled/missing/incompatible handling, new-session upgrades/revocation/rollback and real authorized calls; no source path or temporary bridge dependency.
 4. Switch artifact source, establish single authoritative implementation in plugin repo; remove old source/build tasks and test-only bridge after switch, retain host contract/negative fixtures. No indefinite dual maintenance. Record both repositories' commits, exact-head CI/review, digests and owner-first closure; rollback uses verified prior release, not divergent source.
 
-Status remains Intake / Unclaimed; no stage or ADR accepted, no implementation authorization. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
+Stage 0 documentary work becomes effective upon #1271 merge. Production stages require their own accepted decisions and claims. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
 
 ## Stage 0 requirement and Issue migration
 
