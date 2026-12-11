@@ -142,3 +142,7 @@ Current recommendation is to retain A and not fabricate a route. If ordinary Sco
 4. Run original Scoop and newer pinned Git native >16 MiB Checkout/Commit and negative/stale/denial/replay/no-extra-child acceptance, locked CI/governance and independent protected review. Product scope revision, if explicitly approved, must define separate truthful acceptance rather than report original acceptance passed.
 
 No operative ADR, product code, runtime test, policy, permission or new trust grant in this reconciliation. #919 remains Open / decision-blocked with effective claim; #4657 deferred. Do not record Completion Commit for #919.
+
+## 2026-12-12 change-control handoff
+
+#1268 proposes separately governed I363 command-level human approval when an evidenced query is unsupported. I324 retains its published precise-effect acceptance and failed Windows result. #919 remains open pending disposition. Production authority requires separate ADR acceptance and review.
