@@ -552,6 +552,10 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 [I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192. Standalone AX and UIA helpers merged in #1264.
 
-[I361 operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
+[I361 operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 
 [I362 Explicit computer executor composition](I362-computer-composition.md) — COMPUTER-001-G / #1192. Application entry points merged in #1260; installed native dispatch awaits #1189.
+
+## I363 legacy Git command approval
+
+[I363](I363-legacy-git-command-approval.md) / #1268 proposes a new approval objective. Claim effective upon governance merge. ADR acceptance, implementation and native acceptance pending. #919 remains open under I324.
