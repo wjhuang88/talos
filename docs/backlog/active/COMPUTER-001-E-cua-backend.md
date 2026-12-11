@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1224 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests full #1192 delivery. Activation takes effect on main. |
-| Implementation PR | #1237 (merged macOS capture fixture), #1232 (merged Windows capture fixture), #1264 |
+| Implementation PR | #1237 (merged macOS capture fixture), #1232 (merged Windows capture fixture), #1264, #1266 (Windows WGC qualification) |
 | Last Updated | 2026-12-09 |
 | Handoff / Release Condition | Merge reviewed adapters and retain verified support matrix and native evidence for both platforms. |
 
@@ -43,4 +43,8 @@ At Talos revision `f6998b123` on macOS 26.5.2 arm64, probe PID 53794 captured on
 
 The standalone helpers merged in `793115816` (#1264). On macOS, a live AX withdrawal refused the pending write with unchanged fields. At final candidate `6a902359e` the helper exited after logout while its driver held stdin open. No write was sent in the logout case. The 10 host regression tests used injected executors. [AX withdrawal](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7608101396) · [Logout](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7611866321) · [Host regression](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7612050323)
 
-Windows at `9ebea74e` verified UIA Unicode replacement on A, unchanged B, consumed and recreated target refusal, and loss of the receipt after an effective write. Subsequent shared session checks compile to the original cancellation predicate on Windows. This evidence applies to the measured UIA operations. E retains platform-specific qualification, including Windows integrity-boundary refusal pending a device receipt. G/H own installed-host cancellation and preventing replay after an uncertain write. [Windows device evidence](https://github.com/wjhuang88/talos/pull/1264#issuecomment-7592235975)
+Windows at `9ebea74e` verified UIA Unicode replacement on A, unchanged B, consumed and recreated target refusal, and loss of the receipt after an effective write. Subsequent shared session checks compile to the original cancellation predicate on Windows. This evidence applies to the measured UIA operations. G/H own installed-host cancellation and preventing replay after an uncertain write. [Windows device evidence](https://github.com/wjhuang88/talos/pull/1264#issuecomment-7592235975)
+
+At main revision `793115816`, the Windows UIA probe passed its same-integrity positive control. Against an elevated fixture, the medium-integrity probe stopped at the ValuePattern precondition before SetValue. Independent readbacks showed both baseline values and zero text changes. The specific failing predicate and native SetValue error remain unmeasured. [Cross-integrity device receipt](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614530102)
+
+The WGC qualification fix merged in `e5332a1c2` (#1266). On Windows 26H2 at 144 DPI, the manifested probe verified both the cover and fully occluded target in six alternating runs across PowerShell 7 and Windows PowerShell. Each launcher passed three runs. The device record retains the original timeout and missing exit status. [WGC device receipt](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614329210)
