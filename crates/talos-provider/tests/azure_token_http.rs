@@ -84,9 +84,11 @@ async fn supplied_token_sends_only_bearer_without_api_key_fallback() {
             .expect(usize::from(valid))
             .create_async()
             .await;
-        let mut config = Config::default();
-        config.provider = "azure-fixture".into();
-        config.model = "deployment".into();
+        let mut config = Config {
+            provider: "azure-fixture".into(),
+            model: "deployment".into(),
+            ..Default::default()
+        };
         config.providers.insert(
             config.provider.clone(),
             ProviderConfig {

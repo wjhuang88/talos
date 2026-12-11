@@ -456,6 +456,6 @@ A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd
 
 [I360 Windows and macOS desktop backend](active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192, activation via #1224.
 
-[I361 operator-selected native Git trust study](../iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245.
+[I361 operator-selected native Git trust study](../iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 
 [I362 Explicit computer executor composition](active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192, activation on claim merge.

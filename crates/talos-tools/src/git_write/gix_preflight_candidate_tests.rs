@@ -16,7 +16,9 @@ fn ordered_file_origin_records(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     let fields = payload.split(|byte| *byte == 0).collect::<Vec<_>>();
     assert_eq!(fields.len() % 2, 0, "each record needs a file origin");
     fields
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             let origin = std::str::from_utf8(pair[0])
                 .expect("ASCII test fixture origin")
@@ -306,7 +308,9 @@ fn gix_admitted_host_output_matches_native_config_values_and_stales() {
         .split(|byte| *byte == 0)
         .collect::<Vec<_>>();
     let mut pairs = fields
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| (pair[0].to_vec(), pair[1].to_vec()))
         .collect::<Vec<_>>();
     let marker = pairs

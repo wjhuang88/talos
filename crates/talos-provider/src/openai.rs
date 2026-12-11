@@ -816,19 +816,30 @@ mod temperature_tests {
     fn sampling_temperature_is_explicit_and_bounded() {
         let provider = OpenAIProvider::new("example", "example");
         assert!(
-            provider.request_preview(&[]).unwrap()["body"]
+            provider
+                .request_preview(&[])
+                .expect("request preview should be present")["body"]
                 .get("temperature")
                 .is_none()
         );
-        let provider = provider.with_temperature(0.2).unwrap();
+        let provider = provider
+            .with_temperature(0.2)
+            .expect("with temperature should succeed");
         assert_eq!(
-            provider.request_preview(&[]).unwrap()["body"]["temperature"],
+            provider
+                .request_preview(&[])
+                .expect("request preview should be present")["body"]["temperature"],
             json!(0.2)
         );
         for endpoint in [0.0, 2.0] {
-            let configured = provider.clone().with_temperature(endpoint).unwrap();
+            let configured = provider
+                .clone()
+                .with_temperature(endpoint)
+                .expect("with temperature should succeed");
             assert_eq!(
-                configured.request_preview(&[]).unwrap()["body"]["temperature"],
+                configured
+                    .request_preview(&[])
+                    .expect("request preview should be present")["body"]["temperature"],
                 json!(endpoint)
             );
         }
@@ -851,13 +862,13 @@ mod temperature_tests {
         let provider = OpenAIProvider::new("example", "example")
             .with_base_url(server.url())
             .with_temperature(0.2)
-            .unwrap();
+            .expect("with temperature should succeed");
         let _events = provider
             .stream(&[Message::User {
                 content: "hello".into(),
             }])
             .await
-            .unwrap();
+            .expect("stream should succeed");
         mock.assert_async().await;
     }
 
@@ -867,7 +878,9 @@ mod temperature_tests {
         let mock = server
             .mock("POST", "/chat/completions")
             .match_request(|request| {
-                let body: Value = serde_json::from_slice(request.body().unwrap()).unwrap();
+                let body: Value =
+                    serde_json::from_slice(request.body().expect("body should succeed"))
+                        .expect("body should succeed");
                 body.get("temperature").is_none() && body["max_completion_tokens"] == 32
             })
             .expect(2)
@@ -879,7 +892,7 @@ mod temperature_tests {
         let provider = OpenAIProvider::new("example", "example")
             .with_base_url(server.url())
             .with_temperature(0.2)
-            .unwrap();
+            .expect("with temperature should succeed");
         let messages = [Message::User {
             content: "review".into(),
         }];
@@ -887,11 +900,14 @@ mod temperature_tests {
             max_output_tokens: 32,
             max_retries: 0,
         };
-        provider.stream_decision(&messages, limits).await.unwrap();
+        provider
+            .stream_decision(&messages, limits)
+            .await
+            .expect("stream decision should succeed");
         provider
             .stream_auto_review(&messages, limits)
             .await
-            .unwrap();
+            .expect("stream auto review should succeed");
         mock.assert_async().await;
     }
 }

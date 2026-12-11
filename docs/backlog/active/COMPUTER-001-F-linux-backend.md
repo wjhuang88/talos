@@ -15,7 +15,7 @@ Status: Active
 | Governance Claim PR | #1222 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requests completion of #1192. Activation takes effect on main. |
-| Implementation PR | #1239 (AT-SPI inventory and one-use references, merged at `4a58741654a533bf78fb22195ede7287897087b3`) |
+| Implementation PR | #1239 (AT-SPI inventory and one-use references, merged at `4a58741654a533bf78fb22195ede7287897087b3`), #1263 |
 | Last Updated | 2026-12-10 |
 | Handoff / Release Condition | Merge independently reviewed Linux implementation, native evidence and support matrix. |
 
@@ -26,3 +26,7 @@ Use I355's pinned computer-use-linux candidate and standalone I358 helper. Revie
 Document reproducible commands and the measured matrix in plugins/computer/README.md. Verify an exported build, fixture compatibility and unchanged default dependencies. G owns host composition. H and PLUGIN-002 own production transport. E retains Windows/macOS qualification.
 
 Merged Linux evidence includes niri IPC (#1227), window-bound X11 capture (#1231), AT-SPI text replacement (#1234), the desktop support matrix (#1236), and GTK reparenting replay (#1238). Product composition and native desktop coverage remain open.
+
+## Post-merge acceptance, 2026-12-11
+
+The niri focus-race replay reached main in `bcb125ba4` (#1263). It exercises a focus change during a target-bound GTK write. The [Linux support matrix](../../../plugins/computer/README.md) distinguishes nested compositor results from full GNOME Shell, KDE Plasma and COSMIC Wayland sessions. Those full sessions remain untested. F owns qualification before expanding advertised support.

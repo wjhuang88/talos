@@ -1756,7 +1756,7 @@ fn configured_path_value_inner(
 #[cfg(test)]
 pub(super) fn parse_origins_for_tests(
     bytes: &[u8],
-) -> Result<(BTreeMap<Vec<u8>, Vec<Option<Vec<u8>>>>, BTreeSet<PathBuf>), GitToolError> {
+) -> Result<(Values, BTreeSet<PathBuf>), GitToolError> {
     parse_origins(bytes)
 }
 

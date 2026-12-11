@@ -265,7 +265,7 @@ async fn direct_and_prepared_long_second_line_preserve_distinct_preview_location
                 .iter()
                 .any(|line| line.starts_with("... preview truncated"))
         );
-        assert!(lines.iter().any(|line| *line == "+ 2 | replacement"));
+        assert!(lines.contains(&"+ 2 | replacement"));
         assert!(preview.chars().count() < MAX_PREVIEW_CHARS + 256);
         assert_eq!(
             std::fs::read_to_string(path).expect("read result"),

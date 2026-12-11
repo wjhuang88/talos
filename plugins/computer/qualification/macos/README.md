@@ -54,3 +54,18 @@ own process after the probe exits. The probe requires exactly one matching
 fixture window and one direct text field, verifies its owning window, and
 issues one AX value replacement. The native run confirmed denial, grant and
 withdrawal, including Unicode replacement with Screen Recording disabled.
+
+### Logout with the driver pipe open
+
+The standalone AX helper requires a non-root user owning `/dev/console`.
+It checks ownership during semantic operations and polls every 250 ms while
+waiting for input. Missing metadata or a different owner ends the session.
+This samples console ownership. It does not identify brief transitions
+between samples or distinguish login generations belonging to the same UID.
+
+On a disposable console account, obtain an observation, leave the driver
+and its input pipe open, and log out from the Apple menu. Monitor the
+original helper PID from another account. Record the console UID transition,
+helper exit and whether the driver was still holding the pipe. The helper
+must exit without a driver timeout or EOF. A disconnect after dispatch
+leaves the effect uncertain; do not retry the write.

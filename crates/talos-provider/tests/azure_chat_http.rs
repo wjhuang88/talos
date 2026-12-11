@@ -38,9 +38,11 @@ async fn azure_chat_modes_preserve_tool_protocol_and_deployment_identity() {
                 .with_status(200).with_header("content-type", "text/event-stream")
                 .with_body("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
                 .expect(1).create_async().await;
-            let mut config = Config::default();
-            config.provider = "azure-fixture".into();
-            config.model = "logical-model".into();
+            let mut config = Config {
+                provider: "azure-fixture".into(),
+                model: "logical-model".into(),
+                ..Default::default()
+            };
             config.providers.insert(
                 config.provider.clone(),
                 ProviderConfig {
@@ -196,9 +198,11 @@ async fn azure_chat_agent_executes_read_in_all_transport_and_tool_modes() {
                     .with_body(format!("data: {}\n\ndata: {}\n\ndata: [DONE]\n\n", json!({"choices":[{"delta":response,"finish_reason":null}]}), json!({"choices":[{"delta":{},"finish_reason":finish}],"usage":{"prompt_tokens":4,"completion_tokens":2}})))
                     .expect(1).create_async().await);
             }
-            let mut config = Config::default();
-            config.provider = "azure-fixture".into();
-            config.model = "logical-model".into();
+            let mut config = Config {
+                provider: "azure-fixture".into(),
+                model: "logical-model".into(),
+                ..Default::default()
+            };
             config.providers.insert(
                 config.provider.clone(),
                 ProviderConfig {
@@ -302,9 +306,11 @@ async fn azure_chat_terminal_failures_are_explicit_and_redacted() {
             .expect(1)
             .create_async()
             .await;
-        let mut config = Config::default();
-        config.provider = "azure-fixture".into();
-        config.model = "deployment".into();
+        let mut config = Config {
+            provider: "azure-fixture".into(),
+            model: "deployment".into(),
+            ..Default::default()
+        };
         config.providers.insert(
             config.provider.clone(),
             ProviderConfig {

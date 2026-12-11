@@ -58,6 +58,35 @@ assert wrong.returncode != 0
 report({"A":"","B":""})
 subprocess.run(["/probe",owner,win,path,"目标✓"], check=True)
 report({"A":"目标✓","B":""})
+if os.environ.get("NIRI_SOCKET"):
+    def fixture_window(name):
+        windows = json.loads(subprocess.check_output(["niri", "msg", "--json", "windows"]))
+        window, = [w for w in windows if w["title"] == "Fixture-" + name]
+        return window
+
+    def focus(name):
+        window_id = fixture_window(name)["id"]
+        subprocess.run(["niri", "msg", "action", "focus-window", "--id", str(window_id)], check=True)
+        for _ in range(100):
+            if fixture_window(name)["is_focused"]:
+                return
+            time.sleep(.02)
+        raise RuntimeError("compositor did not confirm focus on " + name)
+
+    focus("A")
+    with subprocess.Popen(
+        ["/probe", owner, win, path, "焦点✓"],
+        env=dict(os.environ, FIXTURE_PAUSE_BEFORE_WRITE="1"),
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    ) as race:
+        assert race.stdout.readline().strip() == "parent-checked"
+        focus("B")
+        receipt, _ = race.communicate("resume\n", timeout=5)
+        assert race.returncode == 0 and receipt.strip() == "Accepted", receipt
+    report({"A":"焦点✓","B":""})
+    assert fixture_window("B")["is_focused"]
+    print("GTK confirmed the bound write reached A while compositor focus stayed on B.")
+    subprocess.run(["/probe", owner, win, path, "目标✓"], check=True)
 for check, expected, after in [(1,"Refused","目标✓"), (2,"Refused","目标✓"), (3,"Indeterminate","新值")]:
     run = subprocess.run(["/probe",owner,win,path,"新值"],env=dict(os.environ,FIXTURE_REVOKE_AT=str(check)),capture_output=True,text=True)
     assert run.stdout.strip() == expected, (run.stdout,run.stderr)

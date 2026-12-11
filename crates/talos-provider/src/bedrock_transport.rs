@@ -148,7 +148,7 @@ mod tests {
             .post("https://example.amazonaws.com/")
             .body(Vec::new())
             .build()
-            .unwrap();
+            .expect("build should succeed");
         let credentials = Credentials::new(
             "AKIDEXAMPLE",
             "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
@@ -157,7 +157,8 @@ mod tests {
             "aws-test-suite",
         );
         let now = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1440938160);
-        sign_request(&mut request, "service", "us-east-1", credentials, now).unwrap();
+        sign_request(&mut request, "service", "us-east-1", credentials, now)
+            .expect("sign request should succeed");
         assert_eq!(
             request.headers()[header::AUTHORIZATION],
             concat!(
@@ -172,14 +173,16 @@ mod tests {
         let mut server = mockito::Server::new_async().await;
         let path = "/model/example%2Fprofile/converse-stream";
         let payload = r#"{"messages":[{"role":"user","content":[{"text":"hello"}]}]}"#;
-        let client = crate::inference_http::client_builder().build().unwrap();
+        let client = crate::inference_http::client_builder()
+            .build()
+            .expect("build should succeed");
         let mut request = client
             .post(format!("{}{path}", server.url()))
             .header(header::ACCEPT, "application/vnd.amazon.eventstream")
             .header(header::CONTENT_TYPE, "application/json")
             .body(payload)
             .build()
-            .unwrap();
+            .expect("build should succeed");
         let credentials = Credentials::new(
             "TEST",
             "fixture-secret",
@@ -194,10 +197,12 @@ mod tests {
             credentials,
             SystemTime::UNIX_EPOCH,
         )
-        .unwrap();
+        .expect("sign request should succeed");
         assert!(request.headers()[header::AUTHORIZATION].is_sensitive());
         assert!(request.headers()["x-amz-security-token"].is_sensitive());
-        let signature = request.headers()[header::AUTHORIZATION].to_str().unwrap();
+        let signature = request.headers()[header::AUTHORIZATION]
+            .to_str()
+            .expect("signature header should be text");
         assert!(signature.starts_with("AWS4-HMAC-SHA256 Credential=TEST/19700101/us-east-1/"));
         let signed_headers = "accept;content-type;host;x-amz-date;x-amz-security-token";
         assert!(signature.contains(&format!("SignedHeaders={signed_headers}, Signature=")));
@@ -215,7 +220,7 @@ mod tests {
             .await;
         let response = crate::inference_http::execute(&client, request)
             .await
-            .unwrap();
+            .expect("execute should succeed");
         assert!(response.status().is_success());
         fixture.assert_async().await;
     }

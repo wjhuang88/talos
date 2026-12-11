@@ -395,7 +395,10 @@ mod tests {
             config.resolve_model_protocol(provider, model).protocol,
             ProviderProtocol::AmazonBedrock
         );
-        let profile = config.providers.get_mut(provider).unwrap();
+        let profile = config
+            .providers
+            .get_mut(provider)
+            .expect("get mut should be present");
         profile.base_url = None;
         profile.protocol = ProviderProtocol::OpenAIChat;
         let resolved = config.resolve_model_protocol(provider, model);

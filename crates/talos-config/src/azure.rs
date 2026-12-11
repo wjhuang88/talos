@@ -327,9 +327,11 @@ mod token_host_tests {
     use super::*;
     #[test]
     fn supplied_token_host_does_not_read_or_fall_back_to_api_key() {
-        let mut config = crate::Config::default();
-        config.provider = "azure-fixture".into();
-        config.model = "logical".into();
+        let mut config = crate::Config {
+            provider: "azure-fixture".into(),
+            model: "logical".into(),
+            ..Default::default()
+        };
         config.providers.insert(
             config.provider.clone(),
             crate::ProviderConfig {

@@ -74,7 +74,10 @@ fn azure_catalog_admission_and_negative_matrix() {
     }
     for scenario in 0..6 {
         let mut invalid = config.clone();
-        let p = invalid.providers.get_mut("azure").unwrap();
+        let p = invalid
+            .providers
+            .get_mut("azure")
+            .expect("get mut should be present");
         match scenario {
             0 => p.base_url = Some("https://override.invalid".into()),
             1 => {
@@ -86,10 +89,13 @@ fn azure_catalog_admission_and_negative_matrix() {
                     },
                 );
             }
-            2 => p.azure.as_mut().unwrap().endpoint = "https://user:secret@example.com".into(),
+            2 => {
+                p.azure.as_mut().expect("as mut should be present").endpoint =
+                    "https://user:secret@example.com".into()
+            }
             3 => p.azure = None,
             4 => {
-                p.azure.as_mut().unwrap().api = AzureApiMode::Deployment {
+                p.azure.as_mut().expect("as mut should be present").api = AzureApiMode::Deployment {
                     api_version: "2024-10-21".into(),
                 }
             }
@@ -117,23 +123,28 @@ fn azure_public_overrides_schema_and_roundtrip() {
     config
         .providers
         .get_mut("azure")
-        .unwrap()
+        .expect("get mut should be present")
         .azure
         .as_mut()
-        .unwrap()
+        .expect("as mut should be present")
         .shape = Some(AzureBodyShape::Chat);
     assert_eq!(
         config.resolve_azure_body_shape("azure", "gpt-4.1").protocol,
         AzureBodyShape::Chat
     );
-    config.providers.get_mut("azure").unwrap().models.insert(
-        "gpt-4.1".into(),
-        ModelConfig {
-            azure_deployment: Some("deployed-model".into()),
-            azure_shape: Some(AzureBodyShape::Responses),
-            ..Default::default()
-        },
-    );
+    config
+        .providers
+        .get_mut("azure")
+        .expect("get mut should be present")
+        .models
+        .insert(
+            "gpt-4.1".into(),
+            ModelConfig {
+                azure_deployment: Some("deployed-model".into()),
+                azure_shape: Some(AzureBodyShape::Responses),
+                ..Default::default()
+            },
+        );
     assert_eq!(
         config.resolve_azure_body_shape("azure", "gpt-4.1").protocol,
         AzureBodyShape::Responses
@@ -144,13 +155,22 @@ fn azure_public_overrides_schema_and_roundtrip() {
         decoded.providers["azure"].azure,
         config.providers["azure"].azure
     );
-    let schema = serde_json::to_value(schemars::schema_for!(AzureTransportConfig)).unwrap();
+    let schema = serde_json::to_value(schemars::schema_for!(AzureTransportConfig))
+        .expect("to value should succeed");
     assert_eq!(schema["additionalProperties"], false);
-    let mut value =
-        serde_json::to_value(config.providers["azure"].azure.as_ref().unwrap()).unwrap();
+    let mut value = serde_json::to_value(
+        config.providers["azure"]
+            .azure
+            .as_ref()
+            .expect("test value should be present"),
+    )
+    .expect("to value should succeed");
     value["token"] = serde_json::json!("inline-token-not-allowed");
     assert!(serde_json::from_value::<AzureTransportConfig>(value).is_err());
-    let profile = config.providers["azure"].azure.as_ref().unwrap();
+    let profile = config.providers["azure"]
+        .azure
+        .as_ref()
+        .expect("test value should be present");
     assert!(
         profile
             .request_url(AzureBodyShape::Responses, "gpt-4.1")
