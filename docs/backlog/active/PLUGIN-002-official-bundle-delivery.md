@@ -99,6 +99,10 @@ Stage 0 delivers the reviewed mapping. At component cutover, transfer whole Issu
 | #1192 (open), #1267 (open) | Keep Computer contracts, host authorization and integrated acceptance with COMPUTER-001. Assign private backends and backend tests at extraction. Keep Windows logoff and cross-session cleanup traceable to #1267. | Stage 6 needs native receipts for each required platform plus integrated disconnect recovery, backend dispatch counts and independent target readback. |
 | #1189 (open) | Retain as cross-repository index. Talos owns installer, discovery, carrier and Test Kit release. The plugin repository owns examples, pinned Test Kit consumption and official Bundle publication. | Record both release revisions and artifact digests before stage 7 installed-host verification. |
 
+## Bundled executable resources
+
+A plugin may carry multiple self-contained CLI tools and managed services with different binaries per supported platform. Stage 0 specifies resource identity and lifecycle in the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#bundled-cli-tools-and-managed-services). Stage 2 covers target-specific packaging, inventory and integrity checks. Stage 5 owns authorized process execution and supervision. Stage 7 verifies the released bytes, shutdown and rollback across advertised targets.
+
 ## Stage 0 Test Kit and language extraction baseline
 
 [PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
