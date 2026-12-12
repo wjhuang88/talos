@@ -78,4 +78,36 @@ Only root Checkout and Commit at the early GIT_ATTR_SYSTEM/GLOBAL discovery fron
 
 Require a distinct internal prepared stage with a fresh identity, a command-level transitive policy evaluation, and a non-optional observed-human ApproveOnce requirement. No ordinary Allow shortcut, no automatic resolver, no AlwaysApprove. Keep the ordinary approval presentation; deny if the host cannot supply trusted attribution. Proof must bind the requirement as well as the exact plan and be consumed only by the matching stage. Review whether existing permission-state APIs can express this without broad changes; otherwise retain refusal. Keep exact admitted executable and repository identity, retained configuration/environment, and supervised command execution. Do not reuse a partial precise plan as completed evidence.
 
-Review questions: prove configuration capture and retained Read rights at the early failure frontier; establish transitive Deny handling for unknown effects; prove observed attribution from each supported UI to admission; verify stage limits and no mutation before transition. The proposal is ready for preliminary technical feedback, not ADR acceptance or production enablement.
+## Response to preliminary review
+
+Source snapshot at fde4c3ae8b20e21ad85c599f529860dc0955ad95. The following are proposed requirements and test oracles. No host or equivalent configuration source is certified here.
+
+### Human decision and presentation
+
+In crates/talos-cli/src/approval.rs:76–119 the terminal resolver uses a request UUID, a one-shot response and a timeout. Both choice-returning methods discard attribution via into_choice. Lines 123–155 render Always approve even for GrantScope::Once. The synchronous prompt_choice below is test-only. In crates/talos-agent/src/permission_pipeline.rs:400–410 the default prepared resolver returns ApprovalChoice and ignores the command evidence parameter. Switching the preview to Once alone would leave the wrong choice visible and would not establish who responded.
+
+Reuse the normal prompt layout. For this stage only, keep [1] Approve once and [3] Deny on CLI. Remove [2] from the rendering and input handler. Never remap it to approval. Pass the frozen command and cwd through trusted details, without rebuilding execution arguments from display text. Test the real event loop, including stale key events, cancellation and a disconnected terminal. Verify equivalent controls separately on TUI and Desktop before enabling either.
+
+The Agent should retain one pending request bound to the reviewed adapter, invocation, stage, frozen plan, policy revision and original deadline. Only the matching live adapter response to the displayed request can complete it. Consume that pending request atomically on resolution or retire it on cancellation or timeout. Reject generic resolver choices, caller-supplied attribution and unsolicited responses. A UUID correlates events but cannot attest to a human. If a reviewed adapter cannot be distinguished from an arbitrary resolver, refuse. The Agent alone may issue the stage-specific proof after a valid ApproveOnce. The writer must independently require and consume that proof once, even if an ordinary grant exists.
+
+### Policy and configuration before presentation
+
+Retain the original restrictions alongside the operation-specific command facets. Check the complete active policy before prompting and recheck its revision at dispatch. For each applicable restriction, require evidence that the command cannot violate it or that an existing enforcement boundary covers it. A matching Deny terminates the request. An unresolved restriction also terminates it, including a protected path that an unknown helper might write. Checking only literal argv or warning about helpers cannot satisfy this test. Do not silently disable helpers.
+
+For each required configuration source, record the existing read authorization, discovery result, source identity or verified absence, and revalidation method. Include conditional includes and relevant environment overrides. Preserve the original read limits. A skipped query, inaccessible source or unsupported lookup is unknown. Neither historical ETW paths nor an effective key/value listing establishes the full source set. Until a reviewed alternative covers these gaps, combined attribute and configuration failure remains a refusal on the target machine. This is an outstanding compatibility gap for #1268.
+
+### Required regression cases for both operations
+
+Count only compatibility prompts and native writer starts. Earlier preparation approvals do not count.
+
+| Case | Prompts | Writer starts |
+|---|---:|---:|
+| Capable Git | 0 | Existing precise path only |
+| Unsupported attribute query plus unknown required configuration | 0 | 0 |
+| Direct Deny, unresolved helper restriction or untrusted host | 0 | 0 |
+| Eligible request with ordinary Allow or session grant, no human response | 1 | 0 |
+| Eligible request, denial, timeout or cancellation before dispatch | 1 | 0 |
+| Eligible request, approval followed by configuration or policy drift | 1 | 0 |
+| Eligible request, valid human approval, successful dispatch and replay attempt | 1 | 1 total |
+
+Before acceptance, trace each supported host's actual input handler, identify the policy evaluator and configuration evidence provider for each operation, and verify stage limits. Independent security/API review and maintainer acceptance remain outstanding.
