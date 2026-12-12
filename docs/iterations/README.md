@@ -569,3 +569,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## I366 signed offline Bundle installation
 
 [I366](I366-signed-offline-installation.md) / [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189.
+
+## I367 single TBND distribution format
+
+[I367](I367-tbnd.md) / [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) proposed for #1189.

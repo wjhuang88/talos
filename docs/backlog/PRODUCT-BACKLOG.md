@@ -10,6 +10,8 @@
 
 [PLUGIN-002-D](active/PLUGIN-002-D-signed-offline-installation.md) / I366 completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189.
 
+[PLUGIN-002-E](active/PLUGIN-002-E-tbnd.md) / I367 proposed for the single `.tbnd` distribution format under #1189.
+
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
 [PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) is in Review under claim #1284. The workflow is in #1285. Binary publication and pinned consumer CI remain open.
