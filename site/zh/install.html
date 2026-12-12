@@ -186,11 +186,11 @@ talos --version</code></pre></div>
         <h2>从源码构建</h2>
         <p>环境要求：</p>
         <ul>
-          <li>Rust 1.95 或更新版本</li>
+          <li>Rust 1.96 或更新版本</li>
           <li>Cargo</li>
         </ul>
         <div class="talos-codeblock">
-          <pre><code>cargo build --release -p talos-cli
+          <pre><code>cargo build --locked --release -p talos-cli
 ./target/release/talos --help</code></pre>
         </div>
         <p>如需在本地构建全部 release 产物：</p>
@@ -211,6 +211,11 @@ talos --version</code></pre></div>
             <code>cargo install --path crates/talos-cli --bin talos --locked</code>。
           </p>
         </div>
+      </section>
+
+      <section>
+        <h2>离线语言插件包</h2>
+        <p>源码候选支持 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。v0.11.7 尚无这些命令。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
       </section>
 
       <section>

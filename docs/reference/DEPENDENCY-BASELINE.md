@@ -110,6 +110,8 @@ persistence, permission, runtime and rendering dependencies require their domain
 No latest-stable exception is granted by this bootstrap. Existing prerelease resolutions must be
 explicitly disposed by the upcoming upgrade audit; do not treat them as a standing policy.
 
+[ADR-117](../decisions/117-signed-offline-bundle-installation.md) records the temporary I366 exception for the RustCrypto backend of tuffet 0.1.0. Its exact rsa 0.10.0-rc.19 dependency precedes the RustSec fix. Admit Ed25519 only. Recheck the upstream pin before official publication and on dependency updates. The generated baseline still reflects the previous accepted audit.
+
 An audit is read-only and cannot advance this baseline. After a governed upgrade merges and its
 validation is accepted, regenerate the JSON snapshot and derive this table together, retaining
 human-maintained notes. The snapshot's evidence must identify that already-merged implementation.

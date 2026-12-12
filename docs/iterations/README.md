@@ -568,4 +568,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I366 signed offline Bundle installation
 
-[I366](I366-signed-offline-installation.md) / [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) becomes Active upon #1292 merge for offline verification, consented installation and rollback.
+[I366](I366-signed-offline-installation.md) / [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) is in Review under #1292 for offline verification, consented installation and rollback.

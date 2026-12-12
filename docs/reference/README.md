@@ -10,6 +10,7 @@ Stable technical facts about the project. Not procedures or status — those liv
 | Document | Content |
 |----------|---------|
 | `ARCHITECTURE.md` | System design, crate structure, data flow, core traits |
+| [OFFLINE-BUNDLES.md](OFFLINE-BUNDLES.md) | Signed offline language Bundle verification, approval, installation and recovery |
 | `REFERENCE-PROJECTS.md` | Analysis of projects that influenced Talos design |
 | `CRATE-PUBLICATION-MATRIX.md` | crates.io publish readiness, dry-run evidence, install gate |
 | `RUNTIME-SDK-CONTRACT.md` | talos-runtime pre-1.0 embedding support boundary and caveats |

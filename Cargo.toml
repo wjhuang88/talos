@@ -40,7 +40,7 @@ version = "0.11.7"
 license = "Apache-2.0"
 repository = "https://github.com/wjhuang88/talos"
 homepage = "https://github.com/wjhuang88/talos"
-rust-version = "1.95"
+rust-version = "1.96"
 
 [profile.release]
 # Ship portable, whole-program-optimized binaries. A single codegen unit gives

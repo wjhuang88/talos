@@ -20,7 +20,7 @@ talos-core = { version = "0.11.7", path = "../talos-core" }
 talos-config = { version = "0.11.7", path = "../talos-config" }
 talos-provider = { version = "0.11.7", path = "../talos-provider" }
 talos-agent = { version = "0.11.7", path = "../talos-agent" }
-talos-plugin = { version = "0.11.7", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
+talos-plugin = { version = "0.11.7", path = "../talos-plugin", features = ["wasm", "code-intelligence", "signed-bundles"] }
 talos-text = { version = "0.11.7", path = "../talos-text", features = ["code-intelligence"] }
 # I009-S3 begin
 talos-mcp = { version = "0.11.7", path = "../talos-mcp" }
