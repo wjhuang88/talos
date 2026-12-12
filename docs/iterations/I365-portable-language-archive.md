@@ -1,0 +1,16 @@
+# I365 Portable language archive validation
+
+Status: Active upon #1290 merge
+
+The [PLUGIN-002-C owner](../backlog/active/PLUGIN-002-C-language-archive.md) holds the single Collaboration Claim. The claim, activation and [ADR-116](../decisions/116-portable-language-archives.md) offline format decision require independent review and a governance merge before implementation.
+
+## Selection and dependency disposition
+
+At main `a9caad02a`, I249 remains deferred. Retain I277, I302 and I318 in Review for their human or platform checks. I324 retains its production decision blocker and native evidence. I334 and I340 retain their runtime and provider work. I359, I360 and I362 continue Computer qualification and composition. I363 retains Git approval. Leave I364 Planned for the search owner in #1288. I329 and I339 are closed for their bounded scopes, with outstanding search gates unchanged. No separate iteration has a Blocked status header. No open PR owns this reader. Keep the stage 1 implementation in #1282 and the release handoff in #1285. Coordinate qualification metadata on top of #1285. The independent receiving producer stays in talos-plugins.
+
+## Ordered acceptance
+
+1. Check pinned Rust, the supported ZIP dependency, features and licenses. Exercise bounds, canonical names, malformed headers, duplicate and competing entries, unknown fields, limits, unsupported versions, capabilities, targets, ABI, assets and digest failures. Include parser property tests. Prove failed and static checks leave files unchanged without instantiating a guest.
+2. Reuse the validated bytes in explicit Kit probes. Verify the production and author paths against shared positive and negative vectors. Check ABI mismatch, a failed probe and a corrupt second member. Verify the independent Rust and Python artifact digests in a clean temporary root. Keep directory compatibility tests.
+3. Update the author guide in `crates/talos-plugin-testkit/README.md`, the host architecture reference and the packaged qualification records. Run locked tests and strict Clippy for the affected crates, the binary dependency tree, release verification tests and `./scripts/release_preflight.sh`. Require both governance checks, independent API and security review, and native CI on the candidate SHA.
+4. Return to the existing directory workflow if the new reader fails qualification. The old installed data and guest sources must remain usable. Keep production installation, publisher trust and native carriers outside I365.
