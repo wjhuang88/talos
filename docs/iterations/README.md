@@ -1,3 +1,5 @@
+[I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Claimed / Active only upon #1288 merge. Offline only.
+
 [I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
 [I356 desktop executor contract](I356-computer-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.

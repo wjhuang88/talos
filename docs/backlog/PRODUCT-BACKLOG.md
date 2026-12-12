@@ -28,6 +28,11 @@
 
 [Owner](../tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
 
+
+## SEARCH-001-D2-T5 / I364 / #1287
+
+[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Claimed / Active only upon #1288 merge. No live traffic or supplier admission.
+
 ## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 
 [Owner](active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [I339](../iterations/I339-search-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Complete / Closed**. #1040 activated the claim. #1059 and #1275 delivered bounded execution at `58c26fd9024629b9fc8f4e750be638ab9c57b588`. No supplier admission or default routing change.
