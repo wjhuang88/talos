@@ -343,3 +343,52 @@ fn git_operation_authority_preserves_unknown_effect_restrictions_before_allow() 
         );
     }
 }
+
+#[test]
+fn checkout_and_commit_command_proofs_reject_cross_stage_and_policy_drift() {
+    let root = std::env::current_dir().expect("workspace");
+    let input = serde_json::json!({});
+    let context = PermissionContext::compatibility();
+    for (tool, capability) in [
+        ("git_checkout", "git:checkout-command"),
+        ("git_commit", "git:commit-command"),
+    ] {
+        let mut facets = profile(&root);
+        facets.last_mut().expect("capability").resource = Some(capability.into());
+        let request = PermissionRequest::native(tool, &facets, &input);
+        for drift in [false, true] {
+            let state =
+                PermissionSessionState::new(PermissionEngine::with_workspace_root(root.clone()));
+            let proposal = state
+                .propose(&request, &context, GrantScope::Once)
+                .expect("proposal");
+            let pending = state
+                .approve_once(proposal, &request, &context)
+                .expect("approve");
+            let plan = PreparedPlanIdentity::new();
+            let proof = state
+                .try_admit_prepared_invocation(pending, &request, &context, &plan)
+                .expect("admit");
+            if drift {
+                let mut engine = PermissionEngine::with_workspace_root(root.clone());
+                engine.add_rule(PermissionRule::new_nature(
+                    ToolNature::Write,
+                    Some("undiscovered/**".into()),
+                    None,
+                    PermissionDecision::Deny("new restriction".into()),
+                ));
+                state.replace_policy(engine).expect("publish restriction");
+                assert!(matches!(
+                    proof.consume_for_prepared(&request, &plan),
+                    Err(GrantError::AdmissionInvalidated)
+                ));
+            } else {
+                assert!(matches!(
+                    proof.consume_for_prepared(&request, &PreparedPlanIdentity::new()),
+                    Err(GrantError::AdmissionInvalidated)
+                ));
+            }
+            assert_eq!(state.grant_count().expect("store"), 0);
+        }
+    }
+}
