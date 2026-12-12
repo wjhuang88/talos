@@ -774,7 +774,10 @@ async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
             .match_header("authorization", "Bearer i340-synthetic-bearer")
             .with_status(status)
             .with_header("X-Fixture-Echo", "i340-synthetic-bearer")
-            .with_body("i340-synthetic-bearer upstream-echo")
+            .with_header("Content-Type", "application/json")
+            .with_body(
+                r#"{"error":{"message":"upstream-echo","details":{"authorization":"Bearer i340-synthetic-bearer"}}}"#,
+            )
             .expect(1)
             .create_async()
             .await;
@@ -806,6 +809,7 @@ async fn terminal_dynamic_diagnostics_discard_upstream_echoes() {
             assert!(!diagnostic.contains("i340-synthetic-bearer"));
             assert!(!diagnostic.contains("upstream-echo"));
         }
+        assert!(std::error::Error::source(&error).is_none());
         mock.assert_async().await;
         assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
     }
