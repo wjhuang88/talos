@@ -1151,7 +1151,9 @@ async fn configured_endpoint_selection_cannot_expand_dynamic_enrollment() {
                 },
             );
         }
-        let resolved = config.resolve_provider_endpoint().expect("configured route");
+        let resolved = config
+            .resolve_provider_endpoint()
+            .expect("configured route");
         assert_eq!(resolved.source, source);
         let root = resolved.base_url.expect("configured root");
         let url = Url::parse(&format!("{root}/inference?wire=one")).expect("selected route");
@@ -1183,7 +1185,10 @@ async fn configured_endpoint_selection_cannot_expand_dynamic_enrollment() {
         .models
         .clear();
     let resolved = config.resolve_provider_endpoint().expect("approved route");
-    assert_eq!(resolved.source, EndpointResolutionSource::ProviderConfigured);
+    assert_eq!(
+        resolved.source,
+        EndpointResolutionSource::ProviderConfigured
+    );
     let root = resolved.base_url.expect("configured root");
     let url = Url::parse(&format!("{root}/inference?wire=one")).expect("selected route");
     assert_eq!(url, endpoint(&a));
