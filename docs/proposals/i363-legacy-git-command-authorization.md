@@ -54,3 +54,17 @@ Remaining blockers: trace the shared Agent/MCP human-only producer and policy co
 - Preserve registered builtin trust, plan identity, stage deadline and permission revision binding. Do not let model input or plugin evidence set or remove the requirement. Verify actual attribution propagation and MCP/SDK/headless behavior before acceptance.
 
 This audit narrows the design but does not establish an existing reusable human-only proof producer. The remaining MCP and resolver-to-proof audit is a blocker, not an implementation claim.
+
+## Resolver, MCP and native execution review
+
+- Agent permission_pipeline.rs:995–1103 resolves prepared commands to ordinary ApprovalChoice and signs once/session grants; 1115–1132 admits the exact prepared identity. Existing choice-only route is insufficient for observed-human authority. Headless pipeline at 1170 uses Unavailable interaction and no resolver.
+- MCP server/handler.rs:293–355 reserves request IDs, retains permission/invocation deadlines, checks stage history, constructs PreparedReview, authorizes and executes each stage; server/permission.rs:250–281 delegates to the same Agent pipeline. Carry the internal human-only requirement through both entry points; reject unsupported hosts before dispatch. Do not rely on MCP request origin as human attribution. SDK host support is not established; fail closed unless a trusted observed-human adapter is verified.
+- prepared_add/pull_command.rs implements bounded config capture, verify_host, command facets, fresh plan identity and PullCommandMutation. execute_pull_command revalidates, verifies retained config, and dispatches run_native_pull_command via run_command_output with bounded deadline/output and truthful partial-effect reporting. Reuse this pattern, not its Pull-specific authority or configuration assumptions.
+
+### Narrow first implementation candidate for review
+
+Only root Checkout and Commit at the early GIT_ATTR_SYSTEM/GLOBAL discovery frontier are initial candidates. All other query sites remain refusal-only until their separate eligibility is reviewed. In particular, do not transition from a consumed precise mutation proof at check-attr --source. This is a staged proposal, not a change to I363's published acceptance; all six sites must receive explicit final dispositions. No additional probe authority is implied.
+
+Require a distinct internal prepared stage with a fresh identity, a command-level transitive policy evaluation, and a non-optional observed-human ApproveOnce requirement. No ordinary Allow shortcut, no automatic resolver, no AlwaysApprove. Keep the ordinary approval presentation; deny if the host cannot supply trusted attribution. Proof must bind the requirement as well as the exact plan and be consumed only by the matching stage. Review whether existing permission-state APIs can express this without broad changes; otherwise retain refusal. Keep exact admitted executable and repository identity, retained configuration/environment, and supervised command execution. Do not reuse a partial precise plan as completed evidence.
+
+Review questions: prove configuration capture and retained Read rights at the early failure frontier; establish transitive Deny handling for unknown effects; prove observed attribution from each supported UI to admission; verify stage limits and no mutation before transition. The proposal is ready for preliminary technical feedback, not ADR acceptance or production enablement.
