@@ -778,9 +778,14 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
             accepted.disposition,
             SubmissionReceiptDisposition::AcceptedPending
         );
+        let retry = tracked(steering.clone(), false).await;
+        assert_eq!(retry.receipt_id, accepted.receipt_id);
         assert_eq!(
-            tracked(steering.clone(), false).await.receipt_id,
-            accepted.receipt_id
+            retry.disposition,
+            SubmissionReceiptDisposition::AlreadyAccepted {
+                state: PendingSubmissionState::AcceptedPending,
+                turn_id: None,
+            }
         );
         let mut conflict = steering.clone();
         conflict.items[0].kind = SubmissionKind::SelectedTurn(uuid::Uuid::new_v4());
