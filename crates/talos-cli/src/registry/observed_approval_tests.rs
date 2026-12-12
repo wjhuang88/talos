@@ -834,9 +834,11 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
     let reopened = manager.get_session(&session.id).expect("reopen Session");
     assert_eq!(reopened.file_path, session.file_path);
     let history = reopened.read_messages().expect("history");
-    assert!(history.iter().any(
-        |message| matches!(message, Message::User { content } if content == "initial")
-    ));
+    assert!(
+        history
+            .iter()
+            .any(|message| matches!(message, Message::User { content } if content == "initial"))
+    );
     assert!(!history.iter().any(
         |message| matches!(message, Message::User { content } if content.contains("supplement"))
     ));
