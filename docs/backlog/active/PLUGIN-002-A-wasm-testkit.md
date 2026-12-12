@@ -17,7 +17,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The receiv
 | Governance Claim PR | #1278 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope; exact-head checks and merge decision recorded in #1278 |
-| Implementation PR | Not started |
+| Implementation PR | #1282 |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Record independent build, dependency tree and positive and negative guest evidence; hand off archive support and binary publication to stage 2. |
 
@@ -26,3 +26,9 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The receiv
 Build a standalone Rust target named talos-plugin-testkit using the production manifest, integrity and WASM execution boundaries. Document the author commands in both repositories. Validate a development Bundle directory without executing its guest, then run a bounded, isolated language probe with no production user configuration, model, network or live agent. Provide noninteractive outcomes and component-specific diagnostics for bad manifests, digests, unsupported ABI and failed probes. Exercise both received language bundles and shared negative fixtures against host and Kit.
 
 Run locked build, tests and dependency tree for this target. Record a clean-directory invocation using only the built executable and fixture bundles, including failure exit codes. Confirm no dependency on talos-agent, CLI, Desktop, TUI or model providers, and no reverse production dependency on the test tool. Review new public API or permission boundaries separately. Archive verification, released binaries, installation/discovery and real-device acceptance remain with their published stages.
+
+## Local verification on 2026-12-12
+
+Copied the standalone debug executable and both unpacked artifacts from talos-plugins CI run 48927767088 into an empty temporary directory. From that directory, `./kit verify rust` and `./kit verify python` each exited 0. Replacing the copied Rust provider with three invalid bytes made the same command exit 1 and identify the Rust artifact digest mismatch. The locked Test Kit integration suite passed all five cases, including unsupported ABI and mismatched manifest entry.
+
+Plugin authors can build their guests and run both Test Kit commands from the [receiving repository README](https://github.com/wjhuang88/talos-plugins/blob/a45ff353ce4017ac65f93450f762df3a7a1d7540/README.md#check-the-packaged-language-guests). The author instructions landed in talos-plugins PR #12.

@@ -79,3 +79,48 @@ fn unsupported_schema_fails_before_artifact_access() -> Result<()> {
     assert!(String::from_utf8_lossy(&result.stderr).contains("unsupported bundle schema version"));
     Ok(())
 }
+
+#[test]
+fn probe_accepts_plain_text_and_rejects_unsupported_abi() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    // ABI v1 returns the response pointer in the upper half and length in the lower half.
+    let packed = (2048_u64 << 32) | 11;
+    for (version, accepted) in [(1, true), (99, false)] {
+        let guest = wat::parse_str(format!(
+            r#"(module
+          (memory (export "memory") 1)
+          (data (i32.const 2048) "\22PlainText\22")
+          (func (export "talos_language_abi_version") (result i32) i32.const {version})
+          (func (export "talos_language_run") (param i32 i32) (result i64) i64.const {packed})
+        )"#
+        ))?;
+        setup(root.path(), &guest)?;
+        let result = run("verify", root.path())?;
+        assert_eq!(
+            result.status.success(),
+            accepted,
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn mismatched_language_entry_is_rejected_before_probe() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    setup(root.path(), b"original")?;
+    let path = root.path().join("manifest.toml");
+    let text = fs::read_to_string(&path)?;
+    fs::write(
+        path,
+        text.replace(
+            "language = \"fixture\"\nartifact = \"provider.wasm\"",
+            "language = \"fixture\"\nartifact = \"other.wasm\"",
+        ),
+    )?;
+    let result = run("test", root.path())?;
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("provider entry differs"));
+    Ok(())
+}
