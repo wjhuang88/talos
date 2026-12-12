@@ -26,9 +26,9 @@
 
 [I342: CI failure census](I342-ci-failure-census.md) — Complete.
 
-## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
+## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 
-[I339](I339-search-mcp-bounded-execution.md) / [Owner](../backlog/active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Active / Claimed PROPOSED via #1040**; bounded MCP search execution, I337 terminal; no default admission or supplier calls. Claim and activation ineffective until #1040 merges.
+[I339](I339-search-mcp-bounded-execution.md) / [Owner](../backlog/active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Complete / Closed**. #1040 activated the claim. #1059 and #1275 delivered bounded execution at `58c26fd9024629b9fc8f4e750be638ab9c57b588`. No supplier admission or default routing change.
 
 ## I337 / SEARCH-001-D2-T3 — Complete / Closed
 
