@@ -595,7 +595,6 @@ async fn i334_cli_actor_interrupts_selected_turn() {
     actor
         .adopt_runtime_lease(lease)
         .expect("adopt selected lease");
-    actor.set_generation(7);
     let session_generation = actor.generation();
     let selected_id = session.id.to_string();
     let drive = async {
@@ -609,7 +608,7 @@ async fn i334_cli_actor_interrupts_selected_turn() {
         // Keep the stream open so EOF cannot settle the turn.
         let _held = streams.recv().await.expect("provider entered");
         let mut started = None;
-        loop {
+        let cancelled = loop {
             let SessionEvent::TurnEvent {
                 session_id,
                 turn_id,
@@ -636,20 +635,21 @@ async fn i334_cli_actor_interrupts_selected_turn() {
                     let (target, first) = started.expect("started before completion");
                     assert_eq!(turn_id, target);
                     assert!(sequence > first);
-                    assert_eq!(status, TurnCompletionStatus::Cancelled);
-                    break;
+                    assert!(matches!(status, TurnCompletionStatus::Cancelled));
+                    break turn_id;
                 }
                 _ => {}
             }
-        }
+        };
         assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
         handle
             .sq_tx
             .send(SessionOp::Shutdown)
             .await
             .expect("shutdown");
+        cancelled
     };
-    tokio::time::timeout(Duration::from_secs(30), async {
+    let ((), cancelled) = tokio::time::timeout(Duration::from_secs(30), async {
         tokio::join!(actor.run(), drive)
     })
     .await
@@ -659,7 +659,23 @@ async fn i334_cli_actor_interrupts_selected_turn() {
     let reopened = manager.get_session(&session.id).expect("reopen selected");
     assert_eq!(reopened.file_path, session.file_path);
     let history = reopened.read_messages().expect("read history");
-    assert!(history.is_empty());
+    assert!(matches!(
+        history.as_slice(),
+        [Message::User { content }, Message::Assistant { content: notice, tool_calls, .. }]
+            if content == "interrupt selected turn"
+                && notice.starts_with("[Runtime notice: this turn was interrupted by the user.")
+                && tool_calls.is_empty()
+    ));
+    let outcomes = reopened
+        .read_turn_transcript_outcomes()
+        .expect("read outcomes");
+    assert_eq!(
+        outcomes,
+        [talos_session::TurnTranscriptOutcomeRecord::new(
+            cancelled,
+            talos_session::TurnTranscriptOutcome::Cancelled,
+        )]
+    );
     let after = foreign.snapshot_bytes().expect("foreign bytes");
     assert_eq!(after, foreign_bytes);
 }
