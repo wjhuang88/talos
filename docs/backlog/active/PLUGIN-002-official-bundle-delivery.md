@@ -107,6 +107,8 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 [PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
 
+[PLUGIN-002-B Test Kit binary distribution](PLUGIN-002-B-testkit-distribution.md) proposes the stage 2 host release and receiving CI handoff, dependent on stage 1.
+
 At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
 
 Both language guests share `plugins/languages/guest/src/lib.rs`, which imports `symbol.rs` and `symbol_queries.rs` directly from the host checkout. Stage 1 must replace both imports and exercise the exported guest build with no host source tree present.
