@@ -216,3 +216,12 @@ Technical feasibility does not imply confirmed distributed search/result-use rig
 ## D3-T4 I333 technical-only acceptance — 2026-11-22
 
 Separately governed [D3-T4/I333](SEARCH-001-D3-T4-bing-prepared-dual-host-integration.md) source [#994](https://github.com/wjhuang88/talos/pull/994) merged **Completion Commit `c3b75e1e118dff37f29d7f028c99ac2336ba7b59`** after [CI #4483](https://github.com/wjhuang88/talos/actions/runs/44868769900) attempt 4 **8/8 SUCCESS**, [independent Agent APPROVE](https://github.com/wjhuang88/talos/pull/994#issuecomment-7075229507) and merge-time CAS. Owner-first closeout records **only** the private, inert WWW-first/CN-fallback prepared-plan integration and nine offline Rust synthetic tests as Complete/Closed. Existing DDG-first → Bing CN default behavior is unchanged. Parent SEARCH-001/#624 and D3/#937 remain Open; #957 T3b live/default rights and real-region evidence remain BLOCKED/Unclaimed; historical #644 ZERO-ADMISSION unchanged, E/F/G/I not admitted.
+
+## Technical handoff after I339 — 2026-12-12
+
+| Track | Delivered scope | Remaining decision |
+|---|---|---|
+| [Hosted MCP / #848](SEARCH-001-D2-keyless-mcp-admission.md) | [I337](SEARCH-001-D2-T3-mcp-offline-observation.md) synthetic observation and [I339](SEARCH-001-D2-T4-mcp-bounded-execution.md) bounded execution. #1039 closed through #1280. | Exa and Parallel each lack admission evidence for distributed default access, output use, live compatibility, regional reachability and independence. |
+| [Bing / #937](SEARCH-001-D3-bing-direct-html-feasibility.md) | [I335 / #1001](SEARCH-001-D3-T5-bing-dual-runtime.md) implemented the explicit opt-in transport after I333. | #1000 tracks access and output rights. #957 retains the real-region and default activation gates. The two Bing hosts count as one provider family. |
+
+#624 remains open. These deliveries add zero admitted default providers. The historical #644 decision and E/F/G/I gates remain unchanged.
