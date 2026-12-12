@@ -23,6 +23,14 @@ pub enum InstallError {
     Cancelled,
 }
 
+/// Finalize the SHA-256 of an artifact and compare it with its manifest digest.
+pub fn verify_artifact_digest(hasher: Sha256, expected: &str) -> Result<(), InstallError> {
+    if format!("sha256:{:x}", hasher.finalize()) != expected {
+        return Err(InstallError::DigestMismatch);
+    }
+    Ok(())
+}
+
 /// Validate and atomically install a manually supplied Bundle directory.
 ///
 /// The source must contain a versioned `manifest.toml` and its declared artifact.
@@ -73,10 +81,7 @@ pub fn install_bundle_with_guard(
                 return Err(InstallError::Cancelled);
             }
         }
-        let actual = format!("sha256:{:x}", hasher.finalize());
-        if actual != expected {
-            return Err(InstallError::DigestMismatch);
-        }
+        verify_artifact_digest(hasher, expected)?;
     }
     let stage = destination.with_extension("staging");
     if let Some(parent) = destination.parent() {

@@ -6,6 +6,7 @@ members = [
     "crates/talos-provider",
     "crates/talos-agent",
     "crates/talos-plugin",
+    "crates/talos-plugin-testkit",
     # I009-S3 begin
     "crates/talos-mcp",
     # I009-S3 end

@@ -118,6 +118,7 @@ jobs:
           .github/workflows/actions-maintenance.yml
           .github/workflows/ci.yml
           .github/workflows/pages.yml
+          .github/workflows/plugin-testkit.yml
           .github/workflows/release.yml
           EOF
 

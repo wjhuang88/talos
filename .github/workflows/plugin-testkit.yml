@@ -1,0 +1,79 @@
+name: Standalone Plugin Test Kit
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'rust-toolchain.toml'
+      - 'crates/talos-core/**'
+      - 'crates/talos-permission/**'
+      - 'crates/talos-text/**'
+      - 'crates/talos-plugin/**'
+      - 'crates/talos-plugin-testkit/**'
+      - 'scripts/package_plugin_testkit.py'
+      - 'scripts/plugin_testkit_required.sh'
+      - 'scripts/test_plugin_testkit_release.py'
+      - 'scripts/verify_plugin_testkit_release.py'
+      - '.github/workflows/plugin-testkit.yml'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Qualify Test Kit (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { runner: macos-15, target: aarch64-apple-darwin }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin }
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    env:
+      KIT_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.event.pull_request.head.sha }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check incomplete and inconsistent release sets
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: python scripts/test_plugin_testkit_release.py
+      - name: Install Linux target compiler
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and verify standalone executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$KIT_TARGET" == *-musl ]]; then
+            export "CC_${KIT_TARGET//-/_}=musl-gcc"
+          fi
+          cargo build --release --locked -p talos-plugin-testkit --target "$KIT_TARGET"
+          version=$(cargo metadata --locked --no-deps --format-version 1 | python -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "talos-plugin-testkit"))')
+          suffix=""
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix=.exe; fi
+          python scripts/package_plugin_testkit.py "target/$KIT_TARGET/release/talos-plugin-testkit$suffix" "$KIT_TARGET" "$version" "$(git rev-parse HEAD)" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talos-plugin-testkit-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
