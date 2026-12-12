@@ -3948,6 +3948,27 @@ mod tests {
 
     #[tokio::test]
     async fn selected_turn_missed_final_request_returns_input_to_host() {
+        check_selected_turn_receipts(|builder, root, name| {
+            builder.durable_session(DurableSession::open_or_create(root, name).expect("session"))
+        })
+        .await;
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_sdk_local_profile_preserves_selected_turn_receipts() {
+        check_selected_turn_receipts(|builder, root, name| {
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(root);
+            builder
+                .durable_session_from_custom_local_profile(&profile, name)
+                .expect("profile binding")
+        })
+        .await;
+    }
+
+    async fn check_selected_turn_receipts(
+        bind: impl Fn(RuntimeBuilder, &std::path::Path, &str) -> RuntimeBuilder,
+    ) {
         tokio::time::timeout(Duration::from_secs(15), async {
             let root = tempfile::tempdir().expect("workspace");
             let entered = Arc::new(Notify::new());
@@ -3965,19 +3986,14 @@ mod tests {
             }
             let calls = Arc::new(AtomicUsize::new(0));
             let open = |name: &str| {
-                RuntimeBuilder::new()
-                    .provider(Arc::new(CountedGate(
-                        GatedModel {
-                            entered: entered.clone(),
-                            release: release.clone(),
-                        },
-                        calls.clone(),
-                    )))
-                    .durable_session(
-                        DurableSession::open_or_create(root.path(), name).expect("session"),
-                    )
-                    .build()
-                    .expect("runtime")
+                let builder = RuntimeBuilder::new().provider(Arc::new(CountedGate(
+                    GatedModel {
+                        entered: entered.clone(),
+                        release: release.clone(),
+                    },
+                    calls.clone(),
+                )));
+                bind(builder, root.path(), name).build().expect("runtime")
             };
             let mut runtime = open("expert");
             let sibling = open("sibling");

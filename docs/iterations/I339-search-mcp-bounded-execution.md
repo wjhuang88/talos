@@ -67,6 +67,8 @@ Preparation accepts a nonblank query of at most 4096 UTF-8 bytes and a requested
 
 A 401 or 403 ends the invocation with an authentication error, 429 with a rate-limit error, and 5xx with an HTTP error. Protocol, schema, tool, result and budget failures terminate the sequence. Cancellation, deadline expiry and loss of authority stop further sends. Authorization is checked at logical send boundaries. An already-started CONNECT/TLS/POST compound hop can finish after revocation. Cancellation after transmission cannot undo remote processing. For rollback, revert the isolated hosted execution change and its model dependency edge in the manifests and locks together, then rerun generic stdio and HTTP/SSE compatibility checks.
 
+Both hosted profiles pin the absence of `outputSchema`. Any declaration, including explicit `null`, fails with `hosted_mcp_schema` during `tools/list`, before the query is sent. The local result projection remains mandatory.
+
 Terminal errors use the following codes. Hosted suffixes below use the `hosted_mcp_` prefix.
 
 | Condition | Suffix |
@@ -89,3 +91,7 @@ The historical [macOS graph receipt](https://github.com/wjhuang88/talos/actions/
 ## Completion evidence
 
 None. Remain non-terminal until existing implementation evidence and owner-first closeout.
+
+## Merged implementation and administrative review checkpoint
+
+Implementation #1059 merged at `9673530b93dadc4836155de13c5e4326d04ceba6`; reviewed candidate `00c72f99b18ffd840a6eb1daf9b4dc1cb2a4d2c7`, integrated baseline `7014ea6f371d57bce5a36053e31861955aa51430`. [Native CI](https://github.com/wjhuang88/talos/actions/runs/48476362675) 12/12 and [expanded validation](https://github.com/wjhuang88/talos/actions/runs/48476390748) 5/5 passed, including strict Clippy. Maintainer limited platform acceptance to configured compilation targets; additional graph targets are not build claims. MSRV evidence is limited to tools/network. Maintainer authorized single-maintainer merge conditional on current-head review. [Copilot review](https://github.com/wjhuang88/talos/pull/1059#pullrequestreview-6274114182) was COMMENTED, not formal APPROVE. The merge occurred before a separately formatted independent verdict was recorded. [Retrospective request](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7628197336) is a comment, not a formal review. Administrative review must reconcile this evidence without backdating approval. Keep #1039 non-terminal until the review and owner-first closeout are complete. No supplier admission or default routing change.
