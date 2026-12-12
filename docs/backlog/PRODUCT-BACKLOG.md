@@ -4,7 +4,7 @@
 
 ## COMPUTER-001 / #1192 — managed computer use (intake only)
 
-[Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Complete in I355 (#1211) (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, remains Intake / Unclaimed; independent functional work may proceed after its own gates. I355 selects A only.
+[Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Complete in I355 (#1211) (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, remains Stage 0 specification / Claimed via #1271 upon merge; independent functional work may proceed after its own gates. I355 selects A only.
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
