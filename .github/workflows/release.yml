@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -49,12 +49,8 @@ jobs:
           test "$(git cat-file -t "$ref")" = tag
           commit=$(git rev-parse "$ref^{commit}")
           git merge-base --is-ancestor "$commit" origin/main
-          # Tags from before the Kit distribution workflow landed retain their original asset contract.
-          if git merge-base --is-ancestor afc34a40f7a0827646d05b1adf00091a618f6404 "$commit"; then
-            echo "kit=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "kit=false" >> "$GITHUB_OUTPUT"
-          fi
+          kit=$(bash scripts/plugin_testkit_required.sh afc34a40f7a0827646d05b1adf00091a618f6404 "$commit")
+          echo "kit=$kit" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - name: Check release availability
         env:
@@ -265,6 +261,8 @@ jobs:
   # ── Release: collect artifacts, checksum, publish ───────────────────────
   release:
     name: Create GitHub Release
+    permissions:
+      contents: write
     if: >-
       always() && !cancelled() &&
       needs.gate.result == 'success' &&

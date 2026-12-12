@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -10,6 +12,39 @@ from verify_plugin_testkit_release import verify
 
 
 class TestKitRelease(unittest.TestCase):
+    def test_only_older_recovery_can_skip_kit(self):
+        gate = Path(__file__).resolve().with_name("plugin_testkit_required.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                    cwd=tmp, text=True,
+                ).strip()
+
+            git("init", "-q")
+            git("commit", "-qm", "old", "--allow-empty")
+            old = git("rev-parse", "HEAD")
+            git("commit", "-qm", "kit", "--allow-empty")
+            first = git("rev-parse", "HEAD")
+            git("commit", "-qm", "new", "--allow-empty")
+            divergent = git("commit-tree", "HEAD^{tree}", "-m", "unrelated")
+            for event, boundary, target, code, result in (
+                ("push", first, first, 0, "true"),
+                ("push", first, "HEAD", 0, "true"),
+                ("workflow_dispatch", first, "HEAD", 0, "true"),
+                ("workflow_dispatch", first, old, 0, "false"),
+                ("push", first, old, 1, ""),
+                ("workflow_dispatch", first, divergent, 1, ""),
+                ("workflow_dispatch", "0" * 40, "HEAD", 128, ""),
+                ("push", first, "0" * 40, 128, ""),
+            ):
+                with self.subTest(event=event, boundary=boundary, target=target):
+                    run = subprocess.run(
+                        ["bash", gate, boundary, target], cwd=tmp, text=True, capture_output=True,
+                        env={**os.environ, "GITHUB_EVENT_NAME": event}, timeout=10,
+                    )
+                    self.assertEqual((run.returncode, run.stdout.strip()), (code, result), run.stderr)
+
     def test_verified_set_and_rejections(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

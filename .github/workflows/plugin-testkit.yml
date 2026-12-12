@@ -18,6 +18,7 @@ on:
       - 'crates/talos-plugin/**'
       - 'crates/talos-plugin-testkit/**'
       - 'scripts/package_plugin_testkit.py'
+      - 'scripts/plugin_testkit_required.sh'
       - 'scripts/test_plugin_testkit_release.py'
       - 'scripts/verify_plugin_testkit_release.py'
       - '.github/workflows/plugin-testkit.yml'
