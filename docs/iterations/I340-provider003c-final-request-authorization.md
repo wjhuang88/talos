@@ -173,3 +173,9 @@ New candidate `configured_endpoint_selection_cannot_expand_dynamic_enrollment` u
 ### Stage 11 — catalog path authorization (2026-12-12)
 
 [CI #5584](https://github.com/wjhuang88/talos/actions/runs/48924668596) passed 12/12 at `5572b68d4fb040ec4539306610944f54dfa60821` after the #5581 formatting failure. New C01 test `catalog_route_requires_independent_path_enrollment` takes the packaged ZenMux adapter preview URL through the production destination seal. It checks rejection under a same-origin grant for another path and acceptance under exact enrollment. This offline test covers URL selection and sealing only. Discovery, project loading, wire evidence, remaining matrix coverage and independent review stay open. Pending exact-head CI.
+
+### Stage 12 — single-use retryable responses (2026-12-12)
+
+[CI #5595](https://github.com/wjhuang88/talos/actions/runs/48929267123) stopped before Rust checks because the issue index lacked #1277. Integrated main `58c26fd9024629b9fc8f4e750be638ab9c57b588` via `cba3b181fce3d1ad0c17bf155d1d1aff4575f2f4` without overlapping I340 paths. Stage 11 remains unverified.
+
+C06 candidate `single_use_body_is_not_replayed_on_retryable_status` shares the 401 fixture and checks 429 and 500 independently with two retries available. Each requires the original terminal error, one body read, one matching POST, one acquisition and no replacement POST. This covers retryable HTTP statuses only. Pending exact-head CI and independent review.

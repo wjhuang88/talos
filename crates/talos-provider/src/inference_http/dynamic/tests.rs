@@ -624,6 +624,16 @@ async fn deadline_during_backoff_prevents_second_dispatch() {
 
 #[tokio::test]
 async fn single_use_body_is_sent_once_without_auth_recovery() {
+    assert_single_use_failure(401).await;
+}
+
+#[tokio::test]
+async fn single_use_body_is_not_replayed_on_retryable_status() {
+    assert_single_use_failure(429).await;
+    assert_single_use_failure(500).await;
+}
+
+async fn assert_single_use_failure(status: u16) {
     let fixture = Fixture::new();
     let lease = fixture.lease().await;
     let mut server = mockito::Server::new_async().await;
@@ -632,7 +642,7 @@ async fn single_use_body_is_sent_once_without_auth_recovery() {
         .match_query(mockito::Matcher::Exact("wire=one".into()))
         .match_header("authorization", "Bearer i340-synthetic-bearer")
         .match_body(PAYLOAD)
-        .with_status(401)
+        .with_status(status.into())
         .expect(1)
         .create_async()
         .await;
@@ -666,7 +676,10 @@ async fn single_use_body_is_sent_once_without_auth_recovery() {
             signal,
         )
         .await;
-    assert!(matches!(result, Err(AdmissionError::Unauthorized)));
+    match status {
+        401 => assert!(matches!(result, Err(AdmissionError::Unauthorized))),
+        _ => assert!(matches!(result, Err(AdmissionError::Status(code)) if code == status)),
+    }
     first.assert_async().await;
     forbidden.assert_async().await;
     assert_eq!(reads.load(Ordering::SeqCst), 1);
