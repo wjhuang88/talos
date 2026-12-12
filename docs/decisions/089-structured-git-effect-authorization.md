@@ -992,3 +992,47 @@ Checkout/Commit, denial/stale cases, exact-head locked CI/governance and
 independent review before activation or merge. Preserve #919 Open and retain
 the separate Push shell residual. This section does not claim production
 compatibility, successful tests, or independent acceptance.
+
+
+## I363 legacy Git command-level compatibility — proposed amendment (2026-12-12)
+
+**Proposed / non-operative.** #1268, effective claim #1269, design #1272.
+The maintainer's revised product direction supersedes pursuing I324 precise
+source reconstruction as the compatibility target, not the existing accepted
+runtime contract. This amendment requires independent security/API disposition
+and explicit acceptance before implementation. Historical I324 evidence remains
+intact; #919 remains open.
+
+For individually reviewed root Checkout and Commit cases, proven unsupported
+fixed attribute or configuration discovery before mutation and before consumption
+of a precise mutation grant may terminate precise preparation and nominate a
+distinct direct-argv native command stage within the invocation. Nomination
+confers no Read or Execute authority. Complete precise attribute/configuration
+source reconstruction is not required for this separate command-level contract.
+Unknown effects must be disclosed, not asserted absent. Preserve supported Git's
+precise path and all existing command-level policy restrictions, explicit Deny,
+mandatory enforcement boundaries, deadlines and process supervision. Refuse if
+the command-level contract cannot honor an applicable mandatory restriction.
+
+Require a fresh trusted human single-use approval even under ordinary Allow.
+Bind the exact executable, argv, cwd, repository identity, frozen environment,
+available admitted evidence, invocation, stage and policy revision; revalidate
+before consuming the distinct proof once at matching supervised dispatch.
+No model approval, reusable grant, extra unapproved preparation reads, shell
+interpolation, writer substitution or automatic retry. No transition on ambiguous
+failure, denial, cancellation, timeout, stale identity, exhausted budget or after
+mutation. No trusted human channel means refusal. Do not reopen consumed precise
+authority. Receiver/helper shell queries and late check-attr --source remain
+refusal-only in this initial scope. This does not claim precise effect equivalence
+or OS confinement.
+
+Reuse ordinary approval presentation with a short compatibility reason, exact
+command and cwd, and disclosed command scope including possible configured
+helpers. Only single-use approval or denial. Before acceptance, review actual
+eligibility classification, command policy enforcement and trusted approval
+producer/consumer boundaries. Before production enablement, independently review
+implementation and validate separate original Scoop Git 2.36.1 17 MiB Checkout
+and Commit fixtures and capable Git controls, including combined unsupported
+attribute/configuration queries, actual writer/effects, denial, cancellation,
+stale binding, replay and no duplicate writes. Update both READMEs and reconcile
+#919 scope without claiming historical precise-source acceptance.
