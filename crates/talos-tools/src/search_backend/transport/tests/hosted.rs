@@ -447,6 +447,30 @@ async fn hosted_search_wrong_version_schema_and_error_stop_before_next_send() {
 }
 
 #[tokio::test]
+async fn hosted_search_rejects_unpinned_output_schema_before_call() {
+    for (profile, name) in [
+        (Profile::Exa, "web_search_exa"),
+        (Profile::Parallel, "web_search"),
+    ] {
+        for schema in [Value::Null, json!("invalid"), json!({"type":"object"})] {
+            let mut tool = descriptor(name);
+            tool["outputSchema"] = schema;
+            let server = Server::new(vec![
+                init_response(),
+                initialized_response(),
+                rpc(2, json!({"tools":[tool]})),
+                rpc(3, result_value()),
+            ]);
+            assert!(matches!(
+                execute_search(&server, profile).await,
+                Err(HostedError::Schema)
+            ));
+            assert_eq!(server.count(), 3);
+        }
+    }
+}
+
+#[tokio::test]
 async fn hosted_search_invalid_list_or_rpc_stops_before_call_with_redacted_error() {
     let tool = descriptor("web_search_exa");
     let mut drifted = tool.clone();

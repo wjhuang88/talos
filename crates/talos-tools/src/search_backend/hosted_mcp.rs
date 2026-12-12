@@ -503,6 +503,7 @@ fn validate_tools(result: &Value, profile: Profile) -> Result<(), HostedError> {
     if result.get("nextCursor").is_some()
         || tools.len() != 1
         || tools[0].get("name").and_then(Value::as_str) != Some(profile.tool())
+        || tools[0].get("outputSchema").is_some()
         || tools[0].get("inputSchema") != Some(&pinned_schema())
     {
         return Err(HostedError::Schema);

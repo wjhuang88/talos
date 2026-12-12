@@ -1,3 +1,5 @@
+[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
+
 ## v0.11.7 / #1252
 
 [Patch release owner](tasks/2026-12-10-v0117-publication.md). Release candidate in #1256.

@@ -1,3 +1,5 @@
+[TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
+
 [I357 managed desktop host](active/COMPUTER-001-C-host-admission.md) — COMPUTER-001-C complete; implementation merged in #1218.
 
 [I356 desktop executor contract](active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
