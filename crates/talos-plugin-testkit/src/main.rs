@@ -11,7 +11,7 @@ use talos_text::wasm_provider::{
     ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response, validate_spans,
 };
 
-const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY";
+const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY\n       talos-plugin-testkit --version";
 
 fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
     let path = root.join(entry);
@@ -105,6 +105,11 @@ fn main() -> Result<()> {
     let execute = match command.to_str() {
         Some("validate") => false,
         Some("test" | "verify") => true,
+        Some("--version" | "-V") => {
+            ensure!(args.next().is_none(), USAGE);
+            println!("talos-plugin-testkit {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
         Some("--help" | "-h") => {
             println!("{USAGE}");
             return Ok(());

@@ -14,7 +14,7 @@
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
-[PLUGIN-002-B Test Kit binary distribution](backlog/active/PLUGIN-002-B-testkit-distribution.md) owns stage 2 host binary publication and the receiving CI handoff under claim #1284.
+[PLUGIN-002-B Test Kit binary distribution](backlog/active/PLUGIN-002-B-testkit-distribution.md) is in Review under claim #1284. The workflow is in #1285. Binary publication and pinned consumer CI remain open.
 
 [Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Stage 0 specification / Claimed via #1271 upon merge, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. I355 covers documentary feasibility only.
 
