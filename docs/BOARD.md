@@ -1,3 +1,5 @@
+[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
+
 ## v0.11.7 / #1252
 
 [Patch release owner](tasks/2026-12-10-v0117-publication.md). Release candidate in #1256.
@@ -8,7 +10,9 @@
 
 ## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
 
-[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Intake / Unclaimed, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. I355 covers documentary feasibility only.
+[PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
+
+[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189): Stage 0 specification / Claimed via #1271 upon merge, shared carrier and official delivery. In-repo incubation can proceed independently after child gates; extraction requires formal carrier and verified release. I355 covers documentary feasibility only.
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
@@ -30,9 +34,9 @@ All seven work items are complete. The [Epic acceptance record](backlog/active/T
 
 [Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
 
-## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
+## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 
-[Owner](backlog/active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [I339](iterations/I339-search-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Active / Claimed PROPOSED via #1040**; bounded MCP search execution, I337 terminal; no default admission or supplier calls. Claim and activation ineffective until #1040 merges.
+[Owner](backlog/active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [I339](iterations/I339-search-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Complete / Closed**. #1040 activated the claim. #1059 and #1275 delivered bounded execution at `58c26fd9024629b9fc8f4e750be638ab9c57b588`. No supplier admission or default routing change.
 
 ## GIT-FEATURE-001 / #1041 — standalone Git feature regression
 

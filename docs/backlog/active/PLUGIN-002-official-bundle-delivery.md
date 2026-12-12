@@ -1,6 +1,6 @@
 # PLUGIN-002 Official plugin bundle delivery
 
-Status: Intake / Unclaimed
+Status: In Progress (stage 0 specification)
 
 Source: [GitHub Issue #1189](https://github.com/wjhuang88/talos/issues/1189)
 
@@ -10,19 +10,27 @@ Track the proposed standalone plugin project and user-level official bundle disc
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Cross-repository official plugin bundle delivery |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | Stage 0 documentary contract and migration specification |
+| Claimed At | 2026-12-12 |
 | Source Issue | #1189 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-06 |
-| Handoff / Release Condition | Select a bounded delivery phase after reconciling existing plugin owners |
+| Governance Claim PR | #1271 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer selected local stage 0 plan; exact-head governance checks and merge evidence tracked in #1271 |
+| Implementation PR | #1276 |
+| Last Updated | 2026-12-12 |
+| Handoff / Release Condition | Publish reviewed stage 0 specification, record remaining decision gates and release this slice before component implementation |
 
+
+## Stage 0 claim scope
+
+[Official delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md) records the proposed format, lifecycle and acceptance for review.
+
+The receiving repository baseline is published. Select only the documentary decision and ownership slice for stage 0. Its deliverable is a reviewable contract and migration specification covering the archive, integrity, publisher trust, installation and discovery state, session selection, process envelope, independent Test Kit, compatibility matrix and release policy. Record dependencies, executable acceptance and receiving owners for stages 1–7. Verify the specification against both repositories and existing domain owners. Maintain separate approval for production security decisions.
+
+Selection carries forward the I363 inventory. Its Git work and the runtime/provider candidates in #1240 and #1089 retain their owners. Computer qualification, language composition and BrowserHost remain with #1192, #616 and #452. No component changes owner in this slice.
 
 ## Incubate and Extract — maintainer direction 2026-12-06
 
@@ -40,7 +48,7 @@ Migration gates, for each domain:
 3. Integrate official carrier and Bundle on host, verify install, disabled/missing/incompatible handling, new-session upgrades/revocation/rollback and real authorized calls; no source path or temporary bridge dependency.
 4. Switch artifact source, establish single authoritative implementation in plugin repo; remove old source/build tasks and test-only bridge after switch, retain host contract/negative fixtures. No indefinite dual maintenance. Record both repositories' commits, exact-head CI/review, digests and owner-first closure; rollback uses verified prior release, not divergent source.
 
-Status remains Intake / Unclaimed; no stage or ADR accepted, no implementation authorization. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
+Stage 0 documentary work becomes effective upon #1271 merge. Production stages require their own accepted decisions and claims. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
 
 ## Stage 0 requirement and Issue migration
 
@@ -92,6 +100,8 @@ Stage 0 delivers the reviewed mapping. At component cutover, transfer whole Issu
 | #1189 (open) | Retain as cross-repository index. Talos owns installer, discovery, carrier and Test Kit release. The plugin repository owns examples, pinned Test Kit consumption and official Bundle publication. | Record both release revisions and artifact digests before stage 7 installed-host verification. |
 
 ## Stage 0 Test Kit and language extraction baseline
+
+[PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
 
 At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
 

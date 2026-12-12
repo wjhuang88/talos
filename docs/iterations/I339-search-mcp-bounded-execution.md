@@ -1,6 +1,6 @@
 # Iteration I339: Bounded Hosted MCP Search Execution (SEARCH-001-D2-T4)
 
-> Document status: Active / Claimed
+> Document status: Complete / Closed
 > Published plan date: 2026-11-27
 > Planned objective: implement a bounded, inactive-by-default search-scoped MCP execution path; no admission or external traffic.
 > MVP deliverable: runnable local-only Rust execution and negative fixtures, with approved dependency and authority boundary.
@@ -10,18 +10,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 |
 | Work Slice | D2-T4 / #1039: bounded inactive search-only MCP execution, reviewed dependency seam and local fixtures; no provider registration, live/default traffic or rights grant |
 | Claimed At | 2026-11-27 |
 | Source Issue | #1039 |
 | Governance Claim PR | #1040 |
-| Authorization Mode | Independent review |
-| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Production source requires independent protected review. |
-| Implementation PR | #1059 |
-| Last Updated | 2026-12-06 |
-| Handoff / Release Condition | Independent protected Network/API/security review, exact-head CI and merge-time CAS. |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Independent technical review and separate maintainer authorization for #1275 at `5f556a0aab2fd2607ad736c7708c6dea57d0b3ab` are recorded below. |
+| Implementation PR | #1059, #1275 |
+| Last Updated | 2026-12-12 |
+| Handoff / Release Condition | Execution only. No supplier admission, billing or routing change. |
 
 ## Published baseline
 
@@ -67,6 +67,8 @@ Preparation accepts a nonblank query of at most 4096 UTF-8 bytes and a requested
 
 A 401 or 403 ends the invocation with an authentication error, 429 with a rate-limit error, and 5xx with an HTTP error. Protocol, schema, tool, result and budget failures terminate the sequence. Cancellation, deadline expiry and loss of authority stop further sends. Authorization is checked at logical send boundaries. An already-started CONNECT/TLS/POST compound hop can finish after revocation. Cancellation after transmission cannot undo remote processing. For rollback, revert the isolated hosted execution change and its model dependency edge in the manifests and locks together, then rerun generic stdio and HTTP/SSE compatibility checks.
 
+Both hosted profiles pin the absence of `outputSchema`. Any declaration, including explicit `null`, fails with `hosted_mcp_schema` during `tools/list`, before the query is sent. The local result projection remains mandatory.
+
 Terminal errors use the following codes. Hosted suffixes below use the `hosted_mcp_` prefix.
 
 | Condition | Suffix |
@@ -82,10 +84,27 @@ Transport errors retain the `search_transport_` prefix. Scope, authority, proxy,
 
 ### Source validation and graph provenance
 
-[CI #5244](https://github.com/wjhuang88/talos/actions/runs/47669394398) passed all 12 jobs on `a315f8cd7e1ad35075a4b91a7ad17c19743ce934` against `36923e7584bdeb086480ed340f2afe59c521dbe6`, including native workspace validation and issue/owner reconciliation. The [advisory source review](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7460232446) found no blocking source issue. Protected authorization and merge-time CAS remain open.
+[CI #5244](https://github.com/wjhuang88/talos/actions/runs/47669394398) passed all 12 jobs on `a315f8cd7e1ad35075a4b91a7ad17c19743ce934` against `36923e7584bdeb086480ed340f2afe59c521dbe6`, including native workspace validation and issue/owner reconciliation. The [advisory source review](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7460232446) found no blocking source issue. Authorization and merge-time CAS were still open at that checkpoint.
 
-The historical [macOS graph receipt](https://github.com/wjhuang88/talos/actions/runs/47315352932/job/144982678612) executed the [locked graph assertions](https://github.com/wjhuang88/talos/blob/680edbb278d4e12f3ccf4d5bcdb4878b8e0384e6/scripts/i339_final_graph_receipt.py) at `680edbb2` against `73667070`. The job passed the graph assertions even though the overall workflow failed. This receipt covers five target-specific normal trees, isolated network activation, SDK feature selection and workspace rmcp rows. The later inspection at `9766061a` has no linked execution receipt here. At `3e162eaf` the five-target receipt and two musl target trees passed against `36923e75`. Windows Desktop normal/build/dev trees added only feature-empty rmcp for both architectures. See [PR #1059](https://github.com/wjhuang88/talos/pull/1059) for the commands and [CI #5246](https://github.com/wjhuang88/talos/actions/runs/47735241923) for the 12 native and governance job results. Archived command output and expanded build/MSRV dispositions remain pending. Native CI success alone does not establish these results.
+The historical [macOS graph receipt](https://github.com/wjhuang88/talos/actions/runs/47315352932/job/144982678612) executed the [locked graph assertions](https://github.com/wjhuang88/talos/blob/680edbb278d4e12f3ccf4d5bcdb4878b8e0384e6/scripts/i339_final_graph_receipt.py) at `680edbb2` against `73667070`. The job passed the graph assertions even though the overall workflow failed. This receipt covers five target-specific normal trees, isolated network activation, SDK feature selection and workspace rmcp rows. The later inspection at `9766061a` has no linked execution receipt here. At `3e162eaf` the five-target receipt and two musl target trees passed against `36923e75`. Windows Desktop normal/build/dev trees added only feature-empty rmcp for both architectures. See [PR #1059](https://github.com/wjhuang88/talos/pull/1059) for the commands and [CI #5246](https://github.com/wjhuang88/talos/actions/runs/47735241923) for the 12 native and governance job results. This historical run alone did not establish expanded build or MSRV coverage. Native CI success alone does not establish these results.
+
+## Historical checkpoint after #1059 and before #1275
+
+Implementation #1059 merged at `9673530b93dadc4836155de13c5e4326d04ceba6`; reviewed candidate `00c72f99b18ffd840a6eb1daf9b4dc1cb2a4d2c7`, integrated baseline `7014ea6f371d57bce5a36053e31861955aa51430`. [Native CI](https://github.com/wjhuang88/talos/actions/runs/48476362675) 12/12 and [expanded validation](https://github.com/wjhuang88/talos/actions/runs/48476390748) 5/5 passed, including strict Clippy. Maintainer limited platform acceptance to configured compilation targets; additional graph targets are not build claims. MSRV evidence is limited to tools/network. Maintainer authorized single-maintainer merge conditional on current-head review. [Copilot review](https://github.com/wjhuang88/talos/pull/1059#pullrequestreview-6274114182) was COMMENTED, not formal APPROVE. The merge occurred before a separately formatted independent verdict was recorded. [Retrospective request](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7628197336) is a comment, not a formal review. Administrative review must reconcile this evidence without backdating approval. Keep #1039 non-terminal until the review and owner-first closeout are complete. No supplier admission or default routing change.
 
 ## Completion evidence
 
-None. Remain non-terminal until existing implementation evidence and owner-first closeout.
+Completion Commit: 58c26fd9024629b9fc8f4e750be638ab9c57b588
+
+The independent Agent review of #1059 found one blocking descriptor validation gap. [#1275](https://github.com/wjhuang88/talos/pull/1275) rejects any declared `outputSchema` before sending the query. Reviewer `review1059` approved the correction at `5f556a0aab2fd2607ad736c7708c6dea57d0b3ab` after checking the parent and full tree. The maintainer separately accepted that technical review and authorized the single-maintainer merge with the expected head. The review is recorded in the PR description. No GitHub approval or retroactive approval of #1059 is claimed.
+
+[CI #5587](https://github.com/wjhuang88/talos/actions/runs/48925641828) passed 12/12 jobs. Close #1039 only after this record lands on main. #848 and #624 remain open for separate admission decisions. Neither provider is enabled by default or approved for live traffic.
+
+### Final verification
+
+Rust 1.99.0 local commands exited 0 on the tree published in #1275.
+
+- `cargo test --locked -p talos-tools --no-default-features --features network --lib` passed 533 tests with none ignored. The 14 hosted search tests include `hosted_search_rejects_unpinned_output_schema_before_call` (two profiles × three declarations, exactly three POSTs) and `hosted_search_both_profiles_exact_four_posts_and_projection` (four POSTs when absent).
+- `cargo clippy --locked -p talos-tools --no-default-features --features network --lib --tests -- -D warnings` passed.
+
+The [macOS preflight](https://github.com/wjhuang88/talos/blob/5f556a0aab2fd2607ad736c7708c6dea57d0b3ab/scripts/release_preflight.sh#L45-L48) in CI #5587 passed workspace fmt, locked check, strict Clippy and locked tests. Generic MCP coverage includes `mock_stdio_roundtrip_tools_list_and_call` and `legacy_sse_discovered_and_explicit_endpoints_support_tools`. Workspace results are from CI. The earlier expanded graph and MSRV checks apply to #1059 only. No additional platform or live vendor compatibility is inferred.
