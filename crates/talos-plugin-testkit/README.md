@@ -26,4 +26,4 @@ printf '%s  %s\n' "$EXPECTED_SHA256" "$binary" | sha256sum --check - &&
   "./$binary" verify path/to/bundle
 ```
 
-On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. The stage 1 binary accepts unpacked schema 1 language directories and guest ABI 1.
+On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. The stage 1 binary accepts unpacked schema 1 language directories and guest ABIs 1 and 2.

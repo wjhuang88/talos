@@ -34,6 +34,7 @@ jobs:
       pull-requests: read
     outputs:
       commit: ${{ steps.target.outputs.commit }}
+      kit: ${{ steps.target.outputs.kit }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +49,12 @@ jobs:
           test "$(git cat-file -t "$ref")" = tag
           commit=$(git rev-parse "$ref^{commit}")
           git merge-base --is-ancestor "$commit" origin/main
+          # Tags from before the Kit landed retain their original asset contract.
+          if git merge-base --is-ancestor 42e179c5f86c9e72ecda09fcfda248db02c0d636 "$commit"; then
+            echo "kit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "kit=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - name: Check release availability
         env:
@@ -247,6 +254,7 @@ jobs:
           path: target/release/talos-x86_64-windows.zip
 
   build-testkit:
+    if: needs.gate.outputs.kit == 'true'
     needs: gate
     permissions:
       contents: read
@@ -257,6 +265,14 @@ jobs:
   # ── Release: collect artifacts, checksum, publish ───────────────────────
   release:
     name: Create GitHub Release
+    if: >-
+      always() && !cancelled() &&
+      needs.gate.result == 'success' &&
+      needs.build-macos-arm.result == 'success' && needs.build-macos-intel.result == 'success' &&
+      needs.build-linux-x86.result == 'success' && needs.build-linux-arm.result == 'success' &&
+      needs.build-windows.result == 'success' &&
+      ((needs.gate.outputs.kit == 'true' && needs.build-testkit.result == 'success') ||
+       (needs.gate.outputs.kit == 'false' && needs.build-testkit.result == 'skipped'))
     needs: [gate, build-macos-arm, build-macos-intel, build-linux-x86, build-linux-arm, build-windows, build-testkit]
     runs-on: ubuntu-latest
     steps:
@@ -272,6 +288,7 @@ jobs:
           merge-multiple: true
 
       - name: Verify downloaded Test Kit binaries
+        if: needs.gate.outputs.kit == 'true'
         env:
           SOURCE_COMMIT: ${{ needs.gate.outputs.commit }}
         run: python3 scripts/verify_plugin_testkit_release.py dist "${RELEASE_TAG#v}" "$SOURCE_COMMIT"
@@ -297,6 +314,7 @@ jobs:
 
       - name: Build release notes
         env:
+          HAS_KIT: ${{ needs.gate.outputs.kit }}
           IS_PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           set -euo pipefail
@@ -371,7 +389,9 @@ jobs:
             echo
             echo "Each host application archive contains a single \`talos\` (or \`talos.exe\`) binary."
             echo
-            echo "Standalone Plugin Test Kit binaries are named talos-plugin-testkit-<target> (with .exe on Windows). Each has a matching JSON record with its version, target, compatible contract and SHA-256."
+            if [[ "$HAS_KIT" == true ]]; then
+              echo "Standalone Plugin Test Kit binaries are named talos-plugin-testkit-<target> (with .exe on Windows). Each has a matching JSON record with its version, target, compatible contract and SHA-256."
+            fi
           } > RELEASE_BODY.md
 
       - name: Create GitHub Release

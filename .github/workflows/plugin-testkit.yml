@@ -8,6 +8,14 @@ on:
         required: true
   pull_request:
     paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'rust-toolchain.toml'
+      - 'crates/talos-core/**'
+      - 'crates/talos-permission/**'
+      - 'crates/talos-text/**'
+      - 'crates/talos-plugin/**'
       - 'crates/talos-plugin-testkit/**'
       - 'scripts/package_plugin_testkit.py'
       - 'scripts/verify_plugin_testkit_release.py'
