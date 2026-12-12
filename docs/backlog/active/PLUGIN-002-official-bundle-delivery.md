@@ -111,7 +111,7 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 [PLUGIN-002-D](PLUGIN-002-D-signed-offline-installation.md) / [I366](../../iterations/I366-signed-offline-installation.md) completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189. [Plugin #26](https://github.com/wjhuang88/talos-plugins/issues/26) owns disposable candidate signing. Online source policy, production keys, discovery, activation, #616 same-session acceptance, Browser, Computer and publication remain open.
 
-[PLUGIN-002-E](PLUGIN-002-E-tbnd.md) / [I367](../../iterations/I367-tbnd.md) proposes the single `.tbnd` format with [ADR-118](../../decisions/118-tbnd.md) before discovery. [Plugin #31](https://github.com/wjhuang88/talos-plugins/issues/31) owns the receiving change. No ZIP fallback, release or activation.
+[PLUGIN-002-E](PLUGIN-002-E-tbnd.md) / [I367](../../iterations/I367-tbnd.md) takes the single `.tbnd` format with [ADR-118](../../decisions/118-tbnd.md) upon #1297 merge before discovery. [Plugin #31](https://github.com/wjhuang88/talos-plugins/issues/31) owns the receiving change. No ZIP fallback, release or activation.
 
 [PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

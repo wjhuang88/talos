@@ -572,4 +572,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I367 single TBND distribution format
 
-[I367](I367-tbnd.md) / [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) proposed for #1189.
+[I367](I367-tbnd.md) / [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) becomes active upon #1297 merge for #1189.

@@ -1,6 +1,6 @@
 # I367 Single TBND distribution format
 
-Status: Proposed
+Status: Active upon #1297 merge
 
 The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this claim. This table mirrors it. A reviewed governance merge is required for claim, activation and [ADR-118](../decisions/118-tbnd.md).
 
@@ -8,13 +8,13 @@ The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this clai
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-E single TBND file format for host validation, signed installation, rollback and standalone Kit |
 | Claimed At | 2026-12-13 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1297 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer chose .tbnd and direct replacement. Require independent API and security review, exact-head checks and a separate merge decision. No release. |
 | Implementation PR | Not started |

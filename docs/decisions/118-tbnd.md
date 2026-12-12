@@ -1,6 +1,6 @@
 # ADR-118 One Talos Bundle file format
 
-Status: Proposed under [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) for [#1189](https://github.com/wjhuang88/talos/issues/1189). Requires independent security and API review and the governance merge. The maintainer chose the `.tbnd` name and direct replacement of the unpublished ZIP candidate.
+Status: Accepted upon independent review and merge of #1297 under [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) for [#1189](https://github.com/wjhuang88/talos/issues/1189). Requires independent security and API review and the governance merge. The maintainer chose the `.tbnd` name and direct replacement of the unpublished ZIP candidate.
 
 ## Decision
 

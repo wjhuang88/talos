@@ -1,18 +1,18 @@
 # PLUGIN-002-E Single TBND distribution format
 
-Status: Proposed for [I367](../../iterations/I367-tbnd.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). Ownership and activation require a finalized governance merge.
+Status: In Progress upon #1297 merge for [I367](../../iterations/I367-tbnd.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). Ownership and activation require a finalized governance merge.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-E single TBND file format for host validation, signed installation, rollback and standalone Kit |
 | Claimed At | 2026-12-13 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1297 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer chose .tbnd and direct replacement. Require independent API and security review, exact-head checks and a separate merge decision. No release. |
 | Implementation PR | Not started |
