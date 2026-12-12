@@ -1,6 +1,6 @@
 # PLUGIN-002-A Standalone WASM Bundle Test Kit
 
-Status: Proposed
+Status: In Progress upon #1278 merge
 
 Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The receiving [language workspace](https://github.com/wjhuang88/talos-plugins/pull/7) supplies the first real inputs. This child owns the stage 1 test harness for the current explicit schema 1 directory and language guest ABI. The parent retains archive and publisher decisions, production discovery and process carriers.
 
@@ -8,15 +8,15 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The receiv
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Standalone directory and WASM language Test Kit |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-12 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1278 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer selected the official Bundle delivery scope; exact-head checks and merge decision recorded in #1278 |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Record independent build, dependency tree and positive and negative guest evidence; hand off archive support and binary publication to stage 2. |
