@@ -67,3 +67,43 @@ The Agent should retain one pending request bound to the reviewed adapter, invoc
 Test separate 17 MiB Checkout and Commit on original Scoop Git 2.36.1 and capable comparator. Combined unsupported attribute/configuration discovery must be eligible for the command-level route when all command-level gates pass; verify actual writer and repository effects. Test capable Git unchanged, unsupported lookalikes, explicit Deny, incompatible mandatory restrictions, no trusted human channel, ordinary Allow/session without human response, denial, cancellation, timeout, stale binding, replay, no duplicate writes and truthful partial effects. Distinguish unknown precise source evidence from missing evidence required by the command-level contract. Audit actual policy evaluator and supported host input handlers; prove no bypass of existing command-level constraints. Document six query dispositions and update both READMEs after validation. #919 original precise-source acceptance is superseded as a product target by maintainer direction, but issue closure and formal scope reconciliation remain pending governed acceptance and native evidence.
 
 Independent security/API review and explicit ADR acceptance remain required before production implementation. No production code changed, no local Rust validation claimed. Earlier draft's mandatory complete configuration-source discovery and transitive precise effect proof are superseded; the historical source audit above remains evidence, not operative requirements.
+
+## Implementation decision checkpoint — maintainer direction 2026-12-12
+
+Use the existing command-level policy implementation, not a second permission
+system. The source audit of talos-permission/src/native_pull_command.rs confirms
+that command_tool already recognizes git:checkout-command and git:commit-command.
+native_pull_command_restriction routes non-Pull capabilities through
+ordinary_transitive_effect_restriction: scoped explicit Ask on unknown
+transitive effects refuses; transitive_effect_restriction conservatively refuses
+active non-Internal Deny and preserves explicit human checkpoints. Reuse these
+checks, the exact native command facet and the existing frozen command and
+supervisor. Do not change policy precedence or relax these conservative checks.
+
+Implement in the following order after the design gate:
+1. Typed unsupported fixed-query outcome, restricted to reviewed early root
+   Checkout/Commit sites. Preserve all other errors and existing budgets.
+2. Separate command stage using existing command capabilities and fresh plan
+   identity, without manufacturing a completed precise plan.
+3. Internal Standard/HumanOnce approval requirement (names illustrative).
+   Evaluate policy first; Deny wins. HumanOnce forces fresh approval even on
+   Allow or existing session grant, disables model assessment and persistent
+   grant, and requires a live response through a trusted host channel.
+   Reuse existing permission admission and one-use proof; ensure an ordinary
+   proof cannot authorize this stage. No new credential service or
+   cryptographic human attestation is required within the trusted host boundary.
+   Arbitrary SDK resolver attribution is not trusted host registration.
+4. Adapt terminal and typed TUI channels, then Desktop only after its input
+   boundary is verified. Keep ordinary layout, remove persistent option in
+   both rendering and input handling for HumanOnce. Headless, generic SDK and
+   MCP without verified trusted interaction refuse. Test the actual dispatch
+   path and cancellation/revision fencing, not just mock resolver labels.
+5. Run negative policy/proof/eligibility tests, capable Git regressions and
+   separate native Scoop Git Checkout/Commit acceptance; record exact writer
+   and effects and update user documentation.
+
+The design review assesses this contract and its feasibility, not a claim
+that implementation tests have already passed. Implementation PRs require
+independent protected-scope security/API review before merge; design acceptance
+does not waive it. Existing runtime behavior remains unchanged until reviewed
+implementation. The initial scope is root Checkout/Commit only.
