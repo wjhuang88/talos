@@ -362,3 +362,56 @@ async fn cancel_during_transport_backoff_prevents_second_dispatch() {
     .await
     .expect("bounded cancellation during backoff");
 }
+
+#[tokio::test]
+async fn truncated_response_after_delivery_is_terminal_without_replay() {
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let (origin, url) = listener().await;
+    let destination = Destination::fixture(fixture.binding, url.clone()).expect("destination");
+    let sender = Sender::new(destination).expect("client");
+    let (_cancel, signal) = cancellation_pair();
+    let (delivered, observed) = tokio::sync::oneshot::channel();
+    let operation = async {
+        let mut response = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                selected(fixture.binding, request(url)),
+                policy(ReplayPermission::AdapterVerified, 2),
+                deadline(),
+                signal,
+            )
+            .await
+            .expect("admitted response");
+        let mut output = Vec::new();
+        while output.len() < b"partial".len() {
+            let chunk = response.chunk().await.expect("chunk").expect("bytes");
+            output.extend_from_slice(&chunk);
+        }
+        assert_eq!(output.as_slice(), b"partial");
+        delivered.send(()).expect("consumer observed bytes");
+        let error = response.chunk().await.expect_err("truncated response");
+        assert!(matches!(error, AdmissionError::Transport));
+        assert_eq!(error.to_string(), "inference dispatch failed");
+        assert!(response.chunk().await.expect("closed response").is_none());
+    };
+    let wire = async {
+        let mut socket = accept(&origin, "Bearer i340-synthetic-bearer").await;
+        let prefix = b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial";
+        socket.write_all(prefix).await.expect("partial response");
+        observed.await.expect("delivery before truncation");
+        socket.shutdown().await.expect("early EOF");
+    };
+    tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(operation, wire);
+    })
+    .await
+    .expect("bounded stream termination");
+    assert!(origin.accept().now_or_never().is_none());
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    fixture
+        .resolver
+        .validate_current(fixture.binding, lease, deadline())
+        .expect("transport failure preserves the lease");
+}

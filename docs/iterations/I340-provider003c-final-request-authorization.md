@@ -179,3 +179,9 @@ New candidate `configured_endpoint_selection_cannot_expand_dynamic_enrollment` u
 [CI #5595](https://github.com/wjhuang88/talos/actions/runs/48929267123) stopped before Rust checks because the issue index lacked #1277. Integrated main `58c26fd9024629b9fc8f4e750be638ab9c57b588` via `cba3b181fce3d1ad0c17bf155d1d1aff4575f2f4` without overlapping I340 paths. Stage 11 remains unverified.
 
 C06 candidate `single_use_body_is_not_replayed_on_retryable_status` shares the 401 fixture and checks 429 and 500 independently with two retries available. Each requires the original terminal error, one body read, one matching POST, one acquisition and no replacement POST. This covers retryable HTTP statuses only. Pending exact-head CI and independent review.
+
+### Stage 13 — transport failure after delivery (2026-12-12)
+
+[CI #5600](https://github.com/wjhuang88/talos/actions/runs/48929803757) passed 12/12 at `c25d6284b579138a1d56b813021d1983717ac807`. Windows job 150489943632 and macOS job 150489943647 both report passes for `catalog_route_requires_independent_path_enrollment` and `single_use_body_is_not_replayed_on_retryable_status`. Integrated main `1c5c08666b0ba2937e72c0c4ffc2c216ad2bf0b7` via `3c6feaaf70238ea06ec2ada5d241f025511f0404`.
+
+C06 candidate `truncated_response_after_delivery_is_terminal_without_replay` waits for consumer acknowledgment before closing a short HTTP 200 body. With two retries available it requires a terminal transport error, no subsequent bytes or queued connection, one acquisition and a current lease. This exercises the dynamic byte stream, not an adapter event parser. Exact-head CI and independent review pending.
