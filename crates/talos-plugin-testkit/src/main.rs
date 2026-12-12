@@ -55,22 +55,30 @@ fn check(root: &Path, execute: bool) -> Result<()> {
     );
     let bytes = read_entry(&root, Path::new(&declaration.artifact), 64 * 1024 * 1024)
         .with_context(|| format!("{name}: reading provider"))?;
-    let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
-    ensure!(
-        manifest.bundle.digest.as_deref() == Some(&actual),
-        "{name}: missing or mismatched artifact digest"
-    );
+    let digest_error = || format!("{name}: missing or mismatched artifact digest");
+    let actual = manifest
+        .bundle
+        .digest
+        .as_deref()
+        .with_context(digest_error)?;
+    talos_plugin::install::verify_artifact_digest(Sha256::new_with_prefix(&bytes), actual)
+        .with_context(digest_error)?;
     if execute {
-        probe(&bytes, declaration.language).with_context(|| format!("{name}: language probe"))?;
+        probe(
+            Path::new(&declaration.artifact),
+            &bytes,
+            declaration.language,
+        )
+        .with_context(|| format!("{name}: language probe"))?;
     }
     println!("{name} {} {actual}", manifest.bundle.version);
     Ok(())
 }
 
-fn probe(bytes: &[u8], language: String) -> Result<()> {
+fn probe(path: &Path, bytes: &[u8], language: String) -> Result<()> {
     let limits = WasmProviderLimits::default();
     let runtime = Arc::new(WasmRuntime::new(limits.fuel, 500)?);
-    let module = WasmModule::from_bytes(runtime, bytes)?;
+    let module = WasmModule::from_artifact(runtime, path, bytes)?;
     let provider = WasmLanguageProvider::new(limits);
     provider.validate_module(&module)?;
     let request = ProviderRequest {

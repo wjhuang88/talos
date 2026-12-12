@@ -86,15 +86,24 @@ fn probe_accepts_plain_text_and_rejects_unsupported_abi() -> Result<()> {
     // ABI v1 returns the response pointer in the upper half and length in the lower half.
     let packed = (2048_u64 << 32) | 11;
     for (version, accepted) in [(1, true), (99, false)] {
-        let guest = wat::parse_str(format!(
+        let guest = format!(
             r#"(module
           (memory (export "memory") 1)
           (data (i32.const 2048) "\22PlainText\22")
           (func (export "talos_language_abi_version") (result i32) i32.const {version})
           (func (export "talos_language_run") (param i32 i32) (result i64) i64.const {packed})
         )"#
-        ))?;
-        setup(root.path(), &guest)?;
+        );
+        setup(root.path(), guest.as_bytes())?;
+        fs::rename(
+            root.path().join("provider.wasm"),
+            root.path().join("provider.wat"),
+        )?;
+        let manifest = root.path().join("manifest.toml");
+        fs::write(
+            &manifest,
+            fs::read_to_string(&manifest)?.replace("provider.wasm", "provider.wat"),
+        )?;
         let result = run("verify", root.path())?;
         assert_eq!(
             result.status.success(),
