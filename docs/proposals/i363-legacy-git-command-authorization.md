@@ -45,3 +45,12 @@ Independent security/API review and separate maintainer acceptance required befo
 - Candidate design: a distinct command-level admission stage, only after reviewed eligibility and before mutation, or a separately authorized invocation if the shared policy pipeline cannot represent the stage safely. Never synthesize a completed precise plan. Existing FrozenCommand is a representation, not authority.
 
 Remaining blockers: trace the shared Agent/MCP human-only producer and policy compatibility checks, proof consumer and actual process dispatch; establish which retained checks are mandatory for each candidate. In particular, a target-tree check may fail inside execute_admitted after the precise proof was consumed: exclude this late site from automatic transition until no-mutation and fresh-admission semantics are demonstrated. Initial root Checkout/Commit eligibility is conditional, not approved. No production changes.
+
+## Shared Agent admission audit
+
+- talos-agent/src/tool_execution.rs:957–1045 builds PermissionAuthorizationRequest from actual profile and input, rejects ambiguous evidence, requires plan identity and filters prepared command evidence to registered built-ins before authorize_prepared_plan_with_evidence.
+- permission_pipeline.rs:939–1000 evaluates policy first; Allow can bypass resolver, Deny returns immediately, Ask may use model assessment unless explicit Ask. Consequently neither existing Ask nor FrozenCommand alone guarantees human-only admission. A trusted internal stage requirement must force a fresh human checkpoint even when ordinary policy permits Allow, without overriding Deny or policy incompatibility.
+- permission_pipeline.rs:213–243 distinguishes ObservedHuman from legacy unattributed choices. Require observed human attribution and AllowOnce; reject Session, legacy/unattributed or model responses. The existing grant_source default at 497 is not proof of observed human input.
+- Preserve registered builtin trust, plan identity, stage deadline and permission revision binding. Do not let model input or plugin evidence set or remove the requirement. Verify actual attribution propagation and MCP/SDK/headless behavior before acceptance.
+
+This audit narrows the design but does not establish an existing reusable human-only proof producer. The remaining MCP and resolver-to-proof audit is a blocker, not an implementation claim.
