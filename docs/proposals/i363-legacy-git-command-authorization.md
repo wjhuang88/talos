@@ -10,24 +10,36 @@ The initial candidate is Checkout and Commit only. Other operations retain exist
 |---|---|---|
 | GIT_ATTR_SYSTEM | inspect_attribute_path_at, 3587; shared discovery 1420 | Candidate for root Checkout/Commit; child and Push callers excluded initially |
 | GIT_ATTR_GLOBAL | same | same |
-| GIT_CONFIG_SYSTEM | inspect_config_paths, 3530; shared 1434 and target conditional 1285 | Candidate only after operation-specific configuration and policy checks |
+| GIT_CONFIG_SYSTEM | inspect_config_paths, 3530; shared 1434 and target conditional 1285 | Excluded; required configuration evidence must remain available |
 | GIT_CONFIG_GLOBAL | same | same |
-| GIT_SHELL_PATH | inspect_git_shell_path, 2350 | Not eligible until caller and helper policy audit |
-| check-attr --source | target filter prediction, 3839 | Checkout candidate only; cached mode remains distinct |
+| GIT_SHELL_PATH | inspect_git_shell_path, 2350 | Excluded; no receiver or helper exception |
+| check-attr --source | target filter prediction, 3839 | Excluded; late failure after admission cannot reopen authorization |
 
 These are source locations, not proof of eligibility. Existing runner errors conflate capability failures with other errors. The previous I324 test-only evidence does not prove a production fallback. Audit the actual callers, permission producer/consumer and supervisor before final ADR acceptance.
 
 ## Proposed ADR-089 delta (not accepted)
 
-Extend the concrete-command contract accepted for Native Pull on 2026-10-23 only to individually reviewed legacy Checkout/Commit cases. Preserve precise prepared authorization as the default. Only an explicitly classified, evidenced unsupported query before mutation can nominate a candidate; no version-only decision, generic exit-code inference, malformed response, timeout, cancellation, denial, stale identity, budget exhaustion or runner failure may nominate it. Unsupported classification must be tied to the selected executable and exact fixed query. If evidence is insufficient, retain refusal.
+Proposed insertion after the prohibition on automatic fallback:
 
-Prefer reuse of the existing command-level proof and supervised executor, not a new permission system. Compare a separately authorized invocation with an integrated route; the existing ADR forbids automatic integrated fallback, so no implementation until an explicit amendment is accepted. Do not transfer a precise-plan approval to a command-level request. Discard incomplete plan authority, preserve all already applicable restrictions, and require a fresh human-only AllowOnce for the frozen native command. No model approval, persistent grant, shell interpolation, writer substitution, automatic retry or unapproved preparation reads. Explicit Deny and finer-grained restrictions remain authoritative; if policy compatibility cannot be established, refuse. No trusted human channel means refusal.
+> For root Checkout and Commit only, before mutation and before consumption of a precise mutation grant, a verified unsupported GIT_ATTR_SYSTEM or GIT_ATTR_GLOBAL query at initial sender discovery may end precise preparation and nominate one separate direct-argv command stage within the invocation. Nomination grants no execution or read authority. Retain all supported inspections and independently establish required policy, configuration and identity evidence under existing permissions. Require a fresh, trusted human approval for this exact command once. Consume its distinct proof at most once at matching supervised dispatch. If any prerequisite is missing, refuse. No other query, operation or subsequent failure may initiate this transition.
+
+### Decision order
+
+1. Continue precise preparation on success. On ambiguous failure stop. On an eligible unsupported query invalidate the incomplete plan and record the failed query and selected executable. Never restart the invocation or reset its deadline.
+2. Account for checks the early return would have skipped. In particular, an unattempted GIT_CONFIG_SYSTEM/GLOBAL lookup is unknown. If required configuration discovery is also unsupported and no independently reviewed equivalent evidence exists, stop before presenting approval. Do not infer empty configuration from missing evidence. This combination may still block Scoop Git 2.36.1. Test both combined failure and isolated attribute failure.
+3. Evaluate operation-specific command authority including transitive effects. If finer restrictions cannot be enforced, stop. Present one ordinary single-use prompt only after these checks. Reject stale or mismatched responses. Revalidate and consume once before starting the writer. Report uncertain effects after dispatch without retry.
+
+### Binding and failure semantics
+
+Preserve precise prepared authorization as the default. Only an explicitly classified, evidenced unsupported query before mutation can nominate a candidate; no version-only decision, generic exit-code inference, malformed response, timeout, cancellation, denial, stale identity, budget exhaustion or runner failure may nominate it. Unsupported classification must be tied to the selected executable and exact fixed query. If evidence is insufficient, retain refusal.
+
+Prefer reuse of the existing command-level proof and supervised executor, not a new permission system. The proposed integrated stage requires explicit amendment acceptance. Until then retain refusal and the existing separate-invocation guidance. Do not transfer a precise-plan approval to a command-level request. Discard incomplete plan authority, preserve all already applicable restrictions, and require a fresh human-only AllowOnce for the frozen native command. No model approval, persistent grant, shell interpolation, writer substitution, automatic retry or unapproved preparation reads. Explicit Deny and finer-grained restrictions remain authoritative; if policy compatibility cannot be established, refuse. No trusted human channel means refusal.
 
 Bind executable identity, argv, cwd, repository identity, relevant environment/configuration evidence and invocation identity. Revalidate before consuming the single-use proof and dispatch; fail closed on drift. Command-level approval covers ordinary transitive effects, not an exhaustive effect manifest or OS confinement. Do not claim precise source equivalence. Reuse existing deadlines, output bounds, process supervision, cancellation and partial-effect reporting.
 
 ## Approval presentation
 
-Reuse the ordinary command approval UI, shortcuts and denial/cancellation states. Show a short compatibility reason, exact command and cwd, and the command-level scope including possible configured helpers. Mask credentials; do not hide material authority. Only AllowOnce or Deny. No new approval screen or broad remembered grant.
+Reuse the ordinary command approval UI, shortcuts and denial/cancellation states. Add only “当前 Git 不支持完整影响分析，本次需人工确认。” to the ordinary summary. Use existing details for the exact command and cwd, and the command-level scope including possible configured helpers. Mask credentials; do not hide material authority. Offer ApproveOnce (single-use AllowOnce) or Deny. Omit reusable shortcuts. If the actual command cannot be shown safely and faithfully, refuse. No new approval screen or broad remembered grant.
 
 ## Review and acceptance
 
@@ -42,15 +54,14 @@ Independent security/API review and separate maintainer acceptance required befo
 - 1599 and 1091 are receiver-related shell lookup sites; retain refusal for Push. The remaining caller at 2376 needs separate audit before any eligibility claim.
 - 3622 onward requires Phase::Mutation, admitted auxiliary evidence and configuration, revalidation and operation-specific checks. Do not simply catch a discovery error and call execute_admitted with missing evidence.
 - 5420 onward has a separate PullCommandMutation dispatch; 5480 and 5517 execute the precise path after admission, with 5513 consuming an AdmittedInvocation for the exact request and plan identity. The current stage error path completes with error, not a new admission.
-- Candidate design: a distinct command-level admission stage, only after reviewed eligibility and before mutation, or a separately authorized invocation if the shared policy pipeline cannot represent the stage safely. Never synthesize a completed precise plan. Existing FrozenCommand is a representation, not authority.
+- Candidate design: a distinct command-level admission stage, only after reviewed eligibility and before mutation, with refusal if the shared policy pipeline cannot represent the stage safely. Never synthesize a completed precise plan. Existing FrozenCommand is a representation, not authority.
 
-Remaining blockers: trace the shared Agent/MCP human-only producer and policy compatibility checks, proof consumer and actual process dispatch; establish which retained checks are mandatory for each candidate. In particular, a target-tree check may fail inside execute_admitted after the precise proof was consumed: exclude this late site from automatic transition until no-mutation and fresh-admission semantics are demonstrated. Initial root Checkout/Commit eligibility is conditional, not approved. No production changes.
 
 ## Shared Agent admission audit
 
 - talos-agent/src/tool_execution.rs:957–1045 builds PermissionAuthorizationRequest from actual profile and input, rejects ambiguous evidence, requires plan identity and filters prepared command evidence to registered built-ins before authorize_prepared_plan_with_evidence.
 - permission_pipeline.rs:939–1000 evaluates policy first; Allow can bypass resolver, Deny returns immediately, Ask may use model assessment unless explicit Ask. Consequently neither existing Ask nor FrozenCommand alone guarantees human-only admission. A trusted internal stage requirement must force a fresh human checkpoint even when ordinary policy permits Allow, without overriding Deny or policy incompatibility.
-- permission_pipeline.rs:213–243 distinguishes ObservedHuman from legacy unattributed choices. Require observed human attribution and AllowOnce; reject Session, legacy/unattributed or model responses. The existing grant_source default at 497 is not proof of observed human input.
+- permission_pipeline.rs:213–243 distinguishes ObservedHuman from legacy unattributed choices. Require trusted adapter provenance and AllowOnce; an ObservedHuman label alone is insufficient; reject Session, legacy/unattributed or model responses. The existing grant_source default at 497 is not proof of observed human input.
 - Preserve registered builtin trust, plan identity, stage deadline and permission revision binding. Do not let model input or plugin evidence set or remove the requirement. Verify actual attribution propagation and MCP/SDK/headless behavior before acceptance.
 
 This audit narrows the design but does not establish an existing reusable human-only proof producer. The remaining MCP and resolver-to-proof audit is a blocker, not an implementation claim.
