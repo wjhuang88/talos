@@ -15,6 +15,14 @@ Use a single root manifest.toml with schema_version = 2, bundle ID and version, 
 
 A schema 2 archive has exactly one manifest authority. Reject a second legacy root or competing talos-plugin.toml declaration before committing any files or changing the selected version. Verify the complete archive and every declared entry before making any component available. A modified entry invalidates the whole version. Once integrity passes, a platform or domain ABI mismatch may disable the affected component alone.
 
+## Mainland China delivery and fallback
+
+Users in mainland China must be able to discover, install, upgrade and roll back official Bundles with GitHub and the global origin unavailable. The [plugin publisher](https://github.com/wjhuang88/talos-plugins/blob/main/docs/releases/distribution-options.md#mainland-china-access) replicates identical archives, signatures and verification material, checks the uploaded objects and publishes the signed index last. Retain the previous eligible release. Provider selection and network qualification remain open.
+
+Talos must be able to locate the regional HTTPS endpoint without first contacting GitHub. Apply the same host trust roots, revocation checks and platform selection on every route. On transport failure, retry another approved mirror within a bounded time while preserving the selected version, target, length and digest. Reject invalid signatures or mismatched bytes and preserve the active installation. A stale mirror must never trigger an automatic downgrade.
+
+For stage 7, repeat a clean install, interrupted upgrade and explicit rollback on China Telecom, China Unicom and China Mobile with global access disabled. Include a cold cache and check redirects. Compare the selected digest with the independently recorded global release. Capture region, carrier, time, platform, bytes, first-byte latency, total duration and failures for each attempt. Record a separate rejection test for a modified archive.
+
 ## Bundled CLI tools and managed services
 
 A component may ship multiple executable resources alongside its entry point and data. For example, a plugin may invoke a bundled CLI once per request and reuse a bundled service across several requests. Give each resource a stable logical ID scoped to its component. Declare its role, execution lifetime, target triple (including ABI where relevant), relative path and digest. The plugin refers to a logical ID. Select the archive from the authenticated release index for the current target. After verifying the entire archive and all declared entries, the host selects exactly one compatible variant per required native resource by OS, architecture and ABI. Missing or ambiguous matches prevent activation of the dependent component. Resolve inside the verified, selected bundle version. Packaging must work on a clean machine without a separately installed copy of the tool, a PATH lookup or a first-run executable download.
