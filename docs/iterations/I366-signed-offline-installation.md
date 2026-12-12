@@ -1,6 +1,6 @@
 # I366 Signed offline Bundle installation
 
-Status: Planned
+Status: Active upon #1292 merge
 
 The [PLUGIN-002-D owner](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) holds this claim. The table mirrors that same assignment. Activation and [ADR-117](../decisions/117-signed-offline-bundle-installation.md) depend on a reviewed governance merge.
 
@@ -8,13 +8,13 @@ The [PLUGIN-002-D owner](../backlog/active/PLUGIN-002-D-signed-offline-installat
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-D signed offline Bundle verification, consented installation and rollback for portable language archives |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-12 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1292 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer selected candidate development and permits a higher Rust minimum. Require independent security and API review, exact-head CI and a separate merge decision. No publication. |
 | Implementation PR | Not started |

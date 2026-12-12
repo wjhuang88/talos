@@ -12,7 +12,7 @@
 
 [PLUGIN-002-C](backlog/active/PLUGIN-002-C-language-archive.md) / I365 completed #1291 (257f805c8) for offline portable language ZIP validation under #1189.
 
-[PLUGIN-002-D](backlog/active/PLUGIN-002-D-signed-offline-installation.md) / I366 is Ready for signed offline installation and rollback under #1189.
+[PLUGIN-002-D](backlog/active/PLUGIN-002-D-signed-offline-installation.md) / I366 becomes active upon #1292 merge for signed offline installation and rollback under #1189.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

@@ -1,6 +1,6 @@
 # ADR-117 Signed offline language Bundle installation
 
-Status: Proposed for [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent security and API review and the governance merge. This profile authorizes an explicit offline candidate workflow. Production root provisioning, online transport and activation require separate review.
+Status: Accepted upon independent security and API review and merge of #1292 for [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). This profile authorizes an explicit offline candidate workflow. Production root provisioning, online transport and activation require separate review.
 
 ## Authority and threats
 
