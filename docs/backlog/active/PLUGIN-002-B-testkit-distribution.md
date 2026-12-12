@@ -14,7 +14,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Work Slice | Standalone Test Kit binary build, release and consumer handoff |
 | Claimed At | 2026-12-12 |
 | Source Issue | #1189 |
-| Governance Claim PR | TBD |
+| Governance Claim PR | #1284 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
 | Implementation PR | Not started |
