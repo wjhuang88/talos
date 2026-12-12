@@ -84,6 +84,21 @@ fn outcome(bytes: &[u8], action: &str, success: bool) -> Result<String> {
 }
 
 #[test]
+fn release_fixtures_match_the_language_probes() -> Result<()> {
+    let mut fixtures = include_str!("fixtures/portable-providers.hex").lines();
+    for abi in [1, 2] {
+        let bytes = module(&format!("i32.const {abi}"))?;
+        let expected = fixtures.next().expect("one module per ABI");
+        assert_eq!(expected.len(), bytes.len() * 2);
+        for (pair, byte) in expected.as_bytes().as_chunks::<2>().0.iter().zip(bytes) {
+            assert_eq!(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?, byte);
+        }
+    }
+    assert_eq!(fixtures.next(), None);
+    Ok(())
+}
+
+#[test]
 fn both_languages_and_assets_work_in_either_order() -> Result<()> {
     let rust = module("i32.const 2")?;
     let python = module("i32.const 1")?;

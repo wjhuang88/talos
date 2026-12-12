@@ -33,12 +33,11 @@ def verify(directory, version, commit):
             "version": version,
             "sha256": digest,
             "bytes": binary.stat().st_size,
-            "bundle_schema": 1,
+            "bundle_schemas": {"directory": 1, "portable_zip": 2},
             "language_abi": [1, 2],
-            "input_format": "directory",
             "commands": ["validate", "test", "verify"],
         }
-        if record != expected:
+        if json.dumps(record, sort_keys=True) != json.dumps(expected, sort_keys=True):
             raise ValueError(f"platform qualification record mismatch for {name}")
     extras = {p.name for p in directory.glob("talos-plugin-testkit-*")} - expected_files
     if extras:
