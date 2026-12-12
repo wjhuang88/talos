@@ -562,4 +562,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I365 portable language archive
 
-[I365](I365-portable-language-archive.md) / [PLUGIN-002-C](../backlog/active/PLUGIN-002-C-language-archive.md) activates shared offline schema 2 archive validation for #1189 upon #1290 merge.
+[I365](I365-portable-language-archive.md) / [PLUGIN-002-C](../backlog/active/PLUGIN-002-C-language-archive.md) is in Review for shared offline schema 2 archive validation under #1189.

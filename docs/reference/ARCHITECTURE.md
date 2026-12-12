@@ -24,7 +24,9 @@ The system operates as a stateful turn loop. It processes user input by orchestr
 
 ### Optional Plugin Source Boundary (I278 / ADR-072 / ADR-079)
 
-Repository-root `plugins/<domain>/<provider>/` owns concrete optional Plugin sources.
+The [independent language producer](https://github.com/wjhuang88/talos-plugins/tree/e92b146db27d7ddabef0b2c9282c55c22ab72a74)
+builds both language guests and their portable archive. The original in-tree producer remains
+for host checks through the signed-release, installed-session and rollback gates.
 `plugins/languages/rust/` and `plugins/languages/python/` compile independent WASM artifacts;
 `plugins/languages/guest/` contains their shared transport, and `plugins/package/` builds verified
 Bundle directories. See [build and packaging instructions](../../plugins/README.md).
@@ -39,8 +41,8 @@ Original illustrative TypeScript, Browser/CDP and tool-example paths are future 
 capabilities delivered merely by establishing this layout. Existing host WAT fixtures remain
 test fixtures. I278 owns delivery and acceptance; its owner records current completion state.
 
-The root `Cargo.toml` is the source of truth for workspace membership. It currently contains 21
-members. The tables describe each member's current responsibility; the origin column preserves the
+The root `Cargo.toml` is the source of truth for workspace membership.
+The tables describe each member's current responsibility. The origin column preserves the
 historical iteration or decision that introduced the boundary.
 
 ### Foundation And Product Composition Crates
@@ -65,6 +67,7 @@ historical iteration or decision that introduced the boundary.
 | `talos-skill` | I007 | SKILL.md discovery, parsing, indexing, and progressive-disclosure loading. |
 | `talos-evolution` | I008 | Hook-driven observation, pattern extraction, storage, and prompt adaptation (ADR-001). |
 | `talos-plugin` | I009 / ADR-027 | Hook registry/handlers, manifest validation, and explicit local WASM tool adapters. Native dynamic loading is not supported. |
+| `talos-plugin-testkit` | PLUGIN-002 / ADR-116 | Standalone offline checks of explicit language directories and portable archives. Uses host libraries and has no production dependents. |
 | `talos-mcp` | I009 | MCP transport, DTOs, server dispatch, and client-side remote tool adapters. |
 | `talos-rpc` | I009 | RPC protocol and runtime adapter boundary for remote interaction. |
 | `talos-conversation` | I023 / ADR-052 | Agent/TUI conversation projection and typed `UiOutput` events; experimental product-oriented crate. |
@@ -669,6 +672,14 @@ Native `.so`, `.dll`, or `.dylib` loading, remote package installation, automati
 and alternative carriers such as Lua are not current capabilities. Plugin manifests may describe
 skills, tools, and hooks, but executable registration remains explicit at the product composition
 root.
+
+The optional `talos-plugin/archive` feature exposes the [ADR-116](../decisions/116-portable-language-archives.md)
+offline reader. `PortableArchive::read` checks a bounded ZIP in memory and lends immutable
+component and asset bytes. The [Test Kit](../../crates/talos-plugin-testkit/README.md) uses this same
+reader for static validation. Its explicit dynamic checks use the existing bounded WASM
+admission and execution path against those bytes. The reader does not confer publisher trust,
+extract files, register components or run code. Directory installation and explicit activation
+retain their existing behavior.
 
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and
