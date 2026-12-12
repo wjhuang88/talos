@@ -666,7 +666,10 @@ mod tests {
                 let descriptor = json!({
                     "tools": [{"name": profile.tool(), "inputSchema": schema}]
                 });
-                assert_eq!(validate_tools(&descriptor, profile), Err(HostedError::Schema));
+                assert_eq!(
+                    validate_tools(&descriptor, profile),
+                    Err(HostedError::Schema)
+                );
             }
         }
     }
