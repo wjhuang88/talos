@@ -18,6 +18,7 @@ on:
       - 'crates/talos-plugin/**'
       - 'crates/talos-plugin-testkit/**'
       - 'scripts/package_plugin_testkit.py'
+      - 'scripts/test_plugin_testkit_release.py'
       - 'scripts/verify_plugin_testkit_release.py'
       - '.github/workflows/plugin-testkit.yml'
       - '.github/workflows/release.yml'
@@ -52,6 +53,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check incomplete and inconsistent release sets
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: python scripts/test_plugin_testkit_release.py
       - name: Install Linux target compiler
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
