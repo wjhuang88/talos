@@ -246,10 +246,18 @@ jobs:
           name: talos-x86_64-windows
           path: target/release/talos-x86_64-windows.zip
 
+  build-testkit:
+    needs: gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/plugin-testkit.yml
+    with:
+      commit: ${{ needs.gate.outputs.commit }}
+
   # ── Release: collect artifacts, checksum, publish ───────────────────────
   release:
     name: Create GitHub Release
-    needs: [gate, build-macos-arm, build-macos-intel, build-linux-x86, build-linux-arm, build-windows]
+    needs: [gate, build-macos-arm, build-macos-intel, build-linux-x86, build-linux-arm, build-windows, build-testkit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -262,6 +270,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      - name: Verify downloaded Test Kit binaries
+        env:
+          SOURCE_COMMIT: ${{ needs.gate.outputs.commit }}
+        run: python3 scripts/verify_plugin_testkit_release.py dist "${RELEASE_TAG#v}" "$SOURCE_COMMIT"
 
       - name: Generate checksum
         run: |
@@ -356,7 +369,9 @@ jobs:
             echo "\$env:TALOS_VERSION = '${TAG}'; irm ${RAW_URL_BASE}/install/install.ps1 | iex; Remove-Item Env:TALOS_VERSION"
             echo '```'
             echo
-            echo "Each archive contains a single \`talos\` (or \`talos.exe\`) binary."
+            echo "Each host application archive contains a single \`talos\` (or \`talos.exe\`) binary."
+            echo
+            echo "Standalone Plugin Test Kit binaries are named talos-plugin-testkit-<target> (with .exe on Windows). Each has a matching JSON record with its version, target, compatible contract and SHA-256."
           } > RELEASE_BODY.md
 
       - name: Create GitHub Release
