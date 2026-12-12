@@ -535,3 +535,131 @@ async fn i334_cli_startup_binds_history_and_actor_to_selected_lease() {
     .await
     .expect("bounded startup and shutdown");
 }
+
+#[tokio::test]
+async fn i334_cli_actor_interrupts_selected_turn() {
+    use talos_core::message::{AgentEvent, Message};
+    use talos_core::provider::{LanguageModel, ProviderResult};
+    use talos_core::session::{
+        RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnCompletionStatus,
+        TurnEventPayload,
+    };
+    use talos_session::SessionRuntimeLease;
+
+    struct HeldStream(mpsc::UnboundedSender<mpsc::Sender<AgentEvent>>);
+
+    #[async_trait]
+    impl LanguageModel for HeldStream {
+        async fn stream(&self, _: &[Message]) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            let (tx, rx) = mpsc::channel(1);
+            self.0.send(tx).expect("signal provider entry");
+            Ok(rx)
+        }
+    }
+
+    let root = tempfile::tempdir().expect("isolated CLI workspace");
+    let manager = SessionManager::with_dir(root.path().join("sessions"));
+    let workspace = root.path().to_string_lossy();
+    let session = manager
+        .create_session("i334", &workspace)
+        .expect("selected ordinary Session");
+    let foreign = manager
+        .create_session("i334-foreign", &workspace)
+        .expect("foreign Session");
+    foreign
+        .append(&Message::User {
+            content: "foreign sentinel".into(),
+        })
+        .expect("foreign transcript");
+    let foreign_bytes = foreign.snapshot_bytes().expect("foreign original bytes");
+    let lease = SessionRuntimeLease::acquire(&session.file_path).expect("host lease");
+    let (entered, mut streams) = mpsc::unbounded_channel();
+    let agent = talos_agent::Agent::with_security_and_hooks(
+        Arc::new(HeldStream(entered)),
+        ToolRegistry::new(),
+        None,
+        None,
+        root.path().to_owned(),
+        Arc::new(talos_plugin::registry::HookRegistry::default()),
+    );
+    let (mut handle, mut actor) = talos_agent::session::AppServerSession::new(
+        agent,
+        SessionConfig {
+            runtime_policy: RuntimePolicy::interactive(),
+            workspace_root: root.path().to_owned(),
+            initial_history: vec![],
+            model_context_limit: 128_000,
+        },
+    );
+    actor.set_persistence(session.clone(), Default::default());
+    actor
+        .adopt_runtime_lease(lease)
+        .expect("adopt selected lease");
+    actor.set_generation(7);
+    let session_generation = actor.generation();
+    let selected_id = session.id.to_string();
+    let drive = async {
+        handle
+            .sq_tx
+            .send(SessionOp::Submit {
+                message: "interrupt selected turn".into(),
+            })
+            .await
+            .expect("submit");
+        // Keep the stream open so EOF cannot settle the turn.
+        let _held = streams.recv().await.expect("provider entered");
+        let mut started = None;
+        loop {
+            let SessionEvent::TurnEvent {
+                session_id,
+                turn_id,
+                sequence,
+                payload,
+            } = handle.eq_rx.recv().await.expect("actor event")
+            else {
+                continue;
+            };
+            assert_eq!(session_id, selected_id);
+            match payload {
+                TurnEventPayload::Started => {
+                    assert!(started.replace((turn_id.clone(), sequence)).is_none());
+                    handle
+                        .sq_tx
+                        .send(SessionOp::InterruptTurn {
+                            session_generation,
+                            turn_id,
+                        })
+                        .await
+                        .expect("interrupt selected turn");
+                }
+                TurnEventPayload::Completed { status } => {
+                    let (target, first) = started.expect("started before completion");
+                    assert_eq!(turn_id, target);
+                    assert!(sequence > first);
+                    assert_eq!(status, TurnCompletionStatus::Cancelled);
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
+        handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("shutdown");
+    };
+    tokio::time::timeout(Duration::from_secs(30), async {
+        tokio::join!(actor.run(), drive)
+    })
+    .await
+    .expect("bounded CLI interrupt");
+
+    let _lease = SessionRuntimeLease::acquire(&session.file_path).expect("released actor lease");
+    let reopened = manager.get_session(&session.id).expect("reopen selected");
+    assert_eq!(reopened.file_path, session.file_path);
+    let history = reopened.read_messages().expect("read history");
+    assert!(history.is_empty());
+    let after = foreign.snapshot_bytes().expect("foreign bytes");
+    assert_eq!(after, foreign_bytes);
+}
