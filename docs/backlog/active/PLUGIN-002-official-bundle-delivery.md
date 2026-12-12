@@ -19,12 +19,14 @@ Track the proposed standalone plugin project and user-level official bundle disc
 | Governance Claim PR | #1271 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected local stage 0 plan; exact-head governance checks and merge evidence tracked in #1271 |
-| Implementation PR | Not started |
+| Implementation PR | #1276 |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Publish reviewed stage 0 specification, record remaining decision gates and release this slice before component implementation |
 
 
 ## Stage 0 claim scope
+
+[Official delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md) records the proposed format, lifecycle and acceptance for review.
 
 The receiving repository baseline is published. Select only the documentary decision and ownership slice for stage 0. Its deliverable is a reviewable contract and migration specification covering the archive, integrity, publisher trust, installation and discovery state, session selection, process envelope, independent Test Kit, compatibility matrix and release policy. Record dependencies, executable acceptance and receiving owners for stages 1–7. Verify the specification against both repositories and existing domain owners. Maintain separate approval for production security decisions.
 
