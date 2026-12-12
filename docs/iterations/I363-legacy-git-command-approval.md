@@ -34,3 +34,20 @@ Carry forward the I362 selection inventory. I249 retains deferred planning, I302
 5. Validate separate 17 MiB Checkout and Commit fixtures via Talos on the original Windows installation and a capable Git comparator. Verify the selected writer and repository effects. Report partial effects accurately. Update README.md, README.zh-CN.md and compatibility documentation for the verified scope.
 
 The activation PR contains governance only. #919 remains open. Product acceptance and production security review are pending.
+
+
+## Maintainer direction checkpoint — 2026-12-12
+
+The revised product target is command-level compatibility, not complete precise
+source reconstruction. See #1272 and the proposed I363 amendment in ADR-089.
+For the initial root Checkout/Commit slice, combined unsupported attribute and
+configuration discovery is not by itself a refusal condition under the proposed
+command-level contract. Existing command policy and mandatory restrictions,
+trusted human single-use approval and supervised execution remain gates.
+Original #919 precise-source evidence remains historical; revised acceptance
+requires separate native 17 MiB Checkout and Commit on the original Scoop Git
+2.36.1 installation, capable Git controls and negative authorization tests.
+No historical acceptance is claimed. Formal scope reconciliation and closure
+follow accepted amendment, independently reviewed implementation and native
+validation. This checkpoint records direction only; existing runtime refusal
+remains effective until separately accepted and implemented.
