@@ -679,3 +679,172 @@ async fn i334_cli_actor_interrupts_selected_turn() {
     let after = foreign.snapshot_bytes().expect("foreign bytes");
     assert_eq!(after, foreign_bytes);
 }
+
+#[tokio::test]
+async fn i334_cli_actor_preserves_selected_turn_receipts() {
+    use talos_core::message::{AgentEvent, Message, StopReason, Usage};
+    use talos_core::provider::{LanguageModel, ProviderResult};
+    use talos_core::session::{
+        RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnCompletionStatus,
+        TurnEventPayload,
+    };
+    use talos_core::submission::{
+        PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
+        SubmissionReceipt, SubmissionReceiptDisposition, SubmissionRejectionReason,
+        SubmissionSource,
+    };
+    use talos_session::SessionRuntimeLease;
+
+    struct HeldStream(mpsc::UnboundedSender<mpsc::Sender<AgentEvent>>);
+
+    #[async_trait]
+    impl LanguageModel for HeldStream {
+        async fn stream(&self, _: &[Message]) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            let (tx, rx) = mpsc::channel(8);
+            self.0.send(tx).expect("provider entry");
+            Ok(rx)
+        }
+    }
+
+    let root = tempfile::tempdir().expect("workspace");
+    let manager = SessionManager::with_dir(root.path().join("sessions"));
+    let session = manager
+        .create_session("i334-receipts", &root.path().to_string_lossy())
+        .expect("selected Session");
+    let (entered, mut streams) = mpsc::unbounded_channel();
+    let agent = talos_agent::Agent::with_security_and_hooks(
+        Arc::new(HeldStream(entered)),
+        ToolRegistry::new(),
+        None,
+        None,
+        root.path().to_owned(),
+        Arc::new(talos_plugin::registry::HookRegistry::default()),
+    );
+    let (mut handle, mut actor) = talos_agent::session::AppServerSession::new(
+        agent,
+        SessionConfig {
+            runtime_policy: RuntimePolicy::interactive(),
+            workspace_root: root.path().to_owned(),
+            initial_history: vec![],
+            model_context_limit: 128_000,
+        },
+    );
+    actor.set_persistence(session.clone(), Default::default());
+    actor
+        .adopt_runtime_lease(SessionRuntimeLease::acquire(&session.file_path).expect("lease"))
+        .expect("adopt lease");
+    let generation = actor.generation();
+    let batch = |id: &str, kind| StructuredSubmission {
+        id: id.into(),
+        sender_generation: generation,
+        source: SubmissionSource::User,
+        items: vec![SubmissionItem {
+            id: format!("item-{id}"),
+            enqueue_sequence: 1,
+            kind,
+            text: id.into(),
+            attachments: vec![],
+        }],
+    };
+    let sq = handle.sq_tx.clone();
+    let tracked = |submission: StructuredSubmission, reconcile: bool| {
+        let sq = sq.clone();
+        async move {
+            let (tx, mut rx) = mpsc::unbounded_channel::<SubmissionReceipt>();
+            let op = if reconcile {
+                SessionOp::ReconcileStructuredTracked {
+                    submission,
+                    receipt_tx: Some(tx),
+                }
+            } else {
+                SessionOp::SubmitStructuredTracked {
+                    submission,
+                    receipt_tx: Some(tx),
+                }
+            };
+            sq.send(op).await.expect("tracked operation");
+            rx.recv().await.expect("receipt")
+        }
+    };
+    let drive = async {
+        let initial = tracked(batch("initial", SubmissionKind::UserTurn), false).await;
+        let stream = streams.recv().await.expect("active provider");
+        let steering = batch(
+            "supplement",
+            SubmissionKind::SelectedTurn(initial.receipt_id.parse().expect("turn receipt")),
+        );
+        let accepted = tracked(steering.clone(), false).await;
+        assert_eq!(
+            accepted.disposition,
+            SubmissionReceiptDisposition::AcceptedPending
+        );
+        let retry = tracked(steering.clone(), false).await;
+        assert_eq!(retry.receipt_id, accepted.receipt_id);
+        assert_eq!(
+            retry.disposition,
+            SubmissionReceiptDisposition::AlreadyAccepted {
+                state: PendingSubmissionState::AcceptedPending,
+                turn_id: None,
+            }
+        );
+        let mut conflict = steering.clone();
+        conflict.items[0].kind = SubmissionKind::SelectedTurn(uuid::Uuid::new_v4());
+        assert_eq!(
+            tracked(conflict, false).await.disposition,
+            SubmissionReceiptDisposition::Rejected {
+                reason: SubmissionRejectionReason::IdentityConflict
+            }
+        );
+        for event in [
+            AgentEvent::TurnStart,
+            AgentEvent::TextDelta {
+                delta: "finished".into(),
+            },
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Usage::default(),
+            },
+        ] {
+            stream.send(event).await.expect("finish provider");
+        }
+        drop(stream);
+        loop {
+            if let SessionEvent::TurnEvent {
+                session_id,
+                payload: TurnEventPayload::Completed { status },
+                ..
+            } = handle.eq_rx.recv().await.expect("actor event")
+            {
+                assert_eq!(session_id, session.id.to_string());
+                assert!(matches!(status, TurnCompletionStatus::Success { .. }));
+                break;
+            }
+        }
+        let terminal = SubmissionReceiptDisposition::AlreadyAccepted {
+            state: PendingSubmissionState::TerminalCancelled,
+            turn_id: None,
+        };
+        assert_eq!(tracked(steering.clone(), true).await.disposition, terminal);
+        assert_eq!(tracked(steering, false).await.disposition, terminal);
+        assert!(streams.try_recv().is_err());
+        assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
+        sq.send(SessionOp::Shutdown).await.expect("shutdown");
+    };
+    tokio::time::timeout(Duration::from_secs(30), async {
+        tokio::join!(actor.run(), drive);
+    })
+    .await
+    .expect("bounded receipt settlement");
+    let _lease = SessionRuntimeLease::acquire(&session.file_path).expect("released lease");
+    let reopened = manager.get_session(&session.id).expect("reopen Session");
+    assert_eq!(reopened.file_path, session.file_path);
+    let history = reopened.read_messages().expect("history");
+    assert!(
+        history
+            .iter()
+            .any(|message| matches!(message, Message::User { content } if content == "initial"))
+    );
+    assert!(!history.iter().any(
+        |message| matches!(message, Message::User { content } if content.contains("supplement"))
+    ));
+}
