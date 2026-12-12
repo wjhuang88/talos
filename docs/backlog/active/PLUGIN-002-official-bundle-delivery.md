@@ -105,6 +105,8 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 ## Stage 0 Test Kit and language extraction baseline
 
+[PLUGIN-002-C](PLUGIN-002-C-language-archive.md) proposes offline portable ZIP validation in [I365](../../iterations/I365-portable-language-archive.md). The [mainland delivery requirement](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) applies to the signed release and regional acceptance stages. The receiving [distribution record](https://github.com/wjhuang88/talos-plugins/blob/f7568d90e7aba40c8dc3b3a28a45ae7c9a7e274f/docs/releases/distribution-options.md#mainland-china-access) tracks origin selection and measurements.
+
 [PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
 [PLUGIN-002-B Test Kit binary distribution](PLUGIN-002-B-testkit-distribution.md) owns stage 2 host binary publication and the receiving CI handoff under claim #1284.

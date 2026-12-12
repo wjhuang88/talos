@@ -10,6 +10,8 @@
 
 ## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
 
+[PLUGIN-002-C](backlog/active/PLUGIN-002-C-language-archive.md) / I365 proposes offline portable language ZIP validation under #1189.
+
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
 [PLUGIN-002-B Test Kit binary distribution](backlog/active/PLUGIN-002-B-testkit-distribution.md) owns stage 2 host binary publication and the receiving CI handoff under claim #1284.
