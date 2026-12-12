@@ -1099,3 +1099,117 @@ async fn buffered_selection_rejects_payload_and_header_substitution() {
     forbidden_other.assert_async().await;
     assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn configured_endpoint_selection_cannot_expand_dynamic_enrollment() {
+    use talos_config::{Config, EndpointResolutionSource, ModelConfig, ProviderConfig};
+
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut a = mockito::Server::new_async().await;
+    let mut b = mockito::Server::new_async().await;
+    let sender = Sender::new(Destination::fixture(fixture.binding, endpoint(&a)).unwrap()).unwrap();
+    let mut config = Config {
+        provider: "fixture".into(),
+        model: "fixture".into(),
+        providers: std::collections::HashMap::from([(
+            "fixture".into(),
+            ProviderConfig {
+                base_url: Some(a.url()),
+                ..Default::default()
+            },
+        )]),
+        ..Default::default()
+    };
+    let forbidden_a = a
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let forbidden_b = b
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let (_cancel, signal) = cancellation_pair();
+    for source in [
+        EndpointResolutionSource::ProviderConfigured,
+        EndpointResolutionSource::ModelConfigured,
+    ] {
+        let provider = config.providers.get_mut("fixture").expect("provider");
+        provider.base_url = Some(if source == EndpointResolutionSource::ProviderConfigured {
+            b.url()
+        } else {
+            a.url()
+        });
+        if source == EndpointResolutionSource::ModelConfigured {
+            provider.models.insert(
+                "fixture".into(),
+                ModelConfig {
+                    base_url: Some(b.url()),
+                    ..Default::default()
+                },
+            );
+        }
+        let resolved = config.resolve_provider_endpoint().expect("configured route");
+        assert_eq!(resolved.source, source);
+        let root = resolved.base_url.expect("configured root");
+        let url = Url::parse(&format!("{root}/inference?wire=one")).expect("selected route");
+        assert_eq!(url, endpoint(&b));
+        let result = sender
+            .send_with_replay(
+                &fixture.resolver,
+                lease,
+                selected(fixture.binding, request(url)),
+                policy(ReplayPermission::AdapterVerified, 2),
+                deadline(),
+                signal.clone(),
+            )
+            .await;
+        assert!(matches!(result, Err(AdmissionError::Destination)));
+    }
+    forbidden_a.assert_async().await;
+    forbidden_b.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+    fixture
+        .resolver
+        .validate_current(fixture.binding, lease, deadline())
+        .expect("configuration cannot invalidate the approved lease");
+
+    config
+        .providers
+        .get_mut("fixture")
+        .expect("provider")
+        .models
+        .clear();
+    let resolved = config.resolve_provider_endpoint().expect("approved route");
+    assert_eq!(resolved.source, EndpointResolutionSource::ProviderConfigured);
+    let root = resolved.base_url.expect("configured root");
+    let url = Url::parse(&format!("{root}/inference?wire=one")).expect("selected route");
+    assert_eq!(url, endpoint(&a));
+    forbidden_a.remove_async().await;
+    let positive = a
+        .mock("POST", "/inference")
+        .match_query(mockito::Matcher::Exact("wire=one".into()))
+        .match_header("authorization", "Bearer i340-synthetic-bearer")
+        .match_body(PAYLOAD)
+        .with_status(200)
+        .expect(1)
+        .create_async()
+        .await;
+    let response = sender
+        .send_with_replay(
+            &fixture.resolver,
+            lease,
+            selected(fixture.binding, request(url)),
+            policy(ReplayPermission::AdapterVerified, 2),
+            deadline(),
+            signal,
+        )
+        .await
+        .expect("approved configured route");
+    assert_eq!(response.status(), 200);
+    positive.assert_async().await;
+    forbidden_b.assert_async().await;
+    assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
+}
