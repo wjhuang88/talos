@@ -1,6 +1,6 @@
 # I366 Signed offline Bundle installation
 
-Status: Active upon #1292 merge
+Status: Review
 
 The [PLUGIN-002-D owner](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) holds this claim. The table mirrors that same assignment. Activation and [ADR-117](../decisions/117-signed-offline-bundle-installation.md) depend on a reviewed governance merge.
 
@@ -35,3 +35,7 @@ At main `257f805c898b6a8903dd5de8d755503bcc69be4e`, I365 delivered the offline a
 ## Residuals and recovery
 
 Return to explicit directory use if admission fails. Retain managed state and trust floors. Restore no superseded producer or revoked key. Production trust provisioning, automatic discovery and registration, online mirrors, native execution, publication and cutover are outside this slice. The [owner](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) tracks the receiving handoff and validation evidence.
+
+## Execution
+
+Claim #1292 merged at `5fedefd9e0c9fbe0bfac22011041eba57aad9bcd`. The [candidate receipt](../backlog/active/PLUGIN-002-D-signed-offline-installation.md#candidate-evidence-on-2026-12-12) records the Linux CLI run against the plugin publisher's CI artifacts and the negative tests. Native platform CI, independent security and API review, maintainer decisions and merged implementation evidence remain open. Follow the [operator guide](../reference/OFFLINE-BUNDLES.md) to repeat the offline rehearsal.

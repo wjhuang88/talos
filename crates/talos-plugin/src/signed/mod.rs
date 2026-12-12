@@ -1,0 +1,409 @@
+//! Offline signed Bundle candidates (ADR-117). No discovery, network or execution.
+//!
+//! Call [verify] to inspect the signed artifact. Only [apply] can mutate a store,
+//! after comparing the operator's explicit approval to a fresh preview.
+
+mod local;
+mod profile;
+mod store;
+mod target;
+#[cfg(test)]
+mod tests;
+mod trust;
+
+use crate::ResolutionLimits;
+use jiff::Timestamp;
+use schemars::JsonSchema;
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::{path::Path, time::Instant};
+
+type Result<T> = std::result::Result<T, Error>;
+
+/// Bounded diagnostics for the offline Bundle boundary.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// Consent was denied or inputs changed.
+    #[error("explicit approval of this exact preview is required")]
+    Consent,
+    /// Cancellation or deadline elapsed.
+    #[error("bundle operation cancelled or timed out")]
+    Cancelled,
+    /// Another installer holds the lock.
+    #[error("another installer holds the bundle lock")]
+    Busy,
+    /// A library panicked.
+    #[error("bundle verification dependency failed")]
+    Dependency,
+    /// Unsafe or overlapping paths, aliases or non-regular files.
+    #[error(
+        "expected separate absolute local paths without links and a private installation directory"
+    )]
+    Path,
+    /// Failure accessing a local file.
+    #[error("offline bundle I/O failed ({0})")]
+    Io(#[from] std::io::Error),
+    /// Invalid or missing local records.
+    #[error("invalid or inconsistent local bundle records")]
+    State,
+    /// Missing or conflicting initial pin.
+    #[error("initial root fingerprint does not match this bundle")]
+    Pin,
+    /// Invalid or unsupported metadata encoding.
+    #[error("invalid or unsupported ADR-117 metadata")]
+    Profile,
+    /// Weak, reused or unsupported key.
+    #[error("invalid Ed25519 root authority")]
+    Key,
+    /// Role authentication failure.
+    #[error("bundle role or threshold verification failed")]
+    Signature,
+    /// Expired role.
+    #[error("signed bundle metadata has expired")]
+    Expired,
+    /// Lower version or changed bytes.
+    #[error("metadata rollback or conflicting bytes at the same version")]
+    Replay,
+    /// Root history is incomplete or too long for a single request.
+    #[error("root history gap or more than 32 new roots, check persisted progress before retrying")]
+    Rotation,
+    /// Invalid identity or manifest binding.
+    #[error("bundle identity does not match the signed release")]
+    Identity,
+    /// Invalid mapping for one or more versions.
+    #[error("ambiguous target mapping")]
+    Ambiguous,
+    /// No matching version or platform.
+    #[error("release is not eligible for this host")]
+    Ineligible,
+    /// Unsupported carrier.
+    #[error("only portable language ZIPs can be installed")]
+    Unsupported,
+    /// Failed digest or length validation.
+    #[error("length or SHA-256 mismatch")]
+    Integrity,
+    /// Archive validation failed.
+    #[error("portable language archive validation failed")]
+    Archive,
+    /// Existing version differs.
+    #[error("installed release identity is immutable")]
+    Conflict,
+    /// Invalid upgrade or rollback.
+    #[error("downgrade requires an eligible retained previous selection and explicit rollback")]
+    Downgrade,
+}
+
+fn digest(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
+fn valid_hash(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn decode<T: JsonSchema + serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| Error::Profile)?;
+    let schema = serde_json::to_value(schemars::schema_for!(T)).map_err(|_| Error::Profile)?;
+    let validator = jsonschema::validator_for(&schema).map_err(|_| Error::Profile)?;
+    if !validator.is_valid(&value) {
+        return Err(Error::Profile);
+    }
+    serde_json::from_value(value).map_err(|_| Error::Profile)
+}
+
+struct Guard<'a> {
+    start: Instant,
+    now: Timestamp,
+    limits: ResolutionLimits,
+    cancelled: &'a dyn Fn() -> bool,
+}
+
+impl Guard<'_> {
+    fn check(&self) -> Result<()> {
+        if (self.cancelled)() || self.start.elapsed() >= self.limits.timeout {
+            return Err(Error::Cancelled);
+        }
+        Ok(())
+    }
+}
+
+fn guarded<T>(
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+    f: impl FnOnce(&Guard<'_>) -> Result<T>,
+) -> Result<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let guard = Guard {
+            start: Instant::now(),
+            now: Timestamp::now(),
+            limits,
+            cancelled: &cancelled,
+        };
+        guard.check()?;
+        f(&guard)
+    }))
+    .map_err(|_| Error::Dependency)?
+}
+
+use store::Selection;
+use trust::{Progress, Proof, Trust};
+
+/// Requested change to a managed, inactive selection.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action<'a> {
+    /// Install the given exact version. Implicit downgrades are rejected.
+    Install(&'a str),
+    /// Select and consume the retained, eligible previous version.
+    Rollback,
+}
+
+/// All paths must be absolute. The initial root pin must be authenticated independently.
+pub struct Request<'a> {
+    /// Private installation directory.
+    pub root: &'a Path,
+    /// Local repository containing metadata and targets subdirectories.
+    pub source: &'a Path,
+    /// Expected Bundle ID.
+    pub id: &'a str,
+    /// SHA-256 of the initial root file, in lowercase hexadecimal.
+    pub pin: &'a str,
+    /// Exact operation.
+    pub action: Action<'a>,
+}
+
+/// Verifiable input to one consent decision. Inspect the full serialized value.
+#[derive(Serialize)]
+pub struct Preview<'a> {
+    schema_version: u8,
+    operation: Action<'a>,
+    source: &'a Path,
+    destination: &'a Path,
+    bundle_id: &'a str,
+    initial_root_sha256: &'a str,
+    prior_trust_sha256: Option<String>,
+    verified_chain: Vec<Proof>,
+    final_root: Proof,
+    earliest_expiry: String,
+    prior_selection: Option<Selection>,
+    proposed_selection: Option<Selection>,
+    blocked: Option<String>,
+    warning: &'static str,
+}
+
+impl Preview<'_> {
+    /// SHA-256 binding the complete consent preview, including verified metadata
+    /// and the previous installation state. A digest alone is not user consent.
+    pub fn approval_digest(&self) -> Result<String> {
+        let mut value = serde_json::to_value(self).map_err(|_| Error::State)?;
+        value.sort_all_objects();
+        Ok(digest(&local::encode(&value)?))
+    }
+}
+
+struct Plan<'a> {
+    preview: Preview<'a>,
+    progress: Progress,
+    blocked: Option<Error>,
+}
+
+fn validate_store(root: &Path, id: &str) -> Result<()> {
+    if !crate::archive::valid_id(id) || matches!(id, "com0" | "lpt0") {
+        return Err(Error::Identity);
+    }
+    local::directory(root)?;
+    local::dir(root, true)?;
+    local::dir(&root.join(id), true)?;
+    Ok(())
+}
+
+fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
+    validate_store(req.root, req.id)?;
+    local::paths(req.source, req.root)?;
+    if !valid_hash(req.pin) {
+        return Err(Error::Pin);
+    }
+    if let Action::Install(release) = req.action {
+        target::version(release)?;
+    }
+    let base = req.root.join(req.id);
+    let existing = Trust::load(&base, req.id, guard)?;
+    let prior_selection = Selection::load(&base, existing.as_ref(), guard)?;
+    let prior_trust_sha256 = existing
+        .as_ref()
+        .map(local::encode)
+        .transpose()?
+        .map(|b| digest(&b));
+    let progress = Progress::inspect(req.source, req.id, req.pin, existing, guard)?;
+    let (proposed_selection, blocked) = if progress.failure.is_none() {
+        match Selection::proposal(req, &progress.end, prior_selection.as_ref()) {
+            Ok(next) => (Some(next), None),
+            Err(e) => (None, Some(e)),
+        }
+    } else {
+        (None, None)
+    };
+    let verified_chain = std::iter::once(&progress.start.root)
+        .chain(&progress.updates)
+        .map(Proof::of)
+        .collect::<Result<Vec<_>>>()?;
+    let mut expiry = progress.end.root.expiry()?;
+    for role in &progress.updates {
+        if role.name() != "root" {
+            expiry = expiry.min(role.expiry()?)
+        }
+    }
+    let preview = Preview {
+        schema_version: 1,
+        operation: req.action,
+        source: req.source,
+        destination: req.root,
+        bundle_id: req.id,
+        initial_root_sha256: req.pin,
+        prior_trust_sha256,
+        verified_chain,
+        final_root: Proof::of(&progress.end.root)?,
+        earliest_expiry: expiry.to_string(),
+        prior_selection,
+        proposed_selection,
+        blocked: progress
+            .failure
+            .as_ref()
+            .or(blocked.as_ref())
+            .map(ToString::to_string),
+        warning: "Approval can advance trust and persist revocations even if installation fails. No activation or grants.",
+    };
+    guard.check()?;
+    Ok(Plan {
+        preview,
+        progress,
+        blocked,
+    })
+}
+
+/// Preview verified metadata without opening the candidate ZIP or writing.
+/// A blocked preview can authorize only its verified trust progress.
+pub fn preview<'a>(
+    req: &Request<'a>,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Preview<'a>> {
+    guarded(limits, cancelled, |guard| Ok(plan(req, guard)?.preview))
+}
+
+/// Read-only verification including the ZIP, all components and the prior selection.
+/// This never records a new revocation.
+pub fn verify<'a>(
+    req: &Request<'a>,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Preview<'a>> {
+    guarded(limits, cancelled, |guard| {
+        let plan = plan(req, guard)?;
+        if let Some(error) = plan.progress.failure.or(plan.blocked) {
+            return Err(error);
+        }
+        plan.preview
+            .proposed_selection
+            .as_ref()
+            .ok_or(Error::Ineligible)?
+            .check(req, guard)?;
+        guard.check()?;
+        if plan.progress.end.expiry()? <= Timestamp::now() {
+            return Err(Error::Expired);
+        }
+        Ok(plan.preview)
+    })
+}
+
+/// Apply one explicitly approved operation. Changed previews require new consent.
+/// Authenticated trust progress is durable even if archive admission fails.
+pub fn apply(
+    req: &Request<'_>,
+    approval: &str,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<()> {
+    guarded(limits, cancelled, |guard| {
+        if !valid_hash(approval) || plan(req, guard)?.preview.approval_digest()? != approval {
+            return Err(Error::Consent);
+        }
+        guard.check()?;
+        let _lock = local::lock(req.root, req.id)?;
+        let plan = plan(req, guard)?;
+        if plan.preview.approval_digest()? != approval {
+            return Err(Error::Consent);
+        }
+        let base = req.root.join(req.id);
+        store::recover(&base)?;
+        let state =
+            plan.progress
+                .commit(&base, plan.preview.prior_trust_sha256.is_none(), guard)?;
+        if let Some(error) = plan.blocked {
+            return Err(error);
+        }
+        let next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
+        let bytes = next.check(req, guard)?;
+        guard.check()?;
+        next.publish(&base, &bytes, &state, guard)
+    })
+}
+
+/// Local evidence only. An eligible selection is still inactive.
+#[derive(Serialize)]
+pub struct Status {
+    bundle_id: String,
+    as_of_utc: String,
+    initial_root_sha256: Option<String>,
+    trusted_root: Option<Proof>,
+    selection: Option<Selection>,
+    eligibility: &'static str,
+}
+
+/// Verify the selected ZIP and check its eligibility under persisted offline evidence.
+pub fn status(
+    root: &Path,
+    id: &str,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Status> {
+    guarded(limits, cancelled, |guard| {
+        validate_store(root, id)?;
+        let base = root.join(id);
+        let state = Trust::load(&base, id, guard)?;
+        let selection = Selection::load(&base, state.as_ref(), guard)?;
+        let now = Timestamp::now();
+        let eligibility = match (&state, &selection) {
+            (_, None) => "unselected",
+            (Some(trust), Some(s)) => match trust.cached_index(now) {
+                Err(Error::Expired) => "expired",
+                Err(_) => "incomplete",
+                Ok(index) => {
+                    let release = &s.current.release;
+                    if index
+                        .select(&release.custom.version)
+                        .is_ok_and(|t| t == release)
+                    {
+                        "eligible"
+                    } else {
+                        "withdrawn"
+                    }
+                }
+            },
+            _ => return Err(Error::State),
+        };
+        guard.check()?;
+        Ok(Status {
+            bundle_id: id.to_owned(),
+            as_of_utc: now.to_string(),
+            initial_root_sha256: state.as_ref().map(|s| s.initial.clone()),
+            trusted_root: state.as_ref().map(|s| Proof::of(&s.root)).transpose()?,
+            selection,
+            eligibility,
+        })
+    })
+}

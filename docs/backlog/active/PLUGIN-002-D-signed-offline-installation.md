@@ -1,6 +1,6 @@
 # PLUGIN-002-D Signed offline Bundle installation
 
-Status: In Progress upon #1292 merge. [I366](../../iterations/I366-signed-offline-installation.md) is the next stage 2 host deliverable under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
+Status: Review under #1292. [I366](../../iterations/I366-signed-offline-installation.md) is a stage 2 host deliverable under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 
 ## Collaboration Claim
 
@@ -28,3 +28,23 @@ Use [ADR-117](../../decisions/117-signed-offline-bundle-installation.md) to veri
 ## Boundaries
 
 Do not enable online access, automatic startup, tool dispatch, new grants, native activation, publication or source removal. The [regional route](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) must later use the same signed identity and verification rules. Keep the three-carrier field tests, signed official releases, #616 multi-language composition, Browser #452 and Computer #1192 in their existing scopes. The parent owns separate HTTPS transport and offline discovery decisions.
+
+## Candidate evidence on 2026-12-12
+
+[Claim #1292](https://github.com/wjhuang88/talos/pull/1292) merged at `5fedefd9e0c9fbe0bfac22011041eba57aad9bcd`. The CLI uses the optional `talos-plugin/signed-bundles` feature before model initialization. The [operator guide](../../reference/OFFLINE-BUNDLES.md) covers initial trust, consent, installation, recovery and withdrawal. A successful install leaves the ZIP inactive.
+
+The Linux host candidate consumed [plugin PR #30](https://github.com/wjhuang88/talos-plugins/pull/30) at `3529df6fe4c0eaf0077fd626bd3375d0249909bf`. [CI run 48987709007](https://github.com/wjhuang88/talos-plugins/actions/runs/48987709007) passed all four checks. The disposable root fingerprint came from the trusted test run log. Its metadata expires at `2026-12-19T14:51:20Z`. These values identify one rehearsal only.
+
+| Signed input | SHA-256 |
+|---|---|
+| Initial public root | `520aef8b2dee911b9c9c5b9acc40927d908a7dd13026f1bcb65cd4534802d21e` |
+| Portable 0.1.0 | `c76447371d0166b6811cbcc16e226381622621bf833679dd32f2cca45c91f620` |
+| Synthetic 0.1.1 | `6d8a9f94b07c4ad37169dae65f87ffae6fbb3876b7f1f9c01f3d05c844211ff9` |
+
+Both ZIPs were 1,143,975 bytes. The first matched the separate unsigned development artifact byte for byte. The standalone Kit verified both Rust and Python providers in each ZIP. Separate CLI invocations rejected incorrect consent without creating a store, installed 0.1.0, upgraded to 0.1.1, reinstalled identical bytes, rejected ordinary downgrade, rolled back once and refused a second rollback. A wrong pin, altered timestamp signature, changed targets metadata and truncated ZIP each failed read-only verification without creating the destination. A separate local signing fixture verified withdrawal, stale replay rejection, root recovery and interruption around both publish steps. The CI private keys were discarded.
+
+## Dependencies and remaining checks
+
+Rust 1.96 is the workspace minimum. Development and CI stay on 1.99.0. Linux checks covered the locked 1.96 workspace, no default plugin features, the independent Kit build and graph, focused host tests, strict Clippy and a Windows MSVC test cross-check. The standalone Kit excludes tuffet, RSA and Ed25519. The verifier uses tuffet 0.1.0 and hex under MIT or Apache-2.0, ed25519-dalek 3.0.0 under BSD-3-Clause and jiff under Unlicense or MIT. The [temporary RSA exception](../../decisions/117-signed-offline-bundle-installation.md) requires another upstream check before publication. Only Ed25519 keys reach verification.
+
+Before closure, record the exact host and producer commits, workspace preflight, native CI, independent security and API reviews and the separate maintainer decisions. Repeat the receipt against that host revision and link it from [plugin #26](https://github.com/wjhuang88/talos-plugins/issues/26). If the old repository has expired, regenerate both candidates under a fresh disposable root and record new evidence. Do not relax expiry or reset an existing store.

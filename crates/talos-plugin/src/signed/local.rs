@@ -1,0 +1,250 @@
+//! Bounded local I/O on an operator-controlled filesystem (ADR-117).
+
+use super::{Error, Guard, Result, decode};
+use schemars::JsonSchema;
+use serde::{Serialize, de::DeserializeOwned};
+use std::fs::{self, File, Metadata, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Component, Path, PathBuf};
+
+fn metadata(path: &Path) -> Result<Option<Metadata>> {
+    let info = match fs::symlink_metadata(path) {
+        Ok(info) => info,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const REPARSE_POINT: u32 = 0x400;
+        if info.file_attributes() & REPARSE_POINT != 0 {
+            return Err(Error::Path);
+        }
+    }
+    if !info.is_dir() && !info.is_file() {
+        return Err(Error::Path);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if info.is_file() && info.nlink() != 1 {
+            return Err(Error::Path);
+        }
+    }
+    Ok(Some(info))
+}
+
+pub(super) fn file(path: &Path) -> Result<bool> {
+    match metadata(path)? {
+        None => Ok(false),
+        Some(info) if info.is_file() => Ok(true),
+        _ => Err(Error::Path),
+    }
+}
+
+pub(super) fn dir(path: &Path, private: bool) -> Result<bool> {
+    let Some(info) = metadata(path)? else {
+        return Ok(false);
+    };
+    if !info.is_dir() {
+        return Err(Error::Path);
+    }
+    #[cfg(unix)]
+    if private {
+        use std::os::unix::fs::MetadataExt;
+        if info.mode() & 0o077 != 0 {
+            return Err(Error::Path);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    Ok(true)
+}
+
+pub(super) fn absolute(path: &Path) -> Result<()> {
+    if !path.is_absolute()
+        || path
+            .to_str()
+            .is_none_or(|p| p.len() > 4096 || p.chars().any(char::is_control))
+    {
+        return Err(Error::Path);
+    }
+    for part in path.components() {
+        match part {
+            Component::ParentDir | Component::CurDir => return Err(Error::Path),
+            #[cfg(windows)]
+            Component::Prefix(prefix)
+                if !matches!(
+                    prefix.kind(),
+                    std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)
+                ) =>
+            {
+                return Err(Error::Path);
+            }
+            #[cfg(windows)]
+            Component::Normal(name) => {
+                let name = name.to_str().ok_or(Error::Path)?;
+                if name.contains(':') || name.ends_with([' ', '.']) {
+                    return Err(Error::Path);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+// Resolve existing ancestors for alias/overlap checks. Never use a project
+// config or let canonicalization silently follow a link on the supplied path.
+pub(super) fn directory(path: &Path) -> Result<PathBuf> {
+    absolute(path)?;
+    let mut last = None;
+    for parent in path.ancestors() {
+        if dir(parent, false)? && last.is_none() {
+            last = Some(parent)
+        }
+    }
+    let ancestor = last.ok_or(Error::Path)?;
+    let resolved = ancestor
+        .canonicalize()?
+        .join(path.strip_prefix(ancestor).map_err(|_| Error::Path)?);
+    #[cfg(any(windows, target_os = "macos"))]
+    let resolved = PathBuf::from(resolved.to_str().ok_or(Error::Path)?.to_lowercase());
+    Ok(resolved)
+}
+
+pub(super) fn paths(source: &Path, root: &Path) -> Result<()> {
+    let from = directory(source)?;
+    let to = directory(root)?;
+    if from.starts_with(&to) || to.starts_with(&from) || !dir(source, false)? {
+        return Err(Error::Path);
+    }
+    Ok(())
+}
+
+pub(super) fn mkdir(path: &Path) -> Result<()> {
+    if !dir(path, true)? {
+        let mut builder = fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(path)?;
+        if !dir(path, true)? {
+            return Err(Error::Path);
+        }
+    }
+    Ok(())
+}
+
+fn private_options() -> OpenOptions {
+    let mut opts = OpenOptions::new();
+    opts.write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    opts
+}
+
+pub(super) fn lock(root: &Path, id: &str) -> Result<File> {
+    mkdir(root)?;
+    let base = root.join(id);
+    mkdir(&base)?;
+    let path = base.join("install.lock");
+    file(&path)?;
+    let writer = private_options()
+        .read(true)
+        .create(true)
+        .truncate(false)
+        .open(path)?;
+    match writer.try_lock() {
+        Ok(()) => Ok(writer),
+        Err(std::fs::TryLockError::WouldBlock) => Err(Error::Busy),
+        Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
+    }
+}
+
+pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u8>> {
+    guard.check()?;
+    if !file(path)? {
+        return Err(std::io::Error::from(ErrorKind::NotFound).into());
+    }
+    let input = File::open(path)?;
+    let info = input.metadata()?;
+    if !info.is_file() || info.len() > limit as u64 {
+        return Err(Error::Integrity);
+    }
+    let mut bytes = Vec::with_capacity(info.len() as usize);
+    let mut limited = input.take(limit as u64 + 1);
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        guard.check()?;
+        let n = limited.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&buffer[..n]);
+    }
+    if bytes.len() != info.len() as usize {
+        return Err(Error::Integrity);
+    }
+    Ok(bytes)
+}
+
+pub(super) fn encode<T: Serialize>(data: &T) -> Result<Vec<u8>> {
+    serde_json::to_vec(data).map_err(|_| Error::State)
+}
+
+pub(super) fn record<T: Serialize + DeserializeOwned + JsonSchema>(
+    path: &Path,
+    limit: usize,
+    guard: &Guard<'_>,
+) -> Result<Option<T>> {
+    if !file(path)? {
+        return Ok(None);
+    }
+    let bytes = read(path, limit, guard)?;
+    let value = decode(&bytes).map_err(|_| Error::State)?;
+    if encode(&value)? != bytes {
+        return Err(Error::State);
+    }
+    Ok(Some(value))
+}
+
+pub(super) fn write(path: &Path, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
+    let mut out = private_options().create_new(true).open(path)?;
+    for chunk in bytes.chunks(64 * 1024) {
+        guard.check()?;
+        out.write_all(chunk)?;
+    }
+    out.sync_all()?;
+    Ok(())
+}
+
+pub(super) fn remove_file(path: &Path) -> Result<()> {
+    if file(path)? {
+        fs::remove_file(path)?
+    }
+    Ok(())
+}
+
+// Only the lock holder may reuse these reserved staging names.
+pub(super) fn replace(
+    path: &Path,
+    bytes: &[u8],
+    guard: &Guard<'_>,
+    before_commit: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    let temp = path.with_extension("pending");
+    remove_file(&temp)?;
+    file(path)?;
+    write(&temp, bytes, guard)?;
+    guard.check()?;
+    before_commit()?;
+    fs::rename(&temp, path)?;
+    Ok(())
+}

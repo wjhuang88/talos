@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-12 - Check the full CLI after flattening argument groups
+
+- Trigger: I366 added an install subcommand with flattened release arguments.
+- Symptom: The binary compiled but Clap panicked when constructing the command.
+- Root cause: A flattened argument group shared its generated identifier with the enclosing command.
+- Fix: Name the group `ReleaseArgs` and exercise all four Bundle subcommands through the root parser.
+- Prevention: Include `Cli::command().debug_assert()` in command parsing tests for nested additions.
+- Promoted to rule/check: `bundle::tests::offline_commands_parse_before_model_setup` in talos-cli.
+
 ## 2026-12-12 - Check changed owners on the committed candidate
 
 - Trigger: I365 moved to Review in #1291.
@@ -242,6 +251,9 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Check the full CLI after flattening argument groups](#2026-12-12---check-the-full-cli-after-flattening-argument-groups) (I366).
+- [Check changed owners on the committed candidate](#2026-12-12---check-changed-owners-on-the-committed-candidate) (I365).
 
 - [Test persisted workloads across the actual consumer boundary](#2026-11-06---test-persisted-workloads-across-the-actual-consumer-boundary) — QUALITY-001.
 
