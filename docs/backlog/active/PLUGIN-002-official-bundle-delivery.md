@@ -26,6 +26,8 @@ Track the proposed standalone plugin project and user-level official bundle disc
 
 ## Stage 0 claim scope
 
+[Official delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md) records the proposed format, lifecycle and acceptance for review.
+
 The receiving repository baseline is published. Select only the documentary decision and ownership slice for stage 0. Its deliverable is a reviewable contract and migration specification covering the archive, integrity, publisher trust, installation and discovery state, session selection, process envelope, independent Test Kit, compatibility matrix and release policy. Record dependencies, executable acceptance and receiving owners for stages 1–7. Verify the specification against both repositories and existing domain owners. Maintain separate approval for production security decisions.
 
 Selection carries forward the I363 inventory. Its Git work and the runtime/provider candidates in #1240 and #1089 retain their owners. Computer qualification, language composition and BrowserHost remain with #1192, #616 and #452. No component changes owner in this slice.
