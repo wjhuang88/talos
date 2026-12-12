@@ -19,7 +19,7 @@ Track the proposed standalone plugin project and user-level official bundle disc
 | Governance Claim PR | #1271 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected local stage 0 plan; exact-head governance checks and merge evidence tracked in #1271 |
-| Implementation PR | Not started |
+| Implementation PR | #1276 |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Publish reviewed stage 0 specification, record remaining decision gates and release this slice before component implementation |
 
