@@ -4,6 +4,25 @@ Status: Review
 
 The [PLUGIN-002-C owner](../backlog/active/PLUGIN-002-C-language-archive.md) holds the single Collaboration Claim. The claim, activation and [ADR-116](../decisions/116-portable-language-archives.md) offline format decision require independent review and a governance merge before implementation.
 
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
+| Work Slice | Shared offline schema 2 portable language ZIP reader and standalone Test Kit qualification |
+| Claimed At | 2026-12-12 |
+| Source Issue | #1189 |
+| Governance Claim PR | #1290 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer selected official Bundle delivery under #1189. Require independent API and security review of the offline profile and implementation, exact-head CI and a separate merge decision. |
+| Implementation PR | #1291 |
+| Last Updated | 2026-12-12 |
+| Handoff / Release Condition | Record the reviewed archive contract, shared vectors and candidate results, then hand off release qualification to B and production trust and installation to the parent. |
+
+This table mirrors the Story's claim. The same scope and claimant became effective when #1290 reached main at `07c2e2a3`.
+
 ## Selection and dependency disposition
 
 At main `a9caad02a`, I249 remains deferred. Retain I277, I302 and I318 in Review for their human or platform checks. I324 retains its production decision blocker and native evidence. I334 and I340 retain their runtime and provider work. I359, I360 and I362 continue Computer qualification and composition. I363 retains Git approval. Leave I364 Planned for the search owner in #1288. I329 and I339 are closed for their bounded scopes, with outstanding search gates unchanged. No separate iteration has a Blocked status header. No open PR owns this reader. Keep the stage 1 implementation in #1282 and the release handoff in #1285. Coordinate qualification metadata on top of #1285. The independent receiving producer stays in talos-plugins.

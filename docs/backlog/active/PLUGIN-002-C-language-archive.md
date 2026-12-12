@@ -15,7 +15,7 @@ Status: Review. [I365](../../iterations/I365-portable-language-archive.md) selec
 | Governance Claim PR | #1290 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected official Bundle delivery under #1189. Require independent API and security review of the offline profile and implementation, exact-head CI and a separate merge decision. |
-| Implementation PR | Not started |
+| Implementation PR | #1291 |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Record the reviewed archive contract, shared vectors and candidate results, then hand off release qualification to B and production trust and installation to the parent. |
 

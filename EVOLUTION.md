@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-12 - Check changed owners on the committed candidate
+
+- Trigger: I365 moved to Review in #1291.
+- Symptom: Local preflight passed before the final documentation commit. CI then rejected the iteration for a missing claim.
+- Root cause: The validator selects changed owners using the diff from the base to HEAD. Staged and unstaged changes do not enter that list.
+- Fix: Mirror the Story's effective claim in the iteration and record the same implementation PR in both.
+- Prevention: Run the validator after the last commit with `COLLABORATION_VALIDATION_BASE` set to the reviewed base SHA.
+- Promoted to rule/check: Existing `scripts/validate_collaboration_claims.sh` changed-owner check.
+
 ## 2026-12-07 - Keep open Issues out of GitHub closing phrases
 
 - Trigger: GitHub closed #1033 when the governance claim PR merged.
