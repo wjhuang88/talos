@@ -16,7 +16,7 @@ SEARCH-001-D2-T5 / #1287 under #848 and #624. Claim and activation take effect t
 | Claimed At | 2026-12-12 |
 | Governance Claim PR | #1288 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Proposed only. Maintainer merge after scope and ownership recheck establishes authority. Record the actual merge SHA before implementation. |
+| Authorization Evidence | Effective via #1288, merge `a7ec788deae60bb856cc2baf78c6629cf846ece9`; CI #5649. Protected implementation review remains required. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Accepted offline suite with protected review and completion commit, or explicit release with unresolved wire evidence recorded on #848. |
@@ -35,3 +35,7 @@ At main 1c5c086, I337 and I339 are complete. Their fixtures and bounded executor
 ## Limits and rollback
 
 Keep ADR-085 A3, dependencies, public schema, configuration, Network/Auto and README defaults unchanged. No live observation, outreach, billing, provider registration or geographic qualification. Document fixture limits in the search reference. If fixture drift risks false admission, revert the isolated implementation and retain strict I339 rejection. Escalate any authority expansion through change control. #848 and #624 remain open.
+
+## Execution evidence (partial)
+
+Documentary negative fixtures in hosted_mcp.rs distinguish published argument shapes from pinned synthetic descriptors. Parallel: https://parallel.ai/learn/web-search-mcp (2026-11-23); Exa: https://github.com/exa-labs/exa-mcp-server/blob/54b04a646d08d8b4d9ec7a480ff5333621ff9958/src/tools/webSearch.ts. These are not captured wire schemas. No production contract change, external requests, or admission. Positive supplier-specific loopback execution and complete terminal qualification remain pending.

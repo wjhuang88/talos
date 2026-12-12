@@ -639,6 +639,60 @@ mod tests {
         }
     }
 
+    // Documentary fixtures, not captured supplier descriptors. The existing
+    // synthetic execution contract must reject these until wire qualification.
+    #[test]
+    fn documented_supplier_argument_shapes_do_not_admit_unpinned_descriptors() {
+        let parallel = json!({
+            "type": "object",
+            "properties": {
+                "objective": {"type": "string"},
+                "search_queries": {"type": "array", "items": {"type": "string"}}
+            },
+            "required": ["objective", "search_queries"],
+            "additionalProperties": false
+        });
+        let exa = json!({
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "numResults": {"type": "number"}
+            },
+            "required": ["query"],
+            "additionalProperties": false
+        });
+        for profile in [Profile::Exa, Profile::Parallel] {
+            for schema in [&parallel, &exa] {
+                let descriptor = json!({
+                    "tools": [{"name": profile.tool(), "inputSchema": schema}]
+                });
+                assert_eq!(
+                    validate_tools(&descriptor, profile),
+                    Err(HostedError::Schema)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn documentary_terminal_payloads_are_not_pinned_mcp_results() {
+        let parallel = json!({
+            "search_id": "fixture",
+            "results": [{
+                "url": "https://example.invalid/",
+                "title": "fixture",
+                "publish_date": null,
+                "excerpts": ["fixture"]
+            }]
+        });
+        let exa = json!({
+            "content": [{"type": "text", "text": "Title: fixture"}]
+        });
+        for result in [parallel, exa] {
+            assert!(matches!(project(result, 1), Err(HostedError::Result)));
+        }
+    }
+
     #[test]
     fn json_duplicate_keys_depth_and_cumulative_tokens_fail_closed() {
         let mut budget = DecodeBudget::new();
