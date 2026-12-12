@@ -1,6 +1,6 @@
 # I365 Portable language archive validation
 
-Status: Planned
+Status: Active upon #1290 merge
 
 The [PLUGIN-002-C owner](../backlog/active/PLUGIN-002-C-language-archive.md) holds the single Collaboration Claim. The claim, activation and [ADR-116](../decisions/116-portable-language-archives.md) offline format decision require independent review and a governance merge before implementation.
 

@@ -1,18 +1,18 @@
 # PLUGIN-002-C Offline portable language archive validation
 
-Status: Planned. [I365](../../iterations/I365-portable-language-archive.md) proposes the first stage 2 reader under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
+Status: In Progress upon #1290 merge. [I365](../../iterations/I365-portable-language-archive.md) selects the first stage 2 reader under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | Shared offline schema 2 portable language ZIP reader and standalone Test Kit qualification |
 | Claimed At | 2026-12-12 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1290 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected official Bundle delivery under #1189. Require independent API and security review of the offline profile and implementation, exact-head CI and a separate merge decision. |
 | Implementation PR | Not started |

@@ -6,7 +6,7 @@
 
 ## COMPUTER-001 / #1192 — managed computer use (intake only)
 
-[PLUGIN-002-C](active/PLUGIN-002-C-language-archive.md) / I365 proposes offline portable language ZIP validation under #1189.
+[PLUGIN-002-C](active/PLUGIN-002-C-language-archive.md) / I365 activates offline portable language ZIP validation under #1189 upon #1290 merge.
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

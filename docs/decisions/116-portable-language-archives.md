@@ -1,6 +1,6 @@
 # ADR-116 Portable language Bundle archives
 
-Status: Proposed for the offline stage 2 reader and author tooling under [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md). Review of the format is separate from publisher trust, installation and discovery decisions.
+Status: Accepted for the offline stage 2 reader and author tooling only upon independent review and merge of #1290 under [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md). Review of the format is separate from publisher trust, installation and discovery decisions.
 
 ## Context
 
