@@ -101,7 +101,7 @@ Stage 0 delivers the reviewed mapping. At component cutover, transfer whole Issu
 
 ## Bundled executable resources
 
-A plugin may carry multiple self-contained CLI tools and managed services with different binaries per supported platform. Stage 0 specifies resource identity and lifecycle in the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#bundled-cli-tools-and-managed-services). Stage 2 covers target-specific packaging, inventory and integrity checks. Stage 5 owns authorized process execution and supervision. Stage 7 verifies the released bytes, shutdown and rollback across advertised targets.
+A plugin may carry multiple self-contained CLI tools and managed services with different binaries per supported platform. Stage 0 specifies resource identity and lifecycle in the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#bundled-cli-tools-and-managed-services). Stage 2 covers self-contained universal or target-specific archives under one bundle identity, unambiguous platform selection and integrity checks. Stage 5 owns authorized process execution and supervision. Stage 7 verifies the released bytes, shutdown and rollback across advertised targets.
 
 ## Stage 0 Test Kit and language extraction baseline
 
