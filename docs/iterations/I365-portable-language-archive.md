@@ -1,6 +1,8 @@
 # I365 Portable language archive validation
 
-Status: Review
+Status: Complete
+
+Completion Commit: 257f805c898b6a8903dd5de8d755503bcc69be4e
 
 The [PLUGIN-002-C owner](../backlog/active/PLUGIN-002-C-language-archive.md) holds the single Collaboration Claim. The claim, activation and [ADR-116](../decisions/116-portable-language-archives.md) offline format decision require independent review and a governance merge before implementation.
 
@@ -8,7 +10,7 @@ The [PLUGIN-002-C owner](../backlog/active/PLUGIN-002-C-language-archive.md) hol
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | Shared offline schema 2 portable language ZIP reader and standalone Test Kit qualification |
@@ -36,4 +38,4 @@ At main `a9caad02a`, I249 remains deferred. Retain I277, I302 and I318 in Review
 
 ## Execution
 
-The [candidate checks](../backlog/active/PLUGIN-002-C-language-archive.md#candidate-checks) record the Linux musl binary, real guest digests and cross-repository results. The reader preflights directory entries and total expansion before decompression. Shared tests compare library and CLI outcomes, cover a trapping ABI probe, detect a corrupt second entry before execution, and preserve directory verification. Platform qualification also requires rejecting a declared ABI mismatch. Independent review, full checks and the five target records remain required before closure.
+The [candidate checks](../backlog/active/PLUGIN-002-C-language-archive.md#candidate-checks) record the Linux musl binary, real guest digests and cross-repository results. The reader preflights directory entries and total expansion before decompression. Shared tests compare library and CLI outcomes, cover a trapping ABI probe, detect a corrupt second entry before execution, and preserve directory verification. Platform qualification also requires rejecting a declared ABI mismatch. [Final qualification](../backlog/active/PLUGIN-002-C-language-archive.md#final-qualification) records the independent review, full local and native checks, the Windows rerun and the five verified binaries for #1291. The signed installer and official release remain separate.

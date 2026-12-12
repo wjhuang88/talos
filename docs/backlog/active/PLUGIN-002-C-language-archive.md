@@ -1,12 +1,16 @@
 # PLUGIN-002-C Offline portable language archive validation
 
-Status: Review. [I365](../../iterations/I365-portable-language-archive.md) selects the first stage 2 reader under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
+Status: Complete
+
+Completion Commit: 257f805c898b6a8903dd5de8d755503bcc69be4e
+
+[I365](../../iterations/I365-portable-language-archive.md) delivered the first stage 2 reader under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | Shared offline schema 2 portable language ZIP reader and standalone Test Kit qualification |
@@ -37,4 +41,20 @@ Reader and Kit source `770ed2cb0122bd8c5fae274d6812d7e4cc12c1d1` builds on #1285
 
 The [plugin producer](https://github.com/wjhuang88/talos-plugins/pull/25) merged as `e92b146db27d7ddabef0b2c9282c55c22ab72a74`. Its [PR run](https://github.com/wjhuang88/talos-plugins/actions/runs/48958370923) at `59b8c16328be0a15b3f39c6ae6512495243fee75` provided a 1,143,975-byte ZIP with SHA-256 `c76447371d0166b6811cbcc16e226381622621bf833679dd32f2cca45c91f620`. Both WASM digests match ADR-116. The locally built x86_64 Linux musl Kit at the reader revision had SHA-256 `9bd5fc01d1650277d605394935404f032260a1a9ab5bb463f7895fc0df74ee97`. The receiving verification script accepted the example, both development directories and this ZIP. All three actions in a clean temporary home accepted the ZIP and a reversed declaration order, and rejected independent changes to each provider, license and notice. Keep the [producer evidence](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7649322174) separate from published release qualification.
 
-The [platform qualifier](../../../scripts/package_plugin_testkit.py) exercises directory and archive contracts on the packaged binary. The release gate requires both schema mappings and both ABIs. Record the final candidate CI and independent review before closure. Resume B with an authorized release and pinned consumer run. The maintainer deferred the whole-workspace release on 2026-12-12. Continue candidate development without publishing a tag or crates.
+The [platform qualifier](../../../scripts/package_plugin_testkit.py) exercises directory and archive contracts on the packaged binary. The release gate requires both schema mappings and both ABIs. Resume B with an authorized release and pinned consumer run. The maintainer deferred the whole-workspace release on 2026-12-12. Continue candidate development without publishing a tag or crates.
+
+## Final qualification
+
+[PR #1291](https://github.com/wjhuang88/talos/pull/1291) passed independent API and security review at base `ebed669535950240ba4702fde460c26e7dd5c5b3`, head `4031b34a73bec44f3acb048cb03b8e5642eda3e1`. After the initial registration failure, I365 mirrored the Story claim. Both validators, `./scripts/release_preflight.sh` with the explicit base, [workspace CI](https://github.com/wjhuang88/talos/actions/runs/48976819533) and [five native Kit jobs](https://github.com/wjhuang88/talos/actions/runs/48976819496) passed on that final head. The release verifier accepted all ten downloaded files for 0.11.7, directory schema 1, portable ZIP schema 2, both language ABIs and all three commands.
+
+| Target | Bytes | Executable SHA-256 |
+|---|---:|---|
+| aarch64-apple-darwin | 11792976 | `e0fd9aa3407b41d326f779dcf306065aebae08fc4479713bbd6b76ecbe4fd516` |
+| aarch64-unknown-linux-musl | 11868824 | `dc6ab61181fabc469e782d9ebc941f06c91925f96a85288a28951faa75524754` |
+| x86_64-apple-darwin | 15225280 | `21b92ae7726bc437bec810ce51d3af8131efe5f3901471a4567cb8c4d9a454dc` |
+| x86_64-pc-windows-msvc | 17947136 | `df722c805792494060499dabf2c3523a8f110391ac5caec990fcf208848c767e` |
+| x86_64-unknown-linux-musl | 16551112 | `8895c0f761d28f3f8c715a4fff45f0be41e40236af5c92516be60685c064667a` |
+
+The downloaded x86_64 musl binary passed the [receiving checks](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7652204099) with the actual producer ZIP above. In an empty home, all three commands accepted original and reversed declarations and rejected independent changes to both modules and both notice assets. [Plugin PR #27](https://github.com/wjhuang88/talos-plugins/pull/27) records the handoff. B remains in Review because the maintainer deferred whole-workspace publication. The existing v0.11.7 release predates the tool.
+
+The first [Windows workspace job](https://github.com/wjhuang88/talos/actions/runs/48976819533/job/150640915903) on that head timed out waiting two seconds for `canonical_turn_events_are_contiguous_and_actor_persistence_replays_messages`. The focused test passed locally on Linux and again in 20 repetitions with four processes. The [failed-job rerun](https://github.com/wjhuang88/talos/actions/runs/48976819533/attempts/2) passed without a code or test change. The [second Windows log](https://github.com/wjhuang88/talos/actions/runs/48976819533/job/150653657078) explicitly reports this test as passed. The cause of the initial timeout is unconfirmed.
