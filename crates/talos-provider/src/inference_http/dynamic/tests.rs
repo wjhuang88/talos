@@ -1218,3 +1218,43 @@ async fn configured_endpoint_selection_cannot_expand_dynamic_enrollment() {
     forbidden_b.assert_async().await;
     assert_eq!(fixture.source.0.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn catalog_route_requires_independent_path_enrollment() {
+    use talos_config::{Config, EndpointResolutionSource, ProviderConfig};
+
+    use crate::openai_responses::factory::build_configured_provider;
+
+    let config = Config {
+        provider: "zenmux".into(),
+        model: "anthropic/claude-sonnet-4.5".into(),
+        providers: std::collections::HashMap::from([(
+            "zenmux".into(),
+            ProviderConfig {
+                base_url: Some("https://zenmux.ai/api/v1".into()),
+                ..Default::default()
+            },
+        )]),
+        ..Default::default()
+    };
+    let route = config.resolve_provider_endpoint().expect("catalog route");
+    assert_eq!(route.source, EndpointResolutionSource::CatalogInferred);
+    let preview = build_configured_provider(&config, "endpoint-test-secret")
+        .expect("adapter")
+        .request_preview(&[])
+        .expect("preview");
+    let url = Url::parse(preview["url"].as_str().expect("preview URL")).unwrap();
+    assert_eq!(url.as_str(), "https://zenmux.ai/api/anthropic/v1/messages");
+
+    let fixture = Fixture::new();
+    let binding = fixture.binding;
+    let original = Url::parse("https://zenmux.ai/api/v1/messages").unwrap();
+    let grant = Destination::new(authority(binding), Method::POST, original.clone()).unwrap();
+    assert!(grant.seal(&authority(binding), request(original)).is_ok());
+    assert!(matches!(
+        grant.seal(&authority(binding), request(url.clone())),
+        Err(AdmissionError::Destination)
+    ));
+    let enrolled = Destination::new(authority(binding), Method::POST, url.clone()).unwrap();
+    assert!(enrolled.seal(&authority(binding), request(url)).is_ok());
+}
