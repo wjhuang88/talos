@@ -150,6 +150,14 @@ does not load parsers or import TUI/Desktop types; the existing optional `code-i
 adapter remains unchanged. These shared semantics first shipped in v0.10.0; this API
 does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
+### Check language bundles
+
+The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks explicit language
+directories and portable ZIPs from a source build. Use `validate` for static integrity checks
+or `verify` to also probe each guest in the bounded WASM runtime. The
+[official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
+Published Kit assets and automatic ZIP installation are pending.
+
 ## Current Release Boundary
 
 `v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps

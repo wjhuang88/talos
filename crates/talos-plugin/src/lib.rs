@@ -1,5 +1,7 @@
 //! Talos plugin — lifecycle hooks, built-in hook handlers, and plugin manifest parser.
 
+#[cfg(feature = "archive")]
+pub mod archive;
 pub mod builtin;
 pub mod error;
 pub mod event;

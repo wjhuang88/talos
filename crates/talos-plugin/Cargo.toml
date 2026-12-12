@@ -9,6 +9,7 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
+archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:zip"]
 wasm = ["dep:wasmtime"]
 code-intelligence = ["talos-text/code-intelligence"]
 
@@ -18,6 +19,8 @@ talos-permission = { version = "0.11.7", path = "../talos-permission" }
 talos-text = { version = "0.11.7", path = "../talos-text", features = ["wasm-provider"] }
 async-trait = "0.1.92"
 futures-util = "0.3.34"
+jsonschema = { version = "0.58.6", default-features = false, optional = true }
+schemars = { version = "1.2.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.10"
@@ -25,9 +28,13 @@ thiserror = "2"
 tokio = { version = "1", features = ["time"] }
 toml = "1.1.5"
 tracing = "0.1"
+wasmparser = { version = "0.258.0", default-features = false, features = ["std", "validate", "features", "simd"], optional = true }
 wasmtime = { version = "48.0.1", optional = true, default-features = false, features = ["cranelift", "runtime", "parallel-compilation", "wat"] }
+# ZipIterable bounds directory parsing before indexing. Its upstream API requires an exact pin.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 [dev-dependencies]
+proptest = { version = "1.10.0", git = "https://github.com/proptest-rs/proptest", rev = "3dca198a8fef1b32e3a66f1e1897c955b4dc5b5b" }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt", "time"] }
 tracing-subscriber = { version = "0.3", features = ["fmt"] }
