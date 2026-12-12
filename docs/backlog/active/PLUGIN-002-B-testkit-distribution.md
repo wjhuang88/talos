@@ -17,7 +17,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Governance Claim PR | #1284 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
-| Implementation PR | Not started |
+| Implementation PR | #1285 |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Hand off immutable binary URLs, supported targets, host contract range and digests to the receiving repository. |
 

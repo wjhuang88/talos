@@ -49,8 +49,8 @@ jobs:
           test "$(git cat-file -t "$ref")" = tag
           commit=$(git rev-parse "$ref^{commit}")
           git merge-base --is-ancestor "$commit" origin/main
-          # Tags from before the Kit landed retain their original asset contract.
-          if git merge-base --is-ancestor 42e179c5f86c9e72ecda09fcfda248db02c0d636 "$commit"; then
+          # Tags from before the Kit distribution workflow landed retain their original asset contract.
+          if git merge-base --is-ancestor afc34a40f7a0827646d05b1adf00091a618f6404 "$commit"; then
             echo "kit=true" >> "$GITHUB_OUTPUT"
           else
             echo "kit=false" >> "$GITHUB_OUTPUT"
