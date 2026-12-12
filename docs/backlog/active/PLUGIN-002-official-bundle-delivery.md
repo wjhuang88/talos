@@ -101,6 +101,8 @@ Stage 0 delivers the reviewed mapping. At component cutover, transfer whole Issu
 
 ## Stage 0 Test Kit and language extraction baseline
 
+[PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
+
 At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
 
 Both language guests share `plugins/languages/guest/src/lib.rs`, which imports `symbol.rs` and `symbol_queries.rs` directly from the host checkout. Stage 1 must replace both imports and exercise the exported guest build with no host source tree present.
