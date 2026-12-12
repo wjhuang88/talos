@@ -65,6 +65,106 @@ fn rejection_or_cancellation_before_approval_leaves_no_store() -> Test {
 }
 
 #[test]
+fn initial_install_preserves_unmanaged_files_before_and_after_preview() -> Test {
+    for name in [
+        "stage/bundle.zip",
+        "stage/receipt.json",
+        "selection.pending",
+        "trust.pending",
+        "install.lock",
+        "keep.txt",
+    ] {
+        let repo = Repo::new()?;
+        let action = Action::Install(V1);
+        let approval = repo.approval(action)?;
+        let file = repo.base().join(name);
+        local::mkdir(file.parent().ok_or("file parent")?)?;
+        fs::write(&file, b"operator data")?;
+        assert!(repo.inspect(action).is_err(), "{name}");
+        assert!(repo.approval(action).is_err(), "{name}");
+        assert!(
+            apply(
+                &repo.request(action),
+                &approval,
+                ResolutionLimits::default(),
+                || false
+            )
+            .is_err()
+        );
+        assert_eq!(fs::read(&file)?, b"operator data");
+        assert!(!repo.base().join("trust.json").exists());
+        if name != "install.lock" {
+            assert!(!repo.base().join("install.lock").exists());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn initial_install_rechecks_directory_under_lock() -> Test {
+    let repo = Repo::new()?;
+    let action = Action::Install(V1);
+    let approval = repo.approval(action)?;
+    let file = repo.base().join("trust.pending");
+    let injected = Cell::new(false);
+    let result = apply(
+        &repo.request(action),
+        &approval,
+        ResolutionLimits::default(),
+        || {
+            if !injected.get() && repo.base().join("install.lock").exists() {
+                fs::write(&file, b"operator data").expect("fixture");
+                injected.set(true);
+            }
+            false
+        },
+    );
+    assert!(injected.get());
+    assert!(result.is_err());
+    assert_eq!(fs::read(file)?, b"operator data");
+    assert!(!repo.base().join("trust.json").exists());
+    Ok(())
+}
+
+#[test]
+fn interrupted_initial_record_resumes_only_an_exact_prefix() -> Test {
+    for keep in [0, 23, usize::MAX] {
+        let repo = Repo::new()?;
+        let action = Action::Install(V1);
+        let approval = repo.approval(action)?;
+        let limits = ResolutionLimits::default();
+        let start = guarded(
+            limits,
+            || false,
+            |g| Ok(plan(&repo.request(action), g)?.progress.start),
+        )?;
+        let bytes = local::encode(&start)?;
+        let pending = repo
+            .base()
+            .join(format!(".talos-init-v1-{}", digest(&bytes)));
+        let interrupted = apply(&repo.request(action), &approval, limits, || {
+            pending.metadata().is_ok_and(|m| m.len() > 0)
+        });
+        assert!(matches!(interrupted, Err(Error::Cancelled)));
+        assert!(!repo.base().join("trust.json").exists());
+        assert_eq!(fs::read(&pending)?, bytes);
+        assert_eq!(repo.status()?.eligibility, "unselected");
+        fs::write(&pending, b"foreign")?;
+        assert!(matches!(repo.approval(action), Err(Error::Unmanaged)));
+        assert!(matches!(
+            apply(&repo.request(action), &approval, limits, || false),
+            Err(Error::Unmanaged)
+        ));
+        assert_eq!(fs::read(&pending)?, b"foreign");
+        fs::write(&pending, &bytes[..keep.min(bytes.len())])?;
+        repo.apply(action)?;
+        assert!(!pending.exists());
+        assert_eq!(repo.status()?.eligibility, "eligible");
+    }
+    Ok(())
+}
+
+#[test]
 fn changing_the_source_under_lock_invalidates_the_preview() -> Test {
     let repo = Repo::new()?;
     let a = Action::Install(V1);

@@ -47,6 +47,9 @@ pub enum Error {
     /// Invalid or missing local records.
     #[error("invalid or inconsistent local bundle records")]
     State,
+    /// A first install encountered unrelated files in its per-Bundle directory.
+    #[error("unrecognized contents in bundle directory, preserve and inspect it before retrying")]
+    Unmanaged,
     /// Missing or conflicting initial pin.
     #[error("initial root fingerprint does not match this bundle")]
     Pin,
@@ -239,6 +242,9 @@ fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
         .transpose()?
         .map(|b| digest(&b));
     let progress = Progress::inspect(req.source, req.id, req.pin, existing, guard)?;
+    if prior_trust_sha256.is_none() {
+        progress.start.check_initial(&base, guard)?;
+    }
     let (proposed_selection, blocked) = if progress.failure.is_none() {
         match Selection::proposal(req, &progress.end, prior_selection.as_ref()) {
             Ok(next) => (Some(next), None),
@@ -339,7 +345,10 @@ pub fn apply(
             return Err(Error::Consent);
         }
         let base = req.root.join(req.id);
-        store::recover(&base)?;
+        if plan.preview.prior_trust_sha256.is_some() {
+            // Only a validated trust record establishes ownership of staging files.
+            store::recover(&base)?;
+        }
         let state =
             plan.progress
                 .commit(&base, plan.preview.prior_trust_sha256.is_none(), guard)?;

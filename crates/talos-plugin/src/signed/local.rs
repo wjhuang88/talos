@@ -216,7 +216,23 @@ pub(super) fn record<T: Serialize + DeserializeOwned + JsonSchema>(
 }
 
 pub(super) fn write(path: &Path, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
-    let mut out = private_options().create_new(true).open(path)?;
+    write_chunks(private_options().create_new(true).open(path)?, bytes, guard)
+}
+
+// A crash may leave a prefix of the first record. Never truncate or
+// remove a file in a directory without an established trust record.
+pub(super) fn resume_initial(path: &Path, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
+    if !file(path)? {
+        return write(path, bytes, guard);
+    }
+    let prefix = read(path, bytes.len(), guard)?;
+    let rest = bytes
+        .strip_prefix(prefix.as_slice())
+        .ok_or(Error::Unmanaged)?;
+    write_chunks(private_options().append(true).open(path)?, rest, guard)
+}
+
+fn write_chunks(mut out: File, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
     for chunk in bytes.chunks(64 * 1024) {
         guard.check()?;
         out.write_all(chunk)?;

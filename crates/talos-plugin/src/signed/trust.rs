@@ -83,7 +83,50 @@ impl Trust {
         Ok(Some(state))
     }
 
-    pub(super) fn save(&self, base: &Path, guard: &Guard<'_>) -> Result<()> {
+    // Before trust.json exists, no generic staging name belongs to us. A
+    // bootstrap file identifies the exact initial state and must be its prefix.
+    pub(super) fn check_initial(&self, base: &Path, guard: &Guard<'_>) -> Result<()> {
+        if !local::dir(base, true)? {
+            return Ok(());
+        }
+        let bytes = local::encode(self)?;
+        let pending = bootstrap_path(base, &bytes);
+        for entry in fs::read_dir(base)? {
+            guard.check()?;
+            let path = entry?.path();
+            if path == base.join("install.lock") {
+                if !local::file(&path)? || fs::metadata(&path)?.len() != 0 {
+                    return Err(Error::Unmanaged);
+                }
+            } else if path == pending {
+                let prefix = local::read(&path, bytes.len(), guard)?;
+                if !bytes.starts_with(&prefix) {
+                    return Err(Error::Unmanaged);
+                }
+            } else if path == base.join("trust.json") {
+                // Another writer completed initialization during a read-only plan.
+                return Err(Error::Busy);
+            } else {
+                return Err(Error::Unmanaged);
+            }
+        }
+        Ok(())
+    }
+
+    fn initialize(&self, base: &Path, guard: &Guard<'_>) -> Result<()> {
+        let bytes = local::encode(self)?;
+        let pending = bootstrap_path(base, &bytes);
+        local::resume_initial(&pending, &bytes, guard)?;
+        guard.check()?;
+        let record = base.join("trust.json");
+        if local::file(&record)? {
+            return Err(Error::Busy);
+        }
+        fs::rename(pending, record)?;
+        Ok(())
+    }
+
+    fn save(&self, base: &Path, guard: &Guard<'_>) -> Result<()> {
         let bytes = local::encode(self)?;
         if bytes.len() > RECORD_LIMIT {
             return Err(Error::State);
@@ -198,6 +241,10 @@ impl Trust {
         }
         Ok(())
     }
+}
+
+fn bootstrap_path(base: &Path, bytes: &[u8]) -> std::path::PathBuf {
+    base.join(format!(".talos-init-v1-{}", digest(bytes)))
 }
 
 // Retain one commitment to the numbered root files. On a mirror change
@@ -345,7 +392,7 @@ impl Progress {
     pub(super) fn commit(self, base: &Path, first: bool, guard: &Guard<'_>) -> Result<Trust> {
         let mut state = self.start;
         if first {
-            state.save(base, guard)?
+            state.initialize(base, guard)?
         }
         for role in self.updates {
             guard.check()?;

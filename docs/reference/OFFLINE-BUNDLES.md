@@ -73,6 +73,8 @@ Status checks the local ZIP and the stored evidence at the displayed UTC time. I
 | `expired` | Check the clock and obtain renewed metadata under the trusted chain. |
 | `incomplete` | An update stopped before the full chain was verified or the evidence is inconsistent. Obtain a complete current copy. |
 
+Use an empty directory for a first installation. Talos checks the per-Bundle directory before accepting approval and again under the lock. Until a verified `trust.json` exists, the only recognized entries are the empty installer lock and an interrupted initialization file named for the digest of the exact first trust record. Talos can resume a matching prefix. Unexpected contents block installation and are left in place. Preserve them for inspection.
+
 After an interruption, run status, verify the request again and review a fresh approval. The next approved writer removes abandoned staging and reuses a matching complete version. Corrupt storage or a conflicting identity fails closed. Preserve the store for diagnosis. Use the existing explicit directory workflow if needed. A mirror change requires fresh approval and the same root binding.
 
 For a missing or conflicting root, retrieve the contiguous versioned history from a trusted publisher. A single request can advance by 32 roots. If more remain, inspect the verified prefix and explicitly approve that progress, then start again from the newly recorded root. Never skip intermediate versions. Ordinary renewal keeps rollback protection. Authorized replacement of timestamp or snapshot keys invalidates the old online chain until all roles verify again.
