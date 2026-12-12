@@ -67,6 +67,8 @@ Preparation accepts a nonblank query of at most 4096 UTF-8 bytes and a requested
 
 A 401 or 403 ends the invocation with an authentication error, 429 with a rate-limit error, and 5xx with an HTTP error. Protocol, schema, tool, result and budget failures terminate the sequence. Cancellation, deadline expiry and loss of authority stop further sends. Authorization is checked at logical send boundaries. An already-started CONNECT/TLS/POST compound hop can finish after revocation. Cancellation after transmission cannot undo remote processing. For rollback, revert the isolated hosted execution change and its model dependency edge in the manifests and locks together, then rerun generic stdio and HTTP/SSE compatibility checks.
 
+Both hosted profiles pin the absence of `outputSchema`. Any declaration, including explicit `null`, fails with `hosted_mcp_schema` during `tools/list`, before the query is sent. The local result projection remains mandatory.
+
 Terminal errors use the following codes. Hosted suffixes below use the `hosted_mcp_` prefix.
 
 | Condition | Suffix |
