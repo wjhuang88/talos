@@ -99,7 +99,15 @@ Stage 0 delivers the reviewed mapping. At component cutover, transfer whole Issu
 | #1192 (open), #1267 (open) | Keep Computer contracts, host authorization and integrated acceptance with COMPUTER-001. Assign private backends and backend tests at extraction. Keep Windows logoff and cross-session cleanup traceable to #1267. | Stage 6 needs native receipts for each required platform plus integrated disconnect recovery, backend dispatch counts and independent target readback. |
 | #1189 (open) | Retain as cross-repository index. Talos owns installer, discovery, carrier and Test Kit release. The plugin repository owns examples, pinned Test Kit consumption and official Bundle publication. | Record both release revisions and artifact digests before stage 7 installed-host verification. |
 
+## Bundled executable resources
+
+A plugin may carry multiple self-contained CLI tools and managed services with different binaries per supported platform. Stage 0 specifies resource identity and lifecycle in the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#bundled-cli-tools-and-managed-services). Stage 2 covers one portable archive for WASM/data-only bundles and separate self-contained archives per qualified target for bundles carrying native executables. Talos automatically selects the matching archive at installation under the same bundle ID and version and verifies its integrity. Stage 5 owns authorized process execution and supervision. Stage 7 verifies the released bytes, shutdown and rollback across advertised targets.
+
 ## Stage 0 Test Kit and language extraction baseline
+
+[PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
+
+[PLUGIN-002-B Test Kit binary distribution](PLUGIN-002-B-testkit-distribution.md) proposes the stage 2 host release and receiving CI handoff, dependent on stage 1.
 
 At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
 

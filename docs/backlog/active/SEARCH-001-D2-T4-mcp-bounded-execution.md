@@ -1,6 +1,6 @@
 # SEARCH-001-D2-T4: Bounded Hosted MCP Search Execution
 
-**Status**: In Progress / Claimed
+**Status**: Complete / Closed
 **Type**: Bounded Rust implementation / protected Network/API
 **Parent**: [SEARCH-001-D2 / #848](SEARCH-001-D2-keyless-mcp-admission.md); [SEARCH-001 / #624](SEARCH-001-zero-config-global-search.md)
 **Source Issue**: [#1039](https://github.com/wjhuang88/talos/issues/1039)
@@ -11,18 +11,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 |
 | Work Slice | D2-T4 / #1039: bounded inactive search-only MCP execution, reviewed dependency seam and local fixtures; no provider registration, live/default traffic or rights grant |
 | Claimed At | 2026-11-27 |
 | Source Issue | #1039 |
 | Governance Claim PR | #1040 |
-| Authorization Mode | Independent review |
-| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Production source requires independent protected review. |
-| Implementation PR | #1059 |
-| Last Updated | 2026-12-06 |
-| Handoff / Release Condition | Independent protected Network/API/security review, exact-head CI and merge-time CAS. |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | #1040 activated the claim at `cd0d098f`. #1083 accepted ADR-085 A3. Independent technical review and separate maintainer authorization for #1275 at `5f556a0aab2fd2607ad736c7708c6dea57d0b3ab` are recorded below. |
+| Implementation PR | #1059, #1275 |
+| Last Updated | 2026-12-12 |
+| Handoff / Release Condition | Execution only. No supplier admission, billing or routing change. |
 
 ## Objective
 
@@ -52,10 +52,18 @@ AGENTS.md, docs/sop/AGENT-COLLABORATION.md, docs/sop/START-ITERATION.md, ADR-085
 
 ## Implementation evidence
 
-See the [native and dependency verification record](../../iterations/I339-search-mcp-bounded-execution.md#verification-evidence) for Draft #1059. Protected review remains pending.
+See the [native and dependency verification record](../../iterations/I339-search-mcp-bounded-execution.md#verification-evidence) for #1059 and its corrective follow-up #1275.
 
-## Merged implementation and administrative review checkpoint
+## Historical checkpoint after #1059 and before #1275
 
 Retrospective review of #1059 requested changes because the selected descriptor could declare an unchecked `outputSchema`. The follow-up requires rejection before `tools/call` for both profiles, with exactly three fixture requests. Keep #1039 open pending verification and independent review.
 
 Implementation #1059 merged at `9673530b93dadc4836155de13c5e4326d04ceba6`; reviewed candidate `00c72f99b18ffd840a6eb1daf9b4dc1cb2a4d2c7`, integrated baseline `7014ea6f371d57bce5a36053e31861955aa51430`. [Native CI](https://github.com/wjhuang88/talos/actions/runs/48476362675) 12/12 and [expanded validation](https://github.com/wjhuang88/talos/actions/runs/48476390748) 5/5 passed, including strict Clippy. Maintainer limited platform acceptance to configured compilation targets; additional graph targets are not build claims. MSRV evidence is limited to tools/network. Maintainer authorized single-maintainer merge conditional on current-head review. [Copilot review](https://github.com/wjhuang88/talos/pull/1059#pullrequestreview-6274114182) was COMMENTED, not formal APPROVE. The merge occurred before a separately formatted independent verdict was recorded. [Retrospective request](https://github.com/wjhuang88/talos/pull/1059#issuecomment-7628197336) is a comment, not a formal review. Administrative review must reconcile this evidence without backdating approval. Keep #1039 non-terminal until the review and owner-first closeout are complete. No supplier admission or default routing change.
+
+## Completion evidence
+
+Completion Commit: 58c26fd9024629b9fc8f4e750be638ab9c57b588
+
+The independent Agent review of #1059 found one blocking descriptor validation gap. [#1275](https://github.com/wjhuang88/talos/pull/1275) rejects any declared `outputSchema` before sending the query. Reviewer `review1059` approved the correction at `5f556a0aab2fd2607ad736c7708c6dea57d0b3ab` after checking the parent and full tree. The maintainer separately accepted that technical review and authorized the single-maintainer merge with the expected head. The review is recorded in the PR description. No GitHub approval or retroactive approval of #1059 is claimed.
+
+[CI #5587](https://github.com/wjhuang88/talos/actions/runs/48925641828) passed 12/12 jobs. Close #1039 only after this record lands on main. #848 and #624 remain open for separate admission decisions. Neither provider is enabled by default or approved for live traffic.

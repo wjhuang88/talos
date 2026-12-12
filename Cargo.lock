@@ -10081,6 +10081,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "talos-plugin-testkit"
+version = "0.11.7"
+dependencies = [
+ "anyhow",
+ "sha2 0.10.9",
+ "talos-plugin",
+ "talos-text",
+ "tempfile",
+ "wat",
+]
+
+[[package]]
 name = "talos-provider"
 version = "0.11.7"
 dependencies = [

@@ -6,6 +6,10 @@
 
 ## COMPUTER-001 / #1192 — managed computer use (intake only)
 
+[PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
+
+[PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) proposes the stage 2 host release and receiving CI handoff, dependent on stage 1.
+
 [Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Complete in I355 (#1211) (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, remains Stage 0 specification / Claimed via #1271 upon merge; independent functional work may proceed after its own gates. I355 selects A only.
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
@@ -20,9 +24,9 @@
 
 [Owner](../tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
 
-## SEARCH-001-D2-T4 / I339 / #1039 — proposed bounded MCP execution
+## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 
-[Owner](active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [I339](../iterations/I339-search-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Active / Claimed PROPOSED via #1040**; bounded MCP search execution, I337 terminal; no default admission or supplier calls. Claim and activation ineffective until #1040 merges.
+[Owner](active/SEARCH-001-D2-T4-mcp-bounded-execution.md) / [I339](../iterations/I339-search-mcp-bounded-execution.md) / [#1039](https://github.com/wjhuang88/talos/issues/1039): **Complete / Closed**. #1040 activated the claim. #1059 and #1275 delivered bounded execution at `58c26fd9024629b9fc8f4e750be638ab9c57b588`. No supplier admission or default routing change.
 
 ## GIT-FEATURE-001 / #1041 — standalone Git feature regression
 

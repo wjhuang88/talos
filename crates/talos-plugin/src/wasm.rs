@@ -316,13 +316,7 @@ impl WasmLanguageProvider {
     ) -> Result<(Self, WasmModule), WasmError> {
         let path = confined_package_path(package_root, artifact)?;
         let bytes = std::fs::read(&path).map_err(|error| WasmError::Io(error.to_string()))?;
-        let module = if path.extension().is_some_and(|extension| extension == "wat") {
-            let text = std::str::from_utf8(&bytes)
-                .map_err(|error| WasmError::Compile(error.to_string()))?;
-            WasmModule::from_wat(runtime, text)?
-        } else {
-            WasmModule::from_bytes(runtime, &bytes)?
-        };
+        let module = WasmModule::from_artifact(runtime, &path, &bytes)?;
         let provider = Self::new(limits);
         provider.validate_module(&module)?;
         Ok((provider, module))
@@ -595,6 +589,21 @@ pub struct WasmModule {
 }
 
 impl WasmModule {
+    /// Compile already-read artifact bytes using the host's declared path format.
+    pub fn from_artifact(
+        runtime: Arc<WasmRuntime>,
+        path: &Path,
+        bytes: &[u8],
+    ) -> Result<Self, WasmError> {
+        if path.extension().is_some_and(|extension| extension == "wat") {
+            let text = std::str::from_utf8(bytes)
+                .map_err(|error| WasmError::Compile(error.to_string()))?;
+            Self::from_wat(runtime, text)
+        } else {
+            Self::from_bytes(runtime, bytes)
+        }
+    }
+
     pub fn from_wat(runtime: Arc<WasmRuntime>, wat: &str) -> Result<Self, WasmError> {
         let module = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             wasmtime::Module::new(&runtime.engine, wat)
