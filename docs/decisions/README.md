@@ -30,6 +30,8 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [117: Signed offline Bundle installation](117-signed-offline-bundle-installation.md) | Accepted upon reviewed #1292 merge | #1189 / I366 signed offline candidate, installation and rollback. No activation or production keys. |
+| [116: Portable language archives](116-portable-language-archives.md) | Accepted upon reviewed #1290 merge | #1189 offline schema 2 reader and author tooling. Publisher trust and installation are separate. |
 | [113: X11 window capture](113-x11-window-capture.md) | Proposed | #1192 / I359 optional X11 helper dependency and capture boundary. |
 | [115: Independent semantic and pixel observations](115-computer-semantic-observation.md) | Proposed | #1192 / I362 per-operation observation and input admission. |
 | [114: Linux accessible text replacement](114-linux-accessible-set-value.md) | Proposed | #1192 / I359 session-bound AT-SPI SetValue. |

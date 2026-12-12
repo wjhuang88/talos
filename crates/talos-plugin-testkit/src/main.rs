@@ -1,17 +1,18 @@
-//! Standalone checks for explicitly supplied schema 1 language bundles.
+//! Standalone checks for explicit language directories and portable ZIP archives.
 
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
+use talos_plugin::archive::{MAX_ARCHIVE_BYTES, PortableArchive};
 use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRuntime};
 use talos_plugin::{CompatibleManifest, parse_compatible_manifest};
 use talos_text::wasm_provider::{
     ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response, validate_spans,
 };
 
-const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY";
+const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_ZIP\n       talos-plugin-testkit --version";
 
 fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
     let path = root.join(entry);
@@ -39,6 +40,10 @@ fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
 
 fn check(root: &Path, execute: bool) -> Result<()> {
     let root = root.canonicalize()?;
+    if root.is_file() {
+        return check_archive(&root, execute);
+    }
+    ensure!(root.is_dir(), "expected a directory or regular ZIP file");
     let text = read_entry(&root, Path::new("manifest.toml"), 1024 * 1024)?;
     let CompatibleManifest::Bundle(manifest) =
         parse_compatible_manifest(std::str::from_utf8(&text)?)?
@@ -68,6 +73,7 @@ fn check(root: &Path, execute: bool) -> Result<()> {
             Path::new(&declaration.artifact),
             &bytes,
             declaration.language,
+            None,
         )
         .with_context(|| format!("{name}: language probe"))?;
     }
@@ -75,12 +81,47 @@ fn check(root: &Path, execute: bool) -> Result<()> {
     Ok(())
 }
 
-fn probe(path: &Path, bytes: &[u8], language: String) -> Result<()> {
+fn check_archive(path: &Path, execute: bool) -> Result<()> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(MAX_ARCHIVE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    let archive = PortableArchive::read(&bytes)?;
+    let digest = Sha256::digest(&bytes);
+    drop(bytes);
+    if execute {
+        for c in archive.components() {
+            probe(
+                Path::new(c.entry),
+                c.bytes,
+                c.language.to_owned(),
+                Some(c.abi),
+            )
+            .with_context(|| format!("{}: language probe", c.id))?;
+        }
+    }
+    println!("{} {} sha256:{digest:x}", archive.id(), archive.version());
+    for c in archive.components() {
+        println!(
+            "{} language.{} ABI {} {}",
+            c.id, c.language, c.abi, c.digest
+        );
+    }
+    Ok(())
+}
+
+fn probe(path: &Path, bytes: &[u8], language: String, declared: Option<u32>) -> Result<()> {
     let limits = WasmProviderLimits::default();
     let runtime = Arc::new(WasmRuntime::new(limits.fuel, 500)?);
     let module = WasmModule::from_artifact(runtime, path, bytes)?;
     let provider = WasmLanguageProvider::new(limits);
-    provider.validate_module(&module)?;
+    let actual = provider.validated_abi(&module)?;
+    if let Some(expected) = declared {
+        ensure!(
+            actual == expected,
+            "language ABI mismatch: declared {expected}, reported {actual}"
+        );
+    }
     let request = ProviderRequest {
         language,
         source: "42".into(),
@@ -105,6 +146,11 @@ fn main() -> Result<()> {
     let execute = match command.to_str() {
         Some("validate") => false,
         Some("test" | "verify") => true,
+        Some("--version" | "-V") => {
+            ensure!(args.next().is_none(), USAGE);
+            println!("talos-plugin-testkit {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
         Some("--help" | "-h") => {
             println!("{USAGE}");
             return Ok(());

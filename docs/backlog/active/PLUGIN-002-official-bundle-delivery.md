@@ -1,6 +1,6 @@
 # PLUGIN-002 Official plugin bundle delivery
 
-Status: In Progress (stage 0 specification)
+Status: In Progress (cross-repository delivery)
 
 Source: [GitHub Issue #1189](https://github.com/wjhuang88/talos/issues/1189)
 
@@ -10,7 +10,7 @@ Track the proposed standalone plugin project and user-level official bundle disc
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Released |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Stage 0 documentary contract and migration specification |
@@ -25,6 +25,8 @@ Track the proposed standalone plugin project and user-level official bundle disc
 
 
 ## Stage 0 claim scope
+
+The stage 0 documentation claim ended with [#1276](https://github.com/wjhuang88/talos/pull/1276) at `006684546dcaa94bdb82ec92811c3a6df20177b4`. The [delivery proposal](../../proposals/PLUGIN-002-official-delivery-contract.md) and the migration inventory below are available to receiving owners. The claim is released. This does not accept production trust, discovery, executable supervision or final migration. Keep #1189 open for the remaining stages and keep the existing producers through equivalent installed coverage and a verified rollback.
 
 [Official delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md) records the proposed format, lifecycle and acceptance for review.
 
@@ -105,9 +107,13 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 ## Stage 0 Test Kit and language extraction baseline
 
-[PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) covers stage 1 developer validation for the received language bundles. Claim effective upon #1278 merge.
+[PLUGIN-002-C](PLUGIN-002-C-language-archive.md) delivered [#1291](https://github.com/wjhuang88/talos/pull/1291) (257f805c8) in [I365](../../iterations/I365-portable-language-archive.md). The [independent language producer](https://github.com/wjhuang88/talos-plugins/pull/25) now packages the portable ZIP. The [mainland delivery requirement](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) applies to the signed release and regional acceptance stages. The receiving [distribution record](https://github.com/wjhuang88/talos-plugins/blob/e92b146db27d7ddabef0b2c9282c55c22ab72a74/docs/releases/distribution-options.md#mainland-china-access) tracks origin selection and measurements.
 
-[PLUGIN-002-B Test Kit binary distribution](PLUGIN-002-B-testkit-distribution.md) proposes the stage 2 host release and receiving CI handoff, dependent on stage 1.
+[PLUGIN-002-D](PLUGIN-002-D-signed-offline-installation.md) / [I366](../../iterations/I366-signed-offline-installation.md) takes responsibility for signed offline installation and rollback upon #1292 merge. [Plugin task #26](https://github.com/wjhuang88/talos-plugins/issues/26) owns signed candidate production. Keep online source policy, production keys, automatic discovery, activation, the #616 same-session milestone, Browser and Computer device acceptance and publication open. No release tag is authorized.
+
+[PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
+
+[PLUGIN-002-B Test Kit binary distribution](PLUGIN-002-B-testkit-distribution.md) is in Review under claim #1284. The workflow is in #1285. Binary publication and pinned consumer CI remain open.
 
 At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
 

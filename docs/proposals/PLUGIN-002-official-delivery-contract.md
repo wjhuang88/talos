@@ -4,6 +4,8 @@ Status: Proposed for stage 0 review under [PLUGIN-002](../backlog/active/PLUGIN-
 
 ## Artifact identity and compatibility
 
+The [portable language archive profile](../decisions/116-portable-language-archives.md) specifies the first stage 2 producer and reader contract. Pin a reviewed revision before implementing it across repositories.
+
 Publish one coordinated semantic version per official set with immutable tag `vX.Y.Z`. Keep the same bundle ID, version and installation request across supported platforms. Publish the first portable language set as one ZIP. For bundles containing native executables, publish one archive per qualified target triple. Talos detects the host OS, architecture and ABI and selects the matching archive automatically during installation. A portable-only release uses the same archive on every compatible host. Each archive is self-contained for its declared targets. The signed index must map each supported target to exactly one archive. Reject overlapping or missing mappings before installation. A signed release index binds bundle ID, version, supported targets, archive byte length and SHA-256 to a publisher identity trusted by the host. Authenticate the index before extraction. Local testing may use an explicitly trusted fixture key in a temporary root. Record signer, source URL and verified digest at installation. Key provisioning, rotation and revocation require an accepted trust decision before shipping.
 
 Use a single root manifest.toml with schema_version = 2, bundle ID and version, supported host protocol range and an ordered list of components. Each declares stable plugin ID, versioned capability, carrier, domain ABI, target, relative entry and SHA-256. Component order carries no selection priority. Distinct entry paths identify independently verified bytes. Use the existing language guest ABI reported by the module; validate it against its declaration. Select using host protocol, domain ABI and platform independently of the package version.
@@ -14,6 +16,16 @@ Use a single root manifest.toml with schema_version = 2, bundle ID and version, 
 | New host | Preserve explicit loading and opt-in migration with unknown fields retained or migration refused | Validate publisher, index, manifest, target, limits and all component digests before activation |
 
 A schema 2 archive has exactly one manifest authority. Reject a second legacy root or competing talos-plugin.toml declaration before committing any files or changing the selected version. Verify the complete archive and every declared entry before making any component available. A modified entry invalidates the whole version. Once integrity passes, a platform or domain ABI mismatch may disable the affected component alone.
+
+## Mainland China delivery and fallback
+
+Users in mainland China must be able to discover, install, upgrade and roll back official Bundles with GitHub and the global origin unavailable. The [plugin publisher](https://github.com/wjhuang88/talos-plugins/blob/main/docs/releases/distribution-options.md#mainland-china-access) replicates identical archives, signatures and verification material, checks the uploaded objects and publishes the signed index last. Retain the previous eligible release. Provider selection and network qualification remain open.
+
+Talos must be able to locate an approved regional HTTPS endpoint from local configuration or the host distribution before any network request. Keep the initial trust root independent of the mirror. Require equivalent freshness, revocation, signature and platform checks on every route. Validate every redirect against the same endpoint policy. Reachability checks must work without an account, a GitHub API request or a global signing service. Offline session startup uses local installation state.
+
+On transport failure, retry another approved mirror within a bounded time while preserving the selected version, target, length and digest. Reject invalid signatures, revoked keys, expired metadata or mismatched bytes and preserve the active installation. A stale mirror must never trigger an automatic downgrade. An explicit rollback still requires an eligible version under the current trust policy.
+
+For stage 7, repeat a clean install, interrupted upgrade and explicit rollback on China Telecom, China Unicom and China Mobile with global access disabled. Include a cold cache and check redirects. Compare the selected digest with the independently recorded global release. Capture region, carrier, time, platform, bytes, first-byte latency, total duration and failures for each attempt. Record a separate rejection test for a modified archive.
 
 ## Bundled CLI tools and managed services
 

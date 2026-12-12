@@ -269,6 +269,12 @@ impl WasmLanguageProvider {
     /// Validate that a module exposes the complete language-provider boundary
     /// before it is registered or invoked.
     pub fn validate_module(&self, module: &WasmModule) -> Result<(), WasmError> {
+        self.validated_abi(module).map(|_| ())
+    }
+
+    /// Run the existing bounded admission probe and return the module's actual ABI.
+    /// This instantiates the guest and must never run during static discovery.
+    pub fn validated_abi(&self, module: &WasmModule) -> Result<u32, WasmError> {
         if module.module.imports().next().is_some() {
             return Err(WasmError::Instantiate(
                 "language providers cannot import host functions".into(),
@@ -303,7 +309,7 @@ impl WasmLanguageProvider {
         {
             return Err(WasmError::MissingLanguageProviderExport);
         }
-        Ok(())
+        Ok(version)
     }
 
     /// Load and admit an explicitly selected provider artifact from a package root.
