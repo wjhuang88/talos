@@ -1,6 +1,8 @@
 # I366 Signed offline Bundle installation
 
-Status: Review
+Status: Complete
+
+Completion Commit: ea5d1934352ce973418b8385b741e07b29671496
 
 The [PLUGIN-002-D owner](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) holds this claim. The table mirrors that same assignment. Activation and [ADR-117](../decisions/117-signed-offline-bundle-installation.md) depend on a reviewed governance merge.
 
@@ -8,7 +10,7 @@ The [PLUGIN-002-D owner](../backlog/active/PLUGIN-002-D-signed-offline-installat
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-D signed offline Bundle verification, consented installation and rollback for portable language archives |
@@ -17,8 +19,8 @@ The [PLUGIN-002-D owner](../backlog/active/PLUGIN-002-D-signed-offline-installat
 | Governance Claim PR | #1292 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer selected candidate development and permits a higher Rust minimum. Require independent security and API review, exact-head CI and a separate merge decision. No publication. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-12 |
+| Implementation PR | #1295 |
+| Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record installed offline candidate evidence, trust and recovery tests. Return online transport, production keys, activation and discovery to the parent. |
 
 ## Selection and dependency disposition
@@ -38,4 +40,6 @@ Return to explicit directory use if admission fails. Retain managed state and tr
 
 ## Execution
 
-Claim #1292 merged at `5fedefd9e0c9fbe0bfac22011041eba57aad9bcd`. The [candidate receipt](../backlog/active/PLUGIN-002-D-signed-offline-installation.md#candidate-evidence-on-2026-12-12) records the Linux CLI run against the plugin publisher's CI artifacts and the negative tests. Native platform CI, independent security and API review, maintainer decisions and merged implementation evidence remain open. Follow the [operator guide](../reference/OFFLINE-BUNDLES.md) to repeat the offline rehearsal.
+Claim #1292 merged at `5fedefd9e0c9fbe0bfac22011041eba57aad9bcd`. The [candidate receipt](../backlog/active/PLUGIN-002-D-signed-offline-installation.md#candidate-evidence-on-2026-12-12) records the Linux CLI run against the plugin publisher's CI artifacts and the negative tests. At that point, native CI, independent review, maintainer decisions and implementation merge were outstanding. Follow the [operator guide](../reference/OFFLINE-BUNDLES.md) to repeat the offline rehearsal.
+
+The [final qualification](../backlog/active/PLUGIN-002-D-signed-offline-installation.md#final-qualification) records the corrected independent review, maintainer decision, exact-head CI and five Kit filesets for #1295. Preserve this baseline. The maintainer has requested a single .tbnd distribution file in a separate iteration before publication.
