@@ -3,7 +3,7 @@
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
 [中文文档](README.zh-CN.md)
 
@@ -150,13 +150,26 @@ does not load parsers or import TUI/Desktop types; the existing optional `code-i
 adapter remains unchanged. These shared semantics first shipped in v0.10.0; this API
 does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
-### Check language bundles
+### Check and install language bundles
 
 The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks explicit language
-directories and portable ZIPs from a source build. Use `validate` for static integrity checks
+directories and portable `.tbnd` files from a source build. Use `validate` for static integrity checks
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
-Published Kit assets and automatic ZIP installation are pending.
+The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
+candidates from source and use a fresh test store. A published Kit and automatic discovery remain pending.
+
+To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source build, run
+`talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
+Use `python` with its own HTTPS repository and separately authenticated root for Python.
+This first command requests signed metadata only. Review the exact offer before repeating
+it with `--approve`. The host retrieves only the selected file and reuses verified local bytes.
+No production root or official endpoint ships yet. Startup does not fetch language packages.
+
+The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
+using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
+fingerprint separately and review the exact operation before approving a change. Installed bundles
+remain inactive. The v0.11.7 release predates these commands.
 
 ## Current Release Boundary
 
@@ -489,11 +502,11 @@ deletion and mutations without retained backups is not implemented.
 
 Requirements:
 
-- Rust 1.95 or newer
+- Rust 1.96 or newer
 - Cargo
 
 ```bash
-cargo build --release -p talos-cli
+cargo build --locked --release -p talos-cli
 ./target/release/talos --help
 ```
 

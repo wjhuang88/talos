@@ -89,6 +89,9 @@ All four child implementations are merged, ending with Bedrock #1009.
 [I321](I321-store-002-capability-contract-foundation.md): governance #908 and implementation #909 merged; exactly seven typed capability IDs, metadata-only registry requests and authority inventory, no functional provider binding or local storage migration. #670 OPEN for C/D/E/F.
 ## I334 / ARCH-035 E3a — effective claim, partial accepted source, accepted startup/selector parity / Memory accepted
 
+**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
+
+
 [I334](I334-arch-035-e3a-cli-sdk-host-parity.md) / [ARCH-035](../backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [#897](https://github.com/wjhuang88/talos/issues/897): atomic claim #995 **MERGED and effective** (`08f2a41c`), E3a **Active / Review**; #996 `51b6e54` and #998 `ce6c56d` **accepted as partial source** (SDK independent `local-storage` Cargo-root fixture CI #4561 8/8 and reviewed). [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selector (CI #4657 attempt 2); [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Outstanding permission/receipt/cancel/fault parity means **NO I334 Completion Commit**. E3b Desktop, E4 full parity, STORE-002 F/#670 and ServerHost remain separately gated, parent #897 **OPEN**.
 ## I330 / ARCH-035 E2 — Complete / Closed (#979 merged)
 
@@ -568,4 +571,16 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I366 signed offline Bundle installation
 
-[I366](I366-signed-offline-installation.md) / [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) becomes Active upon #1292 merge for offline verification, consented installation and rollback.
+[I366](I366-signed-offline-installation.md) / [PLUGIN-002-D](../backlog/active/PLUGIN-002-D-signed-offline-installation.md) completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189.
+
+## I367 single TBND distribution format
+
+[I367](I367-tbnd.md) / [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) completed [#1299](https://github.com/wjhuang88/talos/pull/1299) (21ef9304e) under #1189.
+
+## I368 on-demand language download
+
+[I368](I368-language-download.md) / [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189.
+
+## I369 local discovery and diagnostics
+
+[I369](I369-local-discovery.md) / [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md) proposes read-only local Bundle discovery for CLI, TUI, Desktop and opt-in SDK under #1189. Claim and activation take effect on [#1304](https://github.com/wjhuang88/talos/pull/1304) merge.

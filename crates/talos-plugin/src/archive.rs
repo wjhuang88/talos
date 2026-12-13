@@ -1,19 +1,17 @@
-//! Static, offline validation of the portable language ZIP profile (ADR-116).
+//! Static, offline validation of the portable language TBND profile (ADR-118).
 //! A validated archive carries no publisher trust or execution authority.
 
-use crate::install::verify_artifact_digest;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use talos_text::{LanguageId, wasm_provider::validate_abi_version};
 
 mod container;
 mod module;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
-/// Maximum length of the complete encoded ZIP in bytes.
+/// Maximum length of the complete encoded TBND file in bytes.
 pub const MAX_ARCHIVE_BYTES: usize = 128 * 1024 * 1024;
 
 /// Failure to validate the container, manifest, or one of its entries.
@@ -52,6 +50,7 @@ struct Component {
     abi: u32,
     target: String,
     entry: String,
+    size: usize,
     digest: String,
 }
 
@@ -59,6 +58,7 @@ struct Component {
 #[serde(deny_unknown_fields)]
 struct Asset {
     entry: String,
+    size: usize,
     digest: String,
 }
 
@@ -86,13 +86,29 @@ pub struct LanguageComponent<'a> {
 }
 
 impl PortableArchive {
-    /// Inspect an explicit ZIP without running code, installing it or verifying a publisher.
+    /// Inspect an explicit TBND file without running code, installing it or verifying a publisher.
     pub fn read(bytes: &[u8]) -> Result<Self> {
+        let start = std::time::Instant::now();
+        let timeout = crate::ResolutionLimits::default().timeout;
+        Self::read_guarded(bytes, &|| start.elapsed() >= timeout)
+    }
+
+    pub(crate) fn read_guarded(bytes: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Self> {
         if bytes.len() > MAX_ARCHIVE_BYTES {
             return Err(ArchiveError("archive exceeds 128 MiB".into()));
         }
-        std::panic::catch_unwind(|| Self::validate(bytes))
-            .map_err(|_| ArchiveError("archive validation dependency panicked".into()))?
+        let check = || {
+            if cancelled() {
+                return Err(ArchiveError(
+                    "TBND validation cancelled or timed out".into(),
+                ));
+            }
+            Ok(())
+        };
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            Self::validate(bytes, &check)
+        }))
+        .map_err(|_| ArchiveError("archive validation dependency panicked".into()))?
     }
 
     /// Return the Bundle ID shared by all providers.
@@ -126,16 +142,14 @@ impl PortableArchive {
             .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
     }
 
-    fn validate(bytes: &[u8]) -> Result<Self> {
-        let mut files = container::read(bytes)?;
-        let text = files
-            .remove("manifest.toml")
-            .ok_or_else(|| ArchiveError("missing root manifest.toml".into()))?;
-        let manifest = parse(&text)?;
+    fn validate(bytes: &[u8], check: &dyn Fn() -> Result<()>) -> Result<Self> {
+        check()?;
+        let (text, frame) = container::split(bytes)?;
+        let manifest = parse(text)?;
+        check()?;
         let mut ids = BTreeSet::new();
         let mut capabilities = BTreeSet::new();
-        let mut components = Vec::new();
-        for c in manifest.components {
+        for c in &manifest.components {
             if !valid_id(&c.id) || !ids.insert(c.id.clone()) {
                 return Err(ArchiveError("invalid or duplicate plugin ID".into()));
             }
@@ -160,23 +174,25 @@ impl PortableArchive {
                 )));
             }
             validate_abi_version(c.abi).map_err(|why| ArchiveError(format!("{}: {why}", c.id)))?;
-            let data = take_verified(&mut files, &c.entry, &c.digest)?;
+        }
+        if manifest
+            .assets
+            .iter()
+            .any(|a| !a.entry.starts_with("assets/"))
+        {
+            return Err(ArchiveError("invalid asset path".into()));
+        }
+        let mut assets = container::read(&manifest, text.len(), frame, check)?;
+        let mut components = Vec::new();
+        for c in manifest.components {
+            let data = assets
+                .remove(&c.entry)
+                .ok_or_else(|| ArchiveError("missing component".into()))?;
+            check()?;
+            module::check(&data, c.abi).map_err(|why| ArchiveError(format!("{}: {why}", c.id)))?;
             components.push((c, data));
         }
-        let mut assets = BTreeMap::new();
-        for asset in manifest.assets {
-            if !asset.entry.starts_with("assets/") || !container::safe_path(&asset.entry) {
-                return Err(ArchiveError("invalid asset path".into()));
-            }
-            let data = take_verified(&mut files, &asset.entry, &asset.digest)?;
-            assets.insert(asset.entry, data);
-        }
-        if let Some(name) = files.keys().next() {
-            return Err(ArchiveError(format!("undeclared archive entry: {name}")));
-        }
-        for (c, data) in &components {
-            module::check(data, c.abi).map_err(|why| ArchiveError(format!("{}: {why}", c.id)))?;
-        }
+        check()?;
         Ok(Self {
             bundle: manifest.bundle,
             components,
@@ -206,9 +222,9 @@ fn parse(bytes: &[u8]) -> Result<Manifest> {
         .try_into()
         .map_err(|_| ArchiveError("invalid archive manifest".into()))?;
     let b = &manifest.bundle;
-    if manifest.schema_version != 2 || manifest.components.is_empty() {
+    if manifest.schema_version != 3 || manifest.components.is_empty() {
         return Err(ArchiveError(
-            "expected schema 2 with at least one component".into(),
+            "expected schema 3 with at least one component".into(),
         ));
     }
     if !valid_id(&b.id) || !valid_version(&b.version) {
@@ -220,28 +236,15 @@ fn parse(bytes: &[u8]) -> Result<Manifest> {
     Ok(manifest)
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     id.len() <= 64 && !id.contains('.') && container::safe_path(id) && !id.contains('/')
 }
 
-fn valid_version(version: &str) -> bool {
+pub(crate) fn valid_version(version: &str) -> bool {
     version.split('.').count() == 3
         && version.split('.').all(|p| {
             (p == "0" || !p.starts_with('0'))
                 && p.bytes().all(|c| c.is_ascii_digit())
                 && p.parse::<u64>().is_ok()
         })
-}
-
-fn take_verified(
-    files: &mut BTreeMap<String, Vec<u8>>,
-    path: &str,
-    digest: &str,
-) -> Result<Vec<u8>> {
-    let bytes = files
-        .remove(path)
-        .ok_or_else(|| ArchiveError(format!("missing or duplicate entry: {path}")))?;
-    verify_artifact_digest(Sha256::new_with_prefix(&bytes), digest)
-        .map_err(|_| ArchiveError(format!("{path}: digest mismatch")))?;
-    Ok(bytes)
 }

@@ -1,20 +1,35 @@
 # Talos Plugin Test Kit
 
-Build the standalone executable with `cargo build --locked -p talos-plugin-testkit`. Run it from any directory with a schema 1 language Bundle directory or a schema 2 portable ZIP. Each successful check prints the Bundle identity, version and digest. Diagnostics go to stderr and failures return a nonzero exit status.
+Build the standalone executable with `cargo build --locked -p talos-plugin-testkit`. Run it from any directory with a schema 1 language Bundle directory or a portable `.tbnd` file. Each successful check prints the Bundle identity, version and digest. Diagnostics go to stderr and failures return a nonzero exit status.
 
 ```sh
 talos-plugin-testkit validate path/to/bundle
 talos-plugin-testkit test path/to/bundle
 talos-plugin-testkit verify path/to/bundle
-talos-plugin-testkit validate path/to/talos-languages-portable.zip
-talos-plugin-testkit verify path/to/talos-languages-portable.zip
+talos-plugin-testkit validate path/to/talos-languages-portable.tbnd
+talos-plugin-testkit verify path/to/talos-languages-portable.tbnd
 ```
 
 `validate` runs without executing the guest. For a directory, keep its files stable during the check. The root manifest must reference the same provider as the Bundle artifact and supply a matching SHA-256. The reported digest covers the provider.
 
-For a ZIP, follow [ADR-116](../../docs/decisions/116-portable-language-archives.md) and the [independent producer example](https://github.com/wjhuang88/talos-plugins/blob/e92b146db27d7ddabef0b2c9282c55c22ab72a74/README.md#build-the-language-guests). Supply a single root `manifest.toml` and regular files with Stored or Deflate encoding. Use an ordinary single-disk central directory and end record. The reader checks the entire archive, including every asset and provider digest, canonical names, host protocol 1, language capability version 1.0.0 and binary WASM structure. The first digest covers the exact ZIP. Each subsequent line identifies a component, language, declared ABI and module digest. No files are extracted. Limit the ZIP to 128 MiB compressed, 256 MiB expanded and 256 files. The manifest limit is 1 MiB and the individual payload limit is 64 MiB.
+For a file, follow [ADR-118](../../docs/decisions/118-tbnd.md) and the [independent producer instructions](https://github.com/wjhuang88/talos-plugins/blob/3ea1bc614da455b9dce06159c68f9f0a60c232d5/README.md#build-the-language-guests). Use a 16-byte TBND v1 header, one readable UTF-8 TOML manifest with `schema_version = 3`, and a single Zstandard frame. Each component and asset declares its exact uncompressed `size` and SHA-256. Concatenate the payloads in ascending ASCII entry path order. Rebuild previous ZIP candidates from source. Only the lowercase `.tbnd` suffix is accepted for files.
 
-`test` and `verify` run all static checks first. They then invoke each provider on the source text `42` through the production WASM runtime with bounded resources. For a ZIP the Kit probes the validated bytes and compares the reported ABI with the declared value. A valid plain-text or span response passes. No model credentials, user configuration or installed Talos application are required. The checks establish local conformance only. Publisher authentication, installation, native helpers and session composition have separate acceptance gates.
+The reader checks every entry, canonical paths, host protocol 1, language capability version 1.0.0 and binary WASM structure before returning any component. The first digest covers the complete file. Each following line identifies a component, language, declared ABI and module digest. No files are extracted. Allow at most 128 MiB per encoded file, 1 MiB for the manifest, 256 MiB expanded including the manifest, 255 entries and 64 MiB per entry. A frame must declare its content size, use at most an 8 MiB window and contain at most 65,536 blocks. Omit dictionaries and frame checksums. Static validation uses a 30-second cooperative deadline.
+
+`test` and `verify` run all static checks first. They then invoke each provider on the source text `42` through the production WASM runtime with bounded resources. For a TBND file the Kit probes the validated bytes and compares the reported ABI with the declared value. A valid plain-text or span response passes. No model credentials, user configuration or installed Talos application are required. The checks establish local conformance only. Publisher authentication, installation, native helpers and session composition have separate acceptance gates.
+
+## Check one language
+
+Run the Kit against the exact file you intend to distribute. For a single-provider file the report contains two lines. Compare the first line with the expected Bundle ID, version and complete file SHA-256. Compare the second line with the expected component ID, capability, ABI and the SHA-256 from the independent WASM build. For example, a Rust file can use `talos-language-rust` for both IDs and `language.rust` for the capability.
+
+```sh
+talos-plugin-testkit validate path/to/talos-language-rust-1.0.0-portable.tbnd
+talos-plugin-testkit verify path/to/talos-language-rust-1.0.0-portable.tbnd
+```
+
+A structurally valid module can implement a different language. The dynamic probe sends the declared language and detects a guest that refuses it. A guest that always returns plain text can pass that probe. Exercise the expected language with source-dependent tests before signing. Check each file on its own, including its license and notices.
+
+For an independently signed file, follow the [publisher and operator instructions](../../docs/reference/OFFLINE-BUNDLES.md#independent-publishers). Use the Kit for conformance and the host CLI for the signature chain. The [single-language download command](../../docs/reference/LANGUAGE-DOWNLOAD.md) belongs to the host. The Kit never contacts that repository.
 
 ## Release binaries
 
@@ -30,4 +45,4 @@ printf '%s  %s\n' "$EXPECTED_SHA256" "$binary" | sha256sum --check - &&
   "./$binary" verify path/to/bundle
 ```
 
-On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. Check the JSON record for `bundle_schemas` with `directory` equal to 1 and `portable_zip` equal to 2, and `language_abi` equal to `[1, 2]`. Earlier directory-only candidates cannot validate ZIP files. The published v0.11.7 release predates the standalone Kit.
+On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. Check the JSON record for `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3}` and `language_abi` equal to `[1, 2]`. Directory-only and ZIP candidates cannot qualify a TBND file. The published v0.11.7 release predates the standalone Kit.

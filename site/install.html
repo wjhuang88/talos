@@ -191,11 +191,11 @@ talos --version</code></pre></div>
         <h2>Build from source</h2>
         <p>Requirements:</p>
         <ul>
-          <li>Rust 1.95 or newer</li>
+          <li>Rust 1.96 or newer</li>
           <li>Cargo</li>
         </ul>
         <div class="talos-codeblock">
-          <pre><code>cargo build --release -p talos-cli
+          <pre><code>cargo build --locked --release -p talos-cli
 ./target/release/talos --help</code></pre>
         </div>
         <p>To build all release artifacts locally:</p>
@@ -217,6 +217,12 @@ talos --version</code></pre></div>
             <code>cargo install --path crates/talos-cli --bin talos --locked</code>.
           </p>
         </div>
+      </section>
+
+      <section>
+        <h2>On-demand and offline language bundles</h2>
+        <p>In a source build, run <code>talos bundle download --help</code> to request Rust or Python separately. Specify the HTTPS base, exact version and independently authenticated root fingerprint. Review signed metadata before approving a single file. Startup downloads no language packages. No production root or official endpoint ships yet. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">download guide</a>.</p>
+        <p>The source candidate accepts signed <code>.tbnd</code> files. Rebuild older ZIP candidates and use a fresh test directory. Run <code>talos bundle verify</code>, <code>install</code>, <code>status</code> and <code>rollback</code>. Authenticate the root fingerprint separately and review each approval. Installation leaves bundles inactive. These commands postdate v0.11.7. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">offline installation guide</a>.</p>
       </section>
 
       <section>

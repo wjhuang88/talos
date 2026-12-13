@@ -8,7 +8,13 @@
 
 [PLUGIN-002-C](active/PLUGIN-002-C-language-archive.md) / I365 completed #1291 (257f805c8) for offline portable language ZIP validation under #1189.
 
-[PLUGIN-002-D](active/PLUGIN-002-D-signed-offline-installation.md) / I366 becomes active upon #1292 merge for signed offline installation and rollback under #1189.
+[PLUGIN-002-D](active/PLUGIN-002-D-signed-offline-installation.md) / I366 completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189.
+
+[PLUGIN-002-E](active/PLUGIN-002-E-tbnd.md) / I367 completed [#1299](https://github.com/wjhuang88/talos/pull/1299) (21ef9304e) for the single `.tbnd` distribution format under #1189.
+
+[PLUGIN-002-F](active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
+
+[PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 proposes read-only local Bundle discovery for CLI, TUI, Desktop and opt-in SDK under #1189. Claim and activation take effect on [#1304](https://github.com/wjhuang88/talos/pull/1304) merge.
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
@@ -104,6 +110,11 @@ Complete / Closed via #1007, f4eb947c. [Story, acceptance and required reads](ac
 [STORE-002](active/STORE-002-storage-capability-contracts.md) / [I328](../iterations/I328-store-002-default-local-composition.md) / #670: E governance #955 effective; implementation [#956](https://github.com/wjhuang88/talos/pull/956) accepted with **Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`**, [exact-head CI #4339](https://github.com/wjhuang88/talos/actions/runs/44040504951) **8/8 Success**, independent technical/protected review and CAS. `talos-runtime/local-storage` remains opt-in and selects unchanged Session/Pending/Todo, Memory, Evolution and Exploration stores; preserves lazy/no-create, typed errors, recovery, formats and default product callers. **I328 E Complete / Closed; parent #670 OPEN for F** broad fault/recovery parity; #897 E2/E3 Host integration still unclaimed, requires its own governance activation. No new backend or generic provider.
 
 ## ARCH-035 / I334 E3a — active claim / partial accepted parity; accepted startup / selector / Memory accepted
+
+[ARCH-035-A](active/ARCH-035-A-sdk-interrupt-lease-retention.md) — Intake / Unclaimed.
+
+**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
+
 
 [ARCH-035](active/ARCH-035-behavior-preserving-host-composition.md) / [I334](../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897): **effective E3a claim #995** (merged `08f2a41c`), delivery **Active / Review, Claim State Claimed**, actor @wjhuang88. Accepted partial source [#996](https://github.com/wjhuang88/talos/pull/996) `51b6e54` and [#998](https://github.com/wjhuang88/talos/pull/998) `ce6c56d` (CI #4561 8/8 and independent code APPROVE) cover canonical CLI actor/Todo callback and external `local-storage` SDK Cargo-root lock, without changing production defaults or authorities. [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selection/identity (CI #4657 attempt 2). [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Permission/receipt/cancel/fault parity remains open; no E3a Completion Commit. E3b Desktop, E4 broad conformance, STORE-002 F, ServerHost separately gated; parents #897 and #670 **OPEN**.
 ## ARCH-035 / I330 E2 — Complete / Closed; parent #897 Open

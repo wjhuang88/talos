@@ -30,7 +30,7 @@ Windows 使用 Job 的逐进程 committed-memory 限制，默认值的实际强�
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
 [English](README.md)
 
@@ -237,17 +237,32 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 完整平台与集成验收尚未完成，此候选不代表已发布交付。
 剩余验收见[审批历史任务](docs/tasks/auto-approval-rolling-history.md)。
 
+### 按需下载和离线安装语言插件包
+
+语言插件只分发 [TBND v1](docs/decisions/118-tbnd.md) 文件。旧 ZIP 候选需从源码重新打包，另用空目录演练。
+[独立测试工具](crates/talos-plugin-testkit/README.md) 仍可检查显式开发目录。
+
+源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
+[按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
+第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。
+普通启动不会下载语言包。当前没有预置的生产根或正式下载地址。
+
+离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
+用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
+升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。已发布的 v0.11.7 尚无这些命令。
+详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
+
 ## 开发
 
 ### 从源码构建
 
 环境要求：
 
-- Rust 1.95 或更新版本
+- Rust 1.96 或更新版本
 - Cargo
 
 ```bash
-cargo build --release -p talos-cli
+cargo build --locked --release -p talos-cli
 ./target/release/talos --help
 ```
 

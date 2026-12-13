@@ -668,18 +668,41 @@ The current extension boundary is explicit and layered, as constrained by ADR-02
 3. **MCP**: process-isolated external tools and resources use the separate `talos-mcp` client/server
    boundary and session-scoped startup described above.
 
-Native `.so`, `.dll`, or `.dylib` loading, remote package installation, automatic plugin discovery,
-and alternative carriers such as Lua are not current capabilities. Plugin manifests may describe
-skills, tools, and hooks, but executable registration remains explicit at the product composition
-root.
+The CLI can install one signed language package over HTTPS after explicit approval. Automatic
+plugin discovery, native library loading and alternative carriers such as Lua remain outside
+this installation path. Plugin manifests may describe skills, tools and hooks. Executable
+registration remains explicit at the product composition root.
 
-The optional `talos-plugin/archive` feature exposes the [ADR-116](../decisions/116-portable-language-archives.md)
-offline reader. `PortableArchive::read` checks a bounded ZIP in memory and lends immutable
+The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
+offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one
+Zstandard frame in memory. The Rust decoder limits its window to 8 MiB before allocation and
+checks the exact output, per-file SHA-256 and end of input. The reader lends immutable
 component and asset bytes. The [Test Kit](../../crates/talos-plugin-testkit/README.md) uses this same
 reader for static validation. Its explicit dynamic checks use the existing bounded WASM
 admission and execution path against those bytes. The reader does not confer publisher trust,
 extract files, register components or run code. Directory installation and explicit activation
 retain their existing behavior.
+
+The CLI enables `talos-plugin/signed-bundles` for [offline administration](OFFLINE-BUNDLES.md)
+before model setup. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) restricts
+the transport-free TUF verifier to a closed Ed25519 profile. Talos authenticates the operator's
+initial pin, verifies target selection and binds consent to the complete preview. The per-ID
+writer persists verified trust progress separately from immutable version directories and the
+atomic current/previous selection. Target custom schema 2 binds the whole `.tbnd` file.
+The shared reader inspects the exact signed bytes before storage as `bundle.tbnd`. Offline
+operations do no networking. Neither path activates a guest or grants any permission.
+
+[ADR-119](../decisions/119-language-download.md) adds an explicit [single-language request](LANGUAGE-DOWNLOAD.md).
+Only the CLI implements HTTPS. A blocking worker drives the common trust and storage engine
+and supplies a bounded fetch callback for host-derived names. Each operation pins one checked
+public DNS answer to the TLS origin. Signed metadata precedes consent. An approved request
+checks the offer twice. If the per-ID lock exists, the second check holds it. Otherwise the host
+creates the lock only after both offers match the approval, then rechecks local trust, selection
+and the initial directory contents under the lock before committing the change.
+The host rechecks the single ABI 2 guest and both required assets even for cached files.
+Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The separate
+[Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
+No ordinary startup, SDK, model or workspace input can initiate this command.
 
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and

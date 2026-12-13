@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-12-12 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-12-13 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -144,6 +144,7 @@ are unchanged until a separate effective claim and iteration selection.
 | [#891](https://github.com/wjhuang88/talos/issues/891) | Browser SERP feasibility intake | [SEARCH-001-BROWSER-SPIKE](../tasks/2026-11-09-browser-search-feasibility-intake.md) | Proposed / Unclaimed | Offline direct mapping rejected; real browser connector dependency #452 blocks reconsideration. Registration only, no claim or implementation. |
 
 | [#897](https://github.com/wjhuang88/talos/issues/897) | Behavior-preserving domain persistence and host composition decoupling (ARCH-035) | [ARCH-035](../backlog/active/ARCH-035-behavior-preserving-host-composition.md) | Active / Claimed (I334 E3a Review) | I320 E0/E1 and I330 E2 already Complete/Closed; E3a #995 claim effective, partial source #996 (`51b6e54`) and #998 (`ce6c56d`, CI #4561 8/8) accepted. #1010 (`d1b565e`, CI #4641 8/8) accepted default/custom startup index reconciliation; #1029 (`3393ca29`, CI #4657 attempt 2 8/8) accepted bounded CLI selection/identity; [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Permission/fault/cancel/receipt and E3b/E4 unaccepted; parent #897 remains OPEN (premature #998 auto-close corrected). ServerHost and STORE-002 F/#670 separately gated. |
+| [#1305](https://github.com/wjhuang88/talos/issues/1305) | Intermittent macOS Session lease retention after standalone SDK interrupt | [ARCH-035-A](../backlog/active/ARCH-035-A-sdk-interrupt-lease-retention.md) | Intake / Unclaimed | I334 residual; CI #5699 attempt 1 failed, attempts 2/3 passed. Root cause unresolved; existing #995 remains unchanged, separate implementation requires authorization. |
 
 | [#919](https://github.com/wjhuang88/talos/issues/919) | Git 2.36 prepared preflight and gix compatibility | [GIT-COMPAT-001](../backlog/active/GIT-COMPAT-001-gix-preflight-host-git-compatibility.md) | In Progress / Claimed; production decision-blocked | #920 effective; six test-only candidates and #1153 merged; I350 closed, A retained, B1/runtime NOT APPROVED. No accepted amendment or native original Scoop acceptance. #919 Open. |
 
@@ -196,3 +197,6 @@ authority to newly opened Issues #466/#467 or to I244.
 2026-11-16: STORE-002 / #670 owner-first proposed I328 E selection. Open Issue #670 remains Open, D #935/#951 accepted; E claim/activation via Draft #955 is not effective until merge and F/#897 Host remain gated. Register records *proposed* E state, not production readiness.
 
 2026-12-08: Removed closed #923 from the Open Issue Matrix after verifying GitHub closure and TUI-PERF-001 owner status Complete / Closed on main, with Windows Terminal acceptance merged in #1068. Historical evidence and owner acceptance decisions remain unchanged. This is register reconciliation only; no new acceptance or implementation authorization.
+
+
+**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open under existing ARCH-035 E3a claim #995. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.

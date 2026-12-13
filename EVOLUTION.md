@@ -5,6 +5,33 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-13 - Check the trust record independently of directory order
+
+- Trigger: Native Windows failed the simultaneous first installation test in #1302.
+- Symptom: Sorting entries by name reproduced an unrelated-files error when a competing installer had already committed its selection.
+- Root cause: The reader assumed it would encounter `trust.json` before other records published later.
+- Fix: Check for the regular trust file directly when an unexpected entry appears. Reject the operation in both cases.
+- Prevention: Test a completed competing writer and a directory containing unrelated versions without a trust record.
+- Promoted to rule/check: `competing_first_install_during_recheck_preserves_the_winner` and `versions_without_trust_remain_unmanaged` in `talos-plugin`.
+
+## 2026-12-13 - Include directories and locks in consent tests
+
+- Trigger: I368 required a changed HTTPS offer to leave the installation store unchanged.
+- Symptom: A rejected second offer left a new private directory and an empty writer lock.
+- Root cause: Tests checked selected files and payload requests but missed directory creation before the final comparison.
+- Fix: Defer new lock creation until both offers match. Recheck local trust, selection and initial directory contents under the lock. Keep existing locks in place.
+- Prevention: Compare the entire store from its parent and exercise both an existing lock and a competing first installation.
+- Promoted to rule/check: `changed_offer_preserves_existing_directories_and_writer_lock` and `competing_first_install_during_recheck_preserves_the_winner` in `talos-plugin`.
+
+## 2026-12-12 - Check the full CLI after flattening argument groups
+
+- Trigger: I366 added an install subcommand with flattened release arguments.
+- Symptom: The binary compiled but Clap panicked when constructing the command.
+- Root cause: A flattened argument group shared its generated identifier with the enclosing command.
+- Fix: Name the group `ReleaseArgs` and exercise all four Bundle subcommands through the root parser.
+- Prevention: Include `Cli::command().debug_assert()` in command parsing tests for nested additions.
+- Promoted to rule/check: `bundle::tests::offline_commands_parse_before_model_setup` in talos-cli.
+
 ## 2026-12-12 - Check changed owners on the committed candidate
 
 - Trigger: I365 moved to Review in #1291.
@@ -242,6 +269,12 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Check the trust record independently of directory order](#2026-12-13---check-the-trust-record-independently-of-directory-order) (I368).
+- [Include directories and locks in consent tests](#2026-12-13---include-directories-and-locks-in-consent-tests) (I368).
+
+- [Check the full CLI after flattening argument groups](#2026-12-12---check-the-full-cli-after-flattening-argument-groups) (I366).
+- [Check changed owners on the committed candidate](#2026-12-12---check-changed-owners-on-the-committed-candidate) (I365).
 
 - [Test persisted workloads across the actual consumer boundary](#2026-11-06---test-persisted-workloads-across-the-actual-consumer-boundary) — QUALITY-001.
 

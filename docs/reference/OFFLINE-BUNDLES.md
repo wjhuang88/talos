@@ -1,0 +1,115 @@
+# Install a signed language Bundle offline
+
+This source-build candidate accepts an [ADR-117](../decisions/117-signed-offline-bundle-installation.md) repository containing [portable language `.tbnd` files](../decisions/118-tbnd.md). Talos v0.11.7 predates these commands. No production trust root is distributed. Installation leaves the TBND file inactive. It grants no permission and runs no guest or model. Existing explicit directory loading is unchanged.
+
+For a single Rust or Python repository over HTTPS, see [Download one language](LANGUAGE-DOWNLOAD.md). These offline commands never need network access. The combined repository below remains a historical rehearsal. Use the actual language ID, pin, repository and package version for a split candidate.
+
+The only file format is TBND v1. A signed target such as `talos-languages-0.2.0-portable.tbnd` has custom schema 2. Its SHA-256 covers the header, schema 3 manifest and complete Zstandard frame. Talos keeps the exact file at `<store>/<id>/versions/<version>/bundle.tbnd`. Local-only records and offline approvals retain schema 2. The [HTTPS record rules](LANGUAGE-DOWNLOAD.md#compatibility-and-recovery) apply to shared stores with online installations.
+
+For a previous ZIP rehearsal, preserve the original directory. Rebuild from source, sign the new version with fresh disposable keys and select a new empty test store. There is no conversion, trust reset, ZIP reader or rollback across stores. Renaming a file cannot change its format.
+
+## What the signature establishes
+
+The public `metadata/1.root.json` contains Ed25519 verification keys and the signature threshold for each role. The independently authenticated fingerprint pins that file. The root authorizes the timestamp, snapshot and targets roles. Talos checks their signatures, versions, expiry and linked digests. The targets role binds the entire TBND file to a Bundle ID, version and platform. A trusted signature establishes origin and integrity within that trust policy. It cannot guarantee safe code or grant permission to execute it.
+
+Anyone can build the open-source producer and sign the same bytes with new keys. A fresh store accepts those signatures only if the operator trusts their root. After initialization, supplying a different initial fingerprint fails. A root rotation must advance one version at a time and meet both the previous and new thresholds. A mirror may carry public metadata and files. Never let it select the initial fingerprint.
+
+The test producer generates one disposable key per role, each with threshold one. A CI log and its artifacts share a trust boundary. Use them together only for this test. Production key custody, the trusted host bootstrap and the release process still need separate approval. Keep all production root private keys out of source, ordinary build jobs and distribution.
+
+## Independent publishers
+
+An independent author can supply the same [TBND v1](../decisions/118-tbnd.md) file and [signed repository](../decisions/117-signed-offline-bundle-installation.md) using their own root. No Talos signing key or project membership is needed. The current `sign-candidate` example is specific to the two official language guests. It creates temporary keys on every invocation. It cannot maintain a third-party repository across releases.
+
+1. Choose a stable ID such as `example-solo` and a numeric three-part release such as `1.0.0`. Keep one Bundle ID per repository. Use lowercase ASCII letters, digits, hyphens and underscores for the ID, starting with a letter or digit, at most 64 bytes, excluding device names. Prepare one or more supported portable language WASM modules and their license files. Check the file with the [standalone Kit](../../crates/talos-plugin-testkit/README.md).
+2. Create separate Ed25519 keys for root, targets, snapshot and timestamp under your own custody. Sign the canonical `signed` value of each role. Sort the final `signatures` array by strictly increasing lowercase `keyid`. Canonical object key sorting alone does not sort that array. Encode the entire envelope as canonical printable ASCII JSON without a trailing newline. Use UTC expirations with whole seconds such as `YYYY-MM-DDTHH:MM:SSZ`.
+3. For this example the targets key is `example-solo-1.0.0-portable.tbnd`. Bind the complete file length, SHA-256 and `custom` object `{"bundle_id":"example-solo","schema_version":2,"target":"portable","version":"1.0.0"}`. Store the exact file as `targets/<sha256>.example-solo-1.0.0-portable.tbnd`. Sign targets, link its version, length and digest in snapshot, then link snapshot in timestamp. Publish timestamp last. Preserve every numbered root and retain the previous eligible release for rollback.
+4. Give operators the initial root fingerprint over an independently authenticated channel. Have them confirm the publisher, ID and fingerprint together. A display name, download URL or matching digest alone cannot establish that association. Keep private keys off mirrors. Reuse the trust history across updates and follow the root rotation rules above.
+
+With the author's repository already downloaded, set `SOURCE`, `STORE` and `PIN` as described below. Run these commands from the host checkout with source-built binaries. Replace the example ID and version consistently.
+
+```bash
+./target/debug/talos-plugin-testkit validate "$SOURCE"/targets/*.example-solo-1.0.0-portable.tbnd
+./target/debug/talos bundle verify example-solo --version 1.0.0 \
+  --source "$SOURCE" --root "$STORE" --root-sha256 "$PIN"
+```
+
+Use the same ID, source and root in the approval procedure below. Different IDs can coexist under independently pinned roots. One store cannot switch an initialized ID to an unrelated root. At first use the caller chooses the fingerprint. This offline candidate provides no global name reservation, official badge, registry search or implicit trust for other IDs from the same author. Verify permission and capability conflicts separately before any execution.
+
+## Prepare a private rehearsal
+
+Build from the Talos checkout with `cargo build --locked -p talos-cli`. Run the resulting `target/debug/talos` executable. The examples use Bash. On Windows use the matching executable and absolute local drive paths. Check the system clock before starting.
+
+Obtain a signed repository and authenticate the SHA-256 fingerprint of its initial root through an independent trusted channel. Never derive the trust choice from the downloaded directory, TBND file or a file next to them. Anyone who chooses the root can choose the publisher.
+
+For an isolated test only, use the [TBND producer at 6be78797](https://github.com/wjhuang88/talos-plugins/blob/6be7879737da62fc6743b17159b10293dced8171/README.md#generate-a-signed-test-repository) or its matching `language-signed-candidate` CI artifact. Record the producer revision and fingerprint printed by the trusted run. Extract only the CI wrapper. Keep the four files under `metadata/` and both hash-prefixed `.tbnd` files under `targets/`. Each signing run uses a new disposable root and expires after seven days. Use a separate empty store for each rehearsal. Never use these roots for production.
+
+The default store is `~/.talos/bundles`. An explicit `--root` selects an isolated private directory. Use separate local paths without links, reparse points or parent traversal. On Unix use mode 0700 for an existing store. On Windows use a private user directory with restricted inherited ACLs. Use local filesystems supporting advisory locks and atomic rename. Keep the parent directories under your control. No project configuration is consulted.
+
+## Verify and install
+
+Set `SOURCE` to the absolute signed repository path, `STORE` to a fresh absolute destination, and `PIN` to the independently obtained 64 lowercase hexadecimal digits. Use the same source, pin and store throughout.
+
+```bash
+TALOS=./target/debug/talos
+args=(talos-languages --source "$SOURCE" --root "$STORE" --root-sha256 "$PIN")
+"$TALOS" bundle verify "${args[@]}" --version 0.2.0
+```
+
+Check that `archive_verified` is true. Read the entire preview. Confirm the operation, paths, Bundle ID, version, target, prior and proposed selections, root chain, signing keys, earliest expiry, byte length and archive SHA-256. The separate `approval_sha256` binds this decision to the verified metadata and prior local state. Inspect the values manually before placing the digest in `APPROVAL`. Never automatically pipe an unreviewed digest into a write.
+
+To check the digest independently, select only the JSON value at `preview`. Sort object keys recursively in ascending order and preserve array order. Encode compact JSON as UTF-8 with literal non-ASCII characters, no extra spaces and no trailing newline. Compute the lowercase hexadecimal SHA-256 of those bytes. The outer `archive_verified` and `approval_sha256` fields are excluded. For example, with the CLI's JSON output in `preview.json`, this read-only check prints the recomputed digest.
+
+```bash
+python3 -c 'import hashlib, json, sys
+preview = json.load(sys.stdin)["preview"]
+data = json.dumps(preview, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+print(hashlib.sha256(data.encode("utf-8")).hexdigest())' < preview.json
+```
+
+Python is optional for this independent check. The Talos commands require no Python interpreter.
+
+```bash
+"$TALOS" bundle install "${args[@]}" --version 0.2.0 --approve "$APPROVAL"
+"$TALOS" bundle status talos-languages --root "$STORE"
+```
+
+Without `--approve`, install and rollback show read-only metadata previews. They do not check candidate bytes at that stage. A non-null `blocked` field means the selection cannot be changed. Only approve such a preview to retain the listed verified trust progress. That command returns an error for the requested selection. A wrong or outdated approval fails before applying it. A consented operation takes a per-Bundle lock, checks the preview again and saves each authenticated update before validating the requested TBND file. If validation fails, the previous selection remains in place. Newer revocations and version constraints can still take effect.
+
+## Upgrade and roll back
+
+Repeat verification for the synthetic 0.2.1 candidate. After reviewing the new digest, set `UPGRADE_APPROVAL` and install. Reinstalling identical bytes preserves the prior release. Normal installation refuses a downgrade.
+
+```bash
+"$TALOS" bundle verify "${args[@]}" --version 0.2.1
+"$TALOS" bundle install "${args[@]}" --version 0.2.1 --approve "$UPGRADE_APPROVAL"
+"$TALOS" bundle rollback "${args[@]}"
+```
+
+Check that the proposed selection is the retained 0.2.0. Set `ROLLBACK_APPROVAL` to the reviewed rollback digest.
+
+```bash
+"$TALOS" bundle rollback "${args[@]}" --approve "$ROLLBACK_APPROVAL"
+"$TALOS" bundle status talos-languages --root "$STORE"
+```
+
+Rollback verifies the retained local TBND file against fresh signed metadata. It consumes the previous selection and keeps the trust versions. Installed bytes remain on disk. Never edit the selection, replace an immutable version or reset trust to recover from a failed request.
+
+## Interpret status and recover
+
+Status checks the local TBND file and the stored evidence at the displayed UTC time. It cannot learn about an update absent from both the local evidence and supplied repository. Inspection alone records no revocations.
+
+| Eligibility | Meaning and next action |
+|---|---|
+| `unselected` | No committed selection. Trust may already have advanced. Inspect the recorded root before retrying. |
+| `eligible` | The selected inactive TBND file matches the locally known, unexpired signed record. |
+| `withdrawn` | Current metadata omits or no longer matches this release. Select an eligible upgrade. |
+| `expired` | Check the clock and obtain renewed metadata under the trusted chain. |
+| `incomplete` | An update stopped before the full chain was verified or the evidence is inconsistent. Obtain a complete current copy. |
+
+Use an empty directory for a first installation. Talos checks the per-Bundle directory before accepting approval and again under the lock. Until a verified `trust.json` exists, the only recognized entries are the empty installer lock and an interrupted initialization file named for the digest of the exact first trust record. Talos can resume a matching prefix. Unexpected contents block installation and are left in place. Preserve them for inspection.
+
+After an interruption, run status, verify the request again and review a fresh approval. The next approved writer removes abandoned staging and reuses a matching complete version. Corrupt storage or a conflicting identity fails closed. Preserve the store for diagnosis. Use the existing explicit directory workflow if needed. A mirror change requires fresh approval and the same root binding.
+
+For a missing or conflicting root, retrieve the contiguous versioned history from a trusted publisher. A single request can advance by 32 roots. If more remain, inspect the verified prefix and explicitly approve that progress, then start again from the newly recorded root. Never skip intermediate versions. Ordinary renewal keeps rollback protection. Authorized replacement of timestamp or snapshot keys invalidates the old online chain until all roles verify again.
+
+The operation has a 30-second cooperative deadline. A blocked filesystem call may take longer. For lock contention let the other writer finish, then inspect current state. Process interruption is covered by the recovery protocol. Hardware failure and filesystem loss require separate recovery evidence.
