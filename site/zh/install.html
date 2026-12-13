@@ -215,7 +215,7 @@ talos --version</code></pre></div>
 
       <section>
         <h2>离线语言插件包</h2>
-        <p>源码候选支持 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。v0.11.7 尚无这些命令。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
+        <p>源码候选只接受签名的 <code>.tbnd</code> 文件。旧 ZIP 候选需要重新打包，并使用新的测试目录。可用命令包括 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。v0.11.7 尚无这些命令。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
       </section>
 
       <section>

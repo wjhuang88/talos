@@ -239,8 +239,11 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 ### 离线验证和安装语言插件包
 
+语言插件只分发 [TBND v1](docs/decisions/118-tbnd.md) 文件。旧 ZIP 候选需从源码重新打包，另用空目录演练。
+[独立测试工具](crates/talos-plugin-testkit/README.md) 仍可检查显式开发目录。
+
 源码候选支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
-用 `verify` 验证签名和完整 ZIP，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
+用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
 升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。已发布的 v0.11.7 尚无这些命令。
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
 

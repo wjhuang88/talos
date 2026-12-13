@@ -153,14 +153,15 @@ does not itself perform dynamic LanguageProvider loading or Bundle installation.
 ### Check language bundles
 
 The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks explicit language
-directories and portable ZIPs from a source build. Use `validate` for static integrity checks
+directories and portable `.tbnd` files from a source build. Use `validate` for static integrity checks
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
-A published Kit and automatic discovery remain pending.
+The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
+candidates from source and use a fresh test store. A published Kit and automatic discovery remain pending.
 
 The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
-fingerprint separately and review the exact operation before approving a change. Installed ZIPs
+fingerprint separately and review the exact operation before approving a change. Installed bundles
 remain inactive. The v0.11.7 release predates these commands.
 
 ## Current Release Boundary

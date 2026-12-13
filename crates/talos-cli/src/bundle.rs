@@ -10,7 +10,7 @@ use talos_plugin::{
 
 #[derive(Clone, Subcommand)]
 pub(crate) enum BundleCommand {
-    /// Verify the signed metadata and entire ZIP without recording trust.
+    /// Verify the signed metadata and entire TBND file without recording trust.
     Verify(ReleaseArgs),
     /// Preview an exact release, or install it with explicit approval.
     Install {
@@ -20,7 +20,7 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         approve: Option<String>,
     },
-    /// Inspect the selected inactive ZIP and its offline eligibility.
+    /// Inspect the selected inactive TBND file and its offline eligibility.
     Status(Store),
     /// Preview or approve returning to the retained eligible previous version.
     Rollback {
@@ -140,7 +140,7 @@ mod tests {
                 args.extend(["--source", "some-local-directory", "--root-sha256", "pin"])
             }
             if matches!(subcommand, "install" | "verify") {
-                args.extend(["--version", "0.1.0"])
+                args.extend(["--version", "0.2.0"])
             }
             crate::Cli::try_parse_from(args).expect("valid offline command");
         }

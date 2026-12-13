@@ -1,14 +1,10 @@
 //! Independent test producer. No keys, network or sibling checkout required.
 use super::profile::{Envelope, canonical};
 use super::*;
+use crate::archive::tests::tbnd;
 use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    io::{Cursor, Write},
-    path::PathBuf,
-};
-use zip::{ZipWriter, write::SimpleFileOptions};
+use std::{fs, path::PathBuf};
 
 mod metadata;
 mod operations;
@@ -64,7 +60,7 @@ fn archive(version: &str) -> Test<Vec<u8>> {
         (func (export "talos_language_run") (param i32 i32) (result i64) i64.const 0))"#,
     )?;
     let manifest = format!(
-        r#"schema_version = 2
+        r#"schema_version = 3
 [bundle]
 id = "{ID}"
 version = "{version}"
@@ -78,19 +74,13 @@ carrier = "wasm"
 abi = 2
 target = "portable"
 entry = "plugins/rust/provider.wasm"
+size = {}
 digest = "sha256:{}"
 "#,
+        wasm.len(),
         digest(&wasm)
     );
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, data) in [
-        ("manifest.toml", manifest.as_bytes()),
-        ("plugins/rust/provider.wasm", &wasm),
-    ] {
-        writer.start_file(name, SimpleFileOptions::default())?;
-        writer.write_all(data)?;
-    }
-    Ok(writer.finish()?.into_inner())
+    Ok(tbnd(&manifest, &wasm))
 }
 
 struct Repo {
@@ -130,14 +120,14 @@ impl Repo {
     }
 
     fn add(&mut self, v: &str, target: &str, bytes: &[u8]) -> Test<PathBuf> {
-        let name = format!("{ID}-{v}-{target}.zip");
+        let name = format!("{ID}-{v}-{target}.tbnd");
         let path = self
             .source
             .join("targets")
             .join(format!("{}.{name}", digest(bytes)));
         fs::write(&path, bytes)?;
         self.targets[name] = json!({"length":bytes.len(),"hashes":{"sha256":digest(bytes)},
-            "custom":{"schema_version":1,"bundle_id":ID,"version":v,"target":target}});
+            "custom":{"schema_version":2,"bundle_id":ID,"version":v,"target":target}});
         Ok(path)
     }
 
@@ -269,7 +259,7 @@ fn same_version_cannot_change_identity_or_replace_local_bytes() -> Test {
     ));
     assert_eq!(repo.status()?.eligibility, "withdrawn");
     assert_eq!(selected, repo.stored("selection.json")?);
-    let path = repo.base().join("versions").join(V1).join("bundle.zip");
+    let path = repo.base().join("versions").join(V1).join("bundle.tbnd");
     assert_eq!(fs::read(&path)?, archive(V1)?);
     fs::write(path, b"changed")?;
     assert!(matches!(repo.status(), Err(Error::Integrity)));

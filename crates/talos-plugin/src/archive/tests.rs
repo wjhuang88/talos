@@ -1,20 +1,61 @@
-use super::{container, valid_id, valid_version};
+use super::{Asset, PortableArchive, container, valid_id, valid_version};
 use proptest::prelude::*;
-use std::io::{Cursor, Write};
-use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+use sha2::{Digest, Sha256};
 
-fn files(names: &[&str], bytes: &[u8]) -> Vec<u8> {
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    for name in names {
-        writer
-            .start_file(
-                *name,
-                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
-            )
-            .expect("test file");
-        writer.write_all(bytes).expect("payload");
+fn envelope(manifest: &[u8], frame: &[u8]) -> Vec<u8> {
+    let mut wire = b"TBND".to_vec();
+    for n in [1, manifest.len() as u32, frame.len() as u32] {
+        wire.extend_from_slice(&n.to_le_bytes());
     }
-    writer.finish().expect("test archive").into_inner()
+    wire.extend_from_slice(manifest);
+    wire.extend_from_slice(frame);
+    wire
+}
+
+// A standard frame with a 128 KiB window and one raw block (RFC 8878).
+fn raw(data: &[u8], declared: u32) -> Vec<u8> {
+    assert!(data.len() <= 128 * 1024);
+    let mut frame = vec![0x28, 0xb5, 0x2f, 0xfd, 0x80, 56];
+    frame.extend_from_slice(&declared.to_le_bytes());
+    frame.extend_from_slice(&((data.len() as u32) << 3 | 1).to_le_bytes()[..3]);
+    frame.extend_from_slice(data);
+    frame
+}
+
+pub(crate) fn tbnd(manifest: &str, data: &[u8]) -> Vec<u8> {
+    envelope(manifest.as_bytes(), &raw(data, data.len() as u32))
+}
+
+fn manifest(data: &[u8]) -> String {
+    format!(
+        r#"schema_version = 3
+[bundle]
+id = "languages"
+version = "0.2.0"
+host_protocol_min = 1
+host_protocol_max = 1
+[[components]]
+id = "rust"
+capability = "language.rust"
+capability_version = "1.0.0"
+carrier = "wasm"
+abi = 2
+target = "portable"
+entry = "plugins/rust/provider.wasm"
+size = {}
+digest = "sha256:{:x}"
+"#,
+        data.len(),
+        Sha256::digest(data)
+    )
+}
+
+fn asset(name: &str, size: usize) -> Asset {
+    Asset {
+        entry: name.into(),
+        size,
+        digest: format!("sha256:{:x}", Sha256::digest([])),
+    }
 }
 
 #[test]
@@ -48,81 +89,153 @@ fn reject_path_aliases_special_names_and_nested_authorities() {
     }
     assert!(container::safe_path(&"x".repeat(240)));
     assert!(!container::safe_path(&"x".repeat(241)));
+    let mut m = super::parse(manifest(b"abc").as_bytes()).expect("fixture");
     for name in [
         "talos-plugin.toml",
         "assets/manifest.toml",
         "assets/talos-plugin.toml",
     ] {
-        assert!(container::read(&files(&["manifest.toml", name], b"x")).is_err());
+        m.assets = vec![asset(name, 0)];
+        assert!(container::read(&m, 512, &raw(b"abc", 3), &|| Ok(())).is_err());
     }
-    for order in [["a", "a/b"], ["a/b", "a"]] {
-        assert!(container::read(&files(&order, b"x")).is_err());
+    for order in [
+        ["assets/a", "assets/a/b"],
+        ["assets/a/b", "assets/a"],
+        ["assets/a", "assets/a"],
+    ] {
+        m.assets = order.map(|s| asset(s, 0)).into();
+        assert!(container::read(&m, 512, &raw(b"abc", 3), &|| Ok(())).is_err());
     }
 }
 
 #[test]
-fn reject_malformed_headers_crc_duplicate_names_and_special_files() {
-    let good = files(&["alpha", "bravo"], b"data");
-    assert_eq!(container::read(&good).expect("valid").len(), 2);
-    let mut duplicate = good.clone();
-    for (i, _) in good.windows(5).enumerate().filter(|(_, w)| *w == b"bravo") {
-        duplicate[i..i + 5].copy_from_slice(b"alpha");
-    }
-    assert!(container::read(&duplicate).is_err());
-    let header = good
-        .windows(4)
-        .position(|w| w == b"PK\x01\x02")
-        .expect("central directory");
-    for (offset, value) in [(30, b'x'), (35, b'y'), (6, 1), (header + 8, 1)] {
-        let mut damaged = good.clone();
-        damaged[offset] = value;
-        assert!(container::read(&damaged).is_err(), "offset {offset}");
-    }
-    for mode in [0o010644_u32, 0o020644, 0o060644, 0o120644, 0o140644] {
-        let mut special = good.clone();
-        special[header + 5] = 3;
-        special[header + 38..header + 42].copy_from_slice(&(mode << 16).to_le_bytes());
-        assert!(container::read(&special).is_err(), "accepted mode {mode:o}");
-    }
+fn header_and_exact_lengths() {
+    let good = tbnd("x", b"data");
+    assert_eq!(container::split(&good).expect("valid").0, b"x");
     for end in 0..good.len() {
-        assert!(container::read(&good[..end]).is_err(), "truncated at {end}");
+        assert!(container::split(&good[..end]).is_err());
+    }
+    for (offset, value) in [
+        (0, 0u32),
+        (4, 0),
+        (4, 2),
+        (8, 0),
+        (8, u32::MAX),
+        (12, 0),
+        (12, u32::MAX),
+    ] {
+        let mut changed = good.clone();
+        changed[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        assert!(container::split(&changed).is_err());
+    }
+    assert!(container::split(&tbnd(&"x".repeat(1_048_576), b"a")).is_ok());
+    assert!(container::split(&tbnd(&"x".repeat(1_048_577), b"a")).is_err());
+    assert!(PortableArchive::read(&envelope(&[0xff], &raw(b"x", 1))).is_err());
+    assert!(PortableArchive::read(b"PK\x03\x04old zip bytes").is_err());
+    assert!(PortableArchive::read(&raw(b"x", 1)).is_err());
+}
+
+#[test]
+fn frame_descriptor_window_and_exact_consumption() {
+    let m = super::parse(manifest(b"abc").as_bytes()).expect("fixture");
+    let read = |frame: &[u8]| container::read(&m, 512, frame, &|| Ok(()));
+    let frame = raw(b"abc", 3);
+    assert_eq!(
+        read(&frame).expect("valid")["plugins/rust/provider.wasm"],
+        b"abc"
+    );
+    // Reference Zstandard frame for 30 repetitions of "compressed test".
+    let compressed =
+        b"\x28\xb5\x2f\xfd\x60\xc2\x00\xb5\x00\x00\x78compressed test\x01\x00\xb0\xa2\xce\x3a";
+    let plain = b"compressed test".repeat(30);
+    let repeated = super::parse(manifest(&plain).as_bytes()).expect("compressed fixture");
+    let decoded =
+        container::read(&repeated, 512, compressed, &|| Ok(())).expect("compressed block");
+    assert_eq!(decoded["plugins/rust/provider.wasm"], plain);
+    for end in 0..frame.len() {
+        assert!(read(&frame[..end]).is_err());
+    }
+    for offset in 0..4 {
+        let mut changed = frame.clone();
+        changed[offset] ^= 1;
+        assert!(read(&changed).is_err());
+    }
+    for flag in [0, 0x81, 0x82, 0x83, 0x84, 0x88, 0x90] {
+        let mut changed = frame.clone();
+        changed[4] = flag;
+        assert!(read(&changed).is_err());
+    }
+    let mut window = frame.clone();
+    window[5] = 104;
+    assert!(read(&window).is_ok());
+    window[5] = 105;
+    assert!(
+        read(&window)
+            .expect_err("window")
+            .to_string()
+            .contains("window")
+    );
+    for invalid in [
+        raw(b"abc", 4),
+        raw(b"ab", 3),
+        raw(b"abcd", 3),
+        raw(b"abd", 3),
+        [frame.as_slice(), &[0]].concat(),
+        [frame.as_slice(), &frame].concat(),
+        [&[0x50, 0x2a, 0x4d, 0x18, 0, 0, 0, 0][..], &frame].concat(),
+    ] {
+        assert!(read(&invalid).is_err());
     }
 }
 
 #[test]
-fn reject_spanned_or_ambiguous_directories_and_unlisted_headers() {
-    let good = files(&["alpha", "bravo"], b"data");
-    let end = good.len() - 22;
-    let central = good
-        .windows(4)
-        .position(|w| w == b"PK\x01\x02")
-        .expect("directory");
-    let mut cases = Vec::new();
-    let mut spanned = good.clone();
-    spanned[end + 4] = 1;
-    spanned[end + 6] = 1;
-    cases.push(("nonzero disk", spanned));
-    let mut remote = good.clone();
-    remote[central + 34] = 1;
-    cases.push(("entry on a different disk", remote));
-    let mut inconsistent = good.clone();
-    inconsistent[end + 10] = 3;
-    cases.push(("inconsistent file counts", inconsistent));
-    let mut repeated = good.clone();
-    repeated.extend_from_slice(&good[central..]);
-    cases.push(("second central directory", repeated));
-    let mut trailer = good.clone();
-    trailer.extend_from_slice(&good[..central]);
-    cases.push(("local headers after footer", trailer));
-    let mut volume_label = good.clone();
-    volume_label[central + 5] = 0;
-    volume_label[central + 38] = 8;
-    cases.push(("DOS volume label", volume_label));
-    let accepted: Vec<_> = cases
-        .into_iter()
-        .filter_map(|(label, bytes)| container::read(&bytes).is_ok().then_some(label))
+fn file_count_and_expansion_including_manifest_are_bounded() {
+    let mut m = super::parse(manifest(b"abc").as_bytes()).expect("fixture");
+    let frame = raw(b"abc", 3);
+    m.assets = (0..254)
+        .map(|i| asset(&format!("assets/a{i}"), 0))
         .collect();
-    assert!(accepted.is_empty(), "unexpectedly accepted {accepted:?}");
+    assert!(container::read(&m, 512, &frame, &|| Ok(())).is_ok());
+    m.assets.push(asset("assets/more", 0));
+    assert!(container::read(&m, 512, &frame, &|| Ok(())).is_err());
+    for size in [64 * 1024 * 1024 + 1, usize::MAX] {
+        m.assets = vec![asset("assets/large", size)];
+        assert!(
+            container::read(&m, 512, &frame, &|| Ok(()))
+                .expect_err("size")
+                .to_string()
+                .contains("size exceeds")
+        );
+    }
+    m.assets = (0..4)
+        .map(|i| asset(&format!("assets/{i}"), 64 * 1024 * 1024))
+        .collect();
+    m.assets[0].size -= 3;
+    assert!(
+        container::read(&m, 512, &frame, &|| Ok(()))
+            .expect_err("total")
+            .to_string()
+            .contains("size exceeds")
+    );
+}
+
+#[test]
+fn stop_between_blocks_and_bound_low_output_work() {
+    let m = manifest(b"abc");
+    let mut frame = raw(b"abc", 3);
+    frame.splice(10..10, vec![0; 3 * 65_536]);
+    let bytes = envelope(m.as_bytes(), &frame);
+    let calls = std::cell::Cell::new(0);
+    let error = PortableArchive::read_guarded(&bytes, &|| {
+        calls.set(calls.get() + 1);
+        calls.get() >= 12
+    })
+    .err()
+    .expect("cancel");
+    assert!(error.to_string().contains("cancelled"));
+    assert_eq!(calls.get(), 12);
+    let error = PortableArchive::read(&bytes).err().expect("work cap");
+    assert!(error.to_string().contains("too many"), "{error}");
 }
 
 #[test]
@@ -135,73 +248,15 @@ fn rejects_extreme_nesting_without_parsing_a_guest() {
     }
 }
 
-#[test]
-fn reject_false_sizes_and_real_oversized_manifests() {
-    let good = files(&["manifest.toml", "data"], b"test");
-    let header = good
-        .windows(4)
-        .position(|w| w == b"PK\x01\x02")
-        .expect("central directory");
-    for size in [0_u32, 3, 5, 1_048_577, u32::MAX] {
-        let mut damaged = good.clone();
-        for offset in [22, header + 24] {
-            damaged[offset..offset + 4].copy_from_slice(&size.to_le_bytes());
-        }
-        assert!(container::read(&damaged).is_err(), "accepted size {size}");
-    }
-    let large = files(&["manifest.toml", "data"], &vec![b'x'; 1_048_577]);
-    assert!(container::read(&large).is_err());
-    let names: Vec<String> = (0..257).map(|i| format!("file{i}")).collect();
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    assert!(container::read(&files(&names[..256], b"x")).is_ok());
-    assert!(container::read(&files(&names, b"x")).is_err());
-}
-
-#[test]
-fn total_expansion_is_bounded_before_reading_any_payload() {
-    let original = files(&["one", "two", "three", "four", "five"], b"x");
-    let mut oversized = original.clone();
-    for (index, signature) in original.windows(4).enumerate() {
-        let offset = match signature {
-            b"PK\x03\x04" => index + 22,
-            b"PK\x01\x02" => index + 24,
-            _ => continue,
-        };
-        oversized[offset..offset + 4].copy_from_slice(&(64_u32 * 1024 * 1024).to_le_bytes());
-    }
-    let error = container::read(&oversized).expect_err("five 64 MiB entries exceed total");
-    assert!(error.to_string().contains("expanded ZIP size"), "{error}");
-}
-
-#[test]
-fn bounded_zip64_fields_and_streaming_descriptors_are_accepted() {
-    let mut archive = ZipWriter::new_stream(Vec::new());
-    for name in ["one", "two"] {
-        archive
-            .start_file(
-                name,
-                SimpleFileOptions::default().compression_method(CompressionMethod::Deflated),
-            )
-            .expect("stream");
-        archive.write_all(b"test").expect("data");
-    }
-    let encoded = archive.finish().expect("streamed archive").into_inner();
-    assert_eq!(
-        container::read(&encoded).expect("descriptor")["one"],
-        b"test"
-    );
-    let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
-    for name in ["one", "two"] {
-        archive
-            .start_file(name, SimpleFileOptions::default().large_file(true))
-            .expect("zip64");
-        archive.write_all(b"test").expect("data");
-    }
-    let encoded = archive.finish().expect("ZIP64 archive").into_inner();
-    assert_eq!(container::read(&encoded).expect("ZIP64")["two"], b"test");
-}
-
 proptest! {
+    #[test]
+    fn envelope_round_trip_and_no_trailing_bytes(text in prop::collection::vec(any::<u8>(),1..512), data in prop::collection::vec(any::<u8>(),1..512)) {
+        let mut bytes = envelope(&text, &data);
+        prop_assert_eq!(container::split(&bytes).ok(), Some((text.as_slice(), data.as_slice())));
+        bytes.push(0);
+        prop_assert!(container::split(&bytes).is_err());
+    }
+
     #[test]
     fn every_path_with_a_parent_segment_is_rejected(left in "[a-z]{0,12}", right in "[a-z]{0,12}") {
         let path = format!("{left}/../{right}");

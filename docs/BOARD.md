@@ -14,7 +14,9 @@
 
 [PLUGIN-002-D](backlog/active/PLUGIN-002-D-signed-offline-installation.md) / I366 completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189.
 
-[PLUGIN-002-E](backlog/active/PLUGIN-002-E-tbnd.md) / I367 becomes active upon #1297 merge for the single `.tbnd` distribution format under #1189.
+[PLUGIN-002-E](backlog/active/PLUGIN-002-E-tbnd.md) / I367 completed [#1299](https://github.com/wjhuang88/talos/pull/1299) (21ef9304e) for the single `.tbnd` distribution format under #1189.
+
+[PLUGIN-002-F](backlog/active/PLUGIN-002-F-language-download.md) / I368 is Active only on #1300 merge for one operator-requested HTTPS download under #1189. [First-run installation and language demand](backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
