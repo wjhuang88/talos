@@ -32,7 +32,7 @@ impl Receipt {
     fn validate(&self, id: &str, pin: &str) -> Result<()> {
         self.release.validate(id)?;
         local::absolute(&self.source)?;
-        if self.schema_version != 1
+        if self.schema_version != 2
             || self.pin != pin
             || self.root_version == 0
             || !valid_hash(&self.root_sha256)
@@ -61,8 +61,8 @@ impl Receipt {
         if stored.release != self.release {
             return Err(Error::Conflict);
         }
-        let bytes = local::read(&path.join("bundle.zip"), self.release.length, guard)?;
-        self.release.admit(&bytes)?;
+        let bytes = local::read(&path.join("bundle.tbnd"), self.release.length, guard)?;
+        self.release.admit(&bytes, guard)?;
         Ok(bytes)
     }
 }
@@ -87,7 +87,7 @@ impl Selection {
             return Ok(None);
         };
         let trust = trust.ok_or(Error::State)?;
-        if selection.schema_version != 1 {
+        if selection.schema_version != 2 {
             return Err(Error::State);
         }
         let current = &selection.current;
@@ -136,7 +136,7 @@ impl Selection {
             }
         }
         let current = Receipt {
-            schema_version: 1,
+            schema_version: 2,
             source: req.source.into(),
             pin: req.pin.to_owned(),
             root_sha256: digest(&canonical(&trust.root)?),
@@ -152,7 +152,7 @@ impl Selection {
             (_, Some(state)) => Some(state.current.clone()),
         };
         Ok(Self {
-            schema_version: 1,
+            schema_version: 2,
             current,
             previous,
         })
@@ -170,7 +170,7 @@ impl Selection {
         }
         let name = format!("{}.{}", item.hashes.sha256, item.name());
         let bytes = local::read(&targets.join(name), item.length, guard)?;
-        item.admit(&bytes)?;
+        item.admit(&bytes, guard)?;
         let versions = base.join("versions");
         if local::dir(&versions, true)? && local::dir(&versions.join(self.current.version()), true)?
         {
@@ -193,7 +193,7 @@ impl Selection {
         if !local::dir(&version, true)? {
             let stage = base.join("stage");
             local::mkdir(&stage)?;
-            local::write(&stage.join("bundle.zip"), bytes, guard)?;
+            local::write(&stage.join("bundle.tbnd"), bytes, guard)?;
             local::write(
                 &stage.join("receipt.json"),
                 &local::encode(&self.current)?,
@@ -220,7 +220,7 @@ impl Selection {
 pub(super) fn recover(base: &Path) -> Result<()> {
     let stage = base.join("stage");
     if local::dir(&stage, true)? {
-        local::remove_file(&stage.join("bundle.zip"))?;
+        local::remove_file(&stage.join("bundle.tbnd"))?;
         local::remove_file(&stage.join("receipt.json"))?;
         fs::remove_dir(stage)?;
     }

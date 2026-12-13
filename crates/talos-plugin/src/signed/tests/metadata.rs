@@ -77,7 +77,7 @@ HwIDAQAB
     delegated["delegations"] = json!({});
     assert!(Envelope::parse(&sign(&delegated, &[&repo.keys[3]]), "targets").is_err());
     let mut big = role("targets", 1);
-    let record = &repo.targets[format!("{ID}-{V1}-portable.zip")];
+    let record = &repo.targets[format!("{ID}-{V1}-portable.tbnd")];
     for i in 0..257 {
         big["targets"][format!("x{i}")] = record.clone()
     }
@@ -269,4 +269,24 @@ proptest::proptest! {
         padded.extend_from_slice(&bytes);
         proptest::prop_assert!(Envelope::parse(&padded,"targets").is_err());
     }
+}
+
+#[test]
+fn reject_retired_target_schema_and_names_even_when_signed() -> Test {
+    for (suffix, schema) in [("zip", 1), ("zip", 2), ("tbnd", 1), ("tbnd", 3)] {
+        let mut repo = Repo::new()?;
+        let old = format!("{ID}-{V1}-portable.tbnd");
+        let mut item = repo
+            .targets
+            .as_object_mut()
+            .ok_or("targets")?
+            .remove(&old)
+            .ok_or("item")?;
+        item["custom"]["schema_version"] = json!(schema);
+        repo.targets[format!("{ID}-{V1}-portable.{suffix}")] = item;
+        repo.chain(1, 1, 1)?;
+        assert!(repo.inspect(Action::Install(V1)).is_err());
+        assert!(!repo.root.exists());
+    }
+    Ok(())
 }

@@ -1,4 +1,4 @@
-//! Standalone checks for explicit language directories and portable ZIP archives.
+//! Standalone checks for explicit language directories and portable TBND files.
 
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
@@ -12,7 +12,7 @@ use talos_text::wasm_provider::{
     ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response, validate_spans,
 };
 
-const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_ZIP\n       talos-plugin-testkit --version";
+const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_TBND\n       talos-plugin-testkit --version";
 
 fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
     let path = root.join(entry);
@@ -39,11 +39,18 @@ fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
 }
 
 fn check(root: &Path, execute: bool) -> Result<()> {
-    let root = root.canonicalize()?;
-    if root.is_file() {
-        return check_archive(&root, execute);
+    let resolved = root.canonicalize()?;
+    if resolved.is_file() {
+        ensure!(
+            [root, &resolved]
+                .iter()
+                .all(|p| p.extension().is_some_and(|s| s == "tbnd")),
+            "expected a .tbnd file"
+        );
+        return check_archive(&resolved, execute);
     }
-    ensure!(root.is_dir(), "expected a directory or regular ZIP file");
+    let root = resolved;
+    ensure!(root.is_dir(), "expected a directory or regular TBND file");
     let text = read_entry(&root, Path::new("manifest.toml"), 1024 * 1024)?;
     let CompatibleManifest::Bundle(manifest) =
         parse_compatible_manifest(std::str::from_utf8(&text)?)?

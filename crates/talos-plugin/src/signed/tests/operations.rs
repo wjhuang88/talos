@@ -67,6 +67,7 @@ fn rejection_or_cancellation_before_approval_leaves_no_store() -> Test {
 #[test]
 fn initial_install_preserves_unmanaged_files_before_and_after_preview() -> Test {
     for name in [
+        "stage/bundle.tbnd",
         "stage/bundle.zip",
         "stage/receipt.json",
         "selection.pending",
@@ -189,7 +190,7 @@ fn changing_the_source_under_lock_invalidates_the_preview() -> Test {
 }
 
 #[test]
-fn failed_zip_preserves_withdrawal_and_forbids_replay() -> Test {
+fn failed_tbnd_preserves_withdrawal_and_forbids_replay() -> Test {
     let mut repo = Repo::new()?;
     let first = Action::Install(V1);
     let upgrade = Action::Install(V2);
@@ -197,7 +198,7 @@ fn failed_zip_preserves_withdrawal_and_forbids_replay() -> Test {
     repo.targets
         .as_object_mut()
         .ok_or("index")?
-        .remove(&format!("{ID}-{V1}-portable.zip"));
+        .remove(&format!("{ID}-{V1}-portable.tbnd"));
     let path = repo.add(V2, "portable", &archive(V2)?)?;
     repo.chain(2, 2, 2)?;
     let approval = repo.inspect(upgrade)?.approval_digest()?;
@@ -242,7 +243,7 @@ fn mismatched_manifest_bad_carrier_and_corrupt_prior_version() -> Test {
         repo.inspect(Action::Install(V1)),
         Err(Error::Identity)
     ));
-    repo.add(V1, "portable", b"not a ZIP")?;
+    repo.add(V1, "portable", b"PK\x03\x04old ZIP")?;
     repo.chain(1, 1, 1)?;
     assert!(matches!(
         repo.inspect(Action::Install(V1)),
@@ -253,7 +254,7 @@ fn mismatched_manifest_bad_carrier_and_corrupt_prior_version() -> Test {
     repo.apply(Action::Install(V1))?;
     repo.apply(Action::Install(V2))?;
     fs::write(
-        repo.base().join("versions").join(V1).join("bundle.zip"),
+        repo.base().join("versions").join(V1).join("bundle.tbnd"),
         [1],
     )?;
     assert!(matches!(
@@ -393,7 +394,7 @@ fn competing_writers_and_mid_copy_cancellation() -> Test {
         &repo.request(upgrade),
         &repo.approval(upgrade)?,
         ResolutionLimits::default(),
-        || repo.base().join("stage/bundle.zip").exists(),
+        || repo.base().join("stage/bundle.tbnd").exists(),
     );
     assert!(matches!(cancelled, Err(Error::Cancelled)));
     assert_eq!(
@@ -518,5 +519,38 @@ fn windows_reparse_points_and_open_selection_handles() -> Test {
     repo.apply(Action::Install(V2))?;
     assert_eq!(repo.status()?.eligibility, "eligible");
     repo.apply(Action::Rollback)?;
+    Ok(())
+}
+
+#[test]
+fn preserve_old_trust_and_staging_before_any_write() -> Test {
+    let repo = Repo::new()?;
+    repo.apply(Action::Install(V1))?;
+    let next = Action::Install(V2);
+    let approval = repo.approval(next)?;
+    let mut trust = repo.stored("trust.json")?;
+    trust["schema_version"] = json!(1);
+    let old = canonical(&trust)?;
+    let base = repo.base();
+    fs::write(base.join("trust.json"), &old)?;
+    let stage = base.join("stage");
+    local::mkdir(&stage)?;
+    fs::write(stage.join("bundle.zip"), b"original")?;
+    fs::write(stage.join("receipt.json"), b"preserve")?;
+    let selection = fs::read(base.join("selection.json"))?;
+    assert!(matches!(repo.status(), Err(Error::State)));
+    assert!(matches!(
+        apply(
+            &repo.request(next),
+            &approval,
+            ResolutionLimits::default(),
+            || false
+        ),
+        Err(Error::State)
+    ));
+    assert_eq!(fs::read(base.join("trust.json"))?, old);
+    assert_eq!(fs::read(base.join("selection.json"))?, selection);
+    assert_eq!(fs::read(stage.join("bundle.zip"))?, b"original");
+    assert_eq!(fs::read(stage.join("receipt.json"))?, b"preserve");
     Ok(())
 }

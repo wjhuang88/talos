@@ -1,8 +1,8 @@
 # I367 Single TBND distribution format
 
-Status: Active upon #1297 merge
+Status: Review
 
-The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this claim. This table mirrors it. A reviewed governance merge is required for claim, activation and [ADR-118](../decisions/118-tbnd.md).
+The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this claim. This table mirrors it. The reviewed merge of #1297 established the claim, activation and [ADR-118](../decisions/118-tbnd.md).
 
 ## Collaboration Claim
 
@@ -35,3 +35,13 @@ At main `ea5d1934352ce973418b8385b741e07b29671496`, close I366 with its existing
 ## Recovery and boundaries
 
 Stop on a failed candidate. Use the explicit developer directory workflow and preserve all trust and version records. A rollback within TBND requires an eligible signed previous release. Do not add a fallback decoder. The parent retains online delivery, discovery, activation and published release acceptance. Keep the incumbent language producer through installed coverage and verified rollback.
+
+## Execution
+
+The [local qualification](../backlog/active/PLUGIN-002-E-tbnd.md#local-qualification-on-2026-12-13) identifies the independent producer and both local file digests. The shared Rust reader uses ruzstd 0.9.1 with only its std feature. The 8 MiB window limit applies before decoder allocation. The reader stops after at most 65,536 blocks per frame and checks cancellation between blocks and byte chunks. No host executable or native compression library is required. Python 3.14 with the standard Zstandard module is required only for the independent packaging checks.
+
+Use the [offline guide](../reference/OFFLINE-BUNDLES.md) to repeat qualification from a fresh store. Keep this iteration in Review pending the checks and decisions in ordered acceptance. Publication stays with PLUGIN-002-B.
+
+## Change control
+
+The maintainer requested independent developer signing and free distribution options. Document and verify existing public file interoperability here. Keep a general author tool, production trust provisioning, publisher identity rules and online distribution with [the parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake). Each new implementation requires a separately reviewed scope. The published I367 acceptance and exclusions are unchanged.

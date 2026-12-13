@@ -33,7 +33,7 @@ def verify(directory, version, commit):
             "version": version,
             "sha256": digest,
             "bytes": binary.stat().st_size,
-            "bundle_schemas": {"directory": 1, "portable_zip": 2},
+            "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3},
             "language_abi": [1, 2],
             "commands": ["validate", "test", "verify"],
         }
