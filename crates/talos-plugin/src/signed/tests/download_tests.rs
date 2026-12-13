@@ -94,6 +94,42 @@ impl Repo {
 }
 
 #[test]
+fn offline_approval_keeps_the_schema_two_digest() -> Test {
+    // Serialization vector only. Replace random key material and temp paths
+    // after previewing a valid repository. The digest is independently
+    // calculated from the sorted, compact schema 2 JSON on the host baseline.
+    let r = Repo::language()?;
+    let req = Request {
+        id: RUST_ID,
+        ..r.request(Action::Install(V1))
+    };
+    let mut offer = preview(&req, ResolutionLimits::default(), || false)?;
+    let root: Envelope = serde_json::from_value(json!({
+        "signed": {"_type":"root", "version":1, "spec_version":"1.0.36",
+            "expires":FUTURE, "consistent_snapshot":true, "keys":{}, "roles":{}},
+        "signatures":[]
+    }))?;
+    let pin = digest(&canonical(&root)?);
+    offer.source = Origin::Local(Path::new("/mirror"));
+    offer.destination = Path::new("/store");
+    offer.initial_root_sha256 = &pin;
+    offer.verified_chain = vec![Proof::of(&root)?];
+    offer.final_root = Proof::of(&root)?;
+    offer.proposed_selection = Some(serde_json::from_value(json!({
+        "schema_version":2, "previous":null,
+        "current":{"schema_version":2, "source":"/mirror", "pin":pin,
+            "root_sha256":pin, "root_version":1, "signers":["b".repeat(64)],
+            "release":{"length":64, "hashes":{"sha256":"c".repeat(64)},
+                "custom":{"schema_version":2,"bundle_id":RUST_ID,"version":V1,"target":"portable"}}}
+    }))?);
+    assert_eq!(
+        offer.approval_digest()?,
+        "80af2942b537733a28f0e60f588d501b1734d2d412444d1912bcef224693e5f9"
+    );
+    Ok(())
+}
+
+#[test]
 fn local_record_round_trip_mixed_upgrade_and_offline_downgrade() -> Test {
     #[derive(serde::Deserialize, serde::Serialize)]
     #[serde(deny_unknown_fields)]
@@ -289,8 +325,88 @@ fn changing_mirror_version_or_verified_offer_needs_new_consent() -> Test {
     );
     assert!(matches!(result, Err(Error::Consent)));
     assert_eq!(roots, 2);
-    assert!(!r.root.join(RUST_ID).join("trust.json").exists());
-    assert!(!r.root.join(RUST_ID).join("selection.json").exists());
+    assert!(!r.root.try_exists()?, "changed offer created a store");
+    Ok(())
+}
+
+#[test]
+fn changed_offer_preserves_existing_directories_and_writer_lock() -> Test {
+    let r = Repo::language()?;
+    let base = r.root.join(RUST_ID);
+    local::mkdir(&r.root)?;
+    let sentinel = r.root.join("keep");
+    fs::write(&sentinel, b"preserve")?;
+    for round in 1..=3 {
+        if round == 2 {
+            local::mkdir(&base)?;
+        }
+        if round == 3 {
+            drop(local::lock(&r.root, RUST_ID)?);
+        }
+        let approval = r.offer(V1)?.approval_digest()?;
+        let mut roots = 0;
+        let result = download::apply(
+            &r.online(V1),
+            &approval,
+            ResolutionLimits::default(),
+            || false,
+            |p, n| {
+                assert!(p.starts_with("metadata/"));
+                if p == "metadata/1.root.json" {
+                    roots += 1;
+                    if roots == 2 {
+                        let next = round + 1;
+                        r.chain(next, next, next).expect("changed offer");
+                    }
+                }
+                r.fetch(p, n)
+            },
+        );
+        assert!(matches!(result, Err(Error::Consent)));
+        assert_eq!(roots, 2);
+        assert_eq!(fs::read(&sentinel)?, b"preserve");
+        assert_eq!(
+            fs::read_dir(&r.root)?.count(),
+            if round == 1 { 1 } else { 2 }
+        );
+        assert_eq!(base.try_exists()?, round >= 2);
+        if round >= 2 {
+            assert_eq!(fs::read_dir(&base)?.count(), usize::from(round == 3));
+        }
+        if round == 3 {
+            assert_eq!(fs::metadata(base.join("install.lock"))?.len(), 0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn competing_first_install_during_recheck_preserves_the_winner() -> Test {
+    let r = Repo::language()?;
+    let approval = r.offer(V1)?.approval_digest()?;
+    let mut roots = 0;
+    let result = download::apply(
+        &r.online(V1),
+        &approval,
+        ResolutionLimits::default(),
+        || false,
+        |p, n| {
+            assert!(p.starts_with("metadata/"));
+            if p == "metadata/1.root.json" {
+                roots += 1;
+                if roots == 2 {
+                    r.install_online(V2)?;
+                }
+            }
+            r.fetch(p, n)
+        },
+    );
+    assert_eq!(roots, 2);
+    assert!(matches!(result, Err(Error::Busy | Error::Consent)));
+    let base = r.root.join(RUST_ID);
+    let selection: Value = serde_json::from_slice(&fs::read(base.join("selection.json"))?)?;
+    assert_eq!(selection["current"]["release"]["custom"]["version"], V2);
+    assert!(!base.join("versions").join(V1).try_exists()?);
     Ok(())
 }
 

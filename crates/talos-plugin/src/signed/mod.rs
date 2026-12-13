@@ -298,11 +298,7 @@ fn plan_with<'a>(
     let base = req.root.join(req.id);
     let existing = Trust::load(&base, req.id, guard)?;
     let prior_selection = Selection::load(&base, existing.as_ref(), guard)?;
-    let prior_trust_sha256 = existing
-        .as_ref()
-        .map(local::encode)
-        .transpose()?
-        .map(|b| digest(&b));
+    let prior_trust_sha256 = trust_digest(existing.as_ref())?;
     let progress = Progress::inspect(repository, req.id, req.pin, existing, guard)?;
     if prior_trust_sha256.is_none() {
         progress.start.check_initial(&base, guard)?;
@@ -415,6 +411,13 @@ pub fn apply(
     })
 }
 
+fn trust_digest(trust: Option<&Trust>) -> Result<Option<String>> {
+    trust
+        .map(local::encode)
+        .transpose()
+        .map(|bytes| bytes.map(|b| digest(&b)))
+}
+
 fn apply_with(
     req: &Intent<'_>,
     approval: &str,
@@ -430,12 +433,38 @@ fn apply_with(
         return Err(Error::Consent);
     }
     guard.check()?;
-    let _lock = local::lock(req.root, req.id)?;
+    let base = req.root.join(req.id);
+    // A new lock would change a clean store even if the second HTTPS offer
+    // differs. Never unlink a lock that another writer could already hold.
+    let lock =
+        if matches!(req.source, Origin::Https(_)) && !local::file(&base.join("install.lock"))? {
+            None
+        } else {
+            Some(local::lock(req.root, req.id)?)
+        };
     let plan = plan_with(req, repository, guard)?;
     if plan.preview.approval_digest()? != approval {
         return Err(Error::Consent);
     }
-    let base = req.root.join(req.id);
+    let _lock = if let Some(lock) = lock {
+        lock
+    } else {
+        guard.check()?;
+        let lock = local::lock(req.root, req.id)?;
+        // Bind the authenticated offer to the live local state while locked.
+        // A competing first writer may have committed during the second fetch.
+        validate_store(req.root, req.id)?;
+        let trust = Trust::load(&base, req.id, guard)?;
+        if trust_digest(trust.as_ref())? != plan.preview.prior_trust_sha256
+            || Selection::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
+        {
+            return Err(Error::Consent);
+        }
+        if trust.is_none() {
+            plan.progress.start.check_initial(&base, guard)?;
+        }
+        lock
+    };
     if plan.preview.prior_trust_sha256.is_some() {
         // Only a validated trust record establishes ownership of staging files.
         store::recover(&base)?;
