@@ -384,6 +384,8 @@ fn changed_offer_preserves_existing_directories_and_writer_lock() -> Test {
 fn competing_first_install_during_recheck_preserves_the_winner() -> Test {
     let r = Repo::language()?;
     let approval = r.offer(V1)?.approval_digest()?;
+    let base = r.root.join(RUST_ID);
+    let mut winner = None;
     let mut roots = 0;
     let result = download::apply(
         &r.online(V1),
@@ -396,17 +398,38 @@ fn competing_first_install_during_recheck_preserves_the_winner() -> Test {
                 roots += 1;
                 if roots == 2 {
                     r.install_online(V2)?;
+                    winner = Some((
+                        fs::read(base.join("trust.json"))?,
+                        fs::read(base.join("selection.json"))?,
+                    ));
                 }
             }
             r.fetch(p, n)
         },
     );
     assert_eq!(roots, 2);
-    assert!(matches!(result, Err(Error::Busy | Error::Consent)));
-    let base = r.root.join(RUST_ID);
-    let selection: Value = serde_json::from_slice(&fs::read(base.join("selection.json"))?)?;
+    assert!(matches!(result, Err(Error::Busy)), "{result:?}");
+    let (trust, selected) = winner.expect("competing installation completed");
+    assert_eq!(fs::read(base.join("trust.json"))?, trust);
+    assert_eq!(fs::read(base.join("selection.json"))?, selected);
+    let selection: Value = serde_json::from_slice(&selected)?;
     assert_eq!(selection["current"]["release"]["custom"]["version"], V2);
     assert!(!base.join("versions").join(V1).try_exists()?);
+    Ok(())
+}
+
+#[test]
+fn versions_without_trust_remain_unmanaged() -> Test {
+    let r = Repo::language()?;
+    let base = r.root.join(RUST_ID);
+    local::mkdir(&r.root)?;
+    local::mkdir(&base)?;
+    let versions = base.join("versions");
+    local::mkdir(&versions)?;
+    fs::write(versions.join("keep"), b"unrelated")?;
+    assert!(matches!(r.offer(V1), Err(Error::Unmanaged)));
+    assert_eq!(fs::read(versions.join("keep"))?, b"unrelated");
+    assert_eq!(fs::read_dir(base)?.count(), 1);
     Ok(())
 }
 

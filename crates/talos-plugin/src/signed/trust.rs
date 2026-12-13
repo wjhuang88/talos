@@ -103,8 +103,9 @@ impl Trust {
                 if !bytes.starts_with(&prefix) {
                     return Err(Error::Unmanaged);
                 }
-            } else if path == base.join("trust.json") {
-                // Another writer completed initialization during a read-only plan.
+            } else if local::file(&base.join("trust.json"))? {
+                // A concurrent installer publishes trust before selection or versions,
+                // but read_dir can return any of those entries first.
                 return Err(Error::Busy);
             } else {
                 return Err(Error::Unmanaged);
