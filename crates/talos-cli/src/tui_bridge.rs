@@ -307,7 +307,7 @@ async fn run_with_bundle_root(
     loop {
         clipboard_staging.retain_pending(&engine.pending_image_attachments);
         tokio::select! {
-            result = async { (&mut inspection.as_mut().expect("active inspection").job).await }, if inspection.is_some() => {
+            result = async { inspection.as_mut().expect("active inspection").result().await }, if inspection.is_some() => {
                 if let Some(scan) = inspection.take()
                     && scan.current(&sq_tx_watch.borrow(), bundle_root().as_deref())
                 {
@@ -317,7 +317,7 @@ async fn run_with_bundle_root(
                                 source: MessageSource::System, text: bundles::render(&report),
                             }));
                         }
-                        Err(_) => emit_bridge_error(&ui_tx, "Local bundle inspection unavailable"),
+                        Err(message) => emit_bridge_error(&ui_tx, message),
                     }
                 }
             }

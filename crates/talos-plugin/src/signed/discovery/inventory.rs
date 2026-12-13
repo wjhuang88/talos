@@ -44,7 +44,12 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
     Ok(inventory)
 }
 
-pub(super) fn collect(root: &Path, guard: &Guard<'_>, report: &mut Report) -> Result<()> {
+pub(super) fn collect(
+    root: &Path,
+    sources: &[Source],
+    guard: &Guard<'_>,
+    report: &mut Report,
+) -> Result<()> {
     let inventory = match enumerate(root, guard) {
         Ok(inventory) => inventory,
         Err(error) => {
@@ -53,7 +58,7 @@ pub(super) fn collect(root: &Path, guard: &Guard<'_>, report: &mut Report) -> Re
             } else {
                 report.issue(&error, Issue::Inventory);
             }
-            return Ok(());
+            return report.add_sources(sources, guard);
         }
     };
     if inventory.malformed {
@@ -121,21 +126,19 @@ pub(super) fn collect(root: &Path, guard: &Guard<'_>, report: &mut Report) -> Re
             }
         }
     }
-    #[cfg(test)]
-    if let Some(hook) = guard
-        .budget
-        .as_ref()
-        .and_then(|b| b.before_recheck.as_ref())
-    {
-        hook();
-    }
+    // Keep all shared locks while resolving host directories. Recheck the
+    // selection, policy and expiry after the last source lookup.
+    report.add_sources(sources, guard)?;
     for view in &selected {
         guard.check()?;
         if let Err(error) = view.recheck(guard) {
             report.issue(&error, Issue::Changed);
             for row in &mut report.rows {
                 if row.bundle_id.as_ref() == Some(&view.id) {
-                    row.evidence = Evidence::Busy;
+                    row.evidence = match error {
+                        Error::Limit | Error::Cancelled => Evidence::Unknown,
+                        _ => Evidence::Busy,
+                    };
                     row.component_id = None;
                     row.version = None;
                     row.carrier = None;
@@ -267,11 +270,13 @@ fn inspect_one(root: &Path, id: &str, guard: &Guard<'_>) -> Result<View> {
     guard.check()?;
     let selection = Selection::record(&base, Some(&trust), guard)?.ok_or_else(missing)?;
     let release = &selection.current.release;
-    let authenticated = index.is_some_and(|index| {
-        index
-            .select(&release.custom.version)
-            .is_ok_and(|t| t == release)
-    });
+    let authenticated = match index.map(|i| i.select(&release.custom.version)) {
+        Some(Ok(target)) if target == release => true,
+        // A different digest for an immutable ID/version/target is a conflict.
+        Some(Ok(target)) if target.custom == release.custom => return Err(Error::Conflict),
+        Some(Err(Error::Ineligible)) | Some(Ok(_)) | None => false,
+        Some(Err(error)) => return Err(error),
+    };
     // Matching local receipts alone cannot establish an unsupported signed profile.
     let (_, archive) = match selection.current.checked(&base, guard) {
         Err(Error::Unsupported) if !authenticated => return Err(Error::Archive),

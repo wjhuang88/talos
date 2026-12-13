@@ -26,7 +26,7 @@ pub(super) struct Budget {
     read: Cell<usize>,
     expanded: Cell<usize>,
     #[cfg(test)]
-    pub(super) before_recheck: Option<Box<dyn Fn()>>,
+    pub(super) after_sources: Option<Box<dyn Fn()>>,
 }
 
 impl Budget {
@@ -35,7 +35,7 @@ impl Budget {
             read: Cell::new(read),
             expanded: Cell::new(expanded),
             #[cfg(test)]
-            before_recheck: None,
+            after_sources: None,
         }
     }
 
@@ -220,9 +220,9 @@ pub(super) fn scan(
             issues: BTreeSet::new(),
             rows: Vec::new(),
         };
-        if let Err(error) = inventory::collect(root, &guard, &mut report)
-            .and_then(|()| report.add_sources(session.unwrap_or_default(), &guard))
-            .and_then(|()| guard.check())
+        if let Err(error) =
+            inventory::collect(root, session.unwrap_or_default(), &guard, &mut report)
+                .and_then(|()| guard.check())
         {
             report.issue(&error, Issue::Inventory);
         }
@@ -275,7 +275,7 @@ impl Report {
                     version,
                     loaded,
                 } => {
-                    let Ok(path) = local::directory(directory).and_then(|path| {
+                    let Ok(path) = local::canonical_directory(directory).and_then(|path| {
                         local::dir(directory, false)?
                             .then_some(path)
                             .ok_or(Error::Path)
@@ -308,6 +308,10 @@ impl Report {
                 slot.0 = None;
             }
             slot.1 |= loaded;
+        }
+        #[cfg(test)]
+        if let Some(hook) = guard.budget.as_ref().and_then(|b| b.after_sources.as_ref()) {
+            hook();
         }
         for ((source, name, _), (version, loaded)) in unique {
             self.push(Row {

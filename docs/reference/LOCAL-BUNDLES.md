@@ -52,10 +52,12 @@ A removed entry never deletes files. Both choices persist across restart, explic
 | `missing` | No directory was found in a complete inventory. Check the selected root and any prior exclusion. |
 | `busy` | Wait for the writer or policy change to finish and inspect again. Never remove a lock to clear contention. |
 | `incomplete` | Preserve the store. Check the selection and trust history with `bundle status`. Follow the [recovery procedure](OFFLINE-BUNDLES.md#interpret-status-and-recover) for interrupted operations. |
-| `invalid` | Verify local paths, receipts, signatures and file integrity. Preserve evidence before recovery. |
+| `invalid` | Verify local paths, receipts, signatures and file integrity. Preserve evidence before recovery. A changed digest or length under the same signed ID, version and target is an integrity conflict. The older `bundle status` eligibility field groups that case with withdrawn selections. |
 | `unsupported` | Check host protocol, TBND profile, carrier, target and static ABI compatibility. |
 | `expired` or `withdrawn` | Review the publisher and current signed repository independently. Recovery requires a fresh explicit decision. |
 | `unknown` | Resolve inventory errors or limits before drawing conclusions. |
+
+If the TUI inspection times out, retry `/plugins` after resolving any local contention. Results requested by an earlier session are discarded.
 
 The inventory stops at 64 candidates plus the optional policy file, 64 combined host records, 256 rows, 256 MiB of cumulative reads, 512 MiB of declared expansion or a cooperative 30-second deadline. Invalid entries count. A failed package leaves other verified observations visible. Missing evidence, a changed store, partial inventory, invalid policy or cancellation prevents positive decisions. Use `bundle status` for one known ID when a scan exceeds these limits. That command checks the selected file and cached metadata independently of discovery exclusions and conflicts. Its detailed output may contain private origins. Avoid posting it publicly.
 

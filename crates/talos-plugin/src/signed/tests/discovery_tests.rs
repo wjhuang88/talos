@@ -193,6 +193,31 @@ fn authenticated_withdrawal_expiration_and_bad_signatures() -> Test {
 }
 
 #[test]
+fn same_version_different_signed_bytes_fail_without_a_withdrawal() -> Test {
+    let mut repo = Repo::new()?;
+    repo.apply(Action::Install(V1))?;
+    let original = archive(V1)?;
+    let len = u32::from_le_bytes(original[8..12].try_into()?) as usize;
+    let manifest = std::str::from_utf8(&original[16..16 + len])?;
+    let replacement = tbnd(&format!("{manifest}\n"), &module()?);
+    crate::archive::PortableArchive::read(&replacement)?;
+    assert_ne!(digest(&original), digest(&replacement));
+    repo.add(V1, "portable", &replacement)?;
+    repo.chain(2, 2, 2)?;
+    assert!(matches!(
+        repo.apply(Action::Install(V1)),
+        Err(Error::Conflict)
+    ));
+    let report = inspect(&repo.root, None, || false);
+    assert!(report.issues.contains(&Issue::Package));
+    assert_eq!(row(&report, ID).evidence, Evidence::Invalid);
+    assert_eq!(row(&report, ID).version, None);
+    assert_eq!(row(&report, ID).eligible, None);
+    assert_eq!(repo.status()?.eligibility, "withdrawn");
+    Ok(())
+}
+
+#[test]
 fn canonical_source_deduplication_and_conflicts_are_order_independent() -> Test {
     let repo = Repo::new()?;
     repo.apply(Action::Install(V1))?;
@@ -232,6 +257,37 @@ fn canonical_source_deduplication_and_conflicts_are_order_independent() -> Test 
     let bad = run(&[Source::BuiltIn("private\nname".into())]);
     assert!(bad.issues.contains(&Issue::Source));
     assert!(!serde_json::to_string(&bad)?.contains("private"));
+    Ok(())
+}
+
+#[test]
+fn explicit_directories_preserve_distinct_case_on_case_sensitive_volumes() -> Test {
+    let repo = Repo::new()?;
+    let upper = repo.source.join("Package");
+    let lower = repo.source.join("package");
+    fs::create_dir(&upper)?;
+    let distinct = match fs::create_dir(&lower) {
+        Ok(()) => true,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => false,
+        Err(error) => return Err(error.into()),
+    };
+    let mut sources = [upper, lower].map(|directory| Source::Explicit {
+        directory,
+        component: "demo".into(),
+        version: V1.into(),
+        loaded: true,
+    });
+    let first = inspect(&repo.root, Some(&sources), || false);
+    sources.reverse();
+    assert_eq!(first, inspect(&repo.root, Some(&sources), || false));
+    assert!(first.issues.is_empty(), "{first:?}");
+    let rows = first
+        .rows
+        .iter()
+        .filter(|r| r.source == Kind::Explicit)
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), if distinct { 2 } else { 1 });
+    assert!(rows.iter().all(|row| row.conflict == Some(distinct)));
     Ok(())
 }
 
@@ -373,15 +429,30 @@ fn changing_policy_and_selection_while_scanning_suppresses_eligibility() -> Test
     )?;
     let change = |path: PathBuf, bytes: &'static [u8]| {
         let mut budget = Budget::new(1024 * 1024, 1024 * 1024);
-        budget.before_recheck = Some(Box::new(move || {
+        let root = repo.root.clone();
+        budget.after_sources = Some(Box::new(move || {
+            assert!(matches!(local::lock(&root, ID), Err(Error::Busy)));
             fs::write(&path, bytes).expect("change observed record");
         }));
-        scan(&repo.root, None, &|| false, budget, Duration::from_secs(30))
+        let sources = [Source::Explicit {
+            directory: repo.source.clone(),
+            component: "explicit".into(),
+            version: V1.into(),
+            loaded: true,
+        }];
+        scan(
+            &repo.root,
+            Some(&sources),
+            &|| false,
+            budget,
+            Duration::from_secs(30),
+        )
     };
     let report = change(policy, br#"{"schema_version":1,"exclusions":{}}"#);
     assert!(report.issues.contains(&Issue::Changed));
     assert_eq!(row(&report, ID).eligible, None);
     assert_eq!(row(&report, ID).exclusion, None);
+    assert!(report.rows.iter().any(|row| row.source == Kind::Explicit));
     let report = change(repo.base().join("selection.json"), b"changed");
     assert!(report.issues.contains(&Issue::Changed));
     assert_eq!(row(&report, ID).evidence, Evidence::Busy);

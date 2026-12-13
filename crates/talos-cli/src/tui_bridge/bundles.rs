@@ -9,29 +9,38 @@ use tokio_util::sync::CancellationToken;
 pub(super) struct Inspection {
     sender: Sender<SessionOp>,
     root: PathBuf,
-    started: Instant,
+    deadline: Instant,
     cancel: CancellationToken,
-    pub(super) job: tokio::task::JoinHandle<Report>,
+    job: tokio::task::JoinHandle<Report>,
 }
 
 impl Inspection {
     pub(super) fn start(sender: Sender<SessionOp>, root: PathBuf) -> Self {
-        let started = Instant::now();
+        let deadline = Instant::now() + Duration::from_secs(30);
         let cancel = CancellationToken::new();
         let token = cancel.clone();
         let sources = crate::session_transition::discovery_sources(&sender);
         let directory = root.clone();
         let job = tokio::task::spawn_blocking(move || {
             discovery::inspect(&directory, sources.as_deref(), || {
-                token.is_cancelled() || started.elapsed() >= Duration::from_secs(30)
+                token.is_cancelled() || Instant::now() >= deadline
             })
         });
         Self {
             sender,
             root,
-            started,
+            deadline,
             cancel,
             job,
+        }
+    }
+
+    pub(super) async fn result(&mut self) -> Result<Report, &'static str> {
+        match tokio::time::timeout_at(self.deadline.into(), &mut self.job).await {
+            Ok(result) if Instant::now() < self.deadline => {
+                result.map_err(|_| "Local bundle inspection unavailable")
+            }
+            _ => Err("Local bundle inspection timed out"),
         }
     }
 
@@ -40,7 +49,6 @@ impl Inspection {
             && !sender.is_closed()
             && Some(self.root.as_path()) == root
             && !self.cancel.is_cancelled()
-            && self.started.elapsed() < Duration::from_secs(30)
     }
 }
 
@@ -151,7 +159,7 @@ mod tests {
             Arc::from([Source::BuiltIn("builtin-test".to_owned())]),
         );
         let mut inspection = Inspection::start(active.clone(), root.clone());
-        let report = (&mut inspection.job).await?;
+        let report = inspection.result().await.expect("report");
         assert!(inspection.current(&active, Some(&root)));
         assert!(!inspection.current(&other, Some(&root)));
         assert!(!inspection.current(&active, Some(tmp.path())));
@@ -162,6 +170,22 @@ mod tests {
         drop(inspection);
         assert!(token.is_cancelled());
         assert!(!root.exists());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn timeout_rejects_late_data_even_when_the_worker_finished() -> anyhow::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().canonicalize()?.join("absent");
+        let (sender, _receiver) = tokio::sync::mpsc::channel(1);
+        let mut scan = Inspection::start(sender.clone(), root.clone());
+        scan.deadline = Instant::now();
+        assert_eq!(
+            scan.result().await,
+            Err("Local bundle inspection timed out")
+        );
+        assert!(scan.current(&sender, Some(&root)));
+        assert!(!scan.current(&sender, None));
         Ok(())
     }
 

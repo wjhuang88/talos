@@ -96,7 +96,7 @@ pub(super) fn absolute(path: &Path) -> Result<()> {
 
 // Resolve existing ancestors for alias/overlap checks. Never use a project
 // config or let canonicalization silently follow a link on the supplied path.
-pub(super) fn directory(path: &Path) -> Result<PathBuf> {
+pub(super) fn canonical_directory(path: &Path) -> Result<PathBuf> {
     absolute(path)?;
     let mut last = None;
     for parent in path.ancestors() {
@@ -105,9 +105,15 @@ pub(super) fn directory(path: &Path) -> Result<PathBuf> {
         }
     }
     let ancestor = last.ok_or(Error::Path)?;
-    let resolved = ancestor
+    Ok(ancestor
         .canonicalize()?
-        .join(path.strip_prefix(ancestor).map_err(|_| Error::Path)?);
+        .join(path.strip_prefix(ancestor).map_err(|_| Error::Path)?))
+}
+
+// A conservative overlap check may reject distinct names on case-sensitive
+// volumes. Never use this folded path as evidence that two sources are equal.
+pub(super) fn directory(path: &Path) -> Result<PathBuf> {
+    let resolved = canonical_directory(path)?;
     #[cfg(any(windows, target_os = "macos"))]
     let resolved = PathBuf::from(resolved.to_str().ok_or(Error::Path)?.to_lowercase());
     Ok(resolved)
