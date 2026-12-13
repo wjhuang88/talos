@@ -86,10 +86,10 @@ fn snapshot(root: &Path) -> Result<BTreeMap<PathBuf, String>> {
     Ok(files)
 }
 
-async fn qualify(repos: [(Files, String); 2]) -> Result<()> {
+async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
     let mut all = Files::new();
     let languages = ["rust", "python"];
-    for (lang, (files, _)) in languages.iter().zip(&repos) {
+    for (lang, (files, _, _)) in languages.iter().zip(&repos) {
         for (path, bytes) in files {
             all.insert(format!("/{lang}/{path}"), bytes.clone());
         }
@@ -103,8 +103,9 @@ async fn qualify(repos: [(Files, String); 2]) -> Result<()> {
             let id = format!("talos-language-{lang}");
             let other = root.join(format!("talos-language-{}", languages[1 - i]));
             let original = snapshot(&other)?;
-            let (files, pin) = &repos[i];
-            let version = if root.join(&id).exists() { V2 } else { V1 };
+            let (files, pin, versions) = &repos[i];
+            let [first, next] = *versions;
+            let version = if root.join(&id).exists() { next } else { first };
             let mut req = args(lang, pin, &root, version)?;
             let before = snapshot(&root)?;
             let offer = invoke(&req, &server).await?.expect("preview");
@@ -178,7 +179,7 @@ async fn qualify(repos: [(Files, String); 2]) -> Result<()> {
                 ]
                 .concat()
             );
-            if version == V2 {
+            if version == next {
                 // No access to the HTTPS server or a local payload on rollback.
                 let source = temp.path().join(&id).join("repository");
                 fs::create_dir_all(source.join("metadata"))?;
@@ -197,7 +198,7 @@ async fn qualify(repos: [(Files, String); 2]) -> Result<()> {
                 let digest = signed::preview(&rollback, limits, || false)?.approval_digest()?;
                 signed::apply(&rollback, &digest, limits, || false)?;
                 let old: Value = serde_json::from_slice(&fs::read(&selection)?)?;
-                assert_eq!(old["current"]["release"]["custom"]["version"], V1);
+                assert_eq!(old["current"]["release"]["custom"]["version"], first);
                 assert!(server.take().is_empty());
             }
             assert_eq!(snapshot(&other)?, original);
@@ -208,15 +209,16 @@ async fn qualify(repos: [(Files, String); 2]) -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn both_orders_cold_warm_upgrade_and_offline_rollback() -> Result<()> {
-    let repos = ["rust", "python"].map(|lang| {
-        let files = repository::create(lang);
+    // A new Python release must not require Rust to advance with it.
+    let repos = [("rust", [V1, V2]), ("python", ["0.4.9", "0.4.10"])].map(|(lang, versions)| {
+        let files = repository::create(lang, versions);
         let pin = hash(&files["metadata/1.root.json"]);
-        (files, pin)
+        (files, pin, versions)
     });
     qualify(repos).await?;
     // Optional, separately pinned CI inputs exercise the same assertions.
     if let Some(folder) = std::env::var_os("TALOS_TEST_LANGUAGE_REPOSITORIES") {
-        let load = |lang: &str| -> Result<(Files, String)> {
+        let load = |lang: &str| -> Result<(Files, String, [&str; 2])> {
             let pin = std::env::var(format!(
                 "TALOS_TEST_{}_ROOT_SHA256",
                 lang.to_ascii_uppercase()
@@ -236,7 +238,7 @@ async fn both_orders_cold_warm_upgrade_and_offline_rollback() -> Result<()> {
                 }
             }
             anyhow::ensure!(files.len() == 6 && hash(&files["metadata/1.root.json"]) == pin);
-            Ok((files, pin))
+            Ok((files, pin, [V1, V2]))
         };
         qualify([load("rust")?, load("python")?]).await?;
     }
@@ -350,7 +352,7 @@ async fn tls_status_encoding_and_actual_stream_limits() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancel_during_payload_preserves_trust_and_releases_lock() -> Result<()> {
-    let files = repository::create("rust");
+    let files = repository::create("rust", [V1, V2]);
     let temp = tempfile::tempdir()?;
     let root = private_root(&temp)?;
     let mut req = args("rust", &hash(&files["metadata/1.root.json"]), &root, V1)?;
