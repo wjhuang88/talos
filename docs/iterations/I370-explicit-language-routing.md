@@ -1,22 +1,22 @@
 # I370 Explicit language providers in a mixed project
 
-Status: Planned / Unclaimed
+Status: Active only upon reviewed #1309 merge
 
-[LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. A reviewed governance merge must establish both the claim and activation before an implementation branch is created.
+[LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. Resolve the I369 handoff before merging [#1309](https://github.com/wjhuang88/talos/pull/1309). Only its reviewed merge establishes both the claim and activation. Start implementation from that merge or a later main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-A deterministic routing for explicitly selected TUI language providers and symbol tools |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1309 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer requested the same-session milestone in #1189. Require exact-head CI, independent API and security review and a separate maintainer decision for #1309. No managed activation or release. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify selection, session replacement, revocation and real mixed-language use under both explicit orders. Retain managed activation and production acceptance with #1189. |

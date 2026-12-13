@@ -583,7 +583,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I370 explicit language routing
 
-[I370](I370-explicit-language-routing.md) proposes [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) under #616 for one TUI session with two explicitly selected languages. Unclaimed. Preserve I369 and the managed-store boundary under #1189.
+[I370](I370-explicit-language-routing.md) proposes [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) under #616 for one TUI session with two explicitly selected languages. Claim and activation take effect only on [#1309](https://github.com/wjhuang88/talos/pull/1309) merge after the I369 handoff. Preserve the managed-store boundary under #1189.
 
 ## I369 local discovery and diagnostics
 

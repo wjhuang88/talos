@@ -1,22 +1,22 @@
 # LANG-004-A Explicit Rust and Python in one TUI session
 
-Status: Ready / Unclaimed
+Status: In Progress only upon reviewed #1309 merge
 
-Parent [LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616). This is the first host composition step for [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md). The proposed [I370](../../iterations/I370-explicit-language-routing.md) and decision take effect only upon reviewed governance merge.
+Parent [LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616). This is the first host composition step for [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md). The claim, [I370](../../iterations/I370-explicit-language-routing.md) and routing decision take effect together only when [#1309](https://github.com/wjhuang88/talos/pull/1309) reaches main. Resolve the I369 handoff first.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-A deterministic routing for explicitly selected TUI language providers and symbol tools |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1309 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer requested the same-session milestone in #1189. Require exact-head CI, independent API and security review and a separate maintainer decision for #1309. No managed activation or release. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify selection, session replacement, revocation and real mixed-language use under both explicit orders. Retain managed activation and production acceptance with #1189. |

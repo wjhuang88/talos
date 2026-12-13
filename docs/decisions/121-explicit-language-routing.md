@@ -1,6 +1,6 @@
 # ADR-121 for explicit language routing
 
-Status: Proposed only for [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) under [#616](https://github.com/wjhuang88/talos/issues/616). Effective only upon a separate reviewed governance merge. [ADR-072](072-capability-provider-bundle-boundary.md), [ADR-076](076-language-provider-default-distribution-policy.md), [ADR-079](079-rust-language-plugin-guest-buffer-boundary.md) and [ADR-120](120-local-bundle-discovery.md) still apply.
+Status: Proposed only for [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) under [#616](https://github.com/wjhuang88/talos/issues/616). Effective only upon reviewed [#1309](https://github.com/wjhuang88/talos/pull/1309) merge. [ADR-072](072-capability-provider-bundle-boundary.md), [ADR-076](076-language-provider-default-distribution-policy.md), [ADR-079](079-rust-language-plugin-guest-buffer-boundary.md) and [ADR-120](120-local-bundle-discovery.md) still apply.
 
 ## Problem
 
