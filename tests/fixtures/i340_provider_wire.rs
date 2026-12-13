@@ -49,6 +49,7 @@ pub enum Mode {
     Success,
     CrossOrigin,
     SameOrigin,
+    AuthRefusal(u16),
 }
 
 async fn capture(socket: &mut TcpStream, family: Family) {
@@ -104,7 +105,13 @@ impl Family {
 }
 
 pub const FAMILIES: [Family; 3] = [Family::Anthropic, Family::Chat, Family::Responses];
-pub const MODES: [Mode; 3] = [Mode::Success, Mode::CrossOrigin, Mode::SameOrigin];
+pub const MODES: [Mode; 5] = [
+    Mode::Success,
+    Mode::CrossOrigin,
+    Mode::SameOrigin,
+    Mode::AuthRefusal(401),
+    Mode::AuthRefusal(403),
+];
 
 // The caller owns the actual host operation; this harness observes only wire traffic.
 // A second connection to either listener fails even if it carries no credentials.
@@ -143,6 +150,15 @@ where
                             let body = family.body();
                             format!(
                                 "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                body.len()
+                            )
+                        }
+                        Mode::AuthRefusal(status) => {
+                            let body = serde_json::json!({
+                                "error": {"message": format!("upstream secret echo {KEY}")}
+                            }).to_string();
+                            format!(
+                                "HTTP/1.1 {status} Refused\r\nWWW-Authenticate: Bearer error_description={KEY}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                                 body.len()
                             )
                         }
@@ -190,6 +206,12 @@ where
 pub fn assert_outcome(mode: Mode, result: Result<String, String>) {
     match mode {
         Mode::Success => assert_eq!(result.expect("successful host response"), TEXT),
+        Mode::AuthRefusal(status) => {
+            let error = result.expect_err("authentication refusal must be terminal");
+            assert!(!error.contains(KEY));
+            assert!(!error.contains("upstream secret echo"));
+            assert!(error.contains(&format!("inference HTTP {status}")));
+        }
         Mode::CrossOrigin | Mode::SameOrigin => {
             let error = result.expect_err("redirect must be terminal");
             assert!(error.contains("inference HTTP redirect rejected"));

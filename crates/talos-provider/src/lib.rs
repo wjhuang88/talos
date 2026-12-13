@@ -415,7 +415,7 @@ impl AnthropicProvider {
                     if status.is_redirection() {
                         return Err(crate::inference_http::redirect_error());
                     }
-                    let body_text = resp.text().await.unwrap_or_default();
+                    let body_text = crate::inference_http::static_error_body(resp).await;
                     let body_text = if self.copilot_auth {
                         crate::copilot::redact_credential(body_text, &self.api_key)
                     } else {

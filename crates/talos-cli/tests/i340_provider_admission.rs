@@ -235,9 +235,15 @@ backoff_max_ms = 1
                                 body.len()
                             )
                         }
-                        Mode::AuthRefusal(status) => format!(
-                            "HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                        ),
+                        Mode::AuthRefusal(status) => {
+                            let body = serde_json::json!({
+                                "error": {"message": format!("upstream secret echo {KEY}")}
+                            }).to_string();
+                            format!(
+                                "HTTP/1.1 {status} Refused\r\nWWW-Authenticate: Bearer error_description={KEY}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                body.len()
+                            )
+                        }
                         Mode::CrossOrigin | Mode::SameOrigin => {
                             let location = if matches!(mode, Mode::CrossOrigin) {
                                 &target_url

@@ -49,6 +49,15 @@ pub(crate) async fn execute(client: &Client, request: Request) -> Result<Respons
     SealedRequest(request).dispatch(client).await
 }
 
+// An authentication refusal may quote the entire credential, including in nested
+// or escaped JSON. Keep the status for diagnosis without reading the body.
+pub(crate) async fn static_error_body(response: Response) -> String {
+    match response.status().as_u16() {
+        status @ (401 | 403) => format!("inference HTTP {status}"),
+        _ => response.text().await.unwrap_or_default(),
+    }
+}
+
 pub(crate) fn redirect_error() -> ProviderError {
     ProviderError::InvalidResponse("inference HTTP redirect rejected".into())
 }
@@ -86,6 +95,36 @@ pub(crate) mod tests {
                 .expect("static HTTP loopback accepted");
             assert_eq!(response.status(), reqwest::StatusCode::OK);
             positive.assert_async().await;
+        }
+
+        for status in [401, 403] {
+            let mut origin = mockito::Server::new_async().await;
+            let refusal = origin
+                .mock("POST", path)
+                .match_header(header, value)
+                .with_status(status)
+                .with_header("www-authenticate", "Bearer error_description=fixture-only")
+                .with_body(
+                    r#"{"error":{"message":"Bearer fixture-only","detail":"upstream-only"}}"#,
+                )
+                .expect(1)
+                .create_async()
+                .await;
+            let error = tokio::time::timeout(Duration::from_secs(5), send(origin.url()))
+                .await
+                .expect("bounded authentication refusal")
+                .expect_err("authentication refusal must be terminal");
+            refusal.assert_async().await;
+            let diagnostic = format!("{error:?} {error}");
+            assert!(
+                !diagnostic.contains("fixture-only"),
+                "credential echo at {path}"
+            );
+            assert!(!diagnostic.contains("upstream-only"));
+            assert!(
+                matches!(&error, ProviderError::AuthenticationFailed(message)
+                if message == &format!("inference HTTP {status}"))
+            );
         }
 
         for cross_origin in [true, false] {

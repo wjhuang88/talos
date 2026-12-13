@@ -388,7 +388,7 @@ impl OpenAIProvider {
                     let body_text = if self.azure.is_some() {
                         "Azure request failed".into()
                     } else {
-                        resp.text().await.unwrap_or_default()
+                        crate::inference_http::static_error_body(resp).await
                     };
                     let body_text = if !self.copilot_headers.is_empty() {
                         crate::copilot::redact_credential(body_text, &self.api_key)
