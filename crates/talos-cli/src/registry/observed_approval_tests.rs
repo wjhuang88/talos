@@ -827,6 +827,50 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         assert_eq!(tracked(steering.clone(), true).await.disposition, terminal);
         assert_eq!(tracked(steering, false).await.disposition, terminal);
         assert!(streams.try_recv().is_err());
+        let resumed = tracked(batch("explicit resume", SubmissionKind::UserTurn), false).await;
+        assert_eq!(
+            resumed.disposition,
+            SubmissionReceiptDisposition::AcceptedPending
+        );
+        let stream = streams.recv().await.expect("explicit resume provider");
+        for event in [
+            AgentEvent::TurnStart,
+            AgentEvent::TextDelta {
+                delta: "resumed".into(),
+            },
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Usage::default(),
+            },
+        ] {
+            stream.send(event).await.expect("finish resumed provider");
+        }
+        drop(stream);
+        loop {
+            if let SessionEvent::StructuredTurnEvent {
+                session_id,
+                session_generation,
+                submission_id,
+                receipt_id,
+                payload: TurnEventPayload::Completed { status },
+                ..
+            } = handle.eq_rx.recv().await.expect("resume event")
+            {
+                if receipt_id == initial.receipt_id {
+                    continue;
+                }
+                assert_eq!(session_id, session.id.to_string());
+                assert_eq!(session_generation, generation);
+                assert_eq!(submission_id, "explicit resume");
+                assert_eq!(receipt_id, resumed.receipt_id);
+                assert!(matches!(
+                    status,
+                    TurnCompletionStatus::Success { final_text, .. } if final_text == "resumed"
+                ));
+                break;
+            }
+        }
+        assert!(streams.try_recv().is_err());
         assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
         sq.send(SessionOp::Shutdown).await.expect("shutdown");
     };
@@ -843,6 +887,13 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         history
             .iter()
             .any(|message| matches!(message, Message::User { content } if content == "initial"))
+    );
+    assert_eq!(
+        history
+            .iter()
+            .filter(|message| matches!(message, Message::User { content } if content == "explicit resume"))
+            .count(),
+        1
     );
     assert!(!history.iter().any(
         |message| matches!(message, Message::User { content } if content.contains("supplement"))
