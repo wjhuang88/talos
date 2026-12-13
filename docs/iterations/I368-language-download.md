@@ -17,7 +17,7 @@ The [PLUGIN-002-F owner](../backlog/active/PLUGIN-002-F-language-download.md) ho
 | Governance Claim PR | #1300 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested separate language packages on demand. Require independent security and API review, exact-head CI and a separate maintainer decision. No release or automatic activation. |
-| Implementation PR | Not started |
+| Implementation PR | #1302 |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record the single-language wire, user approval and install evidence. Leave official bootstrap, discovery and same-session composition with the named owners. |
 
@@ -40,4 +40,4 @@ Disable the explicit online entry point on regression. Preserve offline tools, t
 
 ## Execution
 
-[The owner](../backlog/active/PLUGIN-002-F-language-download.md#candidate-qualification-on-2026-12-13) records the API, persistence and downgrade plan, exact independent plugin inputs, TLS request counts, file hashes, recovery and local checks. Exercise `talos bundle download --help` and follow the [operator procedure](../reference/LANGUAGE-DOWNLOAD.md). The first candidate still needs exact-head remote checks, independent review and a separate maintainer decision. Retain discovery and bootstrap with [the parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand).
+[The owner](../backlog/active/PLUGIN-002-F-language-download.md#candidate-qualification-on-2026-12-13) records the API, persistence and downgrade plan, exact independent plugin inputs, TLS request counts, file hashes, recovery and local checks. Exercise `talos bundle download --help` and follow the [operator procedure](../reference/LANGUAGE-DOWNLOAD.md). [The first native Windows run](../backlog/active/PLUGIN-002-F-language-download.md#windows-contention-and-independent-versions) failed the competing installation test. Keep the corrected candidate in Review for fresh CI, independent review and a separate maintainer decision. Retain discovery and bootstrap with [the parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand).

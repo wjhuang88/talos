@@ -15,7 +15,7 @@ Status: Review for [I368](../../iterations/I368-language-download.md) under [PLU
 | Governance Claim PR | #1300 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested separate language packages on demand. Require independent security and API review, exact-head CI and a separate maintainer decision. No release or automatic activation. |
-| Implementation PR | Not started |
+| Implementation PR | #1302 |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record the single-language wire, user approval and install evidence. Leave official bootstrap, discovery and same-session composition with the named owners. |
 
@@ -76,3 +76,11 @@ The process test `cargo test --locked -p talos-cli --test language_download` exe
 The first local review reproduced an empty store and lock left behind after a changed second HTTPS offer. The regression test failed on `6c74c526`. A missing lock is now created only after both authenticated offers match. Under that lock the host rechecks the local state bound to consent, including the trust digest, selection and initial directory contents. Existing locks stay in place. All twelve download library tests passed locally, including the absent store, existing parent, empty ID directory, existing lock, competing first installation and fixed offline schema 2 approval digest. The offline lock order is unchanged.
 
 Keep this in Review until the exact submitted host commit has native CI, independent security and API review and maintainer authorization. Record the host SHA and both workflow links at acceptance. No production identity, automatic activation, first-run enrollment, public endpoint, regional mirror qualification, released Kit, multi-provider routing or old producer removal.
+
+## Windows contention and independent versions
+
+[The first native Windows run](https://github.com/wjhuang88/talos/actions/runs/49094246596/job/151018346738) failed the competing first install assertion at `260d4d654`. The other 115 plugin library tests passed. The log did not identify the returned variant. A local reproduction ordered directory entries by name in a disposable copy. It saw `selection.json` before `trust.json` and returned `Unmanaged` instead of reporting contention. Repeating the same order with [849c0cc7](https://github.com/wjhuang88/talos/commit/849c0cc73cb4230bfb1dc560709731b49d1ad88d) passed. The installer now checks for the trust file directly on an unexpected entry. It still rejects unrelated contents without trust. Tests require `Busy` in that interleaving, identical trust and selection bytes for the winner, no losing target request and no losing version.
+
+The [producer experiment](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7670077052) changed only the Python version in a disposable producer checkout. A disposable host test used those files over loopback HTTPS. Rust 0.3.0 to 0.3.1 and Python 0.4.9 to 0.4.10 passed in both orders, including warm repeats and independent offline rollback. The normal synthetic HTTPS test now uses those distinct version pairs. The optional input from the unchanged producer CI uses 0.3.0 and 0.3.1 for both. These versions are rehearsal data.
+
+The [first Kit run](https://github.com/wjhuang88/talos/actions/runs/49094246674) passed all five platforms. The verifier checked the five binaries with their reports. The Linux x86_64 musl Kit ran twelve checks on the four independent producer files. Those checks apply to the superseded head. Keep [#1302](https://github.com/wjhuang88/talos/pull/1302) in Review until the replacement commit passes the full gates above.
