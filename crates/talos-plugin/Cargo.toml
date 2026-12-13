@@ -9,11 +9,16 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
+signed-bundles = ["archive", "dep:tuffet", "dep:jiff", "dep:ed25519-dalek", "dep:hex"]
 archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:zip"]
 wasm = ["dep:wasmtime"]
 code-intelligence = ["talos-text/code-intelligence"]
 
 [dependencies]
+ed25519-dalek = { version = "=3.0.0", optional = true }
+hex = { version = "0.4.3", optional = true }
+jiff = { version = "0.2.38", default-features = false, features = ["std"], optional = true }
+tuffet = { version = "=0.1.0", default-features = false, features = ["rustcrypto"], optional = true }
 talos-core = { version = "0.11.7", path = "../talos-core" }
 talos-permission = { version = "0.11.7", path = "../talos-permission" }
 talos-text = { version = "0.11.7", path = "../talos-text", features = ["wasm-provider"] }
@@ -34,6 +39,9 @@ wasmtime = { version = "48.0.1", optional = true, default-features = false, feat
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 [dev-dependencies]
+getrandom = "0.4"
+tempfile = "3"
+wat = "1"
 proptest = { version = "1.10.0", git = "https://github.com/proptest-rs/proptest", rev = "3dca198a8fef1b32e3a66f1e1897c955b4dc5b5b" }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt", "time"] }

@@ -14,6 +14,7 @@
 
 mod approval;
 mod background_projection;
+mod bundle;
 mod clipboard_image;
 mod colors;
 #[cfg(test)]
@@ -99,6 +100,11 @@ pub(crate) enum TalosCommand {
         /// Print setup instructions without launching interactive wizard.
         #[arg(long)]
         non_interactive: bool,
+    },
+    /// Inspect or install signed, inactive Bundles from an offline repository.
+    Bundle {
+        #[command(subcommand)]
+        command: bundle::BundleCommand,
     },
     /// Local storage visibility and maintenance.
     Storage {
@@ -408,6 +414,10 @@ async fn main() -> Result<()> {
     }
 
     // Subcommand dispatch (takes priority over flat flags)
+    if let Some(TalosCommand::Bundle { command }) = &cli.command {
+        return bundle::run(command);
+    }
+
     if let Some(TalosCommand::Init { non_interactive }) = &cli.command {
         return init_wizard::run_init_wizard(*non_interactive).await;
     }

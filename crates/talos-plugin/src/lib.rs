@@ -12,6 +12,8 @@ pub mod lifecycle;
 pub mod manifest;
 pub mod registry;
 pub mod resolution;
+#[cfg(feature = "signed-bundles")]
+pub mod signed;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 

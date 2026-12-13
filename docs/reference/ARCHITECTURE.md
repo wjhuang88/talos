@@ -681,6 +681,15 @@ admission and execution path against those bytes. The reader does not confer pub
 extract files, register components or run code. Directory installation and explicit activation
 retain their existing behavior.
 
+The CLI enables `talos-plugin/signed-bundles` for [offline administration](OFFLINE-BUNDLES.md)
+before model setup. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) restricts
+the transport-free TUF verifier to a closed Ed25519 profile. Talos authenticates the operator's
+initial pin, verifies target selection and binds consent to the complete preview. The per-ID
+writer persists verified trust progress separately from immutable version directories and the
+atomic current/previous selection. The shared reader inspects the exact signed ZIP. Installation
+performs no activation, permission grant, network access or guest execution. The separate
+[Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing feature.
+
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and
 persisted files unchanged. Tool bindings are checked against actual WASM imports and `run` export

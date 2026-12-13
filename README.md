@@ -3,7 +3,7 @@
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
 [中文文档](README.zh-CN.md)
 
@@ -156,7 +156,12 @@ The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks e
 directories and portable ZIPs from a source build. Use `validate` for static integrity checks
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
-Published Kit assets and automatic ZIP installation are pending.
+A published Kit and automatic discovery remain pending.
+
+The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
+using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
+fingerprint separately and review the exact operation before approving a change. Installed ZIPs
+remain inactive. The v0.11.7 release predates these commands.
 
 ## Current Release Boundary
 
@@ -489,11 +494,11 @@ deletion and mutations without retained backups is not implemented.
 
 Requirements:
 
-- Rust 1.95 or newer
+- Rust 1.96 or newer
 - Cargo
 
 ```bash
-cargo build --release -p talos-cli
+cargo build --locked --release -p talos-cli
 ./target/release/talos --help
 ```
 
