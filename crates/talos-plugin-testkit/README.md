@@ -18,6 +18,17 @@ The reader checks every entry, canonical paths, host protocol 1, language capabi
 
 `test` and `verify` run all static checks first. They then invoke each provider on the source text `42` through the production WASM runtime with bounded resources. For a TBND file the Kit probes the validated bytes and compares the reported ABI with the declared value. A valid plain-text or span response passes. No model credentials, user configuration or installed Talos application are required. The checks establish local conformance only. Publisher authentication, installation, native helpers and session composition have separate acceptance gates.
 
+## Check one language
+
+Run the Kit against the exact file you intend to distribute. For a single-provider file the report contains two lines. Compare the first line with the expected Bundle ID, version and complete file SHA-256. Compare the second line with the expected component ID, capability, ABI and the SHA-256 from the independent WASM build. For example, a Rust file can use `talos-language-rust` for both IDs and `language.rust` for the capability.
+
+```sh
+talos-plugin-testkit validate path/to/talos-language-rust-1.0.0-portable.tbnd
+talos-plugin-testkit verify path/to/talos-language-rust-1.0.0-portable.tbnd
+```
+
+A structurally valid module can implement a different language. The dynamic probe sends the declared language and detects a guest that refuses it. A guest that always returns plain text can pass that probe. Exercise the expected language with source-dependent tests before signing. Check each file on its own, including its license and notices.
+
 For an independently signed file, follow the [publisher and operator instructions](../../docs/reference/OFFLINE-BUNDLES.md#independent-publishers). Use the Kit for conformance and the host CLI for the signature chain.
 
 ## Release binaries
