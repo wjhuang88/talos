@@ -2,8 +2,12 @@
 
 use anyhow::Result;
 use sha2::{Digest, Sha256};
-use std::{fs, process::Command};
+use std::{fs, path::Path, process::Command, sync::Arc};
 use talos_plugin::archive::PortableArchive;
+use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRuntime};
+use talos_text::wasm_provider::{
+    ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response,
+};
 
 const HEADER: &str = r#"schema_version = 3
 [bundle]
@@ -26,11 +30,15 @@ fn module(version_body: &str) -> Result<Vec<u8>> {
 }
 
 fn component(name: &str, abi: u32, bytes: &[u8]) -> String {
+    language_component(name, name, abi, bytes)
+}
+
+fn language_component(name: &str, language: &str, abi: u32, bytes: &[u8]) -> String {
     format!(
         r#"
 [[components]]
 id = "{name}"
-capability = "language.{name}"
+capability = "language.{language}"
 capability_version = "1.0.0"
 carrier = "wasm"
 abi = {abi}
@@ -89,18 +97,81 @@ fn outcome(bytes: &[u8], action: &str, success: bool) -> Result<String> {
     })?)
 }
 
+fn check_fixture(expected: &str, bytes: &[u8]) -> Result<()> {
+    assert_eq!(expected.len(), bytes.len() * 2);
+    for (pair, byte) in expected.as_bytes().as_chunks::<2>().0.iter().zip(bytes) {
+        assert_eq!(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?, *byte);
+    }
+    Ok(())
+}
+
 #[test]
 fn release_fixtures_match_the_language_probes() -> Result<()> {
     let mut fixtures = include_str!("fixtures/portable-providers.hex").lines();
     for abi in [1, 2] {
         let bytes = module(&format!("i32.const {abi}"))?;
-        let expected = fixtures.next().expect("one module per ABI");
-        assert_eq!(expected.len(), bytes.len() * 2);
-        for (pair, byte) in expected.as_bytes().as_chunks::<2>().0.iter().zip(bytes) {
-            assert_eq!(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?, byte);
-        }
+        check_fixture(fixtures.next().expect("one module per ABI"), &bytes)?;
     }
     assert_eq!(fixtures.next(), None);
+    Ok(())
+}
+
+#[test]
+fn single_provider_language_matches_the_host_and_packaged_kit() -> Result<()> {
+    let guest = wat::parse_str(include_str!("fixtures/rust-probe.wat"))?;
+    check_fixture(include_str!("fixtures/rust-probe.hex").trim(), &guest)?;
+    let limits = WasmProviderLimits::default();
+    let runtime = Arc::new(WasmRuntime::new(limits.fuel, 500)?);
+    let provider = WasmLanguageProvider::new(limits);
+    for language in ["rust", "python"] {
+        let id = format!("talos-language-{language}");
+        let path = format!("plugins/{id}/provider.wasm");
+        let header = HEADER.replace("languages", &id);
+        let declaration = language_component(&id, language, 2, &guest);
+        let bytes = tbnd(&format!("{header}{declaration}"), &[(&path, &guest)])?;
+        let archive = PortableArchive::read(&bytes)?;
+        let mut components = archive.components();
+        let c = components.next().expect("one language component");
+        assert!(components.next().is_none());
+        assert_eq!(
+            (archive.id(), c.id, c.language),
+            (id.as_str(), id.as_str(), language)
+        );
+        let module = WasmModule::from_artifact(runtime.clone(), Path::new(c.entry), c.bytes)?;
+        assert_eq!(provider.validated_abi(&module)?, c.abi);
+        let request = provider
+            .encode_request(&ProviderRequest {
+                language: c.language.into(),
+                source: "42".into(),
+            })
+            .map_err(anyhow::Error::msg)?;
+        let payload = provider.execute_payload(&module, &request)?;
+        let response =
+            decode_response(&payload, limits.max_source_bytes).map_err(anyhow::Error::msg)?;
+        let matches = language == "rust";
+        if matches {
+            assert_eq!(response, ProviderResponse::PlainText);
+        } else {
+            assert_eq!(
+                response,
+                ProviderResponse::Unavailable("wrong language".into())
+            );
+        }
+        let report = outcome(&bytes, "validate", true)?;
+        assert_eq!(report.lines().count(), 2);
+        for action in ["test", "verify"] {
+            let output = outcome(&bytes, action, matches)?;
+            if matches {
+                assert_eq!(output, report);
+            } else {
+                assert!(
+                    output.contains("talos-language-python: language probe")
+                        && output.contains("wrong language"),
+                    "{output}"
+                );
+            }
+        }
+    }
     Ok(())
 }
 

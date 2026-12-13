@@ -11,51 +11,88 @@ import subprocess
 import tempfile
 
 
+def archive_fixture(bundle, providers, damage):
+    manifest = (f'schema_version=3\n[bundle]\nid="{bundle}"\nversion="1.0.0"\n'
+                'host_protocol_min=1\nhost_protocol_max=1\n')
+    payload = {}
+    components = []
+    for identifier, language, abi, data in providers:
+        entry = f"plugins/{identifier}/provider.wasm"
+        digest = hashlib.sha256(data).hexdigest()
+        manifest += (
+            f'\n[[components]]\nid="{identifier}"\ncapability="language.{language}"\n'
+            f'capability_version="1.0.0"\ncarrier="wasm"\nabi={abi}\ntarget="portable"\n'
+            f'entry="{entry}"\nsize={len(data)}\ndigest="sha256:{digest}"\n'
+        )
+        components.append(f"{identifier} language.{language} ABI {abi} sha256:{digest}")
+        payload[entry] = data
+    for name in ("license", "third-party-notices.txt"):
+        entry = f"assets/{name}"
+        data = name.encode()
+        manifest += (
+            f'\n[[assets]]\nentry="{entry}"\nsize={len(data)}\n'
+            f'digest="sha256:{hashlib.sha256(data).hexdigest()}"\n'
+        )
+        payload[entry] = data
+    if damage:
+        data = payload[damage]
+        payload[damage] = data[:-1] + bytes([data[-1] ^ 1])
+    raw = b"".join(payload[key] for key in sorted(payload))
+    frame = zstd.compress(raw, level=9)
+    if zstd.get_frame_info(frame).decompressed_size != len(raw) or len(frame) >= len(raw):
+        raise ValueError("expected a compressed Zstandard fixture with content size")
+    text = manifest.encode("utf-8")
+    encoded = struct.pack("<4sIII", b"TBND", 1, len(text), len(frame)) + text + frame
+    return encoded, components
+
+
+def check_archive(program, root, bundle, providers, *, damage=None, mismatch=None):
+    encoded, components = archive_fixture(bundle, providers, damage)
+    header = f"{bundle} 1.0.0 sha256:{hashlib.sha256(encoded).hexdigest()}"
+    with tempfile.TemporaryDirectory(dir=root) as directory:
+        archive = Path(directory) / f"{bundle}.tbnd"
+        archive.write_bytes(encoded)
+        for action in ("validate", "test", "verify"):
+            result = subprocess.run([program, action, archive], cwd=directory, capture_output=True,
+                                    text=True, timeout=30)
+            if list(archive.parent.iterdir()) != [archive] or archive.read_bytes() != encoded:
+                raise ValueError(f"{action} changed the input directory for {bundle}")
+            if damage:
+                reason = (damage, "digest mismatch")
+            elif mismatch and action != "validate":
+                reason = mismatch
+            else:
+                result.check_returncode()
+                lines = result.stdout.splitlines()
+                if lines[:1] != [header] or sorted(lines[1:]) != sorted(components):
+                    raise ValueError(f"{action} returned an unexpected report for {bundle}: {result.stdout!r}")
+                continue
+            if result.returncode != 1 or not all(value in result.stderr for value in reason):
+                raise ValueError(f"{action} did not reject {reason[0]} as expected: {result.stderr}")
+
+
 def qualify_archive(program, root):
     # The Rust archive integration test compares these bytes with its WAT probes.
-    fixture = Path(__file__).resolve().parents[1] / "crates/talos-plugin-testkit/tests/fixtures/portable-providers.hex"
-    rust, python = map(bytes.fromhex, fixture.read_text(encoding="ascii").splitlines())
-    archive = root / "languages.tbnd"
-    for failure in (None, "rust", "python", "license", "notices", "abi"):
-        manifest = ('schema_version=3\n[bundle]\nid="languages"\nversion="1.0.0"\n'
-                    'host_protocol_min=1\nhost_protocol_max=1\n')
-        payload = {}
-        for language, abi, data in (("rust", 1, rust), ("python", 2, python)):
-            entry = f"plugins/{language}/provider.wasm"
-            if failure == "abi" and language == "python":
-                abi = 1
-            manifest += (
-                f'\n[[components]]\nid="{language}"\ncapability="language.{language}"\n'
-                f'capability_version="1.0.0"\ncarrier="wasm"\nabi={abi}\ntarget="portable"\n'
-                f'entry="{entry}"\nsize={len(data)}\ndigest="sha256:{hashlib.sha256(data).hexdigest()}"\n'
-            )
-            payload[entry] = data[:-1] + bytes([data[-1] ^ 1]) if failure == language else data
-        for name in ("license", "notices"):
-            entry = f"assets/{name}"
-            data = name.encode()
-            manifest += (
-                f'\n[[assets]]\nentry="{entry}"\nsize={len(data)}\n'
-                f'digest="sha256:{hashlib.sha256(data).hexdigest()}"\n'
-            )
-            payload[entry] = b"!" + data[1:] if failure == name else data
-        raw = b"".join(payload[key] for key in sorted(payload))
-        frame = zstd.compress(raw, level=9)
-        if zstd.get_frame_info(frame).decompressed_size != len(raw) or len(frame) >= len(raw):
-            raise ValueError("expected a compressed Zstandard fixture with content size")
-        text = manifest.encode("utf-8")
-        archive.write_bytes(struct.pack("<4sIII", b"TBND", 1, len(text), len(frame)) + text + frame)
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        for action in ("validate", "test", "verify"):
-            result = subprocess.run([program, action, archive], cwd=root, capture_output=True,
-                                    text=True, timeout=30)
-            if failure is None or (failure == "abi" and action == "validate"):
-                result.check_returncode()
-                if not all(value in result.stdout for value in (digest, "language.rust", "language.python")):
-                    raise ValueError(f"{action} did not report both TBND components and digest")
-            else:
-                reason = ("python", "ABI mismatch") if failure == "abi" else (failure, "digest mismatch")
-                if result.returncode != 1 or not all(value in result.stderr for value in reason):
-                    raise ValueError(f"{action} did not reject {failure} as expected: {result.stderr}")
+    fixtures = Path(__file__).resolve().parents[1] / "crates/talos-plugin-testkit/tests/fixtures"
+    probes = (fixtures / "portable-providers.hex").read_text(encoding="ascii").splitlines()
+    abi1, abi2 = map(bytes.fromhex, probes)
+    rust = bytes.fromhex((fixtures / "rust-probe.hex").read_text(encoding="ascii"))
+    combined = [("rust", "rust", 1, abi1), ("python", "python", 2, abi2)]
+    for damage in (None, "plugins/rust/provider.wasm", "plugins/python/provider.wasm",
+                   "assets/license", "assets/third-party-notices.txt"):
+        check_archive(program, root, "languages", combined, damage=damage)
+    check_archive(program, root, "languages", [combined[0], ("python", "python", 1, abi2)],
+                  mismatch=("python: language probe", "ABI mismatch"))
+    for language, module in (("rust", rust), ("python", abi2)):
+        identity = f"talos-language-{language}"
+        providers = [(identity, language, 2, module)]
+        check_archive(program, root, identity, providers)
+        check_archive(program, root, identity, providers, damage=f"plugins/{identity}/provider.wasm")
+        check_archive(program, root, identity, [(identity, language, 2, abi1)],
+                      mismatch=(f"{identity}: language probe", "ABI mismatch"))
+    identity = "talos-language-python"
+    check_archive(program, root, identity, [(identity, "python", 2, rust)],
+                  mismatch=(f"{identity}: language probe", "wrong language"))
 
 
 def qualify(executable, version):
