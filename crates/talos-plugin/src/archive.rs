@@ -220,11 +220,11 @@ fn parse(bytes: &[u8]) -> Result<Manifest> {
     Ok(manifest)
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     id.len() <= 64 && !id.contains('.') && container::safe_path(id) && !id.contains('/')
 }
 
-fn valid_version(version: &str) -> bool {
+pub(crate) fn valid_version(version: &str) -> bool {
     version.split('.').count() == 3
         && version.split('.').all(|p| {
             (p == "0" || !p.starts_with('0'))

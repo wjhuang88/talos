@@ -12,7 +12,9 @@
 
 [PLUGIN-002-C](backlog/active/PLUGIN-002-C-language-archive.md) / I365 completed #1291 (257f805c8) for offline portable language ZIP validation under #1189.
 
-[PLUGIN-002-D](backlog/active/PLUGIN-002-D-signed-offline-installation.md) / I366 becomes active upon #1292 merge for signed offline installation and rollback under #1189.
+[PLUGIN-002-D](backlog/active/PLUGIN-002-D-signed-offline-installation.md) / I366 completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189.
+
+[PLUGIN-002-E](backlog/active/PLUGIN-002-E-tbnd.md) / I367 becomes active upon #1297 merge for the single `.tbnd` distribution format under #1189.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
@@ -39,6 +41,11 @@ All seven work items are complete. The [Epic acceptance record](backlog/active/T
 ## PROVIDER-TEMPERATURE-001 / #1046 — Active upon merge
 
 [Owner](tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
+
+
+## SEARCH-001-D2-T5 / I364 / #1287
+
+[Offline hosted MCP contracts](backlog/active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Claimed / Active only upon #1288 merge. No live traffic or supplier admission.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 

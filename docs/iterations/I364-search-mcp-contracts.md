@@ -1,6 +1,6 @@
 # I364 Hosted MCP supplier contracts
 
-Status: Planned
+Status: Active
 
 SEARCH-001-D2-T5 / #1287 under #848 and #624. Claim and activation take effect together only upon governance merge to main.
 
@@ -8,7 +8,7 @@ SEARCH-001-D2-T5 / #1287 under #848 and #624. Claim and activation take effect t
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / Codex |
 | Source Issue | #1287 |
