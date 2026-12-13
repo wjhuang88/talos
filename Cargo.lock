@@ -10244,8 +10244,12 @@ dependencies = [
  "clap",
  "crossterm",
  "dirs 7.0.0",
+ "ed25519-dalek",
  "futures",
+ "getrandom 0.4.3",
+ "hex",
  "image",
+ "rcgen",
  "reqwest",
  "rmcp",
  "serde",
@@ -10272,11 +10276,13 @@ dependencies = [
  "talos-tui",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "toml 1.1.5+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "wat",
 ]
 
 [[package]]

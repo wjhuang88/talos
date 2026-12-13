@@ -2,7 +2,7 @@
 //! consent. The prefix is committed in order independently of TBND admission.
 
 use super::{
-    Error, Guard, Result, digest, local,
+    Error, Guard, Repository, Result, digest, local,
     profile::{Envelope, LIMIT, canonical},
     valid_hash,
 };
@@ -103,8 +103,9 @@ impl Trust {
                 if !bytes.starts_with(&prefix) {
                     return Err(Error::Unmanaged);
                 }
-            } else if path == base.join("trust.json") {
-                // Another writer completed initialization during a read-only plan.
+            } else if local::file(&base.join("trust.json"))? {
+                // A concurrent installer publishes trust before selection or versions,
+                // but read_dir can return any of those entries first.
                 return Err(Error::Busy);
             } else {
                 return Err(Error::Unmanaged);
@@ -253,6 +254,59 @@ fn extend_history(previous: &str, bytes: &[u8]) -> String {
     digest(format!("{previous}{}", digest(bytes)).as_bytes())
 }
 
+// Directory mirrors can expose gaps after a missing root. An HTTPS mirror
+// instead needs a bounded, sequential probe through the first absent successor.
+fn local_roots(dir: &Path, current: u64, guard: &Guard<'_>) -> Result<BTreeSet<u64>> {
+    let mut roots = BTreeSet::new();
+    for entry in fs::read_dir(dir)? {
+        guard.check()?;
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(prefix) = name.to_str().and_then(|s| s.strip_suffix(".root.json")) else {
+            continue;
+        };
+        let version = prefix.parse::<u64>().map_err(|_| Error::Rotation)?;
+        if version == 0 || version.to_string() != prefix || !local::file(&entry.path())? {
+            return Err(Error::Rotation);
+        }
+        if version > current {
+            roots.insert(version);
+            if roots.len() > MAX_NEW_ROOTS + 1 {
+                roots.pop_last();
+            }
+        }
+    }
+    Ok(roots)
+}
+
+impl Repository<'_> {
+    fn metadata(&mut self, name: &str, guard: &Guard<'_>) -> Result<Option<Vec<u8>>> {
+        guard.check()?;
+        let bytes = match self {
+            Repository::Local(source) => {
+                let path = source.join("metadata").join(name);
+                if !local::file(&path)? {
+                    return Ok(None);
+                }
+                Some(local::read(&path, LIMIT, guard)?)
+            }
+            Repository::Https(fetch) => fetch(&format!("metadata/{name}"), LIMIT)?,
+        };
+        guard.check()?;
+        if bytes.as_ref().is_some_and(|b| b.len() > LIMIT) {
+            return Err(Error::Limit);
+        }
+        Ok(bytes)
+    }
+
+    fn required(&mut self, name: &str, guard: &Guard<'_>) -> Result<Vec<u8>> {
+        self.metadata(name, guard)?.ok_or_else(|| match self {
+            Repository::Local(_) => std::io::Error::from(std::io::ErrorKind::NotFound).into(),
+            Repository::Https(_) => Error::Response,
+        })
+    }
+}
+
 pub(super) struct Progress {
     pub(super) start: Trust,
     pub(super) updates: Vec<Envelope>,
@@ -262,31 +316,37 @@ pub(super) struct Progress {
 
 impl Progress {
     pub(super) fn inspect(
-        source: &Path,
+        repository: &mut Repository<'_>,
         bundle: &str,
         pin: &str,
         existing: Option<Trust>,
         guard: &Guard<'_>,
     ) -> Result<Self> {
-        let dir = source.join("metadata");
-        if !local::dir(&dir, false)? {
+        if let Repository::Local(source) = repository
+            && !local::dir(&source.join("metadata"), false)?
+        {
             return Err(Error::Path);
         }
-        let initial = local::read(&dir.join("1.root.json"), LIMIT, guard)?;
+        if existing.as_ref().is_some_and(|state| state.initial != pin) {
+            return Err(Error::Pin);
+        }
+        if matches!(repository, Repository::Https(_))
+            && existing
+                .as_ref()
+                .is_some_and(|state| state.root.signed.version > super::download::MAX_HISTORY)
+        {
+            return Err(Error::Limit);
+        }
+        let initial = repository.required("1.root.json", guard)?;
         if digest(&initial) != pin {
             return Err(Error::Pin);
         }
         let start = if let Some(state) = existing {
-            if state.initial != pin {
-                return Err(Error::Pin);
-            }
             let mut history = pin.to_owned();
             for v in 2..=state.root.signed.version {
-                let path = dir.join(format!("{v}.root.json"));
-                if !local::file(&path)? {
-                    return Err(Error::Rotation);
-                }
-                let bytes = local::read(&path, LIMIT, guard)?;
+                let bytes = repository
+                    .metadata(&format!("{v}.root.json"), guard)?
+                    .ok_or(Error::Rotation)?;
                 if v == state.root.signed.version && bytes != canonical(&state.root)? {
                     return Err(Error::Replay);
                 }
@@ -322,8 +382,11 @@ impl Progress {
             updates: Vec::new(),
             failure: None,
         };
-        match progress.update(&dir, &mut tuf, guard) {
+        match progress.update(repository, &mut tuf, guard) {
             Ok(()) => {}
+            // Never offer consent for an incomplete network response. A
+            // complete verified index can still withdraw the requested release.
+            Err(error) if matches!(repository, Repository::Https(_)) => return Err(error),
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(error) => progress.failure = Some(error),
         }
@@ -336,33 +399,48 @@ impl Progress {
         Ok(())
     }
 
-    fn update(&mut self, dir: &Path, tuf: &mut TrustedMetadata, guard: &Guard<'_>) -> Result<()> {
-        let mut roots = BTreeSet::new();
-        for entry in fs::read_dir(dir)? {
-            guard.check()?;
-            let entry = entry?;
-            let name = entry.file_name();
-            let Some(prefix) = name.to_str().and_then(|s| s.strip_suffix(".root.json")) else {
-                continue;
-            };
-            let version = prefix.parse::<u64>().map_err(|_| Error::Rotation)?;
-            if version == 0 || version.to_string() != prefix || !local::file(&entry.path())? {
-                return Err(Error::Rotation);
-            }
-            if version > self.start.root.signed.version {
-                roots.insert(version);
-                if roots.len() > MAX_NEW_ROOTS + 1 {
-                    roots.pop_last();
+    fn update(
+        &mut self,
+        repository: &mut Repository<'_>,
+        tuf: &mut TrustedMetadata,
+        guard: &Guard<'_>,
+    ) -> Result<()> {
+        let mut roots = match repository {
+            Repository::Local(source) => Some(local_roots(
+                &source.join("metadata"),
+                self.start.root.signed.version,
+                guard,
+            )?),
+            Repository::Https(_) => None,
+        };
+        loop {
+            let version = self
+                .end
+                .root
+                .signed
+                .version
+                .checked_add(1)
+                .ok_or(Error::Rotation)?;
+            if let Some(versions) = &mut roots {
+                let Some(next) = versions.pop_first() else {
+                    break;
+                };
+                if next != version {
+                    return Err(Error::Rotation);
                 }
             }
-        }
-        for version in roots {
-            if self.updates.len() >= MAX_NEW_ROOTS
-                || self.end.root.signed.version.checked_add(1) != Some(version)
-            {
+            let Some(bytes) = repository.metadata(&format!("{version}.root.json"), guard)? else {
+                if roots.is_some() {
+                    return Err(Error::Rotation);
+                }
+                break;
+            };
+            if self.updates.len() >= MAX_NEW_ROOTS {
                 return Err(Error::Rotation);
             }
-            let bytes = local::read(&dir.join(format!("{version}.root.json")), LIMIT, guard)?;
+            if roots.is_none() && version > super::download::MAX_HISTORY {
+                return Err(Error::Limit);
+            }
             let new = Envelope::parse(&bytes, "root")?;
             new.strict(&new, Some(&self.end.root), false)?;
             tuf.update_root(&bytes).map_err(|_| Error::Rotation)?;
@@ -373,7 +451,7 @@ impl Progress {
         }
         let mut file = "timestamp.json".to_owned();
         for name in ["timestamp", "snapshot", "targets"] {
-            let bytes = local::read(&dir.join(&file), LIMIT, guard)?;
+            let bytes = repository.required(&file, guard)?;
             let role = Envelope::parse(&bytes, name)?;
             self.end.verify_child(tuf, &role, &bytes, guard.now)?;
             if name != "targets" {

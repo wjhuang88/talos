@@ -1,8 +1,7 @@
-//! Offline signed Bundle candidates (ADR-117). No discovery, network or execution.
-//!
-//! Call [verify] to inspect the signed artifact. Only [apply] can mutate a store,
-//! after comparing the operator's explicit approval to a fresh preview.
+//! Signed inactive Bundles (ADR-117 through ADR-119). The application owns
+//! transport. Only explicitly approved operations can change the private store.
 
+pub mod download;
 mod local;
 mod profile;
 mod store;
@@ -20,10 +19,25 @@ use std::{path::Path, time::Instant};
 
 type Result<T> = std::result::Result<T, Error>;
 
-/// Bounded diagnostics for the offline Bundle boundary.
+/// Bounded diagnostics for signed Bundle operations.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
+    /// The repository address is not a canonical permitted HTTPS base.
+    #[error("expected a canonical public HTTPS repository base")]
+    Endpoint,
+    /// DNS failed or returned a disallowed address.
+    #[error("bundle repository resolution failed or returned a non-public address")]
+    Resolution,
+    /// The application could not complete the approved HTTPS request.
+    #[error("bundle HTTPS request failed, check connectivity and the server certificate")]
+    Transport,
+    /// The server did not supply a complete, unencoded response.
+    #[error("missing or invalid bundle HTTPS response, use a direct repository endpoint")]
+    Response,
+    /// An online request or resource limit was reached.
+    #[error("bundle retrieval limit exceeded, use an offline repository")]
+    Limit,
     /// Consent was denied or inputs changed.
     #[error("explicit approval of this exact preview is required")]
     Consent,
@@ -179,12 +193,46 @@ pub struct Request<'a> {
     pub action: Action<'a>,
 }
 
+#[derive(Clone, Copy, Serialize)]
+#[serde(untagged)]
+enum Origin<'a> {
+    Local(&'a Path),
+    Https(&'a str),
+}
+
+struct Intent<'a> {
+    root: &'a Path,
+    source: Origin<'a>,
+    id: &'a str,
+    pin: &'a str,
+    action: Action<'a>,
+}
+
+impl<'a> From<&Request<'a>> for Intent<'a> {
+    fn from(req: &Request<'a>) -> Self {
+        Self {
+            root: req.root,
+            source: Origin::Local(req.source),
+            id: req.id,
+            pin: req.pin,
+            action: req.action,
+        }
+    }
+}
+
+enum Repository<'a> {
+    Local(&'a Path),
+    Https(&'a mut download::Fetch<'a>),
+}
+
 /// Verifiable input to one consent decision. Inspect the full serialized value.
 #[derive(Serialize)]
 pub struct Preview<'a> {
     schema_version: u8,
     operation: Action<'a>,
-    source: &'a Path,
+    source: Origin<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    download: Option<download::Binding>,
     destination: &'a Path,
     bundle_id: &'a str,
     initial_root_sha256: &'a str,
@@ -225,8 +273,22 @@ fn validate_store(root: &Path, id: &str) -> Result<()> {
 }
 
 fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
+    plan_with(
+        &Intent::from(req),
+        &mut Repository::Local(req.source),
+        guard,
+    )
+}
+
+fn plan_with<'a>(
+    req: &Intent<'a>,
+    repository: &mut Repository<'_>,
+    guard: &Guard<'_>,
+) -> Result<Plan<'a>> {
     validate_store(req.root, req.id)?;
-    local::paths(req.source, req.root)?;
+    if let Origin::Local(path) = req.source {
+        local::paths(path, req.root)?;
+    }
     if !valid_hash(req.pin) {
         return Err(Error::Pin);
     }
@@ -236,12 +298,8 @@ fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
     let base = req.root.join(req.id);
     let existing = Trust::load(&base, req.id, guard)?;
     let prior_selection = Selection::load(&base, existing.as_ref(), guard)?;
-    let prior_trust_sha256 = existing
-        .as_ref()
-        .map(local::encode)
-        .transpose()?
-        .map(|b| digest(&b));
-    let progress = Progress::inspect(req.source, req.id, req.pin, existing, guard)?;
+    let prior_trust_sha256 = trust_digest(existing.as_ref())?;
+    let progress = Progress::inspect(repository, req.id, req.pin, existing, guard)?;
     if prior_trust_sha256.is_none() {
         progress.start.check_initial(&base, guard)?;
     }
@@ -263,8 +321,13 @@ fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
             expiry = expiry.min(role.expiry()?)
         }
     }
+    let download = match req.source {
+        Origin::Local(_) => None,
+        Origin::Https(_) => Some(download::Binding::new(req.id, proposed_selection.as_ref())?),
+    };
     let preview = Preview {
-        schema_version: 2,
+        schema_version: if download.is_some() { 3 } else { 2 },
+        download,
         operation: req.action,
         source: req.source,
         destination: req.root,
@@ -317,7 +380,11 @@ pub fn verify<'a>(
             .proposed_selection
             .as_ref()
             .ok_or(Error::Ineligible)?
-            .check(req, guard)?;
+            .check(
+                &Intent::from(req),
+                &mut Repository::Local(req.source),
+                guard,
+            )?;
         guard.check()?;
         if plan.progress.end.expiry()? <= Timestamp::now() {
             return Err(Error::Expired);
@@ -335,31 +402,106 @@ pub fn apply(
     cancelled: impl Fn() -> bool,
 ) -> Result<()> {
     guarded(limits, cancelled, |guard| {
-        if !valid_hash(approval) || plan(req, guard)?.preview.approval_digest()? != approval {
-            return Err(Error::Consent);
-        }
-        guard.check()?;
-        let _lock = local::lock(req.root, req.id)?;
-        let plan = plan(req, guard)?;
-        if plan.preview.approval_digest()? != approval {
-            return Err(Error::Consent);
-        }
-        let base = req.root.join(req.id);
-        if plan.preview.prior_trust_sha256.is_some() {
-            // Only a validated trust record establishes ownership of staging files.
-            store::recover(&base)?;
-        }
-        let state =
-            plan.progress
-                .commit(&base, plan.preview.prior_trust_sha256.is_none(), guard)?;
-        if let Some(error) = plan.blocked {
-            return Err(error);
-        }
-        let next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
-        let bytes = next.check(req, guard)?;
-        guard.check()?;
-        next.publish(&base, &bytes, &state, guard)
+        apply_with(
+            &Intent::from(req),
+            approval,
+            &mut Repository::Local(req.source),
+            guard,
+        )
     })
+}
+
+fn trust_digest(trust: Option<&Trust>) -> Result<Option<String>> {
+    trust
+        .map(local::encode)
+        .transpose()
+        .map(|bytes| bytes.map(|b| digest(&b)))
+}
+
+fn apply_with(
+    req: &Intent<'_>,
+    approval: &str,
+    repository: &mut Repository<'_>,
+    guard: &Guard<'_>,
+) -> Result<()> {
+    if !valid_hash(approval)
+        || plan_with(req, repository, guard)?
+            .preview
+            .approval_digest()?
+            != approval
+    {
+        return Err(Error::Consent);
+    }
+    guard.check()?;
+    let base = req.root.join(req.id);
+    // A new lock would change a clean store even if the second HTTPS offer
+    // differs. Never unlink a lock that another writer could already hold.
+    let lock =
+        if matches!(req.source, Origin::Https(_)) && !local::file(&base.join("install.lock"))? {
+            None
+        } else {
+            Some(local::lock(req.root, req.id)?)
+        };
+    let plan = plan_with(req, repository, guard)?;
+    if plan.preview.approval_digest()? != approval {
+        return Err(Error::Consent);
+    }
+    let _lock = if let Some(lock) = lock {
+        lock
+    } else {
+        guard.check()?;
+        let lock = local::lock(req.root, req.id)?;
+        // Bind the authenticated offer to the live local state while locked.
+        // A competing first writer may have committed during the second fetch.
+        validate_store(req.root, req.id)?;
+        let trust = Trust::load(&base, req.id, guard)?;
+        if trust_digest(trust.as_ref())? != plan.preview.prior_trust_sha256
+            || Selection::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
+        {
+            return Err(Error::Consent);
+        }
+        if trust.is_none() {
+            plan.progress.start.check_initial(&base, guard)?;
+        }
+        lock
+    };
+    if plan.preview.prior_trust_sha256.is_some() {
+        // Only a validated trust record establishes ownership of staging files.
+        store::recover(&base)?;
+    }
+    let result = commit_plan(req, repository, guard, plan, &base);
+    // Recover only reserved names after the verified initial trust record
+    // establishes ownership. Do this while the per-ID lock is still held.
+    if result.is_err()
+        && matches!(req.source, Origin::Https(_))
+        && local::file(&base.join("trust.json"))?
+    {
+        store::recover(&base)?;
+    }
+    result
+}
+
+fn commit_plan(
+    req: &Intent<'_>,
+    repository: &mut Repository<'_>,
+    guard: &Guard<'_>,
+    plan: Plan<'_>,
+    base: &Path,
+) -> Result<()> {
+    let state = plan
+        .progress
+        .commit(base, plan.preview.prior_trust_sha256.is_none(), guard)?;
+    if let Some(error) = plan.blocked {
+        return Err(error);
+    }
+    let next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
+    guard.check()?;
+    if state.expiry()? <= Timestamp::now() {
+        return Err(Error::Expired);
+    }
+    let bytes = next.check(req, repository, guard)?;
+    guard.check()?;
+    next.publish(base, &bytes, &state, guard)
 }
 
 /// Local evidence only. An eligible selection is still inactive.

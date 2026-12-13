@@ -150,7 +150,7 @@ does not load parsers or import TUI/Desktop types; the existing optional `code-i
 adapter remains unchanged. These shared semantics first shipped in v0.10.0; this API
 does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
-### Check language bundles
+### Check and install language bundles
 
 The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks explicit language
 directories and portable `.tbnd` files from a source build. Use `validate` for static integrity checks
@@ -158,6 +158,13 @@ or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
 candidates from source and use a fresh test store. A published Kit and automatic discovery remain pending.
+
+To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source build, run
+`talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
+Use `python` with its own HTTPS repository and separately authenticated root for Python.
+This first command requests signed metadata only. Review the exact offer before repeating
+it with `--approve`. The host retrieves only the selected file and reuses verified local bytes.
+No production root or official endpoint ships yet. Startup does not fetch language packages.
 
 The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root

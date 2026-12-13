@@ -1,15 +1,23 @@
-//! Explicit offline Bundle administration before configuration or model startup.
+//! Explicit Bundle administration before configuration or model startup.
+
+mod transport;
 
 use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
 use talos_plugin::{
     ResolutionLimits,
-    signed::{self, Action, Request},
+    signed::{
+        self, Action, Request,
+        download::{self, Language},
+    },
 };
+use tokio_util::sync::CancellationToken;
 
 #[derive(Clone, Subcommand)]
 pub(crate) enum BundleCommand {
+    /// Preview one language over HTTPS. Supply a reviewed approval to install it inactive.
+    Download(Download),
     /// Verify the signed metadata and entire TBND file without recording trust.
     Verify(ReleaseArgs),
     /// Preview an exact release, or install it with explicit approval.
@@ -30,6 +38,36 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         approve: Option<String>,
     },
+}
+
+#[derive(Clone, Args)]
+pub(crate) struct Download {
+    /// Exactly one portable language (rust or python).
+    #[arg(value_parser = language)]
+    language: Language,
+    /// Direct public HTTPS repository base for this language.
+    #[arg(long)]
+    source: String,
+    /// Exact X.Y.Z release.
+    #[arg(long)]
+    version: String,
+    /// Independently authenticated SHA-256 of metadata/1.root.json.
+    #[arg(long)]
+    root_sha256: String,
+    /// Absolute private directory. Defaults to ~/.talos/bundles.
+    #[arg(long)]
+    root: Option<PathBuf>,
+    /// SHA-256 of the complete operator-reviewed download preview.
+    #[arg(long)]
+    approve: Option<String>,
+}
+
+fn language(name: &str) -> Result<Language, &'static str> {
+    match name {
+        "rust" => Ok(Language::Rust),
+        "python" => Ok(Language::Python),
+        _ => Err("choose rust or python"),
+    }
 }
 
 #[derive(Clone, Args)]
@@ -62,20 +100,49 @@ pub(crate) struct ReleaseArgs {
     version: String,
 }
 
-impl Store {
-    fn path(&self) -> Result<PathBuf> {
-        self.root
-            .clone()
-            .or_else(|| dirs::home_dir().map(|p| p.join(".talos").join("bundles")))
-            .context("no user directory, supply an absolute --root")
+fn store_path(root: &Option<PathBuf>) -> Result<PathBuf> {
+    root.clone()
+        .or_else(|| dirs::home_dir().map(|p| p.join(".talos").join("bundles")))
+        .context("no user directory, supply an absolute --root")
+}
+
+pub(crate) async fn run(command: BundleCommand) -> Result<()> {
+    let cancellation = CancellationToken::new();
+    let _on_drop = cancellation.clone().drop_guard();
+    let token = cancellation.clone();
+    let online = matches!(command, BundleCommand::Download(_));
+    let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
+    tokio::select! {
+        result = &mut job => result.context("bundle worker failed")?,
+        _ = tokio::signal::ctrl_c(), if online => {
+            cancellation.cancel();
+            job.await.context("bundle worker failed")?
+        }
     }
 }
 
-pub(crate) fn run(command: &BundleCommand) -> Result<()> {
+fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
+        BundleCommand::Download(args) => {
+            let result = args
+                .retrieve(limits, cancellation, transport::Client::default())
+                .context("download failed, inspect bundle status for retained trust progress")?;
+            if let Some(preview) = result {
+                println!("{}", serde_json::to_string_pretty(&preview)?);
+                eprintln!(
+                    "Read only. Requested metadata only. Check the publisher and pin independently. Review the preview before using --approve SHA256 on the same download command."
+                );
+            } else {
+                println!(
+                    "Selected inactive bundle {}. No activation or permissions granted.",
+                    args.language.id()
+                );
+            }
+            return Ok(());
+        }
         BundleCommand::Status(store) => {
-            let status = signed::status(&store.path()?, &store.id, limits, || false)?;
+            let status = signed::status(&store_path(&store.root)?, &store.id, limits, || false)?;
             println!("{}", serde_json::to_string_pretty(&status)?);
             return Ok(());
         }
@@ -92,7 +159,7 @@ pub(crate) fn run(command: &BundleCommand) -> Result<()> {
             approve,
         } => (repository, Action::Rollback, approve.as_deref()),
     };
-    let root = repo.store.path()?;
+    let root = store_path(&repo.store.root)?;
     let req = Request {
         root: &root,
         source: &repo.source,
@@ -125,6 +192,54 @@ pub(crate) fn run(command: &BundleCommand) -> Result<()> {
         "Read only. Review the preview before passing --approve SHA256 to the matching install or rollback command."
     );
     Ok(())
+}
+
+impl Download {
+    // Runs only on a blocking worker. No workspace configuration or model
+    // state can override this explicit source, destination or initial pin.
+    fn retrieve(
+        &self,
+        limits: ResolutionLimits,
+        cancellation: CancellationToken,
+        mut client: transport::Client,
+    ) -> Result<Option<serde_json::Value>> {
+        let deadline = tokio::time::Instant::now() + limits.timeout;
+        let root = store_path(&self.root)?;
+        let mut base = self.source.clone();
+        if !base.ends_with('/') {
+            base.push('/');
+        }
+        let request = download::Request {
+            root: &root,
+            base: &base,
+            language: self.language,
+            version: &self.version,
+            pin: &self.root_sha256,
+        };
+        let cancelled = || cancellation.is_cancelled() || tokio::time::Instant::now() >= deadline;
+        let handle = tokio::runtime::Handle::current();
+        let fetch = |path: &str, limit: usize| {
+            handle.block_on(async {
+                let response = tokio::time::timeout_at(deadline, client.fetch(&base, path, limit));
+                tokio::select! {
+                    biased;
+                    _ = cancellation.cancelled() => Err(signed::Error::Cancelled),
+                    result = response => result.map_err(|_| signed::Error::Cancelled)?,
+                }
+            })
+        };
+        if let Some(approval) = &self.approve {
+            download::apply(&request, approval, limits, cancelled, fetch)?;
+            Ok(None)
+        } else {
+            let preview = download::preview(&request, limits, cancelled, fetch)?;
+            Ok(Some(serde_json::json!({
+                "preview": preview,
+                "approval_sha256": preview.approval_digest()?,
+                "archive_verified": false,
+            })))
+        }
+    }
 }
 
 #[cfg(test)]
