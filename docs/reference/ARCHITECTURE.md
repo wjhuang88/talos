@@ -689,9 +689,18 @@ the transport-free TUF verifier to a closed Ed25519 profile. Talos authenticates
 initial pin, verifies target selection and binds consent to the complete preview. The per-ID
 writer persists verified trust progress separately from immutable version directories and the
 atomic current/previous selection. Target custom schema 2 binds the whole `.tbnd` file.
-The shared reader inspects the exact signed bytes before storage as `bundle.tbnd`. Installation
-performs no activation, permission grant, network access or guest execution. The separate
-[Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing feature.
+The shared reader inspects the exact signed bytes before storage as `bundle.tbnd`. Offline
+operations do no networking. Neither path activates a guest or grants any permission.
+
+[ADR-119](../decisions/119-language-download.md) adds an explicit [single-language request](LANGUAGE-DOWNLOAD.md).
+Only the CLI implements HTTPS. A blocking worker drives the common trust and storage engine
+and supplies a bounded fetch callback for host-derived names. Each operation pins one checked
+public DNS answer to the TLS origin. Signed metadata precedes consent. A fresh inspection and
+a second under the per-ID lock bind the decision to the current local state and the selected file.
+The host rechecks the single ABI 2 guest and both required assets even for cached files.
+Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The separate
+[Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
+No ordinary startup, SDK, model or workspace input can initiate this command.
 
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and

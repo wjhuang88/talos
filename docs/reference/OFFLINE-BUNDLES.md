@@ -2,7 +2,9 @@
 
 This source-build candidate accepts an [ADR-117](../decisions/117-signed-offline-bundle-installation.md) repository containing [portable language `.tbnd` files](../decisions/118-tbnd.md). Talos v0.11.7 predates these commands. No production trust root is distributed. Installation leaves the TBND file inactive. It grants no permission and runs no guest or model. Existing explicit directory loading is unchanged.
 
-The only file format is TBND v1. A signed target such as `talos-languages-0.2.0-portable.tbnd` has custom schema 2. Its SHA-256 covers the header, schema 3 manifest and complete Zstandard frame. Talos keeps the exact file at `<store>/<id>/versions/<version>/bundle.tbnd`. The trust, selection, receipt and approval preview records use schema 2.
+For a single Rust or Python repository over HTTPS, see [Download one language](LANGUAGE-DOWNLOAD.md). These offline commands never need network access. The combined repository below remains a historical rehearsal. Use the actual language ID, pin, repository and package version for a split candidate.
+
+The only file format is TBND v1. A signed target such as `talos-languages-0.2.0-portable.tbnd` has custom schema 2. Its SHA-256 covers the header, schema 3 manifest and complete Zstandard frame. Talos keeps the exact file at `<store>/<id>/versions/<version>/bundle.tbnd`. Local-only records and offline approvals retain schema 2. The [HTTPS record rules](LANGUAGE-DOWNLOAD.md#compatibility-and-recovery) apply to shared stores with online installations.
 
 For a previous ZIP rehearsal, preserve the original directory. Rebuild from source, sign the new version with fresh disposable keys and select a new empty test store. There is no conversion, trust reset, ZIP reader or rollback across stores. Renaming a file cannot change its format.
 

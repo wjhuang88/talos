@@ -77,6 +77,10 @@ impl Target {
         format!("{}-{}-{}.tbnd", id.bundle_id, id.version, id.target)
     }
 
+    pub(super) fn filename(&self) -> String {
+        format!("{}.{}", self.hashes.sha256, self.name())
+    }
+
     pub(super) fn validate(&self, bundle: &str) -> Result<()> {
         let id = &self.custom;
         if id.schema_version != 2
@@ -91,7 +95,7 @@ impl Target {
         Ok(())
     }
 
-    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
+    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<PortableArchive> {
         if self.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
@@ -119,7 +123,7 @@ impl Target {
         if archive.id() != self.custom.bundle_id || archive.version() != self.custom.version {
             return Err(Error::Identity);
         }
-        Ok(())
+        Ok(archive)
     }
 }
 

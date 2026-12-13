@@ -147,6 +147,10 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 G, H and I are unclaimed intake here. Give each implementation its own owner and activation. The host must never treat a detected filename, repository file, model output or third-party catalog as an install decision. Network problems must leave the session usable. Keep installation, activation, tool authorization, production root custody and public release separate.
 
+### Single-language implementation handoff
+
+[Plugin #37](https://github.com/wjhuang88/talos-plugins/pull/37) now builds separate portable Rust and Python candidates. The host [I368 candidate](PLUGIN-002-F-language-download.md#candidate-qualification-on-2026-12-13) exercised both main CI files using the explicit HTTPS path. Keep the [earlier experiment](#split-package-feasibility) as feasibility evidence. Discovery, first interactive use and first-run setup remain separate. Do not add language files to the starter set.
+
 ### Split package feasibility
 
 A Linux experiment on 2026-12-13 used the two guest files and both notice assets from [plugin main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49071073386). An independent fixture used Python 3.14 standard Zstandard level 9, separate disposable roots and two single-component TBND files. A temporary loopback HTTPS client fetched the four metadata files and just the selected target from each repository. The [candidate Kit](https://github.com/wjhuang88/talos/actions/runs/49069543264) verified the exact files. The host CLI at `b2b4d79eada3c3f99a2d7198bd16b4c2df189c59` installed them inactive in the same private test store after separate preview checks.

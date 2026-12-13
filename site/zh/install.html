@@ -214,7 +214,8 @@ talos --version</code></pre></div>
       </section>
 
       <section>
-        <h2>离线语言插件包</h2>
+        <h2>按需下载和离线安装语言包</h2>
+        <p>在源码构建中运行 <code>talos bundle download --help</code> 查看如何单独获取 Rust 或 Python 包。先指定 HTTPS 仓库、确切版本和独立核实的根指纹，预览签名元数据。确认后才会下载所选文件。普通启动不会下载语言包。尚未提供生产根或正式地址。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">按需下载指南</a>。</p>
         <p>源码候选只接受签名的 <code>.tbnd</code> 文件。旧 ZIP 候选需要重新打包，并使用新的测试目录。可用命令包括 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。v0.11.7 尚无这些命令。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
       </section>
 

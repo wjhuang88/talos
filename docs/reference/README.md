@@ -10,6 +10,7 @@ Stable technical facts about the project. Not procedures or status — those liv
 | Document | Content |
 |----------|---------|
 | `ARCHITECTURE.md` | System design, crate structure, data flow, core traits |
+| [LANGUAGE-DOWNLOAD.md](LANGUAGE-DOWNLOAD.md) | Preview, approve and retrieve one signed Rust or Python package over HTTPS |
 | [OFFLINE-BUNDLES.md](OFFLINE-BUNDLES.md) | Signed offline language Bundle verification, approval, installation and recovery |
 | `REFERENCE-PROJECTS.md` | Analysis of projects that influenced Talos design |
 | `CRATE-PUBLICATION-MATRIX.md` | crates.io publish readiness, dry-run evidence, install gate |

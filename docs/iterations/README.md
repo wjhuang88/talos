@@ -576,4 +576,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I368 on-demand language download
 
-[I368](I368-language-download.md) / [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) is Active only on #1300 merge for one operator-requested HTTPS download under #1189.
+[I368](I368-language-download.md) / [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) is in Review under claim #1300 for operator-approved retrieval and inactive installation of one language under #1189.
