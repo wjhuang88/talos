@@ -1,18 +1,18 @@
 # PLUGIN-002-G Local Bundle discovery and diagnostics
 
-Status: Ready for [I369](../../iterations/I369-local-discovery.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). Claim and activation take effect only on the reviewed governance merge.
+Status: In Progress upon #1304 merge for [I369](../../iterations/I369-local-discovery.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). Claim and activation take effect only on the reviewed governance merge.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-G shared read-only local discovery and diagnostics for managed inactive Bundles |
 | Claimed At | 2026-12-13 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1304 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested independent language downloads and first-run delivery under #1189. Require independent security and API review, exact-head checks and a separate maintainer decision. No activation or release. |
 | Implementation PR | Not started |

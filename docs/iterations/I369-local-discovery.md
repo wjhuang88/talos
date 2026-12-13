@@ -1,6 +1,6 @@
 # I369 Local Bundle discovery and diagnostics
 
-Status: Planned
+Status: Active upon reviewed #1304 merge
 
 The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) holds this assignment. This table mirrors the proposed claim under #1189. Implementation may begin only from its effective merge or a later target commit.
 
@@ -8,13 +8,13 @@ The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) hold
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-G shared read-only local discovery and diagnostics for managed inactive Bundles |
 | Claimed At | 2026-12-13 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1304 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested independent language downloads and first-run delivery under #1189. Require independent security and API review, exact-head checks and a separate maintainer decision. No activation or release. |
 | Implementation PR | Not started |

@@ -18,7 +18,7 @@
 
 [PLUGIN-002-F](backlog/active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
-[PLUGIN-002-G](backlog/active/PLUGIN-002-G-local-discovery.md) / I369 proposes read-only local Bundle discovery for CLI, TUI, Desktop and opt-in SDK under #1189. Activation requires the reviewed claim to reach main.
+[PLUGIN-002-G](backlog/active/PLUGIN-002-G-local-discovery.md) / I369 proposes read-only local Bundle discovery for CLI, TUI, Desktop and opt-in SDK under #1189. Claim and activation take effect on [#1304](https://github.com/wjhuang88/talos/pull/1304) merge.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
