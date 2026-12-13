@@ -1,6 +1,8 @@
 # I367 Single TBND distribution format
 
-Status: Review
+Status: Complete
+
+Completion Commit: 21ef9304e264d05707fab87457b591627952f66e
 
 The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this claim. This table mirrors it. The reviewed merge of #1297 established the claim, activation and [ADR-118](../decisions/118-tbnd.md).
 
@@ -8,7 +10,7 @@ The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this clai
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-E single TBND file format for host validation, signed installation, rollback and standalone Kit |
@@ -17,7 +19,7 @@ The [PLUGIN-002-E owner](../backlog/active/PLUGIN-002-E-tbnd.md) holds this clai
 | Governance Claim PR | #1297 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer chose .tbnd and direct replacement. Require independent API and security review, exact-head checks and a separate merge decision. No release. |
-| Implementation PR | Not started |
+| Implementation PR | #1299 |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record both candidate commits, digests and host verification. Retain published Kit consumption, discovery, online transport and activation with their existing owners. |
 
@@ -45,3 +47,9 @@ Use the [offline guide](../reference/OFFLINE-BUNDLES.md) to repeat qualification
 ## Change control
 
 The maintainer requested independent developer signing and free distribution options. Document and verify existing public file interoperability here. Keep a general author tool, production trust provisioning, publisher identity rules and online distribution with [the parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake). Each new implementation requires a separately reviewed scope. The published I367 acceptance and exclusions are unchanged.
+
+## Acceptance and follow-up
+
+[Implementation #1299](https://github.com/wjhuang88/talos/pull/1299) passed 12 host and five Kit checks, local preflight, independent API and security review and a separate maintainer decision. The [owner](../backlog/active/PLUGIN-002-E-tbnd.md#acceptance-on-2026-12-13) records the two producer runs, exact digests, downloaded Kit verification, inactive installation and explicit rollback. All I367 checks passed. The original recovery and publication boundaries remain in force.
+
+Separate per-language delivery and first-run installation were requested after submission. They add new acceptance criteria under [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand). Preserve the two-language fixture and I367 baseline.
