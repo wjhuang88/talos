@@ -189,3 +189,7 @@ C06 candidate `truncated_response_after_delivery_is_terminal_without_replay` wai
 ### Stage 14 — nested diagnostic isolation (2026-12-13)
 
 [CI5654](https://github.com/wjhuang88/talos/actions/runs/48989374173) passed 12/12 at `b90f46a41c47979a45b07f0d5295ad07c4a69524`; Windows 150681100718 and macOS 150681100794 confirm the Stage 13 truncation regression. Extend `terminal_dynamic_diagnostics_discard_upstream_echoes` with nested JSON credential echoes and assert that terminal HTTP errors expose no underlying error source. This tests the private admission error boundary, not history/export or host diagnostics. No production changes. Exact-head CI and protected review pending.
+
+### Stage 15 — Copilot native redirect matrix (2026-12-13)
+
+[CI5660](https://github.com/wjhuang88/talos/actions/runs/48994960943) passed 12/12 at `fe1c5fdd251df3b790e48c15cd237584b8123106`; macOS 150698869571 and Windows 150698869627 confirm `terminal_dynamic_diagnostics_discard_upstream_echoes`. Extend the existing real-adapter Copilot refusal fixture across Anthropic, Chat and Responses: 301/302/307/308 cross-origin and same-origin wrong-path, plus 401/403 (30 cases). Assert one original POST, zero target POST/GET, fixed redirect diagnostic and no credential echo. This is controlled test-only connection relocation after native origin validation, not a live vendor call. No production changes. Exact-head CI and protected review pending; Azure and remaining native/entry-point coverage stay open.

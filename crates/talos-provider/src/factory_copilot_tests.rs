@@ -218,7 +218,18 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
         ProviderProtocol::OpenAIChat,
         ProviderProtocol::OpenAIResponses,
     ] {
-        for status in [307, 401, 403] {
+        for (status, same_origin) in [
+            (301, false),
+            (301, true),
+            (302, false),
+            (302, true),
+            (307, false),
+            (307, true),
+            (308, false),
+            (308, true),
+            (401, false),
+            (403, false),
+        ] {
             let mut server = Server::new_async().await;
             let mut elsewhere = Server::new_async().await;
             let forbidden = elsewhere
@@ -226,6 +237,26 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
                 .expect(0)
                 .create_async()
                 .await;
+            let forbidden_get = elsewhere
+                .mock("GET", Matcher::Any)
+                .expect(0)
+                .create_async()
+                .await;
+            let same_post = server
+                .mock("POST", "/i340-forbidden")
+                .expect(0)
+                .create_async()
+                .await;
+            let same_get = server
+                .mock("GET", Matcher::Any)
+                .expect(0)
+                .create_async()
+                .await;
+            let location = if same_origin {
+                format!("{}/i340-forbidden", server.url())
+            } else {
+                format!("{}/i340-forbidden", elsewhere.url())
+            };
             let mut configured = config(protocol.clone(), "https://api.githubcopilot.com");
             let timeout = &mut configured
                 .providers
@@ -249,7 +280,7 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
                 .match_header("authorization", format!("Bearer {KEY}").as_str())
                 .match_header("x-api-key", Matcher::Missing)
                 .with_status(status)
-                .with_header("location", &elsewhere.url())
+                .with_header("location", &location)
                 .with_body(format!("controlled refusal: Authorization: Bearer {KEY}"))
                 .expect(1)
                 .create_async()
@@ -261,7 +292,7 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
                 .await;
             assert!(result.is_err(), "{protocol:?}/{status}");
             let error = result.expect_err("refusal");
-            if status == 307 {
+            if (300..400).contains(&status) {
                 assert!(matches!(error, ProviderError::InvalidResponse(_)));
                 assert_eq!(
                     error.to_string(),
@@ -277,6 +308,9 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
             assert!(!error.to_string().contains(KEY));
             response.assert_async().await;
             forbidden.assert_async().await;
+            forbidden_get.assert_async().await;
+            same_post.assert_async().await;
+            same_get.assert_async().await;
         }
     }
 }
