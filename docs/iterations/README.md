@@ -581,6 +581,10 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 [I368](I368-language-download.md) / [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189.
 
+## I370 explicit language routing
+
+[I370](I370-explicit-language-routing.md) proposes [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) under #616 for one TUI session with two explicitly selected languages. Unclaimed. Preserve I369 and the managed-store boundary under #1189.
+
 ## I369 local discovery and diagnostics
 
 [I369](I369-local-discovery.md) / [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md) proposes read-only local Bundle discovery for CLI, TUI, Desktop and opt-in SDK under #1189. Claim and activation take effect on [#1304](https://github.com/wjhuang88/talos/pull/1304) merge.
