@@ -572,4 +572,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I367 single TBND distribution format
 
-[I367](I367-tbnd.md) / [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) is in Review under claim #1297 for #1189.
+[I367](I367-tbnd.md) / [PLUGIN-002-E](../backlog/active/PLUGIN-002-E-tbnd.md) completed [#1299](https://github.com/wjhuang88/talos/pull/1299) (21ef9304e) under #1189.
+
+## I368 on-demand language download
+
+[I368](I368-language-download.md) / [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) is Planned for one operator-requested HTTPS download under #1189.

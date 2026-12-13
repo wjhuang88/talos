@@ -111,7 +111,7 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 [PLUGIN-002-D](PLUGIN-002-D-signed-offline-installation.md) / [I366](../../iterations/I366-signed-offline-installation.md) completed [#1295](https://github.com/wjhuang88/talos/pull/1295) (ea5d19343) for signed offline candidate installation and rollback under #1189. [Plugin #26](https://github.com/wjhuang88/talos-plugins/issues/26) completed the earlier disposable signing rehearsal. Online source policy, production keys, discovery, activation, #616 same-session acceptance, Browser, Computer and publication remain open.
 
-[PLUGIN-002-E](PLUGIN-002-E-tbnd.md) / [I367](../../iterations/I367-tbnd.md) is in Review for the single `.tbnd` format under [ADR-118](../../decisions/118-tbnd.md) and claim #1297. [Plugin #31](https://github.com/wjhuang88/talos-plugins/issues/31) owns the [producer candidate](https://github.com/wjhuang88/talos-plugins/pull/34). No ZIP fallback, release or activation.
+[PLUGIN-002-E](PLUGIN-002-E-tbnd.md) / [I367](../../iterations/I367-tbnd.md) completed [#1299](https://github.com/wjhuang88/talos/pull/1299) (21ef9304e) for the single `.tbnd` format under [ADR-118](../../decisions/118-tbnd.md) and claim #1297. [Plugin #31](https://github.com/wjhuang88/talos-plugins/issues/31) owns the [producer candidate](https://github.com/wjhuang88/talos-plugins/pull/34). No ZIP fallback, release or activation.
 
 [PLUGIN-002-A standalone WASM Test Kit](PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
@@ -132,3 +132,28 @@ On 2026-12-13 the maintainer requested a signing path for third-party developers
 The host owns binding the independently authenticated initial root to the requested ID, distinguishing official and third-party sources, handling same-name conflicts, and showing exactly what an operator trusts. A publisher must not gain authority over other IDs, activate a component or grant permissions by signing. The plugin project owns general packaging and publishing instructions, release checks, notices, mirrored byte equality and regional evidence. Third parties retain their own keys and may host their own repositories. Never give independent authors access to an official private key.
 
 Before selection, define an independent author workflow for first release, renewal, rotation, withdrawal, lost keys and rollback. Test two unrelated publishers, duplicate IDs, insufficient signatures, new roots, expired or stale mirrors and fresh offline installation without a sibling checkout. Verify anonymous retrieval of identical signed files on free infrastructure and record limits and billing conditions. Retain mainland three-carrier qualification and a GitHub-independent route. No service, production root, signing backend or release is approved by this intake.
+
+## Official installation and language demand
+
+On 2026-12-13 the maintainer requested an automatic first-run installation of official plugins and a separate download for each programming language on demand. Keep [I367](../../iterations/I367-tbnd.md) and its signed two-provider test intact. These are new outcomes. Preserve one TBND format, existing built-ins, explicit directories and the same-session goal. The [delivery proposal](../../proposals/PLUGIN-002-official-delivery-contract.md#language-demand-and-first-run) defines the handoff.
+
+| Owner | Acceptance and dependency |
+|---|---|
+| [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) | Build, sign and qualify Rust and Python separately. Each portable file contains one guest and its notices. Retain each previous eligible version. Prove operation without a sibling checkout. |
+| [PLUGIN-002-F](PLUGIN-002-F-language-download.md) | Request one language explicitly, inspect authenticated metadata, approve the exact source and target, then download and install only that file. Use isolated test trust. Require a separate host claim and transport decision before implementation. |
+| PLUGIN-002-G under #1189 | Provide shared read-only local discovery, policy and diagnostics across CLI, Desktop and opt-in SDK. Detect installed identities, conflicts, ineligible or withdrawn selections and prior removal before offering installation. No startup network or execution. |
+| PLUGIN-002-H under #1189 with [LANG-004](LANG-004-language-provider-composition-migration-closure.md) | Offer the missing official language once at the first interactive request for that capability. Resolve from trusted local policy, reuse F, support skip, disable and explicit retry. Keep the built-in or documented fallback. #616 owns language detection, routing, lifecycle and real simultaneous Rust and Python requests after separate authorization. |
+| PLUGIN-002-I under #1189 | Install the approved official starter set during first interactive setup. Exclude all language packages, third parties and native helpers. Define the exact set, consent mode, independent root provisioning, durable opt-out and retry first. Empty approved set means no download. Require a decision on any change to ADR-077 before unattended installation. |
+
+G, H and I are unclaimed intake here. Give each implementation its own owner and activation. The host must never treat a detected filename, repository file, model output or third-party catalog as an install decision. Network problems must leave the session usable. Keep installation, activation, tool authorization, production root custody and public release separate.
+
+### Split package feasibility
+
+A Linux experiment on 2026-12-13 used the two guest files and both notice assets from [plugin main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49071073386). An independent fixture used Python 3.14 standard Zstandard level 9, separate disposable roots and two single-component TBND files. A temporary loopback HTTPS client fetched the four metadata files and just the selected target from each repository. The [candidate Kit](https://github.com/wjhuang88/talos/actions/runs/49069543264) verified the exact files. The host CLI at `b2b4d79eada3c3f99a2d7198bd16b4c2df189c59` installed them inactive in the same private test store after separate preview checks.
+
+| Fixture 0.3.0 | TBND bytes | With metadata | TBND SHA-256 |
+|---|---:|---:|---|
+| talos-language-rust | 536,569 | 539,910 | `43bf5f7f015f5cabfe704c3061ac66756dce83fdf9d1f8dd09f4c8684890500f` |
+| talos-language-python | 430,130 | 433,479 | `87d00e9adbd6fca44e45460f05899cf073b73f27775b4b31886af85a6ea3d68c` |
+
+Both installation orders passed. A Python approval could not authorize Rust and the rejected operation preserved all five Python files. For each ID, upgrade to synthetic 0.3.1 and explicit rollback to 0.3.0 preserved every file digest under the other ID. Neither request touched the other repository. Both downloads together totalled 973,389 bytes versus 650,333 for the earlier combined rehearsal, excluding HTTP overhead and root probes. Measure production encoder outputs separately. No Talos online client, public release, automatic installation, official trust or same-session language dispatch was exercised.

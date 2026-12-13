@@ -1,12 +1,16 @@
 # PLUGIN-002-E Single TBND distribution format
 
-Status: Review for [I367](../../iterations/I367-tbnd.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The claim became effective at [#1297](https://github.com/wjhuang88/talos/pull/1297) in `53fd55efb0869d3a448ab67bf214f5ce57e733fe`.
+Status: Complete
+
+Completion Commit: 21ef9304e264d05707fab87457b591627952f66e
+
+The original scope was defined for [I367](../../iterations/I367-tbnd.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The claim became effective at [#1297](https://github.com/wjhuang88/talos/pull/1297) in `53fd55efb0869d3a448ab67bf214f5ce57e733fe`.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-E single TBND file format for host validation, signed installation, rollback and standalone Kit |
@@ -15,7 +19,7 @@ Status: Review for [I367](../../iterations/I367-tbnd.md) under [PLUGIN-002 / #11
 | Governance Claim PR | #1297 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer chose .tbnd and direct replacement. Require independent API and security review, exact-head checks and a separate merge decision. No release. |
-| Implementation PR | Not started |
+| Implementation PR | #1299 |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record both candidate commits, digests and host verification. Retain published Kit consumption, discovery, online transport and activation with their existing owners. |
 
@@ -56,3 +60,13 @@ The CLI checked the four roles against the fingerprint from the [signing job](ht
 ## Independent file compatibility
 
 A separate Linux exercise used the Kit ABI 2 fixture, Python 3.14 standard Zstandard and cryptography 51.0.1 to produce TBND and four Ed25519 roles in a temporary directory without using the official signer. Both `example-solo` with one root signature and `example-team` with two of three root signatures verified and installed inactive under distinct IDs. One signature for the two-signature threshold failed. Reversing the signature array failed with the same signed body and a matching initial fingerprint. Ordering it by key ID passed. Replacing an established root for identical file bytes and requesting the wrong ID both failed. These were disposable interoperability checks. See the [author guide](../../reference/OFFLINE-BUNDLES.md#independent-publishers) for the current public contract.
+
+## Acceptance on 2026-12-13
+
+[Host #1299](https://github.com/wjhuang88/talos/pull/1299) merged at `21ef9304e264d05707fab87457b591627952f66e`. The reviewed head `b2b4d79eada3c3f99a2d7198bd16b4c2df189c59` and the merge had identical trees. All 12 [host CI checks](https://github.com/wjhuang88/talos/actions/runs/49069543262) passed, including native Windows and macOS. Both governance validators and the local release preflight passed. The [independent API and security review](https://github.com/wjhuang88/talos/pull/1299#issuecomment-7666595183) and [maintainer authorization](https://github.com/wjhuang88/talos/pull/1299#issuecomment-7666916015) were recorded separately. Cancellation within one dependency call remains cooperative.
+
+All five [Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49069543264) passed. The release verifier checked the five downloaded binaries and JSON records for both Linux musl architectures, both macOS architectures and Windows x86_64 MSVC against that head and workspace version 0.11.7. The Linux x86_64 musl Kit had SHA-256 `dd47e4bbbe18b64d3f3cf4e37dba34622b7203f40b661de3668a2d7fd9fe5f64`. The existing v0.11.7 release predates these tools. [Publication and the first released consumer pin](PLUGIN-002-B-testkit-distribution.md) remain in Review.
+
+[Producer #34](https://github.com/wjhuang88/talos-plugins/pull/34) merged as `ab6bac79d65595a1f7557fda66095826d500b600` following [independent review](https://github.com/wjhuang88/talos-plugins/pull/34#issuecomment-7666272056) and [authorization](https://github.com/wjhuang88/talos-plugins/pull/34#issuecomment-7666618577). The two [main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49071073386) targets matched the PR digests above. The separate disposable main root was `b97f404ae490527f5bad573cf46fb82dc1754869bdb6f164256aa873ef91983d` with expiry 2026-12-20T05:21:13Z. The Linux Kit verified the real guests. In a new private store the CLI verified, installed, upgraded, repeated the upgrade and rolled back to 0.2.0. Both stored digests matched and a second rollback was blocked.
+
+The maintainer subsequently requested per-language downloads and a first-run starter set. Preserve the original two-language acceptance. [The parent](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) records the separate outcomes. No release, automatic installation, activation or permission change.
