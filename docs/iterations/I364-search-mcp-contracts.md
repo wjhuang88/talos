@@ -16,8 +16,8 @@ SEARCH-001-D2-T5 / #1287 under #848 and #624. Claim and activation take effect t
 | Claimed At | 2026-12-12 |
 | Governance Claim PR | #1288 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Proposed only. Maintainer merge after scope and ownership recheck establishes authority. Record the actual merge SHA before implementation. |
-| Implementation PR | Not started |
+| Authorization Evidence | Effective via #1288, merge `a7ec788deae60bb856cc2baf78c6629cf846ece9`; CI #5649. Protected implementation review remains required. |
+| Implementation PR | #1293 (Draft) |
 | Last Updated | 2026-12-12 |
 | Handoff / Release Condition | Accepted offline suite with protected review and completion commit, or explicit release with unresolved wire evidence recorded on #848. |
 
@@ -35,3 +35,17 @@ At main 1c5c086, I337 and I339 are complete. Their fixtures and bounded executor
 ## Limits and rollback
 
 Keep ADR-085 A3, dependencies, public schema, configuration, Network/Auto and README defaults unchanged. No live observation, outreach, billing, provider registration or geographic qualification. Document fixture limits in the search reference. If fixture drift risks false admission, revert the isolated implementation and retain strict I339 rejection. Escalate any authority expansion through change control. #848 and #624 remain open.
+
+## Execution evidence (partial)
+
+Documentary negative fixtures in hosted_mcp.rs distinguish published argument shapes from pinned synthetic descriptors. Parallel: https://parallel.ai/learn/web-search-mcp (2026-11-23); Exa: https://github.com/exa-labs/exa-mcp-server/blob/54b04a646d08d8b4d9ec7a480ff5333621ff9958/src/tools/webSearch.ts. These are not captured wire schemas. No production contract change, external requests, or admission. Positive supplier-specific loopback execution is implemented with synthetic descriptors and terminal envelopes; CI verification and real terminal qualification remain pending.
+
+The test-only documentary fixture path reuses prepared execution, bounded encoding, exact descriptor comparison and local TCP receipts. It uses a synthetic terminal envelope; actual supplier terminal mapping remains unqualified. Production builds retain the original fixed schema and query-only request.
+
+The documentary Parallel path also exercises crossed tool identity, baseline schema substitution, schema drift, unpinned outputSchema, extra tools and pagination; each must stop at three local POSTs without sending the query. No supplier endpoint is used.
+
+### Terminal source delta
+
+Exa source at the same pinned commit: https://github.com/exa-labs/exa-mcp-server/blob/54b04a646d08d8b4d9ec7a480ff5333621ff9958/src/tools/searchNotes.ts. `structuredNotices.enabled` defaults to false; `withSearchNotices` returns the original text result when notices are absent and only adds structuredContent when notices are present and the flag is enabled. The default source path is therefore incompatible with the existing typed projection. This is source evidence, not proof of deployed configuration. Parallel's documented JSON payload does not establish the outer MCP envelope. The loopback text-result refusal tests use documentary synthetic envelopes, assert four POSTs and no follow-up. Do not infer typed rows from arbitrary text or enable either supplier on this evidence.
+
+Typed synthetic terminal regression coverage includes exact URL/title/snippet byte limits, one-byte overflow, 20 versus 21 rows, empty results, malformed fields and invalid rows beyond the requested count. Existing cumulative 32 KiB, protocol, session, authority and deadline tests remain in scope. These are offline assertions pending exact-head CI, not evidence of deployed supplier compatibility.

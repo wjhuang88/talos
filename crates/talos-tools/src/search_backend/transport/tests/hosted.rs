@@ -446,6 +446,158 @@ async fn hosted_search_wrong_version_schema_and_error_stop_before_next_send() {
     assert_eq!(server.count(), 4);
 }
 
+// The descriptor and terminal envelope are synthetic, not supplier wire evidence.
+#[tokio::test]
+async fn hosted_search_documentary_calls_use_existing_bounded_loopback() {
+    for (profile, name, arguments, properties, required) in [
+        (
+            Profile::Parallel,
+            "web_search",
+            json!({"objective": "fixture query", "search_queries": ["fixture query"]}),
+            json!({
+                "objective": {"type": "string"},
+                "search_queries": {"type": "array", "items": {"type": "string"}}
+            }),
+            json!(["objective", "search_queries"]),
+        ),
+        (
+            Profile::Exa,
+            "web_search_exa",
+            json!({"query": "fixture query", "numResults": 5}),
+            json!({"query": {"type": "string"}, "numResults": {"type": "number"}}),
+            json!(["query"]),
+        ),
+    ] {
+        let mut tool = descriptor(name);
+        tool["inputSchema"]["properties"] = properties;
+        tool["inputSchema"]["required"] = required;
+        let schema = tool["inputSchema"].clone();
+        let server = Server::new(vec![
+            init_response(),
+            initialized_response(),
+            rpc(2, json!({"tools":[tool]})),
+            rpc(3, result_value()),
+        ]);
+        let prepared = prepare_search(&server, profile, "fixture query".into())
+            .expect("prepare fixture")
+            .with_documentary_fixture(
+                arguments.as_object().expect("fixture arguments").clone(),
+                schema,
+            )
+            .expect("prepare documentary fixture");
+        let (_session, authority) = admit_once(prepared.manifest(), "fixture query");
+        let rows = prepared
+            .execute(authority, dns(server.port))
+            .await
+            .expect("execute documentary fixture");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].url, "https://result.invalid/page");
+        assert_eq!(rows[0].title, "fixture");
+        assert_eq!(rows[0].snippet.as_deref(), Some("text"));
+        assert_eq!(server.count(), 4);
+        let raw = server.request(3);
+        let (_, body) = raw.split_once("\r\n\r\n").expect("split fixture HTTP");
+        let call: Value = serde_json::from_str(body).expect("decode fixture call");
+        assert_eq!(
+            call,
+            json!({"jsonrpc":"2.0","id":3,"method":"tools/call",
+                "params":{"name":name,"arguments":arguments}})
+        );
+    }
+}
+
+#[tokio::test]
+async fn hosted_documentary_parallel_rejects_crossed_and_unpinned_descriptors() {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "objective": {"type": "string"},
+            "search_queries": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["objective", "search_queries"],
+        "additionalProperties": false
+    });
+    let tool = json!({"name":"web_search","inputSchema":schema});
+    let mut crossed = tool.clone();
+    crossed["name"] = json!("web_search_exa");
+    let mut drifted = tool.clone();
+    drifted["inputSchema"]["additionalProperties"] = json!(true);
+    let mut output = tool.clone();
+    output["outputSchema"] = json!({"type":"object"});
+    for list in [
+        json!({"tools":[crossed]}),
+        json!({"tools":[descriptor("web_search")]}),
+        json!({"tools":[drifted]}),
+        json!({"tools":[output]}),
+        json!({"tools":[tool, descriptor("fetch")]}),
+        json!({"tools":[tool],"nextCursor":"fixture"}),
+    ] {
+        let server = Server::new(vec![
+            init_response(),
+            initialized_response(),
+            rpc(2, list),
+            rpc(3, result_value()),
+        ]);
+        let arguments = json!({"objective":"fixture query","search_queries":["fixture query"]});
+        let prepared = prepare_search(&server, Profile::Parallel, "fixture query".into())
+            .expect("prepare fixture")
+            .with_documentary_fixture(
+                arguments.as_object().expect("fixture arguments").clone(),
+                schema.clone(),
+            )
+            .expect("prepare documentary fixture");
+        let (_session, authority) = admit_once(prepared.manifest(), "fixture query");
+        assert!(matches!(
+            prepared.execute(authority, dns(server.port)).await,
+            Err(HostedError::Schema)
+        ));
+        assert_eq!(server.count(), 3);
+        for index in 0..3 {
+            assert!(!server.request(index).contains("fixture query"));
+        }
+    }
+}
+
+// Published argument shapes are documentary fixtures, not deployed descriptors.
+#[tokio::test]
+async fn hosted_search_documentary_supplier_drift_stops_before_query() {
+    for (profile, name, properties, required) in [
+        (
+            Profile::Parallel,
+            "web_search",
+            json!({
+                "objective": {"type": "string"},
+                "search_queries": {"type": "array", "items": {"type": "string"}}
+            }),
+            json!(["objective", "search_queries"]),
+        ),
+        (
+            Profile::Exa,
+            "web_search_exa",
+            json!({"query": {"type": "string"}, "numResults": {"type": "number"}}),
+            json!(["query"]),
+        ),
+    ] {
+        let mut tool = descriptor(name);
+        tool["inputSchema"]["properties"] = properties;
+        tool["inputSchema"]["required"] = required;
+        let server = Server::new(vec![
+            init_response(),
+            initialized_response(),
+            rpc(2, json!({"tools":[tool]})),
+            rpc(3, result_value()),
+        ]);
+        assert!(matches!(
+            execute_search(&server, profile).await,
+            Err(HostedError::Schema)
+        ));
+        assert_eq!(server.count(), 3);
+        for index in 0..3 {
+            assert!(!server.request(index).contains("fixture query"));
+        }
+    }
+}
+
 #[tokio::test]
 async fn hosted_search_rejects_unpinned_output_schema_before_call() {
     for (profile, name) in [
@@ -665,6 +817,48 @@ async fn hosted_search_rejects_mixed_result_modes_without_follow_up() {
         ]);
         assert!(matches!(
             execute_search(&server, Profile::Exa).await,
+            Err(HostedError::Result)
+        ));
+        assert_eq!(server.count(), 4);
+    }
+}
+
+// Documentary text results are not a qualified typed terminal contract.
+#[tokio::test]
+async fn hosted_search_documentary_text_results_remain_terminal_refusals() {
+    let parallel = json!({
+        "search_id": "fixture",
+        "results": [{
+            "url": "https://result.invalid/page",
+            "title": "fixture",
+            "publish_date": null,
+            "excerpts": ["text"]
+        }]
+    });
+    for (profile, name, result) in [
+        (
+            Profile::Parallel,
+            "web_search",
+            json!({"content":[{"type":"text","text":parallel.to_string()}]}),
+        ),
+        (
+            Profile::Exa,
+            "web_search_exa",
+            json!({"content":[{
+                "type":"text",
+                "text":"Title: fixture\nURL: https://result.invalid/page\nHighlights:\ntext",
+                "_meta":{"searchTime":1}
+            }]}),
+        ),
+    ] {
+        let server = Server::new(vec![
+            init_response(),
+            initialized_response(),
+            tool_response(name),
+            rpc(3, result),
+        ]);
+        assert!(matches!(
+            execute_search(&server, profile).await,
             Err(HostedError::Result)
         ));
         assert_eq!(server.count(), 4);
