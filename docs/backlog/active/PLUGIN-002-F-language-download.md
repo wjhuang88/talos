@@ -1,12 +1,16 @@
 # PLUGIN-002-F On-demand language package download
 
-Status: Review for [I368](../../iterations/I368-language-download.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). [Claim #1300](https://github.com/wjhuang88/talos/pull/1300) took effect at `63cf8042d` on main.
+Status: Complete
+
+Completion Commit: 1bc2de4309d5f2ab6fa6b70bade4847ed37c637f
+
+The scope was defined for [I368](../../iterations/I368-language-download.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). [Claim #1300](https://github.com/wjhuang88/talos/pull/1300) took effect at `63cf8042d` on main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-F operator-requested HTTPS retrieval and consented inactive installation of one Rust or Python TBND |
@@ -75,7 +79,7 @@ The process test `cargo test --locked -p talos-cli --test language_download` exe
 
 The first local review reproduced an empty store and lock left behind after a changed second HTTPS offer. The regression test failed on `6c74c526`. A missing lock is now created only after both authenticated offers match. Under that lock the host rechecks the local state bound to consent, including the trust digest, selection and initial directory contents. Existing locks stay in place. All twelve download library tests passed locally, including the absent store, existing parent, empty ID directory, existing lock, competing first installation and fixed offline schema 2 approval digest. The offline lock order is unchanged.
 
-Keep this in Review until the exact submitted host commit has native CI, independent security and API review and maintainer authorization. Record the host SHA and both workflow links at acceptance. No production identity, automatic activation, first-run enrollment, public endpoint, regional mirror qualification, released Kit, multi-provider routing or old producer removal.
+The review required native CI, independent security and API review and maintainer authorization for the exact submitted host commit. No production identity, automatic activation, first-run enrollment, public endpoint, regional mirror qualification, released Kit, multi-provider routing or old producer removal.
 
 ## Windows contention and independent versions
 
@@ -83,4 +87,12 @@ Keep this in Review until the exact submitted host commit has native CI, indepen
 
 The [producer experiment](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7670077052) changed only the Python version in a disposable producer checkout. A disposable host test used those files over loopback HTTPS. Rust 0.3.0 to 0.3.1 and Python 0.4.9 to 0.4.10 passed in both orders, including warm repeats and independent offline rollback. The normal synthetic HTTPS test now uses those distinct version pairs. The optional input from the unchanged producer CI uses 0.3.0 and 0.3.1 for both. These versions are rehearsal data.
 
-The [first Kit run](https://github.com/wjhuang88/talos/actions/runs/49094246674) passed all five platforms. The verifier checked the five binaries with their reports. The Linux x86_64 musl Kit ran twelve checks on the four independent producer files. Those checks apply to the superseded head. Keep [#1302](https://github.com/wjhuang88/talos/pull/1302) in Review until the replacement commit passes the full gates above.
+The [first Kit run](https://github.com/wjhuang88/talos/actions/runs/49094246674) passed all five platforms. The verifier checked the five binaries with their reports. The Linux x86_64 musl Kit ran twelve checks on the four independent producer files. Those checks apply to the superseded head. [#1302](https://github.com/wjhuang88/talos/pull/1302) remained in Review pending replacement checks.
+
+## Acceptance on 2026-12-13
+
+[Implementation #1302](https://github.com/wjhuang88/talos/pull/1302) merged at `1bc2de4309d5f2ab6fa6b70bade4847ed37c637f` from `b820ca4d216f5adb719b04efc52399b5d061fee8` against `2ba74aedfed37c90f027e8d6222fddb9b353e970`. The merge tree matched the reviewed tree `690f9b49024727cc65cb46509395b1c976e509dd`. The independent API and security review in the PR approved the corrected candidate. The [maintainer decision](https://github.com/wjhuang88/talos/pull/1302#issuecomment-7670879394) covered only that commit. Both governance checks and the final claim, feedback and branch checks passed.
+
+The locked local preflight passed with 5,999 passing tests, zero failures and one existing child fixture exercised by its parent. The affected all-feature run passed 716 tests. Formatting, strict Clippy, MSVC test compilation and Kit isolation passed. All twelve [host checks](https://github.com/wjhuang88/talos/actions/runs/49097922459) passed, including the corrected [native Windows test run](https://github.com/wjhuang88/talos/actions/runs/49097922459/job/151029840122). The Windows log confirms the competing first install, unmanaged directory and changed offer regressions each passed. All five [Kit builds and qualifications](https://github.com/wjhuang88/talos/actions/runs/49097922398) passed. Their binaries matched the qualification records. The Linux x86_64 musl Kit had SHA-256 `dd47e4bbbe18b64d3f3cf4e37dba34622b7203f40b661de3668a2d7fd9fe5f64`. Its validate, test and verify commands passed in isolation on each of the four original and upgrade files above.
+
+[Producer #38](https://github.com/wjhuang88/talos-plugins/pull/38) merged the independent evidence at `53fd44e589f75c716d96493dd592aefaf7d9f52e`. The [candidate qualification](#candidate-qualification-on-2026-12-13) and [different version checks](#windows-contention-and-independent-versions) cover the installed bytes, request counts and independent rollback. This completes explicit single-language download and inactive installation only. Keep [#1189](https://github.com/wjhuang88/talos/issues/1189), [#616](https://github.com/wjhuang88/talos/issues/616) and [plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) open. The Test Kit still awaits a separately authorized release. Keep both existing producers until the release, consumption and rollback gates are met.
