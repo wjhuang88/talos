@@ -1,6 +1,6 @@
 # I368 On-demand language package download
 
-Status: Planned
+Status: Active upon #1300 merge
 
 The [PLUGIN-002-F owner](../backlog/active/PLUGIN-002-F-language-download.md) holds this assignment. The table mirrors the owner. Neither this iteration nor [ADR-119](../decisions/119-language-download.md) takes effect until the reviewed governance PR merges.
 
@@ -8,15 +8,15 @@ The [PLUGIN-002-F owner](../backlog/active/PLUGIN-002-F-language-download.md) ho
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-F operator-requested HTTPS retrieval and consented inactive installation of one Rust or Python TBND |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-13 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1300 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested separate language packages on demand. Require independent security and API review, exact-head CI and a separate maintainer decision. No release or automatic activation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record the single-language wire, user approval and install evidence. Leave official bootstrap, discovery and same-session composition with the named owners. |

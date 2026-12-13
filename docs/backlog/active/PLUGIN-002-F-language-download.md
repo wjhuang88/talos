@@ -1,20 +1,20 @@
 # PLUGIN-002-F On-demand language package download
 
-Status: Ready for [I368](../../iterations/I368-language-download.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The assignment, activation and decision require a reviewed merge to main.
+Status: In Progress upon #1300 merge for [I368](../../iterations/I368-language-download.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). The assignment, activation and decision require a reviewed merge to main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-F operator-requested HTTPS retrieval and consented inactive installation of one Rust or Python TBND |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-13 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1300 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer requested separate language packages on demand. Require independent security and API review, exact-head CI and a separate maintainer decision. No release or automatic activation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record the single-language wire, user approval and install evidence. Leave official bootstrap, discovery and same-session composition with the named owners. |
