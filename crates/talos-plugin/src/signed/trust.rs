@@ -1,5 +1,5 @@
 //! Authenticate a complete chain or return its verified prefix for explicit
-//! consent. The prefix is committed in order independently of ZIP admission.
+//! consent. The prefix is committed in order independently of TBND admission.
 
 use super::{
     Error, Guard, Result, digest, local,
@@ -57,7 +57,7 @@ impl Trust {
         else {
             return Ok(None);
         };
-        if state.schema_version != 1
+        if state.schema_version != 2
             || state.bundle_id != id
             || !valid_hash(&state.initial)
             || !valid_hash(&state.history_sha256)
@@ -303,7 +303,7 @@ impl Progress {
             }
             root.strict(&root, None, false)?;
             Trust {
-                schema_version: 1,
+                schema_version: 2,
                 bundle_id: bundle.to_owned(),
                 initial: pin.to_owned(),
                 history_sha256: pin.to_owned(),

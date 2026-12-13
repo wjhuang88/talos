@@ -81,7 +81,7 @@ pub enum Error {
     #[error("release is not eligible for this host")]
     Ineligible,
     /// Unsupported carrier.
-    #[error("only portable language ZIPs can be installed")]
+    #[error("only portable language TBND files can be installed")]
     Unsupported,
     /// Failed digest or length validation.
     #[error("length or SHA-256 mismatch")]
@@ -264,7 +264,7 @@ fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
         }
     }
     let preview = Preview {
-        schema_version: 1,
+        schema_version: 2,
         operation: req.action,
         source: req.source,
         destination: req.root,
@@ -291,7 +291,7 @@ fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
     })
 }
 
-/// Preview verified metadata without opening the candidate ZIP or writing.
+/// Preview verified metadata without opening the candidate TBND file or writing.
 /// A blocked preview can authorize only its verified trust progress.
 pub fn preview<'a>(
     req: &Request<'a>,
@@ -301,7 +301,7 @@ pub fn preview<'a>(
     guarded(limits, cancelled, |guard| Ok(plan(req, guard)?.preview))
 }
 
-/// Read-only verification including the ZIP, all components and the prior selection.
+/// Read-only verification including the TBND file, all components and the prior selection.
 /// This never records a new revocation.
 pub fn verify<'a>(
     req: &Request<'a>,
@@ -373,7 +373,7 @@ pub struct Status {
     eligibility: &'static str,
 }
 
-/// Verify the selected ZIP and check its eligibility under persisted offline evidence.
+/// Verify the selected TBND file and check its eligibility under persisted offline evidence.
 pub fn status(
     root: &Path,
     id: &str,

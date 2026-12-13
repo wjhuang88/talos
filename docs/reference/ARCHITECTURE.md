@@ -673,8 +673,10 @@ and alternative carriers such as Lua are not current capabilities. Plugin manife
 skills, tools, and hooks, but executable registration remains explicit at the product composition
 root.
 
-The optional `talos-plugin/archive` feature exposes the [ADR-116](../decisions/116-portable-language-archives.md)
-offline reader. `PortableArchive::read` checks a bounded ZIP in memory and lends immutable
+The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
+offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one
+Zstandard frame in memory. The Rust decoder limits its window to 8 MiB before allocation and
+checks the exact output, per-file SHA-256 and end of input. The reader lends immutable
 component and asset bytes. The [Test Kit](../../crates/talos-plugin-testkit/README.md) uses this same
 reader for static validation. Its explicit dynamic checks use the existing bounded WASM
 admission and execution path against those bytes. The reader does not confer publisher trust,
@@ -686,7 +688,8 @@ before model setup. [ADR-117](../decisions/117-signed-offline-bundle-installatio
 the transport-free TUF verifier to a closed Ed25519 profile. Talos authenticates the operator's
 initial pin, verifies target selection and binds consent to the complete preview. The per-ID
 writer persists verified trust progress separately from immutable version directories and the
-atomic current/previous selection. The shared reader inspects the exact signed ZIP. Installation
+atomic current/previous selection. Target custom schema 2 binds the whole `.tbnd` file.
+The shared reader inspects the exact signed bytes before storage as `bundle.tbnd`. Installation
 performs no activation, permission grant, network access or guest execution. The separate
 [Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing feature.
 
