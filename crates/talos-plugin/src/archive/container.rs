@@ -1,15 +1,18 @@
-//! Bound the central directory before indexing and stream each file with a hard cap.
+//! The single TBND v1 envelope and bounded Zstandard frame (ADR-118).
 
-use super::{ArchiveError, Result};
-use std::collections::BTreeMap;
-use std::io::{Cursor, Read};
-use zip::unstable::format::blocks::{Zip32CentralDirectoryEnd, ZipCentralEntryBlock};
-use zip::{CompressionMethod, ZipArchive, unstable::read::ZipIterable};
+use super::{ArchiveError, Manifest, Result};
+use crate::install::verify_artifact_digest;
+use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeMap, io::Read};
 
-const MAX_ENTRIES: usize = 256;
-const MAX_TOTAL: u64 = 256 * 1024 * 1024;
-const MAX_FILE: u64 = 64 * 1024 * 1024;
-const MAX_MANIFEST: u64 = 1024 * 1024;
+const MAX_FILES: usize = 255;
+const MAX_TOTAL: usize = 256 * 1024 * 1024;
+const MAX_FILE: usize = 64 * 1024 * 1024;
+const MAX_MANIFEST: usize = 1024 * 1024;
+const MAX_WINDOW: u64 = 8 * 1024 * 1024;
+// Bound work even if a frame emits little or no data per block.
+const MAX_BLOCKS: usize = 65_536;
 
 pub(super) fn safe_path(path: &str) -> bool {
     path.len() <= 240
@@ -31,118 +34,157 @@ pub(super) fn safe_path(path: &str) -> bool {
         })
 }
 
-fn invalid_zip(error: zip::result::ZipError) -> ArchiveError {
-    ArchiveError(format!("invalid ZIP: {error}"))
+pub(super) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
+    let (header, rest) = bytes
+        .split_first_chunk::<16>()
+        .ok_or_else(|| ArchiveError("missing TBND header".into()))?;
+    let [magic, version, manifest, payload] = header.as_chunks::<4>().0 else {
+        return Err(ArchiveError("invalid TBND header".into()));
+    };
+    if magic != b"TBND" || u32::from_le_bytes(*version) != 1 {
+        return Err(ArchiveError("expected a TBND v1 file".into()));
+    }
+    let m = u32::from_le_bytes(*manifest) as usize;
+    let p = u32::from_le_bytes(*payload) as usize;
+    if !(1..=MAX_MANIFEST).contains(&m) || p == 0 || m.checked_add(p) != Some(rest.len()) {
+        return Err(ArchiveError("invalid TBND lengths".into()));
+    }
+    Ok(rest.split_at(m))
 }
 
-// Walk the same directory before indexing it. The general ZIP reader accepts
-// trailing bytes and ignores the starting disk recorded for individual files.
-fn directory_bounds(bytes: &[u8]) -> Result<(usize, u64)> {
-    let mut directory =
-        ZipIterable::try_new(Cursor::new(bytes), Default::default()).map_err(invalid_zip)?;
-    let count = directory.len();
-    if !(2..=MAX_ENTRIES).contains(&count) {
-        return Err(ArchiveError("invalid ZIP entry count".into()));
+pub(super) fn read(
+    manifest: &Manifest,
+    manifest_len: usize,
+    frame: &[u8],
+    check: &dyn Fn() -> Result<()>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
+    if manifest.components.len() + manifest.assets.len() > MAX_FILES {
+        return Err(ArchiveError("more than 255 TBND entries".into()));
     }
-    let entries = directory.files().map_err(invalid_zip)?;
-    let start = entries.reader_mut().position();
-    let mut remaining = MAX_TOTAL;
-    for entry in entries.by_ref() {
-        let entry = entry.map_err(invalid_zip)?;
-        let mut raw = &bytes[entry.central_header_start() as usize..];
-        let block = ZipCentralEntryBlock::parse(&mut raw).map_err(invalid_zip)?;
-        if block.disk_number != 0
-            || !raw.starts_with(entry.name_raw())
-            || block.file_name_length as usize != entry.name_raw().len()
-        {
-            return Err(ArchiveError(
-                "invalid ZIP entry disk or name override".into(),
-            ));
-        }
-        let limit = if entry.name_raw() == b"manifest.toml" {
-            MAX_MANIFEST
-        } else {
-            MAX_FILE
-        };
-        if entry.size() > limit.min(remaining) {
-            return Err(ArchiveError("expanded ZIP size exceeds limit".into()));
-        }
-        remaining -= entry.size();
-    }
-    let reader = entries.reader_mut();
-    let end = reader.position();
-    let footer = Zip32CentralDirectoryEnd::parse(reader).map_err(invalid_zip)?;
-    if reader.position() != bytes.len() as u64
-        || footer.disk_number != 0
-        || footer.disk_with_central_directory != 0
-        || usize::from(footer.number_of_files_on_this_disk) != count
-        || usize::from(footer.number_of_files) != count
-        || u64::from(footer.central_directory_offset) != start
-        || u64::from(footer.central_directory_size) != end - start
-    {
-        return Err(ArchiveError("ambiguous or spanned ZIP directory".into()));
-    }
-    Ok((count, start))
-}
-
-pub(super) fn read(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
-    let (count, start) = directory_bounds(bytes)?;
-    let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(invalid_zip)?;
-    if zip.len() != count || zip.offset() != 0 || zip.central_directory_start() != start {
-        return Err(ArchiveError(
-            "duplicate ZIP name or ambiguous directory".into(),
-        ));
-    }
-    zip.validate_header_consistency().map_err(invalid_zip)?;
-    let mut files = BTreeMap::new();
-    for i in 0..count {
-        let file = zip.by_index(i).map_err(invalid_zip)?;
-        let name = file.name().map_err(invalid_zip)?.into_owned();
-        if !safe_path(&name)
-            || name.as_bytes() != file.name_raw()
-            || (name != "manifest.toml"
-                && matches!(
-                    name.rsplit('/').next(),
-                    Some("manifest.toml" | "talos-plugin.toml")
-                ))
+    let mut entries = BTreeMap::new();
+    let mut total = 0;
+    let components = manifest
+        .components
+        .iter()
+        .map(|c| (&c.entry, c.size, &c.digest));
+    let assets = manifest
+        .assets
+        .iter()
+        .map(|a| (&a.entry, a.size, &a.digest));
+    for (name, size, digest) in components.chain(assets) {
+        if !safe_path(name)
+            || matches!(
+                name.rsplit('/').next(),
+                Some("manifest.toml" | "talos-plugin.toml")
+            )
         {
             return Err(ArchiveError(
                 "unsafe entry name or competing manifest".into(),
             ));
         }
-        if !file.is_file()
-            || file.encrypted()
-            // Reject DOS volume labels, directories, devices and reparse points.
-            || file.external_attributes() & (0x08 | 0x10 | 0x40 | 0x400) != 0
-            || file
-                .unix_mode()
-                .is_some_and(|mode| !matches!(mode & 0o170000, 0 | 0o100000))
-            || !matches!(
-                file.compression(),
-                CompressionMethod::Stored | CompressionMethod::Deflated
-            )
-        {
-            return Err(ArchiveError(format!("{name}: unsupported ZIP entry")));
+        if size > MAX_FILE || size > MAX_TOTAL - manifest_len - total {
+            return Err(ArchiveError("expanded TBND size exceeds limit".into()));
         }
-        let size = file.size();
-        let mut data = Vec::new();
-        file.take(size + 1)
-            .read_to_end(&mut data)
-            .map_err(|e| ArchiveError(format!("{name}: ZIP read failed: {e}")))?;
-        if data.len() as u64 != size {
-            return Err(ArchiveError(format!("{name}: expanded length mismatch")));
-        }
-        if files.insert(name, data).is_some() {
-            return Err(ArchiveError("duplicate entry".into()));
+        total += size;
+        if entries.insert(name.as_str(), (size, digest)).is_some() {
+            return Err(ArchiveError(format!("duplicate TBND entry: {name}")));
         }
     }
-    for name in files.keys() {
+    for name in entries.keys() {
         if name
             .match_indices('/')
-            .any(|(i, _)| files.contains_key(&name[..i]))
+            .any(|(i, _)| entries.contains_key(&name[..i]))
         {
             return Err(ArchiveError(format!("{name}: file and directory conflict")));
         }
     }
+    let mut decoder = Payload::new(frame, total)?;
+    let mut files = BTreeMap::new();
+    // All paths are ASCII. This order is independent of manifest declaration order.
+    for (path, (size, digest)) in entries {
+        let mut data = vec![0; size];
+        let mut hash = Sha256::new();
+        for chunk in data.chunks_mut(64 * 1024) {
+            check()?;
+            decoder.fill(chunk, check)?;
+            hash.update(chunk);
+        }
+        verify_artifact_digest(hash, digest)
+            .map_err(|_| ArchiveError(format!("{path}: digest mismatch")))?;
+        files.insert(path.to_owned(), data);
+    }
+    decoder.finish(check)?;
     Ok(files)
+}
+
+struct Payload<'a> {
+    decoder: FrameDecoder,
+    remaining: &'a [u8],
+}
+
+impl<'a> Payload<'a> {
+    fn new(mut frame: &'a [u8], expected: usize) -> Result<Self> {
+        // Only the content size and single segment bits are permitted. A zero
+        // descriptor would omit the content size, even for a zero-byte payload.
+        if !frame.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+            || !frame
+                .get(4)
+                .is_some_and(|&flags| flags != 0 && flags & 0x1f == 0)
+        {
+            return Err(ArchiveError("unsupported TBND Zstandard frame".into()));
+        }
+        let mut decoder = FrameDecoder::new();
+        decoder.set_max_window_size(MAX_WINDOW);
+        decoder
+            .init(&mut frame)
+            .map_err(|_| ArchiveError("invalid Zstandard header or oversized window".into()))?;
+        if decoder.content_size() != expected as u64 {
+            return Err(ArchiveError("Zstandard content size mismatch".into()));
+        }
+        Ok(Self {
+            decoder,
+            remaining: frame,
+        })
+    }
+
+    fn advance(&mut self, check: &dyn Fn() -> Result<()>) -> Result<()> {
+        while self.decoder.can_collect() == 0 && !self.decoder.is_finished() {
+            check()?;
+            if self.decoder.blocks_decoded() >= MAX_BLOCKS {
+                return Err(ArchiveError("too many Zstandard blocks".into()));
+            }
+            self.decoder
+                .decode_blocks(&mut self.remaining, BlockDecodingStrategy::UptoBlocks(1))
+                .map_err(|_| ArchiveError("invalid Zstandard block".into()))?;
+        }
+        Ok(())
+    }
+
+    fn fill(&mut self, mut output: &mut [u8], check: &dyn Fn() -> Result<()>) -> Result<()> {
+        while !output.is_empty() {
+            self.advance(check)?;
+            let n = self
+                .decoder
+                .read(output)
+                .map_err(|_| ArchiveError("Zstandard read failed".into()))?;
+            if n == 0 {
+                return Err(ArchiveError("short TBND payload".into()));
+            }
+            output = &mut output[n..];
+        }
+        Ok(())
+    }
+
+    fn finish(mut self, check: &dyn Fn() -> Result<()>) -> Result<()> {
+        self.advance(check)?;
+        if !self.decoder.is_finished()
+            || self.decoder.can_collect() != 0
+            || !self.remaining.is_empty()
+        {
+            return Err(ArchiveError(
+                "excess TBND payload or trailing frame data".into(),
+            ));
+        }
+        Ok(())
+    }
 }

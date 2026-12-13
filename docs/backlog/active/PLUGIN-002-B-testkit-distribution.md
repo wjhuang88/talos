@@ -29,6 +29,8 @@ In a clean directory without a Talos checkout, use the downloaded executable to 
 
 Schema 2 archive validation, signed Bundle publication, selection of an official storage provider and production trust decisions remain with the parent delivery stages. This slice publishes the tool with its actual supported contract and records that limit in the release metadata.
 
+[I367](../../iterations/I367-tbnd.md) supersedes the pre-release ZIP input. For a new handoff require the [TBND qualification record](../../../crates/talos-plugin-testkit/README.md) on each platform. Preserve the earlier run below as historical directory-mode evidence. Publication remains deferred by the maintainer.
+
 ## Candidate verification and handoff
 
 [Candidate run 48940300434](https://github.com/wjhuang88/talos/actions/runs/48940300434) built the five platform binaries at `914a08399b56d4ddbc58d5214797138b189dc8be`. Each runner checked the version, exercised ABI 1 and 2 and rejected a modified guest. The release verifier accepted the five downloaded executables and their qualification records together. The Linux x86_64 musl executable had SHA-256 `b845ee19e83d847fbdeada59297e6caba7d816f89908b4de60020693a812ab0d`. It verified the standalone example and the Rust and Python packages from [plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/48953063782).

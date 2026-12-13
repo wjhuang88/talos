@@ -1,7 +1,7 @@
 //! Whole-index checks and host-specific lookup. Native execution is out of scope.
 
 use super::{
-    Error, Result, digest,
+    Error, Guard, Result,
     profile::{Envelope, Hashes, Role},
     valid_hash,
 };
@@ -74,12 +74,12 @@ pub(super) fn version(text: &str) -> Result<[u64; 3]> {
 impl Target {
     pub(super) fn name(&self) -> String {
         let id = &self.custom;
-        format!("{}-{}-{}.zip", id.bundle_id, id.version, id.target)
+        format!("{}-{}-{}.tbnd", id.bundle_id, id.version, id.target)
     }
 
     pub(super) fn validate(&self, bundle: &str) -> Result<()> {
         let id = &self.custom;
-        if id.schema_version != 1
+        if id.schema_version != 2
             || id.bundle_id != bundle
             || !valid_version(&id.version)
             || (id.target != "portable" && !PLATFORMS.iter().any(|p| p.3 == id.target))
@@ -91,14 +91,31 @@ impl Target {
         Ok(())
     }
 
-    pub(super) fn admit(&self, bytes: &[u8]) -> Result<()> {
+    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
         if self.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
-        if self.length != bytes.len() || self.hashes.sha256 != digest(bytes) {
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        for chunk in bytes.chunks(64 * 1024) {
+            guard.check()?;
+            hash.update(chunk);
+        }
+        if self.length != bytes.len() || self.hashes.sha256 != hex::encode(hash.finalize()) {
             return Err(Error::Integrity);
         }
-        let archive = PortableArchive::read(bytes).map_err(|_| Error::Archive)?;
+        let cancelled = std::cell::Cell::new(false);
+        let archive = PortableArchive::read_guarded(bytes, &|| {
+            cancelled.set(guard.check().is_err());
+            cancelled.get()
+        })
+        .map_err(|_| {
+            if cancelled.get() {
+                Error::Cancelled
+            } else {
+                Error::Archive
+            }
+        })?;
         if archive.id() != self.custom.bundle_id || archive.version() != self.custom.version {
             return Err(Error::Identity);
         }
@@ -160,9 +177,9 @@ mod tests {
         let id = "languages";
         let release = "1.0.0";
         let add = |body: &mut serde_json::Value, target: &str| {
-            body["targets"][format!("{id}-{release}-{target}.zip")] = json!({
+            body["targets"][format!("{id}-{release}-{target}.tbnd")] = json!({
                 "length":1,"hashes":{"sha256":"0".repeat(64)},
-                "custom":{"schema_version":1,"bundle_id":id,"version":release,"target":target}
+                "custom":{"schema_version":2,"bundle_id":id,"version":release,"target":target}
             });
         };
         let parse = |body: &serde_json::Value| -> Result<Envelope> {
@@ -179,7 +196,12 @@ mod tests {
         for &(os, cpu, abi, triple) in PLATFORMS {
             let target = index.select_for(release, platform(os, cpu, abi))?;
             assert_eq!(target.custom.target, triple);
-            assert!(matches!(target.admit(&[0]), Err(Error::Unsupported)));
+            let outcome = crate::signed::guarded(
+                crate::ResolutionLimits::default(),
+                || false,
+                |guard| target.admit(&[0], guard),
+            );
+            assert!(matches!(outcome, Err(Error::Unsupported)));
         }
         assert_eq!(platform("windows", "x86_64", "gnu"), None);
         assert_eq!(platform("linux", "riscv64", "gnu"), None);

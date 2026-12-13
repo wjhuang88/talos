@@ -10,7 +10,7 @@ rust-version.workspace = true
 
 [features]
 signed-bundles = ["archive", "dep:tuffet", "dep:jiff", "dep:ed25519-dalek", "dep:hex"]
-archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:zip"]
+archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd"]
 wasm = ["dep:wasmtime"]
 code-intelligence = ["talos-text/code-intelligence"]
 
@@ -35,8 +35,8 @@ toml = "1.1.5"
 tracing = "0.1"
 wasmparser = { version = "0.258.0", default-features = false, features = ["std", "validate", "features", "simd"], optional = true }
 wasmtime = { version = "48.0.1", optional = true, default-features = false, features = ["cranelift", "runtime", "parallel-compilation", "wat"] }
-# ZipIterable bounds directory parsing before indexing. Its upstream API requires an exact pin.
-zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+# ADR-118 disallows frame checksums. The host verifies SHA-256 over all entries.
+ruzstd = { version = "=0.9.1", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
 getrandom = "0.4"
