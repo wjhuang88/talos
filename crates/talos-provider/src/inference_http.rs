@@ -142,3 +142,6 @@ pub(crate) mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+mod native_tests;
