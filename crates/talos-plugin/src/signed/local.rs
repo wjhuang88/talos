@@ -178,8 +178,11 @@ pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u
     if !info.is_file() || info.len() > limit as u64 {
         return Err(Error::Integrity);
     }
+    if let Some(budget) = &guard.budget {
+        budget.reserve_read(info.len() as usize)?;
+    }
     let mut bytes = Vec::with_capacity(info.len() as usize);
-    let mut limited = input.take(limit as u64 + 1);
+    let mut limited = input.take(info.len());
     let mut buffer = [0; 64 * 1024];
     loop {
         guard.check()?;
@@ -189,7 +192,7 @@ pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u
         }
         bytes.extend_from_slice(&buffer[..n]);
     }
-    if bytes.len() != info.len() as usize {
+    if bytes.len() != info.len() as usize || limited.get_ref().metadata()?.len() != info.len() {
         return Err(Error::Integrity);
     }
     Ok(bytes)

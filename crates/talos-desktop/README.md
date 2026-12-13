@@ -33,6 +33,16 @@ The task page scrolls when its contents exceed the available window area. Output
 its contents and shares that page scroll; there is no nested vertical output scroller.
 Choose the original workspace before opening **Recent tasks**, then select **Resume**.
 
+## Local bundles
+
+In `--live` mode, open **Settings** and check **Local bundles**. In Chinese choose
+**设置** and **本地插件包**. Use **Refresh** after an install or a policy change.
+This background [inspection](../../docs/reference/LOCAL-BUNDLES.md) reads the default
+private store without starting a provider request. It reports cached versions, exclusions
+and local eligibility. This view checks managed files only, so session use remains unknown.
+Leaving Settings or closing the window cancels the pending request. The fixture prototype
+does not inspect installed packages.
+
 ## Current behavior and limits
 
 - One in-memory conversation, one active turn, one workspace per host. Restart

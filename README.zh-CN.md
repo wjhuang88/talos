@@ -252,6 +252,10 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。已发布的 v0.11.7 尚无这些命令。
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
 
+源码构建可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
+重启后也可在 TUI 输入 `/plugins`，或打开 Desktop 实时模式的“设置”查看版本、校验结果和排除记录。
+发现插件不会自动下载、启用或授予权限。
+
 ## 开发
 
 ### 从源码构建
@@ -558,7 +562,7 @@ TUI 中可用的斜杠命令：
 | `/quit`、`/exit` | 退出 Talos |
 | `/status` | 显示会话信息（模型、token 用量） |
 | `/compact` | 未发布，TUI/inline：压缩模型上下文，保留原始历史；在完整工具批次边界或回合结束后执行 |
-| `/plugins` | 显示已显式加载的本地插件包及其已注册能力 |
+| `/plugins` | 显示已加载的本地插件包及其注册能力，源码版另显示本地插件包诊断 |
 | `/mcp` | 显示 MCP 服务状态和已观察到的工具来源 |
 | `/skills` | 列出运行时可用技能和当前激活状态 |
 | `/skills activate <name>` | 激活一个 Skill 主体，加入后续模型请求上下文 |
@@ -698,8 +702,7 @@ TUI 中的批准结果会保留对应工具名；临时 `Calling tools...` 兼�
 talos --plugin /path/to/plugin-package
 ```
 
-多个包可重复传入 `--plugin`；`/plugins` 只显示成功加载的包和已注册能力。未指定时原有
-行为不变。
+多个包可重复传入 `--plugin`。`/plugins` 显示成功加载的包和已注册能力。源码版还会单独列出托管目录中的插件包，无需传入 `--plugin`。
 
 ## MCP 工具
 

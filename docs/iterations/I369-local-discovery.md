@@ -1,8 +1,8 @@
 # I369 Local Bundle discovery and diagnostics
 
-Status: Active upon reviewed #1304 merge
+Status: Review
 
-The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) holds this assignment. This table mirrors the proposed claim under #1189. Implementation may begin only from its effective merge or a later target commit.
+The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) holds this assignment. This table mirrors the claim established by [#1304](https://github.com/wjhuang88/talos/pull/1304) under #1189.
 
 ## Collaboration Claim
 
@@ -18,7 +18,7 @@ The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) hold
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested independent language downloads and first-run delivery under #1189. Require independent security and API review, exact-head checks and a separate maintainer decision. No activation or release. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-13 |
+| Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Record the independent language inputs, verified local diagnostics across applications, SDK opt-in, and no-execution evidence. Leave first-use prompts, bootstrap and routing with their respective owners. |
 
 ## Selection and disposition
@@ -38,3 +38,7 @@ Exercise each [scan limit](../decisions/120-local-bundle-discovery.md#bounded-in
 ## Exclusions and recovery
 
 Disable inspection on regression. Preserve the private store and opt-out choices. No network requests, remote catalogs, install prompts, automatic updates, activation, deletion, new provider selection, production keys or releases. Return bootstrap and first use to the parent. Record evidence for this iteration only.
+
+## Execution
+
+The [owner verification record](../backlog/active/PLUGIN-002-G-local-discovery.md#local-verification-on-2026-12-14) links the independent producer, four input digests, local test results and remaining gates. Use the [operator procedure](../reference/LOCAL-BUNDLES.md) for CLI, TUI and live Desktop checks. Only the opt-in [SDK call](../reference/RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) accepts caller session observations outside the TUI. Keep first interactive use, initial setup and activation under the [parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand).

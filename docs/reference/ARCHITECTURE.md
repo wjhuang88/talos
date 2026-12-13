@@ -704,6 +704,13 @@ Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The s
 [Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
 No ordinary startup, SDK, model or workspace input can initiate this command.
 
+[ADR-120](../decisions/120-local-bundle-discovery.md) adds [read-only discovery](LOCAL-BUNDLES.md)
+inside `talos-plugin/signed-bundles`. The inspector tries existing shared locks and reuses the
+signed store and static TBND validators. It keeps local evidence, exclusions, conflicts and actual
+session observations separate. The CLI owns `bundle list` and local TUI scheduling. Desktop
+schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
+host's private root. No discovery result enters model context, session persistence or activation.
+
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and
 persisted files unchanged. Tool bindings are checked against actual WASM imports and `run` export

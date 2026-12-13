@@ -71,6 +71,7 @@ pub(crate) struct PreparedTuiRuntime {
     runtime_config: Config,
     runtime_skills: RuntimeSkills,
     loaded_plugin_packages: Vec<LoadedPluginPackage>,
+    discovery_sources: Arc<[talos_plugin::signed::discovery::Source]>,
     language_provider_context: Option<crate::registry::LoadedLanguageContext>,
     session: Session,
     workspace_root: PathBuf,
@@ -86,6 +87,7 @@ impl PreparedTuiRuntime {
             model_context_limit,
         };
         let (handle, mut actor) = AppServerSession::new(self.agent, session_config);
+        crate::session_transition::attach_discovery_sources(&handle.sq_tx, self.discovery_sources);
         actor.set_persistence(
             self.session,
             session_metadata_for_model(&self.runtime_config.model, &self.runtime_config.provider),
@@ -239,6 +241,11 @@ impl TuiRuntimeBuilder {
             register_loaded_tui_plugins(&mut registry, loaded_plugins)
                 .map_err(anyhow::Error::msg)?;
 
+        let discovery_sources = crate::registry::discovery_sources(
+            &registry,
+            &self.plugin_packages,
+            &loaded_plugin_packages,
+        );
         let fallback = self.approval_handler.clone();
         let auto_control = self
             .auto_control
@@ -330,6 +337,7 @@ impl TuiRuntimeBuilder {
             mcp_runtime,
             runtime_config,
             runtime_skills,
+            discovery_sources,
             loaded_plugin_packages,
             language_provider_context,
             session: session.clone(),
