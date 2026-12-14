@@ -1,6 +1,6 @@
 # ADR-123 Local language capability reporting
 
-Status: Proposed for [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) in [I372](../iterations/I372-language-capabilities.md). Effective only on reviewed governance merge.
+Status: Accepted on merge of [#1314](https://github.com/wjhuang88/talos/pull/1314) for [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) in [I372](../iterations/I372-language-capabilities.md). Effective only on reviewed governance merge.
 
 ## Problem
 

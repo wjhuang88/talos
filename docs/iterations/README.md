@@ -595,4 +595,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I372 Local language capabilities
 
-[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) is Planned under #616. The assignment and activation require a reviewed governance merge.
+[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) is Active under #616 upon merge of #1314. The scope is limited to language identity and read-only build diagnostics.

@@ -1,22 +1,22 @@
 # LANG-004-C Local language capabilities
 
-Status: Ready / Unclaimed
+Status: In Progress
 
-[LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language identity and routing. [I370](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) and [I371](LANG-004-B-cli-language-routing.md#acceptance-on-2026-12-14) delivered the explicit consumers. This proposal pairs [I372](../../iterations/I372-language-capabilities.md) with [ADR-123](../../decisions/123-language-capabilities.md). The claim, activation and decision take effect only when the finalized governance PR reaches main.
+[LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language identity and routing. [I370](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) and [I371](LANG-004-B-cli-language-routing.md#acceptance-on-2026-12-14) delivered the explicit consumers. This work pairs [I372](../../iterations/I372-language-capabilities.md) with [ADR-123](../../decisions/123-language-capabilities.md). The claim, activation and decision take effect only when the finalized governance PR reaches main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-C shared language identities and read-only build capabilities for CLI diagnostics |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1314 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [PR #1314](https://github.com/wjhuang88/talos/pull/1314) requires both governance validators, checks on the proposed commit, independent technical review and a separate maintainer decision because the reviewers share the GitHub account. The claim takes effect only on merge to main. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove parity of existing language inputs and show local capabilities without executing a guest. Keep first use, managed state and trust with #1189. |
