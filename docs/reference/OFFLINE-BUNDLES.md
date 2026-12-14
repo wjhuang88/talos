@@ -10,6 +10,8 @@ For a previous ZIP rehearsal, preserve the original directory. Rebuild from sour
 
 Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
 
+To [change one exclusion](LOCAL-BUNDLES.md#record-exclusions), preview `talos bundle policy talos-language-rust disabled` and repeat with the reviewed `--approve SHA256`. Use `removed` to retain a removal decision without deleting the package or `clear` to clear the entry. Installation and rollback preserve exclusions. A locally verified version can appear as eligible in `status` while `list` excludes it from consideration.
+
 ## What the signature establishes
 
 The public `metadata/1.root.json` contains Ed25519 verification keys and the signature threshold for each role. The independently authenticated fingerprint pins that file. The root authorizes the timestamp, snapshot and targets roles. Talos checks their signatures, versions, expiry and linked digests. The targets role binds the entire TBND file to a Bundle ID, version and platform. A trusted signature establishes origin and integrity within that trust policy. It cannot guarantee safe code or grant permission to execute it.
@@ -110,7 +112,7 @@ Status checks the local TBND file and the stored evidence at the displayed UTC t
 
 Use an empty directory for a first installation. Talos checks the per-Bundle directory before accepting approval and again under the lock. Until a verified `trust.json` exists, the only recognized entries are the empty installer lock and an interrupted initialization file named for the digest of the exact first trust record. Talos can resume a matching prefix. Unexpected contents block installation and are left in place. Preserve them for inspection.
 
-After an interruption, run status, verify the request again and review a fresh approval. The next approved writer removes abandoned staging and reuses a matching complete version. Corrupt storage or a conflicting identity fails closed. Preserve the store for diagnosis. Use the existing explicit directory workflow if needed. A mirror change requires fresh approval and the same root binding.
+After an interrupted installation, run status, verify the request again and review a fresh approval. The next approved installer removes its reserved staging files and reuses a matching complete version. Leave `discovery.pending` alone and follow [policy recovery](LOCAL-BUNDLES.md#recover-an-interrupted-edit) separately. Corrupt storage or a conflicting identity fails closed. Preserve the store for diagnosis. Use the existing explicit directory workflow if needed. A mirror change requires fresh approval and the same root binding.
 
 For a missing or conflicting root, retrieve the contiguous versioned history from a trusted publisher. A single request can advance by 32 roots. If more remain, inspect the verified prefix and explicitly approve that progress, then start again from the newly recorded root. Never skip intermediate versions. Ordinary renewal keeps rollback protection. Authorized replacement of timestamp or snapshot keys invalidates the old online chain until all roles verify again.
 

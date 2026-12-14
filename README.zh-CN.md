@@ -261,6 +261,10 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 重启后也可在 TUI 输入 `/plugins`，或打开 Desktop 实时模式的“设置”查看版本、校验结果和排除记录。
 发现插件不会自动下载、启用或授予权限。
 
+用 `talos bundle policy talos-language-rust disabled` 预览[本地排除设置](docs/reference/LOCAL-BUNDLES.md#record-exclusions)。
+核对目录、包 ID 和变更后，在原命令后加 `--approve` 和预览中的确认摘要。将 `disabled` 换成
+`removed` 可记录移除意向并保留文件，换成 `clear` 可清除这条记录。以上操作都不会改变运行中的会话。
+
 ## 开发
 
 ### 从源码构建

@@ -71,3 +71,83 @@ fn private_root_missing_then_policy_only_is_read_only_and_redacted() -> anyhow::
     }
     Ok(())
 }
+
+#[test]
+fn policy_changes_require_a_preview_and_only_edit_the_managed_root() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let home = tmp.path().canonicalize()?;
+    let project = home.join("project");
+    let decoy = project.join(".talos/bundles");
+    fs::create_dir_all(&decoy)?;
+    let decoy_file = decoy.join("discovery.json");
+    fs::write(&decoy_file, b"project choices")?;
+    fs::create_dir(home.join(".talos"))?;
+    fs::write(home.join(".talos/config.toml"), b"invalid = [")?;
+    let store = home.join(".talos/bundles");
+    let policy = store.join("discovery.json");
+    let id = "talos-language-rust";
+    let run = |choice: &str, approval: Option<&str>| {
+        let mut cli = talos(&home, &project);
+        cli.args([
+            "--plugin",
+            "nonexistent",
+            "bundle",
+            "policy",
+            id,
+            choice,
+            "--root",
+        ])
+        .arg(&store);
+        if let Some(token) = approval {
+            cli.args(["--approve", token]);
+        }
+        cli.output()
+    };
+    for invalid in ["enable", "uninstall", "Disabled"] {
+        assert_eq!(run(invalid, None)?.status.code(), Some(2));
+    }
+    for (choice, expected) in [
+        ("disabled", Some("disabled")),
+        ("removed", Some("removed")),
+        ("clear", None),
+    ] {
+        let before = fs::read(&policy).ok();
+        let pending = run(choice, None)?;
+        assert!(pending.status.success(), "{pending:?}");
+        assert_eq!(pending.stdout, run(choice, None)?.stdout);
+        let value: serde_json::Value = serde_json::from_slice(&pending.stdout)?;
+        assert_eq!(value["preview"]["destination"], serde_json::json!(store));
+        assert_eq!(value["preview"]["bundle_id"], id);
+        assert_eq!(
+            value["preview"]["requested_exclusion"],
+            serde_json::json!(expected)
+        );
+        assert_eq!(value["preview"]["will_write"], true);
+        let token = value["approval_sha256"].as_str().expect("digest");
+        assert_eq!(token.len(), 64);
+        assert_eq!(run(choice, Some(&"0".repeat(64)))?.status.code(), Some(1));
+        assert_eq!(fs::read(&policy).ok(), before);
+        if before.is_none() {
+            assert!(!store.exists());
+        }
+        let applied = run(choice, Some(token))?;
+        assert!(applied.status.success(), "{applied:?}");
+        assert_eq!(run(choice, Some(token))?.status.code(), Some(1));
+        let list = talos(&home, &project)
+            .args(["bundle", "list", "--root"])
+            .arg(&store)
+            .output()?;
+        let report: serde_json::Value = serde_json::from_slice(&list.stdout)?;
+        assert_eq!(report["issues"], serde_json::json!([]));
+        assert_eq!(report["rows"][1]["bundle_id"], id);
+        assert_eq!(report["rows"][1]["exclusion"], serde_json::json!(expected));
+        assert_eq!(report["rows"][1]["evidence"], "missing");
+        assert_eq!(fs::read_dir(&store)?.count(), 1);
+        assert_eq!(fs::read(&decoy_file)?, b"project choices");
+    }
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(policy)?)?,
+        serde_json::json!({"schema_version":1,"exclusions":{}})
+    );
+    Ok(())
+}

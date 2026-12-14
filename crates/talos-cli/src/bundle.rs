@@ -22,6 +22,17 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Preview or approve one local exclusion. No uninstall or change to a running session.
+    Policy {
+        #[command(flatten)]
+        store: Store,
+        /// Record a choice or clear it without granting consent.
+        #[arg(value_enum)]
+        choice: PolicyChoice,
+        /// SHA-256 of the complete operator-reviewed policy preview.
+        #[arg(long)]
+        approve: Option<String>,
+    },
     /// Preview one language over HTTPS. Supply a reviewed approval to install it inactive.
     Download(Download),
     /// Verify the signed metadata and entire TBND file without recording trust.
@@ -44,6 +55,13 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         approve: Option<String>,
     },
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub(crate) enum PolicyChoice {
+    Disabled,
+    Removed,
+    Clear,
 }
 
 #[derive(Clone, Args)]
@@ -74,7 +92,7 @@ fn language(name: &str) -> Result<Language, &'static str> {
 
 #[derive(Clone, Args)]
 pub(crate) struct Store {
-    /// Bundle ID, for example talos-languages.
+    /// Bundle ID, for example talos-language-rust.
     id: String,
     /// Absolute private directory. Defaults to ~/.talos/bundles.
     #[arg(long)]
@@ -114,7 +132,7 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
     let token = cancellation.clone();
     let cancellable = matches!(
         command,
-        BundleCommand::Download(_) | BundleCommand::List { .. }
+        BundleCommand::Download(_) | BundleCommand::List { .. } | BundleCommand::Policy { .. }
     );
     let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
     tokio::select! {
@@ -134,6 +152,44 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
                 cancellation.is_cancelled()
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
+            return Ok(());
+        }
+        BundleCommand::Policy {
+            store,
+            choice,
+            approve,
+        } => {
+            use signed::{discovery::Exclusion, policy};
+            let root = store_path(&store.root)?;
+            let req = policy::Request {
+                root: &root,
+                id: &store.id,
+                exclusion: match choice {
+                    PolicyChoice::Disabled => Some(Exclusion::Disabled),
+                    PolicyChoice::Removed => Some(Exclusion::Removed),
+                    PolicyChoice::Clear => None,
+                },
+            };
+            let cancelled = || cancellation.is_cancelled();
+            if let Some(approval) = approve {
+                policy::apply(&req, approval, limits, cancelled)?;
+                println!(
+                    "Policy confirmed for {}. No package or running session changed.",
+                    req.id
+                );
+            } else {
+                let preview = policy::preview(&req, limits, cancelled)?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "preview": preview,
+                        "approval_sha256": preview.approval_digest()?,
+                    }))?
+                );
+                eprintln!(
+                    "Read only. Review the policy change before repeating this command with --approve SHA256. A null requested_exclusion clears the entry. No uninstall or activation."
+                );
+            }
             return Ok(());
         }
         BundleCommand::Download(args) => {

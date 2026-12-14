@@ -1,13 +1,20 @@
-//! Operator-owned exclusion policy. Reject duplicates before map conversion.
+//! Operator-owned Bundle exclusions. Editing policy never changes an installation or session.
 
-use super::*;
+mod edit;
+pub use edit::{Preview, Request, apply, preview};
+
+use super::{Error, Guard, Result, discovery::Exclusion, local, valid_store_id};
+use schemars::JsonSchema;
 use serde::de::{Error as _, MapAccess, Visitor};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, path::Path};
 
 const LIMIT: usize = 16 * 1024;
 const MAX_EXCLUSIONS: usize = 64;
 pub(super) const NAME: &str = "discovery.json";
+pub(super) const PENDING: &str = "discovery.pending";
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Policy {
     schema_version: u8,
@@ -61,6 +68,6 @@ pub(super) fn parse(bytes: Option<&[u8]>) -> Result<BTreeMap<String, Exclusion>>
     if policy.schema_version != 1 {
         return Err(Error::Profile);
     }
-    super::super::decode::<Policy>(bytes)?;
+    super::decode::<Policy>(bytes)?;
     Ok(policy.exclusions)
 }

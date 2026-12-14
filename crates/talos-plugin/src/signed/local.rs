@@ -145,7 +145,7 @@ pub(super) fn mkdir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn private_options() -> OpenOptions {
+pub(super) fn private_options() -> OpenOptions {
     let mut opts = OpenOptions::new();
     opts.write(true);
     #[cfg(unix)]
@@ -241,7 +241,7 @@ pub(super) fn resume_initial(path: &Path, bytes: &[u8], guard: &Guard<'_>) -> Re
     write_chunks(private_options().append(true).open(path)?, rest, guard)
 }
 
-fn write_chunks(mut out: File, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
+pub(super) fn write_chunks(mut out: File, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
     for chunk in bytes.chunks(64 * 1024) {
         guard.check()?;
         out.write_all(chunk)?;

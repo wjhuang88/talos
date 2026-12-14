@@ -1,9 +1,9 @@
 //! Read-only local Bundle diagnostics (ADR-120). No activation or install authority.
 
 mod inventory;
-mod policy;
+pub(super) use inventory::policy_input;
 
-use super::{Error, Guard, Result, download::Language, local, valid_store_id};
+use super::{Error, Guard, Result, download::Language, local, policy, valid_store_id};
 use crate::ResolutionLimits;
 use jiff::Timestamp;
 use schemars::JsonSchema;

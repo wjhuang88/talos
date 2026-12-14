@@ -12,7 +12,7 @@ struct Inventory {
     malformed: bool,
 }
 
-fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
+fn enumerate(root: &Path, guard: &Guard<'_>, editing: bool) -> Result<Inventory> {
     guard.check()?;
     local::directory(root)?;
     let mut inventory = Inventory {
@@ -20,6 +20,11 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
         ..Inventory::default()
     };
     if inventory.present {
+        // Check the writer name before counting candidates. At capacity, a
+        // reader still reports overflow, but an editor can explain recovery.
+        if editing && local::file(&root.join(policy::PENDING))? {
+            return Err(Error::PolicyPending);
+        }
         let mut candidates = 0;
         for entry in fs::read_dir(root)? {
             guard.check()?;
@@ -33,6 +38,9 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
                 return Err(Error::Limit);
             }
             if let Some(id) = name.to_str().filter(|s| valid_store_id(s)) {
+                if editing && !local::dir(&root.join(id), true)? {
+                    return Err(Error::Path);
+                }
                 if !inventory.ids.insert(id.to_owned()) {
                     inventory.malformed = true;
                 }
@@ -44,13 +52,30 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
     Ok(inventory)
 }
 
+// The editor needs the same name and capacity checks as discovery, without
+// reading packages or requiring a selection to be present or healthy.
+pub(in crate::signed) fn policy_input(root: &Path, guard: &Guard<'_>) -> Result<Option<Vec<u8>>> {
+    let inventory = enumerate(root, guard, true).map_err(|e| match e {
+        Error::Limit => Error::Policy,
+        _ => e,
+    })?;
+    if inventory.malformed {
+        return Err(Error::Policy);
+    }
+    let bytes = policy::read(root, guard)?;
+    if bytes.is_some() != inventory.policy {
+        return Err(Error::Consent);
+    }
+    Ok(bytes)
+}
+
 pub(super) fn collect(
     root: &Path,
     sources: &[Source],
     guard: &Guard<'_>,
     report: &mut Report,
 ) -> Result<()> {
-    let inventory = match enumerate(root, guard) {
+    let inventory = match enumerate(root, guard, false) {
         Ok(inventory) => inventory,
         Err(error) => {
             if matches!(error, Error::Limit) {
@@ -146,7 +171,7 @@ pub(super) fn collect(
             }
         }
     }
-    if enumerate(root, guard)? != inventory {
+    if enumerate(root, guard, false)? != inventory {
         report.issues.insert(Issue::Changed);
     }
     if let Ok(before) = raw {
