@@ -20,7 +20,9 @@
 
 [PLUGIN-002-G](backlog/active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installed packages remain inactive.
 
-[PLUGIN-002-J](backlog/active/PLUGIN-002-J-bundle-policy.md) / [I373](iterations/I373-bundle-policy.md) is in Review after claim #1316 under #1189 for an explicit change to one local exclusion. No change to installed files, trust or live providers.
+[PLUGIN-002-J](backlog/active/PLUGIN-002-J-bundle-policy.md) / [I373](iterations/I373-bundle-policy.md) completed in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189 for an explicit change to one local exclusion. No change to installed files, trust or live providers.
+
+[PLUGIN-002-K](backlog/active/PLUGIN-002-K-managed-language-session.md) / [I374](iterations/I374-managed-language-session.md) becomes active only on merge of #1318 under #1189 for explicitly approved use of installed Rust and Python. No default activation or release.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
