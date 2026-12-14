@@ -98,13 +98,20 @@ impl Receipt {
         let stored: Self = local::record(&path.join("receipt.json"), RECORD_LIMIT, guard)?
             .ok_or_else(|| missing(guard))?;
         stored.validate(trust)?;
+        self.check_retained(&stored)?;
+        Ok(stored)
+    }
+
+    // A later reinstall may refresh the selection under a newer authority.
+    // The original receipt cannot postdate that selection.
+    pub(super) fn check_retained(&self, stored: &Self) -> Result<()> {
         if stored.release != self.release
             || stored.root_version > self.root_version
             || (stored.root_version == self.root_version && stored.root_sha256 != self.root_sha256)
         {
             return Err(Error::Conflict);
         }
-        Ok(stored)
+        Ok(())
     }
 
     pub(super) fn checked(

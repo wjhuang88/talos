@@ -160,29 +160,32 @@ fn inspect<'a>(root: &'a Path, id: &'a str, guard: &Guard<'_>) -> Result<Preview
             return Err(Error::Ambiguous);
         }
     }
+    let mut required = BTreeMap::new();
+    if let Some(selected) = record.selected() {
+        for receipt in std::iter::once(&selected.current).chain(&selected.previous) {
+            required.insert(receipt.version(), receipt);
+        }
+    }
     let mut versions = Vec::new();
     let mut bytes_to_remove = 0;
     for name in names.into_values() {
         guard.check()?;
         let path = dir.join(&name);
-        let item = inspect_version(&path, &name, &trust, index, guard)?;
+        let item = inspect_version(
+            &path,
+            &name,
+            required.remove(name.as_str()),
+            &trust,
+            index,
+            guard,
+        )?;
         if item.present {
             bytes_to_remove += item.bytes;
         }
         versions.push(item);
     }
-    let previous = record.selected().and_then(|s| s.previous.as_ref());
-    for receipt in std::iter::once(record.last()).chain(previous) {
-        let item = versions
-            .iter()
-            .find(|v| v.version == receipt.version())
-            .ok_or(Error::State)?;
-        if item.sha256 != receipt.release.hashes.sha256
-            || item.bytes != receipt.release.length as u64
-            || (!item.present && record.selected().is_some())
-        {
-            return Err(Error::Conflict);
-        }
+    if !required.is_empty() {
+        return Err(Error::State);
     }
     Ok(Preview {
         operation: "talos.bundle.uninstall.v1",
@@ -202,6 +205,7 @@ fn inspect<'a>(root: &'a Path, id: &'a str, guard: &Guard<'_>) -> Result<Preview
 fn inspect_version(
     path: &Path,
     name: &str,
+    selected: Option<&store::Receipt>,
     trust: &Trust,
     index: &super::profile::Envelope,
     guard: &Guard<'_>,
@@ -227,6 +231,12 @@ fn inspect_version(
     stored.validate(trust)?;
     if stored.version() != name {
         return Err(Error::Identity);
+    }
+    if let Some(selected) = selected {
+        selected.check_retained(&stored)?;
+        if !present {
+            return Err(Error::Conflict);
+        }
     }
     let target = &stored.release;
     match index.select(name) {

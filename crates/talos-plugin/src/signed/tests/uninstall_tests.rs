@@ -551,3 +551,25 @@ fn malformed_removal_is_never_an_empty_store() -> Test {
     }
     Ok(())
 }
+
+#[test]
+fn uninstall_checks_receipt_history_against_both_selected_slots() -> Test {
+    let r = Repo::new()?;
+    r.write("2.root.json", &sign(&r.root_role(2), &[&r.keys[0]]))?;
+    r.apply(Action::Install(V1))?;
+    r.apply(Action::Install(V2))?;
+    let token = approval(&r)?;
+    let path = r.base().join("selection.json");
+    let original = r.stored("selection.json")?;
+    for slot in ["current", "previous"] {
+        let mut altered = original.clone();
+        // Independently plausible, but the immutable receipt was issued later.
+        altered[slot]["root_version"] = json!(1);
+        altered[slot]["root_sha256"] = json!(&r.pin);
+        let record: Record = serde_json::from_value(altered)?;
+        fs::write(&path, local::encode(&record)?)?;
+        assert!(matches!(approval(&r), Err(Error::Conflict)), "{slot}");
+        preserved(&r, &token)?;
+    }
+    Ok(())
+}
