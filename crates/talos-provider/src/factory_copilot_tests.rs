@@ -298,14 +298,17 @@ async fn copilot_redirects_and_auth_errors_do_not_replay_or_change_wire() {
                     error.to_string(),
                     crate::inference_http::redirect_error().to_string()
                 );
-                assert!(!error.to_string().contains("controlled refusal"));
-                assert!(!error.to_string().contains("Bearer"));
             } else {
                 assert!(matches!(error, ProviderError::AuthenticationFailed(_)));
-                assert!(error.to_string().contains("controlled refusal"));
-                assert!(error.to_string().contains("Bearer ***"));
+                assert_eq!(
+                    error.to_string(),
+                    format!("authentication failed: inference HTTP {status}")
+                );
             }
-            assert!(!error.to_string().contains(KEY));
+            let diagnostic = format!("{error:?} {error}");
+            assert!(!diagnostic.contains("controlled refusal"));
+            assert!(!diagnostic.contains("Bearer"));
+            assert!(!diagnostic.contains(KEY));
             response.assert_async().await;
             forbidden.assert_async().await;
             forbidden_get.assert_async().await;
