@@ -1,6 +1,8 @@
 # LANG-004-A Explicit Rust and Python in one TUI session
 
-Status: Review
+Status: Complete
+
+Completion Commit: d48d7c44132285d8b56117e7c8a03ef9f29f8bf9
 
 Parent [LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616). This is the first host composition step for [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md). [I369](PLUGIN-002-G-local-discovery.md#acceptance-on-2026-12-14) delivered read-only discovery in #1308. [I370](../../iterations/I370-explicit-language-routing.md) and the routing decision took effect with [#1309](https://github.com/wjhuang88/talos/pull/1309).
 
@@ -8,7 +10,7 @@ Parent [LANG-004](LANG-004-language-provider-composition-migration-closure.md) u
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-A deterministic routing for explicitly selected TUI language providers and symbol tools |
@@ -17,7 +19,7 @@ Parent [LANG-004](LANG-004-language-provider-composition-migration-closure.md) u
 | Governance Claim PR | #1309 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | [Claim #1309](https://github.com/wjhuang88/talos/pull/1309) merged at ce956d24. Require independent API and security review, exact-head CI and a separate maintainer decision for this implementation. No managed activation or release. |
-| Implementation PR | Not started |
+| Implementation PR | #1310 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify selection, session replacement, revocation and real mixed-language use under both explicit orders. Retain managed activation and production acceptance with #1189. |
 
@@ -112,3 +114,11 @@ Independent security review of local `03a158c4317bbe93e6286bbaf25e13253dd7af66` 
 Tool failure, cancellation and explicit stop now close the language gate owned by the same lifecycle before withdrawing registration. The TUI keeps the stopped assignment unavailable. A separate Python instance stays active. The queue test checks lock contention directly, then withdraws admission while an earlier call still holds the lock. No sleep determines the result.
 
 Run `cargo test --locked -p talos-cli -p talos-plugin -p talos-text --lib --bin talos -- language_routing:: lifecycle::tests:: session_transition:: stop_rejects_queued`. All 66 tests passed, including the two new regressions. Both independent guest orders, strict Clippy, no-default builds and MSVC test compilation passed again. The corrected Linux executable SHA-256 was `40e00508810a22a0710b1510b9ed3dc6b37e64c44d6c9721ad2b5d99b97138ab`. Repeating all 195 tool requests with this executable produced the same results, dispatch counts, rendered text, colors and diagnostic transitions as above. Require fresh review and CI on the corrected implementation.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1310](https://github.com/wjhuang88/talos/pull/1310) merged as `d48d7c44132285d8b56117e7c8a03ef9f29f8bf9`. The parents were `abf183e2d0bffe4dd35f2eccb04eb6097aeb7c9b` and the reviewed head `9ff47f8fb903eb6ada770b15fd11ff7591d6699e`. The cached preview still used the #1309 base. The [baseline check and maintainer decision](https://github.com/wjhuang88/talos/pull/1310#issuecomment-7687383564) compared the approved change against the current target. The three independent tree calculations and the final merge all yielded `92713254084372d4e97fbb3e9617d3adf19cb16b`. The new Git documents and permission test did not change the 28-file patch. Both governance validators and 174 permission tests passed on the updated tree. Two existing SEARCH-001 claim warnings remain.
+
+One independent technical reviewer approved the security and API changes in separate passes on the corrected head. The [review record](https://github.com/wjhuang88/talos/issues/616#issuecomment-7686853513) and the maintainer decision are separate under the shared GitHub identity. The final review found no conflicting owner or blocking feedback. The locked workspace preflight passed with 6,029 tests. All twelve [host checks](https://github.com/wjhuang88/talos/actions/runs/49203646681) and five [Kit builds](https://github.com/wjhuang88/talos/actions/runs/49203646747) passed. [Download verification](https://github.com/wjhuang88/talos/pull/1310#issuecomment-7686698262) covered all five executable and record pairs, nine Linux Kit inputs, twelve commands on four TBND files and rejection of a damaged example.
+
+The 195 terminal requests above meet this child's explicit TUI acceptance. [Plugin #47](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7687425435) supplied the same guest digests in independent downloads and preserved per-language verification and rollback. The signed installations remained inactive. Keep other CLI modes, language metadata, built-in grammar retirement and size evidence under [#616](LANG-004-language-provider-composition-migration-closure.md). Keep managed execution, publisher trust, source retirement and release under [#1189](PLUGIN-002-official-bundle-delivery.md).

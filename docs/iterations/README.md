@@ -587,4 +587,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I370 explicit language routing
 
-[I370](I370-explicit-language-routing.md) / [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) is in Review under [claim #1309](https://github.com/wjhuang88/talos/pull/1309). Both explicit languages worked together in either order. Managed execution stays with #1189.
+[I370](I370-explicit-language-routing.md) / [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) completed [#1310](https://github.com/wjhuang88/talos/pull/1310) (`d48d7c44`) for explicit mixed-language TUI highlighting and symbol tools under #616.
+
+## I371 CLI language routing
+
+[I371](I371-cli-language-routing.md) / [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) becomes Active under #616 only upon reviewed merge of [claim #1312](https://github.com/wjhuang88/talos/pull/1312). The scope covers existing symbol tools in print, piped input, inline and RPC.
