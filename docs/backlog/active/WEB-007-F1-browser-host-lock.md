@@ -38,7 +38,7 @@ In a disposable export, `cargo update --offline --workspace --manifest-path test
 2. Run both commands above. Require the external process to verify default denial and one authorized operation. Repeat the [I295 commands](../../reference/I295-BROWSER-HOST-MIGRATION.md#runnable-local-example) and `cargo test --locked -p talos-tools --features network --lib browser_executor::`. Record the external command in that guide. Keep [I295](../../iterations/I295-web007f-frame-aware-browser-contract.md) and [WEB-007-F](WEB-007-F-frame-aware-contract.md) closed.
 3. Run the governance and claim validators and `./scripts/release_preflight.sh`. Require independent review, applicable CI, a separate maintainer decision and verification of the proposed merge. Record the implementation commit before closure. If the check regresses, withdraw the fixture change and keep the failed command visible.
 
-No product dependency, runtime, API, permission, schema, process carrier, Browser backend, workflow or release change. This sample uses a deterministic executor. Native browser operations and the [read-only connector](WEB-005-browser-session-continuity-research.md) retain separate owners.
+No product dependency, runtime, API, permission, schema, process carrier, Browser backend, workflow or release change. This sample uses a deterministic executor. Native browser operations and the [read-only connector under #508](BROWSER-001-read-only-browser-provider-connector.md) retain separate owners.
 
 ## Selection and required reads
 
