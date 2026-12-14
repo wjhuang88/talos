@@ -6,6 +6,7 @@ use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf};
 
+mod discovery_tests;
 mod download_tests;
 mod metadata;
 mod operations;

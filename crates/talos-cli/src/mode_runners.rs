@@ -423,7 +423,7 @@ pub(crate) async fn run_tui_mode(
         .await
         .context("failed to construct initial TUI runtime")?;
     let runtime_skills = Arc::new(Mutex::new(built_runtime.runtime_skills));
-    let loaded_plugin_packages = built_runtime.loaded_plugin_packages;
+    let loaded_plugin_diagnostics = built_runtime.loaded_plugin_diagnostics;
     let language_provider_context = built_runtime.language_provider_context;
     let mcp_diagnostics = built_runtime.mcp_runtime.diagnostics().to_vec();
     let mut handle = built_runtime.handle;
@@ -695,15 +695,6 @@ pub(crate) async fn run_tui_mode(
         .iter()
         .map(|d| (d.name.clone(), d.event.clone(), d.enabled))
         .collect();
-    let loaded_plugin_diagnostics = loaded_plugin_packages
-        .iter()
-        .map(|package| talos_conversation::LoadedPluginDiagnostic {
-            name: package.name.clone(),
-            version: package.version.clone(),
-            carrier: package.carrier.clone(),
-            capabilities: package.capabilities.clone(),
-        })
-        .collect::<Vec<_>>();
     let engine = ConversationEngine::new(config.model.clone(), config.provider.clone())
         .with_auto_enabled(config.auto.enabled)
         .with_auto_evaluator_available(true)
@@ -714,7 +705,6 @@ pub(crate) async fn run_tui_mode(
         .with_skills(skill_diagnostics)
         .with_mcp_servers(mcp_diagnostics.clone())
         .with_hook_declarations(hook_decls.clone())
-        .with_loaded_plugins(loaded_plugin_diagnostics.clone())
         .with_workspace_root(workspace_root.clone());
     let session_tx_for_wizard = session_tx.clone();
     let sq_tx_watch_for_loop = sq_tx_watch_rx.clone();

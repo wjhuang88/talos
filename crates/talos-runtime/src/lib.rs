@@ -53,6 +53,8 @@ use talos_skill::{Skill, SkillIndex};
 use thiserror::Error;
 use tokio::sync::mpsc;
 
+#[cfg(feature = "bundle-discovery")]
+pub mod bundle_discovery;
 pub mod evaluation_artifacts;
 
 /// Limits for the Runtime-owned workspace evidence snapshot.

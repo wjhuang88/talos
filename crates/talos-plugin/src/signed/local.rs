@@ -96,7 +96,7 @@ pub(super) fn absolute(path: &Path) -> Result<()> {
 
 // Resolve existing ancestors for alias/overlap checks. Never use a project
 // config or let canonicalization silently follow a link on the supplied path.
-pub(super) fn directory(path: &Path) -> Result<PathBuf> {
+pub(super) fn canonical_directory(path: &Path) -> Result<PathBuf> {
     absolute(path)?;
     let mut last = None;
     for parent in path.ancestors() {
@@ -105,9 +105,15 @@ pub(super) fn directory(path: &Path) -> Result<PathBuf> {
         }
     }
     let ancestor = last.ok_or(Error::Path)?;
-    let resolved = ancestor
+    Ok(ancestor
         .canonicalize()?
-        .join(path.strip_prefix(ancestor).map_err(|_| Error::Path)?);
+        .join(path.strip_prefix(ancestor).map_err(|_| Error::Path)?))
+}
+
+// A conservative overlap check may reject distinct names on case-sensitive
+// volumes. Never use this folded path as evidence that two sources are equal.
+pub(super) fn directory(path: &Path) -> Result<PathBuf> {
+    let resolved = canonical_directory(path)?;
     #[cfg(any(windows, target_os = "macos"))]
     let resolved = PathBuf::from(resolved.to_str().ok_or(Error::Path)?.to_lowercase());
     Ok(resolved)
@@ -178,8 +184,11 @@ pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u
     if !info.is_file() || info.len() > limit as u64 {
         return Err(Error::Integrity);
     }
+    if let Some(budget) = &guard.budget {
+        budget.reserve_read(info.len() as usize)?;
+    }
     let mut bytes = Vec::with_capacity(info.len() as usize);
-    let mut limited = input.take(limit as u64 + 1);
+    let mut limited = input.take(info.len());
     let mut buffer = [0; 64 * 1024];
     loop {
         guard.check()?;
@@ -189,7 +198,7 @@ pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u
         }
         bytes.extend_from_slice(&buffer[..n]);
     }
-    if bytes.len() != info.len() as usize {
+    if bytes.len() != info.len() as usize || limited.get_ref().metadata()?.len() != info.len() {
         return Err(Error::Integrity);
     }
     Ok(bytes)
