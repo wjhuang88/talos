@@ -1,0 +1,149 @@
+//! Freeze the two public lookup policies independently of the inventory.
+
+use talos_text::{LanguageId, language_for_extension};
+
+#[test]
+fn file_spellings_do_not_expand_the_neutral_alias_set() {
+    let files = [
+        ("rust", "rs"),
+        ("python", "py"),
+        ("typescript", "ts tsx"),
+        ("javascript", "js jsx mjs"),
+        ("go", "go"),
+        ("java", "java"),
+        ("c", "c h"),
+        ("cpp", "cpp cc cxx hpp"),
+        ("c-sharp", "cs"),
+        ("bash", "sh bash zsh"),
+        ("sql", "sql"),
+        ("powershell", "ps1"),
+        ("lua", "lua"),
+        ("dart", "dart"),
+        ("html", "html"),
+        ("css", "css"),
+        ("json", "json"),
+        ("yaml", "yaml yml"),
+        ("toml", "toml"),
+        ("markdown", "md"),
+        ("ruby", "rb"),
+        ("php", "php"),
+        ("kotlin", "kt kts"),
+        ("swift", "swift"),
+    ];
+    for (id, extensions) in files {
+        assert_eq!(LanguageId::parse(id).expect("canonical").as_str(), id);
+        for ext in extensions.split_whitespace() {
+            assert_eq!(language_for_extension(ext), Some(id));
+            let uppercase = ext.to_ascii_uppercase();
+            assert_eq!(language_for_extension(&uppercase), None);
+            assert_eq!(language_for_extension(&format!(".{ext}")), None);
+            let neutral = match ext {
+                "mjs" | "h" | "hpp" | "ps1" | "rb" | "kt" | "kts" => ext,
+                _ => id,
+            };
+            for input in [ext, &format!(" ..{uppercase} ")] {
+                assert_eq!(
+                    LanguageId::parse(input).expect("spelling").as_str(),
+                    neutral
+                );
+            }
+        }
+    }
+    for (input, expected) in [
+        ("c++", "cpp"),
+        ("C#", "c-sharp"),
+        (" .My-Lang ", "my-lang"),
+        ("rust", "rust"),
+    ] {
+        assert_eq!(language_for_extension(input), None);
+        assert_eq!(LanguageId::parse(input).expect("id").as_str(), expected);
+    }
+    for input in ["", "  ", " ... "] {
+        assert!(LanguageId::parse(input).is_none());
+        assert_eq!(language_for_extension(input), None);
+    }
+}
+
+#[test]
+fn inventory_is_unique_and_consistent_with_lookups() {
+    let mut extensions = std::collections::BTreeSet::new();
+    let mut neutral = std::collections::BTreeSet::new();
+    let languages = talos_text::KNOWN_LANGUAGES;
+    assert_eq!(languages.len(), 24);
+    assert!(languages.windows(2).all(|pair| pair[0].id < pair[1].id));
+    for info in languages {
+        assert!(neutral.insert(info.id));
+        for &ext in info.extensions {
+            assert!(extensions.insert(ext));
+            assert_eq!(language_for_extension(ext), Some(info.id));
+        }
+        for &alias in info.aliases {
+            assert!(neutral.insert(alias));
+            assert_eq!(LanguageId::parse(alias).expect("alias").as_str(), info.id);
+        }
+        let support = info.builtin_support();
+        #[cfg(not(feature = "code-intelligence"))]
+        assert!(!support.grammar_available && support.operations.is_empty());
+        #[cfg(feature = "code-intelligence")]
+        {
+            let provider = talos_text::BuiltinHighlighter::symbol_only();
+            let id = LanguageId::parse(info.id).expect("canonical");
+            assert_eq!(support.grammar_available, provider.supports(&id));
+            assert_eq!(support.grammar_available, info.id != "yaml");
+            if support.grammar_available {
+                assert_eq!(
+                    support.operations,
+                    [
+                        "highlight",
+                        "find_symbol",
+                        "find_references",
+                        "list_symbols",
+                        "list_imports",
+                    ]
+                );
+            } else {
+                assert!(support.operations.is_empty());
+            }
+        }
+    }
+    assert_eq!(extensions.len(), 35);
+}
+
+#[cfg(feature = "code-intelligence")]
+#[test]
+fn builtin_paths_include_empty_results_and_unavailable_grammars() {
+    use std::path::Path;
+    use talos_text::{BuiltinHighlighter, HighlightResult, SymbolProvider};
+
+    let mut provider = BuiltinHighlighter::default();
+    for (id, source) in [
+        ("rust", "fn sample() {}"),
+        ("python", "import sys\ndef sample(): pass\nsample()\n"),
+        ("typescript", "function sample() {}"),
+        ("go", "package demo\nfunc sample() {}"),
+        ("json", r#"{"sample":true}"#),
+        ("yaml", "sample: true\n"),
+    ] {
+        let lang = LanguageId::parse(id).expect("language");
+        let highlights = provider.highlight(&lang, source);
+        let path = Path::new("virtual");
+        let symbols = provider.list_symbols(id, source, "virtual", None);
+        let imports = provider.list_imports(id, source, path);
+        let refs = provider.find_references(id, source, path, "sample");
+        let def = provider.find_symbol(id, source, Path::new(""), path, "sample");
+        if id == "yaml" {
+            assert_eq!(highlights, HighlightResult::PlainText);
+            assert!(symbols.is_err() && imports.is_err() && refs.is_err() && def.is_none());
+            continue;
+        }
+        assert!(matches!(highlights, HighlightResult::Spans(_)));
+        let outline = symbols.expect("outline");
+        assert!(imports.is_ok() && refs.is_ok());
+        if id == "json" {
+            assert!(outline.is_empty() && def.is_none());
+        } else {
+            assert!(outline.iter().any(|s| s.name == "sample"), "{id}");
+            assert!(def.is_some(), "{id}");
+        }
+    }
+}

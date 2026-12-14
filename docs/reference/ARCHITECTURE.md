@@ -673,15 +673,27 @@ plugin discovery, native library loading and alternative carriers such as Lua re
 this installation path. Plugin manifests may describe skills, tools and hooks. Executable
 registration remains explicit at the product composition root.
 
-[ADR-121](../decisions/121-explicit-language-routing.md) scopes explicit language selection to
-one TUI runtime. The CLI reads the canonical declaration from each admitted instance and
-retains its lifecycle controller. It rejects ambiguous assignments before registering the batch.
-One shared provider delegates to the matching instance or, for unassigned languages, the
-existing built-in. The four symbol tools keep their workspace and permission checks. Only
-the selected language receives the admitted source. The renderer resolves the same shared
-provider through the published command sender used by `/plugins`. Retirement revokes retained
-handles before shutdown. Preparation and failed publication confer no authority. See
-[language selection](LANGUAGE-PROVIDER-DISTRIBUTION.md) for the user-visible failure modes.
+[ADR-123](../decisions/123-language-capabilities.md) separates build facts from installation and
+session state. `talos-text::KNOWN_LANGUAGES` supplies the exact file extensions and neutral aliases.
+Each entry's `builtin_support()` uses the same guarded grammar lookup as the built-in provider.
+Without `code-intelligence`, identity remains available and the operation lists are empty.
+The [CLI inventory](LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build) pairs those facts with
+the exact name lookup in `talos-plugin` before model or project startup. The installer retains
+the package checks. No source or installed provider participates in that diagnostic.
+
+[ADR-121](../decisions/121-explicit-language-routing.md) and
+[ADR-122](../decisions/122-cli-language-routing.md) define one explicit language selection
+per runtime. The CLI obtains each canonical declaration and provider from the same admitted
+instance and retains the lifecycle controller. Print, piped input, inline, RPC and the TUI
+compose the four built-in symbol tools with that selection before registering plugin tools.
+They preserve tool identity, workspace paths, search configuration and permission checks.
+Only the assigned provider receives admitted source. Unassigned languages use their built-ins.
+
+In the TUI the renderer follows the published command sender used by `/plugins`. Other CLI
+consumers publish after registration succeeds and keep the selection across turns.
+Retirement revokes retained handles, including tools from mixed packages. A turn interrupt
+alone leaves unrelated providers available. The legacy REPL has no symbol tools. See
+[language selection](LANGUAGE-PROVIDER-DISTRIBUTION.md) for failure and recovery behavior.
 
 The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
 offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one

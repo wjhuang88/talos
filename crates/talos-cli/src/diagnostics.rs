@@ -8,11 +8,19 @@ use std::path::Path;
 use anyhow::Result;
 use clap::Subcommand;
 
+mod languages;
+
 /// Subcommands for `talos diagnostics`.
 #[derive(Subcommand, Clone)]
 pub(crate) enum DiagnosticsCommand {
     /// Explain desktop tool availability in this CLI without querying the desktop.
     Computer,
+    /// List language support in this build without reading user files or loading plugins.
+    Languages {
+        /// Output a versioned JSON inventory.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print a read-only status summary (release, toolchain, session format,
     /// workspace trust, residual gates). Secrets are masked.
     Status {
@@ -46,6 +54,7 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
             }
             Ok(())
         }
+        DiagnosticsCommand::Languages { json } => languages::run(json),
         DiagnosticsCommand::Status { json } => run_diagnostics_status(json),
     }
 }

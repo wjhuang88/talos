@@ -137,7 +137,7 @@ pub(crate) enum TalosCommand {
         #[command(subcommand)]
         command: permissions::PermissionsCommand,
     },
-    /// Read-only diagnostics: release, toolchain, session, trust, and residual gates.
+    /// Inspect language support, desktop availability, or local status without running a session.
     Diagnostics {
         #[command(subcommand)]
         command: diagnostics::DiagnosticsCommand,

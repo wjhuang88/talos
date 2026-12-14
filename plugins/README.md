@@ -60,15 +60,17 @@ For the development outputs above, run from the root of the source checkout with
 
 ```sh
 cargo run --locked -p talos-cli --bin talos -- --tui --plugin plugins/bundles/rust --plugin plugins/bundles/python
+cargo run --locked -p talos-cli --bin talos -- --print --plugin plugins/bundles/python --plugin plugins/bundles/rust "List symbols in this project"
 ```
 
 Use trusted, verified directories. The explicit loader reads `talos-plugin.toml` and the named
 module. It does not authenticate the publisher. Either order selects the same providers for
-TUI code blocks and symbol tools. Use `/plugins` to check the loaded packages. Remove duplicate
+TUI code blocks and for symbol tools in the TUI, print, piped input, inline and RPC.
+Use `/plugins` in the TUI to check the loaded packages. Remove duplicate
 arguments or rebuild a development package with its canonical language, such as `rust` or
 `python`. A stopped or failing provider leaves plain text and can make symbol results
 unavailable. [Language routing](../docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md) describes
-recovery. Print and inline modes do not retain these language providers. A managed `.tbnd`
+recovery and [script examples](../docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#cli-symbol-queries). A managed `.tbnd`
 file remains inactive and cannot be passed as a development directory.
 
 ## Checks and limits

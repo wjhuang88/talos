@@ -13,7 +13,6 @@ use talos_core::message::AgentEvent;
 use talos_core::session::{
     RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnEventPayload,
 };
-use talos_core::tool::ToolPresentationPolicy;
 use tokio::sync::mpsc;
 
 use crate::approval::ApprovalPrompt;
@@ -24,9 +23,6 @@ use crate::mode_runtime::{
     session_metadata_for_model, set_todo_prompt_provider,
 };
 use crate::provider_setup::{build_provider, parse_provider};
-use crate::registry::{
-    register_explicit_permission_aware_plugins, register_permission_aware_tools,
-};
 use crate::session_setup::{
     ResumeSelection, canonical_workspace_root, resolve_session_for_workspace,
     resolve_workspace_root, workspace_display_name,
@@ -71,32 +67,21 @@ pub(crate) async fn run_inline_mode(
     let mcp_runtime = McpSessionRuntime::start(&config.mcp, hooks.clone()).await?;
     mcp_runtime.report_startup_failures();
     let search = crate::mode_print::search_configuration::project_search_configuration(&config)?;
-    let mut registry =
-        crate::mode_print::configured_registry::build_print_tool_registry_with_search(
+    let mcp_approval = Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
+        crate::registry::product_permission_engine(workspace_root.to_path_buf()),
+    )));
+    let (mut registry, sched_pending, plugins) =
+        crate::mode_print::configured_registry::build_cli_tool_registry(
             computer
                 .into_iter()
                 .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
                 .collect(),
             workspace_root.clone(),
             search,
+            &cli.plugin_packages,
+            mcp_runtime.tools(),
+            mcp_approval,
         )?;
-    let sched_pending = crate::registry::register_builtin_scheduler(&mut registry)?;
-    let mcp_approval = Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
-        crate::registry::product_permission_engine(workspace_root.to_path_buf()),
-    )));
-    register_permission_aware_tools(
-        &mut registry,
-        mcp_runtime.tools(),
-        mcp_approval.clone(),
-        true,
-    );
-    let loaded_plugin_packages = register_explicit_permission_aware_plugins(
-        &mut registry,
-        &cli.plugin_packages,
-        mcp_approval,
-        true,
-    )
-    .map_err(anyhow::Error::msg)?;
 
     let session_manager =
         talos_session::SessionManager::new().context("failed to initialize session manager")?;
@@ -143,16 +128,7 @@ pub(crate) async fn run_inline_mode(
     agent.enable_model_checkpoint_tools()?;
     agent.set_tool_protocol(config.tool_protocol());
     crate::mode_runtime::set_request_budget_spec(&mut agent, &config);
-    if !loaded_plugin_packages.is_empty() {
-        let mut policy = ToolPresentationPolicy::runtime_default();
-        for capability in loaded_plugin_packages
-            .iter()
-            .flat_map(|package| package.capabilities.iter())
-        {
-            policy = policy.disclose_tool(capability.clone());
-        }
-        agent.set_tool_presentation_policy(policy);
-    }
+    plugins.publish(&mut agent);
     let mut runtime_skills =
         discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     apply_runtime_skills(&mut agent, &runtime_skills);
