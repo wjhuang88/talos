@@ -17,7 +17,7 @@ The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) hold
 | Governance Claim PR | #1304 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested independent language downloads and first-run delivery under #1189. Require independent security and API review, exact-head checks and a separate maintainer decision. No activation or release. |
-| Implementation PR | Not started |
+| Implementation PR | #1308 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Record the independent language inputs, verified local diagnostics across applications, SDK opt-in, and no-execution evidence. Leave first-use prompts, bootstrap and routing with their respective owners. |
 
@@ -42,3 +42,5 @@ Disable inspection on regression. Preserve the private store and opt-out choices
 ## Execution
 
 The [owner verification record](../backlog/active/PLUGIN-002-G-local-discovery.md#local-verification-on-2026-12-14) links the independent producer, four input digests, local test results and remaining gates. Use the [operator procedure](../reference/LOCAL-BUNDLES.md) for CLI, TUI and live Desktop checks. Only the opt-in [SDK call](../reference/RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) accepts caller session observations outside the TUI. Keep first interactive use, initial setup and activation under the [parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand).
+
+The [session replacement follow-up](../backlog/active/PLUGIN-002-G-local-discovery.md#session-replacement-follow-up) in #1308 corrects stale explicit package diagnostics within the existing acceptance. Check both sections of `/plugins` against the current runtime. Keep provider routing and highlighter lifetime in #616. Remain in Review.

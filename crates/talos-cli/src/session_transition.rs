@@ -18,12 +18,17 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-type Sources = Arc<[talos_plugin::signed::discovery::Source]>;
+/// Published together so both sections of /plugins describe the same runtime.
+#[derive(Clone)]
+pub(crate) struct SessionPlugins {
+    pub sources: Arc<[talos_plugin::signed::discovery::Source]>,
+    pub loaded: Arc<[talos_conversation::LoadedPluginDiagnostic]>,
+}
 
 struct SenderRecord {
     sender: mpsc::WeakSender<SessionOp>,
     generation: Option<u64>,
-    sources: Option<Sources>,
+    plugins: Option<SessionPlugins>,
 }
 
 type SenderGenerationRegistry = Vec<SenderRecord>;
@@ -57,7 +62,7 @@ fn sender_record<'a>(
             registry.push(SenderRecord {
                 sender: sender.downgrade(),
                 generation: None,
-                sources: None,
+                plugins: None,
             });
             registry.len() - 1
         });
@@ -66,13 +71,16 @@ fn sender_record<'a>(
 
 // Sources belong to the exact runtime, even when a resumed Session reuses a
 // generation number. Attaching diagnostics never makes a sender authoritative.
-pub(crate) fn attach_discovery_sources(sender: &mpsc::Sender<SessionOp>, sources: Sources) {
+pub(crate) fn attach_session_plugins(sender: &mpsc::Sender<SessionOp>, plugins: SessionPlugins) {
     if let Ok(mut registry) = sender_generation_registry().lock() {
-        sender_record(&mut registry, sender).sources = Some(sources);
+        sender_record(&mut registry, sender).plugins = Some(plugins);
     }
 }
 
-pub(crate) fn discovery_sources(sender: &mpsc::Sender<SessionOp>) -> Option<Sources> {
+pub(crate) fn session_plugins(sender: &mpsc::Sender<SessionOp>) -> Option<SessionPlugins> {
+    if sender.is_closed() {
+        return None;
+    }
     let registry = sender_generation_registry().lock().ok()?;
     registry
         .iter()
@@ -81,7 +89,7 @@ pub(crate) fn discovery_sources(sender: &mpsc::Sender<SessionOp>) -> Option<Sour
                 .upgrade()
                 .is_some_and(|s| s.same_channel(sender))
         })?
-        .sources
+        .plugins
         .clone()
 }
 
@@ -143,8 +151,8 @@ impl SessionCommandTarget {
     fn bind_sender(&self) -> mpsc::Sender<SessionOp> {
         let (proxy_tx, mut proxy_rx) = mpsc::channel(512);
         register_generation_bound_sender(&proxy_tx, self.generation);
-        if let Some(sources) = discovery_sources(&self.sq_tx) {
-            attach_discovery_sources(&proxy_tx, sources);
+        if let Some(plugins) = session_plugins(&self.sq_tx) {
+            attach_session_plugins(&proxy_tx, plugins);
         }
         let target = self.clone();
         tokio::spawn(async move {

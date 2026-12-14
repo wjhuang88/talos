@@ -711,6 +711,13 @@ session observations separate. The CLI owns `bundle list` and local TUI scheduli
 schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
 host's private root. No discovery result enters model context, session persistence or activation.
 
+For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
+the current session command channel. `signed::discovery::is_display_label` checks the display
+syntax for both sections. `ConversationEngine::plugin_diagnostics` renders the supplied explicit
+packages for this request only. An empty slice means no packages loaded. Missing evidence means
+unknown. The existing `handle_slash_command` path keeps its configured package list. Neither
+the engine snapshot nor the managed store receives a copy of the local inspection report.
+
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and
 persisted files unchanged. Tool bindings are checked against actual WASM imports and `run` export

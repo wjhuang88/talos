@@ -17,7 +17,7 @@ Status: Review
 | Governance Claim PR | #1304 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested independent language downloads and first-run delivery under #1189. Require independent security and API review, exact-head checks and a separate maintainer decision. No activation or release. |
-| Implementation PR | Not started |
+| Implementation PR | #1308 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Record the independent language inputs, verified local diagnostics across applications, SDK opt-in, and no-execution evidence. Leave first-use prompts, bootstrap and routing with their respective owners. |
 
@@ -68,3 +68,17 @@ Independent review of the initial local candidate `d09daab90ad7d7e3f9b6460f989c4
 An immutable signed version with different bytes now produces an invalid observation. An absent release remains withdrawn. Preserve the older status command's eligibility semantics. A TUI deadline reports a local timeout to the requesting session and root only. Require fresh checks and independent review of the corrected candidate.
 
 Keep this claim in Review pending workspace preflight, exact candidate checks, independent security and API review, a separate maintainer decision and final branch verification. Leave [#1189](https://github.com/wjhuang88/talos/issues/1189) open.
+
+## Session replacement follow-up
+
+On 2026-12-14, a real Linux TUI replay changed the contents of a disposable explicit development directory between launches of `/new`. With both Rust followed by Python and Python followed by Rust, a failed preparation retained the original symbol provider. After successful replacement, symbol results changed but the existing WASM section of `/plugins` still named the first package. The same behavior occurred on main `4dd31d295f30640f95c7f0184275ab814cbecedf` and [#1308](https://github.com/wjhuang88/talos/pull/1308) at `88decc6aa9bd0706721d22c2312616f21d1b1610`. The new local source rows already followed the replacement.
+
+Treat consistent reporting of explicit packages as an in-scope correction. Inspect the two sections together, including capability names, after a replacement with the same generation number. Do not reload plugins or use managed data in the conversation snapshot. The separate stale highlighter and the first-language selection remain with [#616](LANG-004-language-provider-composition-migration-closure.md). Require fresh candidate validation and review.
+
+The bridge now captures both lists from the same published sender on each command. Keep a pending inspection when the replacement notification arrives after a request already using that sender. The regression first timed out during immediate delivery. Waiting for the route change exposed the stale `demo@1.0.0` alongside the new `read-only-demo` explicit row. The corrected test exercises immediate delivery in both directions and checks for missing session evidence. Five focused tests passed with a dedicated Cargo target. An earlier shared build directory had retained artifacts from the main comparison.
+
+An additional regression reproduced the loss of the MCP and hook counts when session information was missing. The [conversation projection](../../reference/ARCHITECTURE.md#plugin-system) now preserves both counts and distinguishes unknown from a known empty list even after the route closes. A separate test compares the extension snapshot before and after three observations. The final local run passed 1,067 all-feature tests across CLI, conversation, plugin and runtime with the two #45 development inputs, strict all-target Clippy on the three revised crates and the locked CLI MSVC test compilation with all features. Keep the earlier reviews and CI for `88decc6a` as historical evidence only.
+
+With Rust 1.99.0, a private home and the dedicated build directory, `./scripts/release_preflight.sh` passed including the external SDK and SQLite fixtures. The workspace reported 6,019 passes and zero failures. The existing isolated Git child fixture runs through its parent. Both project validators passed with two existing SEARCH-001 claim warnings. Confirm native CI, the five Kit targets and independent reviews on the new commit before seeking a merge decision.
+
+Run `cargo test --locked -p talos-cli --bin talos tui_bridge::bundles::tests` for the offline regression. For the terminal check, use a clean home, a loopback model fixture and a disposable copy of one of the [producer CI development packages](https://github.com/wjhuang88/talos-plugins/actions/runs/49151625957) as the only `--plugin` input. Check `/plugins` before replacement, after a failed `/new` with the directory absent, and after restoring the other package at that path and successfully running `/new`. Repeat with the languages reversed. Both replays preserved MCP diagnostics, reported the retained package with incomplete directory evidence after failure, and matched the replacement package in both sections after success. None of the six commands issued a model request. Twelve separate symbol calls verified the active tool behavior. The renderer still highlighted the original language. See the [operator guide](../../reference/LOCAL-BUNDLES.md#diagnose-and-recover) for the limitation.

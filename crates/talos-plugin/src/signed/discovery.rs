@@ -283,7 +283,7 @@ impl Report {
                         self.issues.insert(Issue::Source);
                         continue;
                     };
-                    if !safe_label(version) {
+                    if !is_display_label(version) {
                         self.issues.insert(Issue::Source);
                         continue;
                     }
@@ -296,7 +296,7 @@ impl Report {
                     )
                 }
             };
-            if !safe_label(component) {
+            if !is_display_label(component) {
                 self.issues.insert(Issue::Source);
                 continue;
             }
@@ -375,7 +375,9 @@ impl Report {
     }
 }
 
-fn safe_label(s: &str) -> bool {
+/// Whether a host-supplied name or version fits the bounded diagnostic label
+/// syntax. This check grants no trust and does not validate a Bundle ID.
+pub fn is_display_label(s: &str) -> bool {
     (1..=128).contains(&s.len())
         && s.as_bytes()[0].is_ascii_alphanumeric()
         && s.bytes()

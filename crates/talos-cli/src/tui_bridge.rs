@@ -364,7 +364,11 @@ async fn run_with_bundle_root(
                             authoritative_generation_for_sender(&current_sender)
                         {
                             pending_compact = None;
-                            inspection = None;
+                            // The command may already have observed the new sender before
+                            // this watch notification won the select.
+                            inspection = inspection.filter(|scan| {
+                                scan.current(&current_sender, bundle_root().as_deref())
+                            });
                             let _ = ui_tx.send(UiOutput::CompactionPending(false));
                             clipboard_cancel.cancel();
                             let _ = ui_tx.send(UiOutput::ClipboardPastePending(false));
@@ -460,14 +464,22 @@ async fn run_with_bundle_root(
                         if msg.starts_with('/')
                             && !ConversationEngine::is_model_passthrough_slash_command(&msg)
                         {
-                            if msg.split_whitespace().next() == Some("/plugins") {
-                                inspection = match bundle_root() {
-                                    Some(root) => Some(bundles::Inspection::start(sq_tx_watch.borrow().clone(), root)),
-                                    None => {
+                            if msg.split(' ').next() == Some("/plugins") {
+                                let sender = sq_tx_watch.borrow().clone();
+                                let plugins = crate::session_transition::session_plugins(&sender);
+                                inspection = match (sender.is_closed(), bundle_root()) {
+                                    (true, _) => None,
+                                    (false, Some(root)) => Some(bundles::Inspection::start(
+                                        sender, root, plugins.as_ref().map(|p| p.sources.clone()),
+                                    )),
+                                    (false, None) => {
                                         emit_bridge_error(&ui_tx, "No private bundle directory available");
                                         None
                                     }
                                 };
+                                let loaded = plugins.map(|p| bundles::display_packages(&p.loaded));
+                                let _ = ui_tx.send(engine.plugin_diagnostics(loaded.as_deref()));
+                                continue;
                             }
                             let outputs = engine.handle_slash_command(&msg);
                             for output in outputs {

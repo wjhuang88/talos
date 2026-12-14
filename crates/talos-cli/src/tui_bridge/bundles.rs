@@ -2,9 +2,35 @@
 
 use super::*;
 use std::path::{Path, PathBuf};
+use talos_conversation::LoadedPluginDiagnostic;
 use talos_plugin::signed::discovery::{self, Kind, Report};
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
+
+/// Legacy explicit manifests accept free-form names. Keep unsafe labels out
+/// of the existing WASM summary as well as the local inventory.
+pub(super) fn display_packages(loaded: &[LoadedPluginDiagnostic]) -> Vec<LoadedPluginDiagnostic> {
+    fn label(value: &str) -> String {
+        if discovery::is_display_label(value) {
+            value.to_owned()
+        } else {
+            "[hidden]".into()
+        }
+    }
+    loaded
+        .iter()
+        .map(|package| LoadedPluginDiagnostic {
+            name: label(&package.name),
+            version: label(&package.version),
+            carrier: label(&package.carrier),
+            capabilities: package
+                .capabilities
+                .iter()
+                .map(|name| label(name))
+                .collect(),
+        })
+        .collect()
+}
 
 pub(super) struct Inspection {
     sender: Sender<SessionOp>,
@@ -15,11 +41,14 @@ pub(super) struct Inspection {
 }
 
 impl Inspection {
-    pub(super) fn start(sender: Sender<SessionOp>, root: PathBuf) -> Self {
+    pub(super) fn start(
+        sender: Sender<SessionOp>,
+        root: PathBuf,
+        sources: Option<Arc<[discovery::Source]>>,
+    ) -> Self {
         let deadline = Instant::now() + Duration::from_secs(30);
         let cancel = CancellationToken::new();
         let token = cancel.clone();
-        let sources = crate::session_transition::discovery_sources(&sender);
         let directory = root.clone();
         let job = tokio::task::spawn_blocking(move || {
             discovery::inspect(&directory, sources.as_deref(), || {
@@ -121,8 +150,28 @@ pub(super) fn render(report: &Report) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session_transition::{attach_discovery_sources, register_generation_bound_sender};
+    use crate::session_transition::{
+        SessionPlugins, attach_session_plugins, register_generation_bound_sender,
+    };
     use talos_plugin::signed::discovery::Source;
+
+    #[test]
+    fn legacy_summary_hides_unsafe_labels_without_changing_the_package() {
+        let packages = [LoadedPluginDiagnostic {
+            name: "project/private".into(),
+            version: "1.0.0-beta+test".into(),
+            carrier: "wasm".into(),
+            capabilities: vec!["demo.answer".into(), "bad\nlabel".into(), "x".repeat(129)],
+        }];
+        let displayed = display_packages(&packages);
+        assert_eq!(displayed[0].name, "[hidden]");
+        assert_eq!(displayed[0].version, "1.0.0-beta+test");
+        assert_eq!(
+            displayed[0].capabilities,
+            ["demo.answer", "[hidden]", "[hidden]"]
+        );
+        assert_eq!(packages[0].name, "project/private");
+    }
 
     #[test]
     fn group_builtin_names_without_hiding_collisions() -> anyhow::Result<()> {
@@ -154,11 +203,11 @@ mod tests {
         let (other, _next) = tokio::sync::mpsc::channel(1);
         register_generation_bound_sender(&active, 7);
         register_generation_bound_sender(&other, 7);
-        attach_discovery_sources(
-            &active,
-            Arc::from([Source::BuiltIn("builtin-test".to_owned())]),
+        let mut inspection = Inspection::start(
+            active.clone(),
+            root.clone(),
+            Some(Arc::from([Source::BuiltIn("builtin-test".to_owned())])),
         );
-        let mut inspection = Inspection::start(active.clone(), root.clone());
         let report = inspection.result().await.expect("report");
         assert!(inspection.current(&active, Some(&root)));
         assert!(!inspection.current(&other, Some(&root)));
@@ -178,7 +227,7 @@ mod tests {
         let tmp = tempfile::tempdir()?;
         let root = tmp.path().canonicalize()?.join("absent");
         let (sender, _receiver) = tokio::sync::mpsc::channel(1);
-        let mut scan = Inspection::start(sender.clone(), root.clone());
+        let mut scan = Inspection::start(sender.clone(), root.clone(), None);
         scan.deadline = Instant::now();
         assert_eq!(
             scan.result().await,
@@ -189,38 +238,90 @@ mod tests {
         Ok(())
     }
 
+    async fn request_plugins(
+        user: &tokio::sync::mpsc::UnboundedSender<UserInput>,
+        ui: &mut tokio::sync::mpsc::UnboundedReceiver<UiOutput>,
+    ) -> anyhow::Result<String> {
+        user.send(UserInput::Message("/plugins".into()))
+            .expect("command");
+        Ok(tokio::time::timeout(Duration::from_secs(5), async {
+            let mut text = String::new();
+            while let Some(output) = ui.recv().await {
+                if let UiOutput::Content(ContentOutput::Block {
+                    source: MessageSource::System | MessageSource::Error,
+                    text: block,
+                }) = output
+                {
+                    text.push_str(&block);
+                    if text.contains("Local bundles") {
+                        break;
+                    }
+                }
+            }
+            text
+        })
+        .await?)
+    }
+
     #[tokio::test]
-    async fn plugins_stays_local_and_preserves_existing_diagnostics() -> anyhow::Result<()> {
+    async fn plugins_tracks_replacement_even_when_generation_is_reused() -> anyhow::Result<()> {
+        use crate::session_transition::SessionTransition;
+        use crate::tui_runtime_builder::TuiRuntimeBuilder;
+
         let tmp = tempfile::tempdir()?;
         let base = tmp.path().canonicalize()?;
         let root = base.join("absent");
         let skills = crate::skill_runtime::discover_runtime_skills(&base, false)?;
+        let manager = talos_session::SessionManager::with_dir(base.join("sessions"));
+        let session = manager.create_session("replacement", "workspace")?;
+        let (events, _prompts) = tokio::sync::mpsc::unbounded_channel();
+        let approval = Arc::new(crate::registry::TuiApprovalHandler::new_with_trust(
+            events,
+            base.clone(),
+            &base.join("talos"),
+        ));
+        let package = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../talos-plugin/tests/fixtures/read-only-demo")
+            .canonicalize()?;
+        let built = TuiRuntimeBuilder::new(
+            Arc::new(talos_plugin::HookRegistry::new()),
+            base.clone(),
+            manager,
+            approval,
+            vec![package],
+            false,
+            true,
+        )
+        .build(&talos_config::Config::default(), &session, Vec::new())
+        .await?;
+        let replacement =
+            SessionTransition::new(built.handle.sq_tx, session).map_err(anyhow::Error::msg)?;
         let (_agent, agent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (user, user_rx) = tokio::sync::mpsc::unbounded_channel();
         let (ui_tx, mut ui) = tokio::sync::mpsc::unbounded_channel();
         let (command, mut submitted) = tokio::sync::mpsc::channel(4);
-        register_generation_bound_sender(&command, 4);
-        attach_discovery_sources(
+        register_generation_bound_sender(&command, replacement.active_generation());
+        attach_session_plugins(
             &command,
-            Arc::from([Source::Explicit {
-                directory: base.clone(),
-                component: "demo".into(),
-                version: "1.0.0".into(),
-                loaded: true,
-            }]),
-        );
-        let (_route, sq_tx_watch) = tokio::sync::watch::channel(command);
-        let (_model, model_info_watch) = tokio::sync::watch::channel(ModelInfo::default());
-        let (session_tx, mut lifecycle) = tokio::sync::mpsc::unbounded_channel();
-        let engine =
-            ConversationEngine::new("test".into(), "test".into()).with_loaded_plugins(vec![
-                talos_conversation::LoadedPluginDiagnostic {
+            SessionPlugins {
+                sources: Arc::from([Source::Explicit {
+                    directory: base.clone(),
+                    component: "demo".into(),
+                    version: "1.0.0".into(),
+                    loaded: true,
+                }]),
+                loaded: Arc::from([talos_conversation::LoadedPluginDiagnostic {
                     name: "demo".into(),
                     version: "1.0.0".into(),
                     carrier: "wasm".into(),
                     capabilities: vec!["demo.answer".into()],
-                },
-            ]);
+                }]),
+            },
+        );
+        let (route, sq_tx_watch) = tokio::sync::watch::channel(command);
+        let (_model, model_info_watch) = tokio::sync::watch::channel(ModelInfo::default());
+        let (session_tx, mut lifecycle) = tokio::sync::mpsc::unbounded_channel();
+        let engine = ConversationEngine::new("test".into(), "test".into());
         let io = ConversationLoopIo {
             agent_rx,
             user_rx,
@@ -235,25 +336,7 @@ mod tests {
         let bridge = tokio::spawn(run_with_bundle_root(engine, io, move || {
             Some(directory.clone())
         }));
-        user.send(UserInput::Message("/plugins".into()))
-            .expect("command");
-        let text = tokio::time::timeout(Duration::from_secs(5), async {
-            let mut text = String::new();
-            while let Some(output) = ui.recv().await {
-                if let UiOutput::Content(ContentOutput::Block {
-                    source: MessageSource::System,
-                    text: block,
-                }) = output
-                {
-                    text.push_str(&block);
-                    if text.contains("Local bundles") {
-                        break;
-                    }
-                }
-            }
-            text
-        })
-        .await?;
+        let text = request_plugins(&user, &mut ui).await?;
         for label in [
             "MCP servers",
             "demo@1.0.0/wasm",
@@ -267,6 +350,54 @@ mod tests {
         }
         assert!(!root.exists() && !text.contains(base.to_string_lossy().as_ref()));
         assert!(submitted.try_recv().is_err() && lifecycle.try_recv().is_err());
+        assert!(!text.contains("read-only-demo"));
+        let original = route.send_replace(replacement.bind_active_sender());
+        let text = request_plugins(&user, &mut ui).await?;
+        for label in [
+            "MCP servers",
+            "Explicit - read-only-demo 0.1.0",
+            "read-only-demo@0.1.0/wasm",
+            "read-only-demo.answer",
+        ] {
+            assert!(text.contains(label), "missing {label} in {text}");
+        }
+        assert!(!text.contains("demo@1.0.0") && !text.contains("Explicit - demo "));
+        assert!(!text.contains(base.to_string_lossy().as_ref()) && !root.exists());
+        assert!(lifecycle.try_recv().is_err());
+        route.send_replace(original);
+        let text = request_plugins(&user, &mut ui).await?;
+        assert!(text.contains("demo@1.0.0/wasm") && text.contains("Explicit - demo "));
+        assert!(!text.contains("read-only-demo"));
+        assert!(submitted.try_recv().is_err() && lifecycle.try_recv().is_err());
+        let (unknown, receiver) = tokio::sync::mpsc::channel(1);
+        register_generation_bound_sender(&unknown, replacement.active_generation());
+        let retired = route.send_replace(unknown);
+        drop(submitted);
+        assert!(crate::session_transition::session_plugins(&retired).is_none());
+        let text = request_plugins(&user, &mut ui).await?;
+        assert!(
+            text.contains("MCP servers") && text.contains("Hook declarations"),
+            "{text}"
+        );
+        assert!(text.contains("WASM plugin packages: unknown"), "{text}");
+        assert!(text.contains("managed only, session use unknown"));
+        assert!(!text.contains("none loaded") && !text.contains("demo"));
+        drop(receiver);
+        user.send(UserInput::Message("/plugins".into()))
+            .expect("command on closed route");
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while let Some(output) = ui.recv().await {
+                if let UiOutput::Content(ContentOutput::Block { text, .. }) = output {
+                    assert!(!text.contains("demo") && !text.contains("none loaded"));
+                    if text.contains("MCP servers") {
+                        assert!(text.contains("WASM plugin packages: unknown"));
+                        return;
+                    }
+                }
+            }
+            panic!("missing diagnostics after route closure");
+        })
+        .await?;
         user.send(UserInput::Exit).expect("exit");
         bridge.await?;
         Ok(())
