@@ -1,6 +1,6 @@
 # WEB-007-F1 Restore the locked external BrowserHost example
 
-Status: Ready
+Status: In Progress upon merge of #1325
 
 [WEB-007 / #452](WEB-007-optional-managed-browser-tool-core.md) retains the host contract. [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) needs a working downstream check before migrating a Browser backend to [the receiving project](https://github.com/wjhuang88/talos-plugins/issues/9). This infrastructure task keeps the existing opt-in [external consumer](../../../tests/fixtures/browser-host-external/Cargo.toml) runnable. It introduces no product behavior or numbered iteration. The assignment is ineffective until its reviewed governance PR reaches main.
 
@@ -8,15 +8,15 @@ Status: Ready
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | WEB-007-F1 synchronize the independent BrowserHost fixture lock with the existing network dependencies |
 | Claimed At | 2026-12-15 |
 | Source Issue | #452 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1325 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Require independent technical review, checks on the proposed commit and a separate maintainer decision. |
+| Authorization Evidence | #1325 must record independent technical review, passing checks and the maintainer's separate decision because the reviewer shares the GitHub account. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Prove locked external execution, preserve existing versions and leave native delivery with #452 and #1189. |
