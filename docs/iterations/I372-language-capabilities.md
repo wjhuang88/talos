@@ -1,6 +1,8 @@
 # I372 Inspect local language capabilities
 
-Status: Review
+Status: Complete
+
+Completion Commit: 725841d7ad3783e97f44291da6937ae2a99e6461
 
 [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) under #616 owns this work. [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) established this assignment, activation and [ADR-123](../decisions/123-language-capabilities.md) on main at `c6463938`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-C shared language identities and read-only build capabilities for CLI diagnostics |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #616 |
 | Governance Claim PR | #1314 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) took effect at c6463938 following [technical review](https://github.com/wjhuang88/talos/pull/1314#issuecomment-7689762625) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1314#issuecomment-7689777997). Implementation requires its own independent security and API review, CI and separate maintainer decision under the shared GitHub account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) took effect at c6463938. [Implementation #1315](https://github.com/wjhuang88/talos/pull/1315) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690315264) and [CI](https://github.com/wjhuang88/talos/actions/runs/49230678960). The [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690969204) applied only to 9dff1be1. |
+| Implementation PR | #1315 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove parity of existing language inputs and show local capabilities without executing a guest. Keep first use, managed state and trust with #1189. |
 
@@ -42,3 +44,7 @@ Stop on an altered existing route, schema regression, unwarranted capability cla
 ## Review on 2026-12-14
 
 The [owner record](../backlog/active/LANG-004-C-language-capabilities.md#candidate-validation-on-2026-12-14) covers lookup parity, real operations, read-only CLI results, installation isolation, explicit routing and withdrawal. The [distribution guide](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build) explains report limits. Keep #616 and #1189 open through the remaining work. Await independent review, native checks, five-platform Kit downloads and a separate maintainer decision.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1315](https://github.com/wjhuang88/talos/pull/1315) delivered both diagnostic formats at `725841d7`. The [owner](../backlog/active/LANG-004-C-language-capabilities.md#acceptance-on-2026-12-14) records lookup parity, workspace and native checks, independent review, downloaded Kit qualification and the final merge decision. Keep #616 and #1189 open. A user still needs an explicit directory to select a guest.
