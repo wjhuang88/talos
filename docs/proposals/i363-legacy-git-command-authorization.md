@@ -1,6 +1,6 @@
 # I363 — Legacy Git command authorization candidate
 
-Status: Proposed; non-operative. Claim #1269; source #1268; historical acceptance #919 remains open. Maintainer direction on 2026-12-12: the new command-level decision takes precedence over requiring complete precise preflight. This is product direction, not accepted ADR text or a security-review waiver.
+Status: Design archived after acceptance. See the [accepted ADR-089 amendment](../decisions/089-structured-git-effect-authorization.md#i363-legacy-git-command-level-compatibility--accepted-amendment). Claim #1269 and source #1268 track implementation. Historical acceptance #919 remains open. The proposal and audits below preserve the original decision record.
 
 ## Revised contract
 

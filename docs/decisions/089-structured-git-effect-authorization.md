@@ -994,14 +994,20 @@ the separate Push shell residual. This section does not claim production
 compatibility, successful tests, or independent acceptance.
 
 
-## I363 legacy Git command-level compatibility — proposed amendment (2026-12-12)
+## I363 legacy Git command-level compatibility — accepted amendment
 
-**Proposed / non-operative.** #1268, effective claim #1269, design #1272.
-The maintainer's revised product direction supersedes pursuing I324 precise
-source reconstruction as the compatibility target, not the existing accepted
-runtime contract. This amendment requires independent security/API disposition
-and explicit acceptance before implementation. Historical I324 evidence remains
-intact; #919 remains open.
+**Accepted for implementation.** #1268, effective claim #1269, design #1272.
+On 2026-12-13, the sole maintainer accepted the I363 architecture and authorized
+implementation after the independent review, synchronized base, exact-Head CI
+and merge checks. The
+[independent security/API review](https://github.com/wjhuang88/talos/pull/1272#pullrequestreview-6324339094)
+assessed the design and existing execution boundaries. The
+[re-review](https://github.com/wjhuang88/talos/pull/1272#pullrequestreview-6324388809)
+confirmed the decision at `27810c16ab095aee3a20be2b76e501d3544bab69`.
+Production changes require separate independent security/API review before
+merge. Existing runtime refusal remains effective until the reviewed
+implementation is enabled, with native validation required for enablement.
+Historical I324 evidence remains intact, and #919 remains open.
 
 For individually reviewed root Checkout and Commit cases, proven unsupported
 fixed attribute or configuration discovery before mutation and before consumption
@@ -1028,10 +1034,15 @@ or OS confinement.
 
 Reuse ordinary approval presentation with a short compatibility reason, exact
 command and cwd, and disclosed command scope including possible configured
-helpers. Only single-use approval or denial. Before acceptance, review actual
-eligibility classification, command policy enforcement and trusted approval
-producer/consumer boundaries. Before production enablement, independently review
-implementation and validate separate original Scoop Git 2.36.1 17 MiB Checkout
+helpers. Only single-use approval or denial. The architecture review identified
+two early root discovery regions and four fixed query forms for per-call-site
+review. The current helpers collapse failure detail, so their errors cannot
+establish eligibility. The command evaluator conservatively refuses when
+active non-Internal Deny or scoped explicit Ask cannot be enforced across unknown
+transitive effects. The current resolver and approval observation do not
+establish trusted human provenance. Production review must verify actual query
+classification, policy enforcement and approval-to-writer proof handling.
+Validate separate original Scoop Git 2.36.1 17 MiB Checkout
 and Commit fixtures and capable Git controls, including combined unsupported
 attribute/configuration queries, actual writer/effects, denial, cancellation,
 stale binding, replay and no duplicate writes. Update both READMEs and reconcile
