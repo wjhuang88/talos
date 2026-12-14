@@ -98,8 +98,11 @@ pub(super) fn absolute(path: &Path) -> Result<()> {
 // config or let canonicalization silently follow a link on the supplied path.
 pub(super) fn canonical_directory(path: &Path) -> Result<PathBuf> {
     absolute(path)?;
+    // A trailing separator or "/." can make symlink_metadata follow the last
+    // link. Check bare components while keeping the caller's path for consent.
+    let checked: PathBuf = path.components().collect();
     let mut last = None;
-    for parent in path.ancestors() {
+    for parent in checked.ancestors() {
         if dir(parent, false)? && last.is_none() {
             last = Some(parent)
         }

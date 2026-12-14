@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-14 - Check the final directory component before following a trailing separator
+
+- Trigger: Independent review of the I373 Bundle policy editor tested multiple spellings of the same store.
+- Symptom: A linked root failed validation by itself but passed with a trailing slash or dot component on Linux.
+- Root cause: The first entry from `Path::ancestors` retains the original spelling. A trailing separator can cause the filesystem to resolve the link before `symlink_metadata` inspects it.
+- Fix: Build the metadata check path from validated components and preserve the caller's original path for consent.
+- Prevention: Check preview and publication with a private directory and the same path replaced by a link. Confirm discovery and installation checks agree and the link target stays untouched.
+- Promoted to rule/check: `trailing_separators_do_not_hide_a_link_or_change_the_approved_destination` in `talos-plugin`.
+
 ## 2026-12-14 - Check every route to plugin stop
 
 - Trigger: A mixed package supplied both a tool and a language in I370.
@@ -297,6 +306,7 @@ repeating known mistakes.
 
 ## Lesson Index
 
+- [Check the final directory component before following a trailing separator](#2026-12-14---check-the-final-directory-component-before-following-a-trailing-separator) (I373).
 - [Check every route to plugin stop](#2026-12-14---check-every-route-to-plugin-stop) (I370).
 - [Observe a command route without acknowledging its delivery](#2026-12-14---observe-a-command-route-without-acknowledging-its-delivery) (I370).
 - [Check both plugin summaries after a session switch](#2026-12-14---check-both-plugin-summaries-after-a-session-switch) (I369).

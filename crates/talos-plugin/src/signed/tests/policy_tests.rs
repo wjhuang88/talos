@@ -340,6 +340,51 @@ fn exclusion_and_inventory_limits_are_independent() -> Test {
 
 #[cfg(unix)]
 #[test]
+fn trailing_separators_do_not_hide_a_link_or_change_the_approved_destination() -> Test {
+    use std::os::unix::fs::symlink;
+    let repo = Repo::new()?;
+    let limits = ResolutionLimits::default();
+    let target = repo.root.with_file_name("target");
+    let req = disable(&repo.root);
+    local::mkdir(&repo.root)?;
+    let token = approval(&req)?;
+    for suffix in ["/", "/.", "/./", "//./.", "///"] {
+        let mut root = repo.root.clone().into_os_string();
+        root.push(suffix);
+        let root = PathBuf::from(root);
+        let spelled = disable(&root);
+        let reviewed = approval(&spelled)?;
+        assert_ne!(token, reviewed);
+        assert!(matches!(
+            apply(&spelled, &token, limits, || false),
+            Err(Error::Consent)
+        ));
+        fs::rename(&repo.root, &target)?;
+        symlink(&target, &repo.root)?;
+        assert!(matches!(approval(&spelled), Err(Error::Path)), "{suffix}");
+        assert!(matches!(
+            apply(&spelled, &reviewed, limits, || false),
+            Err(Error::Path)
+        ));
+        let report = discovery::inspect(&root, None, || false);
+        assert!(report.issues.contains(&discovery::Issue::Inventory));
+        assert!(matches!(
+            local::paths(&root, &repo.source),
+            Err(Error::Path)
+        ));
+        assert!(matches!(
+            status(&root, ID, limits, || false),
+            Err(Error::Path)
+        ));
+        assert_eq!(fs::read_dir(&target)?.count(), 0);
+        fs::remove_file(&repo.root)?;
+        fs::rename(&target, &repo.root)?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
 fn private_store_rejects_links_special_files_and_shared_directories() -> Test {
     use std::os::unix::{
         fs::{PermissionsExt, symlink},
