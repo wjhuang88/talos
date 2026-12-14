@@ -10,6 +10,8 @@ For a previous ZIP rehearsal, preserve the original directory. Rebuild from sour
 
 Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
 
+Only the separate `talos-language-rust` and `talos-language-python` packages with the matching ABI 2 component, license and notices support [explicit session use](LOCAL-BUNDLES.md#choose-an-installed-language). Review the publisher and selection with `talos bundle session rust` or `talos bundle session python` after installation. The combined historical package below cannot be selected this way. An already bound session keeps its admitted version across upgrades and rollback while local trust, retained bytes and operator policy permit it.
+
 To [change one exclusion](LOCAL-BUNDLES.md#record-exclusions), preview `talos bundle policy talos-language-rust disabled` and repeat with the reviewed `--approve SHA256`. Use `removed` to retain a removal decision without deleting the package or `clear` to clear the entry. Installation and rollback preserve exclusions. A locally verified version can appear as eligible in `status` while `list` excludes it from consideration.
 
 ## What the signature establishes
@@ -105,7 +107,7 @@ Status checks the local TBND file and the stored evidence at the displayed UTC t
 | Eligibility | Meaning and next action |
 |---|---|
 | `unselected` | No committed selection. Trust may already have advanced. Inspect the recorded root before retrying. |
-| `eligible` | The selected inactive TBND file matches the locally known, unexpired signed record. |
+| `eligible` | The selected TBND file matches the locally known, unexpired signed record. Session use requires a separate decision. |
 | `withdrawn` | Current metadata omits or no longer matches this release. Select an eligible upgrade. |
 | `expired` | Check the clock and obtain renewed metadata under the trusted chain. |
 | `incomplete` | An update stopped before the full chain was verified or the evidence is inconsistent. Obtain a complete current copy. |

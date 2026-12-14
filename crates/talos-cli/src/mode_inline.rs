@@ -79,9 +79,11 @@ pub(crate) async fn run_inline_mode(
             workspace_root.clone(),
             search,
             &cli.plugin_packages,
+            &cli.session_languages,
             mcp_runtime.tools(),
             mcp_approval,
-        )?;
+        )
+        .await?;
 
     let session_manager =
         talos_session::SessionManager::new().context("failed to initialize session manager")?;

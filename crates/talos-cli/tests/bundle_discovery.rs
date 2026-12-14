@@ -151,3 +151,37 @@ fn policy_changes_require_a_preview_and_only_edit_the_managed_root() -> anyhow::
     );
     Ok(())
 }
+
+#[test]
+fn session_preview_needs_no_config_and_choices_are_invocation_only() -> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let project = home.join("project");
+    fs::create_dir(&project)?;
+    let config = home.join(".talos");
+    fs::create_dir(&config)?;
+    fs::write(config.join("config.toml"), b"invalid = [")?;
+    let preview = talos(&home, &project)
+        .args(["--plugin", "missing", "bundle", "session", "rust"])
+        .output()?;
+    assert_eq!(preview.status.code(), Some(1));
+    assert!(preview.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&preview.stderr).contains("language unavailable"));
+    let choice = format!("rust={}", "0".repeat(64));
+    for more in [
+        vec!["--repl"],
+        vec!["bundle", "list"],
+        vec!["--use-language", &choice],
+    ] {
+        let out = talos(&home, &project)
+            .args(["--use-language", &choice])
+            .args(more)
+            .output()?;
+        assert!(!out.status.success());
+        assert!(out.stdout.is_empty());
+        assert!(!String::from_utf8_lossy(&out.stderr).contains(&choice));
+    }
+    assert_eq!(fs::read_dir(&config)?.count(), 1);
+    assert_eq!(fs::read_dir(&project)?.count(), 0);
+    Ok(())
+}

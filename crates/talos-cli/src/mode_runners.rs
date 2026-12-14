@@ -173,9 +173,11 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
             workspace_root.clone(),
             search,
             &cli.plugin_packages,
+            &cli.session_languages,
             mcp_runtime.tools(),
             mcp_approval,
-        )?;
+        )
+        .await?;
     let runtime_skills = discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     let permission_engine =
         talos_permission::PermissionEngine::with_workspace_root(workspace_root.clone());
@@ -379,6 +381,7 @@ pub(crate) async fn run_tui_mode(
         !cli.no_context,
         cli.mock,
     )
+    .with_session_languages(cli.session_languages.clone())
     .with_computer(computer.clone())
     .with_auto_control(auto_control.clone())
     .with_auto_report_sink(auto_report_sink.clone());
@@ -391,6 +394,7 @@ pub(crate) async fn run_tui_mode(
         !cli.no_context,
         mock_for_startup,
     )
+    .with_session_languages(cli.session_languages.clone())
     .with_computer(computer)
     .with_auto_control(auto_control.clone())
     .with_auto_report_sink(auto_report_sink);
@@ -642,7 +646,7 @@ pub(crate) async fn run_tui_mode(
         dashboard_activity.clone(),
     ));
 
-    let mut tui = if cli.plugin_packages.is_empty() {
+    let mut tui = if cli.plugin_packages.is_empty() && cli.session_languages.choices.is_empty() {
         Tui::new()
     } else {
         Tui::with_highlight_provider(Box::new(crate::language_routing::SessionHighlighter(

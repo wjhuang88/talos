@@ -41,6 +41,33 @@ and a `languages` array sorted by canonical ID. The text report shows each ID af
 `language.` prefix and uses `-` for empty aliases and absent download IDs. Custom providers can
 declare other canonical IDs. This list neither selects a provider nor requests an installation.
 
+## Installed languages
+
+For source builds, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)
+with `talos bundle session rust` or `talos bundle session python`. Check its initial root
+fingerprint independently. Copy only the reviewed session digest for each language you choose.
+An installation digest cannot authorize execution. Keep the preview and digests private.
+
+```sh
+talos --tui --use-language python="$PYTHON_SHA" --use-language rust="$RUST_SHA"
+printf '%s\n' 'List symbols in main.rs' | talos --use-language rust="$RUST_SHA"
+talos --inline --use-language python="$PYTHON_SHA"
+talos --mode rpc --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"
+```
+
+The same choice works with `--print`. The TUI passes matching code blocks to the selected
+guest. All five paths use the selected guests for matching symbol requests after permission
+checks. Existing tool visibility and unrelated built-ins stay unchanged. You may also use
+`--plugin` for unrelated development packages. A duplicate component or language, incomplete
+inventory, stale approval or failed guest admission rejects the batch before publication.
+
+Use `/plugins` to compare the session version with the disk selection. If a new session
+cannot start after an upgrade, preview the new version and launch again with fresh consent.
+If an exclusion or withdrawn release retires the binding, affected queries can return an
+error or no match, and highlighting can return plain text. A mixed directory query may
+stop at an unavailable file. Query unaffected files separately. The host never sends that
+input to a replacement guest. See [local recovery](LOCAL-BUNDLES.md#choose-an-installed-language).
+
 ## Explicit TUI language selection
 
 Build the host from source and supply [trusted development directories](../../plugins/README.md#use-both-directories).

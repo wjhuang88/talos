@@ -1,8 +1,8 @@
 # PLUGIN-002-K Use installed languages in one session
 
-Status: In Progress
+Status: Review
 
-Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) and [#1189](https://github.com/wjhuang88/talos/issues/1189). [I374](../../iterations/I374-managed-language-session.md), this assignment and [ADR-125](../../decisions/125-managed-language-session.md) take effect only when the finalized governance PR merges to main.
+Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) and [#1189](https://github.com/wjhuang88/talos/issues/1189). [I374](../../iterations/I374-managed-language-session.md), this assignment and [ADR-125](../../decisions/125-managed-language-session.md) took effect on main at `b5faf6b0` through [#1318](https://github.com/wjhuang88/talos/pull/1318).
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#
 | Source Issue | #1189 |
 | Governance Claim PR | #1318 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [PR #1318](https://github.com/wjhuang88/talos/pull/1318) requires independent security and API review, both governance checks, CI and a separate maintainer decision under the shared account. The assignment takes effect only on merge to main. |
+| Authorization Evidence | [#1318](https://github.com/wjhuang88/talos/pull/1318) established the claim at b5faf6b0 after [independent review](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7694827233), [CI](https://github.com/wjhuang88/talos/actions/runs/49260239541) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7697854274). The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify actual dispatch in one authorized session, denial and retirement, upgrades and rollback. Keep default installation, deletion, production trust and publication with #1189. |
@@ -49,3 +49,17 @@ Read [ADR-125](../../decisions/125-managed-language-session.md), [the delivery c
 ## Boundary and recovery
 
 Follow the [iteration checks](../../iterations/I374-managed-language-session.md#validation-and-recovery). Document the CLI, trust assumptions, local revocation limits and recovery in both READMEs and the language and Bundle guides. Keep automatic installation or activation, H and I, official keys, online refresh, Desktop and embedded runtime activation, durable leases, uninstall and collection, native helpers, parser removal, source cutover and publication with their respective owners. Leave #1189 and #616 open. An installed candidate session does not close released-byte acceptance.
+
+## Review on 2026-12-14
+
+The [host binding](../../../crates/talos-plugin/src/signed/session.rs) uses a separate session preview and a private batch. The [guarded provider](../../../crates/talos-plugin/src/signed/session/provider.rs) checks each operation, including multiple calls inside a single symbol callback. The [CLI and TUI](../../../crates/talos-cli/src/registry.rs) share the existing permission pipeline, language routes and publication fence. The [operator guide](../../reference/LOCAL-BUNDLES.md#choose-an-installed-language) explains what source reaches the guest and how to stop using it.
+
+On main `b5faf6b0`, two isolated homes reproduced the baseline of 17 normalized symbol results with zero and 16 guest operations. The candidate used separate signed packages from [producer CI 49216046638](https://github.com/wjhuang88/talos-plugins/actions/runs/49216046638) at `6cd4ceacecb9c5f7c9e2cf00346620f21fe7c3ec` and disposable pins. Each test moved the source mirror out of reach before session admission. On Linux, 20 runs across print, piped input, inline and RPC matched the control protocol, tools and results with 192 guest operations. Another 56 denied tool calls made no guest dispatch. Five real terminal runs exercised 145 tool calls, matching Rust and Python highlights, both argument orders, unrelated languages and the private store display. The loopback model received no approval, store path or package diagnostic.
+
+A separate terminal run kept the previous version after upgrade, rejected a stale replacement, accepted a fresh runtime after rollback and retired Rust after a removal decision. Clearing the exclusion left Rust retired. The mixed directory query stopped at the unavailable provider. Python and unrelated single-file queries still succeeded. The producer's two versions share guest bytes per language. Separate [behavioral fixtures](../../../crates/talos-plugin/src/signed/tests/session_tests.rs) returned different version labels across upgrade and rollback. An independent Rust caller checked both languages, cross-language rejection, per-operation admission and retained handles after owner drop.
+
+Local review found two gaps before the first managed ABI probe. The policy recheck now uses the exact bytes that established eligibility, including across disable, clear and disable again. The host counts actual built-ins alongside explicit sources. The test admits 64 sources and rejects 65. The router also checks aliases and duplicate language declarations before opening the store, including duplicate assignments for a language outside the requested pair.
+
+The HTTPS loopback used both installation orders, cold and warm selections, upgrades and offline rollback with the pinned producer inputs. The optimized external Rust consumer used the same two installed 0.3.0 packages. On this Linux machine, 40 warm calls per language gave median local rechecks of 240 µs for Python and 265 µs for Rust. Median end-to-end highlights took 15.1 and 41.4 ms respectively with other tests running. These small samples describe that run only.
+
+Keep the child in Review for the [remaining gates](../../iterations/I374-managed-language-session.md#validation-and-recovery). No startup download, automatic execution, production keys, durable leases, physical removal or release.

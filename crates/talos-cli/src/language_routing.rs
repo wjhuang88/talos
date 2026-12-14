@@ -21,6 +21,8 @@ pub(crate) struct SessionLanguages {
     pub(crate) context: SharedLanguageProvider,
     published: Arc<AtomicBool>,
     owners: Vec<PluginLifecycle>,
+    pub(crate) managed: Vec<talos_plugin::signed::session::Binding>,
+    pub(crate) store: Option<std::path::PathBuf>,
 }
 
 impl SessionLanguages {
@@ -31,11 +33,23 @@ impl SessionLanguages {
             context,
             published,
             owners,
+            managed: Vec::new(),
+            store: None,
         }
     }
 
+    pub(crate) fn with_managed(
+        mut self,
+        managed: Vec<talos_plugin::signed::session::Binding>,
+        store: Option<std::path::PathBuf>,
+    ) -> Self {
+        self.managed = managed;
+        self.store = store;
+        self
+    }
+
     pub(crate) fn has_explicit_language(&self) -> bool {
-        !self.owners.is_empty()
+        !self.owners.is_empty() || !self.managed.is_empty()
     }
 
     pub(crate) fn publish(&self) {
@@ -44,6 +58,9 @@ impl SessionLanguages {
 
     pub(crate) fn retire(&self) {
         self.context.deactivate();
+        for binding in &self.managed {
+            binding.stop();
+        }
         for plugin in &self.owners {
             if let Err(error) = plugin.stop() {
                 tracing::warn!(%error, "failed to withdraw a retired language provider");
@@ -86,8 +103,18 @@ pub(crate) struct LanguageRoutes {
 
 impl LanguageRoutes {
     pub(crate) fn new(
-        mut entries: Vec<(String, String, SharedLanguageProvider)>,
+        entries: Vec<(String, String, SharedLanguageProvider)>,
     ) -> Result<Self, String> {
+        Ok(Self {
+            explicit: Self::checked(entries)?,
+            builtin: BuiltinHighlighter::default(),
+        })
+    }
+
+    /// Validate declarations before a managed probe and again with actual providers.
+    pub(crate) fn checked<T>(
+        mut entries: Vec<(String, String, T)>,
+    ) -> Result<Vec<(LanguageId, T)>, String> {
         entries.sort_by(|(a, x, _), (b, y, _)| (a, x).cmp(&(b, y)));
         let mut explicit = Vec::with_capacity(entries.len());
         let mut previous = None;
@@ -104,16 +131,13 @@ impl LanguageRoutes {
                 && last == declared
             {
                 return Err(format!(
-                    "duplicate explicit language {declared:?} in {name:?} and {package:?}, select only one with --plugin"
+                    "duplicate explicit language {declared:?} in {name:?} and {package:?}, select only one provider"
                 ));
             }
             previous = Some((declared, package));
             explicit.push((id, provider));
         }
-        Ok(Self {
-            explicit,
-            builtin: BuiltinHighlighter::default(),
-        })
+        Ok(explicit)
     }
 
     fn selected(&self, language: &LanguageId) -> Option<&SharedLanguageProvider> {
@@ -227,7 +251,7 @@ mod tests {
             .expect("duplicate language");
             assert_eq!(
                 error,
-                r#"duplicate explicit language "rust" in "a" and "b", select only one with --plugin"#
+                r#"duplicate explicit language "rust" in "a" and "b", select only one provider"#
             );
         }
     }

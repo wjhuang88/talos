@@ -1,4 +1,4 @@
-//! Signed inactive Bundles (ADR-117 through ADR-120 and ADR-124). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 and ADR-125). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
@@ -6,6 +6,8 @@ pub mod download;
 mod local;
 pub mod policy;
 mod profile;
+#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+pub mod session;
 mod store;
 mod target;
 #[cfg(test)]
@@ -43,6 +45,12 @@ pub enum Error {
     /// Consent was denied or inputs changed.
     #[error("explicit approval of this exact preview is required")]
     Consent,
+    /// The complete inventory or a selected language cannot support session use.
+    #[error("language unavailable, check bundle list, policy and the signed installation")]
+    Session,
+    /// The isolated language probe failed before registration.
+    #[error("installed language failed WASM admission")]
+    Guest,
     /// The policy, Bundle ID or bounded root inventory is invalid.
     #[error(
         "check the Bundle ID, private store entries and discovery.json (schema 1, up to 64 IDs and 16 KiB)"

@@ -22,7 +22,7 @@
 
 [PLUGIN-002-J](backlog/active/PLUGIN-002-J-bundle-policy.md) / [I373](iterations/I373-bundle-policy.md) completed in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189 for an explicit change to one local exclusion. No change to installed files, trust or live providers.
 
-[PLUGIN-002-K](backlog/active/PLUGIN-002-K-managed-language-session.md) / [I374](iterations/I374-managed-language-session.md) becomes active only on merge of #1318 under #1189 for explicitly approved use of installed Rust and Python. No default activation or release.
+[PLUGIN-002-K](backlog/active/PLUGIN-002-K-managed-language-session.md) / [I374](iterations/I374-managed-language-session.md) is in Review with claim #1318 under #1189 for explicitly approved use of installed Rust and Python. No default activation or release.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

@@ -746,6 +746,87 @@ pub(crate) struct LoadedPlugins {
     packages: Vec<LoadedPluginPackage>,
     contributions: Vec<ToolContribution>,
     lifecycles: Vec<PluginLifecycle>,
+    capabilities: Arc<Mutex<talos_core::CapabilityRegistry>>,
+    managed: Vec<talos_plugin::signed::session::Binding>,
+    store: Option<PathBuf>,
+}
+
+/// Prepare privately on a worker. A cancelled preparation cannot reach publication.
+pub(crate) async fn prepare_plugins(
+    registry: &ToolRegistry,
+    roots: &[PathBuf],
+    choices: &crate::bundle::SessionChoices,
+) -> anyhow::Result<LoadedPlugins> {
+    let mut loaded = load_explicit_plugin_tools(roots).map_err(anyhow::Error::msg)?;
+    if choices.choices.is_empty() {
+        return Ok(loaded);
+    }
+    // The capability registry alone cannot catch aliases or two explicit
+    // assignments unrelated to the managed language. Check the entire route.
+    let mut declarations = Vec::new();
+    for (owner, package) in loaded.lifecycles.iter_mut().zip(&loaded.packages) {
+        if let Some(provider) = owner.language_provider() {
+            declarations.push((provider.language.clone(), package.name.clone(), ()));
+        }
+    }
+    for (language, _) in &choices.choices {
+        declarations.push((language.name().into(), language.id().into(), ()));
+    }
+    crate::language_routing::LanguageRoutes::checked(declarations).map_err(anyhow::Error::msg)?;
+    let root = crate::bundle::store_path(&choices.bundle_root)?;
+    let choices = choices.choices.clone();
+    let sources = discovery_sources(registry, roots, &loaded.packages);
+    let token = tokio_util::sync::CancellationToken::new();
+    let _on_drop = token.clone().drop_guard();
+    tokio::task::spawn_blocking(move || {
+        let capabilities = loaded
+            .capabilities
+            .lock()
+            .map_err(|_| anyhow::anyhow!("plugin registry unavailable"))?
+            .clone();
+        let requests: Vec<_> = choices
+            .iter()
+            .map(|(lang, s)| (*lang, s.as_str()))
+            .collect();
+        loaded.managed = talos_plugin::signed::session::bind(
+            &root,
+            &requests,
+            &sources,
+            capabilities,
+            Default::default(),
+            || token.is_cancelled(),
+        )?;
+        loaded.store = Some(root);
+        Ok(loaded)
+    })
+    .await
+    .map_err(|_| anyhow::anyhow!("language preparation failed"))?
+}
+
+/// Finish symbol composition only after the complete host inventory is known.
+/// Replacing a built-in preserves its existing source and cannot replace an extension.
+pub(crate) async fn prepare_session_plugins(
+    registry: &mut ToolRegistry,
+    workspace: &std::path::Path,
+    roots: &[PathBuf],
+    choices: &crate::bundle::SessionChoices,
+) -> anyhow::Result<(
+    LoadedPlugins,
+    Option<Arc<crate::language_routing::SessionLanguages>>,
+)> {
+    let mut batch = prepare_plugins(registry, roots, choices).await?;
+    let languages = take_explicit_languages(&mut batch).map_err(anyhow::Error::msg)?;
+    if let Some(selected) = &languages
+        && selected.has_explicit_language()
+    {
+        for symbol in talos_tools::symbol_tool_contributions_with_provider(
+            workspace.to_path_buf(),
+            Some(selected.context.clone()),
+        ) {
+            registry.replace_builtin(symbol.tool().clone())?;
+        }
+    }
+    Ok((batch, languages))
 }
 
 pub(crate) fn load_explicit_plugin_tools(
@@ -759,9 +840,8 @@ pub(crate) fn load_explicit_plugin_tools(
         WasmRuntime::new(100_000, 250)
             .map_err(|error| format!("failed to initialize WASM runtime: {error}"))?,
     );
-    let capabilities = Arc::new(Mutex::new(talos_core::CapabilityRegistry::default()));
     for package_root in package_roots {
-        let mut lifecycle = PluginLifecycle::new(capabilities.clone());
+        let mut lifecycle = PluginLifecycle::new(loaded.capabilities.clone());
         lifecycle
             .load(package_root)
             .and_then(|()| lifecycle.initialize(runtime.clone()))
@@ -800,7 +880,7 @@ pub(crate) fn load_explicit_plugin_tools(
 pub(crate) fn take_explicit_languages(
     loaded: &mut LoadedPlugins,
 ) -> Result<Option<Arc<crate::language_routing::SessionLanguages>>, String> {
-    if loaded.packages.is_empty() {
+    if loaded.packages.is_empty() && loaded.managed.is_empty() {
         return Ok(None);
     }
     let mut entries = Vec::new();
@@ -822,9 +902,19 @@ pub(crate) fn take_explicit_languages(
         entries.push((language, package, context));
         owners.push(lifecycle);
     }
+    let managed = std::mem::take(&mut loaded.managed);
+    for binding in &managed {
+        let language = binding.language();
+        entries.push((
+            language.name().into(),
+            language.id().into(),
+            binding.context(),
+        ));
+    }
     let routes = crate::language_routing::LanguageRoutes::new(entries)?;
     Ok(Some(Arc::new(
-        crate::language_routing::SessionLanguages::new(routes, owners),
+        crate::language_routing::SessionLanguages::new(routes, owners)
+            .with_managed(managed, loaded.store.take()),
     )))
 }
 
