@@ -13,6 +13,34 @@ safe plain-text fallback while validating the same Bundle and ABI boundary used 
 Static parser dependencies remain part of the existing default build; the provider fixture is a
 separately distributed asset and must not be counted as a default parser footprint.
 
+## Inspect this build
+
+Use a source build to check local support before choosing a package.
+
+```sh
+talos diagnostics languages
+talos diagnostics languages --json
+```
+
+Both commands describe the binary. They work in an empty directory and ignore configuration,
+project files, installed packages and explicit `--plugin` inputs. They do not start a model,
+run a guest or contact a repository. Use [`talos bundle list`](LOCAL-BUNDLES.md) for local
+installation evidence and `/plugins` in a running TUI for the current session.
+
+| Report field | How to read it |
+|---|---|
+| `id` and `capability` | Use the ID in a canonical code fence. For example, `rust` corresponds to `language.rust`. |
+| `extensions` | File matching is case-sensitive. A `.h` file maps to `c`. |
+| `aliases` | Additional names accepted by `LanguageId::parse`. For example, `.PY` normalizes to `python`, while `h` remains a distinct ID. Use canonical names for fences and provider declarations. |
+| `grammar_available` | A direct lookup succeeded in this build. The current build recognizes YAML files but lacks the direct grammar. |
+| `builtin_operations` | Operations the built-in can attempt. Highlighting may return plain text. Symbol, import, definition and reference results are syntax candidates and can be empty. They cannot establish compiler-level resolution. |
+| `download_id` | A recognized single-language package ID or `null`. Only `rust` and `python` have [download targets](LANGUAGE-DOWNLOAD.md). An ID alone says nothing about availability online, trust, installation or activation. |
+
+The JSON object has `schema_version: 1`, `scope: "build"`, `operation_semantics: "attempt_only"`
+and a `languages` array sorted by canonical ID. The text report shows each ID after the
+`language.` prefix and uses `-` for empty aliases and absent download IDs. Custom providers can
+declare other canonical IDs. This list neither selects a provider nor requests an installation.
+
 ## Explicit TUI language selection
 
 Build the host from source and supply [trusted development directories](../../plugins/README.md#use-both-directories).

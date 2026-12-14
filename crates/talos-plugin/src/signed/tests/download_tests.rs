@@ -689,3 +689,40 @@ fn mandatory_roles_probe_errors_and_size_bounds_fail_closed() -> Test {
     assert!(!r.root.exists());
     Ok(())
 }
+
+#[test]
+fn download_names_do_not_expand_with_file_extensions_or_custom_providers() -> Test {
+    for (name, id, lang) in [
+        ("rust", RUST_ID, Language::Rust),
+        ("python", "talos-language-python", Language::Python),
+    ] {
+        assert_eq!(Language::from_name(name), Some(lang));
+        assert_eq!(Language::for_id(id)?, lang);
+        assert_eq!(lang.id(), id);
+    }
+    for name in [
+        "", "rs", "py", ".py", "RUST", " python ", RUST_ID, "h", "custom",
+    ] {
+        assert_eq!(Language::from_name(name), None);
+    }
+    for name in [
+        "rs", "RUST", ".py", "custom", "mjs", "h", "hpp", "ps1", "rb", "kt", "kts",
+    ] {
+        let bytes = portable(V1, |m| {
+            m.replace("language.rust", &format!("language.{name}"))
+        })?;
+        let archive = crate::archive::PortableArchive::read(&bytes);
+        if matches!(name, "rs" | "RUST" | ".py") {
+            assert!(archive.is_err(), "{name}");
+        } else {
+            // These remain distinct custom declarations, never aliases for the file language.
+            let archive = archive?;
+            assert_eq!(archive.components().next().expect("guest").language, name);
+            assert!(matches!(
+                download::check_language(&archive),
+                Err(Error::Identity)
+            ));
+        }
+    }
+    Ok(())
+}

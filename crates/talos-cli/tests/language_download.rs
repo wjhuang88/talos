@@ -57,20 +57,28 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
             assert!(!diagnostic.contains("do-not-echo"));
         }
     }
-    assert!(
-        !run(&[
+    for name in [
+        "other",
+        "rs",
+        "py",
+        ".py",
+        "Rust",
+        " python ",
+        "talos-language-rust",
+    ] {
+        let rejected = run(&[
             "bundle",
             "download",
-            "other",
+            name,
             "--source",
             "https://plugins.example.org/",
             "--version",
             "0.3.0",
             "--root-sha256",
-            &"0".repeat(64)
-        ])
-        .status
-        .success()
-    );
+            &"0".repeat(64),
+        ]);
+        assert_eq!(rejected.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&rejected.stderr).contains("choose rust or python"));
+    }
     assert!(!home.join(".talos").exists());
 }
