@@ -1100,18 +1100,19 @@ talos --plugin /path/to/plugin-package
 Repeat `--plugin` for multiple packages. `/plugins` reports the packages that successfully loaded
 and their registered capabilities. Source builds also report managed files independently of this flag.
 
-To use two trusted [development packages](plugins/README.md) in one source-built TUI, run
+With a source build and two trusted [development directories](plugins/README.md), try
 
 ```bash
 talos --tui --plugin /path/to/rust --plugin /path/to/python
+talos --print --plugin /path/to/rust --plugin /path/to/python "List symbols in this project"
 ```
 
-Either order works. Highlighting and the four symbol tools use the declared provider for each
-language. Other languages keep their built-ins. Select one package per canonical language.
-If a selected provider stops or fails, its code stays readable as plain text and its symbol
-operation can be unavailable. Print and inline modes retain their existing symbol behavior.
-See [language selection and recovery](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
-Managed `.tbnd` installations remain inactive.
+The TUI, print, piped input, inline and RPC use the same selection for their four symbol
+tools. The TUI also uses it for highlighting. Either order works. Choose one package per
+canonical language. Other languages keep their built-ins. If a selected provider stops or
+fails, the affected query may be unavailable and TUI code blocks may display as plain text.
+Omit the language directories to use only built-in parsers. Managed `.tbnd` installations
+remain inactive. See [examples and recovery](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
 
 An optional versioned declaration connects a package's existing WASM tools to the offline
 capability registry (see `crates/talos-plugin/tests/fixtures/capability-demo`):

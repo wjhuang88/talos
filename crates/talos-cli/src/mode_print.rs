@@ -10,7 +10,6 @@ use talos_core::model::ImageInputCapability;
 use talos_core::session::{
     RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnEventPayload,
 };
-use talos_core::tool::ToolPresentationPolicy;
 
 use crate::approval::ApprovalPrompt;
 use crate::background_projection::format_background_terminal;
@@ -21,9 +20,6 @@ use crate::mode_runtime::{
     request_preview_payload,
 };
 use crate::provider_setup::{build_provider, parse_provider};
-use crate::registry::{
-    register_explicit_permission_aware_plugins, register_permission_aware_tools,
-};
 use crate::session_setup::{resolve_prompt, resolve_workspace_root};
 use crate::skill_runtime::{apply_runtime_skills, discover_runtime_skills};
 use crate::{Cli, build_hook_registry};
@@ -62,15 +58,6 @@ pub(crate) async fn run_print_mode(
 
     let hooks = build_hook_registry(true);
     let search = search_configuration::project_search_configuration(&config)?;
-    let mut registry = configured_registry::build_print_tool_registry_with_search(
-        computer
-            .into_iter()
-            .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
-            .collect(),
-        workspace_root.clone(),
-        search,
-    )?;
-    let sched_pending = crate::registry::register_builtin_scheduler(&mut registry)?;
 
     #[cfg(debug_assertions)]
     let fixture_mode = cli.mcp_server_fixture.is_some();
@@ -89,19 +76,17 @@ pub(crate) async fn run_print_mode(
     let mcp_approval = Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
         crate::registry::product_permission_engine(workspace_root.to_path_buf()),
     )));
-    register_permission_aware_tools(
-        &mut registry,
-        mcp_runtime.tools(),
-        mcp_approval.clone(),
-        true,
-    );
-    let loaded_plugin_packages = register_explicit_permission_aware_plugins(
-        &mut registry,
+    let (registry, sched_pending, plugins) = configured_registry::build_cli_tool_registry(
+        computer
+            .into_iter()
+            .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
+            .collect(),
+        workspace_root.clone(),
+        search,
         &cli.plugin_packages,
+        mcp_runtime.tools(),
         mcp_approval,
-        true,
-    )
-    .map_err(anyhow::Error::msg)?;
+    )?;
 
     let provider = if fixture_mode && cli.mock && request_preview.is_none() {
         use talos_provider::mock::MockProvider;
@@ -138,16 +123,7 @@ pub(crate) async fn run_print_mode(
     agent.set_tool_protocol(config.tool_protocol());
     crate::mode_runtime::set_request_budget_spec(&mut agent, &config);
     crate::mode_runtime::set_image_input_capability(&mut agent, &config);
-    if !loaded_plugin_packages.is_empty() {
-        let mut policy = ToolPresentationPolicy::runtime_default();
-        for capability in loaded_plugin_packages
-            .iter()
-            .flat_map(|package| package.capabilities.iter())
-        {
-            policy = policy.disclose_tool(capability.clone());
-        }
-        agent.set_tool_presentation_policy(policy);
-    }
+    plugins.publish(&mut agent);
     let runtime_skills = discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     apply_runtime_skills(&mut agent, &runtime_skills);
     maybe_set_memory_provider(&mut agent, &config);
@@ -252,6 +228,7 @@ pub(crate) async fn run_print_mode(
                         stdout.flush().context("failed to flush stdout")?;
                     }
                     eprintln!("Error: {message}");
+                    drop(plugins);
                     std::process::exit(1);
                 }
             },
@@ -268,6 +245,7 @@ pub(crate) async fn run_print_mode(
                     stdout.flush().context("failed to flush stdout")?;
                 }
                 eprintln!("Error: {message}");
+                drop(plugins);
                 std::process::exit(1);
             }
             _ => {}

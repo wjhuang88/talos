@@ -1,6 +1,6 @@
 # ADR-122 for explicit CLI language routing
 
-Status: Accepted for [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) under #616 only upon reviewed merge of [#1312](https://github.com/wjhuang88/talos/pull/1312).
+Status: Accepted for [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) under #616 since [#1312](https://github.com/wjhuang88/talos/pull/1312) merged at `077f43b0`.
 
 ## Problem
 

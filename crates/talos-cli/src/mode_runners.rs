@@ -164,29 +164,18 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
     let mcp_runtime = McpSessionRuntime::start(&config.mcp, hooks.clone()).await?;
     mcp_runtime.report_startup_failures();
     let search = crate::mode_print::search_configuration::project_search_configuration(&config)?;
-    let mut registry =
-        crate::mode_print::configured_registry::build_print_tool_registry_with_search(
-            Vec::new(),
-            workspace_root.clone(),
-            search,
-        )?;
-    let sched_pending = crate::registry::register_builtin_scheduler(&mut registry)?;
     let mcp_approval = Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
         talos_permission::PermissionEngine::with_workspace_root(workspace_root.to_path_buf()),
     )));
-    register_permission_aware_tools(
-        &mut registry,
-        mcp_runtime.tools(),
-        mcp_approval.clone(),
-        true,
-    );
-    let loaded_plugin_packages = register_explicit_permission_aware_plugins(
-        &mut registry,
-        &cli.plugin_packages,
-        mcp_approval,
-        true,
-    )
-    .map_err(anyhow::Error::msg)?;
+    let (registry, sched_pending, plugins) =
+        crate::mode_print::configured_registry::build_cli_tool_registry(
+            Vec::new(),
+            workspace_root.clone(),
+            search,
+            &cli.plugin_packages,
+            mcp_runtime.tools(),
+            mcp_approval,
+        )?;
     let runtime_skills = discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     let permission_engine =
         talos_permission::PermissionEngine::with_workspace_root(workspace_root.clone());
@@ -212,16 +201,7 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
     agent.set_tool_protocol(config.tool_protocol());
     crate::mode_runtime::set_image_input_capability(&mut agent, &config);
     crate::mode_runtime::set_request_budget_spec(&mut agent, &config);
-    if !loaded_plugin_packages.is_empty() {
-        let mut policy = ToolPresentationPolicy::runtime_default();
-        for capability in loaded_plugin_packages
-            .iter()
-            .flat_map(|package| package.capabilities.iter())
-        {
-            policy = policy.disclose_tool(capability.clone());
-        }
-        agent.set_tool_presentation_policy(policy);
-    }
+    plugins.publish(&mut agent);
     apply_runtime_skills(&mut agent, &runtime_skills);
     maybe_set_memory_provider(&mut agent, &config);
 

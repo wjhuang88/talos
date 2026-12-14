@@ -34,7 +34,7 @@ use crate::model_lifecycle::materialize_runtime_model_config;
 use crate::provider_setup::build_provider;
 use crate::registry::{
     TuiApprovalHandler, load_explicit_plugin_tools, register_loaded_plugins,
-    register_tui_permission_aware_tools, take_tui_languages,
+    register_tui_permission_aware_tools, take_explicit_languages,
 };
 use crate::session_transition::SessionPlugins;
 use crate::skill_runtime::{RuntimeSkills, apply_runtime_skills, discover_runtime_skills};
@@ -201,11 +201,11 @@ impl TuiRuntimeBuilder {
             .map(|value| Arc::new(value) as talos_core::tool::SharedAtomicCreateCapability);
         let mut loaded_plugins = load_explicit_plugin_tools(self.plugin_packages.as_slice())
             .map_err(anyhow::Error::msg)?;
-        let languages = take_tui_languages(&mut loaded_plugins).map_err(anyhow::Error::msg)?;
+        let languages = take_explicit_languages(&mut loaded_plugins).map_err(anyhow::Error::msg)?;
         let search =
             crate::mode_print::search_configuration::project_search_configuration(&runtime_config)?;
         let mut registry =
-            crate::mode_print::configured_registry::build_tui_tool_registry_with_search(
+            crate::mode_print::configured_registry::build_product_tool_registry_with_search(
                 self.workspace_root.clone(),
                 session.id,
                 self.computer

@@ -704,15 +704,17 @@ talos --plugin /path/to/plugin-package
 
 多个包可重复传入 `--plugin`。`/plugins` 显示成功加载的包和已注册能力。源码版还会单独列出托管目录中的插件包，无需传入 `--plugin`。
 
-用源码版 TUI 同时加载两个可信的[语言开发包目录](plugins/README.md)，可以执行
+使用源码构建的 Talos 和两个可信的[语言开发包目录](plugins/README.md)，可运行以下命令
 
 ```bash
 talos --tui --plugin /path/to/rust --plugin /path/to/python
+talos --print --plugin /path/to/rust --plugin /path/to/python "列出这个项目中的符号"
 ```
 
-两个目录的顺序可以互换。代码高亮和四个符号工具按包声明的语言选择插件，其他语言继续使用内置实现。
-同一语言只能选一个包。插件停止或调用失败时，对应代码仍以纯文本显示，符号查询可能不可用。
-打印和行内模式保留原有的符号处理方式。托管目录内的 `.tbnd` 安装后仍未激活。
+TUI、打印、管道输入、行内和 RPC 模式的四个符号工具按语言选择插件，TUI 的代码高亮也使用同一选择。
+两个目录的顺序可以互换。每种语言只能选一个包，其他语言继续使用内置实现。
+插件停止或调用失败时，相应的符号查询可能不可用，TUI 会保留代码原文。
+省略语言包目录即可使用内置解析器。托管目录内的 `.tbnd` 安装后仍未激活。
 详见[语言选择与恢复](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)。
 
 ## MCP 工具

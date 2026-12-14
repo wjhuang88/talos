@@ -35,7 +35,7 @@ instance's declared language. Only use directories whose origin and contents you
 The [signed installation workflow](LANGUAGE-DOWNLOAD.md) stores a single language as an
 inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
 
-- Use `/plugins` to inspect the current WASM packages and explicit inputs by package identity.
+- Use `/plugins` in the TUI to inspect the current WASM packages and explicit inputs by package identity.
   A package listing alone cannot tell you whether an operation succeeded.
 - `find_symbol`, `find_references`, `list_symbols` and `list_imports` share the renderer's
   language selection. File extensions remain case-sensitive. Use canonical code fences.
@@ -55,6 +55,31 @@ inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
   handoff leaves language calls unavailable. Resume a session or start a new one after fixing
   the inputs. A successful switch replaces the selection for both consumers together.
 
-Print and inline modes retain their existing built-in symbol behavior. Desktop and the SDK
-keep their existing interfaces. No default grammar has been removed. The historical ABI 1
-fixture above remains a compatibility check.
+## CLI symbol queries
+
+Start in the project you want to inspect. Set the two paths to trusted development directories.
+Use a configured model for the examples that submit prompts.
+
+```sh
+rust=/path/to/rust
+python=/path/to/python
+talos --print --plugin "$rust" --plugin "$python" "List symbols in this project"
+printf '%s\n' 'List imports in main.py' | talos --plugin "$python"
+talos --inline --plugin "$python" --plugin "$rust"
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"agent.run","params":{"prompt":"List symbols in this project","stream":true}}' |
+  talos --mode rpc --plugin "$rust" --plugin "$python"
+```
+
+The model decides whether to call a tool. For a dispatch check, set
+`RUST_LOG=off,talos_plugin::language=trace` on the Talos process and inspect stderr.
+The language trace records the provider and operation. It omits source, arguments, paths
+and results. A trace records an attempt. Check the tool result separately.
+
+Each command uses the same language rules as the TUI symbol tools. Omitting a language
+keeps its built-in parser when available. Duplicate or noncanonical declarations and
+incompatible modules stop startup before a model request. Start again with corrected
+directories. Existing noninteractive permissions still apply. Inline and RPC reuse the
+selection across turns. Use `/quit` in inline or close the RPC input to end the runtime.
+The legacy REPL retains explicit tools without symbol queries. Desktop, the SDK and the MCP
+server keep their existing interfaces. The historical ABI 1 fixture remains a compatibility
+check. No default grammar has been removed.
