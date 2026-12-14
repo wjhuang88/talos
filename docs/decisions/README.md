@@ -30,6 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [124: Operator changes to Bundle exclusions](124-bundle-policy.md) | Proposed | #1189 explicit policy updates in [I373](../iterations/I373-bundle-policy.md) after governance merge. No removal or activation. |
 | [123: Local language capabilities](123-language-capabilities.md) | Accepted | #616 local language inventory in [I372](../iterations/I372-language-capabilities.md). No provider execution or download. |
 | [122: Explicit CLI language routing](122-cli-language-routing.md) | Accepted in #1312 | #616 CLI symbol tools under [I371](../iterations/I371-cli-language-routing.md). No new tool or managed activation. |
 | [121: Explicit language routing](121-explicit-language-routing.md) | Accepted in #1309 | #616 TUI language selection and symbol tools. No managed activation. |

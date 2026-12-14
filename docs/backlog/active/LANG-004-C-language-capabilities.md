@@ -1,6 +1,8 @@
 # LANG-004-C Local language capabilities
 
-Status: Review
+Status: Complete
+
+Completion Commit: 725841d7ad3783e97f44291da6937ae2a99e6461
 
 [LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language identity and routing. [I370](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) and [I371](LANG-004-B-cli-language-routing.md#acceptance-on-2026-12-14) delivered the explicit consumers. This work pairs [I372](../../iterations/I372-language-capabilities.md) with [ADR-123](../../decisions/123-language-capabilities.md). The claim, activation and decision took effect on main at `c6463938` with [#1314](https://github.com/wjhuang88/talos/pull/1314).
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-C shared language identities and read-only build capabilities for CLI diagnostics |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #616 |
 | Governance Claim PR | #1314 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) took effect at c6463938 following [technical review](https://github.com/wjhuang88/talos/pull/1314#issuecomment-7689762625) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1314#issuecomment-7689777997). Implementation requires its own independent security and API review, CI and separate maintainer decision under the shared GitHub account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) took effect at c6463938. [Implementation #1315](https://github.com/wjhuang88/talos/pull/1315) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690315264) and [CI](https://github.com/wjhuang88/talos/actions/runs/49230678960). The [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690969204) applied only to 9dff1be1. |
+| Implementation PR | #1315 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove parity of existing language inputs and show local capabilities without executing a guest. Keep first use, managed state and trust with #1189. |
 
@@ -61,3 +63,13 @@ Repeat the [I371 process matrix](LANG-004-B-cli-language-routing.md#real-cli-and
 The six packages in the [validation plan](../../iterations/I372-language-capabilities.md#validation-and-recovery) passed strict Clippy with all targets and CLI plugin acceptance enabled, and `cargo xwin check --locked --tests` for `x86_64-pc-windows-msvc`. The text tests passed with code intelligence (25) and without (17). Reduced plugin builds, including WASM alone, also passed. Both the local locked Kit (`fee421c4b5c3170f1da01283c5195598d25cf905a73cbf08420cec2f26b2ceb1`) and the [previous Linux download](https://github.com/wjhuang88/talos/actions/runs/49203646747) passed `validate`, `test` and `verify` on the four signed test files. The local Kit rejected the modified example with all three commands. No producer files changed. Fresh five-platform checks still apply.
 
 Keep this child in Review until the [remaining gates](../../iterations/I372-language-capabilities.md#validation-and-recovery) pass. No production release, managed execution, grammar removal or download policy change. The parent retains capture normalization and migration.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1315](https://github.com/wjhuang88/talos/pull/1315) merged at `725841d7ad3783e97f44291da6937ae2a99e6461` with parents `c646393874bbb1e08b910f83812522d95a86fd6d` and `9dff1be15fe75a3ad52294439da7681df8d719d4`. Local Git, GitHub's preview and the final merge agreed on tree `e68459f57e365fa001c1328a6415a3b4ccd3b499`. Two [independent reviewers](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690315264) examined source, exercised the CLI and reviewed the recorded test results. The shared GitHub identity required a [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690969204). Final verification found no conflicting claim or unresolved feedback.
+
+Rust 1.99.0 workspace preflight passed with 6,039 tests and one existing child fixture run by its parent. The six focused packages passed 2,986 tests. Both governance validators passed with two existing SEARCH-001 reminders. All twelve [host checks](https://github.com/wjhuang88/talos/actions/runs/49230678960) and five [Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49230679035) passed on the first attempt. The [download record](https://github.com/wjhuang88/talos/pull/1315#issuecomment-7690884207) covers all five executable and JSON pairs. The x86_64 Linux musl binary `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23` passed all three commands on both versions of both producer packages. A modified sample failed all three. The [main checks](https://github.com/wjhuang88/talos/actions/runs/49235295362) passed with six jobs run and six skipped.
+
+The documentation-only base had a [Windows history timeout](https://github.com/wjhuang88/talos/actions/runs/49227278640/job/151443928611) and [a separate checkpoint timeout with SQLite busy observations](https://github.com/wjhuang88/talos/actions/runs/49227278640/job/151457079418) on retry. The next attempt was cancelled. The [candidate Windows job](https://github.com/wjhuang88/talos/actions/runs/49230678960/job/151454686390) passed both cases and all 48 WAL observations. Cause remains unconfirmed. This change did not adjust those tests or timeouts.
+
+The [observations](#candidate-validation-on-2026-12-14) establish build capabilities only. Keep capture normalization, qualified external availability, grammar migration and size evidence with [LANG-004](LANG-004-language-provider-composition-migration-closure.md). Keep first use, managed execution and publication with [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md).

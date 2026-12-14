@@ -595,4 +595,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I372 Local language capabilities
 
-[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) is in Review under #616 and claim #1314. The scope is limited to language identity and read-only build diagnostics.
+[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) completed [#1315](https://github.com/wjhuang88/talos/pull/1315) (725841d7) for read-only language identity and build diagnostics under #616.
+
+## I373 Manage local Bundle exclusions
+
+[I373](I373-bundle-policy.md) / [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) is Planned for explicit operator changes to one managed Bundle exclusion under #1189. Activation requires the reviewed governance merge.
