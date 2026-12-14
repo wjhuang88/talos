@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-15 - Compare release records before JSON decoding discards information
+
+- Trigger: Talos and the independent plugin consumer checked copies of the same Test Kit records.
+- Symptom: The release verifier accepted duplicate keys and oversized records that the consumer refused.
+- Root cause: Ordinary JSON decoding retained only the last value of a repeated field. Parsed values also lost the original byte count.
+- Fix: Bound the raw read and check the field pairs of every object before comparing its decoded contents with the expected record.
+- Prevention: Check both sides of the byte limit and exercise repeated fields at the top level and inside the schema object.
+- Promoted to rule/check: `TestKitRelease.test_verified_set_and_rejections` in `scripts/test_plugin_testkit_release.py`.
+
 ## 2026-12-14 - Check the final directory component before following a trailing separator
 
 - Trigger: Independent review of the I373 Bundle policy editor tested multiple spellings of the same store.

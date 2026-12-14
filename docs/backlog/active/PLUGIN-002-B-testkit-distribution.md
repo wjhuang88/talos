@@ -31,6 +31,12 @@ Schema 2 archive validation, signed Bundle publication, selection of an official
 
 [I367](../../iterations/I367-tbnd.md) supersedes the pre-release ZIP input. For a new handoff require the [TBND qualification record](../../../crates/talos-plugin-testkit/README.md) on each platform. Preserve the earlier run below as historical directory-mode evidence. Publication remains deferred by the maintainer.
 
+## Release record checks on 2026-12-15
+
+Under claim #1284, the [release verifier](../../../scripts/verify_plugin_testkit_release.py) checks each UTF-8 JSON file before publication. Limit each file to 65,536 bytes and reject duplicate keys at every object level, including identical values. This matches the [proposed Linux consumer](https://github.com/wjhuang88/talos-plugins/blob/18e0ecfead9bf0068c02b766f47ba0a5ed44ec81/scripts/check_testkit_release.py). Continue to compare each record with the exact release source and the downloaded executable.
+
+Using copies of [five candidate pairs](https://github.com/wjhuang88/talos/actions/runs/49362006055) at `ad8b59d2c294ca782e6b7c9577636f71f8484d26`, the original verifier accepted four invalid records per target. The [regression test](../../../scripts/test_plugin_testkit_release.py) covers the size boundary, duplicate version, conflicting digest and nested schema key. The corrected verifier accepted the unmodified records and the inclusive limit. It rejected all twenty invalid copies. The Linux consumer agreed on these cases. Keep B in Review until the published binaries and pinned consumer run are available.
+
 ## Candidate verification and handoff
 
 [Candidate run 48940300434](https://github.com/wjhuang88/talos/actions/runs/48940300434) built the five platform binaries at `914a08399b56d4ddbc58d5214797138b189dc8be`. Each runner checked the version, exercised ABI 1 and 2 and rejected a modified guest. The release verifier accepted the five downloaded executables and their qualification records together. The Linux x86_64 musl executable had SHA-256 `b845ee19e83d847fbdeada59297e6caba7d816f89908b4de60020693a812ab0d`. It verified the standalone example and the Rust and Python packages from [plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/48953063782).
