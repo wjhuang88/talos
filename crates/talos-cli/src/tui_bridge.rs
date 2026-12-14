@@ -3,6 +3,7 @@
 // Contains the conversation loop that mediates between agent events,
 // user input, and UI output channels.
 
+mod bundles;
 mod legacy_projection;
 
 use std::sync::Arc;
@@ -265,7 +266,15 @@ async fn authorize_clipboard_capture(
     Ok(crate::clipboard_image::Capture::Authorized(part))
 }
 
-pub(crate) async fn run_conversation_loop(mut engine: ConversationEngine, io: ConversationLoopIo) {
+pub(crate) async fn run_conversation_loop(engine: ConversationEngine, io: ConversationLoopIo) {
+    run_with_bundle_root(engine, io, || crate::bundle::store_path(&None).ok()).await;
+}
+
+async fn run_with_bundle_root(
+    mut engine: ConversationEngine,
+    io: ConversationLoopIo,
+    bundle_root: impl Fn() -> Option<std::path::PathBuf> + Send,
+) {
     let ConversationLoopIo {
         mut agent_rx,
         mut user_rx,
@@ -287,6 +296,7 @@ pub(crate) async fn run_conversation_loop(mut engine: ConversationEngine, io: Co
     let mut sender_generation = authoritative_generation_for_sender(&known_sender).unwrap_or(0);
     let mut pending_attachment_generation =
         (!engine.pending_image_attachments.is_empty()).then_some(sender_generation);
+    let mut inspection: Option<bundles::Inspection> = None;
     let mut clipboard_job = None;
     let mut clipboard_generation = 0;
     let mut clipboard_cancel = tokio_util::sync::CancellationToken::new();
@@ -297,6 +307,20 @@ pub(crate) async fn run_conversation_loop(mut engine: ConversationEngine, io: Co
     loop {
         clipboard_staging.retain_pending(&engine.pending_image_attachments);
         tokio::select! {
+            result = async { inspection.as_mut().expect("active inspection").result().await }, if inspection.is_some() => {
+                if let Some(scan) = inspection.take()
+                    && scan.current(&sq_tx_watch.borrow(), bundle_root().as_deref())
+                {
+                    match result {
+                        Ok(report) => {
+                            let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
+                                source: MessageSource::System, text: bundles::render(&report),
+                            }));
+                        }
+                        Err(message) => emit_bridge_error(&ui_tx, message),
+                    }
+                }
+            }
             result = async { clipboard_job.as_mut().expect("guarded clipboard future").await }, if clipboard_job.is_some() => {
                 clipboard_job = None;
                 let _ = ui_tx.send(UiOutput::ClipboardPastePending(false));
@@ -340,6 +364,11 @@ pub(crate) async fn run_conversation_loop(mut engine: ConversationEngine, io: Co
                             authoritative_generation_for_sender(&current_sender)
                         {
                             pending_compact = None;
+                            // The command may already have observed the new sender before
+                            // this watch notification won the select.
+                            inspection = inspection.filter(|scan| {
+                                scan.current(&current_sender, bundle_root().as_deref())
+                            });
                             let _ = ui_tx.send(UiOutput::CompactionPending(false));
                             clipboard_cancel.cancel();
                             let _ = ui_tx.send(UiOutput::ClipboardPastePending(false));
@@ -435,6 +464,23 @@ pub(crate) async fn run_conversation_loop(mut engine: ConversationEngine, io: Co
                         if msg.starts_with('/')
                             && !ConversationEngine::is_model_passthrough_slash_command(&msg)
                         {
+                            if msg.split(' ').next() == Some("/plugins") {
+                                let sender = sq_tx_watch.borrow().clone();
+                                let plugins = crate::session_transition::session_plugins(&sender);
+                                inspection = match (sender.is_closed(), bundle_root()) {
+                                    (true, _) => None,
+                                    (false, Some(root)) => Some(bundles::Inspection::start(
+                                        sender, root, plugins.as_ref().map(|p| p.sources.clone()),
+                                    )),
+                                    (false, None) => {
+                                        emit_bridge_error(&ui_tx, "No private bundle directory available");
+                                        None
+                                    }
+                                };
+                                let loaded = plugins.map(|p| bundles::display_packages(&p.loaded));
+                                let _ = ui_tx.send(engine.plugin_diagnostics(loaded.as_deref()));
+                                continue;
+                            }
                             let outputs = engine.handle_slash_command(&msg);
                             for output in outputs {
                                 match output {
@@ -721,6 +767,7 @@ pub(crate) async fn run_conversation_loop(mut engine: ConversationEngine, io: Co
                         }
                     }
                     UserInput::Cancel => {
+                        inspection = None;
                         clipboard_cancel.cancel();
                         let _ = ui_tx.send(UiOutput::ClipboardPastePending(false));
                         if let Some((session_generation, operation_id)) = pending_compact {

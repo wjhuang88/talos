@@ -237,15 +237,24 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 完整平台与集成验收尚未完成，此候选不代表已发布交付。
 剩余验收见[审批历史任务](docs/tasks/auto-approval-rolling-history.md)。
 
-### 离线验证和安装语言插件包
+### 按需下载和离线安装语言插件包
 
 语言插件只分发 [TBND v1](docs/decisions/118-tbnd.md) 文件。旧 ZIP 候选需从源码重新打包，另用空目录演练。
 [独立测试工具](crates/talos-plugin-testkit/README.md) 仍可检查显式开发目录。
 
-源码候选支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
+源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
+[按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
+第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。
+普通启动不会下载语言包。当前没有预置的生产根或正式下载地址。
+
+离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
 用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
 升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。已发布的 v0.11.7 尚无这些命令。
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
+
+源码构建可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
+重启后也可在 TUI 输入 `/plugins`，或打开 Desktop 实时模式的“设置”查看版本、校验结果和排除记录。
+发现插件不会自动下载、启用或授予权限。
 
 ## 开发
 
@@ -553,7 +562,7 @@ TUI 中可用的斜杠命令：
 | `/quit`、`/exit` | 退出 Talos |
 | `/status` | 显示会话信息（模型、token 用量） |
 | `/compact` | 未发布，TUI/inline：压缩模型上下文，保留原始历史；在完整工具批次边界或回合结束后执行 |
-| `/plugins` | 显示已显式加载的本地插件包及其已注册能力 |
+| `/plugins` | 显示已加载的本地插件包及其注册能力，源码版另显示本地插件包诊断 |
 | `/mcp` | 显示 MCP 服务状态和已观察到的工具来源 |
 | `/skills` | 列出运行时可用技能和当前激活状态 |
 | `/skills activate <name>` | 激活一个 Skill 主体，加入后续模型请求上下文 |
@@ -693,8 +702,7 @@ TUI 中的批准结果会保留对应工具名；临时 `Calling tools...` 兼�
 talos --plugin /path/to/plugin-package
 ```
 
-多个包可重复传入 `--plugin`；`/plugins` 只显示成功加载的包和已注册能力。未指定时原有
-行为不变。
+多个包可重复传入 `--plugin`。`/plugins` 显示成功加载的包和已注册能力。源码版还会单独列出托管目录中的插件包，无需传入 `--plugin`。
 
 ## MCP 工具
 

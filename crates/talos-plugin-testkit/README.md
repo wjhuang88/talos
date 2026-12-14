@@ -12,13 +12,24 @@ talos-plugin-testkit verify path/to/talos-languages-portable.tbnd
 
 `validate` runs without executing the guest. For a directory, keep its files stable during the check. The root manifest must reference the same provider as the Bundle artifact and supply a matching SHA-256. The reported digest covers the provider.
 
-For a file, follow [ADR-118](../../docs/decisions/118-tbnd.md) and the [independent producer instructions](https://github.com/wjhuang88/talos-plugins/blob/6be7879737da62fc6743b17159b10293dced8171/README.md#build-the-language-guests). Use a 16-byte TBND v1 header, one readable UTF-8 TOML manifest with `schema_version = 3`, and a single Zstandard frame. Each component and asset declares its exact uncompressed `size` and SHA-256. Concatenate the payloads in ascending ASCII entry path order. Rebuild previous ZIP candidates from source. Only the lowercase `.tbnd` suffix is accepted for files.
+For a file, follow [ADR-118](../../docs/decisions/118-tbnd.md) and the [independent producer instructions](https://github.com/wjhuang88/talos-plugins/blob/3ea1bc614da455b9dce06159c68f9f0a60c232d5/README.md#build-the-language-guests). Use a 16-byte TBND v1 header, one readable UTF-8 TOML manifest with `schema_version = 3`, and a single Zstandard frame. Each component and asset declares its exact uncompressed `size` and SHA-256. Concatenate the payloads in ascending ASCII entry path order. Rebuild previous ZIP candidates from source. Only the lowercase `.tbnd` suffix is accepted for files.
 
 The reader checks every entry, canonical paths, host protocol 1, language capability version 1.0.0 and binary WASM structure before returning any component. The first digest covers the complete file. Each following line identifies a component, language, declared ABI and module digest. No files are extracted. Allow at most 128 MiB per encoded file, 1 MiB for the manifest, 256 MiB expanded including the manifest, 255 entries and 64 MiB per entry. A frame must declare its content size, use at most an 8 MiB window and contain at most 65,536 blocks. Omit dictionaries and frame checksums. Static validation uses a 30-second cooperative deadline.
 
 `test` and `verify` run all static checks first. They then invoke each provider on the source text `42` through the production WASM runtime with bounded resources. For a TBND file the Kit probes the validated bytes and compares the reported ABI with the declared value. A valid plain-text or span response passes. No model credentials, user configuration or installed Talos application are required. The checks establish local conformance only. Publisher authentication, installation, native helpers and session composition have separate acceptance gates.
 
-For an independently signed file, follow the [publisher and operator instructions](../../docs/reference/OFFLINE-BUNDLES.md#independent-publishers). Use the Kit for conformance and the host CLI for the signature chain.
+## Check one language
+
+Run the Kit against the exact file you intend to distribute. For a single-provider file the report contains two lines. Compare the first line with the expected Bundle ID, version and complete file SHA-256. Compare the second line with the expected component ID, capability, ABI and the SHA-256 from the independent WASM build. For example, a Rust file can use `talos-language-rust` for both IDs and `language.rust` for the capability.
+
+```sh
+talos-plugin-testkit validate path/to/talos-language-rust-1.0.0-portable.tbnd
+talos-plugin-testkit verify path/to/talos-language-rust-1.0.0-portable.tbnd
+```
+
+A structurally valid module can implement a different language. The dynamic probe sends the declared language and detects a guest that refuses it. A guest that always returns plain text can pass that probe. Exercise the expected language with source-dependent tests before signing. Check each file on its own, including its license and notices.
+
+For an independently signed file, follow the [publisher and operator instructions](../../docs/reference/OFFLINE-BUNDLES.md#independent-publishers). Use the Kit for conformance and the host CLI for the signature chain. The [single-language download command](../../docs/reference/LANGUAGE-DOWNLOAD.md) belongs to the host. The Kit never contacts that repository.
 
 ## Release binaries
 

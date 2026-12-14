@@ -1,3 +1,5 @@
+mod bundles;
+
 use crate::input::TextInput;
 use crate::presentation::{
     Capability, Locale, Page, Presentation, Preset, TASK_FIXTURES, TaskTab, Text, model_label,
@@ -223,7 +225,7 @@ const MODEL_CHOICES: [&str; 3] = ["fixture/default", "fixture/quick", "fixture/d
 
 struct DesktopAssets;
 
-const ICONS: [(&str, &[u8]); 18] = [
+const ICONS: [(&str, &[u8]); 19] = [
     ("check", include_bytes!("../assets/icons/check.svg")),
     (
         "chevron-right",
@@ -241,6 +243,10 @@ const ICONS: [(&str, &[u8]); 18] = [
     ("database", include_bytes!("../assets/icons/database.svg")),
     ("plus", include_bytes!("../assets/icons/plus.svg")),
     ("bookmark", include_bytes!("../assets/icons/bookmark.svg")),
+    (
+        "refresh-cw",
+        include_bytes!("../assets/icons/refresh-cw.svg"),
+    ),
     ("settings", include_bytes!("../assets/icons/settings.svg")),
     ("folder", include_bytes!("../assets/icons/folder.svg")),
     (
@@ -340,6 +346,7 @@ enum Command {
     ViewChanges,
     NewPreset,
     Settings,
+    RefreshBundles,
     ToggleTaskOption(usize),
     ResumeTask(usize),
     ChooseWorkspace,
@@ -350,6 +357,7 @@ enum Command {
 }
 
 struct DesktopWindow {
+    bundles: Option<bundles::Inspection>,
     live_form_scroll: gpui::ScrollHandle,
     host_exits: std::rc::Rc<std::cell::RefCell<Vec<crate::runtime_host::HostExit>>>,
     live: Option<LiveTask>,
@@ -399,6 +407,7 @@ impl DesktopWindow {
         let root_focus = cx.focus_handle();
         window.focus(&root_focus, cx);
         Self {
+            bundles: None,
             live_form_scroll: gpui::ScrollHandle::new(),
             host_exits: Default::default(),
             live: None,
@@ -633,8 +642,12 @@ impl DesktopWindow {
                     cx,
                 );
             }
+            Command::RefreshBundles => self.refresh_bundles(cx),
             Command::Settings => {
                 self.state.page = Page::Presets;
+                if self.live.is_some() {
+                    self.refresh_bundles(cx);
+                }
                 window.focus(&self.root_focus, cx);
             }
             Command::NewPreset => {
@@ -728,6 +741,9 @@ impl DesktopWindow {
                 self.state.create_preview(&goal, &workspace);
             }
         }
+        if self.state.page != Page::Presets {
+            self.bundles = None;
+        }
         if self.state.page != previous_page
             || matches!(
                 command,
@@ -782,6 +798,7 @@ impl DesktopWindow {
     }
 
     fn complete_task_switch(&mut self, action: AfterHostStop, cx: &mut Context<Self>) {
+        self.bundles = None;
         match action {
             AfterHostStop::NewTask => {
                 self.live = Some(LiveTask::default());
@@ -901,6 +918,7 @@ impl DesktopWindow {
                 Command::Presets => Some("bookmark"),
                 Command::BackToPresets => Some("arrow-left"),
                 Command::Settings => Some("settings"),
+                Command::RefreshBundles => Some("refresh-cw"),
                 Command::ChooseWorkspace => Some("folder"),
                 Command::OpenFixture(1) => Some("wrench"),
                 Command::OpenFixture(2) => Some("globe"),
@@ -2508,6 +2526,7 @@ impl DesktopWindow {
         let settings = div()
             .id("live-settings-page")
             .size_full()
+            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -2531,7 +2550,10 @@ impl DesktopWindow {
                             .into_any_element()
                     }),
                 ),
-            );
+            )
+            .when(self.state.page == Page::Presets, |page| {
+                page.child(self.bundle_settings(locale, cx))
+            });
         div()
             .id("live-root")
             .role(gpui::Role::Application)
@@ -2736,6 +2758,7 @@ pub(crate) fn run(locale: String, live: bool) -> std::process::ExitCode {
                                             return true;
                                         };
                                         let allow_close = live.request_close();
+                                        view.bundles = None;
                                         cx.notify();
                                         allow_close
                                     })

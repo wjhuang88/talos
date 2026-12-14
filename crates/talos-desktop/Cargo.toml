@@ -11,7 +11,7 @@ publish = false
 
 [features]
 default = []
-desktop-ui = ["dep:gpui", "dep:gpui_platform", "dep:unicode-segmentation"]
+desktop-ui = ["talos-plugin/signed-bundles", "dep:dirs", "dep:gpui", "dep:gpui_platform", "dep:unicode-segmentation"]
 visual-test = ["desktop-ui", "gpui_platform/test-support", "gpui/profiler"]
 
 [[bin]]
@@ -20,6 +20,7 @@ path = "src/main.rs"
 required-features = ["desktop-ui"]
 
 [dependencies]
+dirs = { version = "7", optional = true }
 talos-tools = { version = "0.11.7", path = "../talos-tools", default-features = false, features = ["computer"] }
 talos-runtime = { version = "0.11.7", path = "../talos-runtime", features = ["shared-composition"] }
 talos-sandbox = { version = "0.11.7", path = "../talos-sandbox" }

@@ -343,8 +343,37 @@ fn validate_fallback_policies() {
     }
 }
 
+#[cfg(feature = "bundle-discovery")]
+fn verify_local_discovery() -> Result<()> {
+    use talos_runtime::bundle_discovery::{Evidence, Source, inspect};
+    assert_eq!(inspect(None, None, || panic!("disabled")), None);
+    let home = tempfile::tempdir()?;
+    let root = home.path().canonicalize()?.join("absent");
+    let report = inspect(Some(&root), None, || false).expect("enabled");
+    assert!(report.managed_only && report.issues.is_empty());
+    assert_eq!(report.rows.len(), 2);
+    assert!(
+        report
+            .rows
+            .iter()
+            .all(|row| row.evidence == Evidence::Missing && row.loaded.is_none())
+    );
+    let session = [Source::BuiltIn("fixture".to_owned())];
+    let report = inspect(Some(&root), Some(&session), || false).expect("session");
+    assert!(
+        report
+            .rows
+            .iter()
+            .any(|row| row.component_id.as_deref() == Some("fixture") && row.loaded == Some(true))
+    );
+    assert!(!root.exists());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    #[cfg(feature = "bundle-discovery")]
+    verify_local_discovery()?;
     tokio::time::timeout(Duration::from_secs(30), run()).await??;
     Ok(())
 }

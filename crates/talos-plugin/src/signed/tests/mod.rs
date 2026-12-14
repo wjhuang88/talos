@@ -6,6 +6,8 @@ use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf};
 
+mod discovery_tests;
+mod download_tests;
 mod metadata;
 mod operations;
 
@@ -52,13 +54,7 @@ fn role(name: &str, version: u64) -> Value {
 }
 
 fn archive(version: &str) -> Test<Vec<u8>> {
-    let wasm = wat::parse_str(
-        r#"(module
-        (memory (export "memory") 1)
-        (func (export "talos_language_abi_version") (result i32) i32.const 2)
-        (func (export "talos_language_alloc") (param i32) (result i32) i32.const 1024)
-        (func (export "talos_language_run") (param i32 i32) (result i64) i64.const 0))"#,
-    )?;
+    let wasm = module()?;
     let manifest = format!(
         r#"schema_version = 3
 [bundle]
@@ -81,6 +77,17 @@ digest = "sha256:{}"
         digest(&wasm)
     );
     Ok(tbnd(&manifest, &wasm))
+}
+
+fn module() -> Test<Vec<u8>> {
+    let wasm = wat::parse_str(
+        r#"(module
+        (memory (export "memory") 1)
+        (func (export "talos_language_abi_version") (result i32) i32.const 2)
+        (func (export "talos_language_alloc") (param i32) (result i32) i32.const 1024)
+        (func (export "talos_language_run") (param i32 i32) (result i64) i64.const 0))"#,
+    )?;
+    Ok(wasm)
 }
 
 struct Repo {
@@ -120,14 +127,18 @@ impl Repo {
     }
 
     fn add(&mut self, v: &str, target: &str, bytes: &[u8]) -> Test<PathBuf> {
-        let name = format!("{ID}-{v}-{target}.tbnd");
+        self.add_for(ID, v, target, bytes)
+    }
+
+    fn add_for(&mut self, id: &str, v: &str, target: &str, bytes: &[u8]) -> Test<PathBuf> {
+        let name = format!("{id}-{v}-{target}.tbnd");
         let path = self
             .source
             .join("targets")
             .join(format!("{}.{name}", digest(bytes)));
         fs::write(&path, bytes)?;
         self.targets[name] = json!({"length":bytes.len(),"hashes":{"sha256":digest(bytes)},
-            "custom":{"schema_version":2,"bundle_id":ID,"version":v,"target":target}});
+            "custom":{"schema_version":2,"bundle_id":id,"version":v,"target":target}});
         Ok(path)
     }
 

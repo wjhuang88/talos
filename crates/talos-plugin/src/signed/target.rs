@@ -77,6 +77,10 @@ impl Target {
         format!("{}-{}-{}.tbnd", id.bundle_id, id.version, id.target)
     }
 
+    pub(super) fn filename(&self) -> String {
+        format!("{}.{}", self.hashes.sha256, self.name())
+    }
+
     pub(super) fn validate(&self, bundle: &str) -> Result<()> {
         let id = &self.custom;
         if id.schema_version != 2
@@ -91,7 +95,7 @@ impl Target {
         Ok(())
     }
 
-    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
+    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<PortableArchive> {
         if self.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
@@ -104,22 +108,17 @@ impl Target {
         if self.length != bytes.len() || self.hashes.sha256 != hex::encode(hash.finalize()) {
             return Err(Error::Integrity);
         }
-        let cancelled = std::cell::Cell::new(false);
-        let archive = PortableArchive::read_guarded(bytes, &|| {
-            cancelled.set(guard.check().is_err());
-            cancelled.get()
+        let archive = PortableArchive::read_metered(bytes, &|| guard.check().is_err(), &|bytes| {
+            guard
+                .budget
+                .as_ref()
+                .is_none_or(|b| b.reserve_expanded(bytes))
         })
-        .map_err(|_| {
-            if cancelled.get() {
-                Error::Cancelled
-            } else {
-                Error::Archive
-            }
-        })?;
+        .map_err(|e| e.signed(guard.budget.is_some()))?;
         if archive.id() != self.custom.bundle_id || archive.version() != self.custom.version {
             return Err(Error::Identity);
         }
-        Ok(())
+        Ok(archive)
     }
 }
 

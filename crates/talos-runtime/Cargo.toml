@@ -10,6 +10,7 @@ rust-version.workspace = true
 
 [features]
 default = []
+bundle-discovery = ["talos-plugin/signed-bundles"]
 shared-composition = ["dep:talos-tools", "dep:talos-text"]
 language-provider = ["dep:talos-text", "talos-text/code-intelligence", "talos-plugin/wasm", "talos-plugin/code-intelligence"]
 # Optional STORE-002 E local-default domain composition; no product or SDK default change.

@@ -18,7 +18,20 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-type SenderGenerationRegistry = Vec<(mpsc::WeakSender<SessionOp>, u64)>;
+/// Published together so both sections of /plugins describe the same runtime.
+#[derive(Clone)]
+pub(crate) struct SessionPlugins {
+    pub sources: Arc<[talos_plugin::signed::discovery::Source]>,
+    pub loaded: Arc<[talos_conversation::LoadedPluginDiagnostic]>,
+}
+
+struct SenderRecord {
+    sender: mpsc::WeakSender<SessionOp>,
+    generation: Option<u64>,
+    plugins: Option<SessionPlugins>,
+}
+
+type SenderGenerationRegistry = Vec<SenderRecord>;
 
 fn sender_generation_registry() -> &'static Mutex<SenderGenerationRegistry> {
     static REGISTRY: OnceLock<Mutex<SenderGenerationRegistry>> = OnceLock::new();
@@ -29,11 +42,55 @@ pub(crate) fn register_generation_bound_sender(sender: &mpsc::Sender<SessionOp>,
     let mut registry = sender_generation_registry()
         .lock()
         .expect("session sender generation registry poisoned");
-    registry.retain(|(weak, _)| {
-        weak.upgrade()
-            .is_some_and(|existing| !existing.same_channel(sender))
-    });
-    registry.push((sender.downgrade(), generation));
+    let record = sender_record(&mut registry, sender);
+    record.generation = Some(generation);
+}
+
+fn sender_record<'a>(
+    registry: &'a mut SenderGenerationRegistry,
+    sender: &mpsc::Sender<SessionOp>,
+) -> &'a mut SenderRecord {
+    registry.retain(|item| item.sender.upgrade().is_some());
+    let index = registry
+        .iter()
+        .position(|item| {
+            item.sender
+                .upgrade()
+                .is_some_and(|s| s.same_channel(sender))
+        })
+        .unwrap_or_else(|| {
+            registry.push(SenderRecord {
+                sender: sender.downgrade(),
+                generation: None,
+                plugins: None,
+            });
+            registry.len() - 1
+        });
+    &mut registry[index]
+}
+
+// Sources belong to the exact runtime, even when a resumed Session reuses a
+// generation number. Attaching diagnostics never makes a sender authoritative.
+pub(crate) fn attach_session_plugins(sender: &mpsc::Sender<SessionOp>, plugins: SessionPlugins) {
+    if let Ok(mut registry) = sender_generation_registry().lock() {
+        sender_record(&mut registry, sender).plugins = Some(plugins);
+    }
+}
+
+pub(crate) fn session_plugins(sender: &mpsc::Sender<SessionOp>) -> Option<SessionPlugins> {
+    if sender.is_closed() {
+        return None;
+    }
+    let registry = sender_generation_registry().lock().ok()?;
+    registry
+        .iter()
+        .find(|item| {
+            item.sender
+                .upgrade()
+                .is_some_and(|s| s.same_channel(sender))
+        })?
+        .plugins
+        .clone()
 }
 
 /// Returns the composition-root generation bound to one exact command Sender.
@@ -46,12 +103,12 @@ pub(crate) fn authoritative_generation_for_sender(sender: &mpsc::Sender<SessionO
         .lock()
         .expect("session sender generation registry poisoned");
     let mut generation = None;
-    registry.retain(|(weak, registered_generation)| {
-        let Some(existing) = weak.upgrade() else {
+    registry.retain(|item| {
+        let Some(existing) = item.sender.upgrade() else {
             return false;
         };
         if existing.same_channel(sender) {
-            generation = Some(*registered_generation);
+            generation = item.generation;
         }
         true
     });
@@ -94,6 +151,9 @@ impl SessionCommandTarget {
     fn bind_sender(&self) -> mpsc::Sender<SessionOp> {
         let (proxy_tx, mut proxy_rx) = mpsc::channel(512);
         register_generation_bound_sender(&proxy_tx, self.generation);
+        if let Some(plugins) = session_plugins(&self.sq_tx) {
+            attach_session_plugins(&proxy_tx, plugins);
+        }
         let target = self.clone();
         tokio::spawn(async move {
             loop {

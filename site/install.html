@@ -220,8 +220,10 @@ talos --version</code></pre></div>
       </section>
 
       <section>
-        <h2>Offline language bundles</h2>
+        <h2>On-demand and offline language bundles</h2>
+        <p>In a source build, run <code>talos bundle download --help</code> to request Rust or Python separately. Specify the HTTPS base, exact version and independently authenticated root fingerprint. Review signed metadata before approving a single file. Startup downloads no language packages. No production root or official endpoint ships yet. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">download guide</a>.</p>
         <p>The source candidate accepts signed <code>.tbnd</code> files. Rebuild older ZIP candidates and use a fresh test directory. Run <code>talos bundle verify</code>, <code>install</code>, <code>status</code> and <code>rollback</code>. Authenticate the root fingerprint separately and review each approval. Installation leaves bundles inactive. These commands postdate v0.11.7. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">offline installation guide</a>.</p>
+        <p>Run <code>talos bundle list</code> in a source build to inspect managed packages offline. The TUI command <code>/plugins</code> and Desktop live Settings show local evidence after restart. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">discovery and exclusion guide</a>.</p>
       </section>
 
       <section>
