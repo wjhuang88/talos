@@ -1,6 +1,6 @@
 # ADR-126 Explicit uninstall of a signed Bundle
 
-Status: Proposed for [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md). Effective only on the reviewed governance merge for [I375](../iterations/I375-managed-bundle-uninstall.md).
+Status: Proposed for [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md). Effective only on the reviewed merge of [#1321](https://github.com/wjhuang88/talos/pull/1321) for [I375](../iterations/I375-managed-bundle-uninstall.md).
 
 ## Decision
 

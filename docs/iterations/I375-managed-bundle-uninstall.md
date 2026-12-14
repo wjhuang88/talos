@@ -1,6 +1,6 @@
 # I375 Uninstall one managed Bundle
 
-Status: Planned
+Status: Active upon claim merge
 
 [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) under #1189 owns this outcome. The proposed [decision](../decisions/126-managed-bundle-uninstall.md), assignment and activation take effect together only after a reviewed governance merge to main.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-L operator-approved uninstall of one signed Bundle with version leases and retained trust |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Pending independent security and API review, checks and maintainer decision. |
+| Governance Claim PR | #1321 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) requires independent security and API review, exact checks and a separate maintainer decision. No effect before merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify removal of only approved payloads, cross-process leases, interrupted recovery and safe reinstall. Keep publication and default loading with #1189. |

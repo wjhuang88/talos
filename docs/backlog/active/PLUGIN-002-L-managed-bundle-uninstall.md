@@ -1,6 +1,6 @@
 # PLUGIN-002-L Uninstall a managed Bundle
 
-Status: Ready
+Status: In Progress upon claim merge
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189) owns actual uninstall and retention of removal intent. [I375](../../iterations/I375-managed-bundle-uninstall.md), this claim and [ADR-126](../../decisions/126-managed-bundle-uninstall.md) are proposals until their reviewed governance merge to main.
 
@@ -8,15 +8,15 @@ Status: Ready
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-L operator-approved uninstall of one signed Bundle with version leases and retained trust |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Pending independent security and API review, checks and maintainer decision. |
+| Governance Claim PR | #1321 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) requires independent security and API review, exact checks and a separate maintainer decision. No effect before merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify removal of only approved payloads, cross-process leases, interrupted recovery and safe reinstall. Keep publication and default loading with #1189. |
