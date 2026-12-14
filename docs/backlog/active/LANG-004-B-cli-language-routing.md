@@ -1,6 +1,8 @@
 # LANG-004-B Explicit language providers for CLI symbol tools
 
-Status: Review
+Status: Complete
+
+Completion Commit: faa9a16dabd3bf76466dcf1bd426a297ef806369
 
 [LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language composition. [LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) delivered the TUI selection in #1310. [I371](../../iterations/I371-cli-language-routing.md) and [ADR-122](../../decisions/122-cli-language-routing.md) took effect with [claim #1312](https://github.com/wjhuang88/talos/pull/1312) at `077f43b0`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-B explicit language routing for CLI symbol tools in print, piped input, inline and RPC |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #616 |
 | Governance Claim PR | #1312 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) took effect at 077f43b0 under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) took effect at 077f43b0. [Implementation #1313](https://github.com/wjhuang88/talos/pull/1313) passed independent technical review and [CI](https://github.com/wjhuang88/talos/actions/runs/49220555646). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1313#issuecomment-7689075178) authorized only the reviewed head. |
+| Implementation PR | #1313 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Demonstrate both language orders, script compatibility, unchanged permissions and revocation in the existing CLI consumers. Leave managed execution with #1189. |
 
@@ -75,3 +77,11 @@ Repeat the [baseline](#observed-baseline) with function names `rtest`, `ptest`, 
 The [binary regression](../../../crates/talos-cli/tests/cli_language_routing.rs) first reproduced successful output for duplicate Rust assignments on the original implementation. All four modes now reject them. The [registry tests](../../../crates/talos-cli/src/language_routing/integration.rs) check retained tool handles, collisions, failed providers, permission denial, actor interruption and retirement. The independent ABI 2 pair and the local compatibility builds both passed the [two-guest lifetime check](../../../plugins/README.md#checks-and-limits). A separate Rust workspace verified the public single-provider host, clone, gate, symbols and rendering.
 
 With `RUST_TEST_THREADS=4`, `cargo test --locked -p talos-cli -p talos-plugin -p talos-text -p talos-runtime -p talos-tools -p talos-tui` passed 2,980 tests. The same six packages passed `cargo clippy --locked` with `--all-targets --features talos-cli/plugin-acceptance -- -D warnings` and `cargo xwin check --locked --tests --target x86_64-pc-windows-msvc`. Locked checks with no default features passed for all six together, text, tools and plugin individually, and plugin with only WASM. `bash scripts/validate_language_plugins.sh` passed. See the [iteration checks](../../iterations/I371-cli-language-routing.md#validation-and-recovery) for the remaining workspace and review requirements. Keep this child in Review through independent security and API review, native CI, applicable Test Kit checks and a separate maintainer decision. These results concern explicit development inputs. Signed installations remain inactive and the official releases remain deferred.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1313](https://github.com/wjhuang88/talos/pull/1313) merged at `faa9a16dabd3bf76466dcf1bd426a297ef806369` with parents `077f43b0ff925c7ad3debf3d7a3607708830234d` and `eafd6345fd47c348250d97daee8c0bc7dbd74a15`. Local Git, the GitHub merge preview and the final commit agreed on tree `be8d45e4c24701d6ee7c03401bc5cddbe13487ed`. The [independent technical review](https://github.com/wjhuang88/talos/pull/1313) covered security, lifecycle, API and script compatibility. One reviewer examined the changes and test logs and relied on the recorded process matrix. The shared GitHub identity required a [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1313#issuecomment-7689075178). The final check found no conflicting owner or unresolved feedback.
+
+The locked workspace preflight passed with 6,033 tests. Both governance validators passed with two existing SEARCH-001 reminders. All twelve [candidate checks](https://github.com/wjhuang88/talos/actions/runs/49220555646) passed, including native Windows workspace tests and macOS plugin acceptance. The [Kit comparison](https://github.com/wjhuang88/talos/pull/1313#issuecomment-7688929468) covered the Linux build from this head and the earlier Linux download. Each passed all twelve commands on four producer files. All three commands rejected the changed sample and preserved its contents. This CLI and documentation change did not trigger the standalone five-platform workflow. The earlier five downloads were verified against their own revision.
+
+The [process matrix](#real-cli-and-tui) establishes explicit Rust and Python dispatch in print, piped input, inline and RPC, including both argument orders. The legacy REPL keeps its tool set. [LANG-004](LANG-004-language-provider-composition-migration-closure.md) retains language metadata, capture normalization, parser migration and size evidence. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) retains managed activation, first use and release.
