@@ -186,6 +186,12 @@ then repeat with `--approve SHA256` using the displayed digest. Use `removed` to
 removal decision without deleting files, or `clear` to forget the exclusion. A running managed
 provider retires when it observes an exclusion. Clearing it cannot revive that instance.
 
+To [uninstall one managed Bundle](docs/reference/LOCAL-BUNDLES.md#uninstall-one-bundle), close
+older hosts and run `talos bundle uninstall talos-language-rust`. Review all versions, byte
+counts and loss of rollback before repeating with `--approve SHA256`. Live references block
+removal. Trust, receipts and the exclusion survive. Reinstall and clearing the exclusion
+each require separate approval.
+
 To [use an installed language in one invocation](docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language),
 run `talos bundle session rust` or `talos bundle session python`. Check the publisher's initial
 root independently and review the selected version and digests. The guest can receive matching

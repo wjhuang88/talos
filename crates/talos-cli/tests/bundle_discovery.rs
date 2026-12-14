@@ -12,6 +12,38 @@ fn talos(home: &Path, project: &Path) -> Command {
 }
 
 #[test]
+fn uninstall_requires_an_existing_managed_selection_before_model_setup() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let home = tmp.path();
+    let project = home.join("project");
+    fs::create_dir_all(project.join(".talos/bundles"))?;
+    fs::create_dir(home.join(".talos"))?;
+    fs::write(home.join(".talos/config.toml"), b"invalid = [")?;
+    let store = home.join("private");
+    let help = talos(home, &project)
+        .args(["bundle", "uninstall", "--help"])
+        .output()?;
+    assert!(help.status.success());
+    assert!(String::from_utf8(help.stdout)?.contains("--approve"));
+    for approval in [None, Some("not-consent")] {
+        let mut cmd = talos(home, &project);
+        cmd.args(["bundle", "uninstall", "talos-language-rust", "--root"])
+            .arg(&store);
+        if let Some(token) = approval {
+            cmd.args(["--approve", token]);
+        }
+        let out = cmd.output()?;
+        assert_eq!(out.status.code(), Some(1));
+        assert!(out.stdout.is_empty());
+        let message = String::from_utf8(out.stderr)?;
+        assert!(!message.contains("config.toml") && !message.contains("not-consent"));
+        assert!(!store.exists() && !home.join(".talos/bundles").exists());
+        assert_eq!(fs::read_dir(project.join(".talos/bundles"))?.count(), 0);
+    }
+    Ok(())
+}
+
+#[test]
 fn private_root_missing_then_policy_only_is_read_only_and_redacted() -> anyhow::Result<()> {
     let tmp = tempfile::tempdir()?;
     let home = tmp.path().canonicalize()?;

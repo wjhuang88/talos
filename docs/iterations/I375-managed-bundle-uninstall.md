@@ -1,8 +1,8 @@
 # I375 Uninstall one managed Bundle
 
-Status: Active upon claim merge
+Status: Review
 
-[PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) under #1189 owns this outcome. The proposed [decision](../decisions/126-managed-bundle-uninstall.md), assignment and activation take effect together only after a reviewed governance merge to main.
+[PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) under #1189 owns this outcome. The [decision](../decisions/126-managed-bundle-uninstall.md), assignment and activation took effect together on main through [#1321](https://github.com/wjhuang88/talos/pull/1321) at `5c464185`.
 
 ## Collaboration Claim
 
@@ -16,9 +16,9 @@ Status: Active upon claim merge
 | Source Issue | #1189 |
 | Governance Claim PR | #1321 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) requires independent security and API review, exact checks and a separate maintainer decision. No effect before merge. |
+| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) established the claim at 5c464185 after [independent review](https://github.com/wjhuang88/talos/pull/1321#issuecomment-7702935128), [CI](https://github.com/wjhuang88/talos/actions/runs/49312923584) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1321#issuecomment-7703660250). The implementation needs separate review and approval. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-14 |
+| Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify removal of only approved payloads, cross-process leases, interrupted recovery and safe reinstall. Keep publication and default loading with #1189. |
 
 ## Selection and dependencies
@@ -38,3 +38,9 @@ Retain I164 paused, I249 Planned and deferred, and I277, I302 and I318 in Review
 Run pinned formatting, locked CLI and plugin tests, reduced feature checks, strict Clippy, an external Rust consumer, [MSVC test compilation](../sop/LOCAL-DEV.md), the governance and claim validators and `./scripts/release_preflight.sh`. Require independent security and API review, native CI, five standalone Kit jobs with downloaded file verification and a separate exact implementation decision. Record inputs, commits, digests, commands, failures and evidence under #1189.
 
 Stop on unapproved deletion, mutation of foreign files, changed trust, broken leases, accidental rollback, implicit activation, healthy unrelated installs becoming unusable after removal or lost concurrent edits. Withdraw the writer, keep the reader for the removed state and retain evidence for operator-led recovery. Restrict destructive tests to fresh test data. No background cleanup, new trust, distribution changes, release or permission expansion.
+
+## Review on 2026-12-15
+
+See the [consumer and input record](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#review-on-2026-12-15). The first tests found no CLI or library operation. Subsequent regressions covered cancellation after the last unlink, a redundant policy staging write on repeat removal and a receipt claiming a future root. The candidate checks cancellation before committing, skips all staging on a completed no-op and validates receipts against retained authority. It also stops before deselection if releasing the policy writer fails. The bounded subprocess test holds the old version across an upgrade, checks contention and exits without destructors. Retired handles and queued calls keep their leases. Separate process exits cover policy and selection staging, both publications and each of two deletions.
+
+The [claim merge push](https://github.com/wjhuang88/talos/actions/runs/49318407435) hit a macOS archive recovery failure in `legacy_noncanonical_uuid_archive_names_keep_existing_recovery_semantics`. Thirteen isolated Linux runs passed. The next main push superseded the rerun. The cause remains unconfirmed. [#1319](https://github.com/wjhuang88/talos/pull/1319) changed unrelated tests and I334 documents. Both claims remained intact at `f19d5125`. Require the candidate's own native jobs, downloaded Kits, independent security and API review and separate maintainer decision before merge. Record the final evidence with #1189.

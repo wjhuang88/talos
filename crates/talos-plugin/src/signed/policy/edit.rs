@@ -30,7 +30,7 @@ pub struct Preview<'a> {
     requested_exclusion: Option<Exclusion>,
     prior_sha256: Option<String>,
     proposed_sha256: Option<String>,
-    will_write: bool,
+    pub(in crate::signed) will_write: bool,
 }
 
 impl Preview<'_> {
@@ -40,12 +40,12 @@ impl Preview<'_> {
     }
 }
 
-struct Plan<'a> {
-    preview: Preview<'a>,
+pub(in crate::signed) struct Plan<'a> {
+    pub(in crate::signed) preview: Preview<'a>,
     replacement: Option<Vec<u8>>,
 }
 
-fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
+pub(in crate::signed) fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
     if !valid_store_id(req.id) {
         return Err(Error::Policy);
     }
@@ -116,40 +116,56 @@ pub fn apply(
             return Err(Error::Consent);
         }
         guard.check()?;
-        let Some(bytes) = plan.replacement else {
+        if plan.replacement.is_none() {
             return Ok(());
-        };
-        local::mkdir(req.root)?;
-        let path = req.root.join(PENDING);
-        let file = local::private_options()
-            .create_new(true)
-            .open(&path)
-            .map_err(|error| {
-                if error.kind() == ErrorKind::AlreadyExists {
-                    Error::PolicyPending
-                } else {
-                    error.into()
-                }
-            })?;
-        let mut pending = Pending(Some(&path));
-        let recheck = || {
-            guard.check()?;
-            if read(req.root, guard)?.as_deref().map(digest) != plan.preview.prior_sha256 {
-                return Err(Error::Consent);
-            }
-            guard.check()
-        };
-        recheck()?;
-        local::write_chunks(file, &bytes, guard)?;
-        if local::read(&path, LIMIT, guard)? != bytes {
-            return Err(Error::Integrity);
         }
-        recheck()?;
-        fs::rename(&path, req.root.join(NAME))?;
-        // The pending name is free for the next writer immediately after rename.
-        pending.0 = None;
-        Ok(())
+        local::mkdir(req.root)?;
+        publish(&plan, guard)
     })
+}
+
+// Uninstall must own the writer name even when the prior choice was removed.
+// The decision is final at rename (or the locked no-change comparison).
+pub(in crate::signed) fn publish(plan: &Plan<'_>, guard: &Guard<'_>) -> Result<()> {
+    guard.check()?;
+    let root = plan.preview.destination;
+    let path = root.join(PENDING);
+    let file = local::private_options()
+        .create_new(true)
+        .open(&path)
+        .map_err(|error| {
+            if error.kind() == ErrorKind::AlreadyExists {
+                Error::PolicyPending
+            } else {
+                error.into()
+            }
+        })?;
+    let mut pending = Pending(Some(&path));
+    let recheck = || {
+        guard.check()?;
+        if read(root, guard)?.as_deref().map(digest) != plan.preview.prior_sha256 {
+            return Err(Error::Consent);
+        }
+        guard.check()
+    };
+    recheck()?;
+    let Some(bytes) = plan.replacement.as_deref() else {
+        drop(file);
+        // An abandoned pending file would block discovery of other IDs.
+        // Propagate failure before any selection or payload change.
+        fs::remove_file(&path)?;
+        pending.0 = None;
+        return Ok(());
+    };
+    local::write_chunks(file, bytes, guard)?;
+    if local::read(&path, LIMIT, guard)? != bytes {
+        return Err(Error::Integrity);
+    }
+    recheck()?;
+    fs::rename(&path, root.join(NAME))?;
+    // The pending name is free for the next writer immediately after rename.
+    pending.0 = None;
+    Ok(())
 }
 
 // Only constructed after successful exclusive creation. Preserve pre-existing files.
