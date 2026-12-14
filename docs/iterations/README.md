@@ -591,4 +591,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I371 CLI language routing
 
-[I371](I371-cli-language-routing.md) / [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) is in Review under #616 following [claim #1312](https://github.com/wjhuang88/talos/pull/1312) at `077f43b0`. The scope covers existing symbol tools in print, piped input, inline and RPC.
+[I371](I371-cli-language-routing.md) / [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) completed explicit CLI routing under #616 in [#1313](https://github.com/wjhuang88/talos/pull/1313) at `faa9a16d`.
+
+## I372 Local language capabilities
+
+[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) is Active under #616 upon merge of #1314. The scope is limited to language identity and read-only build diagnostics.

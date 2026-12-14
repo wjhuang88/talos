@@ -1,6 +1,8 @@
 # I371 Explicit language routing outside the TUI
 
-Status: Review
+Status: Complete
+
+Completion Commit: faa9a16dabd3bf76466dcf1bd426a297ef806369
 
 [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) owns this assignment under #616. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) established the assignment, activation and [ADR-122](../decisions/122-cli-language-routing.md) on main at `077f43b0`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-B explicit language routing for CLI symbol tools in print, piped input, inline and RPC |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #616 |
 | Governance Claim PR | #1312 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) took effect at 077f43b0 under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) took effect at 077f43b0. [Implementation #1313](https://github.com/wjhuang88/talos/pull/1313) passed independent technical review and [CI](https://github.com/wjhuang88/talos/actions/runs/49220555646). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1313#issuecomment-7689075178) authorized only the reviewed head. |
+| Implementation PR | #1313 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Demonstrate both language orders, script compatibility, unchanged permissions and revocation in the existing CLI consumers. Leave managed execution with #1189. |
 
@@ -42,3 +44,7 @@ Stop on a dispatch to the wrong guest, permission drift, a stale provider after 
 ## Review on 2026-12-14
 
 The [owner record](../backlog/active/LANG-004-B-cli-language-routing.md#candidate-validation-on-2026-12-14) covers real print, pipe, inline and RPC calls, source changes, denied reads, cancellation, retained handles, compatibility and TUI regression. Both language orders worked. The original REPL still has no symbol tools. Await remote checks, independent review and a separate maintainer merge decision. Keep #616 and #1189 open.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1313](https://github.com/wjhuang88/talos/pull/1313) merged at `faa9a16d`. The [owner acceptance](../backlog/active/LANG-004-B-cli-language-routing.md#acceptance-on-2026-12-14) records the matching merge tree, independent security and API review, separate maintainer decision, 6,033 preflight tests, twelve successful PR checks and the Linux Kit comparison. The 680 CLI results included 384 observed guest calls. All 56 denied requests made zero guest calls. Managed installations remain inactive. Keep #616 and #1189 open.
