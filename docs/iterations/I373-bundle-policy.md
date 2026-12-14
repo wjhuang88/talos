@@ -1,6 +1,8 @@
 # I373 Edit one managed Bundle exclusion
 
-Status: Review
+Status: Complete
+
+Completion Commit: 1ae574ee697d1a078a8728445161dd405296df9e
 
 [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) owns the policy editor under #1189. The assignment, activation and [ADR-124](../decisions/124-bundle-policy.md) took effect with [#1316](https://github.com/wjhuang88/talos/pull/1316) at `271817ed`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-J explicit operator changes to one managed Bundle exclusion in the private store |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1316 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1316](https://github.com/wjhuang88/talos/pull/1316) established the claim at 271817ed after [independent review](https://github.com/wjhuang88/talos/pull/1316#issuecomment-7691376431), [CI](https://github.com/wjhuang88/talos/actions/runs/49237381667) and the [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1316#issuecomment-7691410584). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1316](https://github.com/wjhuang88/talos/pull/1316) took effect at 271817ed. [Implementation #1317](https://github.com/wjhuang88/talos/pull/1317) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1317#issuecomment-7692408568) and [CI](https://github.com/wjhuang88/talos/actions/runs/49244882214). The [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1317#issuecomment-7693563710) applied only to 11d057c7. |
+| Implementation PR | #1317 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove isolated, approved policy changes and recovery with unchanged installs and trust. Keep offers, removal of files and runtime authority with #1189. |
 
@@ -42,3 +44,7 @@ Stop on any overwritten foreign file, changed trust or selection, unapproved mut
 ## Review on 2026-12-14
 
 The [owner record](../backlog/active/PLUGIN-002-J-bundle-policy.md#candidate-validation-on-2026-12-14) covers the CLI and public API, simultaneous edits, interruption and both installation orders. The [operator guide](../reference/LOCAL-BUNDLES.md#recover-an-interrupted-edit) covers recovery. The locked Windows MSVC test compilation and strict Clippy passed locally. Native CI, independent review, five-platform Kit validation, verification of the downloaded files and a separate maintainer decision remain required. Keep #1189 and #616 open.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1317](https://github.com/wjhuang88/talos/pull/1317) delivered the explicit CLI and public policy API at `1ae574ee`. The [owner](../backlog/active/PLUGIN-002-J-bundle-policy.md#acceptance-on-2026-12-14) records the final preflight, independent reviews, native and downloaded Kit checks and separate merge decision. The policy editor leaves installed bytes and trust untouched. #1189 and #616 remain open.

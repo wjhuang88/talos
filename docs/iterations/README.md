@@ -599,4 +599,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I373 Manage local Bundle exclusions
 
-[I373](I373-bundle-policy.md) / [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) is in Review after claim #1316 for explicit operator changes to one managed Bundle exclusion under #1189.
+[I373](I373-bundle-policy.md) / [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) completed in [#1317](https://github.com/wjhuang88/talos/pull/1317) at `1ae574ee` for explicit operator changes to one managed Bundle exclusion under #1189.
+
+## I374 Use installed languages in one session
+
+[I374](I374-managed-language-session.md) / [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) is Planned for explicit use of installed Rust and Python under #1189.
