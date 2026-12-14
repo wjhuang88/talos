@@ -1,8 +1,8 @@
 # I373 Edit one managed Bundle exclusion
 
-Status: Active
+Status: Review
 
-[PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) owns the policy editor under #1189. The assignment, activation and [ADR-124](../decisions/124-bundle-policy.md) take effect only after the reviewed governance merge.
+[PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) owns the policy editor under #1189. The assignment, activation and [ADR-124](../decisions/124-bundle-policy.md) took effect with [#1316](https://github.com/wjhuang88/talos/pull/1316) at `271817ed`.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active
 | Source Issue | #1189 |
 | Governance Claim PR | #1316 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [PR #1316](https://github.com/wjhuang88/talos/pull/1316) requires independent security and API review, both governance checks, CI and a separate maintainer decision under the shared GitHub account. The assignment takes effect only on merge to main. |
+| Authorization Evidence | [#1316](https://github.com/wjhuang88/talos/pull/1316) established the claim at 271817ed after [independent review](https://github.com/wjhuang88/talos/pull/1316#issuecomment-7691376431), [CI](https://github.com/wjhuang88/talos/actions/runs/49237381667) and the [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1316#issuecomment-7691410584). The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove isolated, approved policy changes and recovery with unchanged installs and trust. Keep offers, removal of files and runtime authority with #1189. |
@@ -38,3 +38,7 @@ Keep I164 paused, I249 Planned and deferred, and I277, I302 and I318 in Review f
 Use the pinned Rust toolchain and tracked lockfile. Run formatting, locked plugin and CLI tests, strict Clippy, reduced features, an independent Rust consumer, [Windows MSVC test compilation](../sop/LOCAL-DEV.md), both governance validators and `./scripts/release_preflight.sh`. Require independent security and API review, native CI, the five standalone Kit jobs and downloaded files, and a separate maintainer decision on the proposed implementation.
 
 Stop on any overwritten foreign file, changed trust or selection, unapproved mutation, lost concurrent choice, partial publication or implicit runtime effect. Withdraw only the editor. Keep stored choices and preserve all evidence for operator recovery. Leave #1189 and #616 open. No automatic installation, activation, file removal, permission change, production root or release.
+
+## Review on 2026-12-14
+
+The [owner record](../backlog/active/PLUGIN-002-J-bundle-policy.md#candidate-validation-on-2026-12-14) covers the CLI and public API, simultaneous edits, interruption and both installation orders. The [operator guide](../reference/LOCAL-BUNDLES.md#recover-an-interrupted-edit) covers recovery. The locked Windows MSVC test compilation and strict Clippy passed locally. Native CI, independent review, five-platform Kit validation, verification of the downloaded files and a separate maintainer decision remain required. Keep #1189 and #616 open.

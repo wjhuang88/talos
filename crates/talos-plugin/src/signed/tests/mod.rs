@@ -10,6 +10,7 @@ mod discovery_tests;
 mod download_tests;
 mod metadata;
 mod operations;
+mod policy_tests;
 
 const ID: &str = "test-languages";
 const V1: &str = "0.1.9";

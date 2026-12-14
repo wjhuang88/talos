@@ -599,4 +599,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I373 Manage local Bundle exclusions
 
-[I373](I373-bundle-policy.md) / [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) becomes Active on merge of #1316 for explicit operator changes to one managed Bundle exclusion under #1189.
+[I373](I373-bundle-policy.md) / [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) is in Review after claim #1316 for explicit operator changes to one managed Bundle exclusion under #1189.

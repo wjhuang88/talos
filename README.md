@@ -180,6 +180,12 @@ Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDL
 network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
 and exclusions after restart. Discovery cannot activate a guest or authorize installation.
 
+In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
+with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
+then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a
+removal decision without deleting files, or `clear` to forget the exclusion. These choices
+do not change a running session.
+
 ## Current Release Boundary
 
 `v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps

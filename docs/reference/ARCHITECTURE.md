@@ -733,6 +733,15 @@ session observations separate. The CLI owns `bundle list` and local TUI scheduli
 schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
 host's private root. No discovery result enters model context, session persistence or activation.
 
+[ADR-124](../decisions/124-bundle-policy.md) adds explicit [operator edits](LOCAL-BUNDLES.md#record-exclusions)
+through `talos_plugin::signed::policy` and `talos bundle policy`. The signed feature shares the
+schema 1 reader and bounded root enumeration with discovery. The caller obtains consent to
+the exact preview. One exclusively created `discovery.pending` serializes edits across IDs.
+The editor rechecks the prior policy, syncs and verifies the new bytes, rechecks the prior
+policy again and publishes by same-directory rename. The CLI runs this before model setup.
+The runtime SDK, TUI, Desktop and installer keep read-only access to this policy. No edit
+changes a trust record, selected release, session, grant or producer artifact.
+
 For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
 the current session command channel. `signed::discovery::is_display_label` checks the display
 syntax for both sections. `ConversationEngine::plugin_diagnostics` renders the supplied explicit

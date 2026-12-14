@@ -98,8 +98,11 @@ pub(super) fn absolute(path: &Path) -> Result<()> {
 // config or let canonicalization silently follow a link on the supplied path.
 pub(super) fn canonical_directory(path: &Path) -> Result<PathBuf> {
     absolute(path)?;
+    // A trailing separator or "/." can make symlink_metadata follow the last
+    // link. Check bare components while keeping the caller's path for consent.
+    let checked: PathBuf = path.components().collect();
     let mut last = None;
-    for parent in path.ancestors() {
+    for parent in checked.ancestors() {
         if dir(parent, false)? && last.is_none() {
             last = Some(parent)
         }
@@ -145,7 +148,7 @@ pub(super) fn mkdir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn private_options() -> OpenOptions {
+pub(super) fn private_options() -> OpenOptions {
     let mut opts = OpenOptions::new();
     opts.write(true);
     #[cfg(unix)]
@@ -241,7 +244,7 @@ pub(super) fn resume_initial(path: &Path, bytes: &[u8], guard: &Guard<'_>) -> Re
     write_chunks(private_options().append(true).open(path)?, rest, guard)
 }
 
-fn write_chunks(mut out: File, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
+pub(super) fn write_chunks(mut out: File, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
     for chunk in bytes.chunks(64 * 1024) {
         guard.check()?;
         out.write_all(chunk)?;

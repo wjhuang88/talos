@@ -1,6 +1,6 @@
-# Inspect installed Bundles offline
+# Inspect installed Bundles and manage exclusions offline
 
-Use a source build after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery. The following commands work before model setup.
+Use a source build before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
 
 ```sh
 talos bundle list
@@ -30,7 +30,24 @@ No command here activates a provider, executes a helper, probes a WASM function,
 
 ## Record exclusions
 
-The operator can place an optional UTF-8 `discovery.json` in the private root. Neither inspection nor the installer writes it. For example, the following policy disables Python and remembers a prior Rust removal.
+Use `bundle policy` to change the discovery preference for one managed ID, even if the package is missing or damaged. Choose `disabled` to exclude the package, `removed` to remember a removal decision, or `clear` to forget that choice. All three leave installed files, selected versions, trust history and running sessions alone. Explicit installations still work. These choices have no effect on a built-in provider or a directory passed with `--plugin`.
+
+First preview the change. This example excludes Python in the default private store. For a different store, pass the same absolute `--root` to every command.
+
+```sh
+talos bundle policy talos-language-python disabled
+```
+
+Review the entire JSON preview locally. Check the private destination, Bundle ID, previous and requested exclusions, both file digests and `will_write`. A null exclusion means no entry. A null file digest means no file. The preview exposes the path, so keep it private. To approve this exact change, replace `SHA256` with the displayed `approval_sha256` and check the result.
+
+```sh
+talos bundle policy talos-language-python disabled --approve SHA256
+talos bundle list
+```
+
+An approval binds the operation and the whole prior file, including other entries and whitespace. The digest does not authenticate the user. A changed file or different request requires a fresh preview. A matching choice keeps the exact bytes and modification time. Clearing an absent entry creates nothing. Clearing the last recorded exclusion leaves an empty map. To undo an edit, preview and approve the earlier choice again.
+
+The operator may also maintain the optional UTF-8 `discovery.json` manually while no writer is active. Neither inspection nor the installer writes it. The following example disables Python and remembers a prior Rust removal.
 
 ```json
 {
@@ -42,7 +59,15 @@ The operator can place an optional UTF-8 `discovery.json` in the private root. N
 }
 ```
 
-A removed entry never deletes files. Both choices persist across restart, explicit reinstall and rollback. Remove an entry deliberately to clear it. The policy cannot authorize a download, change a running provider or supply keys. Use at most 16 KiB and 64 distinct [Bundle IDs](../decisions/118-tbnd.md). Duplicate keys, unknown fields, unsupported versions, unsafe paths and invalid values invalidate the policy. Correct the file before relying on the inventory.
+Both exclusions survive restart, reinstall, upgrade and rollback. Clearing an entry grants no permission. Use at most 16 KiB and 64 distinct [Bundle IDs](../decisions/118-tbnd.md). Duplicate keys, unknown fields, unsupported versions, unsafe paths and invalid values invalidate the policy. The editor refuses to overwrite invalid data. Preserve it and correct the problem before relying on the inventory.
+
+### Recover an interrupted edit
+
+An approved change stages one complete file at `discovery.pending` and renames it to `discovery.json` in the same directory. All IDs share this writer slot. An overlapping inspection can report an incomplete inventory, including a candidate limit at 64 directories. A blocked filesystem call can outlast cancellation. There is no guarantee against power loss.
+
+1. Wait for all writers to finish. Never remove a pending file to force a retry.
+2. If the file remains after all writers have stopped, inspect it and move it outside the store for diagnosis. Keep `discovery.json` in place. Never promote pending bytes manually.
+3. Run `talos bundle list` again. Check the current exclusion and any issues. An interrupted command may have already published the change. Preview again before approving any outstanding edit.
 
 ## Diagnose and recover
 
