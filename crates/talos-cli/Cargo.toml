@@ -64,6 +64,12 @@ tempfile = "3"
 workspace = true
 
 [dev-dependencies]
+ed25519-dalek = "=3.0.0"
+getrandom = "0.4"
+hex = "0.4.3"
+wat = "1"
+rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+tokio-rustls = "0.26.4"
 # I009-S4 begin
 rmcp = { version = "3.2.0", default-features = false, features = ["client", "transport-child-process", "transport-async-rw"] }
 # I009-S4 end

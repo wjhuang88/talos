@@ -668,10 +668,10 @@ The current extension boundary is explicit and layered, as constrained by ADR-02
 3. **MCP**: process-isolated external tools and resources use the separate `talos-mcp` client/server
    boundary and session-scoped startup described above.
 
-Native `.so`, `.dll`, or `.dylib` loading, remote package installation, automatic plugin discovery,
-and alternative carriers such as Lua are not current capabilities. Plugin manifests may describe
-skills, tools, and hooks, but executable registration remains explicit at the product composition
-root.
+The CLI can install one signed language package over HTTPS after explicit approval. Automatic
+plugin discovery, native library loading and alternative carriers such as Lua remain outside
+this installation path. Plugin manifests may describe skills, tools and hooks. Executable
+registration remains explicit at the product composition root.
 
 The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
 offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one
@@ -689,9 +689,34 @@ the transport-free TUF verifier to a closed Ed25519 profile. Talos authenticates
 initial pin, verifies target selection and binds consent to the complete preview. The per-ID
 writer persists verified trust progress separately from immutable version directories and the
 atomic current/previous selection. Target custom schema 2 binds the whole `.tbnd` file.
-The shared reader inspects the exact signed bytes before storage as `bundle.tbnd`. Installation
-performs no activation, permission grant, network access or guest execution. The separate
-[Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing feature.
+The shared reader inspects the exact signed bytes before storage as `bundle.tbnd`. Offline
+operations do no networking. Neither path activates a guest or grants any permission.
+
+[ADR-119](../decisions/119-language-download.md) adds an explicit [single-language request](LANGUAGE-DOWNLOAD.md).
+Only the CLI implements HTTPS. A blocking worker drives the common trust and storage engine
+and supplies a bounded fetch callback for host-derived names. Each operation pins one checked
+public DNS answer to the TLS origin. Signed metadata precedes consent. An approved request
+checks the offer twice. If the per-ID lock exists, the second check holds it. Otherwise the host
+creates the lock only after both offers match the approval, then rechecks local trust, selection
+and the initial directory contents under the lock before committing the change.
+The host rechecks the single ABI 2 guest and both required assets even for cached files.
+Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The separate
+[Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
+No ordinary startup, SDK, model or workspace input can initiate this command.
+
+[ADR-120](../decisions/120-local-bundle-discovery.md) adds [read-only discovery](LOCAL-BUNDLES.md)
+inside `talos-plugin/signed-bundles`. The inspector tries existing shared locks and reuses the
+signed store and static TBND validators. It keeps local evidence, exclusions, conflicts and actual
+session observations separate. The CLI owns `bundle list` and local TUI scheduling. Desktop
+schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
+host's private root. No discovery result enters model context, session persistence or activation.
+
+For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
+the current session command channel. `signed::discovery::is_display_label` checks the display
+syntax for both sections. `ConversationEngine::plugin_diagnostics` renders the supplied explicit
+packages for this request only. An empty slice means no packages loaded. Missing evidence means
+unknown. The existing `handle_slash_command` path keeps its configured package list. Neither
+the engine snapshot nor the managed store receives a copy of the local inspection report.
 
 `PluginLifecycle` separates Unloaded, Loaded, Initialized, Active and Stopped. A companion
 `capability_provider` table (schema version 1) leaves public legacy manifest constructors and

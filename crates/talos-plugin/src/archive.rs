@@ -17,7 +17,36 @@ pub const MAX_ARCHIVE_BYTES: usize = 128 * 1024 * 1024;
 /// Failure to validate the container, manifest, or one of its entries.
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
-pub struct ArchiveError(String);
+pub struct ArchiveError(String, Failure);
+
+#[derive(Debug)]
+enum Failure {
+    Invalid,
+    Unsupported,
+    Limit,
+    Cancelled,
+}
+
+impl ArchiveError {
+    fn invalid(message: String) -> Self {
+        Self(message, Failure::Invalid)
+    }
+
+    fn unsupported(message: String) -> Self {
+        Self(message, Failure::Unsupported)
+    }
+
+    #[cfg(feature = "signed-bundles")]
+    pub(crate) fn signed(self, discovery: bool) -> crate::signed::Error {
+        use crate::signed::Error;
+        match self.1 {
+            Failure::Limit => Error::Limit,
+            Failure::Cancelled => Error::Cancelled,
+            Failure::Unsupported if discovery => Error::Unsupported,
+            _ => Error::Archive,
+        }
+    }
+}
 
 type Result<T> = std::result::Result<T, ArchiveError>;
 
@@ -94,21 +123,30 @@ impl PortableArchive {
     }
 
     pub(crate) fn read_guarded(bytes: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Self> {
+        Self::read_metered(bytes, cancelled, &|_| true)
+    }
+
+    pub(crate) fn read_metered(
+        bytes: &[u8],
+        cancelled: &dyn Fn() -> bool,
+        reserve: &dyn Fn(usize) -> bool,
+    ) -> Result<Self> {
         if bytes.len() > MAX_ARCHIVE_BYTES {
-            return Err(ArchiveError("archive exceeds 128 MiB".into()));
+            return Err(ArchiveError::invalid("archive exceeds 128 MiB".into()));
         }
         let check = || {
             if cancelled() {
                 return Err(ArchiveError(
                     "TBND validation cancelled or timed out".into(),
+                    Failure::Cancelled,
                 ));
             }
             Ok(())
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            Self::validate(bytes, &check)
+            Self::validate(bytes, &check, reserve)
         }))
-        .map_err(|_| ArchiveError("archive validation dependency panicked".into()))?
+        .map_err(|_| ArchiveError::invalid("archive validation dependency panicked".into()))?
     }
 
     /// Return the Bundle ID shared by all providers.
@@ -142,16 +180,38 @@ impl PortableArchive {
             .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
     }
 
-    fn validate(bytes: &[u8], check: &dyn Fn() -> Result<()>) -> Result<Self> {
+    fn validate(
+        bytes: &[u8],
+        check: &dyn Fn() -> Result<()>,
+        reserve: &dyn Fn(usize) -> bool,
+    ) -> Result<Self> {
         check()?;
         let (text, frame) = container::split(bytes)?;
         let manifest = parse(text)?;
         check()?;
+        // Account for the full declaration even if a later entry or frame fails.
+        let mut sizes = manifest
+            .components
+            .iter()
+            .map(|c| c.size)
+            .chain(manifest.assets.iter().map(|a| a.size));
+        let expanded = sizes
+            .try_fold(text.len(), usize::checked_add)
+            .ok_or_else(|| ArchiveError::invalid("expanded TBND size overflow".into()))?;
+        if !reserve(expanded) {
+            return Err(ArchiveError(
+                "expanded data budget exhausted".into(),
+                Failure::Limit,
+            ));
+        }
         let mut ids = BTreeSet::new();
         let mut capabilities = BTreeSet::new();
         for c in &manifest.components {
+            check()?;
             if !valid_id(&c.id) || !ids.insert(c.id.clone()) {
-                return Err(ArchiveError("invalid or duplicate plugin ID".into()));
+                return Err(ArchiveError::invalid(
+                    "invalid or duplicate plugin ID".into(),
+                ));
             }
             let language = c.capability.strip_prefix("language.").unwrap_or_default();
             if !valid_id(language)
@@ -159,37 +219,42 @@ impl PortableArchive {
                 || c.capability_version != "1.0.0"
                 || !capabilities.insert(c.capability.clone())
             {
-                return Err(ArchiveError(format!(
+                return Err(ArchiveError::invalid(format!(
                     "{}: invalid or duplicate language capability",
                     c.id
                 )));
             }
-            if c.carrier != "wasm"
-                || c.target != "portable"
-                || c.entry != format!("plugins/{}/provider.wasm", c.id)
-            {
-                return Err(ArchiveError(format!(
+            if c.carrier != "wasm" || c.target != "portable" {
+                return Err(ArchiveError::unsupported(format!(
                     "{}: unsupported carrier, target or entry",
                     c.id
                 )));
             }
-            validate_abi_version(c.abi).map_err(|why| ArchiveError(format!("{}: {why}", c.id)))?;
+            if c.entry != format!("plugins/{}/provider.wasm", c.id) {
+                return Err(ArchiveError::invalid(format!(
+                    "{}: unsupported carrier, target or entry",
+                    c.id
+                )));
+            }
+            validate_abi_version(c.abi)
+                .map_err(|why| ArchiveError::unsupported(format!("{}: {why}", c.id)))?;
         }
         if manifest
             .assets
             .iter()
             .any(|a| !a.entry.starts_with("assets/"))
         {
-            return Err(ArchiveError("invalid asset path".into()));
+            return Err(ArchiveError::invalid("invalid asset path".into()));
         }
         let mut assets = container::read(&manifest, text.len(), frame, check)?;
         let mut components = Vec::new();
         for c in manifest.components {
             let data = assets
                 .remove(&c.entry)
-                .ok_or_else(|| ArchiveError("missing component".into()))?;
+                .ok_or_else(|| ArchiveError::invalid("missing component".into()))?;
             check()?;
-            module::check(&data, c.abi).map_err(|why| ArchiveError(format!("{}: {why}", c.id)))?;
+            module::check(&data, c.abi)
+                .map_err(|e| ArchiveError(format!("{}: {}", c.id, e.0), e.1))?;
             components.push((c, data));
         }
         check()?;
@@ -202,36 +267,43 @@ impl PortableArchive {
 }
 
 fn parse(bytes: &[u8]) -> Result<Manifest> {
-    let text =
-        std::str::from_utf8(bytes).map_err(|_| ArchiveError("manifest is not UTF-8".into()))?;
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| ArchiveError::invalid("manifest is not UTF-8".into()))?;
     let value: toml::Value = toml::from_str(text)
-        .map_err(|_| ArchiveError("malformed or duplicate manifest declaration".into()))?;
+        .map_err(|_| ArchiveError::invalid("malformed or duplicate manifest declaration".into()))?;
     let schema = serde_json::to_value(schemars::schema_for!(Manifest))
-        .map_err(|_| ArchiveError("failed to encode archive schema".into()))?;
-    let json =
-        serde_json::to_value(&value).map_err(|_| ArchiveError("invalid manifest value".into()))?;
+        .map_err(|_| ArchiveError::invalid("failed to encode archive schema".into()))?;
+    let json = serde_json::to_value(&value)
+        .map_err(|_| ArchiveError::invalid("invalid manifest value".into()))?;
     let validator = jsonschema::validator_for(&schema)
-        .map_err(|_| ArchiveError("invalid archive schema".into()))?;
+        .map_err(|_| ArchiveError::invalid("invalid archive schema".into()))?;
     if let Err(error) = validator.validate(&json) {
-        return Err(ArchiveError(format!(
+        return Err(ArchiveError::invalid(format!(
             "manifest schema mismatch at {}",
             error.instance_path()
         )));
     }
     let manifest: Manifest = value
         .try_into()
-        .map_err(|_| ArchiveError("invalid archive manifest".into()))?;
+        .map_err(|_| ArchiveError::invalid("invalid archive manifest".into()))?;
     let b = &manifest.bundle;
-    if manifest.schema_version != 3 || manifest.components.is_empty() {
-        return Err(ArchiveError(
+    if manifest.schema_version != 3 {
+        return Err(ArchiveError::unsupported(
+            "expected schema 3 with at least one component".into(),
+        ));
+    }
+    if manifest.components.is_empty() {
+        return Err(ArchiveError::invalid(
             "expected schema 3 with at least one component".into(),
         ));
     }
     if !valid_id(&b.id) || !valid_version(&b.version) {
-        return Err(ArchiveError("invalid bundle ID or version".into()));
+        return Err(ArchiveError::invalid("invalid bundle ID or version".into()));
     }
     if b.host_protocol_min != 1 || b.host_protocol_max < 1 {
-        return Err(ArchiveError("unsupported host protocol range".into()));
+        return Err(ArchiveError::unsupported(
+            "unsupported host protocol range".into(),
+        ));
     }
     Ok(manifest)
 }

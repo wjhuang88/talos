@@ -1,6 +1,6 @@
 # ADR-119 Consented retrieval of one portable language Bundle
 
-Status: Accepted upon independent review and [#1300](https://github.com/wjhuang88/talos/pull/1300) merge for [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Require independent security and API review and a separate maintainer decision. Effective only on reviewed governance merge.
+Status: Accepted by reviewed merge of [#1300](https://github.com/wjhuang88/talos/pull/1300) for [PLUGIN-002-F](../backlog/active/PLUGIN-002-F-language-download.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). The implementation requires independent security and API review and a separate maintainer decision.
 
 ## Scope
 

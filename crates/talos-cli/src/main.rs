@@ -101,7 +101,7 @@ pub(crate) enum TalosCommand {
         #[arg(long)]
         non_interactive: bool,
     },
-    /// Inspect or install signed, inactive Bundles from an offline repository.
+    /// Manage signed inactive Bundles offline or explicitly download one language.
     Bundle {
         #[command(subcommand)]
         command: bundle::BundleCommand,
@@ -415,7 +415,7 @@ async fn main() -> Result<()> {
 
     // Subcommand dispatch (takes priority over flat flags)
     if let Some(TalosCommand::Bundle { command }) = &cli.command {
-        return bundle::run(command);
+        return bundle::run(command.clone()).await;
     }
 
     if let Some(TalosCommand::Init { non_interactive }) = &cli.command {

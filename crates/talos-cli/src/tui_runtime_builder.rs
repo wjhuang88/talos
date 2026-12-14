@@ -18,11 +18,11 @@ use talos_agent::{
     session::AppServerSession,
 };
 use talos_config::Config;
+use talos_conversation::LoadedPluginDiagnostic;
 use talos_core::message::Message;
 use talos_core::session::{RuntimePolicy, SessionConfig, SessionHandle};
 use talos_core::tool::ToolPresentationPolicy;
 use talos_plugin::HookRegistry;
-use talos_plugin::wasm::LoadedPluginPackage;
 use talos_session::{Session, SessionManager};
 
 use crate::mcp_runtime::McpSessionRuntime;
@@ -36,6 +36,7 @@ use crate::registry::{
     TuiApprovalHandler, load_explicit_plugin_tools, register_loaded_tui_plugins,
     register_tui_permission_aware_tools,
 };
+use crate::session_transition::SessionPlugins;
 use crate::skill_runtime::{RuntimeSkills, apply_runtime_skills, discover_runtime_skills};
 use talos_tools::CapStdAtomicCreateCapability;
 
@@ -70,7 +71,7 @@ pub(crate) struct PreparedTuiRuntime {
     mcp_runtime: McpSessionRuntime,
     runtime_config: Config,
     runtime_skills: RuntimeSkills,
-    loaded_plugin_packages: Vec<LoadedPluginPackage>,
+    plugins: SessionPlugins,
     language_provider_context: Option<crate::registry::LoadedLanguageContext>,
     session: Session,
     workspace_root: PathBuf,
@@ -86,6 +87,7 @@ impl PreparedTuiRuntime {
             model_context_limit,
         };
         let (handle, mut actor) = AppServerSession::new(self.agent, session_config);
+        crate::session_transition::attach_session_plugins(&handle.sq_tx, self.plugins.clone());
         actor.set_persistence(
             self.session,
             session_metadata_for_model(&self.runtime_config.model, &self.runtime_config.provider),
@@ -96,7 +98,7 @@ impl PreparedTuiRuntime {
             pending_scheduler: self.pending_scheduler,
             mcp_runtime: self.mcp_runtime,
             runtime_skills: self.runtime_skills,
-            loaded_plugin_packages: self.loaded_plugin_packages,
+            loaded_plugin_diagnostics: self.plugins.loaded,
             language_provider_context: self.language_provider_context,
         }
     }
@@ -108,7 +110,7 @@ pub(crate) struct BuiltTuiRuntime {
     pub pending_scheduler: PendingSchedulerActor,
     pub mcp_runtime: McpSessionRuntime,
     pub runtime_skills: RuntimeSkills,
-    pub loaded_plugin_packages: Vec<LoadedPluginPackage>,
+    pub loaded_plugin_diagnostics: Arc<[LoadedPluginDiagnostic]>,
     pub language_provider_context: Option<crate::registry::LoadedLanguageContext>,
 }
 
@@ -239,6 +241,11 @@ impl TuiRuntimeBuilder {
             register_loaded_tui_plugins(&mut registry, loaded_plugins)
                 .map_err(anyhow::Error::msg)?;
 
+        let discovery_sources = crate::registry::discovery_sources(
+            &registry,
+            &self.plugin_packages,
+            &loaded_plugin_packages,
+        );
         let fallback = self.approval_handler.clone();
         let auto_control = self
             .auto_control
@@ -330,7 +337,18 @@ impl TuiRuntimeBuilder {
             mcp_runtime,
             runtime_config,
             runtime_skills,
-            loaded_plugin_packages,
+            plugins: SessionPlugins {
+                sources: discovery_sources,
+                loaded: loaded_plugin_packages
+                    .into_iter()
+                    .map(|package| LoadedPluginDiagnostic {
+                        name: package.name,
+                        version: package.version,
+                        carrier: package.carrier,
+                        capabilities: package.capabilities,
+                    })
+                    .collect(),
+            },
             language_provider_context,
             session: session.clone(),
             workspace_root: self.workspace_root.clone(),

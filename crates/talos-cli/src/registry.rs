@@ -860,6 +860,40 @@ pub(crate) fn register_loaded_tui_plugins(
     Ok((packages, context))
 }
 
+/// Capture only identities already registered by this runtime. Retain one
+/// excess record so the inspector can reject an oversized source inventory.
+pub(crate) fn discovery_sources(
+    registry: &ToolRegistry,
+    roots: &[PathBuf],
+    packages: &[LoadedPluginPackage],
+) -> Arc<[talos_plugin::signed::discovery::Source]> {
+    use talos_plugin::signed::discovery::Source;
+    let explicit = roots
+        .iter()
+        .zip(packages)
+        .map(|(root, package)| Source::Explicit {
+            directory: std::path::absolute(root).unwrap_or_default(),
+            component: package.name.clone(),
+            version: package.version.clone(),
+            loaded: true,
+        });
+    let mut names: Vec<_> = registry
+        .list()
+        .into_iter()
+        .map(|tool| tool.name())
+        .filter(|name| registry.is_builtin_instance(name))
+        .collect();
+    names.sort_unstable();
+    explicit
+        .chain(
+            names
+                .into_iter()
+                .map(|name| Source::BuiltIn(name.to_owned())),
+        )
+        .take(65)
+        .collect()
+}
+
 /// A lightweight health/status tool shared by legacy Auto and configured MCP registries.
 pub(crate) struct StatusTool;
 

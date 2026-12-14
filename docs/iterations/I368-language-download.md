@@ -1,14 +1,16 @@
 # I368 On-demand language package download
 
-Status: Active upon #1300 merge
+Status: Complete
 
-The [PLUGIN-002-F owner](../backlog/active/PLUGIN-002-F-language-download.md) holds this assignment. The table mirrors the owner. Neither this iteration nor [ADR-119](../decisions/119-language-download.md) takes effect until the reviewed governance PR merges.
+Completion Commit: 1bc2de4309d5f2ab6fa6b70bade4847ed37c637f
+
+The [PLUGIN-002-F owner](../backlog/active/PLUGIN-002-F-language-download.md) holds this assignment. The table mirrors the owner. The reviewed merge of #1300 established this iteration and [ADR-119](../decisions/119-language-download.md).
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-F operator-requested HTTPS retrieval and consented inactive installation of one Rust or Python TBND |
@@ -17,7 +19,7 @@ The [PLUGIN-002-F owner](../backlog/active/PLUGIN-002-F-language-download.md) ho
 | Governance Claim PR | #1300 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested separate language packages on demand. Require independent security and API review, exact-head CI and a separate maintainer decision. No release or automatic activation. |
-| Implementation PR | Not started |
+| Implementation PR | #1302 |
 | Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Record the single-language wire, user approval and install evidence. Leave official bootstrap, discovery and same-session composition with the named owners. |
 
@@ -37,3 +39,11 @@ At main `21ef9304e264d05707fab87457b591627952f66e`, close I367 against its imple
 ## Recovery and exclusions
 
 Disable the explicit online entry point on regression. Preserve offline tools, trust floors, selection records, old stores and immutable TBND bytes. Temporary HTTPS fixtures use disposable authority only. No production keys, automatic startup or activation, language dispatch, new permission, public endpoint, tag, release or source retirement. [The parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) owns subsequent discovery, first use and first-run delivery. Keep local validation and decisions in the owner before index changes.
+
+## Execution
+
+[The owner](../backlog/active/PLUGIN-002-F-language-download.md#candidate-qualification-on-2026-12-13) records the API, persistence and downgrade plan, exact independent plugin inputs, TLS request counts, file hashes, recovery and local checks. Exercise `talos bundle download --help` and follow the [operator procedure](../reference/LANGUAGE-DOWNLOAD.md). [The first native Windows run](../backlog/active/PLUGIN-002-F-language-download.md#windows-contention-and-independent-versions) failed the competing installation test. The corrected candidate required fresh CI, independent review and a separate maintainer decision. Retain discovery and bootstrap with [the parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand).
+
+## Acceptance and follow-up
+
+[Implementation #1302](https://github.com/wjhuang88/talos/pull/1302) passed all twelve host and five Kit checks on the corrected commit, including native Windows workspace validation. The [owner](../backlog/active/PLUGIN-002-F-language-download.md#acceptance-on-2026-12-13) records local preflight, independent review, the separate maintainer decision, final branch checks and acceptance using both real producer packages. The [operator guide](../reference/LANGUAGE-DOWNLOAD.md) describes the explicit, inactive installation. The published recovery and exclusion rules remain in force. Continue discovery under [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md) only when its claim is effective.

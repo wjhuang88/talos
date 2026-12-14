@@ -6,12 +6,64 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 import unittest
+from unittest.mock import patch
 
+from package_plugin_testkit import check_archive, qualify_archive
 from verify_plugin_testkit_release import verify
 
 
 class TestKitRelease(unittest.TestCase):
+    def test_qualification_includes_both_single_provider_files(self):
+        with patch("package_plugin_testkit.check_archive") as check:
+            qualify_archive("kit", Path("."))
+        singles = {}
+        for call in check.call_args_list:
+            _, _, bundle, providers = call.args
+            if call.kwargs.get("damage") or call.kwargs.get("mismatch") or len(providers) != 1:
+                continue
+            (component, language, abi, module), = providers
+            self.assertEqual((bundle, component, abi), (f"talos-language-{language}", bundle, 2))
+            self.assertNotIn(language, singles)
+            singles[language] = module
+        self.assertEqual(set(singles), {"rust", "python"})
+        self.assertNotEqual(singles["rust"], singles["python"])
+
+    def test_single_provider_reports(self):
+        def inspect(args, *, cwd, **kwargs):
+            _, command, archive = args
+            self.assertEqual(list(Path(cwd).iterdir()), [archive])
+            data = archive.read_bytes()
+            size = int.from_bytes(data[8:12], "little")
+            manifest = tomllib.loads(data[16:16 + size].decode())
+            self.assertEqual(manifest["bundle"]["id"], identity)
+            component, = manifest["components"]
+            self.assertEqual(component["id"], identity)
+            self.assertEqual(component["capability"], f"language.{language}")
+            self.assertEqual(component["abi"], 2)
+            self.assertEqual({a["entry"] for a in manifest["assets"]},
+                             {"assets/license", "assets/third-party-notices.txt"})
+            lines = [f"{identity} 1.0.0 sha256:{hashlib.sha256(data).hexdigest()}",
+                     f'{identity} language.{language} ABI 2 {component["digest"]}']
+            if command == action:
+                if action == "validate":
+                    lines.append(lines[1])
+                elif action == "test":
+                    lines.pop()
+                else:
+                    lines[1] = lines[1].replace(component["digest"], "sha256:" + "0" * 64)
+            return subprocess.CompletedProcess(args, 0, "\n".join(lines) + "\n", "")
+
+        for language in ("rust", "python"):
+            identity = f"talos-language-{language}"
+            providers = [(identity, language, 2, b"provider" * 64)]
+            for action in ("validate", "test", "verify"):
+                with self.subTest(language=language, action=action), tempfile.TemporaryDirectory() as tmp:
+                    with patch("package_plugin_testkit.subprocess.run", side_effect=inspect):
+                        with self.assertRaisesRegex(ValueError, f"{action}.*{identity}"):
+                            check_archive("kit", Path(tmp), identity, providers)
+
     def test_only_older_recovery_can_skip_kit(self):
         gate = Path(__file__).resolve().with_name("plugin_testkit_required.sh")
         with tempfile.TemporaryDirectory() as tmp:

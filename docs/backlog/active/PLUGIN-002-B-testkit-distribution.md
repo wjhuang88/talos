@@ -18,7 +18,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
 | Implementation PR | #1285 |
-| Last Updated | 2026-12-12 |
+| Last Updated | 2026-12-13 |
 | Handoff / Release Condition | Hand off immutable binary URLs, supported targets, host contract range and digests to the receiving repository. |
 
 ## Deliverable and acceptance
@@ -36,3 +36,11 @@ Schema 2 archive validation, signed Bundle publication, selection of an official
 [Candidate run 48940300434](https://github.com/wjhuang88/talos/actions/runs/48940300434) built the five platform binaries at `914a08399b56d4ddbc58d5214797138b189dc8be`. Each runner checked the version, exercised ABI 1 and 2 and rejected a modified guest. The release verifier accepted the five downloaded executables and their qualification records together. The Linux x86_64 musl executable had SHA-256 `b845ee19e83d847fbdeada59297e6caba7d816f89908b4de60020693a812ab0d`. It verified the standalone example and the Rust and Python packages from [plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/48953063782).
 
 The candidate reports 0.11.7. The existing v0.11.7 release predates the Kit. Preserve the distribution workflow commit `afc34a40f7a0827646d05b1adf00091a618f6404` in the merge history so release recovery can distinguish older tags. Qualify the final candidate again and follow the [release workflow](../../sop/RELEASE-WORKFLOW.md) on a new immutable tag. Record the released binary URLs and hashes here, then have [the receiving owner](https://github.com/wjhuang88/talos-plugins/issues/4) pin the published executable in CI and link that run before closing this handoff.
+
+## Single-provider binary qualification on 2026-12-13
+
+Continue the existing #1284 assignment from main `21ef9304e264d05707fab87457b591627952f66e`. The [packager](../../../scripts/package_plugin_testkit.py) exercises each candidate in isolated directories with one Rust or Python ABI 2 component, a license and notices. It checks exact reports and unchanged inputs for all three commands. It retains the mixed ABI test and rejects altered modules, damaged assets, a wrong ABI and a fixture that refuses the declared language. The [host comparison](../../../crates/talos-plugin-testkit/tests/archive.rs) checks the same language-sensitive fixture against the production runtime and the Kit. These are synthetic contract tests. The [author guide](../../../crates/talos-plugin-testkit/README.md#check-one-language) explains the separate real-guest checks.
+
+All five downloaded records from [run 49069543264](https://github.com/wjhuang88/talos/actions/runs/49069543264) matched `b2b4d79eada3c3f99a2d7198bd16b4c2df189c59` and version 0.11.7. Requalifying its Linux x86_64 musl binary with the expanded script preserved the exact binary SHA-256 `dd47e4bbbe18b64d3f3cf4e37dba34622b7203f40b661de3668a2d7fd9fe5f64` and JSON record. Require a fresh five-platform candidate run and independent review. Keep this owner in Review for the deferred release and pinned consumer CI. No change to the release trigger, trust, production code, installer, plugin producer or language routing.
+
+An independent local fixture split the two [producer CI modules](https://github.com/wjhuang88/talos-plugins/actions/runs/49071073386) into separate 0.3.0 files with their license and notices. In two otherwise empty directories, run the downloaded Linux Kit with `env -i`, local `HOME` and `XDG_CONFIG_HOME` and an empty search path. Each of `validate`, `test` and `verify` reported the exact file and sole guest digest. Neither input changed and no files were added. The Rust file SHA-256 was `43bf5f7f015f5cabfe704c3061ac66756dce83fdf9d1f8dd09f4c8684890500f` and Python was `87d00e9adbd6fca44e45460f05899cf073b73f27775b4b31886af85a6ea3d68c`. The receiving producer still needs its own per-language build and CI evidence.

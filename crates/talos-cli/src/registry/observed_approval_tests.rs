@@ -734,6 +734,40 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         .adopt_runtime_lease(SessionRuntimeLease::acquire(&session.file_path).expect("lease"))
         .expect("adopt lease");
     let generation = actor.generation();
+    let sibling = manager
+        .create_session("i334-sibling", &root.path().to_string_lossy())
+        .expect("sibling Session");
+    sibling
+        .append(&Message::User {
+            content: "sibling sentinel".into(),
+        })
+        .expect("seed sibling");
+    let sibling_bytes = sibling.snapshot_bytes().expect("sibling bytes");
+    let (sibling_entered, mut sibling_streams) = mpsc::unbounded_channel();
+    let sibling_agent = talos_agent::Agent::with_security_and_hooks(
+        Arc::new(HeldStream(sibling_entered)),
+        ToolRegistry::new(),
+        None,
+        None,
+        root.path().to_owned(),
+        Arc::new(talos_plugin::registry::HookRegistry::default()),
+    );
+    let (sibling_handle, mut sibling_actor) = talos_agent::session::AppServerSession::new(
+        sibling_agent,
+        SessionConfig {
+            runtime_policy: RuntimePolicy::interactive(),
+            workspace_root: root.path().to_owned(),
+            initial_history: sibling.read_messages().expect("sibling history"),
+            model_context_limit: 128_000,
+        },
+    );
+    sibling_actor.set_persistence(sibling.clone(), Default::default());
+    sibling_actor
+        .adopt_runtime_lease(
+            SessionRuntimeLease::acquire(&sibling.file_path).expect("sibling lease"),
+        )
+        .expect("adopt sibling lease");
+    assert_eq!(sibling_actor.generation(), generation);
     let batch = |id: &str, kind| StructuredSubmission {
         id: id.into(),
         sender_generation: generation,
@@ -787,6 +821,22 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
                 turn_id: None,
             }
         );
+        let (tx, mut rx) = mpsc::unbounded_channel::<SubmissionReceipt>();
+        sibling_handle
+            .sq_tx
+            .send(SessionOp::SubmitStructuredTracked {
+                submission: steering.clone(),
+                receipt_tx: Some(tx),
+            })
+            .await
+            .expect("submit selected receipt to sibling");
+        assert_eq!(
+            rx.recv().await.expect("sibling rejection").disposition,
+            SubmissionReceiptDisposition::Rejected {
+                reason: SubmissionRejectionReason::TargetTurnUnavailable
+            }
+        );
+        assert!(sibling_streams.try_recv().is_err());
         let mut conflict = steering.clone();
         conflict.items[0].kind = SubmissionKind::SelectedTurn(uuid::Uuid::new_v4());
         assert_eq!(
@@ -827,14 +877,70 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         assert_eq!(tracked(steering.clone(), true).await.disposition, terminal);
         assert_eq!(tracked(steering, false).await.disposition, terminal);
         assert!(streams.try_recv().is_err());
+        let resumed = tracked(batch("explicit resume", SubmissionKind::UserTurn), false).await;
+        assert_eq!(
+            resumed.disposition,
+            SubmissionReceiptDisposition::AcceptedPending
+        );
+        let stream = streams.recv().await.expect("explicit resume provider");
+        for event in [
+            AgentEvent::TurnStart,
+            AgentEvent::TextDelta {
+                delta: "resumed".into(),
+            },
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Usage::default(),
+            },
+        ] {
+            stream.send(event).await.expect("finish resumed provider");
+        }
+        drop(stream);
+        loop {
+            if let SessionEvent::StructuredTurnEvent {
+                session_id,
+                session_generation,
+                submission_id,
+                receipt_id,
+                payload: TurnEventPayload::Completed { status },
+                ..
+            } = handle.eq_rx.recv().await.expect("resume event")
+            {
+                if receipt_id == initial.receipt_id {
+                    continue;
+                }
+                assert_eq!(session_id, session.id.to_string());
+                assert_eq!(session_generation, generation);
+                assert_eq!(submission_id, "explicit resume");
+                assert_eq!(receipt_id, resumed.receipt_id);
+                assert!(matches!(
+                    status,
+                    TurnCompletionStatus::Success { final_text, .. } if final_text == "resumed"
+                ));
+                break;
+            }
+        }
+        assert!(streams.try_recv().is_err());
         assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
         sq.send(SessionOp::Shutdown).await.expect("shutdown");
+        sibling_handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("sibling shutdown");
     };
     tokio::time::timeout(Duration::from_secs(30), async {
-        tokio::join!(actor.run(), drive);
+        tokio::join!(actor.run(), sibling_actor.run(), drive);
     })
     .await
     .expect("bounded receipt settlement");
+    assert!(sibling_streams.try_recv().is_err());
+    let _sibling_lease =
+        SessionRuntimeLease::acquire(&sibling.file_path).expect("released sibling lease");
+    assert_eq!(
+        sibling.snapshot_bytes().expect("sibling after shutdown"),
+        sibling_bytes
+    );
     let _lease = SessionRuntimeLease::acquire(&session.file_path).expect("released lease");
     let reopened = manager.get_session(&session.id).expect("reopen Session");
     assert_eq!(reopened.file_path, session.file_path);
@@ -843,6 +949,13 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         history
             .iter()
             .any(|message| matches!(message, Message::User { content } if content == "initial"))
+    );
+    assert_eq!(
+        history
+            .iter()
+            .filter(|message| matches!(message, Message::User { content } if content == "explicit resume"))
+            .count(),
+        1
     );
     assert!(!history.iter().any(
         |message| matches!(message, Message::User { content } if content.contains("supplement"))
