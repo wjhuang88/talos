@@ -308,6 +308,19 @@ impl AnthropicProvider {
         }
     }
 
+    fn authorize_request(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> ProviderResult<reqwest::RequestBuilder> {
+        if self.copilot_auth {
+            return Ok(request.bearer_auth(&self.api_key));
+        }
+        let mut value = reqwest::header::HeaderValue::from_bytes(self.api_key.as_bytes())
+            .map_err(|_| ProviderError::InvalidResponse("invalid Anthropic API key header".into()))?;
+        value.set_sensitive(true);
+        Ok(request.header("x-api-key", value))
+    }
+
     async fn send_request_before_deadline(
         &self,
         body: &Value,
@@ -339,11 +352,7 @@ impl AnthropicProvider {
             );
             let client = crate::inference_http::initialized(&self.client)?;
             let request = client.post(&self.base_url);
-            let request = if !self.copilot_auth {
-                request.header("x-api-key", &self.api_key)
-            } else {
-                request.bearer_auth(&self.api_key)
-            };
+            let request = self.authorize_request(request)?;
             let request = request
                 .header("anthropic-version", ANTHROPIC_VERSION)
                 .header("content-type", "application/json")
@@ -818,6 +827,21 @@ mod gemini_browser_tests;
 #[cfg(test)]
 mod inference_redirect_tests {
     use super::*;
+
+    #[test]
+    fn static_api_key_is_sensitive_without_changing_header_bytes() {
+        let secret = "fixture-only-secret";
+        let provider = AnthropicProvider::new(secret, "fixture-model");
+        let request = provider
+            .authorize_request(reqwest::Client::new().post("http://127.0.0.1/v1/messages"))
+            .expect("valid fixture header")
+            .build()
+            .expect("valid fixture request");
+        let value = &request.headers()["x-api-key"];
+        assert!(value.is_sensitive());
+        assert_eq!(value.as_bytes(), secret.as_bytes());
+        assert!(!format!("{request:?}").contains(secret));
+    }
 
     #[tokio::test]
     async fn static_loopback_sends_once_and_redirects_are_terminal() {
