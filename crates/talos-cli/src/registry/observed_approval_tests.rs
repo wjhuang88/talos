@@ -875,7 +875,7 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
             turn_id: None,
         };
         assert_eq!(tracked(steering.clone(), true).await.disposition, terminal);
-        assert_eq!(tracked(steering, false).await.disposition, terminal);
+        assert_eq!(tracked(steering.clone(), false).await.disposition, terminal);
         assert!(streams.try_recv().is_err());
         let resumed = tracked(batch("explicit resume", SubmissionKind::UserTurn), false).await;
         assert_eq!(
@@ -928,9 +928,10 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
             .send(SessionOp::Shutdown)
             .await
             .expect("sibling shutdown");
+        (steering, accepted.receipt_id)
     };
-    tokio::time::timeout(Duration::from_secs(30), async {
-        tokio::join!(actor.run(), sibling_actor.run(), drive);
+    let (_, _, (steering, receipt_id)) = tokio::time::timeout(Duration::from_secs(30), async {
+        tokio::join!(actor.run(), sibling_actor.run(), drive)
     })
     .await
     .expect("bounded receipt settlement");
@@ -941,7 +942,7 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         sibling.snapshot_bytes().expect("sibling after shutdown"),
         sibling_bytes
     );
-    let _lease = SessionRuntimeLease::acquire(&session.file_path).expect("released lease");
+    let lease = SessionRuntimeLease::acquire(&session.file_path).expect("released lease");
     let reopened = manager.get_session(&session.id).expect("reopen Session");
     assert_eq!(reopened.file_path, session.file_path);
     let history = reopened.read_messages().expect("history");
@@ -960,4 +961,76 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
     assert!(!history.iter().any(
         |message| matches!(message, Message::User { content } if content.contains("supplement"))
     ));
+    let settled_bytes = reopened.snapshot_bytes().expect("settled transcript");
+    let (restart_entered, mut restart_streams) = mpsc::unbounded_channel();
+    let restart_agent = talos_agent::Agent::with_security_and_hooks(
+        Arc::new(HeldStream(restart_entered)),
+        ToolRegistry::new(),
+        None,
+        None,
+        root.path().to_owned(),
+        Arc::new(talos_plugin::registry::HookRegistry::default()),
+    );
+    let (mut restart_handle, mut restart_actor) = talos_agent::session::AppServerSession::new(
+        restart_agent,
+        SessionConfig {
+            runtime_policy: RuntimePolicy::interactive(),
+            workspace_root: root.path().to_owned(),
+            initial_history: history,
+            model_context_limit: 128_000,
+        },
+    );
+    restart_actor.set_persistence(reopened.clone(), Default::default());
+    restart_actor
+        .adopt_runtime_lease(lease)
+        .expect("restart lease");
+    let reconcile = async {
+        let (tx, mut rx) = mpsc::unbounded_channel::<SubmissionReceipt>();
+        restart_handle
+            .sq_tx
+            .send(SessionOp::ReconcileStructuredTracked {
+                submission: steering,
+                receipt_tx: Some(tx),
+            })
+            .await
+            .expect("restart reconciliation");
+        let receipt = rx.recv().await.expect("restart receipt");
+        assert_eq!(receipt.session_id, session.id.to_string());
+        assert_eq!(receipt.session_generation, generation);
+        assert_eq!(receipt.submission_id, "supplement");
+        assert_eq!(receipt.receipt_id, receipt_id);
+        assert_eq!(
+            receipt.disposition,
+            SubmissionReceiptDisposition::AlreadyAccepted {
+                state: PendingSubmissionState::TerminalCancelled,
+                turn_id: None,
+            }
+        );
+        assert!(restart_streams.try_recv().is_err());
+        assert!(SessionRuntimeLease::acquire(&reopened.file_path).is_err());
+        restart_handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("restart shutdown");
+    };
+    tokio::time::timeout(Duration::from_secs(30), async {
+        tokio::join!(restart_actor.run(), reconcile);
+    })
+    .await
+    .expect("bounded restart reconciliation");
+    assert!(restart_streams.try_recv().is_err());
+    while let Ok(event) = restart_handle.eq_rx.try_recv() {
+        assert!(!matches!(
+            event,
+            SessionEvent::Error { .. }
+                | SessionEvent::TurnEvent { .. }
+                | SessionEvent::StructuredTurnEvent { .. }
+        ));
+    }
+    let _lease = SessionRuntimeLease::acquire(&reopened.file_path).expect("restart released lease");
+    assert_eq!(
+        reopened.snapshot_bytes().expect("reconciled transcript"),
+        settled_bytes
+    );
 }
