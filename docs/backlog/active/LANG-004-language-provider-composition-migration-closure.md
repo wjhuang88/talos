@@ -55,7 +55,7 @@ The first child combines the router and TUI integration into one runnable result
 | Child | Prerequisite | Observable outcome |
 |---|---|---|
 | [LANG-004-A](LANG-004-A-explicit-language-routing.md) | Existing explicit loader and [routing decision](../../decisions/121-explicit-language-routing.md) | TUI and all four symbol tools use one deterministic selection in a mixed Rust and Python session. Unrelated built-ins remain usable. |
-| LANG-004-B | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
+| [LANG-004-B](LANG-004-B-cli-language-routing.md) | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
 | LANG-004-C | A | Consolidate canonical IDs, extensions, aliases, actual grammar and operation support. Supply local capability observations for first use without execution. Coordinate with #317. |
 | LANG-004-D | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
 | LANG-004-E | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
@@ -65,4 +65,4 @@ Built-in capture normalization requires independent acceptance before claiming v
 
 ## Explicit TUI progress on 2026-12-14
 
-[LANG-004-A](LANG-004-A-explicit-language-routing.md#local-verification-on-2026-12-14) is in Review under [I370](../../iterations/I370-explicit-language-routing.md) and claim #1309. Both development directories worked together in either order in the Linux TUI. Print, inline, operation metadata, normalization of overlapping built-in captures, grammar migration and size acceptance remain open. No built-in parser has been retired. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) retains installed-session and release acceptance.
+[LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) completed [I370](../../iterations/I370-explicit-language-routing.md) in [#1310](https://github.com/wjhuang88/talos/pull/1310) at `d48d7c44` under claim #1309. Both development directories worked together in either order in the Linux TUI. Other CLI modes, operation metadata, normalization of overlapping built-in captures, grammar migration and size acceptance remain open. No built-in parser has been retired. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) retains installed-session and release acceptance.

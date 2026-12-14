@@ -1,6 +1,8 @@
 # I370 Explicit language providers in a mixed project
 
-Status: Review
+Status: Complete
+
+Completion Commit: d48d7c44132285d8b56117e7c8a03ef9f29f8bf9
 
 [LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. [Claim #1309](https://github.com/wjhuang88/talos/pull/1309) established both assignment and activation at `ce956d24`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-A deterministic routing for explicitly selected TUI language providers and symbol tools |
@@ -17,7 +19,7 @@ Status: Review
 | Governance Claim PR | #1309 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | [Claim #1309](https://github.com/wjhuang88/talos/pull/1309) merged at ce956d24. Require independent API and security review, exact-head CI and a separate maintainer decision for this implementation. No managed activation or release. |
-| Implementation PR | Not started |
+| Implementation PR | #1310 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify selection, session replacement, revocation and real mixed-language use under both explicit orders. Retain managed activation and production acceptance with #1189. |
 
@@ -60,3 +62,7 @@ A3. The [mixed project](../backlog/active/LANG-004-A-explicit-language-routing.m
 See [build checks](../backlog/active/LANG-004-A-explicit-language-routing.md#build-checks-and-remaining-gates) for the search test failure and successful repeats, toolchain and feature checks. Continue on `feat/i370-explicit-language-routing` with the workspace preflight and governance checks. Review the staged diff and candidate, then require independent review, native CI, Kit checks and a maintainer decision before merging. A later closeout records the implementation PR and existing merge SHA.
 
 Independent security review stopped the initial local candidate `03a158c4`. The [mixed-package correction](../backlog/active/LANG-004-A-explicit-language-routing.md#mixed-package-review-follow-up) reproduced both failure and cancellation, unified language revocation with tool stop and repeated the real guest and terminal checks. Use only the new head for independent review, full preflight, native CI and the Kit.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1310](https://github.com/wjhuang88/talos/pull/1310) delivered both explicit languages to one TUI session at `d48d7c44`. The [owner acceptance](../backlog/active/LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) records the verified tree, independent review, separate maintainer decision, locked preflight, all 17 candidate checks and the download receipts. The mixed-package failure and cancellation regressions passed after correction. This closes only I370. Preserve the remaining composition and distribution work under #616 and #1189.
