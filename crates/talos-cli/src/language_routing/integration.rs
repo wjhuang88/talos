@@ -1,6 +1,6 @@
-//! Exercise the same admission and tool composition paths as the TUI.
+//! Exercise the same admission and tool composition paths as the CLI and TUI.
 use super::*;
-use crate::registry::{load_explicit_plugin_tools, take_tui_languages};
+use crate::registry::{load_explicit_plugin_tools, take_explicit_languages};
 use std::{fs, path::PathBuf};
 
 fn fixture(root: &Path, name: &str, language: &str, run: &str) -> PathBuf {
@@ -37,7 +37,7 @@ artifact = "provider.wat"
 
 fn admit(roots: &[PathBuf]) -> Result<Arc<SessionLanguages>, String> {
     let mut batch = load_explicit_plugin_tools(roots)?;
-    take_tui_languages(&mut batch)?.ok_or_else(|| "no explicit inputs".into())
+    take_explicit_languages(&mut batch)?.ok_or_else(|| "no explicit inputs".into())
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn admitted_identity_survives_manifest_change_and_guest_failure_never_retries() 
         let dir = fixture(root.path(), name, "rust", run);
         let mut batch = load_explicit_plugin_tools(std::slice::from_ref(&dir)).expect("batch");
         fs::write(dir.join("talos-plugin.toml"), "replaced after admission").expect("replace");
-        let selected = take_tui_languages(&mut batch)
+        let selected = take_explicit_languages(&mut batch)
             .expect("same instance")
             .expect("selection");
         assert!(!selected.context.supports(&rust));
@@ -156,6 +156,96 @@ async fn failed_tool_withdraws_only_its_own_language() {
     );
     assert!(retained.supports(&python));
     assert_eq!(selected.owners[1].state(), PluginState::Active);
+}
+
+#[tokio::test]
+async fn cli_registry_retires_retained_symbols_and_mixed_tools_together() {
+    use crate::approval::ApprovalPrompt;
+    use crate::mode_print::configured_registry::build_cli_tool_registry;
+    use serde_json::json;
+    use talos_provider::mock::MockProvider;
+
+    let temp = tempfile::tempdir().expect("workspace");
+    let root = temp.path();
+    let mixed = fixture(root, "mixed", "rust", "unreachable");
+    let manifest = mixed.join("talos-plugin.toml");
+    let original = fs::read_to_string(&manifest).expect("language");
+    fs::write(
+        &manifest,
+        format!("{original}\n[[tools]]\nname = \"answer\"\nhandler = \"tool.wat\"\n"),
+    )
+    .expect("mixed package");
+    fs::write(
+        mixed.join("tool.wat"),
+        r#"(module (func (export "run") (result i32) i32.const 7))"#,
+    )
+    .expect("tool");
+    fs::write(root.join("x.rs"), "fn builtin_would_find_this() {}").expect("rust");
+    fs::write(root.join("x.py"), "def other():\n    pass").expect("python");
+    let compose = |mcp_tools: &[Arc<dyn talos_core::tool::AgentTool>]| {
+        build_cli_tool_registry(
+            vec![],
+            root.to_owned(),
+            talos_tools::SearchToolConfiguration::Auto,
+            std::slice::from_ref(&mixed),
+            mcp_tools,
+            Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
+                crate::registry::product_permission_engine(root.to_owned()),
+            ))),
+        )
+    };
+    let (registry, _scheduler, plugins) = compose(&[]).expect("prepared");
+    for op in [
+        "list_symbols",
+        "list_imports",
+        "find_references",
+        "find_symbol",
+    ] {
+        assert!(registry.is_builtin_instance(op));
+    }
+    let retain = |name| {
+        registry
+            .instance_handle(name)
+            .expect("registered")
+            .upgrade()
+            .expect("held")
+    };
+    let symbols = retain("list_symbols");
+    let answer = retain("mixed.answer");
+    let python = || symbols.execute(json!({"path":"x.py"}));
+    assert!(python().await.is_error);
+    let mut agent = talos_agent::Agent::with_security(
+        Arc::new(MockProvider::new()),
+        registry,
+        None,
+        None,
+        root.to_owned(),
+    );
+    plugins.publish(&mut agent);
+    let error = compose(std::slice::from_ref(&answer))
+        .err()
+        .expect("tool collision");
+    assert!(
+        error
+            .to_string()
+            .contains("duplicate tool registration 'mixed.answer'")
+    );
+    fs::write(manifest, "changed after admission").expect("mutate manifest");
+    for _ in 0..2 {
+        assert!(symbols.execute(json!({"path":"x.rs"})).await.is_error);
+        assert!(python().await.content.contains("other"));
+        assert!(
+            answer
+                .execute(json!({}))
+                .await
+                .content
+                .contains("returned 7")
+        );
+    }
+    drop(plugins);
+    assert!(python().await.is_error);
+    let stopped = answer.execute(json!({})).await;
+    assert!(stopped.is_error && stopped.content.contains("not active"));
 }
 
 type ObservedCall = (String, &'static str, String);
@@ -233,7 +323,7 @@ impl SymbolProvider for Observed {
 
 #[tokio::test]
 async fn exact_guest_and_source_for_both_orders_and_zero_dispatch_on_denial() {
-    use crate::mode_print::configured_registry::build_tui_tool_registry_with_search;
+    use crate::mode_print::configured_registry::build_product_tool_registry_with_search;
     use serde_json::json;
     use talos_core::message::AgentEvent;
     use talos_permission::{PermissionDecision, PermissionEngine, PermissionRule};
@@ -272,7 +362,7 @@ async fn exact_guest_and_source_for_both_orders_and_zero_dispatch_on_denial() {
         let selected = SessionLanguages::new(routes, vec![]);
         selected.publish();
         let make_registry = || {
-            build_tui_tool_registry_with_search(
+            build_product_tool_registry_with_search(
                 root.path().to_owned(),
                 uuid::Uuid::new_v4(),
                 vec![],
@@ -356,6 +446,120 @@ async fn exact_guest_and_source_for_both_orders_and_zero_dispatch_on_denial() {
             assert_eq!(calls.0.lock().expect("calls").len(), usize::from(allow));
         }
     }
+}
+
+#[tokio::test]
+async fn rpc_session_interrupt_keeps_the_selection_for_the_next_turn() {
+    use crate::mode_print::configured_registry::build_product_tool_registry_with_search;
+    use crate::runtime_adapter::AgentRuntime;
+    use talos_agent::session::AppServerSession;
+    use talos_core::message::{AgentEvent, Message};
+    use talos_core::provider::{LanguageModel, ProviderResult};
+    use talos_core::session::{RuntimePolicy, SessionConfig};
+    use talos_provider::mock::MockProvider;
+    use talos_rpc::Runtime;
+
+    // Stdio is sequential. Interrupt the actor while its first model response is pending.
+    struct HoldFirst {
+        pending: AtomicBool,
+        entered: tokio::sync::Notify,
+        next: MockProvider,
+    }
+
+    #[async_trait::async_trait]
+    impl LanguageModel for HoldFirst {
+        async fn stream(&self, messages: &[Message]) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            if self.pending.swap(false, Ordering::Relaxed) {
+                self.entered.notify_one();
+                return std::future::pending().await;
+            }
+            self.next.stream(messages).await
+        }
+    }
+
+    let temp = tempfile::tempdir().expect("workspace");
+    let root = temp.path().to_owned();
+    let source = "def after_interrupt():\n    pass";
+    fs::write(root.join("sample.py"), source).expect("source");
+    let calls = Calls::default();
+    let provider = Observed {
+        id: "guest",
+        calls: calls.clone(),
+    };
+    let routes = LanguageRoutes::new(vec![(
+        "python".into(),
+        "sample".into(),
+        SharedLanguageProvider::new(Box::new(provider)),
+    )])
+    .expect("route");
+    let languages = SessionLanguages::new(routes, vec![]);
+    let registry = build_product_tool_registry_with_search(
+        root.clone(),
+        uuid::Uuid::new_v4(),
+        vec![],
+        None,
+        Some(languages.context.clone()),
+        talos_tools::SearchToolConfiguration::Auto,
+    )
+    .expect("symbol tools");
+    let model = Arc::new(HoldFirst {
+        pending: AtomicBool::new(true),
+        entered: tokio::sync::Notify::new(),
+        next: MockProvider::new()
+            .with_tool_call("list_symbols", serde_json::json!({"path":"sample.py"}))
+            .with_response("second turn"),
+    });
+    let agent = talos_agent::Agent::with_security(
+        model.clone(),
+        registry,
+        Some(Arc::new(
+            talos_permission::PermissionEngine::with_workspace_root(root.clone()),
+        )),
+        None,
+        root.clone(),
+    );
+    languages.publish();
+    let (handle, mut actor) = AppServerSession::new(
+        agent,
+        SessionConfig {
+            runtime_policy: RuntimePolicy::headless_deny(),
+            workspace_root: root,
+            initial_history: vec![],
+            model_context_limit: 128_000,
+        },
+    );
+    let commands = handle.sq_tx.clone();
+    let rpc = AgentRuntime::new(handle, actor.generation());
+    let task = tokio::spawn(async move { actor.run().await });
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let (cancelled, ()) = tokio::join!(rpc.run("first".into()), async {
+            model.entered.notified().await;
+            commands
+                .send(SessionOp::Interrupt)
+                .await
+                .expect("interrupt");
+        });
+        assert!(
+            cancelled
+                .expect_err("cancelled")
+                .to_string()
+                .contains("turn cancelled")
+        );
+        assert!(calls.0.lock().expect("calls").is_empty());
+        assert_eq!(
+            rpc.run("inspect".into()).await.expect("retry"),
+            "second turn"
+        );
+        assert_eq!(
+            *calls.0.lock().expect("calls"),
+            [("guest:python".to_owned(), "list_symbols", source.to_owned())]
+        );
+        commands.send(SessionOp::Shutdown).await.expect("shutdown");
+        task.await.expect("actor");
+    })
+    .await
+    .expect("bounded turns");
+    languages.retire();
 }
 
 #[tokio::test]

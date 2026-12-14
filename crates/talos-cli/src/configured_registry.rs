@@ -1,11 +1,11 @@
-//! Configured CLI composition for protected search backends.
+//! Configured CLI composition for protected search backends and explicit languages.
 //!
 //! This adapter keeps persisted/config parsing above `talos-tools` while reusing the shared
 //! runtime contribution inventory. Existing unconfigured registry builders remain the Auto
 //! compatibility path for tests and callers that do not consume persisted search intent.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 use talos_core::tool::{AgentTool, ToolContribution, ToolContributionSource, ToolRegistry};
@@ -17,7 +17,12 @@ use talos_session::{SessionManager, todo_tool_contributions_for_sessions_dir};
 use talos_tools::SearchToolConfiguration;
 use uuid::Uuid;
 
-use crate::registry::{LoadedLanguageContext, StatusTool};
+use crate::approval::ApprovalPrompt;
+use crate::language_routing::SessionLanguages;
+use crate::registry::{
+    LoadedLanguageContext, StatusTool, load_explicit_plugin_tools, register_builtin_scheduler,
+    register_loaded_plugins, register_permission_aware_tools, take_explicit_languages,
+};
 
 fn default_todo_tool_contributions(session_id: Uuid) -> Vec<ToolContribution> {
     let Ok(sessions_dir) = SessionManager::default_sessions_dir() else {
@@ -62,21 +67,86 @@ fn build_product_registry(
     Ok(registry)
 }
 
+/// Retire the selection on every runtime exit, even if an actor still has tool handles.
+pub(crate) struct CliPlugins {
+    packages: Vec<talos_plugin::wasm::LoadedPluginPackage>,
+    languages: Option<Arc<SessionLanguages>>,
+}
+
+impl CliPlugins {
+    pub(crate) fn publish(&self, agent: &mut talos_agent::Agent) {
+        if !self.packages.is_empty() {
+            let mut policy = talos_core::tool::ToolPresentationPolicy::runtime_default();
+            for capability in self.packages.iter().flat_map(|p| &p.capabilities) {
+                policy = policy.disclose_tool(capability.clone());
+            }
+            agent.set_tool_presentation_policy(policy);
+        }
+        if let Some(languages) = &self.languages {
+            languages.publish();
+        }
+    }
+}
+
+impl Drop for CliPlugins {
+    fn drop(&mut self) {
+        if let Some(languages) = &self.languages {
+            languages.retire();
+        }
+    }
+}
+
+/// Compose print, piped input, inline and RPC from a single private batch.
+/// Only publish after the caller finishes session-specific registration.
+pub(crate) fn build_cli_tool_registry(
+    caller_tools: Vec<Arc<dyn AgentTool>>,
+    workspace_root: PathBuf,
+    search: SearchToolConfiguration,
+    package_roots: &[PathBuf],
+    mcp_tools: &[Arc<dyn AgentTool>],
+    approval: Arc<Mutex<ApprovalPrompt>>,
+) -> Result<(ToolRegistry, talos_agent::PendingSchedulerActor, CliPlugins)> {
+    let mut batch = load_explicit_plugin_tools(package_roots).map_err(anyhow::Error::msg)?;
+    let languages = take_explicit_languages(&mut batch)
+        .map_err(anyhow::Error::msg)?
+        .filter(|selection| selection.has_explicit_language());
+    let mut registry = build_product_tool_registry_with_search(
+        workspace_root,
+        Uuid::new_v4(),
+        caller_tools,
+        None,
+        languages.as_ref().map(|s| s.context.clone()),
+        search,
+    )?;
+    let scheduler = register_builtin_scheduler(&mut registry)?;
+    register_permission_aware_tools(&mut registry, mcp_tools, approval, true);
+    let packages = register_loaded_plugins(&mut registry, batch).map_err(anyhow::Error::msg)?;
+    Ok((
+        registry,
+        scheduler,
+        CliPlugins {
+            packages,
+            languages,
+        },
+    ))
+}
+
 pub(crate) fn build_print_tool_registry_with_search(
     caller_tools: Vec<Arc<dyn AgentTool>>,
     workspace_root: PathBuf,
     search: SearchToolConfiguration,
 ) -> Result<ToolRegistry> {
-    let shared =
-        contribution_groups_with_search(SharedToolProfile::Product, workspace_root, search)?;
-    build_product_registry(
-        shared,
+    build_product_tool_registry_with_search(
+        workspace_root,
+        Uuid::new_v4(),
         caller_tools,
-        default_todo_tool_contributions(Uuid::new_v4()),
+        None,
+        None,
+        search,
     )
 }
 
-pub(crate) fn build_tui_tool_registry_with_search(
+pub(crate) fn build_product_tool_registry_with_search(
     workspace_root: PathBuf,
     session_id: Uuid,
     caller_tools: Vec<Arc<dyn AgentTool>>,
@@ -135,7 +205,7 @@ mod tests {
             SearchToolConfiguration::DuckDuckGo,
         )
         .expect("print/inline registry");
-        let tui = build_tui_tool_registry_with_search(
+        let tui = build_product_tool_registry_with_search(
             workspace.path().to_owned(),
             Uuid::new_v4(),
             vec![tool.clone()],
@@ -159,7 +229,7 @@ mod tests {
             SearchToolConfiguration::DuckDuckGo,
         )
         .expect("print/inline registry");
-        let tui = build_tui_tool_registry_with_search(
+        let tui = build_product_tool_registry_with_search(
             workspace.path().to_owned(),
             Uuid::new_v4(),
             Vec::new(),

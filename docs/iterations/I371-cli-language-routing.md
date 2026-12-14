@@ -1,8 +1,8 @@
 # I371 Explicit language routing outside the TUI
 
-Status: Active (effective only upon reviewed merge of #1312)
+Status: Review
 
-[LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) owns this assignment under #616. Its proposed claim, iteration activation and [ADR-122](../decisions/122-cli-language-routing.md) require a reviewed governance merge. No implementation starts before that merge.
+[LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) owns this assignment under #616. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) established the assignment, activation and [ADR-122](../decisions/122-cli-language-routing.md) on main at `077f43b0`.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active (effective only upon reviewed merge of #1312)
 | Source Issue | #616 |
 | Governance Claim PR | #1312 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) selects the CLI work under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
+| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) took effect at 077f43b0 under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Demonstrate both language orders, script compatibility, unchanged permissions and revocation in the existing CLI consumers. Leave managed execution with #1189. |
@@ -38,3 +38,7 @@ Keep I334's CLI and SDK receipts and leases with #1306, I340's provider authoriz
 Use the pinned toolchain and tracked lockfile. Run `cargo fmt --all -- --check`, locked affected CLI, plugin, text, runtime, tools and TUI tests, strict Clippy, reduced-feature checks, the real language fixtures and `bash scripts/validate_language_plugins.sh`. Follow [LOCAL-DEV](../sop/LOCAL-DEV.md) for Windows MSVC test compilation. Run both governance validators and `./scripts/release_preflight.sh`. Require independent security and API review, native CI and applicable Kit checks at the submitted commit, and a separate maintainer merge decision.
 
 Stop on a dispatch to the wrong guest, permission drift, a stale provider after retirement or a changed script protocol. Revert the CLI integration together, retaining I370 and the previous built-in behavior outside the TUI. Preserve user data and explicit packages. No download, activation of managed files, new tool, parser retirement, production key or release.
+
+## Review on 2026-12-14
+
+The [owner record](../backlog/active/LANG-004-B-cli-language-routing.md#candidate-validation-on-2026-12-14) covers real print, pipe, inline and RPC calls, source changes, denied reads, cancellation, retained handles, compatibility and TUI regression. Both language orders worked. The original REPL still has no symbol tools. Await remote checks, independent review and a separate maintainer merge decision. Keep #616 and #1189 open.

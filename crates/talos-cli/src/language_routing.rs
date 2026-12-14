@@ -1,4 +1,4 @@
-//! One selection for the explicit TUI session. Only a missing assignment
+//! One selection per CLI or TUI runtime. Only a missing assignment
 //! permits a built-in. An unavailable assignment still owns its language.
 
 use std::path::Path;
@@ -32,6 +32,10 @@ impl SessionLanguages {
             published,
             owners,
         }
+    }
+
+    pub(crate) fn has_explicit_language(&self) -> bool {
+        !self.owners.is_empty()
     }
 
     pub(crate) fn publish(&self) {

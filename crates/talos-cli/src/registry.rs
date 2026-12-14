@@ -797,7 +797,7 @@ pub(crate) fn load_explicit_plugin_tools(
 
 /// Keep the controller that admitted each instance alive as long as its route.
 /// Other tools already retain their own registration through LifecycleTool.
-pub(crate) fn take_tui_languages(
+pub(crate) fn take_explicit_languages(
     loaded: &mut LoadedPlugins,
 ) -> Result<Option<Arc<crate::language_routing::SessionLanguages>>, String> {
     if loaded.packages.is_empty() {

@@ -1,8 +1,8 @@
 # LANG-004-B Explicit language providers for CLI symbol tools
 
-Status: In Progress (effective only upon reviewed merge of #1312)
+Status: Review
 
-[LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language composition. [LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) delivered the TUI selection in #1310. [I371](../../iterations/I371-cli-language-routing.md) and [ADR-122](../../decisions/122-cli-language-routing.md) take effect only after the reviewed governance change reaches main.
+[LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language composition. [LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) delivered the TUI selection in #1310. [I371](../../iterations/I371-cli-language-routing.md) and [ADR-122](../../decisions/122-cli-language-routing.md) took effect with [claim #1312](https://github.com/wjhuang88/talos/pull/1312) at `077f43b0`.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: In Progress (effective only upon reviewed merge of #1312)
 | Source Issue | #616 |
 | Governance Claim PR | #1312 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) selects the CLI work under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
+| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) took effect at 077f43b0 under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Demonstrate both language orders, script compatibility, unchanged permissions and revocation in the existing CLI consumers. Leave managed execution with #1189. |
@@ -50,3 +50,28 @@ All 20 processes exited successfully. The 340 results agreed after accounting fo
 ## Validation and documentation
 
 Follow [I371](../../iterations/I371-cli-language-routing.md) for validation and recovery. Update both READMEs, the [distribution guide](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md), [architecture](../../reference/ARCHITECTURE.md) and [plugin examples](../../../plugins/README.md) with runnable CLI examples and limitations. Record revisions, commands, digests, actual call counts and the permission and lifecycle results here before closure. Keep #616 open for metadata and grammar migration. [#1189](PLUGIN-002-official-bundle-delivery.md) owns managed activation, first use and release. [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) retains guest production.
+
+## Candidate validation on 2026-12-14
+
+The implementation starts at `077f43b0ff925c7ad3debf3d7a3607708830234d`. All four entry points now compose the existing symbol tools with the same admitted language selection as the TUI. The runtime keeps the lifecycle controllers until exit. A tool-only batch preserves the default symbol implementation. The permission engines, MCP server, SDK, Desktop and managed store are unchanged.
+
+### Real CLI and TUI
+
+Use a Linux x86_64 binary from `cargo test --locked -p talos-cli --test cli_language_routing --test i255_plugin_e2e` with Rust 1.99.0, debug symbols and incremental compilation disabled. The executable kept SHA-256 `89bfb996b2c80b68d0790bd7be711ae229f0f75941e8b5784baca2c463d16ba5` throughout the runs. Verify the development inputs from [producer main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49210510124) at `c70e361f53ab98d0b0f27bf7a831b0a06076dc79` before using the [script examples](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#cli-symbol-queries).
+
+| ABI 2 input | SHA-256 of provider.wasm |
+|---|---|
+| Rust 0.3.0 | `9fc56d315df56ca4a26eddce40ed24ad97cfc559ef656d70070c95ba26531fd5` |
+| Python 0.3.0 | `ecb167f943fb30997eff752d97341225f11021fab396c96bdcd51f9f1a1932ef` |
+
+Repeat the [baseline](#observed-baseline) with function names `rtest`, `ptest`, `ttest` and `gtest`, then change the suffix to `delta` in each source and query. Each mode passed ten runs and 170 tool calls. For each selected language and run, the trace recorded two outlines, one import query, one reference query and four definition searches. The 40 processes returned 680 results with 384 guest dispatches. Tool names, path forms, exit status and stdout matched the controls after accounting for workspace roots, directory order and RPC turn IDs. Unselected languages and unrelated Go and TypeScript results matched built-ins. The instrumented provider test separately compares language, operation and exact source.
+
+- Repeat both orders with an isolated source directory outside the workspace. Request outlines, imports and references on each external file plus one directory definition search. All 56 requests were denied with approval unavailable and zero dispatches. A duplicate Rust declaration, alias `rs` or unsupported ABI 999 alongside a valid package stopped all twelve processes with exit 1, empty stdout, zero model requests and zero dispatches.
+- In both orders, move the two disposable directories aside after a successful turn and change the source. In inline, interrupt a second turn with Ctrl+C after a Rust outline while the model is waiting. Both languages answered on the following turn. RPC preserved streamed deltas, numeric and string IDs, and returned `cancelled: false` for the finished turn. The same sequences matched the baseline protocol with 18 guest calls on the candidate and zero on the baseline. Stdio dispatch is sequential. The RPC adapter test separately interrupts a live actor, observes cancellation and verifies exact Python source on retry.
+- The legacy REPL retained 28 tools, zero symbol tools and zero language dispatches. Add the workspace-local `capability-demo` fixture alone and alongside both language orders. Its tool returned 7 in all 15 runs across the four modes and REPL. The [I370 terminal checks](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) passed again for 145 queries and 50 session-transition queries, including colors and diagnostics.
+
+### Regression checks and remaining gates
+
+The [binary regression](../../../crates/talos-cli/tests/cli_language_routing.rs) first reproduced successful output for duplicate Rust assignments on the original implementation. All four modes now reject them. The [registry tests](../../../crates/talos-cli/src/language_routing/integration.rs) check retained tool handles, collisions, failed providers, permission denial, actor interruption and retirement. The independent ABI 2 pair and the local compatibility builds both passed the [two-guest lifetime check](../../../plugins/README.md#checks-and-limits). A separate Rust workspace verified the public single-provider host, clone, gate, symbols and rendering.
+
+With `RUST_TEST_THREADS=4`, `cargo test --locked -p talos-cli -p talos-plugin -p talos-text -p talos-runtime -p talos-tools -p talos-tui` passed 2,980 tests. The same six packages passed `cargo clippy --locked` with `--all-targets --features talos-cli/plugin-acceptance -- -D warnings` and `cargo xwin check --locked --tests --target x86_64-pc-windows-msvc`. Locked checks with no default features passed for all six together, text, tools and plugin individually, and plugin with only WASM. `bash scripts/validate_language_plugins.sh` passed. See the [iteration checks](../../iterations/I371-cli-language-routing.md#validation-and-recovery) for the remaining workspace and review requirements. Keep this child in Review through independent security and API review, native CI, applicable Test Kit checks and a separate maintainer decision. These results concern explicit development inputs. Signed installations remain inactive and the official releases remain deferred.
