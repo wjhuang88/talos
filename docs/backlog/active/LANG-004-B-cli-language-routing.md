@@ -1,6 +1,6 @@
 # LANG-004-B Explicit language providers for CLI symbol tools
 
-Status: Ready / Unclaimed
+Status: In Progress (effective only upon reviewed merge of #1312)
 
 [LANG-004](LANG-004-language-provider-composition-migration-closure.md) under [#616](https://github.com/wjhuang88/talos/issues/616) owns language composition. [LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) delivered the TUI selection in #1310. [I371](../../iterations/I371-cli-language-routing.md) and [ADR-122](../../decisions/122-cli-language-routing.md) take effect only after the reviewed governance change reaches main.
 
@@ -8,15 +8,15 @@ Status: Ready / Unclaimed
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-B explicit language routing for CLI symbol tools in print, piped input, inline and RPC |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1312 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) selects the CLI work under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Demonstrate both language orders, script compatibility, unchanged permissions and revocation in the existing CLI consumers. Leave managed execution with #1189. |

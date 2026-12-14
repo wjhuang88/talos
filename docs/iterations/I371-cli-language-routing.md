@@ -1,6 +1,6 @@
 # I371 Explicit language routing outside the TUI
 
-Status: Planned
+Status: Active (effective only upon reviewed merge of #1312)
 
 [LANG-004-B](../backlog/active/LANG-004-B-cli-language-routing.md) owns this assignment under #616. Its proposed claim, iteration activation and [ADR-122](../decisions/122-cli-language-routing.md) require a reviewed governance merge. No implementation starts before that merge.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-5 |
 | Work Slice | LANG-004-B explicit language routing for CLI symbol tools in print, piped input, inline and RPC |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1312 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer requested the language migration under #1189. [Claim #1312](https://github.com/wjhuang88/talos/pull/1312) selects the CLI work under #616. Require independent technical review, CI on the proposed head and a separate maintainer decision under the shared GitHub identity. No release or managed activation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Demonstrate both language orders, script compatibility, unchanged permissions and revocation in the existing CLI consumers. Leave managed execution with #1189. |
