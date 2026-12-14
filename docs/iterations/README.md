@@ -587,4 +587,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I369 local discovery and diagnostics
 
-[I369](I369-local-discovery.md) / [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md) proposes read-only local Bundle discovery for CLI, TUI, Desktop and opt-in SDK under #1189. Claim and activation take effect on [#1304](https://github.com/wjhuang88/talos/pull/1304) merge.
+[I369](I369-local-discovery.md) / [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md) is in Review for read-only Bundle discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Claim [#1304](https://github.com/wjhuang88/talos/pull/1304) is effective.

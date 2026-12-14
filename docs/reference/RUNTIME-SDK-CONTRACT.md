@@ -7,6 +7,30 @@ pre-1.0 contract: the surface is usable but not yet semver-stable. REL-002 gates
 
 ## Supported Embedding Surface
 
+### Local Bundle discovery
+
+The unreleased `bundle-discovery` feature is off by default. Enable it on the single
+`talos-runtime` dependency for [read-only inspection](LOCAL-BUNDLES.md). It adds no
+builder option, session effect or implicit access to the user's home.
+
+```rust
+use talos_runtime::bundle_discovery::{inspect, Report};
+use std::path::Path;
+
+fn inventory(private_root: Option<&Path>) -> Option<Report> {
+    inspect(private_root, None, || false)
+}
+```
+
+Run the blocking call on a worker. Pass an absolute private path or `None` to disable all
+access. The optional second argument accepts a slice of `Source` observations for the active
+session. Use actual built-in registrations and exact explicit package identities paired with
+their original absolute directories. A caller-supplied assertion does not establish publisher
+trust. The callback requests cooperative cancellation. Bind responses to the requesting
+root and session, and discard late results. Read `issues` before interpreting the typed
+`Row`, `Kind`, `Evidence`, `Exclusion` and `Issue` values. The report has no execution
+authority. The SDK does not fetch packages.
+
 ### Desktop executor domain contract
 
 A host can implement the async public trait `talos_core::computer::ComputerExecutor` and pass a reference to a caller expecting `&dyn ComputerExecutor`. Parse original bytes with `ComputerRequest::parse` before dispatch. The request and response vocabulary is in [ADR-111](../decisions/111-computer-executor-domain-contract.md). Default runtime composition advertises no desktop tool. Native desktop access needs a separately admitted host and backend.

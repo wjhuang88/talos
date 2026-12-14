@@ -1,6 +1,7 @@
 //! Signed inactive Bundles (ADR-117 through ADR-119). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
+pub mod discovery;
 pub mod download;
 mod local;
 mod profile;
@@ -137,6 +138,7 @@ struct Guard<'a> {
     now: Timestamp,
     limits: ResolutionLimits,
     cancelled: &'a dyn Fn() -> bool,
+    budget: Option<discovery::Budget>,
 }
 
 impl Guard<'_> {
@@ -159,6 +161,7 @@ fn guarded<T>(
             now: Timestamp::now(),
             limits,
             cancelled: &cancelled,
+            budget: None,
         };
         guard.check()?;
         f(&guard)
@@ -262,8 +265,12 @@ struct Plan<'a> {
     blocked: Option<Error>,
 }
 
+fn valid_store_id(id: &str) -> bool {
+    crate::archive::valid_id(id) && !matches!(id, "com0" | "lpt0")
+}
+
 fn validate_store(root: &Path, id: &str) -> Result<()> {
-    if !crate::archive::valid_id(id) || matches!(id, "com0" | "lpt0") {
+    if !valid_store_id(id) {
         return Err(Error::Identity);
     }
     local::directory(root)?;

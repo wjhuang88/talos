@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-14 - Check both plugin summaries after a session switch
+
+- Trigger: During I369 a real terminal session switched between two explicit development packages.
+- Symptom: The WASM section retained the first package while the local source rows showed the replacement. An immediate request could also lose its local report.
+- Root cause: One list came from startup, and a delayed route notification could cancel a scan that already belonged to the new session.
+- Fix: Bind both lists to the published command sender and retain an inspection only for its original sender and root.
+- Prevention: Prepare a replacement, query before publication, switch between two senders with the same generation and compare package names, versions and capabilities. Check unknown session evidence separately.
+- Promoted to rule/check: `plugins_tracks_replacement_even_when_generation_is_reused` in `talos-cli`.
+
 ## 2026-12-13 - Check the trust record independently of directory order
 
 - Trigger: Native Windows failed the simultaneous first installation test in #1302.
@@ -270,6 +279,7 @@ repeating known mistakes.
 
 ## Lesson Index
 
+- [Check both plugin summaries after a session switch](#2026-12-14---check-both-plugin-summaries-after-a-session-switch) (I369).
 - [Check the trust record independently of directory order](#2026-12-13---check-the-trust-record-independently-of-directory-order) (I368).
 - [Include directories and locks in consent tests](#2026-12-13---include-directories-and-locks-in-consent-tests) (I368).
 

@@ -1,6 +1,6 @@
 # ADR-120 Read-only discovery of installed Bundles
 
-Status: Proposed under [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md). Effective only when [#1304](https://github.com/wjhuang88/talos/pull/1304) merges after review.
+Status: Accepted under [PLUGIN-002-G](../backlog/active/PLUGIN-002-G-local-discovery.md). Effective with the reviewed merge of [#1304](https://github.com/wjhuang88/talos/pull/1304).
 
 ## Decision
 

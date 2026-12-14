@@ -16,6 +16,12 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Clone, Subcommand)]
 pub(crate) enum BundleCommand {
+    /// List managed Bundles using local evidence only. No session is attached.
+    List {
+        /// Absolute private directory. Defaults to ~/.talos/bundles.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Preview one language over HTTPS. Supply a reviewed approval to install it inactive.
     Download(Download),
     /// Verify the signed metadata and entire TBND file without recording trust.
@@ -100,7 +106,7 @@ pub(crate) struct ReleaseArgs {
     version: String,
 }
 
-fn store_path(root: &Option<PathBuf>) -> Result<PathBuf> {
+pub(crate) fn store_path(root: &Option<PathBuf>) -> Result<PathBuf> {
     root.clone()
         .or_else(|| dirs::home_dir().map(|p| p.join(".talos").join("bundles")))
         .context("no user directory, supply an absolute --root")
@@ -110,11 +116,14 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
     let cancellation = CancellationToken::new();
     let _on_drop = cancellation.clone().drop_guard();
     let token = cancellation.clone();
-    let online = matches!(command, BundleCommand::Download(_));
+    let cancellable = matches!(
+        command,
+        BundleCommand::Download(_) | BundleCommand::List { .. }
+    );
     let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
     tokio::select! {
         result = &mut job => result.context("bundle worker failed")?,
-        _ = tokio::signal::ctrl_c(), if online => {
+        _ = tokio::signal::ctrl_c(), if cancellable => {
             cancellation.cancel();
             job.await.context("bundle worker failed")?
         }
@@ -124,6 +133,13 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
 fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
+        BundleCommand::List { root } => {
+            let report = signed::discovery::inspect(&store_path(root)?, None, || {
+                cancellation.is_cancelled()
+            });
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            return Ok(());
+        }
         BundleCommand::Download(args) => {
             let result = args
                 .retrieve(limits, cancellation, transport::Client::default())
@@ -249,6 +265,7 @@ mod tests {
     #[test]
     fn offline_commands_parse_before_model_setup() {
         crate::Cli::command().debug_assert();
+        crate::Cli::try_parse_from(["talos", "bundle", "list"]).expect("managed inventory");
         for subcommand in ["install", "verify", "rollback", "status"] {
             let mut args = vec!["talos", "bundle", subcommand, "talos-languages"];
             if subcommand != "status" {

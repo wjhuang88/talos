@@ -13,7 +13,7 @@ use std::{collections::BTreeSet, fs, path::Path};
 use tuffet::TrustedMetadata;
 
 const MAX_NEW_ROOTS: usize = 32;
-const RECORD_LIMIT: usize = 5 * LIMIT;
+pub(super) const RECORD_LIMIT: usize = 5 * LIMIT;
 
 #[derive(Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +75,7 @@ impl Trust {
             ("snapshot", state.snapshot.as_ref()),
             ("targets", state.targets.as_ref()),
         ] {
+            guard.check()?;
             if let Some(role) = role {
                 Envelope::parse(&canonical(role)?, name).map_err(|_| Error::State)?;
             }
