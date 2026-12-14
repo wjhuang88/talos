@@ -1,6 +1,8 @@
 # PLUGIN-002-G Local Bundle discovery and diagnostics
 
-Status: Review
+Status: Complete
+
+Completion Commit: bd79e39e08c9915116fc7cc78b4519f791abf0a4
 
 [Claim #1304](https://github.com/wjhuang88/talos/pull/1304) established [I369](../../iterations/I369-local-discovery.md) under [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) at `c57800df44c417b64d29e3a5f6a501a794ca61ad`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-G shared read-only local discovery and diagnostics for managed inactive Bundles |
@@ -67,7 +69,7 @@ Independent review of the initial local candidate `d09daab90ad7d7e3f9b6460f989c4
 
 An immutable signed version with different bytes now produces an invalid observation. An absent release remains withdrawn. Preserve the older status command's eligibility semantics. A TUI deadline reports a local timeout to the requesting session and root only. Require fresh checks and independent review of the corrected candidate.
 
-Keep this claim in Review pending workspace preflight, exact candidate checks, independent security and API review, a separate maintainer decision and final branch verification. Leave [#1189](https://github.com/wjhuang88/talos/issues/1189) open.
+The initial review left the claim open pending the corrected candidate, preflight, review and merge checks. [#1189](https://github.com/wjhuang88/talos/issues/1189) remains open.
 
 ## Session replacement follow-up
 
@@ -82,3 +84,13 @@ An additional regression reproduced the loss of the MCP and hook counts when ses
 With Rust 1.99.0, a private home and the dedicated build directory, `./scripts/release_preflight.sh` passed including the external SDK and SQLite fixtures. The workspace reported 6,019 passes and zero failures. The existing isolated Git child fixture runs through its parent. Both project validators passed with two existing SEARCH-001 claim warnings. Confirm native CI, the five Kit targets and independent reviews on the new commit before seeking a merge decision.
 
 Run `cargo test --locked -p talos-cli --bin talos tui_bridge::bundles::tests` for the offline regression. For the terminal check, use a clean home, a loopback model fixture and a disposable copy of one of the [producer CI development packages](https://github.com/wjhuang88/talos-plugins/actions/runs/49151625957) as the only `--plugin` input. Check `/plugins` before replacement, after a failed `/new` with the directory absent, and after restoring the other package at that path and successfully running `/new`. Repeat with the languages reversed. Both replays preserved MCP diagnostics, reported the retained package with incomplete directory evidence after failure, and matched the replacement package in both sections after success. None of the six commands issued a model request. Twelve separate symbol calls verified the active tool behavior. The renderer still highlighted the original language. See the [operator guide](../../reference/LOCAL-BUNDLES.md#diagnose-and-recover) for the limitation.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1308](https://github.com/wjhuang88/talos/pull/1308) merged at `bd79e39e08c9915116fc7cc78b4519f791abf0a4`. The parents were main `4dd31d295f30640f95c7f0184275ab814cbecedf` and the reviewed candidate `d7aadbd97948bb712fc2bbe265c160455b9ba23d`. Both the merge preview and the final commit matched file tree `07280e308d185aad61c760d4c967093500b04add`. The [independent security and API reviews](https://github.com/wjhuang88/talos/pull/1308#issuecomment-7684386590) approved this revision. The [maintainer decision](https://github.com/wjhuang88/talos/pull/1308#issuecomment-7684824046) covered only this revision under the shared GitHub identity. Both local governance validators passed. The final ownership, branch and feedback checks found no conflicting claim or unresolved objection.
+
+All twelve [host checks](https://github.com/wjhuang88/talos/actions/runs/49190487635) and five [Kit builds](https://github.com/wjhuang88/talos/actions/runs/49190487630) passed. The [main CI run](https://github.com/wjhuang88/talos/actions/runs/49193647409) passed. The [download verification](https://github.com/wjhuang88/talos/pull/1308#issuecomment-7684651575) matched each executable and its record. On Linux x86_64 the musl Kit passed nine producer inputs and twelve separate commands on four TBND files. The three example commands all rejected a changed module.
+
+The [independent producer](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7684268419) at `d8b67a68eafc2ad91cd2af7e2a330ae377ccf100` supplied the same four digests listed above. With the host's entire `plugins/` directory absent, the six consumer checks passed. The explicit development directories exercised real WASM, per-language lifecycle, TUI rendering, four symbol tools and permission denial. The disposable signed repositories exercised loopback retrieval, discovery, upgrade and offline rollback with both orders. Separate offline checks covered twenty install or rollback operations, twenty-eight policy observations and three TUI restarts. No production roots were used.
+
+The [five-session terminal comparison](https://github.com/wjhuang88/talos/issues/616#issuecomment-7684711925) confirmed that both diagnostic sections follow the loaded packages. Explicit language dispatch and the highlighter still need [#616](LANG-004-language-provider-composition-migration-closure.md). The [parent](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) retains first use, setup, policy writes, uninstall and managed execution. The [Kit handoff](PLUGIN-002-B-testkit-distribution.md) still requires a release.

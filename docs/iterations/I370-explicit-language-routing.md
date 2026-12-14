@@ -2,7 +2,7 @@
 
 Status: Active only upon reviewed #1309 merge
 
-[LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. Resolve the I369 handoff before merging [#1309](https://github.com/wjhuang88/talos/pull/1309). Only its reviewed merge establishes both the claim and activation. Start implementation from that merge or a later main.
+[LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. Only the reviewed [#1309](https://github.com/wjhuang88/talos/pull/1309) merge establishes both the claim and activation. Start implementation from that merge or a later main.
 
 ## Collaboration Claim
 
@@ -25,6 +25,8 @@ Status: Active only upon reviewed #1309 merge
 
 Preflight on main `4dd31d295f30640f95c7f0184275ab814cbecedf`, 2026-12-14. Retain I164 paused and I249 deferred. Keep I277, I302 and I318 in Review pending visual, Windows and physical evidence. I324 remains decision-blocked. I334 retains CLI and SDK parity work, including #1306. Preserve I340 provider authorization, I359, I360 and I362 Computer work, I363 Git approvals and I364 hosted search contracts with their current owners. No separate Blocked iteration header was present. Keep PLUGIN-002-B in Review for deferred publication. I369 is active on the target and in Review on [#1308](https://github.com/wjhuang88/talos/pull/1308). Sequence this work after the I369 decision and reconcile the shared CLI files, indices and ownership before activation.
 
+Rechecked on main `bd79e39e08c9915116fc7cc78b4519f791abf0a4` after [#1308](https://github.com/wjhuang88/talos/pull/1308). [I369](I369-local-discovery.md#acceptance-on-2026-12-14) met its read-only acceptance. Close that claim in this governance change. The other dispositions above still apply, including I249 as Planned and deferred. Keep the existing CLI and SDK conformance work with I334. Preserve its receipt, lease and permission behavior. I370 will use the existing published session identity and diagnostics in the CLI. The open provider, Git and search PRs cover separate work. No other effective claim covers this explicit TUI routing.
+
 The scope uses the existing explicit loading path delivered by I278 and the unchanged language operations. The parent keeps TOOL-008 and #317 as coordination dependencies for feature removal and semantic changes. Both remain excluded from this child. The independent guest producer remains with [plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4).
 
 ## Outcome and work mode
@@ -34,7 +36,7 @@ Standard. No deferred validation tracker. In one TUI session a user can explicit
 ## Ordered delivery
 
 1. A1. After the assignment and [routing decision](../decisions/121-explicit-language-routing.md) take effect, establish a single typed selection using the existing text and plugin contracts. Prove stable duplicate rejection, unsupported states and revocation before using it in the CLI. Stop if the existing compatible API surface is insufficient and review any extension before proceeding.
-2. A2. Give the TUI renderer and existing symbol contributions the same selection. Exercise real sessions and replacements. Retain the previous binding on failed transitions. Preserve permission decisions and unrelated tools. Disable the integration on any mismatch and retain the user's files.
+2. A2. Give the TUI renderer and existing symbol contributions the same selection. Exercise the [replacement cases](../backlog/active/LANG-004-A-explicit-language-routing.md#session-replacement). Retain the old binding only while its runtime is still active. After retirement, failed publication leaves both selections unavailable until successful recovery. Preserve permission decisions and unrelated tools. Disable the integration on any mismatch and retain the user's files.
 3. A3. Run the [acceptance scenarios](../backlog/active/LANG-004-A-explicit-language-routing.md#acceptance) with independently built and digest-checked guests. Record pins, commands, actual outcomes and the separate comparison with no plugins. Check both CLI and SDK compatibility. Synchronize the owner, iteration, parent, derived views and user guidance before submitting a stable implementation. Preserve partial evidence if any gate fails.
 
 ## Validation and delivery
