@@ -108,12 +108,3 @@ fn headers() -> ProviderResult<Map<String, Value>> {
     .map(|(name, value)| (name.to_string(), Value::String(value)))
     .collect())
 }
-
-// A rejected request may echo its Authorization value in the response body.
-pub(crate) fn redact_credential(message: String, credential: &str) -> String {
-    if credential.is_empty() {
-        message
-    } else {
-        message.replace(credential, "***")
-    }
-}

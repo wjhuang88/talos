@@ -61,7 +61,7 @@ enum Mode {
     Success,
     CrossOrigin,
     SameOrigin,
-    AuthRefusal(u16),
+    HttpFailure(u16),
 }
 
 async fn capture(socket: &mut TcpStream, family: Family) {
@@ -117,6 +117,11 @@ enum KeySource {
 }
 
 async fn run_case(family: Family, mode: Mode, key_source: KeySource) {
+    let expected_sends = match (key_source, mode) {
+        (KeySource::MissingEnvironment, _) => 0,
+        (_, Mode::HttpFailure(429 | 503)) => 2,
+        _ => 1,
+    };
     let origin = TcpListener::bind("127.0.0.1:0").await.expect("origin");
     let target = TcpListener::bind("127.0.0.1:0").await.expect("target");
     let origin_url = format!("http://{}", origin.local_addr().expect("address"));
@@ -225,7 +230,7 @@ backoff_max_ms = 1
                 connection = origin.accept() => {
                     let (mut socket, _) = connection.expect("origin connection");
                     counts[0] += 1;
-                    assert_eq!(counts[0], 1, "unexpected second origin request");
+                    assert!(counts[0] <= expected_sends, "unexpected extra origin request");
                     capture(&mut socket, family).await;
                     let response = match mode {
                         Mode::Success => {
@@ -235,7 +240,7 @@ backoff_max_ms = 1
                                 body.len()
                             )
                         }
-                        Mode::AuthRefusal(status) => {
+                        Mode::HttpFailure(status) => {
                             let body = serde_json::json!({
                                 "error": {"message": format!("upstream secret echo {KEY}")}
                             }).to_string();
@@ -278,7 +283,7 @@ backoff_max_ms = 1
     let out = fs::read_to_string(stdout).expect("stdout text");
     let err = fs::read_to_string(stderr).expect("stderr text");
     let missing = matches!(key_source, KeySource::MissingEnvironment);
-    assert_eq!(counts, [u32::from(!missing), 0], "{family:?} {mode:?}");
+    assert_eq!(counts, [expected_sends, 0], "{family:?} {mode:?}");
     assert!(!out.contains(OTHER_KEY) && !err.contains(OTHER_KEY));
     assert!(
         !out.contains(KEY) && !err.contains(KEY),
@@ -294,6 +299,9 @@ backoff_max_ms = 1
     } else {
         assert_eq!(status.code(), Some(1), "{family:?} {mode:?}");
         assert!(!out.contains(TEXT), "failed request emitted success text");
+        if let Mode::HttpFailure(status) = mode {
+            assert!(err.contains(&format!("inference HTTP {status}")));
+        }
         if matches!(mode, Mode::CrossOrigin | Mode::SameOrigin) {
             assert!(!out.contains(REDIRECT_MARKER) && !err.contains(REDIRECT_MARKER));
             assert!(
@@ -325,7 +333,7 @@ async fn actual_cli_preserves_static_loopback_and_rejects_redirects() {
 async fn actual_cli_static_auth_refusals_are_terminal() {
     for family in [Family::Anthropic, Family::Chat, Family::Responses] {
         for status in [401, 403] {
-            run_case(family, Mode::AuthRefusal(status), KeySource::Inline).await;
+            run_case(family, Mode::HttpFailure(status), KeySource::Inline).await;
         }
     }
 }
@@ -346,6 +354,15 @@ async fn actual_cli_preserves_static_key_precedence_and_missing_key() {
             KeySource::MissingEnvironment,
         ] {
             run_case(family, Mode::Success, source).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn actual_cli_http_error_echoes_are_discarded_across_retries() {
+    for family in [Family::Anthropic, Family::Chat, Family::Responses] {
+        for status in [400, 429, 503] {
+            run_case(family, Mode::HttpFailure(status), KeySource::Inline).await;
         }
     }
 }

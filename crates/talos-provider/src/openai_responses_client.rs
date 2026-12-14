@@ -364,12 +364,7 @@ impl OpenAIResponsesClient {
                     let body = if self.azure.is_some() {
                         "Azure request failed".into()
                     } else {
-                        crate::inference_http::static_error_body(response).await
-                    };
-                    let body = if !self.copilot_headers.is_empty() {
-                        crate::copilot::redact_credential(body, &self.api_key)
-                    } else {
-                        body
+                        crate::inference_http::static_error_summary(response).await
                     };
                     let error = responses_status_to_error(status, body);
                     match retry_decision(&error, attempt) {
@@ -683,6 +678,12 @@ mod inference_redirect_tests {
             |origin| async move {
                 OpenAIResponsesClient::new("fixture-only", "fixture-model")
                     .with_base_url(format!("{origin}/v1"))
+                    .with_timeout_config(talos_config::ProviderTimeoutConfig {
+                        max_attempts: 5,
+                        backoff_base_ms: 1,
+                        backoff_max_ms: 1,
+                        ..Default::default()
+                    })
                     .send_request(&json!({"model": "fixture-model"}), None)
                     .await
             },

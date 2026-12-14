@@ -49,13 +49,15 @@ pub(crate) async fn execute(client: &Client, request: Request) -> Result<Respons
     SealedRequest(request).dispatch(client).await
 }
 
-// An authentication refusal may quote the entire credential, including in nested
-// or escaped JSON. Keep the status for diagnosis without reading the body.
-pub(crate) async fn static_error_body(response: Response) -> String {
-    match response.status().as_u16() {
-        status @ (401 | 403) => format!("inference HTTP {status}"),
-        _ => response.text().await.unwrap_or_default(),
+// Error bodies can echo credentials in nested or escaped JSON. Consume the
+// response before backoff and expose only the numeric status to diagnostics.
+pub(crate) async fn static_error_summary(mut response: Response) -> String {
+    let status = response.status().as_u16();
+    // Preserve the existing deadline around body reads without buffering text.
+    if !matches!(status, 401 | 403) {
+        while let Ok(Some(_)) = response.chunk().await {}
     }
+    format!("inference HTTP {status}")
 }
 
 pub(crate) fn redirect_error() -> ProviderError {
@@ -125,6 +127,38 @@ pub(crate) mod tests {
                 matches!(&error, ProviderError::AuthenticationFailed(message)
                 if message == &format!("inference HTTP {status}"))
             );
+        }
+
+        for (status, sends) in [(400, 1), (429, 6), (503, 6)] {
+            let mut origin = mockito::Server::new_async().await;
+            let request = origin
+                .mock("POST", path)
+                .match_header(header, value)
+                .with_status(status)
+                .with_body(
+                    r#"{"error":{"message":"Bearer fixture-only","detail":"upstream-only"}}"#,
+                )
+                .expect(sends)
+                .create_async()
+                .await;
+            let error = tokio::time::timeout(Duration::from_secs(5), send(origin.url()))
+                .await
+                .expect("bounded dispatch")
+                .expect_err("expected HTTP failure");
+            request.assert_async().await;
+            let diagnostic = format!("{error:?} {error}");
+            assert!(
+                !diagnostic.contains("fixture-only"),
+                "credential echo at {path} {status}"
+            );
+            assert!(!diagnostic.contains("upstream-only"));
+            assert!(diagnostic.contains(&format!("inference HTTP {status}")));
+            assert!(matches!(
+                (status, error),
+                (400, ProviderError::InvalidResponse(_))
+                    | (429, ProviderError::RateLimited(_))
+                    | (503, ProviderError::ServerError(_))
+            ));
         }
 
         for cross_origin in [true, false] {

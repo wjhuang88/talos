@@ -415,12 +415,7 @@ impl AnthropicProvider {
                     if status.is_redirection() {
                         return Err(crate::inference_http::redirect_error());
                     }
-                    let body_text = crate::inference_http::static_error_body(resp).await;
-                    let body_text = if self.copilot_auth {
-                        crate::copilot::redact_credential(body_text, &self.api_key)
-                    } else {
-                        body_text
-                    };
+                    let body_text = crate::inference_http::static_error_summary(resp).await;
                     let error = status_to_error(status, body_text);
                     match classify_retry_with_backoff(
                         &error,
@@ -833,6 +828,12 @@ mod inference_redirect_tests {
             |origin| async move {
                 AnthropicProvider::new("fixture-only", "fixture-model")
                     .with_base_url(format!("{origin}/v1/messages"))
+                    .with_timeout_config(talos_config::ProviderTimeoutConfig {
+                        max_attempts: 5,
+                        backoff_base_ms: 1,
+                        backoff_max_ms: 1,
+                        ..Default::default()
+                    })
                     .send_request(&json!({"model": "fixture-model"}), None)
                     .await
             },

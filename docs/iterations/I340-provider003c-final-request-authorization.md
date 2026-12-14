@@ -215,3 +215,11 @@ I340 CLI, direct SDK, injected Runtime and Desktop fixtures now exercise both re
 ### Stage 18 follow-up — Copilot refusal diagnostics (2026-12-14)
 
 After main synchronization through #1307, [CI5709](https://github.com/wjhuang88/talos/actions/runs/49132337992) passed remote owner reconciliation and all three Desktop jobs on `91fcfbe1b75e9aad17ddf2bdc63d1952c1cf8148`. macOS 151139043186 and Windows 151139043215 failed the Copilot refusal matrix. The old 401/403 expectation required upstream text after credential substitution. Stage 18 discards that body. Check the exact authentication failure and HTTP status, and reject the upstream marker, bearer prefix and fixture credential in both Display and Debug for all 30 cases. Preserve request counts, target checks and retry settings. Test-only correction pending exact-head CI and independent review.
+
+### Stage 19 — Static inference error diagnostics (2026-12-14)
+
+[CI5719](https://github.com/wjhuang88/talos/actions/runs/49205201308) passed 12/12 on `c4e36c1dc16c01c97b86426bb21075c683c801b5`. Windows 151372840860 and macOS 151372840884 passed the corrected Copilot matrix. Synced main through #1311 and #1310 (`d48d7c44`).
+
+C08 regression on Rust 1.99.0 confirmed an HTTP 400 synthetic credential echo in all three ordinary adapters. Messages, Chat and Responses now expose only trusted diagnostics and status. Authentication refusals still skip body reads. Other errors discard chunks under the existing deadline, preserving stalled-body cancellation and retry timing. Azure retains its fixed message. No change to success streams, retry budgets or vendor activation.
+
+Local `cargo test --locked -p talos-provider --tests` passed 379 unit and 50 integration tests, including the stalled-body deadline and error classification checks. The loopback matrix asserts one POST for 400 and six for 429/503 with five retries. The CLI fixture checks one and two respectively with one retry, no target requests and no upstream echo. Stream events, history/export, exact-head CI and independent security review remain open. Keep #1089 in draft.
