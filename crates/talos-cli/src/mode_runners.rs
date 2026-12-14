@@ -424,7 +424,6 @@ pub(crate) async fn run_tui_mode(
         .context("failed to construct initial TUI runtime")?;
     let runtime_skills = Arc::new(Mutex::new(built_runtime.runtime_skills));
     let loaded_plugin_diagnostics = built_runtime.loaded_plugin_diagnostics;
-    let language_provider_context = built_runtime.language_provider_context;
     let mcp_diagnostics = built_runtime.mcp_runtime.diagnostics().to_vec();
     let mut handle = built_runtime.handle;
     let mut actor = built_runtime.actor;
@@ -663,12 +662,14 @@ pub(crate) async fn run_tui_mode(
         dashboard_activity.clone(),
     ));
 
-    let mut tui = match language_provider_context {
-        Some(provider) => {
-            Tui::with_highlight_provider(Box::new(provider)).context("failed to initialize TUI")?
-        }
-        None => Tui::new().context("failed to initialize TUI")?,
-    };
+    let mut tui = if cli.plugin_packages.is_empty() {
+        Tui::new()
+    } else {
+        Tui::with_highlight_provider(Box::new(crate::language_routing::SessionHighlighter(
+            sq_tx_watch_tx,
+        )))
+    }
+    .context("failed to initialize TUI")?;
     tui.hydrate_history(&visible_history);
     if !visible_history.is_empty() {
         send_stream(
@@ -707,7 +708,6 @@ pub(crate) async fn run_tui_mode(
         .with_hook_declarations(hook_decls.clone())
         .with_workspace_root(workspace_root.clone());
     let session_tx_for_wizard = session_tx.clone();
-    let sq_tx_watch_for_loop = sq_tx_watch_rx.clone();
     let ui_output_tx_for_dashboard_failure = ui_output_tx.clone();
     tokio::spawn(async move {
         run_conversation_loop(
@@ -716,7 +716,7 @@ pub(crate) async fn run_tui_mode(
                 agent_rx: bridge_rx,
                 user_rx: user_input_rx,
                 ui_tx: ui_output_tx,
-                sq_tx_watch: sq_tx_watch_for_loop,
+                sq_tx_watch: sq_tx_watch_rx,
                 model_info_watch: model_info_rx,
                 session_tx,
                 runtime_skills,

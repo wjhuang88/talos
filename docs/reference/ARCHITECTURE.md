@@ -673,6 +673,16 @@ plugin discovery, native library loading and alternative carriers such as Lua re
 this installation path. Plugin manifests may describe skills, tools and hooks. Executable
 registration remains explicit at the product composition root.
 
+[ADR-121](../decisions/121-explicit-language-routing.md) scopes explicit language selection to
+one TUI runtime. The CLI reads the canonical declaration from each admitted instance and
+retains its lifecycle controller. It rejects ambiguous assignments before registering the batch.
+One shared provider delegates to the matching instance or, for unassigned languages, the
+existing built-in. The four symbol tools keep their workspace and permission checks. Only
+the selected language receives the admitted source. The renderer resolves the same shared
+provider through the published command sender used by `/plugins`. Retirement revokes retained
+handles before shutdown. Preparation and failed publication confer no authority. See
+[language selection](LANGUAGE-PROVIDER-DISTRIBUTION.md) for the user-visible failure modes.
+
 The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
 offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one
 Zstandard frame in memory. The Rust decoder limits its window to 8 MiB before allocation and

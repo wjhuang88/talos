@@ -5,6 +5,24 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-14 - Check every route to plugin stop
+
+- Trigger: A mixed package supplied both a tool and a language in I370.
+- Symptom: A retained language handle still reported support after a failed or cancelled tool had stopped the package.
+- Root cause: Only the public stop method revoked the language gate. Tool failure and cancellation used the shared stop method directly.
+- Fix: Give the shared lifecycle the language gate and revoke it on every stop path.
+- Prevention: Test a failed WASM tool and a cancelled pending invocation while retaining language handles. Verify a second language independently.
+- Promoted to rule/check: `failed_tool_withdraws_only_its_own_language` and `cancelled_tool_withdraws_retained_language_context`.
+
+## 2026-12-14 - Observe a command route without acknowledging its delivery
+
+- Trigger: I370 connected the TUI highlighter to the current session.
+- Symptom: A second watch receiver could make a handoff appear successful after the conversation loop exited.
+- Root cause: Tokio counts every receiver, including observers that never process a command.
+- Fix: Move the sole receiver into the loop. The highlighter checks for closure and reads the sender's current value before dispatch.
+- Prevention: Keep the renderer alive, drop the real receiver, then verify plain text and failed publication. Also check a successful replacement with equal generation numbers.
+- Promoted to rule/check: `command_watch_publication_failure_stops_replacement_without_success` and `successful_publication_clears_grants_before_starting_replacement` in `talos-cli`.
+
 ## 2026-12-14 - Check both plugin summaries after a session switch
 
 - Trigger: During I369 a real terminal session switched between two explicit development packages.
@@ -279,6 +297,8 @@ repeating known mistakes.
 
 ## Lesson Index
 
+- [Check every route to plugin stop](#2026-12-14---check-every-route-to-plugin-stop) (I370).
+- [Observe a command route without acknowledging its delivery](#2026-12-14---observe-a-command-route-without-acknowledging-its-delivery) (I370).
 - [Check both plugin summaries after a session switch](#2026-12-14---check-both-plugin-summaries-after-a-session-switch) (I369).
 - [Check the trust record independently of directory order](#2026-12-13---check-the-trust-record-independently-of-directory-order) (I368).
 - [Include directories and locks in consent tests](#2026-12-13---include-directories-and-locks-in-consent-tests) (I368).

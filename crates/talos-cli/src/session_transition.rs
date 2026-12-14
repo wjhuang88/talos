@@ -18,9 +18,10 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-/// Published together so both sections of /plugins describe the same runtime.
+/// Bind diagnostics and execution to one runtime, including across proxies.
 #[derive(Clone)]
 pub(crate) struct SessionPlugins {
+    pub languages: Option<Arc<crate::language_routing::SessionLanguages>>,
     pub sources: Arc<[talos_plugin::signed::discovery::Source]>,
     pub loaded: Arc<[talos_conversation::LoadedPluginDiagnostic]>,
 }
@@ -127,6 +128,7 @@ pub(crate) fn authoritative_generation_for_sender(sender: &mpsc::Sender<SessionO
 #[derive(Clone)]
 struct SessionCommandTarget {
     sq_tx: mpsc::Sender<SessionOp>,
+    languages: Option<Arc<crate::language_routing::SessionLanguages>>,
     generation: u64,
     route_cancel: CancellationToken,
 }
@@ -135,6 +137,7 @@ impl SessionCommandTarget {
     #[must_use]
     fn new(sq_tx: mpsc::Sender<SessionOp>, generation: u64) -> Self {
         Self {
+            languages: session_plugins(&sq_tx).and_then(|plugins| plugins.languages),
             sq_tx,
             generation,
             route_cancel: CancellationToken::new(),
@@ -201,7 +204,30 @@ impl SessionCommandTarget {
         operation
     }
 
+    fn publish_languages(&self) {
+        if let Some(languages) = &self.languages {
+            languages.publish();
+        }
+    }
+
     fn cancel_routes(&self) {
+        if let Some(languages) = &self.languages {
+            languages.retire();
+            // Retained command senders must not keep retired guests or their
+            // diagnostics in the process-wide sender table.
+            if let Ok(mut registry) = sender_generation_registry().lock() {
+                for record in registry.iter_mut() {
+                    if record
+                        .plugins
+                        .as_ref()
+                        .and_then(|p| p.languages.as_ref())
+                        .is_some_and(|other| Arc::ptr_eq(languages, other))
+                    {
+                        record.plugins = None;
+                    }
+                }
+            }
+        }
         self.route_cancel.cancel();
     }
 
@@ -238,6 +264,7 @@ struct ActiveRuntime {
 struct PreparedSession {
     handle: SessionHandle,
     session: Session,
+    plugins: Option<SessionPlugins>,
 }
 
 pub struct SessionTransition {
@@ -263,8 +290,10 @@ impl SessionTransition {
             .runtime_generation()
             .map_err(|error| format!("failed to load Session runtime generation: {error}"))?;
         register_generation_bound_sender(&sq_tx, generation);
+        let active_target = SessionCommandTarget::new(sq_tx, generation);
+        active_target.publish_languages();
         Ok(Self {
-            active_target: SessionCommandTarget::new(sq_tx, generation),
+            active_target,
             active_session: session,
             permission_state: None,
             approval_binding: None,
@@ -461,7 +490,17 @@ impl SessionTransition {
                 "a session transition is already prepared — commit or rollback first".to_string(),
             );
         }
-        self.prepared = Some(PreparedSession { handle, session });
+        // The candidate owns its plugins across the retirement await. Rollback
+        // or cancellation must not leave instances in the global sender table.
+        let plugins = sender_generation_registry()
+            .lock()
+            .map_err(|_| "session sender generation registry poisoned".to_string())
+            .map(|mut registry| sender_record(&mut registry, &handle.sq_tx).plugins.take())?;
+        self.prepared = Some(PreparedSession {
+            handle,
+            session,
+            plugins,
+        });
         Ok(())
     }
 
@@ -538,6 +577,9 @@ impl SessionTransition {
             }
         });
 
+        if let Some(plugins) = prepared.plugins {
+            attach_session_plugins(&prepared.handle.sq_tx, plugins);
+        }
         let new_target = SessionCommandTarget::new(prepared.handle.sq_tx.clone(), next_generation);
         prepared.handle.sq_tx = new_target.bind_sender();
         let scheduler_cancel = CancellationToken::new();
@@ -620,12 +662,14 @@ impl SessionTransition {
         let publication = match &self.permission_state {
             Some(permission_state) => permission_state
                 .publish_and_rebind(publish_routes)
-                .map_err(|error| format!("permission Session reset failed: {error}"))?,
+                .map_err(|error| format!("permission Session reset failed: {error}"))
+                .and_then(|result| result),
             None => publish_routes(),
         };
 
         match publication {
             Ok(()) => {
+                self.active_target.publish_languages();
                 publication_ready.cancel();
                 Ok(old_session)
             }
@@ -714,6 +758,41 @@ impl SessionTransition {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::language_routing::{LanguageRoutes, SessionHighlighter, SessionLanguages};
+    use talos_text::{HighlightProvider, HighlightResult, LanguageId};
+
+    fn attach_languages(sender: &mpsc::Sender<SessionOp>) -> Arc<SessionLanguages> {
+        let languages = Arc::new(SessionLanguages::new(
+            LanguageRoutes::new(vec![]).expect("built-ins"),
+            vec![],
+        ));
+        attach_session_plugins(
+            sender,
+            SessionPlugins {
+                sources: Arc::from([]),
+                loaded: Arc::from([]),
+                languages: Some(languages.clone()),
+            },
+        );
+        assert_language_access(&languages, false);
+        languages
+    }
+
+    fn assert_language_access(languages: &SessionLanguages, active: bool) {
+        let language = LanguageId::parse("rust").expect("language");
+        let source = "fn routed() {}";
+        let symbols = languages
+            .context
+            .with_symbols(|p| p.list_symbols("rust", source, "test.rs", None));
+        let highlight = languages.context.highlight(&language, source);
+        if active {
+            assert_eq!(symbols.expect("active").expect("query")[0].name, "routed");
+            assert!(matches!(highlight, HighlightResult::Spans(_)));
+        } else {
+            assert!(symbols.is_none());
+            assert_eq!(highlight, HighlightResult::PlainText);
+        }
+    }
 
     #[tokio::test]
     async fn quiesced_preparation_retries_ownership_and_rejects_activation_drift() {
@@ -830,7 +909,9 @@ mod tests {
             .create_session("parent", "workspace")
             .expect("session");
         let (tx, mut rx) = mpsc::channel(1);
+        let languages = attach_languages(&tx);
         let mut owner = SessionTransition::new(tx, session).expect("owner");
+        assert_language_access(&languages, true);
         let route = owner.bind_active_sender();
         let (done_tx, mut done_rx) = tokio::sync::oneshot::channel();
         let actor = tokio::spawn(async move {
@@ -857,6 +938,8 @@ mod tests {
             }
         }
         assert!(owner.retiring_runtime.is_some());
+        assert_language_access(&languages, false);
+        assert!(session_plugins(&route).is_none());
         assert!(done_rx.try_recv().is_err());
         release.notify_one();
         tokio::time::timeout(
@@ -978,8 +1061,10 @@ mod tests {
             }
         });
         let old_session_for_assertion = old_session.clone();
+        let old_languages = attach_languages(&old_tx);
         let mut transition =
             SessionTransition::new(old_tx, old_session).expect("operation should succeed");
+        assert_language_access(&old_languages, true);
 
         let agent = Agent::with_security(
             Arc::new(MockProvider::new().with_response("unused")),
@@ -998,6 +1083,7 @@ mod tests {
             },
         );
         let raw_new_sender = handle.sq_tx.clone();
+        let proposed = attach_languages(&raw_new_sender);
         let (_, pending_scheduler) = create_scheduler_tools();
         transition
             .prepare(handle, new_session.clone())
@@ -1006,6 +1092,15 @@ mod tests {
             .commit(actor, pending_scheduler)
             .await
             .expect("operation should succeed");
+        assert_language_access(&old_languages, false);
+        assert_language_access(&proposed, false);
+        assert!(Arc::ptr_eq(
+            &proposed,
+            &session_plugins(&result.new_handle.sq_tx)
+                .expect("proxy")
+                .languages
+                .expect("binding")
+        ));
         (
             temp,
             manager,
@@ -1025,6 +1120,14 @@ mod tests {
         raw_new_sender: &mpsc::Sender<SessionOp>,
     ) {
         assert!(transition.active_runtime.is_none());
+        assert_language_access(
+            transition
+                .active_target
+                .languages
+                .as_ref()
+                .expect("retired"),
+            false,
+        );
         assert_eq!(transition.active_session.id, old_session.id);
         assert_eq!(
             transition.active_generation(),
@@ -1053,6 +1156,11 @@ mod tests {
     async fn cancelled_failed_publication_restores_owner_before_cleanup_wait() {
         let (_temp, manager, mut transition, result, old_session, new_session, _) =
             publication_failure_fixture("publication-cancel-cleanup").await;
+        let proposed = transition
+            .active_target
+            .languages
+            .clone()
+            .expect("proposed");
         let runtime = transition
             .active_runtime
             .as_mut()
@@ -1095,6 +1203,11 @@ mod tests {
             .expect("child guard cleanup");
         assert_eq!(transition.active_session().id, old_session.id);
         assert_eq!(session_rx.borrow().id, old_session.id);
+        assert_language_access(
+            transition.active_target.languages.as_ref().expect("old"),
+            false,
+        );
+        assert_language_access(&proposed, false);
         release.notify_one();
         tokio::time::timeout(std::time::Duration::from_secs(2), done_rx)
             .await
@@ -1178,6 +1291,9 @@ mod tests {
     async fn successful_publication_clears_grants_before_starting_replacement() {
         let (temp, _manager, mut transition, result, old_session, new_session, _raw_new_sender) =
             publication_failure_fixture("permission-publication-success").await;
+        let old = result.old_target.languages.clone().expect("old");
+        let new = transition.active_target.languages.clone().expect("new");
+        assert_eq!(result.old_target.generation, transition.active_generation());
         let permission_state = permission_state_with_session_grant(temp.path());
         let old_permission_session = permission_state
             .session_id()
@@ -1196,7 +1312,10 @@ mod tests {
         transition.attach_approval_binding(binding.clone());
         let (session_watch_tx, _session_watch_rx) = watch::channel(old_session);
         let (placeholder_tx, _placeholder_rx) = mpsc::channel(1);
-        let (sq_watch_tx, _sq_watch_rx) = watch::channel(placeholder_tx);
+        let (sq_watch_tx, sq_watch_rx) = watch::channel(placeholder_tx);
+        let mut renderer = SessionHighlighter(sq_watch_tx.clone());
+        let language = LanguageId::parse("rust").expect("language");
+        assert!(!renderer.supports(&language));
         let (bridge_tx, _bridge_rx) = mpsc::unbounded_channel();
 
         transition
@@ -1209,6 +1328,12 @@ mod tests {
             )
             .await
             .expect("publication should succeed");
+        assert_language_access(&old, false);
+        assert_language_access(&new, true);
+        assert!(matches!(
+            renderer.highlight(&language, "fn routed() {}"),
+            HighlightResult::Spans(_)
+        ));
 
         let response = tokio::time::timeout(std::time::Duration::from_secs(1), waiter.receive())
             .await
@@ -1241,7 +1366,15 @@ mod tests {
             old_permission_session,
             "successful runtime publication must establish a new permission Session identity"
         );
+        drop(sq_watch_rx);
+        assert!(!renderer.supports(&language));
+        assert_eq!(
+            renderer.highlight(&language, "fn routed() {}"),
+            HighlightResult::PlainText
+        );
         transition.shutdown().await;
+        assert_language_access(&new, false);
+        assert!(!renderer.supports(&language));
     }
 
     #[tokio::test]
@@ -1285,6 +1418,7 @@ mod tests {
         let (session_watch_tx, session_watch_rx) = watch::channel(old_session.clone());
         let (placeholder_tx, placeholder_rx) = mpsc::channel(1);
         let (sq_watch_tx, sq_watch_rx) = watch::channel(placeholder_tx);
+        let renderer = SessionHighlighter(sq_watch_tx.clone());
         drop(sq_watch_rx);
         drop(placeholder_rx);
         let (bridge_tx, _bridge_rx) = mpsc::unbounded_channel();
@@ -1300,6 +1434,7 @@ mod tests {
             .await
             .expect_err("operation should fail");
         assert!(error.contains("command-route watch receiver is unavailable"));
+        assert!(!renderer.supports(&LanguageId::parse("rust").expect("language")));
         assert!(error.contains("logical ownership was restored"));
         assert!(error.contains(&old_session.id.to_string()));
         assert!(error.contains(&new_session.id.to_string()));

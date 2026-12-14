@@ -1,0 +1,572 @@
+//! Exercise the same admission and tool composition paths as the TUI.
+use super::*;
+use crate::registry::{load_explicit_plugin_tools, take_tui_languages};
+use std::{fs, path::PathBuf};
+
+fn fixture(root: &Path, name: &str, language: &str, run: &str) -> PathBuf {
+    let dir = root.join(name);
+    fs::create_dir(&dir).expect("fixture directory");
+    fs::write(
+        dir.join("talos-plugin.toml"),
+        format!(
+            r#"
+[plugin]
+name = "{name}"
+version = "1.0.0"
+carrier = "wasm"
+artifact = "provider.wat"
+[language_provider]
+language = "{language}"
+artifact = "provider.wat"
+"#
+        ),
+    )
+    .expect("manifest");
+    fs::write(
+        dir.join("provider.wat"),
+        format!(
+            r#"(module
+        (memory (export "memory") 1)
+        (func (export "talos_language_abi_version") (result i32) i32.const 1)
+        (func (export "talos_language_run") (param i32 i32) (result i64) {run}))"#
+        ),
+    )
+    .expect("fixture module");
+    dir
+}
+
+fn admit(roots: &[PathBuf]) -> Result<Arc<SessionLanguages>, String> {
+    let mut batch = load_explicit_plugin_tools(roots)?;
+    take_tui_languages(&mut batch)?.ok_or_else(|| "no explicit inputs".into())
+}
+
+#[test]
+fn duplicate_alias_and_failed_admission_leave_the_running_selection_untouched() {
+    let root = tempfile::tempdir().expect("root");
+    let a = fixture(root.path(), "zeta", "rust", "i64.const 0");
+    let b = fixture(root.path(), "alpha", "rust", "i64.const 0");
+    let alias = fixture(root.path(), "alias", "rs", "i64.const 0");
+    let active = admit(std::slice::from_ref(&a)).expect("active selection");
+    active.publish();
+    let forward = admit(&[a.clone(), b.clone()]).err().expect("duplicate");
+    let reverse = admit(&[b.clone(), a.clone()]).err().expect("duplicate");
+    assert_eq!(forward, reverse);
+    assert!(forward.contains(r#"duplicate explicit language "rust" in "alpha" and "zeta""#));
+    assert!(admit(&[a.clone(), a.clone()]).is_err());
+    assert!(
+        admit(&[a.clone(), alias])
+            .err()
+            .expect("alias")
+            .contains("noncanonical")
+    );
+    let path = b.join("provider.wat");
+    let valid = fs::read_to_string(&path).expect("fixture");
+    for invalid in [
+        valid.replace("i32.const 1", "i32.const 999"),
+        "invalid module".to_owned(),
+    ] {
+        fs::write(&path, &invalid).expect("invalid fixture");
+        assert!(load_explicit_plugin_tools(&[a.clone(), b.clone()]).is_err());
+        assert_eq!(fs::read_to_string(&path).expect("unchanged"), invalid);
+        assert!(
+            active
+                .context
+                .supports(&LanguageId::parse("rust").expect("rust"))
+        );
+    }
+}
+
+#[test]
+fn admitted_identity_survives_manifest_change_and_guest_failure_never_retries() {
+    let root = tempfile::tempdir().expect("root");
+    let rust = LanguageId::parse("rust").expect("rust");
+    for (name, run) in [
+        ("trap", "unreachable"),
+        ("empty", "i64.const 0"),
+        ("loop", "(loop br 0) unreachable"),
+        ("invalid", "i64.const 4294967295"),
+    ] {
+        let dir = fixture(root.path(), name, "rust", run);
+        let mut batch = load_explicit_plugin_tools(std::slice::from_ref(&dir)).expect("batch");
+        fs::write(dir.join("talos-plugin.toml"), "replaced after admission").expect("replace");
+        let selected = take_tui_languages(&mut batch)
+            .expect("same instance")
+            .expect("selection");
+        assert!(!selected.context.supports(&rust));
+        selected.publish();
+        assert!(selected.context.supports(&rust));
+        let source = "fn fallback_would_find_this() {}";
+        assert_eq!(
+            selected.context.highlight(&rust, source),
+            HighlightResult::PlainText
+        );
+        assert!(
+            selected
+                .context
+                .with_symbols(|p| p.list_symbols("rust", source, "x.rs", None))
+                .expect("published route")
+                .is_err()
+        );
+        let other = selected
+            .context
+            .with_symbols(|p| p.list_symbols("python", "def still_here():\n    pass", "x.py", None))
+            .expect("published route")
+            .expect("other built-in");
+        assert_eq!(other[0].name, "still_here");
+    }
+}
+
+#[tokio::test]
+async fn failed_tool_withdraws_only_its_own_language() {
+    use talos_plugin::lifecycle::PluginState;
+
+    let root = tempfile::tempdir().expect("root");
+    let mixed = fixture(root.path(), "mixed", "rust", "i64.const 0");
+    let manifest = mixed.join("talos-plugin.toml");
+    let mut contents = fs::read_to_string(&manifest).expect("language");
+    contents.push_str("\n[[tools]]\nname = \"broken\"\nhandler = \"tool.wat\"\n");
+    fs::write(manifest, contents).expect("mixed package");
+    fs::write(
+        mixed.join("tool.wat"),
+        r#"(module (func (export "run") (result i32) unreachable))"#,
+    )
+    .expect("tool");
+    let other = fixture(root.path(), "other", "python", "i64.const 0");
+    let selected = admit(&[mixed, other]).expect("both providers");
+    selected.publish();
+    let retained = selected.context.clone();
+    let rust = LanguageId::parse("rust").expect("rust");
+    let python = LanguageId::parse("python").expect("python");
+    let owner = &selected.owners[0];
+    let tool = owner.tools().remove(0);
+    assert!(retained.supports(&rust));
+    assert!(tool.execute(serde_json::json!({})).await.is_error);
+    assert_eq!(owner.state(), PluginState::Stopped);
+    assert!(!retained.supports(&rust));
+    let source = "fn should_not_fall_back() {}";
+    assert_eq!(
+        retained.highlight(&rust, source),
+        HighlightResult::PlainText
+    );
+    assert!(
+        retained
+            .with_symbols(|p| p.list_symbols("rust", source, "file.rs", None))
+            .expect("active session")
+            .is_err()
+    );
+    assert!(retained.supports(&python));
+    assert_eq!(selected.owners[1].state(), PluginState::Active);
+}
+
+type ObservedCall = (String, &'static str, String);
+
+#[derive(Clone, Default)]
+struct Calls(Arc<std::sync::Mutex<Vec<ObservedCall>>>);
+
+struct Observed {
+    id: &'static str,
+    calls: Calls,
+}
+
+impl Observed {
+    fn record(&self, language: &str, operation: &'static str, source: &str) {
+        self.calls.0.lock().expect("calls").push((
+            format!("{}:{language}", self.id),
+            operation,
+            source.to_owned(),
+        ));
+    }
+}
+
+impl HighlightProvider for Observed {
+    fn supports(&self, _: &LanguageId) -> bool {
+        true
+    }
+    fn highlight(&mut self, id: &LanguageId, source: &str) -> HighlightResult {
+        self.record(id.as_str(), "highlight", source);
+        HighlightResult::PlainText
+    }
+}
+
+impl SymbolProvider for Observed {
+    fn find_symbol(
+        &mut self,
+        id: &str,
+        source: &str,
+        _: &Path,
+        _: &Path,
+        _: &str,
+    ) -> Option<SymbolResult> {
+        self.record(id, "find_symbol", source);
+        None
+    }
+    fn find_references(
+        &mut self,
+        id: &str,
+        source: &str,
+        _: &Path,
+        _: &str,
+    ) -> Result<Vec<SourceLocation>, String> {
+        self.record(id, "find_references", source);
+        Ok(vec![])
+    }
+    fn list_symbols(
+        &mut self,
+        id: &str,
+        source: &str,
+        _: &str,
+        _: Option<&str>,
+    ) -> Result<Vec<SymbolInfo>, String> {
+        self.record(id, "list_symbols", source);
+        Ok(vec![])
+    }
+    fn list_imports(
+        &mut self,
+        id: &str,
+        source: &str,
+        _: &Path,
+    ) -> Result<Vec<ImportInfo>, String> {
+        self.record(id, "list_imports", source);
+        Ok(vec![])
+    }
+}
+
+#[tokio::test]
+async fn exact_guest_and_source_for_both_orders_and_zero_dispatch_on_denial() {
+    use crate::mode_print::configured_registry::build_tui_tool_registry_with_search;
+    use serde_json::json;
+    use talos_core::message::AgentEvent;
+    use talos_permission::{PermissionDecision, PermissionEngine, PermissionRule};
+    use talos_provider::mock::MockProvider;
+
+    let root = tempfile::tempdir().expect("root");
+    let inputs = [
+        ("rust", "one.rs", "fn red() {}"),
+        ("python", "one.py", "def blue():\n    pass"),
+    ];
+    for (_, file, source) in inputs {
+        fs::write(root.path().join(file), source).expect("source");
+    }
+    for file in ["unrelated.ts", "unrelated.go", "ignored.RS", "unknown.xyz"] {
+        fs::write(root.path().join(file), "// unrelated").expect("control");
+    }
+    for order in [["rust", "python"], ["python", "rust"]] {
+        let calls = Calls::default();
+        let routes = LanguageRoutes::new(
+            order
+                .into_iter()
+                .map(|id| {
+                    let provider = Observed {
+                        id,
+                        calls: calls.clone(),
+                    };
+                    (
+                        id.to_owned(),
+                        id.to_owned(),
+                        SharedLanguageProvider::new(Box::new(provider)),
+                    )
+                })
+                .collect(),
+        )
+        .expect("routes");
+        let selected = SessionLanguages::new(routes, vec![]);
+        selected.publish();
+        let make_registry = || {
+            build_tui_tool_registry_with_search(
+                root.path().to_owned(),
+                uuid::Uuid::new_v4(),
+                vec![],
+                None,
+                Some(selected.context.clone()),
+                talos_tools::SearchToolConfiguration::Auto,
+            )
+            .expect("composition")
+        };
+        let registry = make_registry();
+        let mut expected = Vec::new();
+        for (lang, file, source) in inputs {
+            let id = LanguageId::parse(lang).expect("language");
+            assert_eq!(
+                selected.context.highlight(&id, source),
+                HighlightResult::PlainText
+            );
+            for (op, input) in [
+                ("list_symbols", json!({"path":file})),
+                ("find_references", json!({"file":file,"name":"red"})),
+                ("list_imports", json!({"file":file})),
+            ] {
+                let result = registry.get(op).expect("registered").execute(input).await;
+                assert!(!result.is_error, "{result:?}");
+            }
+            for op in [
+                "highlight",
+                "list_symbols",
+                "find_references",
+                "list_imports",
+                "find_symbol",
+            ] {
+                expected.push((format!("{lang}:{lang}"), op, source.to_owned()));
+            }
+        }
+        let result = registry
+            .get("find_symbol")
+            .expect("registered")
+            .execute(json!({"name":"red","path":"."}))
+            .await;
+        assert!(!result.is_error, "{result:?}");
+        expected.sort();
+        let mut recorded = std::mem::take(&mut *calls.0.lock().expect("calls"));
+        recorded.sort();
+        assert_eq!(recorded, expected);
+
+        for allow in [false, true] {
+            let mut permissions = PermissionEngine::empty();
+            let decision = if allow {
+                PermissionDecision::Allow
+            } else {
+                PermissionDecision::Deny("test refusal".into())
+            };
+            permissions.add_rule(PermissionRule::new("list_symbols", None, decision));
+            let model = MockProvider::new()
+                .with_tool_call("list_symbols", json!({"path":"one.py"}))
+                .with_response("done");
+            let agent = talos_agent::Agent::with_security(
+                Arc::new(model),
+                make_registry(),
+                Some(Arc::new(permissions)),
+                None,
+                root.path().to_owned(),
+            );
+            let (events, mut receiver) = mpsc::unbounded_channel();
+            agent
+                .run_streaming("inspect".into(), vec![], events)
+                .await
+                .expect("turn");
+            let mut results = vec![];
+            while let Ok(event) = receiver.try_recv() {
+                if let AgentEvent::ToolResult { result, .. } = event {
+                    results.push(result);
+                }
+            }
+            assert_eq!(results.len(), 1);
+            assert_eq!(results[0].is_error, !allow);
+            if !allow {
+                assert!(results[0].content.contains("Permission denied"));
+            }
+            assert_eq!(calls.0.lock().expect("calls").len(), usize::from(allow));
+        }
+    }
+}
+
+#[tokio::test]
+async fn same_session_rebuild_uses_only_the_published_selection() {
+    use crate::session_transition::{SessionTransition, session_plugins};
+    use crate::tui_runtime_builder::TuiRuntimeBuilder;
+    use talos_session::SessionManager;
+
+    let root = tempfile::tempdir().expect("root");
+    let workspace = root.path().to_owned();
+    let manager = SessionManager::with_dir(workspace.join("sessions"));
+    let session = manager
+        .create_session("rebuild", "workspace")
+        .expect("session");
+    let (ui, _outputs) = mpsc::unbounded_channel();
+    let approval = Arc::new(crate::registry::TuiApprovalHandler::new(
+        ui,
+        workspace.clone(),
+    ));
+    let builder = |name, language| {
+        TuiRuntimeBuilder::new(
+            Arc::new(talos_plugin::HookRegistry::new()),
+            workspace.clone(),
+            manager.clone(),
+            approval.clone(),
+            vec![fixture(&workspace, name, language, "unreachable")],
+            false,
+            true,
+        )
+    };
+    let config = talos_config::Config::default();
+    let original = builder("first", "rust")
+        .build(&config, &session, vec![])
+        .await
+        .expect("initial");
+    let mut owner =
+        SessionTransition::new(original.handle.sq_tx, session.clone()).expect("initial owner");
+    let (route_tx, route_rx) = watch::channel(owner.bind_active_sender());
+    let (session_tx, _session_rx) = watch::channel(session.clone());
+    let (bridge_tx, _bridge_rx) = mpsc::unbounded_channel();
+    let mut renderer = SessionHighlighter(route_tx.clone());
+    let mut actor = original.actor;
+    let join = tokio::spawn(async move { actor.run().await });
+    let stop = tokio_util::sync::CancellationToken::new();
+    let scheduler = original.pending_scheduler.spawn(
+        route_rx.borrow().clone(),
+        owner.active_generation(),
+        stop.clone(),
+    );
+    owner
+        .attach_active_runtime(join, stop, scheduler)
+        .expect("runtime");
+
+    let current = || session_plugins(&route_rx.borrow()).expect("published plugins");
+    let old = current().languages.expect("first selection");
+    let rust = LanguageId::parse("rust").expect("rust");
+    let source = "fn example() {}";
+    let outline = |s: &SessionLanguages| {
+        s.context
+            .with_symbols(|p| p.list_symbols("rust", source, "sample.rs", None))
+    };
+    assert_eq!(
+        renderer.highlight(&rust, source),
+        HighlightResult::PlainText
+    );
+    assert!(outline(&old).expect("published").is_err());
+
+    let builder = builder("second", "python");
+    let cancelled = builder
+        .build(&config, &session, vec![])
+        .await
+        .expect("candidate");
+    let unused = session_plugins(&cancelled.handle.sq_tx)
+        .expect("prepared")
+        .languages
+        .expect("unused");
+    let cancelled_sender = cancelled.handle.sq_tx.clone();
+    let unused_owner = Arc::downgrade(&unused);
+    let unused_context = unused.context.clone();
+    drop(unused);
+    owner
+        .prepare(cancelled.handle, session.clone())
+        .expect("prepare");
+    assert!(unused_owner.upgrade().is_some());
+    owner.rollback();
+    assert!(session_plugins(&cancelled_sender).is_none());
+    assert!(unused_owner.upgrade().is_none());
+    assert!(unused_context.with_symbols(|_| ()).is_none());
+    assert!(outline(&old).expect("still published").is_err());
+    assert_eq!(current().loaded[0].name, "first");
+
+    let prepared = builder.prepare(&config, &session).await.expect("prepared");
+    owner.quiesce_same_session(&session).await.expect("retire");
+    assert!(outline(&old).is_none());
+    assert!(!renderer.supports(&rust));
+    let replacement = prepared.finish(Vec::new());
+    owner
+        .prepare(replacement.handle, session.clone())
+        .expect("prepare new route");
+    let committed = owner
+        .commit(replacement.actor, replacement.pending_scheduler)
+        .await
+        .expect("commit");
+    let proposed = session_plugins(&committed.new_handle.sq_tx)
+        .expect("prepared")
+        .languages
+        .expect("proposed");
+    assert!(outline(&proposed).is_none());
+    owner
+        .publish_commit(
+            committed,
+            session.clone(),
+            &session_tx,
+            &route_tx,
+            &bridge_tx,
+        )
+        .await
+        .expect("publication");
+    assert_eq!(owner.active_session().id, session.id);
+    assert_eq!(owner.active_generation(), 1);
+    assert!(outline(&old).is_none());
+    assert!(unused_context.with_symbols(|_| ()).is_none());
+    assert_eq!(
+        outline(&proposed).expect("published").expect("built-in")[0].name,
+        "example"
+    );
+    assert!(matches!(
+        renderer.highlight(&rust, source),
+        HighlightResult::Spans(_)
+    ));
+    let plugins = current();
+    assert_eq!(plugins.loaded[0].name, "second");
+    assert!(
+        matches!(&plugins.sources[0],talos_plugin::signed::discovery::Source::Explicit {component, loaded:true,..} if component=="second")
+    );
+    assert!(Arc::ptr_eq(
+        &proposed,
+        plugins.languages.as_ref().expect("current")
+    ));
+    owner.shutdown().await;
+    assert!(outline(&proposed).is_none());
+    assert!(!renderer.supports(&rust));
+}
+
+/// Uses either the local compatibility builds or a standalone producer download.
+#[cfg(feature = "plugin-acceptance")]
+#[test]
+fn two_real_guests_keep_independent_lifetimes() {
+    use talos_plugin::lifecycle::PluginState;
+    let root = PathBuf::from(
+        std::env::var_os("TALOS_LANGUAGE_BUNDLE_ROOT").expect("real language packages"),
+    );
+    let temp = tempfile::tempdir().expect("verified input");
+    let rust = temp.path().join("rust");
+    let python = temp.path().join("python");
+    for (language, target) in [("rust", &rust), ("python", &python)] {
+        talos_plugin::install_bundle(&root.join(language), target).expect("verify");
+    }
+    let samples = [
+        ("rust", "fn first() {}", "fn second() {}"),
+        (
+            "python",
+            "def first():\n    pass",
+            "def second():\n    pass",
+        ),
+    ];
+    for (order, first) in [
+        ([rust.clone(), python.clone()], 0),
+        ([python.clone(), rust.clone()], 1),
+    ] {
+        let selected = admit(&order).expect("both guests");
+        assert_eq!(selected.owners.len(), 2);
+        selected.publish();
+        let retained = selected.context.clone();
+        for stopped in [false, true] {
+            if stopped {
+                selected.owners[0].stop().expect("stop first");
+            }
+            for (i, (language, a, b)) in samples.iter().enumerate() {
+                let id = LanguageId::parse(language).expect("known language");
+                let available = !stopped || i != first;
+                assert_eq!(retained.supports(&id), available);
+                for (name, source) in [("first", *a), ("second", *b)] {
+                    let spans = retained.highlight(&id, source);
+                    let outline = retained
+                        .with_symbols(|p| p.list_symbols(language, source, "sample", None))
+                        .expect("session active");
+                    if available {
+                        assert!(
+                            !spans
+                                .validated_spans(source)
+                                .expect("valid spans")
+                                .is_empty()
+                        );
+                        let symbols = outline.expect("outline");
+                        assert_eq!(symbols[0].name, name);
+                        assert_eq!(symbols[0].file, "sample");
+                    } else {
+                        assert_eq!(spans, HighlightResult::PlainText);
+                        assert!(outline.is_err());
+                    }
+                }
+            }
+        }
+        selected.retire();
+        assert!(
+            selected
+                .owners
+                .iter()
+                .all(|owner| owner.state() == PluginState::Stopped)
+        );
+        assert!(retained.with_symbols(|_| ()).is_none());
+    }
+}

@@ -38,3 +38,5 @@ cargo test --locked -p talos-tui --features plugin-acceptance \
   real_installed_language_plugins_drive_tui_segments
 cargo test --locked -p talos-tools --features plugin-acceptance --test installed_language_plugins
 cargo test --locked -p talos-cli --features plugin-acceptance --test installed_language_permissions
+cargo test --locked -p talos-cli --features plugin-acceptance --bin talos \
+  language_routing::integration::two_real_guests_keep_independent_lifetimes -- --exact
