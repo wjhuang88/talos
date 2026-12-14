@@ -5294,6 +5294,132 @@ mod tests {
 
     #[cfg(feature = "local-storage")]
     #[tokio::test]
+    async fn i334_sdk_provider_fault_allows_explicit_recovery() {
+        use talos_core::provider::ProviderError;
+        use talos_session::{SessionRuntimeLease, TurnTranscriptOutcome};
+
+        struct FaultThenSuccess {
+            calls: AtomicUsize,
+            recovery: MockProvider,
+        }
+
+        #[async_trait]
+        impl LanguageModel for FaultThenSuccess {
+            async fn stream(
+                &self,
+                messages: &[Message],
+            ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+                match self.calls.fetch_add(1, Ordering::SeqCst) {
+                    0 => Err(ProviderError::InvalidResponse("i334 injected fault".into())),
+                    1 => self.recovery.stream(messages).await,
+                    _ => panic!("unexpected provider retry"),
+                }
+            }
+        }
+
+        for explicit in [false, true] {
+            let home = tempfile::tempdir().expect("isolated SDK home");
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let manager = profile.custom_session_manager();
+            let selected = manager
+                .create_or_open_session("i334-fault")
+                .expect("selected");
+            let foreign = manager
+                .create_or_open_session("i334-foreign")
+                .expect("foreign");
+            foreign
+                .commit_turn(
+                    "prior",
+                    &[Message::User {
+                        content: "foreign sentinel".into(),
+                    }],
+                    &Default::default(),
+                )
+                .expect("foreign history");
+            let original = std::fs::read(foreign.file_path()).expect("original bytes");
+            let model = Arc::new(FaultThenSuccess {
+                calls: AtomicUsize::new(0),
+                recovery: MockProvider::new().with_response("recovered"),
+            });
+            let builder = RuntimeBuilder::new()
+                .workspace_root(home.path())
+                .provider(model.clone());
+            let builder = if explicit {
+                builder
+                    .durable_session_from_custom_local_profile(&profile, "i334-fault")
+                    .expect("profile binding")
+            } else {
+                builder.durable_session(selected.clone())
+            };
+            let mut turns = Vec::new();
+            tokio::time::timeout(Duration::from_secs(30), async {
+                let mut runtime = builder.build_async().await.expect("build runtime");
+                for prompt in ["fault probe", "explicit recovery"] {
+                    runtime.submit(prompt).await.expect("submit");
+                    loop {
+                        if let SessionEvent::TurnEvent {
+                            session_id, turn_id, payload: TurnEventPayload::Completed { status }, ..
+                        } = runtime.next_event().await.expect("runtime event") {
+                            assert_eq!(session_id, selected.id().to_string());
+                            if prompt == "fault probe" {
+                                assert!(matches!(status, TurnCompletionStatus::Error { message } if message.contains("i334 injected fault")));
+                            } else {
+                                assert!(matches!(status, TurnCompletionStatus::Success { final_text, .. } if final_text == "recovered"));
+                            }
+                            turns.push(turn_id);
+                            break;
+                        }
+                    }
+                    assert_eq!(model.calls.load(Ordering::SeqCst), turns.len());
+                    assert!(matches!(
+                        SessionRuntimeLease::acquire(selected.file_path()),
+                        Err(talos_session::SessionError::DurableTurn(message))
+                            if message.starts_with("Session is in use or runtime lock unavailable")
+                    ));
+                }
+                runtime.shutdown().await.expect("shutdown");
+            }).await.expect("bounded SDK fault recovery");
+            assert_ne!(turns[0], turns[1]);
+            assert_eq!(model.calls.load(Ordering::SeqCst), 2);
+            let _lease =
+                SessionRuntimeLease::acquire(selected.file_path()).expect("released lease");
+            let reopened = manager
+                .get_session_by_external_id("i334-fault")
+                .expect("lookup")
+                .expect("existing session");
+            assert_eq!(reopened.id(), selected.id());
+            assert_eq!(reopened.file_path(), selected.file_path());
+            for (turn, outcome) in turns
+                .iter()
+                .zip([TurnTranscriptOutcome::Error, TurnTranscriptOutcome::Success])
+            {
+                assert_eq!(
+                    reopened.turn_outcome(turn).expect("persisted outcome"),
+                    Some(outcome)
+                );
+            }
+            let history = reopened.read_messages().expect("history");
+            assert_eq!(
+                history
+                    .iter()
+                    .filter(
+                        |m| matches!(m, Message::User { content } if content == "explicit recovery")
+                    )
+                    .count(),
+                1
+            );
+            assert!(
+                matches!(history.last(), Some(Message::Assistant { content, .. }) if content == "recovered")
+            );
+            assert_eq!(
+                std::fs::read(foreign.file_path()).expect("foreign bytes"),
+                original
+            );
+        }
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
     async fn i334_sdk_runtime_lease_fences_execution_until_release() {
         use talos_session::SessionRuntimeLease;
 
