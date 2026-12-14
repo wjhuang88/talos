@@ -86,6 +86,40 @@ fn snapshot(root: &Path) -> Result<BTreeMap<PathBuf, String>> {
     Ok(files)
 }
 
+fn assert_discovery(root: &Path, id: &str, version: &str) -> Result<()> {
+    use talos_plugin::signed::discovery::{self, Evidence};
+    let before = snapshot(root)?;
+    let list = discovery::inspect(root, None, || false);
+    assert!(list.managed_only && list.issues.is_empty(), "{list:?}");
+    let selected = list
+        .rows
+        .iter()
+        .find(|row| row.bundle_id.as_deref() == Some(id))
+        .expect("known ID");
+    assert_eq!(selected.version.as_deref(), Some(version));
+    assert_eq!(selected.component_id.as_deref(), Some(id));
+    assert_eq!(selected.carrier, Some("wasm"));
+    assert_eq!(selected.evidence, Evidence::Verified);
+    assert_eq!(selected.eligible, Some(true));
+    assert_eq!(selected.loaded, None);
+    let session = discovery::inspect(root, Some(&[]), || false);
+    assert!(session.rows.iter().all(|row| row.loaded == Some(false)));
+    assert_eq!(session.rows.len(), 2);
+    for row in session.rows {
+        let found = root.join(row.bundle_id.as_ref().expect("managed")).exists();
+        assert_eq!(
+            row.evidence,
+            if found {
+                Evidence::Verified
+            } else {
+                Evidence::Missing
+            }
+        );
+    }
+    assert_eq!(before, snapshot(root)?);
+    Ok(())
+}
+
 async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
     let mut all = Files::new();
     let languages = ["rust", "python"];
@@ -154,6 +188,8 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
                 )?,
                 *bytes
             );
+            assert_discovery(&root, &id, version)?;
+            assert!(server.take().is_empty());
             let selection = root.join(&id).join("selection.json");
             let selected: Value = serde_json::from_slice(&fs::read(&selection)?)?;
             assert_eq!(
@@ -199,6 +235,7 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
                 signed::apply(&rollback, &digest, limits, || false)?;
                 let old: Value = serde_json::from_slice(&fs::read(&selection)?)?;
                 assert_eq!(old["current"]["release"]["custom"]["version"], first);
+                assert_discovery(&root, &id, first)?;
                 assert!(server.take().is_empty());
             }
             assert_eq!(snapshot(&other)?, original);

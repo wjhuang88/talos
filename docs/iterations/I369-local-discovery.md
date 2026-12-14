@@ -1,14 +1,16 @@
 # I369 Local Bundle discovery and diagnostics
 
-Status: Active upon reviewed #1304 merge
+Status: Complete
 
-The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) holds this assignment. This table mirrors the proposed claim under #1189. Implementation may begin only from its effective merge or a later target commit.
+Completion Commit: bd79e39e08c9915116fc7cc78b4519f791abf0a4
+
+The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) holds this assignment. This table mirrors the claim established by [#1304](https://github.com/wjhuang88/talos/pull/1304) under #1189.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-5 |
 | Work Slice | PLUGIN-002-G shared read-only local discovery and diagnostics for managed inactive Bundles |
@@ -17,8 +19,8 @@ The [PLUGIN-002-G owner](../backlog/active/PLUGIN-002-G-local-discovery.md) hold
 | Governance Claim PR | #1304 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested independent language downloads and first-run delivery under #1189. Require independent security and API review, exact-head checks and a separate maintainer decision. No activation or release. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-13 |
+| Implementation PR | #1308 |
+| Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Record the independent language inputs, verified local diagnostics across applications, SDK opt-in, and no-execution evidence. Leave first-use prompts, bootstrap and routing with their respective owners. |
 
 ## Selection and disposition
@@ -38,3 +40,13 @@ Exercise each [scan limit](../decisions/120-local-bundle-discovery.md#bounded-in
 ## Exclusions and recovery
 
 Disable inspection on regression. Preserve the private store and opt-out choices. No network requests, remote catalogs, install prompts, automatic updates, activation, deletion, new provider selection, production keys or releases. Return bootstrap and first use to the parent. Record evidence for this iteration only.
+
+## Execution
+
+The [owner verification record](../backlog/active/PLUGIN-002-G-local-discovery.md#local-verification-on-2026-12-14) links the independent producer, four input digests, local test results and remaining gates. Use the [operator procedure](../reference/LOCAL-BUNDLES.md) for CLI, TUI and live Desktop checks. Only the opt-in [SDK call](../reference/RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) accepts caller session observations outside the TUI. Keep first interactive use, initial setup and activation under the [parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand).
+
+The [session replacement follow-up](../backlog/active/PLUGIN-002-G-local-discovery.md#session-replacement-follow-up) in #1308 corrected stale explicit package diagnostics. Both sections of `/plugins` followed the current runtime in the two terminal replays. Provider routing and highlighter lifetime remain in #616.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1308](https://github.com/wjhuang88/talos/pull/1308) passed all twelve host checks and five Kit builds on `d7aadbd9`. The [owner](../backlog/active/PLUGIN-002-G-local-discovery.md#acceptance-on-2026-12-14) records the two parents, reviewed tree, independent reviews, maintainer decision, downloaded artifacts and real host checks. This completes read-only discovery for CLI, TUI, live Desktop and opt-in SDK. Managed packages remain inactive. Keep #1189 and #616 open.

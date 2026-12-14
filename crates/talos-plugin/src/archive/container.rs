@@ -37,17 +37,20 @@ pub(super) fn safe_path(path: &str) -> bool {
 pub(super) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
     let (header, rest) = bytes
         .split_first_chunk::<16>()
-        .ok_or_else(|| ArchiveError("missing TBND header".into()))?;
+        .ok_or_else(|| ArchiveError::invalid("missing TBND header".into()))?;
     let [magic, version, manifest, payload] = header.as_chunks::<4>().0 else {
-        return Err(ArchiveError("invalid TBND header".into()));
+        return Err(ArchiveError::invalid("invalid TBND header".into()));
     };
-    if magic != b"TBND" || u32::from_le_bytes(*version) != 1 {
-        return Err(ArchiveError("expected a TBND v1 file".into()));
+    if magic == b"TBND" && u32::from_le_bytes(*version) != 1 {
+        return Err(ArchiveError::unsupported("expected a TBND v1 file".into()));
+    }
+    if magic != b"TBND" {
+        return Err(ArchiveError::invalid("expected a TBND v1 file".into()));
     }
     let m = u32::from_le_bytes(*manifest) as usize;
     let p = u32::from_le_bytes(*payload) as usize;
     if !(1..=MAX_MANIFEST).contains(&m) || p == 0 || m.checked_add(p) != Some(rest.len()) {
-        return Err(ArchiveError("invalid TBND lengths".into()));
+        return Err(ArchiveError::invalid("invalid TBND lengths".into()));
     }
     Ok(rest.split_at(m))
 }
@@ -59,7 +62,7 @@ pub(super) fn read(
     check: &dyn Fn() -> Result<()>,
 ) -> Result<BTreeMap<String, Vec<u8>>> {
     if manifest.components.len() + manifest.assets.len() > MAX_FILES {
-        return Err(ArchiveError("more than 255 TBND entries".into()));
+        return Err(ArchiveError::invalid("more than 255 TBND entries".into()));
     }
     let mut entries = BTreeMap::new();
     let mut total = 0;
@@ -72,22 +75,27 @@ pub(super) fn read(
         .iter()
         .map(|a| (&a.entry, a.size, &a.digest));
     for (name, size, digest) in components.chain(assets) {
+        check()?;
         if !safe_path(name)
             || matches!(
                 name.rsplit('/').next(),
                 Some("manifest.toml" | "talos-plugin.toml")
             )
         {
-            return Err(ArchiveError(
+            return Err(ArchiveError::invalid(
                 "unsafe entry name or competing manifest".into(),
             ));
         }
         if size > MAX_FILE || size > MAX_TOTAL - manifest_len - total {
-            return Err(ArchiveError("expanded TBND size exceeds limit".into()));
+            return Err(ArchiveError::invalid(
+                "expanded TBND size exceeds limit".into(),
+            ));
         }
         total += size;
         if entries.insert(name.as_str(), (size, digest)).is_some() {
-            return Err(ArchiveError(format!("duplicate TBND entry: {name}")));
+            return Err(ArchiveError::invalid(format!(
+                "duplicate TBND entry: {name}"
+            )));
         }
     }
     for name in entries.keys() {
@@ -95,13 +103,16 @@ pub(super) fn read(
             .match_indices('/')
             .any(|(i, _)| entries.contains_key(&name[..i]))
         {
-            return Err(ArchiveError(format!("{name}: file and directory conflict")));
+            return Err(ArchiveError::invalid(format!(
+                "{name}: file and directory conflict"
+            )));
         }
     }
     let mut decoder = Payload::new(frame, total)?;
     let mut files = BTreeMap::new();
     // All paths are ASCII. This order is independent of manifest declaration order.
     for (path, (size, digest)) in entries {
+        check()?;
         let mut data = vec![0; size];
         let mut hash = Sha256::new();
         for chunk in data.chunks_mut(64 * 1024) {
@@ -110,7 +121,7 @@ pub(super) fn read(
             hash.update(chunk);
         }
         verify_artifact_digest(hash, digest)
-            .map_err(|_| ArchiveError(format!("{path}: digest mismatch")))?;
+            .map_err(|_| ArchiveError::invalid(format!("{path}: digest mismatch")))?;
         files.insert(path.to_owned(), data);
     }
     decoder.finish(check)?;
@@ -131,15 +142,19 @@ impl<'a> Payload<'a> {
                 .get(4)
                 .is_some_and(|&flags| flags != 0 && flags & 0x1f == 0)
         {
-            return Err(ArchiveError("unsupported TBND Zstandard frame".into()));
+            return Err(ArchiveError::invalid(
+                "unsupported TBND Zstandard frame".into(),
+            ));
         }
         let mut decoder = FrameDecoder::new();
         decoder.set_max_window_size(MAX_WINDOW);
-        decoder
-            .init(&mut frame)
-            .map_err(|_| ArchiveError("invalid Zstandard header or oversized window".into()))?;
+        decoder.init(&mut frame).map_err(|_| {
+            ArchiveError::invalid("invalid Zstandard header or oversized window".into())
+        })?;
         if decoder.content_size() != expected as u64 {
-            return Err(ArchiveError("Zstandard content size mismatch".into()));
+            return Err(ArchiveError::invalid(
+                "Zstandard content size mismatch".into(),
+            ));
         }
         Ok(Self {
             decoder,
@@ -151,11 +166,11 @@ impl<'a> Payload<'a> {
         while self.decoder.can_collect() == 0 && !self.decoder.is_finished() {
             check()?;
             if self.decoder.blocks_decoded() >= MAX_BLOCKS {
-                return Err(ArchiveError("too many Zstandard blocks".into()));
+                return Err(ArchiveError::invalid("too many Zstandard blocks".into()));
             }
             self.decoder
                 .decode_blocks(&mut self.remaining, BlockDecodingStrategy::UptoBlocks(1))
-                .map_err(|_| ArchiveError("invalid Zstandard block".into()))?;
+                .map_err(|_| ArchiveError::invalid("invalid Zstandard block".into()))?;
         }
         Ok(())
     }
@@ -166,9 +181,9 @@ impl<'a> Payload<'a> {
             let n = self
                 .decoder
                 .read(output)
-                .map_err(|_| ArchiveError("Zstandard read failed".into()))?;
+                .map_err(|_| ArchiveError::invalid("Zstandard read failed".into()))?;
             if n == 0 {
-                return Err(ArchiveError("short TBND payload".into()));
+                return Err(ArchiveError::invalid("short TBND payload".into()));
             }
             output = &mut output[n..];
         }
@@ -181,7 +196,7 @@ impl<'a> Payload<'a> {
             || self.decoder.can_collect() != 0
             || !self.remaining.is_empty()
         {
-            return Err(ArchiveError(
+            return Err(ArchiveError::invalid(
                 "excess TBND payload or trailing frame data".into(),
             ));
         }

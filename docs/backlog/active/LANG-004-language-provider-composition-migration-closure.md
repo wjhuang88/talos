@@ -47,3 +47,18 @@ No wholesale language migration, Arborium/Tree-sitter replacement, startup netwo
 - Rust/Python external providers can coexist with unrelated built-in languages.
 - At least one later claimed child proves real ownership transfer and static grammar retirement with compatibility/footprint evidence.
 - Remaining language classes have explicit owners or an explicit built-in decision before LANG-004 can close.
+
+## Delivery sequence for #616
+
+The first child combines the router and TUI integration into one runnable result. This refines the proposed sequence in #616. Each later row needs its own decision and effective claim. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) owns installation, managed-store activation, first use and final release.
+
+| Child | Prerequisite | Observable outcome |
+|---|---|---|
+| [LANG-004-A](LANG-004-A-explicit-language-routing.md) | Existing explicit loader and [routing decision](../../decisions/121-explicit-language-routing.md) | TUI and all four symbol tools use one deterministic selection in a mixed Rust and Python session. Unrelated built-ins remain usable. |
+| LANG-004-B | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
+| LANG-004-C | A | Consolidate canonical IDs, extensions, aliases, actual grammar and operation support. Supply local capability observations for first use without execution. Coordinate with #317. |
+| LANG-004-D | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
+| LANG-004-E | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
+| LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
+
+Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [receiving repository](https://github.com/wjhuang88/talos-plugins/issues/4) retains guest builds, packaging, signing and distribution evidence. The final #1189 milestone requires an installed, authorized session with the released bytes. No development directory experiment satisfies that gate.

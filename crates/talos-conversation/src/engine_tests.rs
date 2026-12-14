@@ -1289,6 +1289,35 @@ async fn slash_plugins_shows_loaded_plugin_packages() {
 }
 
 #[tokio::test]
+async fn plugin_diagnostics_use_only_the_requested_observation() {
+    let engine = new_engine().with_loaded_plugins(vec![LoadedPluginDiagnostic {
+        name: "startup".into(),
+        version: "1".into(),
+        carrier: "wasm".into(),
+        capabilities: vec![],
+    }]);
+    let before = engine.extension_snapshot();
+    let current = [LoadedPluginDiagnostic {
+        name: "current".into(),
+        version: "2".into(),
+        carrier: "wasm".into(),
+        capabilities: vec!["current.answer".into()],
+    }];
+    for (observation, expected) in [
+        (None, "WASM plugin packages: unknown"),
+        (Some([].as_slice()), "WASM plugin packages: none loaded"),
+        (Some(current.as_slice()), "current@2/wasm"),
+    ] {
+        let (_, text) = collect_stream(vec![engine.plugin_diagnostics(observation)])
+            .await
+            .expect("local diagnostics");
+        assert!(text.contains(expected) && text.contains("MCP servers"));
+        assert!(!text.contains("startup"));
+        assert_eq!(engine.extension_snapshot(), before);
+    }
+}
+
+#[tokio::test]
 async fn slash_mcp_shows_observations() {
     let mut engine = new_engine();
     engine.plugin_observations.push(PluginObservation {

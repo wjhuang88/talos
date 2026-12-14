@@ -157,7 +157,7 @@ directories and portable `.tbnd` files from a source build. Use `validate` for s
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
-candidates from source and use a fresh test store. A published Kit and automatic discovery remain pending.
+candidates from source and use a fresh test store. The Kit still awaits publication.
 
 To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source build, run
 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
@@ -170,6 +170,10 @@ The source-build candidate supports [signed offline installation](docs/reference
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
 fingerprint separately and review the exact operation before approving a change. Installed bundles
 remain inactive. The v0.11.7 release predates these commands.
+
+Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDLES.md) without
+network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
+and exclusions after restart. Discovery cannot activate a guest or authorize installation.
 
 ## Current Release Boundary
 
@@ -1094,7 +1098,7 @@ talos --plugin /path/to/plugin-package
 ```
 
 Repeat `--plugin` for multiple packages. `/plugins` reports the packages that successfully loaded
-and their registered capabilities; with no flag, existing behavior is unchanged.
+and their registered capabilities. Source builds also report managed files independently of this flag.
 
 An optional versioned declaration connects a package's existing WASM tools to the offline
 capability registry (see `crates/talos-plugin/tests/fixtures/capability-demo`):
@@ -1158,7 +1162,7 @@ mode.
 | `/status` | Show session info (model, token usage) |
 | `/compact` | Unreleased TUI/inline: compact model context without rewriting original history; active turns defer until a complete tool-batch boundary or turn completion |
 | `/auto`, `/auto on`, `/auto off` | Show or change bounded auto-assistance for this session only |
-| `/plugins` | Show explicitly loaded local plugin packages and registered capabilities |
+| `/plugins` | Show loaded plugins, registered capabilities and local Bundle diagnostics in source builds |
 | `/mcp` | Show MCP server status and observed tool provenance |
 | `/skills` | List available runtime skills and active state |
 | `/skills activate <name>` | Activate one Skill body for subsequent provider requests |

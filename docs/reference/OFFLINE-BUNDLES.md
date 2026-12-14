@@ -8,6 +8,8 @@ The only file format is TBND v1. A signed target such as `talos-languages-0.2.0-
 
 For a previous ZIP rehearsal, preserve the original directory. Rebuild from source, sign the new version with fresh disposable keys and select a new empty test store. There is no conversion, trust reset, ZIP reader or rollback across stores. Renaming a file cannot change its format.
 
+Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
+
 ## What the signature establishes
 
 The public `metadata/1.root.json` contains Ed25519 verification keys and the signature threshold for each role. The independently authenticated fingerprint pins that file. The root authorizes the timestamp, snapshot and targets roles. Talos checks their signatures, versions, expiry and linked digests. The targets role binds the entire TBND file to a Bundle ID, version and platform. A trusted signature establishes origin and integrity within that trust policy. It cannot guarantee safe code or grant permission to execute it.

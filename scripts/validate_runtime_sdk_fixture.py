@@ -31,6 +31,8 @@ def main():
         raise ValueError("exactly one normal direct Talos dependency is required: talos-runtime")
     if data.get("features", {}).get("local-storage") != ["talos-runtime/local-storage"]:
         raise ValueError("SDK fixture local-storage must remain explicit talos-runtime feature opt-in")
+    if data["features"].get("bundle-discovery") != ["talos-runtime/bundle-discovery"]:
+        raise ValueError("SDK fixture must explicitly opt in to bundle discovery")
     for source in (fixture / "src").rglob("*.rs"):
         imports = set(re.findall(r"\btalos_\w+\s*::", source.read_text()))
         if imports - {"talos_runtime::"}:
@@ -41,7 +43,8 @@ def main():
         target_dir = Path(os.environ.get("CARGO_TARGET_DIR", root / "target"))
         if not target_dir.is_absolute():
             target_dir = Path.cwd() / target_dir
-        for features in ([], ["--features", "coding"], ["--features", "local-storage"]):
+        for feature in (None, "coding", "local-storage", "bundle-discovery"):
+            features = ["--features", feature] if feature else []
             subprocess.run([
                 "cargo", "run", "--locked", "--manifest-path", str(manifest),
                 "--target-dir", str(target_dir), *features,

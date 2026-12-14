@@ -4,6 +4,8 @@ A source build of Talos can retrieve one signed, portable language package over 
 
 The published v0.11.7 binary predates this command. This candidate has no built-in production root or official download endpoint. The [independent producer](https://github.com/wjhuang88/talos-plugins/blob/3ea1bc614da455b9dce06159c68f9f0a60c232d5/README.md#generate-a-signed-test-repository) creates short-lived signed test repositories. Its CI artifact wrapper is for manual extraction. A release page, a redirect or a URL for a single file cannot serve as a repository base.
 
+Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
+
 ## Choose the package
 
 | Argument | Bundle and sole guest ID | Required capability | Portable test release |

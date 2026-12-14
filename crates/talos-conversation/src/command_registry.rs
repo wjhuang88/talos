@@ -182,7 +182,7 @@ static COMMAND_REGISTRY: std::sync::LazyLock<CommandRegistry> = std::sync::LazyL
             name: "/plugins",
             aliases: &[],
             usage: "/plugins",
-            description: "Plugin packages (not yet available — use /mcp for MCP status)",
+            description: "Show plugin packages, local bundles in the TUI, and MCP status",
             arg_hint: None,
             origin: CommandOrigin::Builtin,
             available: always_available,

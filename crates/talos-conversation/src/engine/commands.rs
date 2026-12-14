@@ -182,7 +182,7 @@ impl ConversationEngine {
                 }
             }
             "/plugins" => {
-                outputs.extend(self.handle_plugins_command());
+                outputs.push(self.plugin_diagnostics(Some(&self.loaded_plugins)));
             }
             "/mcp" => {
                 outputs.extend(self.handle_mcp_command());
@@ -585,7 +585,10 @@ impl ConversationEngine {
         vec![content_block(MessageSource::System, text)]
     }
 
-    fn handle_plugins_command(&self) -> Vec<UiOutput> {
+    /// Render the local `/plugins` summary for one observation of the current runtime.
+    /// Pass `None` for unavailable evidence and an empty slice for a known empty set.
+    /// The observation is not retained in the engine or its extension snapshot.
+    pub fn plugin_diagnostics(&self, loaded: Option<&[LoadedPluginDiagnostic]>) -> UiOutput {
         let snap = self.extension_snapshot();
         let mut text = String::new();
         text.push_str("[System] Extension diagnostics:\n");
@@ -602,21 +605,27 @@ impl ConversationEngine {
             "[System]   Provenance observations: {}\n",
             snap.provenance.len()
         ));
-        if snap.loaded_plugins.is_empty() {
-            text.push_str("[System]   WASM plugin packages: none loaded\n");
-        } else {
-            text.push_str(&format!(
-                "[System]   WASM plugin packages: {} loaded\n",
-                snap.loaded_plugins.len()
-            ));
-            for plugin in &snap.loaded_plugins {
+        match loaded {
+            None => text.push_str(
+                "[System]   WASM plugin packages: unknown. Retry /plugins after resuming the session.\n",
+            ),
+            Some([]) => {
+                text.push_str("[System]   WASM plugin packages: none loaded\n");
+            }
+            Some(plugins) => {
                 text.push_str(&format!(
-                    "[System]     {}@{}/{} — capabilities: {}\n",
-                    plugin.name,
-                    plugin.version,
-                    plugin.carrier,
-                    plugin.capabilities.join(", ")
+                    "[System]   WASM plugin packages: {} loaded\n",
+                    plugins.len()
                 ));
+                for plugin in plugins {
+                    text.push_str(&format!(
+                        "[System]     {}@{}/{} — capabilities: {}\n",
+                        plugin.name,
+                        plugin.version,
+                        plugin.carrier,
+                        plugin.capabilities.join(", ")
+                    ));
+                }
             }
         }
         text.push_str("[System] Use /mcp for MCP detail, /hooks for hook detail.\n");
@@ -626,7 +635,7 @@ impl ConversationEngine {
                 snap.collisions.join(", ")
             ));
         }
-        vec![content_block(MessageSource::System, text)]
+        content_block(MessageSource::System, text)
     }
 
     fn handle_skills_command(&mut self, arg: &str) -> Vec<UiOutput> {

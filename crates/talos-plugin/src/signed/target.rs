@@ -108,18 +108,13 @@ impl Target {
         if self.length != bytes.len() || self.hashes.sha256 != hex::encode(hash.finalize()) {
             return Err(Error::Integrity);
         }
-        let cancelled = std::cell::Cell::new(false);
-        let archive = PortableArchive::read_guarded(bytes, &|| {
-            cancelled.set(guard.check().is_err());
-            cancelled.get()
+        let archive = PortableArchive::read_metered(bytes, &|| guard.check().is_err(), &|bytes| {
+            guard
+                .budget
+                .as_ref()
+                .is_none_or(|b| b.reserve_expanded(bytes))
         })
-        .map_err(|_| {
-            if cancelled.get() {
-                Error::Cancelled
-            } else {
-                Error::Archive
-            }
-        })?;
+        .map_err(|e| e.signed(guard.budget.is_some()))?;
         if archive.id() != self.custom.bundle_id || archive.version() != self.custom.version {
             return Err(Error::Identity);
         }

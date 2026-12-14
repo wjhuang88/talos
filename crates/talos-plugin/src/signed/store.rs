@@ -7,6 +7,7 @@ use super::{
     trust::Trust,
     valid_hash,
 };
+use crate::archive::PortableArchive;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -14,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const RECORD_LIMIT: usize = 128 * 1024;
+pub(super) const RECORD_LIMIT: usize = 128 * 1024;
 
 #[derive(Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -60,12 +61,20 @@ impl Receipt {
     }
 
     fn read(&self, base: &Path, guard: &Guard<'_>) -> Result<Vec<u8>> {
+        self.checked(base, guard).map(|(bytes, _)| bytes)
+    }
+
+    pub(super) fn checked(
+        &self,
+        base: &Path,
+        guard: &Guard<'_>,
+    ) -> Result<(Vec<u8>, PortableArchive)> {
         let path = base.join("versions").join(self.version());
         if !local::dir(&base.join("versions"), true)? || !local::dir(&path, true)? {
-            return Err(Error::State);
+            return Err(missing(guard));
         }
-        let stored: Self =
-            local::record(&path.join("receipt.json"), RECORD_LIMIT, guard)?.ok_or(Error::State)?;
+        let stored: Self = local::record(&path.join("receipt.json"), RECORD_LIMIT, guard)?
+            .ok_or_else(|| missing(guard))?;
         stored.validate(&self.release.custom.bundle_id, &self.pin)?;
         if stored.release != self.release {
             return Err(Error::Conflict);
@@ -75,7 +84,15 @@ impl Receipt {
         if self.https_source.is_some() || stored.https_source.is_some() {
             download::check_language(&archive)?;
         }
-        Ok(bytes)
+        Ok((bytes, archive))
+    }
+}
+
+fn missing(guard: &Guard<'_>) -> Error {
+    if guard.budget.is_some() {
+        std::io::Error::from(std::io::ErrorKind::NotFound).into()
+    } else {
+        Error::State
     }
 }
 
@@ -89,6 +106,18 @@ pub(super) struct Selection {
 
 impl Selection {
     pub(super) fn load(
+        base: &Path,
+        trust: Option<&Trust>,
+        guard: &Guard<'_>,
+    ) -> Result<Option<Self>> {
+        let selection = Self::record(base, trust, guard)?;
+        if let Some(selected) = &selection {
+            selected.current.checked(base, guard)?;
+        }
+        Ok(selection)
+    }
+
+    pub(super) fn record(
         base: &Path,
         trust: Option<&Trust>,
         guard: &Guard<'_>,
@@ -115,7 +144,6 @@ impl Selection {
                 return Err(Error::State);
             }
         }
-        current.read(base, guard)?;
         Ok(Some(selection))
     }
 
