@@ -1,6 +1,8 @@
 # PLUGIN-002-K Use installed languages in one session
 
-Status: Review
+Status: Complete
+
+Completion Commit: a7e654679054986ecb16bab7eeb6fd1f04b9a059
 
 Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) and [#1189](https://github.com/wjhuang88/talos/issues/1189). [I374](../../iterations/I374-managed-language-session.md), this assignment and [ADR-125](../../decisions/125-managed-language-session.md) took effect on main at `b5faf6b0` through [#1318](https://github.com/wjhuang88/talos/pull/1318).
 
@@ -8,7 +10,7 @@ Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-K explicit session use of separately installed Rust and Python Bundles with version binding and local revocation |
@@ -16,8 +18,8 @@ Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#
 | Source Issue | #1189 |
 | Governance Claim PR | #1318 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1318](https://github.com/wjhuang88/talos/pull/1318) established the claim at b5faf6b0 after [independent review](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7694827233), [CI](https://github.com/wjhuang88/talos/actions/runs/49260239541) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7697854274). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1318](https://github.com/wjhuang88/talos/pull/1318) took effect at b5faf6b0. [Implementation #1320](https://github.com/wjhuang88/talos/pull/1320) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1320#issuecomment-7700171852) and [CI](https://github.com/wjhuang88/talos/actions/runs/49295007652). The [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1320#issuecomment-7701858908) applied only to 3b8367d6. |
+| Implementation PR | #1320 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify actual dispatch in one authorized session, denial and retirement, upgrades and rollback. Keep default installation, deletion, production trust and publication with #1189. |
 
@@ -63,3 +65,9 @@ Local review found two gaps before the first managed ABI probe. The policy reche
 The HTTPS loopback used both installation orders, cold and warm selections, upgrades and offline rollback with the pinned producer inputs. The optimized external Rust consumer used the same two installed 0.3.0 packages. On this Linux machine, 40 warm calls per language gave median local rechecks of 240 µs for Python and 265 µs for Rust. Median end-to-end highlights took 15.1 and 41.4 ms respectively with other tests running. These small samples describe that run only.
 
 Keep the child in Review for the [remaining gates](../../iterations/I374-managed-language-session.md#validation-and-recovery). No startup download, automatic execution, production keys, durable leases, physical removal or release.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1320](https://github.com/wjhuang88/talos/pull/1320) merged `3b8367d694c6cf4d32753a65eb699f0f76ca2767` at `a7e654679054986ecb16bab7eeb6fd1f04b9a059`. Rechecked both parents and the reviewed tree. [Native CI](https://github.com/wjhuang88/talos/actions/runs/49295007652) passed twelve jobs. [All five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49295007679) and the [five archive and ten member checks](https://github.com/wjhuang88/talos/pull/1320#issuecomment-7701772137) passed. The downloaded Linux x86_64 Kit accepted the example, rejected its modified digest and ran all three commands on both languages and versions. [Main CI](https://github.com/wjhuang88/talos/actions/runs/49306458401) passed all six applicable checks with six skipped.
+
+Pinned Rust 1.99.0 passed formatting, strict Clippy, 762 locked CLI and plugin tests, 141 reduced-feature tests, three additional feature builds, MSVC test compilation, both governance checks and the full preflight with 6,065 tests and the external consumers. Two existing SEARCH claim warnings remain unrelated. [Host results](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7701980223) and the [language owner](https://github.com/wjhuang88/talos/issues/616#issuecomment-7701983053) record actual use, denial and retirement separately from the release gates. [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7702452089) retains production and publication. Keep #1189 and #616 open for the outstanding host and cross-repository work.
