@@ -62,14 +62,38 @@ impl SharedLanguageProvider {
             .store(false, std::sync::atomic::Ordering::Release);
     }
 
+    fn with_active<R>(
+        &self,
+        operation: impl FnOnce(&mut dyn LanguageProviderBundle) -> R,
+    ) -> Option<R> {
+        if !self.active.load(std::sync::atomic::Ordering::Acquire) {
+            return None;
+        }
+        self.with_locked_provider(operation)
+    }
+
+    fn with_locked_provider<R>(
+        &self,
+        operation: impl FnOnce(&mut dyn LanguageProviderBundle) -> R,
+    ) -> Option<R> {
+        use std::sync::atomic::Ordering::Acquire;
+        // Waiting for another consumer does not reserve admission. Discard late
+        // output if the runtime retired while a bounded operation was running.
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut provider = self.inner.lock().ok()?;
+            if !self.active.load(Acquire) {
+                return None;
+            }
+            let value = operation(&mut **provider);
+            self.active.load(Acquire).then_some(value)
+        }))
+        .ok()
+        .flatten()
+    }
+
     /// Run a highlighting operation through the shared provider.
     pub fn highlight(&self, language: &LanguageId, source: &str) -> HighlightResult {
-        if !self.active.load(std::sync::atomic::Ordering::Acquire) {
-            return HighlightResult::PlainText;
-        }
-        self.inner
-            .lock()
-            .map(|mut p| p.highlight(language, source))
+        self.with_active(|p| p.highlight(language, source))
             .unwrap_or(HighlightResult::PlainText)
     }
 
@@ -78,10 +102,7 @@ impl SharedLanguageProvider {
         &self,
         operation: impl FnOnce(&mut dyn SymbolProvider) -> R,
     ) -> Option<R> {
-        if !self.active.load(std::sync::atomic::Ordering::Acquire) {
-            return None;
-        }
-        self.inner.lock().ok().map(|mut p| operation(&mut **p))
+        self.with_active(|p| operation(p))
     }
 }
 
@@ -91,13 +112,7 @@ impl HighlightProvider for SharedLanguageProvider {
         SharedLanguageProvider::highlight(self, language, source)
     }
     fn supports(&self, language: &LanguageId) -> bool {
-        if !self.active.load(std::sync::atomic::Ordering::Acquire) {
-            return false;
-        }
-        self.inner
-            .lock()
-            .map(|p| p.supports(language))
-            .unwrap_or(false)
+        self.with_active(|p| p.supports(language)).unwrap_or(false)
     }
 }
 
@@ -609,6 +624,75 @@ mod tests {
                 .with_symbols(|p| p.find_references("rust", "", std::path::Path::new("x"), "main"))
                 .is_some()
         );
+    }
+
+    #[cfg(feature = "code-intelligence")]
+    #[test]
+    fn stop_rejects_queued_and_retained_calls_and_discards_late_results() {
+        use super::{HighlightProvider, SharedLanguageProvider};
+        use std::sync::mpsc;
+
+        let provider = SharedLanguageProvider::new(Box::new(TestProvider));
+        let retained = provider.clone();
+        let language = LanguageId::parse("rust").expect("language");
+        let (entered, running) = mpsc::sync_channel(0);
+        let (release, finish) = mpsc::sync_channel(0);
+        let (started, waiting) = mpsc::sync_channel(0);
+        std::thread::scope(|scope| {
+            let in_flight = scope.spawn(move || {
+                retained.with_symbols(|_| {
+                    entered.send(()).expect("entered");
+                    finish.recv().expect("finish");
+                    "late"
+                })
+            });
+            running.recv().expect("in flight");
+            let queued = provider.clone();
+            let invoked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let flag = invoked.clone();
+            let waiting_call = scope.spawn(move || {
+                // Pause after the fast check while the first call holds the lock.
+                assert!(queued.active.load(std::sync::atomic::Ordering::Acquire));
+                assert!(matches!(
+                    queued.inner.try_lock(),
+                    Err(std::sync::TryLockError::WouldBlock)
+                ));
+                started.send(()).expect("queued");
+                queued.with_locked_provider(|_| {
+                    flag.store(true, std::sync::atomic::Ordering::Release)
+                })
+            });
+            waiting.recv().expect("started");
+            provider.deactivate();
+            release.send(()).expect("release");
+            assert_eq!(in_flight.join().expect("joined"), None);
+            assert_eq!(waiting_call.join().expect("queued result"), None);
+            assert!(!invoked.load(std::sync::atomic::Ordering::Acquire));
+        });
+        assert!(!provider.supports(&language));
+        assert_eq!(
+            provider.highlight(&language, "fn f() {}"),
+            HighlightResult::PlainText
+        );
+        assert!(provider.with_symbols(|_| ()).is_none());
+    }
+
+    #[cfg(feature = "code-intelligence")]
+    #[test]
+    fn a_panicking_provider_is_unavailable_to_its_clones_only() {
+        use super::{HighlightProvider, SharedLanguageProvider};
+        let provider = SharedLanguageProvider::new(Box::new(TestProvider));
+        let other = SharedLanguageProvider::new(Box::new(TestProvider));
+        let language = LanguageId::parse("rust").expect("language");
+        let retained = provider.clone();
+        assert!(
+            provider
+                .with_symbols::<()>(|_| panic!("provider failed"))
+                .is_none()
+        );
+        assert!(!retained.supports(&language));
+        assert!(retained.with_symbols(|_| ()).is_none());
+        assert!(other.supports(&language));
     }
 
     #[test]

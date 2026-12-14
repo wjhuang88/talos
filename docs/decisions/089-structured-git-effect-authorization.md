@@ -992,3 +992,58 @@ Checkout/Commit, denial/stale cases, exact-head locked CI/governance and
 independent review before activation or merge. Preserve #919 Open and retain
 the separate Push shell residual. This section does not claim production
 compatibility, successful tests, or independent acceptance.
+
+
+## I363 legacy Git command-level compatibility — accepted amendment
+
+**Accepted for implementation.** #1268, effective claim #1269, design #1272.
+On 2026-12-13, the sole maintainer accepted the I363 architecture and authorized
+implementation after the independent review, synchronized base, exact-Head CI
+and merge checks. The
+[independent security/API review](https://github.com/wjhuang88/talos/pull/1272#pullrequestreview-6324339094)
+assessed the design and existing execution boundaries. The
+[re-review](https://github.com/wjhuang88/talos/pull/1272#pullrequestreview-6324388809)
+confirmed the decision at `27810c16ab095aee3a20be2b76e501d3544bab69`.
+Production changes require separate independent security/API review before
+merge. Existing runtime refusal remains effective until the reviewed
+implementation is enabled, with native validation required for enablement.
+Historical I324 evidence remains intact, and #919 remains open.
+
+For individually reviewed root Checkout and Commit cases, proven unsupported
+fixed attribute or configuration discovery before mutation and before consumption
+of a precise mutation grant may terminate precise preparation and nominate a
+distinct direct-argv native command stage within the invocation. Nomination
+confers no Read or Execute authority. Complete precise attribute/configuration
+source reconstruction is not required for this separate command-level contract.
+Unknown effects must be disclosed, not asserted absent. Preserve supported Git's
+precise path and all existing command-level policy restrictions, explicit Deny,
+mandatory enforcement boundaries, deadlines and process supervision. Refuse if
+the command-level contract cannot honor an applicable mandatory restriction.
+
+Require a fresh trusted human single-use approval even under ordinary Allow.
+Bind the exact executable, argv, cwd, repository identity, frozen environment,
+available admitted evidence, invocation, stage and policy revision; revalidate
+before consuming the distinct proof once at matching supervised dispatch.
+No model approval, reusable grant, extra unapproved preparation reads, shell
+interpolation, writer substitution or automatic retry. No transition on ambiguous
+failure, denial, cancellation, timeout, stale identity, exhausted budget or after
+mutation. No trusted human channel means refusal. Do not reopen consumed precise
+authority. Receiver/helper shell queries and late check-attr --source remain
+refusal-only in this initial scope. This does not claim precise effect equivalence
+or OS confinement.
+
+Reuse ordinary approval presentation with a short compatibility reason, exact
+command and cwd, and disclosed command scope including possible configured
+helpers. Only single-use approval or denial. The architecture review identified
+two early root discovery regions and four fixed query forms for per-call-site
+review. The current helpers collapse failure detail, so their errors cannot
+establish eligibility. The command evaluator conservatively refuses when
+active non-Internal Deny or scoped explicit Ask cannot be enforced across unknown
+transitive effects. The current resolver and approval observation do not
+establish trusted human provenance. Production review must verify actual query
+classification, policy enforcement and approval-to-writer proof handling.
+Validate separate original Scoop Git 2.36.1 17 MiB Checkout
+and Commit fixtures and capable Git controls, including combined unsupported
+attribute/configuration queries, actual writer/effects, denial, cancellation,
+stale binding, replay and no duplicate writes. Update both READMEs and reconcile
+#919 scope without claiming historical precise-source acceptance.

@@ -107,6 +107,7 @@ impl talos_text::HighlightProvider for LoadedLanguageProvider {
             language: self.language.clone(),
             source: source.to_owned(),
         };
+        self.trace_operation("highlight");
         self.provider
             .execute_highlight(&self.module, &request)
             .unwrap_or(talos_text::HighlightResult::PlainText)
@@ -114,6 +115,14 @@ impl talos_text::HighlightProvider for LoadedLanguageProvider {
 
     fn supports(&self, language: &talos_text::LanguageId) -> bool {
         language.as_str() == self.language
+    }
+}
+
+impl LoadedLanguageProvider {
+    // Observe dispatch at the admitted instance without recording source,
+    // query arguments, filesystem paths or guest results.
+    fn trace_operation(&self, operation: &'static str) {
+        tracing::trace!(target: "talos_plugin::language", provider = ?self.language, operation, "language dispatch");
     }
 }
 
@@ -151,6 +160,7 @@ impl talos_text::SymbolProvider for LoadedLanguageProvider {
                 name: name.to_owned(),
             },
         };
+        self.trace_operation("find_symbol");
         self.provider
             .execute_symbol(&self.module, &request)
             .ok()
@@ -181,6 +191,7 @@ impl talos_text::SymbolProvider for LoadedLanguageProvider {
                 name: name.to_owned(),
             },
         };
+        self.trace_operation("find_references");
         self.provider
             .execute_symbol(&self.module, &request)
             .map_err(|e| e.to_string())
@@ -207,6 +218,7 @@ impl talos_text::SymbolProvider for LoadedLanguageProvider {
                 kind: kind.map(str::to_owned),
             },
         };
+        self.trace_operation("list_symbols");
         self.provider
             .execute_symbol(&self.module, &request)
             .map_err(|e| e.to_string())
@@ -230,6 +242,7 @@ impl talos_text::SymbolProvider for LoadedLanguageProvider {
             source: source.to_owned(),
             operation: talos_text::wasm_provider::SymbolOperation::ListImports,
         };
+        self.trace_operation("list_imports");
         self.provider
             .execute_symbol(&self.module, &request)
             .map_err(|e| e.to_string())

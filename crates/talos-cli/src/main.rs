@@ -30,6 +30,7 @@ mod history_restore;
 mod image_authorization;
 mod image_validation;
 mod init_wizard;
+mod language_routing;
 mod logging;
 mod mcp_runtime;
 mod memory_cli;

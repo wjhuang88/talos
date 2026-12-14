@@ -2,7 +2,7 @@
 
 Status: In Progress
 
-Activation and claim are effective only upon PR #1269 merge to main; until then this is a proposal.
+Activation and claim took effect on main with PR #1269.
 
 ## Collaboration Claim
 
@@ -16,9 +16,9 @@ Activation and claim are effective only upon PR #1269 merge to main; until then 
 | Claimed At | 2026-12-12 |
 | Governance Claim PR | #1269 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer approved pursuing D2 and standard approval UI. Separate acceptance of security policy is required. |
+| Authorization Evidence | Maintainer acceptance of the I363 architecture on 2026-12-13 was conditional on independent review, main synchronization, exact-Head CI and merge-time CAS. Production changes require separate independent security review. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-12 |
+| Last Updated | 2026-12-14 |
 | Handoff / Release Condition | ADR acceptance, independent security review, implementation and native acceptance required before completion; otherwise explicit governed handoff or release. |
 
 ## Selection and change control
@@ -34,3 +34,30 @@ Carry forward the I362 selection inventory. I249 retains deferred planning, I302
 5. Validate separate 17 MiB Checkout and Commit fixtures via Talos on the original Windows installation and a capable Git comparator. Verify the selected writer and repository effects. Report partial effects accurately. Update README.md, README.zh-CN.md and compatibility documentation for the verified scope.
 
 The activation PR contains governance only. #919 remains open. Product acceptance and production security review are pending.
+
+
+## Maintainer direction checkpoint — 2026-12-12
+
+The revised product target is command-level compatibility, not complete precise
+source reconstruction. See #1272 and the proposed I363 amendment in ADR-089.
+For the initial root Checkout/Commit slice, combined unsupported attribute and
+configuration discovery is not by itself a refusal condition under the proposed
+command-level contract. Existing command policy and mandatory restrictions,
+trusted human single-use approval and supervised execution remain gates.
+Original #919 precise-source evidence remains historical; revised acceptance
+requires separate native 17 MiB Checkout and Commit on the original Scoop Git
+2.36.1 installation, capable Git controls and negative authorization tests.
+No historical acceptance is claimed. Formal scope reconciliation and closure
+follow accepted amendment, independently reviewed implementation and native
+validation. This checkpoint records direction only; existing runtime refusal
+remains effective until separately accepted and implemented.
+
+
+## ADR acceptance
+
+The [accepted ADR-089 amendment](../decisions/089-structured-git-effect-authorization.md#i363-legacy-git-command-level-compatibility--accepted-amendment)
+covers the early root Checkout and Commit cases recorded in #1272. The
+architecture review approved a contract for implementation. Verify each actual
+eligibility outcome, the trusted host response and supervised proof consumption
+in the implementation review. Product validation and #919 disposition remain
+pending.

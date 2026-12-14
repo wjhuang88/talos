@@ -33,8 +33,8 @@ use crate::mode_runtime::{
 use crate::model_lifecycle::materialize_runtime_model_config;
 use crate::provider_setup::build_provider;
 use crate::registry::{
-    TuiApprovalHandler, load_explicit_plugin_tools, register_loaded_tui_plugins,
-    register_tui_permission_aware_tools,
+    TuiApprovalHandler, load_explicit_plugin_tools, register_loaded_plugins,
+    register_tui_permission_aware_tools, take_tui_languages,
 };
 use crate::session_transition::SessionPlugins;
 use crate::skill_runtime::{RuntimeSkills, apply_runtime_skills, discover_runtime_skills};
@@ -72,7 +72,6 @@ pub(crate) struct PreparedTuiRuntime {
     runtime_config: Config,
     runtime_skills: RuntimeSkills,
     plugins: SessionPlugins,
-    language_provider_context: Option<crate::registry::LoadedLanguageContext>,
     session: Session,
     workspace_root: PathBuf,
 }
@@ -99,7 +98,6 @@ impl PreparedTuiRuntime {
             mcp_runtime: self.mcp_runtime,
             runtime_skills: self.runtime_skills,
             loaded_plugin_diagnostics: self.plugins.loaded,
-            language_provider_context: self.language_provider_context,
         }
     }
 }
@@ -111,7 +109,6 @@ pub(crate) struct BuiltTuiRuntime {
     pub mcp_runtime: McpSessionRuntime,
     pub runtime_skills: RuntimeSkills,
     pub loaded_plugin_diagnostics: Arc<[LoadedPluginDiagnostic]>,
-    pub language_provider_context: Option<crate::registry::LoadedLanguageContext>,
 }
 
 impl TuiRuntimeBuilder {
@@ -202,11 +199,9 @@ impl TuiRuntimeBuilder {
         let atomic_create_capability = CapStdAtomicCreateCapability::open(&self.workspace_root)
             .ok()
             .map(|value| Arc::new(value) as talos_core::tool::SharedAtomicCreateCapability);
-        let loaded_plugins = load_explicit_plugin_tools(self.plugin_packages.as_slice())
+        let mut loaded_plugins = load_explicit_plugin_tools(self.plugin_packages.as_slice())
             .map_err(anyhow::Error::msg)?;
-        let language_provider_context = loaded_plugins
-            .iter()
-            .find_map(|(_, _, context)| context.clone());
+        let languages = take_tui_languages(&mut loaded_plugins).map_err(anyhow::Error::msg)?;
         let search =
             crate::mode_print::search_configuration::project_search_configuration(&runtime_config)?;
         let mut registry =
@@ -220,7 +215,7 @@ impl TuiRuntimeBuilder {
                     .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
                     .collect(),
                 atomic_create_capability.clone(),
-                language_provider_context,
+                languages.as_ref().map(|s| s.context.clone()),
                 search,
             )?;
         crate::registry::bind_session_worktrees(
@@ -237,9 +232,8 @@ impl TuiRuntimeBuilder {
             mcp_runtime.tools(),
             self.approval_handler.clone(),
         );
-        let (loaded_plugin_packages, language_provider_context) =
-            register_loaded_tui_plugins(&mut registry, loaded_plugins)
-                .map_err(anyhow::Error::msg)?;
+        let loaded_plugin_packages =
+            register_loaded_plugins(&mut registry, loaded_plugins).map_err(anyhow::Error::msg)?;
 
         let discovery_sources = crate::registry::discovery_sources(
             &registry,
@@ -338,6 +332,7 @@ impl TuiRuntimeBuilder {
             runtime_config,
             runtime_skills,
             plugins: SessionPlugins {
+                languages,
                 sources: discovery_sources,
                 loaded: loaded_plugin_packages
                     .into_iter()
@@ -349,7 +344,6 @@ impl TuiRuntimeBuilder {
                     })
                     .collect(),
             },
-            language_provider_context,
             session: session.clone(),
             workspace_root: self.workspace_root.clone(),
         })
