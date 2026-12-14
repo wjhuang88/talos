@@ -1,0 +1,164 @@
+//! Explicit, compare-before-publish policy changes (ADR-124).
+
+use super::{Exclusion, LIMIT, MAX_EXCLUSIONS, NAME, PENDING, Policy, parse, read};
+use crate::ResolutionLimits;
+use crate::signed::{
+    Error, Guard, Result, approval_digest, digest, discovery, guarded, local, valid_hash,
+    valid_store_id,
+};
+use serde::Serialize;
+use std::{fs, io::ErrorKind, path::Path};
+
+/// Change one managed Bundle exclusion. The operator supplies the private root.
+#[derive(Clone, Copy)]
+pub struct Request<'a> {
+    /// Absolute managed store, independent of project configuration.
+    pub root: &'a Path,
+    /// Exact Bundle ID, including for an absent package.
+    pub id: &'a str,
+    /// Set a choice or use `None` to clear it. This never authorizes execution.
+    pub exclusion: Option<Exclusion>,
+}
+
+/// Reviewable local edit. A missing digest denotes an absent policy file.
+#[derive(Serialize)]
+pub struct Preview<'a> {
+    operation: &'static str,
+    destination: &'a Path,
+    bundle_id: &'a str,
+    prior_exclusion: Option<Exclusion>,
+    requested_exclusion: Option<Exclusion>,
+    prior_sha256: Option<String>,
+    proposed_sha256: Option<String>,
+    will_write: bool,
+}
+
+impl Preview<'_> {
+    /// Bind approval to this exact preview. The caller must obtain consent separately.
+    pub fn approval_digest(&self) -> Result<String> {
+        approval_digest(self)
+    }
+}
+
+struct Plan<'a> {
+    preview: Preview<'a>,
+    replacement: Option<Vec<u8>>,
+}
+
+fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Result<Plan<'a>> {
+    if !valid_store_id(req.id) {
+        return Err(Error::Policy);
+    }
+    let input = discovery::policy_input(req.root, guard)?;
+    let mut exclusions = parse(input.as_deref()).map_err(|_| Error::Policy)?;
+    let prior = exclusions.get(req.id).copied();
+    let replacement = if prior == req.exclusion {
+        None
+    } else {
+        match req.exclusion {
+            Some(choice) => {
+                exclusions.insert(req.id.to_owned(), choice);
+            }
+            None => {
+                exclusions.remove(req.id);
+            }
+        }
+        if exclusions.len() > MAX_EXCLUSIONS {
+            return Err(Error::Policy);
+        }
+        let bytes = local::encode(&Policy {
+            schema_version: 1,
+            exclusions,
+        })?;
+        if bytes.len() > LIMIT {
+            return Err(Error::Policy);
+        }
+        Some(bytes)
+    };
+    guard.check()?;
+    let preview = Preview {
+        operation: "talos.bundle.policy.v1",
+        destination: req.root,
+        bundle_id: req.id,
+        prior_exclusion: prior,
+        requested_exclusion: req.exclusion,
+        prior_sha256: input.as_deref().map(digest),
+        proposed_sha256: replacement.as_deref().or(input.as_deref()).map(digest),
+        will_write: replacement.is_some(),
+    };
+    Ok(Plan {
+        preview,
+        replacement,
+    })
+}
+
+/// Inspect the effect of a single policy change without modifying the store.
+pub fn preview<'a>(
+    req: &Request<'a>,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Preview<'a>> {
+    guarded(limits, cancelled, |guard| Ok(plan(req, guard)?.preview))
+}
+
+/// Apply an operator-approved preview. This neither deletes files nor changes a live session.
+/// Use an operator-controlled filesystem with atomic same-directory replacement. Coordinate
+/// manual edits separately and inspect interrupted staging before retrying.
+pub fn apply(
+    req: &Request<'_>,
+    approval: &str,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<()> {
+    guarded(limits, cancelled, |guard| {
+        let plan = plan(req, guard)?;
+        if !valid_hash(approval) || plan.preview.approval_digest()? != approval {
+            return Err(Error::Consent);
+        }
+        guard.check()?;
+        let Some(bytes) = plan.replacement else {
+            return Ok(());
+        };
+        local::mkdir(req.root)?;
+        let path = req.root.join(PENDING);
+        let file = local::private_options()
+            .create_new(true)
+            .open(&path)
+            .map_err(|error| {
+                if error.kind() == ErrorKind::AlreadyExists {
+                    Error::PolicyPending
+                } else {
+                    error.into()
+                }
+            })?;
+        let mut pending = Pending(Some(&path));
+        let recheck = || {
+            guard.check()?;
+            if read(req.root, guard)?.as_deref().map(digest) != plan.preview.prior_sha256 {
+                return Err(Error::Consent);
+            }
+            guard.check()
+        };
+        recheck()?;
+        local::write_chunks(file, &bytes, guard)?;
+        if local::read(&path, LIMIT, guard)? != bytes {
+            return Err(Error::Integrity);
+        }
+        recheck()?;
+        fs::rename(&path, req.root.join(NAME))?;
+        // The pending name is free for the next writer immediately after rename.
+        pending.0 = None;
+        Ok(())
+    })
+}
+
+// Only constructed after successful exclusive creation. Preserve pre-existing files.
+struct Pending<'a>(Option<&'a Path>);
+
+impl Drop for Pending<'_> {
+    fn drop(&mut self) {
+        if let Some(path) = self.0 {
+            let _ = local::remove_file(path);
+        }
+    }
+}

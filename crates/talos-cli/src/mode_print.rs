@@ -84,9 +84,11 @@ pub(crate) async fn run_print_mode(
         workspace_root.clone(),
         search,
         &cli.plugin_packages,
+        &cli.session_languages,
         mcp_runtime.tools(),
         mcp_approval,
-    )?;
+    )
+    .await?;
 
     let provider = if fixture_mode && cli.mock && request_preview.is_none() {
         use talos_provider::mock::MockProvider;

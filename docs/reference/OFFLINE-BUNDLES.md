@@ -10,6 +10,10 @@ For a previous ZIP rehearsal, preserve the original directory. Rebuild from sour
 
 Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
 
+Only the separate `talos-language-rust` and `talos-language-python` packages with the matching ABI 2 component, license and notices support [explicit session use](LOCAL-BUNDLES.md#choose-an-installed-language). Review the publisher and selection with `talos bundle session rust` or `talos bundle session python` after installation. The combined historical package below cannot be selected this way. An already bound session keeps its admitted version across upgrades and rollback while local trust, retained bytes and operator policy permit it.
+
+To [change one exclusion](LOCAL-BUNDLES.md#record-exclusions), preview `talos bundle policy talos-language-rust disabled` and repeat with the reviewed `--approve SHA256`. Use `removed` to retain a removal decision without deleting the package or `clear` to clear the entry. Installation and rollback preserve exclusions. A locally verified version can appear as eligible in `status` while `list` excludes it from consideration.
+
 ## What the signature establishes
 
 The public `metadata/1.root.json` contains Ed25519 verification keys and the signature threshold for each role. The independently authenticated fingerprint pins that file. The root authorizes the timestamp, snapshot and targets roles. Talos checks their signatures, versions, expiry and linked digests. The targets role binds the entire TBND file to a Bundle ID, version and platform. A trusted signature establishes origin and integrity within that trust policy. It cannot guarantee safe code or grant permission to execute it.
@@ -103,14 +107,14 @@ Status checks the local TBND file and the stored evidence at the displayed UTC t
 | Eligibility | Meaning and next action |
 |---|---|
 | `unselected` | No committed selection. Trust may already have advanced. Inspect the recorded root before retrying. |
-| `eligible` | The selected inactive TBND file matches the locally known, unexpired signed record. |
+| `eligible` | The selected TBND file matches the locally known, unexpired signed record. Session use requires a separate decision. |
 | `withdrawn` | Current metadata omits or no longer matches this release. Select an eligible upgrade. |
 | `expired` | Check the clock and obtain renewed metadata under the trusted chain. |
 | `incomplete` | An update stopped before the full chain was verified or the evidence is inconsistent. Obtain a complete current copy. |
 
 Use an empty directory for a first installation. Talos checks the per-Bundle directory before accepting approval and again under the lock. Until a verified `trust.json` exists, the only recognized entries are the empty installer lock and an interrupted initialization file named for the digest of the exact first trust record. Talos can resume a matching prefix. Unexpected contents block installation and are left in place. Preserve them for inspection.
 
-After an interruption, run status, verify the request again and review a fresh approval. The next approved writer removes abandoned staging and reuses a matching complete version. Corrupt storage or a conflicting identity fails closed. Preserve the store for diagnosis. Use the existing explicit directory workflow if needed. A mirror change requires fresh approval and the same root binding.
+After an interrupted installation, run status, verify the request again and review a fresh approval. The next approved installer removes its reserved staging files and reuses a matching complete version. Leave `discovery.pending` alone and follow [policy recovery](LOCAL-BUNDLES.md#recover-an-interrupted-edit) separately. Corrupt storage or a conflicting identity fails closed. Preserve the store for diagnosis. Use the existing explicit directory workflow if needed. A mirror change requires fresh approval and the same root binding.
 
 For a missing or conflicting root, retrieve the contiguous versioned history from a trusted publisher. A single request can advance by 32 roots. If more remain, inspect the verified prefix and explicitly approve that progress, then start again from the newly recorded root. Never skip intermediate versions. Ordinary renewal keeps rollback protection. Authorized replacement of timestamp or snapshot keys invalidates the old online chain until all roles verify again.
 

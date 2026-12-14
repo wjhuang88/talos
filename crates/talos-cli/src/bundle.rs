@@ -22,6 +22,26 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Review one installed language for use during an invocation. Does not run it.
+    Session {
+        /// Canonical language name (rust or python).
+        #[arg(value_parser = language)]
+        language: Language,
+        /// Absolute private directory. Defaults to ~/.talos/bundles.
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
+    /// Preview or approve one local exclusion. Managed sessions check it before use.
+    Policy {
+        #[command(flatten)]
+        store: Store,
+        /// Record a choice or clear it without granting consent.
+        #[arg(value_enum)]
+        choice: PolicyChoice,
+        /// SHA-256 of the complete operator-reviewed policy preview.
+        #[arg(long)]
+        approve: Option<String>,
+    },
     /// Preview one language over HTTPS. Supply a reviewed approval to install it inactive.
     Download(Download),
     /// Verify the signed metadata and entire TBND file without recording trust.
@@ -34,7 +54,7 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         approve: Option<String>,
     },
-    /// Inspect the selected inactive TBND file and its offline eligibility.
+    /// Inspect the selected TBND file and its offline eligibility.
     Status(Store),
     /// Preview or approve returning to the retained eligible previous version.
     Rollback {
@@ -44,6 +64,13 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         approve: Option<String>,
     },
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub(crate) enum PolicyChoice {
+    Disabled,
+    Removed,
+    Clear,
 }
 
 #[derive(Clone, Args)]
@@ -72,9 +99,31 @@ fn language(name: &str) -> Result<Language, &'static str> {
     Language::from_name(name).ok_or("choose rust or python")
 }
 
+#[derive(Clone, Default, Args)]
+pub(crate) struct SessionChoices {
+    /// Use a reviewed installed language for this invocation. Repeat once per language.
+    #[arg(long = "use-language", value_name = "NAME=SHA256", value_parser = choice)]
+    pub(crate) choices: Vec<(Language, String)>,
+    /// Absolute private store used for the session approvals. Defaults to ~/.talos/bundles.
+    #[arg(long, value_name = "PATH", requires = "choices")]
+    pub(crate) bundle_root: Option<PathBuf>,
+}
+
+fn choice(value: &str) -> Result<(Language, String), &'static str> {
+    let (name, token) = value.split_once('=').ok_or("expected NAME=SHA256")?;
+    if token.len() != 64
+        || !token
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    {
+        return Err("expected a lowercase SHA-256 from bundle session");
+    }
+    Ok((language(name)?, token.to_owned()))
+}
+
 #[derive(Clone, Args)]
 pub(crate) struct Store {
-    /// Bundle ID, for example talos-languages.
+    /// Bundle ID, for example talos-language-rust.
     id: String,
     /// Absolute private directory. Defaults to ~/.talos/bundles.
     #[arg(long)]
@@ -114,7 +163,10 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
     let token = cancellation.clone();
     let cancellable = matches!(
         command,
-        BundleCommand::Download(_) | BundleCommand::List { .. }
+        BundleCommand::Download(_)
+            | BundleCommand::List { .. }
+            | BundleCommand::Policy { .. }
+            | BundleCommand::Session { .. }
     );
     let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
     tokio::select! {
@@ -129,11 +181,65 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
 fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
+        BundleCommand::Session { language, root } => {
+            let preview = signed::session::preview(&store_path(root)?, *language, limits, || {
+                cancellation.is_cancelled()
+            })?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "preview": preview, "approval_sha256": preview.approval_digest()?,
+                }))?
+            );
+            eprintln!(
+                "Read only. Check the publisher and initial root independently. To use this selection, pass --use-language {}=SHA256 to Talos with the same store (--bundle-root for a custom path).",
+                language.name()
+            );
+            return Ok(());
+        }
         BundleCommand::List { root } => {
             let report = signed::discovery::inspect(&store_path(root)?, None, || {
                 cancellation.is_cancelled()
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
+            return Ok(());
+        }
+        BundleCommand::Policy {
+            store,
+            choice,
+            approve,
+        } => {
+            use signed::{discovery::Exclusion, policy};
+            let root = store_path(&store.root)?;
+            let req = policy::Request {
+                root: &root,
+                id: &store.id,
+                exclusion: match choice {
+                    PolicyChoice::Disabled => Some(Exclusion::Disabled),
+                    PolicyChoice::Removed => Some(Exclusion::Removed),
+                    PolicyChoice::Clear => None,
+                },
+            };
+            let cancelled = || cancellation.is_cancelled();
+            if let Some(approval) = approve {
+                policy::apply(&req, approval, limits, cancelled)?;
+                println!(
+                    "Policy confirmed for {}. Files retained. Managed sessions check exclusions before use.",
+                    req.id
+                );
+            } else {
+                let preview = policy::preview(&req, limits, cancelled)?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "preview": preview,
+                        "approval_sha256": preview.approval_digest()?,
+                    }))?
+                );
+                eprintln!(
+                    "Read only. Review the policy change before repeating this command with --approve SHA256. A null requested_exclusion clears the entry. No uninstall or activation."
+                );
+            }
             return Ok(());
         }
         BundleCommand::Download(args) => {
@@ -257,6 +363,39 @@ impl Download {
 #[cfg(test)]
 mod tests {
     use clap::{CommandFactory, Parser};
+
+    #[test]
+    fn session_names_and_approvals_are_exact() {
+        fn parse(args: Vec<&str>) -> Result<crate::Cli, clap::Error> {
+            crate::Cli::try_parse_from(args)
+        }
+        let digest = "ab".repeat(32);
+        for name in ["rust", "python"] {
+            parse(vec!["talos", "bundle", "session", name]).expect("offline review");
+            let choice = format!("{name}={digest}");
+            parse(vec![
+                "talos",
+                "--use-language",
+                &choice,
+                "--bundle-root",
+                "/store",
+            ])
+            .expect("explicit session use");
+        }
+        for name in ["rs", "py", "Python", " rust", "go"] {
+            assert!(parse(vec!["talos", "bundle", "session", name]).is_err());
+            assert!(parse(vec!["talos", "--use-language", &format!("{name}={digest}")]).is_err());
+        }
+        for value in [
+            "rust",
+            "rust=",
+            "rust=123",
+            &format!("rust={}", digest.to_uppercase()),
+        ] {
+            assert!(parse(vec!["talos", "--use-language", value]).is_err());
+        }
+        assert!(parse(vec!["talos", "--bundle-root", "/store"]).is_err());
+    }
 
     #[test]
     fn offline_commands_parse_before_model_setup() {

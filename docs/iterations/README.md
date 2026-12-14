@@ -595,4 +595,16 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I372 Local language capabilities
 
-[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) is in Review under #616 and claim #1314. The scope is limited to language identity and read-only build diagnostics.
+[I372](I372-language-capabilities.md) / [LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) completed [#1315](https://github.com/wjhuang88/talos/pull/1315) (725841d7) for read-only language identity and build diagnostics under #616.
+
+## I373 Manage local Bundle exclusions
+
+[I373](I373-bundle-policy.md) / [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) completed in [#1317](https://github.com/wjhuang88/talos/pull/1317) at `1ae574ee` for explicit operator changes to one managed Bundle exclusion under #1189.
+
+## I374 Use installed languages in one session
+
+[I374](I374-managed-language-session.md#acceptance-on-2026-12-14) / [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) completed in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under #1189.
+
+## I375 Uninstall one managed Bundle
+
+[I375](I375-managed-bundle-uninstall.md) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) is proposed under #1189 for explicit uninstall, lease checks and recovery. Activation requires the reviewed [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.

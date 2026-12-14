@@ -1,10 +1,13 @@
-//! Signed inactive Bundles (ADR-117 through ADR-119). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 and ADR-125). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
 pub mod download;
 mod local;
+pub mod policy;
 mod profile;
+#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+pub mod session;
 mod store;
 mod target;
 #[cfg(test)]
@@ -42,6 +45,20 @@ pub enum Error {
     /// Consent was denied or inputs changed.
     #[error("explicit approval of this exact preview is required")]
     Consent,
+    /// The complete inventory or a selected language cannot support session use.
+    #[error("language unavailable, check bundle list, policy and the signed installation")]
+    Session,
+    /// The isolated language probe failed before registration.
+    #[error("installed language failed WASM admission")]
+    Guest,
+    /// The policy, Bundle ID or bounded root inventory is invalid.
+    #[error(
+        "check the Bundle ID, private store entries and discovery.json (schema 1, up to 64 IDs and 16 KiB)"
+    )]
+    Policy,
+    /// Another policy writer or an interrupted attempt owns the pending name.
+    #[error("discovery.pending already exists, wait for writers to stop and inspect the store")]
+    PolicyPending,
     /// Cancellation or deadline elapsed.
     #[error("bundle operation cancelled or timed out")]
     Cancelled,
@@ -253,10 +270,14 @@ impl Preview<'_> {
     /// SHA-256 binding the complete consent preview, including verified metadata
     /// and the previous installation state. A digest alone is not user consent.
     pub fn approval_digest(&self) -> Result<String> {
-        let mut value = serde_json::to_value(self).map_err(|_| Error::State)?;
-        value.sort_all_objects();
-        Ok(digest(&local::encode(&value)?))
+        approval_digest(self)
     }
+}
+
+fn approval_digest(preview: &impl Serialize) -> Result<String> {
+    let mut value = serde_json::to_value(preview).map_err(|_| Error::State)?;
+    value.sort_all_objects();
+    Ok(digest(&local::encode(&value)?))
 }
 
 struct Plan<'a> {

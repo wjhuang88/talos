@@ -95,7 +95,7 @@ impl Target {
         Ok(())
     }
 
-    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<PortableArchive> {
+    pub(super) fn verify_bytes(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
         if self.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
@@ -108,6 +108,11 @@ impl Target {
         if self.length != bytes.len() || self.hashes.sha256 != hex::encode(hash.finalize()) {
             return Err(Error::Integrity);
         }
+        Ok(())
+    }
+
+    pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<PortableArchive> {
+        self.verify_bytes(bytes, guard)?;
         let archive = PortableArchive::read_metered(bytes, &|| guard.check().is_err(), &|bytes| {
             guard
                 .budget

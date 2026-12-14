@@ -165,6 +165,41 @@ impl PluginLifecycle {
             .unwrap_or(PluginState::Stopped)
     }
 
+    // A verified, already probed in-memory guest has no legacy manifest,
+    // package directory or raw language_provider available to callers.
+    #[cfg(all(feature = "signed-bundles", feature = "code-intelligence"))]
+    pub(crate) fn managed_language(
+        registry: Arc<Mutex<CapabilityRegistry>>,
+        language: crate::signed::download::Language,
+        version: &str,
+    ) -> Result<Self, LifecycleError> {
+        let mut owner = Self::new(registry);
+        owner.descriptor = Some(ProviderDescriptor {
+            id: format!("plugin.{}", safe_identity(language.id())),
+            version: "1.0.0".into(),
+            provenance: Provenance::Plugin,
+            carrier: Carrier::Wasm,
+            capabilities: vec![language_capability(language.name())],
+            metadata: BTreeMap::from([
+                ("plugin.name".into(), language.id().into()),
+                ("plugin.version".into(), version.into()),
+            ]),
+        });
+        owner
+            .shared
+            .gate
+            .lock()
+            .map_err(|_| LifecycleError::Synchronization)?
+            .state = PluginState::Initialized;
+        owner.activate()?;
+        Ok(owner)
+    }
+
+    #[cfg(all(feature = "signed-bundles", feature = "code-intelligence"))]
+    pub(crate) fn language_gate(&self) -> Arc<AtomicBool> {
+        self.shared.language_provider_gate.clone()
+    }
+
     /// Load declarations only. Legacy manifests map each tool to a version 1
     /// capability; original names and versions remain in provenance/metadata.
     pub fn load(&mut self, root: &Path) -> Result<(), LifecycleError> {
@@ -340,6 +375,17 @@ fn safe_identity(text: &str) -> String {
     output
 }
 
+fn language_capability(language: &str) -> CapabilityDescriptor {
+    CapabilityDescriptor {
+        id: format!("language.{language}"),
+        version: "1.0.0".into(),
+        name: language.to_owned(),
+        provenance: Provenance::Plugin,
+        carrier: Carrier::Wasm,
+        metadata: BTreeMap::new(),
+    }
+}
+
 fn descriptor(
     manifest: &PluginManifest,
     declarations: Option<Declarations>,
@@ -402,20 +448,13 @@ fn descriptor(
         });
     }
     if let Some(language) = &manifest.language_provider {
-        let id = format!("language.{}", language.language);
-        if !seen.insert(id.clone()) {
+        let capability = language_capability(&language.language);
+        if !seen.insert(capability.id.clone()) {
             return Err(LifecycleError::Invalid(
                 "duplicate language capability".into(),
             ));
         }
-        capabilities.push(CapabilityDescriptor {
-            id,
-            version: "1.0.0".into(),
-            name: language.language.clone(),
-            provenance: Provenance::Plugin,
-            carrier: Carrier::Wasm,
-            metadata: BTreeMap::new(),
-        });
+        capabilities.push(capability);
     }
     let descriptor = ProviderDescriptor {
         id,

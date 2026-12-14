@@ -733,6 +733,32 @@ session observations separate. The CLI owns `bundle list` and local TUI scheduli
 schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
 host's private root. No discovery result enters model context, session persistence or activation.
 
+[ADR-124](../decisions/124-bundle-policy.md) adds explicit [operator edits](LOCAL-BUNDLES.md#record-exclusions)
+through `talos_plugin::signed::policy` and `talos bundle policy`. The signed feature shares the
+schema 1 reader and bounded root enumeration with discovery. The caller obtains consent to
+the exact preview. One exclusively created `discovery.pending` serializes edits across IDs.
+The editor rechecks the prior policy, syncs and verifies the new bytes, rechecks the prior
+policy again and publishes by same-directory rename. The CLI runs this before model setup.
+The runtime SDK, TUI, Desktop and installer keep read-only access to this policy. No edit
+changes a trust record, selected release, grant or producer artifact.
+
+[ADR-125](../decisions/125-managed-language-session.md) adds [session approval](LOCAL-BUNDLES.md#choose-an-installed-language).
+With `signed-bundles`, `wasm` and `code-intelligence`, `talos_plugin::signed::session` captures
+checked single-language bytes during the bounded inventory. Only `bind` can compile and probe
+these bytes after checking all choices, local eligibility and host conflicts. It returns
+runtime owners with guarded contexts and no raw guest access. The CLI prepares a private
+batch on a blocking worker. The existing symbol and highlight routes publish together.
+Only the CLI and TUI opt in. The producer owns guest build, notices, signing and publication.
+
+On every operation the managed wrapper checks the exact language, live owner, local policy,
+private paths, receipt, retained TBND digest and trust under a shared nonblocking installation
+lock. An updated trust record must authenticate the pinned target and respect the previously
+observed role versions. An unobserved intermediate root requires fresh approval. The wrapper
+releases the lock before executing WASM. Retirement withdraws the registration, rejects new
+calls and discards late results. No persistent lease, extraction or cleanup runs. The TUI
+checks the binding during local diagnostics and displays its version separately from the disk
+selection. Neither approval material nor paths enter the model or transcript.
+
 For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
 the current session command channel. `signed::discovery::is_display_label` checks the display
 syntax for both sections. `ConversationEngine::plugin_diagnostics` renders the supplied explicit

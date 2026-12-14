@@ -174,11 +174,24 @@ No production root or official endpoint ships yet. Startup does not fetch langua
 The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
 fingerprint separately and review the exact operation before approving a change. Installed bundles
-remain inactive. The v0.11.7 release predates these commands.
+are inactive by default. The v0.11.7 release predates these commands.
 
 Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDLES.md) without
 network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
 and exclusions after restart. Discovery cannot activate a guest or authorize installation.
+
+In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
+with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
+then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a
+removal decision without deleting files, or `clear` to forget the exclusion. A running managed
+provider retires when it observes an exclusion. Clearing it cannot revive that instance.
+
+To [use an installed language in one invocation](docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language),
+run `talos bundle session rust` or `talos bundle session python`. Check the publisher's initial
+root independently and review the selected version and digests. The guest can receive matching
+source for highlighting and symbol queries. Pass the reviewed `approval_sha256` for each choice,
+for example `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`.
+Omit either flag to leave that language at its default. Nothing is enabled for the next launch.
 
 ## Current Release Boundary
 
@@ -1116,8 +1129,8 @@ The TUI, print, piped input, inline and RPC use the same selection for their fou
 tools. The TUI also uses it for highlighting. Either order works. Choose one package per
 canonical language. Other languages keep their built-ins. If a selected provider stops or
 fails, the affected query may be unavailable and TUI code blocks may display as plain text.
-Omit the language directories to use only built-in parsers. Managed `.tbnd` installations
-remain inactive. See [examples and recovery](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
+Omit both language directories and `--use-language` to keep the built-in defaults.
+See [examples and recovery](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
 
 An optional versioned declaration connects a package's existing WASM tools to the offline
 capability registry (see `crates/talos-plugin/tests/fixtures/capability-demo`):

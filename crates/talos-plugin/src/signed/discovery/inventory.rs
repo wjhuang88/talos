@@ -2,6 +2,7 @@
 
 use super::super::{Selection, Trust, digest, store, trust};
 use super::*;
+use crate::archive::PortableArchive;
 use std::fs::{self, File, TryLockError};
 
 #[derive(Default, PartialEq)]
@@ -12,7 +13,7 @@ struct Inventory {
     malformed: bool,
 }
 
-fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
+fn enumerate(root: &Path, guard: &Guard<'_>, editing: bool) -> Result<Inventory> {
     guard.check()?;
     local::directory(root)?;
     let mut inventory = Inventory {
@@ -20,6 +21,11 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
         ..Inventory::default()
     };
     if inventory.present {
+        // Check the writer name before counting candidates. At capacity, a
+        // reader still reports overflow, but an editor can explain recovery.
+        if editing && local::file(&root.join(policy::PENDING))? {
+            return Err(Error::PolicyPending);
+        }
         let mut candidates = 0;
         for entry in fs::read_dir(root)? {
             guard.check()?;
@@ -33,6 +39,9 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
                 return Err(Error::Limit);
             }
             if let Some(id) = name.to_str().filter(|s| valid_store_id(s)) {
+                if editing && !local::dir(&root.join(id), true)? {
+                    return Err(Error::Path);
+                }
                 if !inventory.ids.insert(id.to_owned()) {
                     inventory.malformed = true;
                 }
@@ -44,13 +53,33 @@ fn enumerate(root: &Path, guard: &Guard<'_>) -> Result<Inventory> {
     Ok(inventory)
 }
 
-pub(super) fn collect(
+// The editor needs the same name and capacity checks as discovery, without
+// reading packages or requiring a selection to be present or healthy.
+pub(in crate::signed) fn policy_input(root: &Path, guard: &Guard<'_>) -> Result<Option<Vec<u8>>> {
+    let inventory = enumerate(root, guard, true).map_err(|e| match e {
+        Error::Limit => Error::Policy,
+        _ => e,
+    })?;
+    if inventory.malformed {
+        return Err(Error::Policy);
+    }
+    let bytes = policy::read(root, guard)?;
+    if bytes.is_some() != inventory.policy {
+        return Err(Error::Consent);
+    }
+    Ok(bytes)
+}
+
+// Keep checked bytes private to the inspector. Only the session caller retains
+// requested candidates and the returned shared locks beyond this scan.
+pub(in crate::signed) fn collect(
     root: &Path,
     sources: &[Source],
     guard: &Guard<'_>,
     report: &mut Report,
-) -> Result<()> {
-    let inventory = match enumerate(root, guard) {
+    mut capture: impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
+) -> Result<(Vec<View>, Option<Vec<u8>>)> {
+    let inventory = match enumerate(root, guard, false) {
         Ok(inventory) => inventory,
         Err(error) => {
             if matches!(error, Error::Limit) {
@@ -58,7 +87,8 @@ pub(super) fn collect(
             } else {
                 report.issue(&error, Issue::Inventory);
             }
-            return report.add_sources(sources, guard);
+            report.add_sources(sources, guard)?;
+            return Ok((Vec::new(), None));
         }
     };
     if inventory.malformed {
@@ -102,7 +132,7 @@ pub(super) fn collect(
             report.push(row);
             continue;
         }
-        match inspect_one(root, &id, guard) {
+        match inspect_one(root, &id, guard, &mut capture) {
             Ok(view) => {
                 row.version = Some(view.version.clone());
                 row.carrier = Some("wasm");
@@ -146,12 +176,12 @@ pub(super) fn collect(
             }
         }
     }
-    if enumerate(root, guard)? != inventory {
+    if enumerate(root, guard, false)? != inventory {
         report.issues.insert(Issue::Changed);
     }
-    if let Ok(before) = raw {
+    if let Ok(before) = &raw {
         match policy::read(root, guard) {
-            Ok(after) if before == after => {}
+            Ok(after) if *before == after => {}
             changed => {
                 if let Err(error) = changed {
                     report.issue(&error, Issue::Policy);
@@ -175,7 +205,9 @@ pub(super) fn collect(
             }
         }
     }
-    Ok(())
+    // The caller must reject incomplete reports. Return the exact bytes
+    // that determined eligibility, never a second policy snapshot.
+    Ok((selected, raw.ok().flatten()))
 }
 
 fn diagnosis(error: &Error) -> Evidence {
@@ -189,11 +221,38 @@ fn diagnosis(error: &Error) -> Evidence {
     }
 }
 
+#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+pub(in crate::signed) fn recheck(
+    root: &Path,
+    views: &[View],
+    policy_bytes: Option<&[u8]>,
+    guard: &Guard<'_>,
+) -> Result<()> {
+    let current = enumerate(root, guard, false)?;
+    if !current.present
+        || current.malformed
+        || current.ids.len() != views.len()
+        || current.policy != policy_bytes.is_some()
+    {
+        return Err(Error::Session);
+    }
+    for view in views {
+        if !current.ids.contains(&view.id) {
+            return Err(Error::Session);
+        }
+        view.recheck(guard)?;
+    }
+    if policy::read(root, guard)?.as_deref() != policy_bytes {
+        return Err(Error::Session);
+    }
+    guard.check()
+}
+
 fn missing() -> Error {
     std::io::Error::from(std::io::ErrorKind::NotFound).into()
 }
 
-struct View {
+pub(in crate::signed) struct View {
     _lock: File,
     base: PathBuf,
     id: String,
@@ -206,7 +265,7 @@ struct View {
 }
 
 impl View {
-    fn recheck(&self, guard: &Guard<'_>) -> Result<()> {
+    pub(in crate::signed) fn recheck(&self, guard: &Guard<'_>) -> Result<()> {
         if !local::dir(&self.base, true)?
             || !local::file(&self.base.join("install.lock"))?
             || interrupted(&self.base)?
@@ -233,10 +292,9 @@ fn interrupted(base: &Path) -> Result<bool> {
         || local::dir(&base.join("stage"), true)?)
 }
 
-fn inspect_one(root: &Path, id: &str, guard: &Guard<'_>) -> Result<View> {
-    let base = root.join(id);
+pub(in crate::signed) fn shared_lock(base: &Path) -> Result<File> {
     let path = base.join("install.lock");
-    if !local::dir(&base, true)? || !local::file(&path)? {
+    if !local::dir(base, true)? || !local::file(&path)? {
         return Err(missing());
     }
     let lock = File::open(path)?;
@@ -247,9 +305,20 @@ fn inspect_one(root: &Path, id: &str, guard: &Guard<'_>) -> Result<View> {
         TryLockError::WouldBlock => Error::Busy,
         TryLockError::Error(e) => Error::Io(e),
     })?;
-    if interrupted(&base)? {
+    if interrupted(base)? {
         return Err(missing());
     }
+    Ok(lock)
+}
+
+fn inspect_one(
+    root: &Path,
+    id: &str,
+    guard: &Guard<'_>,
+    capture: &mut impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
+) -> Result<View> {
+    let base = root.join(id);
+    let lock = shared_lock(&base)?;
     let trust = Trust::load(&base, id, guard)?.ok_or_else(missing)?;
     guard.check()?;
     let expiry = trust.expiry()?;
@@ -278,7 +347,7 @@ fn inspect_one(root: &Path, id: &str, guard: &Guard<'_>) -> Result<View> {
         Some(Err(error)) => return Err(error),
     };
     // Matching local receipts alone cannot establish an unsupported signed profile.
-    let (_, archive) = match selection.current.checked(&base, guard) {
+    let (_, archive, stored) = match selection.current.checked(&base, guard) {
         Err(Error::Unsupported) if !authenticated => return Err(Error::Archive),
         other => other?,
     };
@@ -288,6 +357,9 @@ fn inspect_one(root: &Path, id: &str, guard: &Guard<'_>) -> Result<View> {
         Some(_) if authenticated => Evidence::Verified,
         Some(_) => Evidence::Withdrawn,
     };
+    if evidence == Evidence::Verified {
+        capture(&trust, &selection, &stored, &archive)?;
+    }
     guard.check()?;
     Ok(View {
         _lock: lock,

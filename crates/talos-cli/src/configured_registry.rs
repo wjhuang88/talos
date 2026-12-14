@@ -20,8 +20,8 @@ use uuid::Uuid;
 use crate::approval::ApprovalPrompt;
 use crate::language_routing::SessionLanguages;
 use crate::registry::{
-    LoadedLanguageContext, StatusTool, load_explicit_plugin_tools, register_builtin_scheduler,
-    register_loaded_plugins, register_permission_aware_tools, take_explicit_languages,
+    LoadedLanguageContext, StatusTool, prepare_session_plugins, register_builtin_scheduler,
+    register_loaded_plugins, register_permission_aware_tools,
 };
 
 fn default_todo_tool_contributions(session_id: Uuid) -> Vec<ToolContribution> {
@@ -98,28 +98,28 @@ impl Drop for CliPlugins {
 
 /// Compose print, piped input, inline and RPC from a single private batch.
 /// Only publish after the caller finishes session-specific registration.
-pub(crate) fn build_cli_tool_registry(
+pub(crate) async fn build_cli_tool_registry(
     caller_tools: Vec<Arc<dyn AgentTool>>,
     workspace_root: PathBuf,
     search: SearchToolConfiguration,
     package_roots: &[PathBuf],
+    choices: &crate::bundle::SessionChoices,
     mcp_tools: &[Arc<dyn AgentTool>],
     approval: Arc<Mutex<ApprovalPrompt>>,
 ) -> Result<(ToolRegistry, talos_agent::PendingSchedulerActor, CliPlugins)> {
-    let mut batch = load_explicit_plugin_tools(package_roots).map_err(anyhow::Error::msg)?;
-    let languages = take_explicit_languages(&mut batch)
-        .map_err(anyhow::Error::msg)?
-        .filter(|selection| selection.has_explicit_language());
     let mut registry = build_product_tool_registry_with_search(
-        workspace_root,
+        workspace_root.clone(),
         Uuid::new_v4(),
         caller_tools,
         None,
-        languages.as_ref().map(|s| s.context.clone()),
+        None,
         search,
     )?;
     let scheduler = register_builtin_scheduler(&mut registry)?;
     register_permission_aware_tools(&mut registry, mcp_tools, approval, true);
+    let (batch, languages) =
+        prepare_session_plugins(&mut registry, &workspace_root, package_roots, choices).await?;
+    let languages = languages.filter(|selection| selection.has_explicit_language());
     let packages = register_loaded_plugins(&mut registry, batch).map_err(anyhow::Error::msg)?;
     Ok((
         registry,

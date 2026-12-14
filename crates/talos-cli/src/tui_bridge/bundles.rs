@@ -7,6 +7,16 @@ use talos_plugin::signed::discovery::{self, Kind, Report};
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
+pub(super) fn store(
+    sender: &Sender<SessionOp>,
+    fallback: impl FnOnce() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    crate::session_transition::session_plugins(sender)
+        .and_then(|plugins| plugins.languages)
+        .and_then(|languages| languages.store.clone())
+        .or_else(fallback)
+}
+
 /// Legacy explicit manifests accept free-form names. Keep unsafe labels out
 /// of the existing WASM summary as well as the local inventory.
 pub(super) fn display_packages(loaded: &[LoadedPluginDiagnostic]) -> Vec<LoadedPluginDiagnostic> {
@@ -50,10 +60,16 @@ impl Inspection {
         let cancel = CancellationToken::new();
         let token = cancel.clone();
         let directory = root.clone();
+        let languages =
+            crate::session_transition::session_plugins(&sender).and_then(|p| p.languages);
         let job = tokio::task::spawn_blocking(move || {
-            discovery::inspect(&directory, sources.as_deref(), || {
-                token.is_cancelled() || Instant::now() >= deadline
-            })
+            let cancelled = || token.is_cancelled() || Instant::now() >= deadline;
+            if let Some(languages) = languages {
+                for binding in &languages.managed {
+                    let _ = binding.recheck(cancelled);
+                }
+            }
+            discovery::inspect(&directory, sources.as_deref(), cancelled)
         });
         Self {
             sender,
@@ -78,6 +94,28 @@ impl Inspection {
             && !sender.is_closed()
             && Some(self.root.as_path()) == root
             && !self.cancel.is_cancelled()
+    }
+
+    pub(super) fn render_session(&self, mut report: Report) -> String {
+        use std::fmt::Write;
+        let mut session = String::new();
+        if let Some(languages) = crate::session_transition::session_plugins(&self.sender)
+            .and_then(|plugins| plugins.languages)
+        {
+            for binding in &languages.managed {
+                let id = binding.language().id();
+                let version = binding.version();
+                let active = binding.is_active();
+                for row in &mut report.rows {
+                    if row.bundle_id.as_deref() == Some(id) {
+                        row.loaded = Some(active && row.version.as_deref() == Some(version));
+                    }
+                }
+                let state = if active { "bound" } else { "retired" };
+                let _ = writeln!(session, "[System] Session {id} {version} {state}");
+            }
+        }
+        session + &render(&report)
     }
 }
 

@@ -45,7 +45,8 @@ impl Language {
             .ok_or(Error::Identity)
     }
 
-    fn name(self) -> &'static str {
+    /// Canonical language name accepted by the download and session commands.
+    pub fn name(self) -> &'static str {
         match self {
             Self::Rust => "rust",
             Self::Python => "python",

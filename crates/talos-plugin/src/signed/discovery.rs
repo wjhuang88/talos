@@ -1,9 +1,9 @@
 //! Read-only local Bundle diagnostics (ADR-120). No activation or install authority.
 
-mod inventory;
-mod policy;
+pub(super) mod inventory;
+pub(super) use inventory::policy_input;
 
-use super::{Error, Guard, Result, download::Language, local, valid_store_id};
+use super::{Error, Guard, Result, download::Language, local, policy, valid_store_id};
 use crate::ResolutionLimits;
 use jiff::Timestamp;
 use schemars::JsonSchema;
@@ -18,9 +18,9 @@ use std::{
 const MAX_CANDIDATES: usize = 64;
 const MAX_SOURCES: usize = 64;
 const MAX_ROWS: usize = 256;
-const MAX_READ: usize = 256 * 1024 * 1024;
-const MAX_EXPANDED: usize = 512 * 1024 * 1024;
-const DEADLINE: Duration = Duration::from_secs(30);
+pub(super) const MAX_READ: usize = 256 * 1024 * 1024;
+pub(super) const MAX_EXPANDED: usize = 512 * 1024 * 1024;
+pub(super) const DEADLINE: Duration = Duration::from_secs(30);
 
 pub(super) struct Budget {
     read: Cell<usize>,
@@ -220,9 +220,14 @@ pub(super) fn scan(
             issues: BTreeSet::new(),
             rows: Vec::new(),
         };
-        if let Err(error) =
-            inventory::collect(root, session.unwrap_or_default(), &guard, &mut report)
-                .and_then(|()| guard.check())
+        if let Err(error) = inventory::collect(
+            root,
+            session.unwrap_or_default(),
+            &guard,
+            &mut report,
+            |_, _, _, _| Ok(()),
+        )
+        .and_then(|_| guard.check())
         {
             report.issue(&error, Issue::Inventory);
         }
@@ -334,7 +339,7 @@ impl Report {
         Ok(())
     }
 
-    fn finish(&mut self) {
+    pub(super) fn finish(&mut self) {
         let complete = self.issues.is_empty();
         let mut counts = BTreeMap::new();
         for row in &self.rows {

@@ -76,6 +76,36 @@ fn duplicate_alias_and_failed_admission_leave_the_running_selection_untouched() 
     }
 }
 
+#[tokio::test]
+async fn mixed_language_conflicts_are_rejected_before_inspecting_the_store() {
+    use talos_plugin::signed::download::Language;
+
+    let root = tempfile::tempdir().expect("root");
+    let selection = crate::bundle::SessionChoices {
+        bundle_root: Some(root.path().join("unavailable")),
+        choices: vec![(Language::Rust, "0".repeat(64))],
+    };
+    let alias = fixture(root.path(), "alias", "rs", "i64.const 0");
+    let rust = fixture(root.path(), "local", "rust", "i64.const 0");
+    let a = fixture(root.path(), "zeta", "python", "i64.const 0");
+    let b = fixture(root.path(), "alpha", "python", "i64.const 0");
+    for (packages, reason) in [
+        (vec![alias], "noncanonical language"),
+        (vec![rust], r#"duplicate explicit language "rust""#),
+        (vec![a, b], r#"duplicate explicit language "python""#),
+    ] {
+        let error = crate::registry::prepare_plugins(
+            &talos_core::tool::ToolRegistry::new(),
+            &packages,
+            &selection,
+        )
+        .await
+        .err()
+        .expect("reject conflicting declarations before session binding");
+        assert!(error.to_string().contains(reason), "{error}");
+    }
+}
+
 #[test]
 fn admitted_identity_survives_manifest_change_and_guest_failure_never_retries() {
     let root = tempfile::tempdir().expect("root");
@@ -182,19 +212,21 @@ async fn cli_registry_retires_retained_symbols_and_mixed_tools_together() {
     .expect("tool");
     fs::write(root.join("x.rs"), "fn builtin_would_find_this() {}").expect("rust");
     fs::write(root.join("x.py"), "def other():\n    pass").expect("python");
-    let compose = |mcp_tools: &[Arc<dyn talos_core::tool::AgentTool>]| {
+    let compose = async |mcp_tools: &[Arc<dyn talos_core::tool::AgentTool>]| {
         build_cli_tool_registry(
             vec![],
             root.to_owned(),
             talos_tools::SearchToolConfiguration::Auto,
             std::slice::from_ref(&mixed),
+            &Default::default(),
             mcp_tools,
             Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
                 crate::registry::product_permission_engine(root.to_owned()),
             ))),
         )
+        .await
     };
-    let (registry, _scheduler, plugins) = compose(&[]).expect("prepared");
+    let (registry, _scheduler, plugins) = compose(&[]).await.expect("prepared");
     for op in [
         "list_symbols",
         "list_imports",
@@ -223,6 +255,7 @@ async fn cli_registry_retires_retained_symbols_and_mixed_tools_together() {
     );
     plugins.publish(&mut agent);
     let error = compose(std::slice::from_ref(&answer))
+        .await
         .err()
         .expect("tool collision");
     assert!(
