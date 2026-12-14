@@ -16,7 +16,7 @@
 
 [PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installation and activation remain separate.
 
-[PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) is Ready for [I373](../iterations/I373-bundle-policy.md) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
+[PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) enters In Progress only on merge of #1316 for [I373](../iterations/I373-bundle-policy.md) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

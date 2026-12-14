@@ -1,6 +1,6 @@
 # ADR-124 Operator changes to Bundle exclusions
 
-Status: Proposed for [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) in [I373](../iterations/I373-bundle-policy.md). Effective only on reviewed governance merge.
+Status: Proposed for [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) in [I373](../iterations/I373-bundle-policy.md). Effective only after review and merge of [#1316](https://github.com/wjhuang88/talos/pull/1316) to main.
 
 ## Decision
 

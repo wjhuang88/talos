@@ -1,6 +1,6 @@
 # I373 Edit one managed Bundle exclusion
 
-Status: Planned
+Status: Active
 
 [PLUGIN-002-J](../backlog/active/PLUGIN-002-J-bundle-policy.md) owns the policy editor under #1189. The assignment, activation and [ADR-124](../decisions/124-bundle-policy.md) take effect only after the reviewed governance merge.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-J explicit operator changes to one managed Bundle exclusion in the private store |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Await a numbered governance PR, independent security and API review, CI and separate maintainer approval. |
+| Governance Claim PR | #1316 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [PR #1316](https://github.com/wjhuang88/talos/pull/1316) requires independent security and API review, both governance checks, CI and a separate maintainer decision under the shared GitHub account. The assignment takes effect only on merge to main. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove isolated, approved policy changes and recovery with unchanged installs and trust. Keep offers, removal of files and runtime authority with #1189. |
