@@ -1,6 +1,6 @@
 # PLUGIN-002-K Use installed languages in one session
 
-Status: Ready
+Status: In Progress
 
 Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) and [#1189](https://github.com/wjhuang88/talos/issues/1189). [I374](../../iterations/I374-managed-language-session.md), this assignment and [ADR-125](../../decisions/125-managed-language-session.md) take effect only when the finalized governance PR merges to main.
 
@@ -8,15 +8,15 @@ Product and API Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-K explicit session use of separately installed Rust and Python Bundles with version binding and local revocation |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1318 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [PR #1318](https://github.com/wjhuang88/talos/pull/1318) requires independent security and API review, both governance checks, CI and a separate maintainer decision under the shared account. The assignment takes effect only on merge to main. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify actual dispatch in one authorized session, denial and retirement, upgrades and rollback. Keep default installation, deletion, production trust and publication with #1189. |

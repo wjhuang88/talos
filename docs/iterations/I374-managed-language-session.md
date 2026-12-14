@@ -1,6 +1,6 @@
 # I374 Use installed Rust and Python in one session
 
-Status: Planned
+Status: Active
 
 [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) under #1189 owns explicit session use of installed language Bundles. The assignment, activation and [ADR-125](../decisions/125-managed-language-session.md) take effect together only on the finalized governance merge to main.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-K explicit session use of separately installed Rust and Python Bundles with version binding and local revocation |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-14 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1318 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [PR #1318](https://github.com/wjhuang88/talos/pull/1318) requires independent security and API review, both governance checks, CI and a separate maintainer decision under the shared account. The assignment takes effect only on merge to main. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify actual dispatch in one authorized session, denial and retirement, upgrades and rollback. Keep default installation, deletion, production trust and publication with #1189. |

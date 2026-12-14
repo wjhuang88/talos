@@ -18,7 +18,7 @@
 
 [PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) completed [I373](../iterations/I373-bundle-policy.md) in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
 
-[PLUGIN-002-K](active/PLUGIN-002-K-managed-language-session.md) is Ready for [I374](../iterations/I374-managed-language-session.md) under #1189. Explicitly select installed Rust and Python for one invocation. See [ADR-125](../decisions/125-managed-language-session.md) and [Required Reads](active/PLUGIN-002-K-managed-language-session.md#required-reads).
+[PLUGIN-002-K](active/PLUGIN-002-K-managed-language-session.md) enters In Progress only on merge of #1318 for [I374](../iterations/I374-managed-language-session.md) under #1189. Explicitly select installed Rust and Python for one invocation. See [ADR-125](../decisions/125-managed-language-session.md) and [Required Reads](active/PLUGIN-002-K-managed-language-session.md#required-reads).
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
