@@ -18,7 +18,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
 | Implementation PR | #1285 |
-| Last Updated | 2026-12-13 |
+| Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Hand off immutable binary URLs, supported targets, host contract range and digests to the receiving repository. |
 
 ## Deliverable and acceptance
@@ -44,3 +44,11 @@ Continue the existing #1284 assignment from main `21ef9304e264d05707fab87457b591
 All five downloaded records from [run 49069543264](https://github.com/wjhuang88/talos/actions/runs/49069543264) matched `b2b4d79eada3c3f99a2d7198bd16b4c2df189c59` and version 0.11.7. Requalifying its Linux x86_64 musl binary with the expanded script preserved the exact binary SHA-256 `dd47e4bbbe18b64d3f3cf4e37dba34622b7203f40b661de3668a2d7fd9fe5f64` and JSON record. Require a fresh five-platform candidate run and independent review. Keep this owner in Review for the deferred release and pinned consumer CI. No change to the release trigger, trust, production code, installer, plugin producer or language routing.
 
 An independent local fixture split the two [producer CI modules](https://github.com/wjhuang88/talos-plugins/actions/runs/49071073386) into separate 0.3.0 files with their license and notices. In two otherwise empty directories, run the downloaded Linux Kit with `env -i`, local `HOME` and `XDG_CONFIG_HOME` and an empty search path. Each of `validate`, `test` and `verify` reported the exact file and sole guest digest. Neither input changed and no files were added. The Rust file SHA-256 was `43bf5f7f015f5cabfe704c3061ac66756dce83fdf9d1f8dd09f4c8684890500f` and Python was `87d00e9adbd6fca44e45460f05899cf073b73f27775b4b31886af85a6ea3d68c`. The receiving producer still needs its own per-language build and CI evidence.
+
+## Development directory qualification on 2026-12-14
+
+Continue the binary handoff under claim #1284 from `f19d5125fc15c42a24a5992dce2f10d62bb91513`. The [packager](../../../scripts/package_plugin_testkit.py) previously exercised only `verify` on development directories. For each packaged executable, run all three commands on six temporary directories. Require the exact identity and digest on success, unchanged inputs, and a normal exit with code 1, the probe identity and the expected reason on rejection. Static validation must accept intact bytes even when a dynamic response would fail. A hung process or an unrelated error fails qualification. Keep the existing TBND probes and the [author contract](../../../crates/talos-plugin-testkit/README.md#development-directory-checks).
+
+The downloaded Linux x86_64 musl candidate from [run 49337224065](https://github.com/wjhuang88/talos/actions/runs/49337224065), artifact 16779554859, reported 0.11.7 with SHA-256 `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23`. Requalification preserved its executable and JSON record byte for byte. Two runs each on that executable and a local debug build passed 72 command checks in total. All eight over-budget dynamic calls reported a 500 ms execution timeout. Each subsequent check of a valid ABI 2 guest succeeded in a fresh process. This tests bounded execution and process exit. Operator cancellation and live session recovery require separate evidence.
+
+Repeat the [release script tests](../../../scripts/test_plugin_testkit_release.py) and five native Kit jobs on the reviewed candidate before merge. Keep B in Review for the deferred publication and the [receiving workflow](https://github.com/wjhuang88/talos-plugins/issues/4). No release trigger, runtime, signer or compatibility record change.

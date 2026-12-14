@@ -10,11 +10,68 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-from package_plugin_testkit import check_archive, qualify_archive
+from package_plugin_testkit import check_archive, check_directory, qualify_archive, qualify_directories
 from verify_plugin_testkit_release import verify
 
 
 class TestKitRelease(unittest.TestCase):
+    def test_directory_matrix_keeps_static_dynamic_and_recovery_cases(self):
+        with patch("package_plugin_testkit.check_directory") as check:
+            qualify_directories("kit", Path("."))
+        cases = [(call.args[2], call.kwargs) for call in check.call_args_list]
+        self.assertEqual(len(cases), 6)
+        self.assertIn(b"i32.const 1)", cases[0][0])
+        self.assertEqual(cases[0][1], {})
+        self.assertTrue(cases[1][1]["damaged"])
+        self.assertIn(b"i32.const 99)", cases[2][0])
+        self.assertIn("unsupported provider ABI version", cases[2][1]["errors"])
+        self.assertIn(b"i64.const 0", cases[3][0])
+        self.assertIn("provider response decode failed", cases[3][1]["errors"])
+        self.assertIn(b"loop", cases[4][0])
+        self.assertIn("execution timed out", cases[4][1]["errors"])
+        self.assertIn(b"talos_language_alloc", cases[5][0])
+        self.assertEqual(cases[5][1], {})
+
+    def test_directory_checks_reject_duplicate_reports_and_mutated_inputs(self):
+        def inspect(args, *, cwd, **kwargs):
+            _, action, directory = args
+            self.assertEqual(directory, Path(cwd))
+            self.assertEqual(kwargs["timeout"], 30)
+            seen.append(action)
+            if action == affected and defect == "mutation":
+                (directory / "extra").touch()
+            data = (directory / "provider.wat").read_bytes()
+            line = f"release-probe 1.0.0 sha256:{hashlib.sha256(data).hexdigest()}\n"
+            if action == affected and defect == "report":
+                line += line
+            return subprocess.CompletedProcess(args, 0, line, "")
+
+        for affected in ("validate", "test", "verify"):
+            for defect in ("report", "mutation"):
+                seen = []
+                with self.subTest(action=affected, defect=defect), tempfile.TemporaryDirectory() as tmp:
+                    with patch("package_plugin_testkit.subprocess.run", side_effect=inspect):
+                        with self.assertRaisesRegex(ValueError, affected):
+                            check_directory("kit", Path(tmp), b"guest")
+                self.assertEqual(seen[-1], affected)
+
+    def test_dynamic_failure_requires_guest_diagnostic_and_normal_exit(self):
+        def inspect(args, **kwargs):
+            _, action, _ = args
+            if action == "validate":
+                report = f"release-probe 1.0.0 sha256:{hashlib.sha256(guest).hexdigest()}\n"
+                return subprocess.CompletedProcess(args, 0, report, "")
+            return subprocess.CompletedProcess(args, code, out, err)
+
+        guest = b"invalid response"
+        error = "release-probe: language probe\nprovider response decode failed"
+        for code, out, err in ((0, "", error), (-1, "", error), (1, "success", error),
+                               (1, "", "provider response decode failed"), (1, "", "release-probe: language probe")):
+            with self.subTest(code=code, out=out, err=err), tempfile.TemporaryDirectory() as tmp:
+                with patch("package_plugin_testkit.subprocess.run", side_effect=inspect):
+                    with self.assertRaisesRegex(ValueError, "test"):
+                        check_directory("kit", Path(tmp), guest, errors=("provider response decode failed",))
+
     def test_qualification_includes_both_single_provider_files(self):
         with patch("package_plugin_testkit.check_archive") as check:
             qualify_archive("kit", Path("."))

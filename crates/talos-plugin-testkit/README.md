@@ -18,6 +18,12 @@ The reader checks every entry, canonical paths, host protocol 1, language capabi
 
 `test` and `verify` run all static checks first. They then invoke each provider on the source text `42` through the production WASM runtime with bounded resources. For a TBND file the Kit probes the validated bytes and compares the reported ABI with the declared value. A valid plain-text or span response passes. No model credentials, user configuration or installed Talos application are required. The checks establish local conformance only. Publisher authentication, installation, native helpers and session composition have separate acceptance gates.
 
+## Development directory checks
+
+For a schema 1 directory, compare the single output line with the expected Bundle name, version and provider digest. An intact directory can pass `validate` even if its guest reports an unsupported ABI, returns an invalid response or exceeds the execution budget. Run `test` or `verify` as well. If the digest differs, rebuild the package from the intended module before trying any of the three commands.
+
+The [binary qualification script](../../scripts/package_plugin_testkit.py) runs all three commands on ABI 1 and 2 examples and checks their failure diagnostics on separate fixtures. An over-budget guest must return a runtime timeout or fuel error. A timeout of the test process itself fails the check. Each command starts a new process.
+
 ## Check one language
 
 Run the Kit against the exact file you intend to distribute. For a single-provider file the report contains two lines. Compare the first line with the expected Bundle ID, version and complete file SHA-256. Compare the second line with the expected component ID, capability, ABI and the SHA-256 from the independent WASM build. For example, a Rust file can use `talos-language-rust` for both IDs and `language.rust` for the capability.
