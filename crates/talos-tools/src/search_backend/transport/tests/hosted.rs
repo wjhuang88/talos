@@ -835,15 +835,24 @@ async fn hosted_search_documentary_text_results_remain_terminal_refusals() {
             "excerpts": ["text"]
         }]
     });
-    for (profile, name, result) in [
+    for (profile, name, arguments, properties, required, result) in [
         (
             Profile::Parallel,
             "web_search",
+            json!({"objective": "fixture query", "search_queries": ["fixture query"]}),
+            json!({
+                "objective": {"type": "string"},
+                "search_queries": {"type": "array", "items": {"type": "string"}}
+            }),
+            json!(["objective", "search_queries"]),
             json!({"content":[{"type":"text","text":parallel.to_string()}]}),
         ),
         (
             Profile::Exa,
             "web_search_exa",
+            json!({"query": "fixture query", "numResults": 5}),
+            json!({"query": {"type": "string"}, "numResults": {"type": "number"}}),
+            json!(["query"]),
             json!({"content":[{
                 "type":"text",
                 "text":"Title: fixture\nURL: https://result.invalid/page\nHighlights:\ntext",
@@ -851,17 +860,37 @@ async fn hosted_search_documentary_text_results_remain_terminal_refusals() {
             }]}),
         ),
     ] {
+        let mut tool = descriptor(name);
+        tool["inputSchema"]["properties"] = properties;
+        tool["inputSchema"]["required"] = required;
+        let schema = tool["inputSchema"].clone();
         let server = Server::new(vec![
             init_response(),
             initialized_response(),
-            tool_response(name),
+            rpc(2, json!({"tools":[tool]})),
             rpc(3, result),
         ]);
+        let prepared = prepare_search(&server, profile, "fixture query".into())
+            .expect("prepare fixture")
+            .with_documentary_fixture(
+                arguments.as_object().expect("fixture arguments").clone(),
+                schema,
+            )
+            .expect("prepare documentary fixture");
+        let (_session, authority) = admit_once(prepared.manifest(), "fixture query");
         assert!(matches!(
-            execute_search(&server, profile).await,
+            prepared.execute(authority, dns(server.port)).await,
             Err(HostedError::Result)
         ));
         assert_eq!(server.count(), 4);
+        let raw = server.request(3);
+        let (_, body) = raw.split_once("\r\n\r\n").expect("split fixture HTTP");
+        let call: Value = serde_json::from_str(body).expect("decode fixture call");
+        assert_eq!(
+            call,
+            json!({"jsonrpc":"2.0","id":3,"method":"tools/call",
+                "params":{"name":name,"arguments":arguments}})
+        );
     }
 }
 
