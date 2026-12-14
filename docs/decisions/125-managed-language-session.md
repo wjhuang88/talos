@@ -1,6 +1,6 @@
 # ADR-125 Explicit session use of installed language Bundles
 
-Status: Proposed for [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) in [I374](../iterations/I374-managed-language-session.md). Effective only on reviewed merge of [#1318](https://github.com/wjhuang88/talos/pull/1318) to main.
+Status: Accepted for [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) in [I374](../iterations/I374-managed-language-session.md). Effective on the reviewed merge of [#1318](https://github.com/wjhuang88/talos/pull/1318) to main at `b5faf6b0`.
 
 ## Decision
 

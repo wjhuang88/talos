@@ -24,13 +24,39 @@ Use an absolute, operator-controlled directory for `STORE`. The default is `~/.t
 | `exclusion` | The operator's `disabled` or `removed` intent. Null means no observed entry. Check for policy errors before interpreting it. |
 | `conflict` | Different sources with the same component ID. Identical canonical directory and component pairs count once. A shared language name alone does not cause a collision. No source wins by order. |
 | `eligible` | True only for a verified managed selection with a complete inventory, no exclusion and no conflict. Null indicates uncertainty or a source outside managed eligibility. |
-| `loaded` | True only for actual host observations of use. Without session evidence this is null. Managed installations remain inactive. |
+| `loaded` | Null without session evidence. In the TUI a managed row matches a bound package ID and version. The next operation still requires local admission. |
 
 No command here activates a provider, executes a helper, probes a WASM function, downloads metadata, modifies a lock file or grants permission. The check uses cached roles and cannot see subsequent remote withdrawals. A future operation must revalidate its own inputs.
 
+## Choose an installed language
+
+Use a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the single-language packages first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
+
+```sh
+talos bundle session rust
+talos bundle session python
+```
+
+Check the publisher's initial root fingerprint through an independent trusted channel. A familiar package ID can belong to a different publisher. Review the exact private store, source, language, component, ABI, release, current root, expiry, trust, selection, receipt, archive and module hashes. Keep the preview private. The selected guest can receive matching source text for highlighting and symbol queries. Do not copy an approval from a model or use the digest from an installation.
+
+If you agree, set `RUST_SHA` and `PYTHON_SHA` to the respective reviewed `approval_sha256` values. Choose either package or both. Each value binds the complete session preview. For a custom private directory add `--root "$STORE"` to each preview and `--bundle-root "$STORE"` to the invocation.
+
+```sh
+talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"
+talos --print --use-language python="$PYTHON_SHA" "List imports in main.py"
+```
+
+Use only `rust` and `python`, once each, with 64 lowercase hexadecimal digits. Talos loads the approved bytes from memory without extracting them or installing anything. The invocation keeps the choices in memory. Each replacement runtime must verify the same choices again. A changed preview requires a new explicit decision. Restart without the flags to use the defaults.
+
+In the TUI, `/plugins` shows a `Session` line with the pinned version and a separate `Managed` row for the current disk selection. After an upgrade these versions can differ. A `bound` guest still needs to pass the next check. A `retired` guest cannot run again in that runtime. An upgrade or rollback never redirects a live guest to new code.
+
+Each operation checks the local policy, private paths, retained release and current trust after waiting for the provider. A busy installer may make one call unavailable. Retry after it finishes. A missing file, changed retained bytes, invalid policy, observed exclusion, expired trust, withdrawal or unverifiable root transition retires the binding. Refresh the signed evidence through a separately approved installation if needed, verify the publisher and preview again. Keep the existing store for diagnosis. See [language recovery](LANGUAGE-PROVIDER-DISTRIBUTION.md#installed-languages) for failed queries.
+
+Offline checks see only persisted decisions. If a disable and a clear both occur between observations, schema 1 has no record of the interval. An already admitted call may finish under its existing limits. To ensure a stopped runtime cannot do further work, end it before clearing the exclusion. There is no background refresh or immediate notice of a remote withdrawal.
+
 ## Record exclusions
 
-Use `bundle policy` to change the discovery preference for one managed ID, even if the package is missing or damaged. Choose `disabled` to exclude the package, `removed` to remember a removal decision, or `clear` to forget that choice. All three leave installed files, selected versions, trust history and running sessions alone. Explicit installations still work. These choices have no effect on a built-in provider or a directory passed with `--plugin`.
+Use `bundle policy` to change the preference for one managed ID, even if the package is missing or damaged. Choose `disabled` to exclude the package, `removed` to remember a removal decision, or `clear` to forget that choice. All three leave installed files, selected versions and trust history alone. Managed sessions check the policy before use and during local diagnostics. Clearing a record never activates a provider. Explicit installations still work. These choices have no effect on a built-in provider or a directory passed with `--plugin`.
 
 First preview the change. This example excludes Python in the default private store. For a different store, pass the same absolute `--root` to every command.
 
@@ -88,7 +114,7 @@ After a successful session switch, run `/plugins` again. The WASM package list a
 
 When session evidence is unavailable, the WASM summary reports `unknown` and retains the MCP and hook counts. An open session can still show managed files alone. A closed command channel cannot receive a fresh inventory. Resume a session and retry.
 
-A package registration does not establish which provider handled an operation. The TUI selects the [explicit language provider](LANGUAGE-PROVIDER-DISTRIBUTION.md#explicit-tui-language-selection) by canonical language. Highlighting and symbol tools switch together on successful publication. Duplicate explicit language assignments prevent setup even if the component IDs differ. If a switch fails after the old runtime stops, resume or start a new session before using language tools again. Managed packages remain inactive.
+A package registration does not establish which provider handled an operation. The TUI selects the [explicit language provider](LANGUAGE-PROVIDER-DISTRIBUTION.md#explicit-tui-language-selection) by canonical language. Highlighting and symbol tools switch together on successful publication. Duplicate explicit language assignments prevent setup even if the component IDs differ. If a switch fails after the old runtime stops, resume or start a new session before using language tools again.
 
 The inventory stops at 64 candidates plus the optional policy file, 64 combined host records, 256 rows, 256 MiB of cumulative reads, 512 MiB of declared expansion or a cooperative 30-second deadline. Invalid entries count. A failed package leaves other verified observations visible. Missing evidence, a changed store, partial inventory, invalid policy or cancellation prevents positive decisions. Use `bundle status` for one known ID when a scan exceeds these limits. That command checks the selected file and cached metadata independently of discovery exclusions and conflicts. Its detailed output may contain private origins. Avoid posting it publicly.
 

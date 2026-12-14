@@ -274,6 +274,9 @@ pub(crate) struct Cli {
     )]
     plugin_packages: Vec<PathBuf>,
 
+    #[command(flatten)]
+    session_languages: bundle::SessionChoices,
+
     #[arg(
         short = 'a',
         long = "attach",
@@ -410,6 +413,15 @@ pub(crate) struct Cli {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    let choices = &cli.session_languages.choices;
+    if choices.len() > 2 || (choices.len() == 2 && choices[0].0 == choices[1].0) {
+        anyhow::bail!("choose each installed language at most once");
+    }
+    if !choices.is_empty()
+        && (cli.command.is_some() || cli.repl || matches!(cli.mode, Some(Mode::McpServer)))
+    {
+        anyhow::bail!("--use-language requires print, piped input, inline, RPC or the TUI");
+    }
     if matches!(cli.command, Some(TalosCommand::ClipboardImageWorker)) {
         return clipboard_image::worker();
     }

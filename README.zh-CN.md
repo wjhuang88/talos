@@ -263,7 +263,15 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 用 `talos bundle policy talos-language-rust disabled` 预览[本地排除设置](docs/reference/LOCAL-BUNDLES.md#record-exclusions)。
 核对目录、包 ID 和变更后，在原命令后加 `--approve` 和预览中的确认摘要。将 `disabled` 换成
-`removed` 可记录移除意向并保留文件，换成 `clear` 可清除这条记录。以上操作都不会改变运行中的会话。
+`removed` 可记录移除意向并保留文件，换成 `clear` 可清除这条记录。
+会话中的托管插件一旦发现排除记录就会停用，清除记录也不会让该实例重新运行。
+
+要[仅在本次运行中使用已安装的语言包](docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language)，
+先执行 `talos bundle session rust` 或 `talos bundle session python`。通过独立渠道核对发布者的初始根指纹，
+检查来源、版本和文件摘要。所选插件可以收到对应语言的源码，用于高亮和符号查询。
+分别将预览中的 `approval_sha256` 作为确认摘要，例如
+`talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`。
+只需一种语言时省略另一项。下次启动需要重新指定。
 
 ## 开发
 
@@ -723,7 +731,7 @@ talos --print --plugin /path/to/rust --plugin /path/to/python "列出这个项�
 TUI、打印、管道输入、行内和 RPC 模式的四个符号工具按语言选择插件，TUI 的代码高亮也使用同一选择。
 两个目录的顺序可以互换。每种语言只能选一个包，其他语言继续使用内置实现。
 插件停止或调用失败时，相应的符号查询可能不可用，TUI 会保留代码原文。
-省略语言包目录即可使用内置解析器。托管目录内的 `.tbnd` 安装后仍未激活。
+同时省略语言包目录和 `--use-language` 即可保留内置解析器的默认行为。
 详见[语言选择与恢复](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)。
 
 ## MCP 工具

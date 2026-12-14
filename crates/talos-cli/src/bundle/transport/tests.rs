@@ -469,3 +469,95 @@ async fn timeout_during_metadata_never_writes_or_starts_a_payload() -> Result<()
     );
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn downloaded_selections_are_offline_and_gated_by_the_runtime_publication() -> Result<()> {
+    use crate::bundle::SessionChoices;
+    use crate::registry::{prepare_plugins, take_explicit_languages};
+    use signed::download::Language;
+    use talos_text::{HighlightProvider, LanguageId};
+
+    let temp = tempfile::tempdir()?;
+    let root = private_root(&temp)?;
+    let mut approvals = SessionChoices {
+        bundle_root: Some(root.clone()),
+        ..Default::default()
+    };
+    for language in [Language::Rust, Language::Python] {
+        let lang = language.name();
+        let files = repository::create(lang, [V1, V2]);
+        let pin = hash(&files["metadata/1.root.json"]);
+        let server = Server::new(move |path| {
+            response(&files, path.trim_start_matches(&format!("/{lang}/")))
+        })
+        .await?;
+        let mut request = args(lang, &pin, &root, V1)?;
+        let offer = invoke(&request, &server).await?.expect("preview");
+        request.approve = Some(offer["approval_sha256"].as_str().expect("approval").into());
+        invoke(&request, &server).await?;
+        drop(server);
+        let preview = signed::session::preview(&root, language, Default::default(), || false)?;
+        approvals
+            .choices
+            .push((language, preview.approval_digest()?));
+    }
+    let before = snapshot(&root)?;
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../talos-plugin/tests/fixtures")
+        .canonicalize()?;
+    let demo = fixture.join("read-only-demo");
+    let rust = LanguageId::parse("rust").expect("rust");
+    let python = LanguageId::parse("python").expect("python");
+    let registry = crate::mode_print::configured_registry::build_print_tool_registry_with_search(
+        vec![],
+        temp.path().to_owned(),
+        talos_tools::SearchToolConfiguration::Auto,
+    )?;
+    // Built-ins count alongside explicit packages, before the first managed ABI probe.
+    let count = crate::registry::discovery_sources(&registry, &[], &[]).len();
+    assert!((1..64).contains(&count));
+    let mut packages = Vec::new();
+    for i in count..=64 {
+        let dir = temp.path().join(format!("demo-{i}"));
+        fs::create_dir(&dir)?;
+        fs::copy(demo.join("demo.wat"), dir.join("demo.wat"))?;
+        let manifest = fs::read_to_string(demo.join("talos-plugin.toml"))?;
+        fs::write(
+            dir.join("talos-plugin.toml"),
+            manifest.replace("read-only-demo", &format!("demo-{i}")),
+        )?;
+        packages.push(dir.canonicalize()?);
+    }
+    assert!(
+        prepare_plugins(&registry, &packages, &approvals)
+            .await
+            .is_err()
+    );
+    packages.pop();
+    let mut batch = prepare_plugins(&registry, &packages, &approvals).await?;
+    let active = take_explicit_languages(&mut batch)
+        .map_err(anyhow::Error::msg)?
+        .expect("prepared");
+    assert_eq!(active.store.as_deref(), Some(root.as_path()));
+    assert_eq!(active.managed.len(), 2);
+    assert!(!active.context.supports(&rust));
+    active.publish();
+    assert!(active.context.supports(&rust));
+    assert!(active.context.supports(&python));
+    assert!(
+        prepare_plugins(&registry, &[fixture.join("language-provider")], &approvals)
+            .await
+            .is_err()
+    );
+    approvals.choices.reverse();
+    approvals.choices[1].1 = "0".repeat(64);
+    assert!(prepare_plugins(&registry, &[], &approvals).await.is_err());
+    assert!(active.context.supports(&rust));
+    let retained = active.context.clone();
+    active.retire();
+    assert!(active.managed.iter().all(|binding| !binding.is_active()));
+    assert!(!retained.supports(&python));
+    assert!(retained.with_symbols(|_| ()).is_none());
+    assert_eq!(before, snapshot(&root)?);
+    Ok(())
+}

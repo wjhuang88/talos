@@ -5,8 +5,19 @@ use download::{Language, Request as Online};
 const BASE: &str = "https://plugins.example.org/rust/";
 const RUST_ID: &str = "talos-language-rust";
 
+#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+#[path = "session_tests.rs"]
+mod session_tests;
+
 fn portable(version: &str, change: impl FnOnce(String) -> String) -> Test<Vec<u8>> {
-    let wasm = module()?;
+    language_archive(version, module()?, change)
+}
+
+fn language_archive(
+    version: &str,
+    wasm: Vec<u8>,
+    change: impl FnOnce(String) -> String,
+) -> Test<Vec<u8>> {
     let mut manifest = format!(
         r#"schema_version = 3
 [bundle]

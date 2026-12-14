@@ -308,13 +308,14 @@ async fn run_with_bundle_root(
         clipboard_staging.retain_pending(&engine.pending_image_attachments);
         tokio::select! {
             result = async { inspection.as_mut().expect("active inspection").result().await }, if inspection.is_some() => {
+                let current = sq_tx_watch.borrow();
                 if let Some(scan) = inspection.take()
-                    && scan.current(&sq_tx_watch.borrow(), bundle_root().as_deref())
+                    && scan.current(&current, bundles::store(&current, &bundle_root).as_deref())
                 {
                     match result {
                         Ok(report) => {
                             let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-                                source: MessageSource::System, text: bundles::render(&report),
+                                source: MessageSource::System, text: scan.render_session(report),
                             }));
                         }
                         Err(message) => emit_bridge_error(&ui_tx, message),
@@ -367,7 +368,7 @@ async fn run_with_bundle_root(
                             // The command may already have observed the new sender before
                             // this watch notification won the select.
                             inspection = inspection.filter(|scan| {
-                                scan.current(&current_sender, bundle_root().as_deref())
+                                scan.current(&current_sender, bundles::store(&current_sender, &bundle_root).as_deref())
                             });
                             let _ = ui_tx.send(UiOutput::CompactionPending(false));
                             clipboard_cancel.cancel();
@@ -467,7 +468,7 @@ async fn run_with_bundle_root(
                             if msg.split(' ').next() == Some("/plugins") {
                                 let sender = sq_tx_watch.borrow().clone();
                                 let plugins = crate::session_transition::session_plugins(&sender);
-                                inspection = match (sender.is_closed(), bundle_root()) {
+                                inspection = match (sender.is_closed(), bundles::store(&sender, &bundle_root)) {
                                     (true, _) => None,
                                     (false, Some(root)) => Some(bundles::Inspection::start(
                                         sender, root, plugins.as_ref().map(|p| p.sources.clone()),

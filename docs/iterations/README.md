@@ -603,4 +603,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I374 Use installed languages in one session
 
-[I374](I374-managed-language-session.md) / [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) becomes Active only on merge of #1318 for explicit use of installed Rust and Python under #1189.
+[I374](I374-managed-language-session.md) / [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) is in Review under claim #1318 for explicit use of installed Rust and Python under #1189.

@@ -162,6 +162,36 @@ impl Trust {
         self.targets.as_ref().ok_or(Error::State)
     }
 
+    // Follow authenticated progress from the last observed chain. The local
+    // record only retains one root, so a gap requires fresh session approval.
+    #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+    pub(super) fn successor(&self, next: &Self, now: Timestamp) -> Result<()> {
+        if next.initial != self.initial || next.bundle_id != self.bundle_id || !next.complete {
+            return Err(Error::State);
+        }
+        let mut prior = self.clone();
+        let mut tuf =
+            TrustedMetadata::new(&canonical(&self.root)?, now).map_err(|_| Error::Signature)?;
+        let root = canonical(&next.root)?;
+        if next.root.signed.version != self.root.signed.version {
+            next.root.strict(&next.root, Some(&self.root), false)?;
+            tuf.update_root(&root).map_err(|_| Error::Rotation)?;
+            prior.advance(next.root.clone())?;
+        }
+        if canonical(&prior.root)? != root || prior.history_sha256 != next.history_sha256 {
+            return Err(Error::Replay);
+        }
+        if next.expiry()? <= now {
+            return Err(Error::Expired);
+        }
+        for role in [&next.timestamp, &next.snapshot, &next.targets] {
+            let role = role.as_ref().ok_or(Error::State)?;
+            prior.verify_child(&mut tuf, role, &canonical(role)?, now)?;
+            prior.advance(role.clone())?;
+        }
+        Ok(())
+    }
+
     fn verify_child(
         &self,
         tuf: &mut TrustedMetadata,

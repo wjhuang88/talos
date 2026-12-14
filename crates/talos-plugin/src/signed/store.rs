@@ -33,6 +33,14 @@ pub(super) struct Receipt {
 }
 
 impl Receipt {
+    #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+    pub(super) fn origin(&self) -> Result<&str> {
+        self.https_source
+            .as_deref()
+            .or_else(|| self.source.as_deref()?.to_str())
+            .ok_or(Error::State)
+    }
+
     fn validate(&self, id: &str, pin: &str) -> Result<()> {
         self.release.validate(id)?;
         match (self.schema_version, &self.source, &self.https_source) {
@@ -61,14 +69,14 @@ impl Receipt {
     }
 
     fn read(&self, base: &Path, guard: &Guard<'_>) -> Result<Vec<u8>> {
-        self.checked(base, guard).map(|(bytes, _)| bytes)
+        self.checked(base, guard).map(|(bytes, _, _)| bytes)
     }
 
     pub(super) fn checked(
         &self,
         base: &Path,
         guard: &Guard<'_>,
-    ) -> Result<(Vec<u8>, PortableArchive)> {
+    ) -> Result<(Vec<u8>, PortableArchive, Self)> {
         let path = base.join("versions").join(self.version());
         if !local::dir(&base.join("versions"), true)? || !local::dir(&path, true)? {
             return Err(missing(guard));
@@ -84,7 +92,7 @@ impl Receipt {
         if self.https_source.is_some() || stored.https_source.is_some() {
             download::check_language(&archive)?;
         }
-        Ok((bytes, archive))
+        Ok((bytes, archive, stored))
     }
 }
 

@@ -1,8 +1,8 @@
 # I374 Use installed Rust and Python in one session
 
-Status: Active
+Status: Review
 
-[PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) under #1189 owns explicit session use of installed language Bundles. The assignment, activation and [ADR-125](../decisions/125-managed-language-session.md) take effect together only on the finalized governance merge to main.
+[PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) under #1189 owns explicit session use of installed language Bundles. The assignment, activation and [ADR-125](../decisions/125-managed-language-session.md) took effect together on main at `b5faf6b0` through [#1318](https://github.com/wjhuang88/talos/pull/1318).
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active
 | Source Issue | #1189 |
 | Governance Claim PR | #1318 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [PR #1318](https://github.com/wjhuang88/talos/pull/1318) requires independent security and API review, both governance checks, CI and a separate maintainer decision under the shared account. The assignment takes effect only on merge to main. |
+| Authorization Evidence | [#1318](https://github.com/wjhuang88/talos/pull/1318) established the claim at b5faf6b0 after [independent review](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7694827233), [CI](https://github.com/wjhuang88/talos/actions/runs/49260239541) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7697854274). The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify actual dispatch in one authorized session, denial and retirement, upgrades and rollback. Keep default installation, deletion, production trust and publication with #1189. |
@@ -38,3 +38,11 @@ Keep I164 paused, I249 Planned and deferred, and I277, I302 and I318 in Review f
 Use the pinned toolchain and tracked lockfile. Run formatting, locked plugin and CLI tests, reduced feature builds, strict Clippy, [MSVC test compilation](../sop/LOCAL-DEV.md), both governance validators and `./scripts/release_preflight.sh`. Record native CI, five standalone Kit jobs and downloaded file verification. Require independent security and API review and a separate maintainer decision for the exact implementation. Treat fixture results, installed candidate results and released-byte acceptance separately.
 
 Stop on any unintended guest execution, cross-language input, authority change, missed observed exclusion, stale publication or protocol regression. Withdraw managed admission and retain the evidence. Keep the existing stores, fallback behavior, explicit loading and all release gates. No startup install, automatic activation, production key, native execution, durable cleanup, grammar migration, Desktop or embedded runtime activation or release.
+
+## Review on 2026-12-14
+
+The [implementation report](../backlog/active/PLUGIN-002-K-managed-language-session.md#review-on-2026-12-14) separates control results, live dispatch, retirement and signed candidate inputs. Baseline CLI parsing rejected the new arguments, and the binding tests initially had no session API. The candidate covers the preview, explicit choices, local revocation and version-specific diagnostics. Reduced builds exposed a lifecycle test using a context method without its required code-intelligence feature. Keep activation and withdrawal checks in the WASM-only build and test shared contexts where available.
+
+The first local preflight failed when the Git daemon fixture refused the connection. The isolated workspace test and a full preflight rerun passed. In the terminal harness, fixed delays sometimes advanced before inspection or transition finished. Repeated the five configurations and the upgrade sequence with waits for the actual local result, rollback or new session. The [review record](../backlog/active/PLUGIN-002-K-managed-language-session.md#review-on-2026-12-14) covers the policy snapshot, source limit and early route checks.
+
+The claim merge's macOS local-storage test reproduced the [separate SDK issue](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7698709035). [Attempt 2 passed all 12 jobs](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7699692308). Retain the first failure and keep the root cause with #1305. Record the exact implementation commit, final local validation, producer hashes, native jobs, downloaded Kit evidence, independent reviews and maintainer decision on the implementation PR and linked issues. #1189 and #616 stay open.
