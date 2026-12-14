@@ -30,6 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Proposed | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) requires reviewed [#1321](https://github.com/wjhuang88/talos/pull/1321) merge. |
 | [125: Explicit session use of installed languages](125-managed-language-session.md) | Accepted | #1189 [I374](../iterations/I374-managed-language-session.md) effective with #1318 at `b5faf6b0`. |
 | [124: Operator changes to Bundle exclusions](124-bundle-policy.md) | Accepted | #1189 explicit policy updates in [I373](../iterations/I373-bundle-policy.md) under #1316. No removal or activation. |
 | [123: Local language capabilities](123-language-capabilities.md) | Accepted | #616 local language inventory in [I372](../iterations/I372-language-capabilities.md). No provider execution or download. |

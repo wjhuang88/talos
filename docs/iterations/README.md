@@ -603,4 +603,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I374 Use installed languages in one session
 
-[I374](I374-managed-language-session.md) / [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) is in Review under claim #1318 for explicit use of installed Rust and Python under #1189.
+[I374](I374-managed-language-session.md#acceptance-on-2026-12-14) / [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) completed in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under #1189.
+
+## I375 Uninstall one managed Bundle
+
+[I375](I375-managed-bundle-uninstall.md) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) is proposed under #1189 for explicit uninstall, lease checks and recovery. Activation requires the reviewed [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.

@@ -1,6 +1,8 @@
 # I374 Use installed Rust and Python in one session
 
-Status: Review
+Status: Complete
+
+Completion Commit: a7e654679054986ecb16bab7eeb6fd1f04b9a059
 
 [PLUGIN-002-K](../backlog/active/PLUGIN-002-K-managed-language-session.md) under #1189 owns explicit session use of installed language Bundles. The assignment, activation and [ADR-125](../decisions/125-managed-language-session.md) took effect together on main at `b5faf6b0` through [#1318](https://github.com/wjhuang88/talos/pull/1318).
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-K explicit session use of separately installed Rust and Python Bundles with version binding and local revocation |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1318 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1318](https://github.com/wjhuang88/talos/pull/1318) established the claim at b5faf6b0 after [independent review](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7694827233), [CI](https://github.com/wjhuang88/talos/actions/runs/49260239541) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1318#issuecomment-7697854274). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1318](https://github.com/wjhuang88/talos/pull/1318) took effect at b5faf6b0. [Implementation #1320](https://github.com/wjhuang88/talos/pull/1320) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1320#issuecomment-7700171852) and [CI](https://github.com/wjhuang88/talos/actions/runs/49295007652). The [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1320#issuecomment-7701858908) applied only to 3b8367d6. |
+| Implementation PR | #1320 |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify actual dispatch in one authorized session, denial and retirement, upgrades and rollback. Keep default installation, deletion, production trust and publication with #1189. |
 
@@ -46,3 +48,7 @@ The [implementation report](../backlog/active/PLUGIN-002-K-managed-language-sess
 The first local preflight failed when the Git daemon fixture refused the connection. The isolated workspace test and a full preflight rerun passed. In the terminal harness, fixed delays sometimes advanced before inspection or transition finished. Repeated the five configurations and the upgrade sequence with waits for the actual local result, rollback or new session. The [review record](../backlog/active/PLUGIN-002-K-managed-language-session.md#review-on-2026-12-14) covers the policy snapshot, source limit and early route checks.
 
 The claim merge's macOS local-storage test reproduced the [separate SDK issue](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7698709035). [Attempt 2 passed all 12 jobs](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7699692308). Retain the first failure and keep the root cause with #1305. Record the exact implementation commit, final local validation, producer hashes, native jobs, downloaded Kit evidence, independent reviews and maintainer decision on the implementation PR and linked issues. #1189 and #616 stay open.
+
+## Acceptance on 2026-12-14
+
+[Implementation #1320](https://github.com/wjhuang88/talos/pull/1320) delivered explicit use of installed Rust and Python in one invocation at `a7e65467`. The [owner](../backlog/active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) records local preflight, independent review, the exact maintainer decision, native CI, downloaded Kit checks and [consumer evidence](https://github.com/wjhuang88/talos/issues/616#issuecomment-7701983053). A retired binding stays retired after clear. The current policy cannot report a transient exclusion between observations. Keep production trust, startup behavior, uninstall, cleanup and release with the parent.

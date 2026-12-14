@@ -18,7 +18,9 @@
 
 [PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) completed [I373](../iterations/I373-bundle-policy.md) in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
 
-[PLUGIN-002-K](active/PLUGIN-002-K-managed-language-session.md) is in Review under claim #1318 for [I374](../iterations/I374-managed-language-session.md) under #1189. Explicitly select installed Rust and Python for one invocation. See [ADR-125](../decisions/125-managed-language-session.md) and [Required Reads](active/PLUGIN-002-K-managed-language-session.md#required-reads).
+[PLUGIN-002-K](active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) completed [I374](../iterations/I374-managed-language-session.md#acceptance-on-2026-12-14) in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under claim #1318 for explicit use of installed languages.
+
+[PLUGIN-002-L](active/PLUGIN-002-L-managed-bundle-uninstall.md) proposes [I375](../iterations/I375-managed-bundle-uninstall.md) under #1189 for confirmed removal of signed payloads after the final version lease. See [ADR-126](../decisions/126-managed-bundle-uninstall.md) and [Required Reads](active/PLUGIN-002-L-managed-bundle-uninstall.md#required-reads). Claim and activation require [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
