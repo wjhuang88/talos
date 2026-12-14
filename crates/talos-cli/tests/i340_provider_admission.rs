@@ -61,6 +61,7 @@ enum Mode {
     Success,
     CrossOrigin,
     SameOrigin,
+    StreamFailure,
     HttpFailure(u16),
 }
 
@@ -233,6 +234,20 @@ backoff_max_ms = 1
                     assert!(counts[0] <= expected_sends, "unexpected extra origin request");
                     capture(&mut socket, family).await;
                     let response = match mode {
+                        Mode::StreamFailure => {
+                            let echo = format!("upstream secret echo {KEY}");
+                            let event = match family {
+                                Family::Anthropic => serde_json::json!({"type":"error","error":{"message":echo}}),
+                                Family::Chat => serde_json::json!({"error":{"type":KEY,"message":echo}}),
+                                Family::Responses => serde_json::json!({"type":"response.failed","response":{"error":{"message":echo}}}),
+                            };
+                            let name = if matches!(family, Family::Responses) { "response.failed" } else { "error" };
+                            let body = format!("event: {name}\ndata: {event}\n\n");
+                            format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                body.len()
+                            )
+                        }
                         Mode::Success => {
                             let body = family.body();
                             format!(
@@ -299,6 +314,12 @@ backoff_max_ms = 1
     } else {
         assert_eq!(status.code(), Some(1), "{family:?} {mode:?}");
         assert!(!out.contains(TEXT), "failed request emitted success text");
+        if matches!(mode, Mode::StreamFailure) {
+            assert!(
+                err.contains("provider stream error")
+                    || err.contains("OpenAI Responses response.failed")
+            );
+        }
         if let Mode::HttpFailure(status) = mode {
             assert!(err.contains(&format!("inference HTTP {status}")));
         }
@@ -364,5 +385,12 @@ async fn actual_cli_http_error_echoes_are_discarded_across_retries() {
         for status in [400, 429, 503] {
             run_case(family, Mode::HttpFailure(status), KeySource::Inline).await;
         }
+    }
+}
+
+#[tokio::test]
+async fn actual_cli_stream_errors_are_terminal_and_redacted() {
+    for family in [Family::Anthropic, Family::Chat, Family::Responses] {
+        run_case(family, Mode::StreamFailure, KeySource::Inline).await;
     }
 }

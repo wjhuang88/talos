@@ -120,3 +120,110 @@ async fn wire_fixture_polls_inline_client_during_request_capture() {
     assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
     assert!(response.contains(wire::TEXT));
 }
+
+#[tokio::test]
+async fn failed_stream_diagnostics_do_not_reach_history_or_exports() {
+    use talos_session::{
+        CompactTextSessionStore, DurableSession, PersistencePolicy, SessionStore, export_json,
+        export_markdown,
+    };
+
+    for family in FAMILIES {
+        let workspace = tempfile::tempdir().expect("isolated workspace");
+        let root = workspace.path().join("sessions");
+        let session = DurableSession::open_or_create(&root, "i340-stream").expect("session");
+        // A positive control ensures that empty exports cannot pass this check.
+        let control = "i340 public history control";
+        session
+            .commit_turn(
+                "control",
+                &[Message::User {
+                    content: control.into(),
+                }],
+                &PersistencePolicy::default(),
+            )
+            .expect("seed history");
+        let workspace_path = workspace.path();
+        let result = wire::exercise(family, wire::Mode::StreamFailure, |endpoint| async move {
+            let mut runtime = RuntimeBuilder::new()
+                .provider(provider(family, endpoint))
+                .workspace_root(workspace_path)
+                .durable_session(session)
+                .build()
+                .expect("durable runtime");
+            runtime.submit("I340 failing stream").await.expect("submit");
+            let status = collect_until_turn_completed(&mut runtime)
+                .await
+                .expect("terminal turn");
+            runtime.shutdown().await.expect("shutdown");
+            match status {
+                TurnCompletionStatus::Error { message } => Err(message),
+                _ => panic!("expected failed stream"),
+            }
+        })
+        .await;
+        wire::assert_outcome(wire::Mode::StreamFailure, result);
+        let reopened = DurableSession::open_existing(&root, "i340-stream")
+            .expect("reopen")
+            .expect("session");
+        let entries = CompactTextSessionStore
+            .read_entries(reopened.file_path())
+            .expect("stored entries");
+        for surface in [
+            format!("{:?}", reopened.read_messages().expect("history")),
+            format!("{:?}", reopened.transcript(None, 20).expect("transcript")),
+            format!("{entries:?}"),
+            export_json(&entries).expect("JSON"),
+            export_markdown(&entries),
+        ] {
+            assert!(surface.contains(control));
+            assert!(!surface.contains(KEY) && !surface.contains("upstream secret echo"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn stream_failure_progress_and_events_are_redacted_without_retry() {
+    use talos_core::provider::ProviderProgress;
+    for family in FAMILIES {
+        let result = wire::exercise(family, wire::Mode::StreamFailure, |endpoint| async move {
+            let (tx, mut progress) = tokio::sync::mpsc::unbounded_channel();
+            let mut events = provider(family, endpoint)
+                .stream_with_tools_and_progress(
+                    &[Message::User {
+                        content: "I340 progress".into(),
+                    }],
+                    &[],
+                    tx,
+                )
+                .await
+                .expect("accepted HTTP stream");
+            let mut failure = None;
+            while let Some(event) = events.recv().await {
+                let debug = format!("{event:?}");
+                assert!(!debug.contains(KEY) && !debug.contains("upstream secret echo"));
+                match event {
+                    AgentEvent::Error { message } => assert!(failure.replace(message).is_none()),
+                    AgentEvent::TurnEnd { .. } => panic!("failed stream emitted success"),
+                    _ => {}
+                }
+            }
+            let mut reports = Vec::new();
+            while let Some(report) = progress.recv().await {
+                reports.push(report);
+            }
+            assert!(matches!(
+                reports.as_slice(),
+                [
+                    ProviderProgress::InitialDispatch { attempt: 0, .. },
+                    ProviderProgress::FirstPacketWait { attempt: 0, .. }
+                ]
+            ));
+            let serialized = serde_json::to_string(&reports).expect("progress JSON");
+            assert!(!serialized.contains(KEY) && !serialized.contains("upstream secret echo"));
+            Err(failure.expect("terminal failure"))
+        })
+        .await;
+        wire::assert_outcome(wire::Mode::StreamFailure, result);
+    }
+}

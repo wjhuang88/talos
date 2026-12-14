@@ -49,6 +49,7 @@ pub enum Mode {
     Success,
     CrossOrigin,
     SameOrigin,
+    StreamFailure,
     AuthRefusal(u16),
 }
 
@@ -105,12 +106,13 @@ impl Family {
 }
 
 pub const FAMILIES: [Family; 3] = [Family::Anthropic, Family::Chat, Family::Responses];
-pub const MODES: [Mode; 5] = [
+pub const MODES: [Mode; 6] = [
     Mode::Success,
     Mode::CrossOrigin,
     Mode::SameOrigin,
     Mode::AuthRefusal(401),
     Mode::AuthRefusal(403),
+    Mode::StreamFailure,
 ];
 
 // The caller owns the actual host operation; this harness observes only wire traffic.
@@ -146,6 +148,20 @@ where
                     capture(&mut socket, family).await;
                     phase.set("writing response");
                     let response = match mode {
+                        Mode::StreamFailure => {
+                            let echo = format!("upstream secret echo {KEY}");
+                            let event = match family {
+                                Family::Anthropic => serde_json::json!({"type":"error","error":{"message":echo}}),
+                                Family::Chat => serde_json::json!({"error":{"type":KEY,"message":echo}}),
+                                Family::Responses => serde_json::json!({"type":"response.failed","response":{"error":{"message":echo}}}),
+                            };
+                            let name = if matches!(family, Family::Responses) { "response.failed" } else { "error" };
+                            let body = format!("event: {name}\ndata: {event}\n\n");
+                            format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                body.len()
+                            )
+                        }
                         Mode::Success => {
                             let body = family.body();
                             format!(
@@ -206,6 +222,14 @@ where
 pub fn assert_outcome(mode: Mode, result: Result<String, String>) {
     match mode {
         Mode::Success => assert_eq!(result.expect("successful host response"), TEXT),
+        Mode::StreamFailure => {
+            let error = result.expect_err("stream failure must be terminal");
+            assert!(!error.contains(KEY) && !error.contains("upstream secret echo"));
+            assert!(
+                error.contains("provider stream error")
+                    || error.contains("OpenAI Responses response.failed")
+            );
+        }
         Mode::AuthRefusal(status) => {
             let error = result.expect_err("authentication refusal must be terminal");
             assert!(!error.contains(KEY));
