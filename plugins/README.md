@@ -54,9 +54,22 @@ Each package supplies versioned `manifest.toml`, `provider.wasm`, and a matching
 installed directory with `--plugin`. There is no implicit download, activation or permission
 grant. Do not confuse repository source `plugins/` with installed `.talos/plugins/` directories.
 
-CLI language-provider activation currently reaches TUI/shared-context consumers. Print and inline
-paths do not retain that language context; passing `--plugin` there does not enable these language
-providers. This delivery preserves that existing limitation rather than claiming all-mode support.
+### Use both directories
+
+For the development outputs above, run from the root of the source checkout with
+
+```sh
+cargo run --locked -p talos-cli --bin talos -- --tui --plugin plugins/bundles/rust --plugin plugins/bundles/python
+```
+
+Use trusted, verified directories. The explicit loader reads `talos-plugin.toml` and the named
+module. It does not authenticate the publisher. Either order selects the same providers for
+TUI code blocks and symbol tools. Use `/plugins` to check the loaded packages. Remove duplicate
+arguments or rebuild a development package with its canonical language, such as `rust` or
+`python`. A stopped or failing provider leaves plain text and can make symbol results
+unavailable. [Language routing](../docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md) describes
+recovery. Print and inline modes do not retain these language providers. A managed `.tbnd`
+file remains inactive and cannot be passed as a development directory.
 
 ## Checks and limits
 
@@ -66,6 +79,16 @@ verified Bundles and cleans those packages after the checks. CI runs this stage 
 code-validation route; changes to root plugin sources or reused talos-text modules take that route.
 The opt-in `plugin-acceptance` features require `TALOS_LANGUAGE_BUNDLE_ROOT` pointing to a directory
 containing real `rust/` and `python/` packages; missing artifacts fail instead of silently skipping.
+
+To test a separately built pair without compiling guest sources here, set
+`TALOS_LANGUAGE_BUNDLE_ROOT` to the parent of the two verified development directories and run
+
+```sh
+cargo test --locked -p talos-cli --features plugin-acceptance --bin talos language_routing::integration::two_real_guests_keep_independent_lifetimes -- --exact
+```
+
+The test verifies both inputs in a temporary directory and stops each language first in turn.
+The remaining provider must still return source-dependent highlights and symbols.
 
 ```sh
 cargo test --manifest-path plugins/Cargo.toml --locked --workspace

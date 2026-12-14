@@ -62,3 +62,7 @@ The first child combines the router and TUI integration into one runnable result
 | LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
 
 Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [receiving repository](https://github.com/wjhuang88/talos-plugins/issues/4) retains guest builds, packaging, signing and distribution evidence. The final #1189 milestone requires an installed, authorized session with the released bytes. No development directory experiment satisfies that gate.
+
+## Explicit TUI progress on 2026-12-14
+
+[LANG-004-A](LANG-004-A-explicit-language-routing.md#local-verification-on-2026-12-14) is in Review under [I370](../../iterations/I370-explicit-language-routing.md) and claim #1309. Both development directories worked together in either order in the Linux TUI. Print, inline, operation metadata, normalization of overlapping built-in captures, grammar migration and size acceptance remain open. No built-in parser has been retired. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) retains installed-session and release acceptance.

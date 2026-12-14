@@ -30,7 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [121: Explicit language routing](121-explicit-language-routing.md) | Effective upon reviewed #1309 merge | #616 TUI language selection and symbol tools. No managed activation. |
+| [121: Explicit language routing](121-explicit-language-routing.md) | Accepted in #1309 | #616 TUI language selection and symbol tools. No managed activation. |
 | [120: Read-only discovery of installed Bundles](120-local-bundle-discovery.md) | Accepted in #1304 | #1189 shared local diagnostics with no network, mutation or activation. |
 | [119: Consented language download](119-language-download.md) | Accepted in #1300 | #1189 explicit retrieval of one portable language package. No startup request or activation. |
 | [118: One Talos Bundle file format](118-tbnd.md) | Accepted upon reviewed #1297 merge | #1189 / I367 single .tbnd file for plugin distribution and the Kit. |

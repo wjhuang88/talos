@@ -741,24 +741,24 @@ pub(crate) fn register_tui_permission_aware_tools(
 }
 
 pub(crate) type LoadedLanguageContext = talos_text::SharedLanguageProvider;
-type LoadedPluginTools = (
-    Vec<Arc<dyn AgentTool>>,
-    LoadedPluginPackage,
-    Option<LoadedLanguageContext>,
-);
+#[derive(Default)]
+pub(crate) struct LoadedPlugins {
+    packages: Vec<LoadedPluginPackage>,
+    contributions: Vec<ToolContribution>,
+    lifecycles: Vec<PluginLifecycle>,
+}
 
 pub(crate) fn load_explicit_plugin_tools(
     package_roots: &[PathBuf],
-) -> Result<Vec<LoadedPluginTools>, String> {
+) -> Result<LoadedPlugins, String> {
+    let mut loaded = LoadedPlugins::default();
     if package_roots.is_empty() {
-        return Ok(Vec::new());
+        return Ok(loaded);
     }
     let runtime = Arc::new(
         WasmRuntime::new(100_000, 250)
             .map_err(|error| format!("failed to initialize WASM runtime: {error}"))?,
     );
-    let mut loaded = Vec::with_capacity(package_roots.len());
-    let mut lifecycles = Vec::with_capacity(package_roots.len());
     let capabilities = Arc::new(Mutex::new(talos_core::CapabilityRegistry::default()));
     for package_root in package_roots {
         let mut lifecycle = PluginLifecycle::new(capabilities.clone());
@@ -771,34 +771,61 @@ pub(crate) fn load_explicit_plugin_tools(
                     package_root.display()
                 )
             })?;
-        let tools = lifecycle.tools();
         let package = lifecycle
             .package()
             .cloned()
             .ok_or_else(|| "initialized plugin has no package metadata".to_owned())?;
-        loaded.push((tools, package, None));
-        lifecycles.push(lifecycle);
+        let source = plugin_source(&package);
+        loaded.contributions.extend(
+            lifecycle
+                .tools()
+                .into_iter()
+                .map(|tool| ToolContribution::new(source.clone(), tool)),
+        );
+        loaded.packages.push(package);
+        loaded.lifecycles.push(lifecycle);
     }
-    // Reuse core's transactional collision semantics, including source diagnostics,
-    // before publishing capabilities. No production tool registry is mutated here.
-    let mut checked = ToolRegistry::new();
-    checked
-        .register_contributions(loaded.iter().flat_map(|(tools, package, _)| {
-            let source = plugin_source(package);
-            tools
-                .iter()
-                .map(move |tool| ToolContribution::new(source.clone(), tool.clone()))
-        }))
+    // Check collisions before activating anything in the private batch.
+    ToolRegistry::new()
+        .register_contributions(loaded.contributions.iter().cloned())
         .map_err(|error| error.to_string())?;
-    for lifecycle in &mut lifecycles {
+    for lifecycle in &mut loaded.lifecycles {
         lifecycle.activate().map_err(|error| error.to_string())?;
     }
-    for (lifecycle, (_, _, context)) in lifecycles.iter_mut().zip(loaded.iter_mut()) {
-        *context = lifecycle
-            .take_language_provider_context()
-            .map_err(|error| error.to_string())?;
-    }
     Ok(loaded)
+}
+
+/// Keep the controller that admitted each instance alive as long as its route.
+/// Other tools already retain their own registration through LifecycleTool.
+pub(crate) fn take_tui_languages(
+    loaded: &mut LoadedPlugins,
+) -> Result<Option<Arc<crate::language_routing::SessionLanguages>>, String> {
+    if loaded.packages.is_empty() {
+        return Ok(None);
+    }
+    let mut entries = Vec::new();
+    let mut owners = Vec::new();
+    for mut lifecycle in loaded.lifecycles.drain(..) {
+        let Some(provider) = lifecycle.language_provider() else {
+            continue;
+        };
+        let language = provider.language.clone();
+        let package = lifecycle
+            .package()
+            .ok_or("missing active package")?
+            .name
+            .clone();
+        let context = lifecycle
+            .take_language_provider_context()
+            .map_err(|error| error.to_string())?
+            .ok_or("missing active language provider")?;
+        entries.push((language, package, context));
+        owners.push(lifecycle);
+    }
+    let routes = crate::language_routing::LanguageRoutes::new(entries)?;
+    Ok(Some(Arc::new(
+        crate::language_routing::SessionLanguages::new(routes, owners),
+    )))
 }
 
 fn plugin_source(package: &LoadedPluginPackage) -> ToolContributionSource {
@@ -813,51 +840,18 @@ pub(crate) fn register_explicit_permission_aware_plugins(
     _approval: Arc<Mutex<ApprovalPrompt>>,
     _print_mode: bool,
 ) -> Result<Vec<LoadedPluginPackage>, String> {
-    let loaded = load_explicit_plugin_tools(package_roots)?;
-    let mut packages = Vec::with_capacity(loaded.len());
-    let mut contributions = Vec::new();
-    for (tools, package, _) in loaded {
-        let source = plugin_source(&package);
-        contributions.extend(
-            tools
-                .into_iter()
-                .map(|tool| ToolContribution::new(source.clone(), tool)),
-        );
-        packages.push(package);
-    }
-    registry
-        .register_contributions(contributions)
-        .map_err(|error| error.to_string())?;
-    Ok(packages)
+    register_loaded_plugins(registry, load_explicit_plugin_tools(package_roots)?)
 }
 
-/// Loads explicitly selected local packages and registers their tools behind
-/// the non-blocking TUI permission adapter.
-/// Registers an already initialized and activated set of explicit TUI plugins.
-///
-/// Loading is intentionally separate from registration so callers can obtain an
-/// active language provider before constructing built-in symbol contributions.
-pub(crate) fn register_loaded_tui_plugins(
+/// Publish tools only after the consumer has constructed its built-ins.
+pub(crate) fn register_loaded_plugins(
     registry: &mut ToolRegistry,
-    loaded: Vec<LoadedPluginTools>,
-) -> Result<(Vec<LoadedPluginPackage>, Option<LoadedLanguageContext>), String> {
-    let mut packages = Vec::with_capacity(loaded.len());
-    let mut contributions = Vec::new();
-    let mut context = None;
-    for (tools, package, provider_context) in loaded {
-        let source = plugin_source(&package);
-        contributions.extend(
-            tools
-                .into_iter()
-                .map(|tool| ToolContribution::new(source.clone(), tool)),
-        );
-        packages.push(package);
-        context = context.or(provider_context);
-    }
+    loaded: LoadedPlugins,
+) -> Result<Vec<LoadedPluginPackage>, String> {
     registry
-        .register_contributions(contributions)
+        .register_contributions(loaded.contributions)
         .map_err(|error| error.to_string())?;
-    Ok((packages, context))
+    Ok(loaded.packages)
 }
 
 /// Capture only identities already registered by this runtime. Retain one

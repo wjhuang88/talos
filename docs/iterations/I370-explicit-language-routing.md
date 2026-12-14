@@ -1,8 +1,8 @@
 # I370 Explicit language providers in a mixed project
 
-Status: Active only upon reviewed #1309 merge
+Status: Review
 
-[LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. Only the reviewed [#1309](https://github.com/wjhuang88/talos/pull/1309) merge establishes both the claim and activation. Start implementation from that merge or a later main.
+[LANG-004-A](../backlog/active/LANG-004-A-explicit-language-routing.md) owns this work under #616, contributing to the first milestone of #1189. This document mirrors that assignment. [Claim #1309](https://github.com/wjhuang88/talos/pull/1309) established both assignment and activation at `ce956d24`.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active only upon reviewed #1309 merge
 | Source Issue | #616 |
 | Governance Claim PR | #1309 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested the same-session milestone in #1189. Require exact-head CI, independent API and security review and a separate maintainer decision for #1309. No managed activation or release. |
+| Authorization Evidence | [Claim #1309](https://github.com/wjhuang88/talos/pull/1309) merged at ce956d24. Require independent API and security review, exact-head CI and a separate maintainer decision for this implementation. No managed activation or release. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Verify selection, session replacement, revocation and real mixed-language use under both explicit orders. Retain managed activation and production acceptance with #1189. |
@@ -46,3 +46,15 @@ Use pinned Rust and the tracked lockfile. Run focused and locked workspace tests
 ## Boundaries and recovery
 
 Use local test roots, bounded fixtures and existing CI. Record the target and branch, commands, result, outstanding gate and next step in this iteration after each stage. Keep normal build and CI limits. No paid resources or unattended retries. No service provisioning, spending, production keys, destructive migration, default parser removal, automatic installation or activation, managed-store execution, permission changes, native helpers or releases. No mandatory dependence on another checkout or unpublished branch. Revert both consumers and their new composition together on regression. Record residuals in LANG-004 for the other CLI modes, metadata, capture normalization, migration and size. PLUGIN-002 retains acquisition, signed-store activation, version lifetime, source cutover and release. Completion requires pre-existing implementation evidence after merge. Keep #616 and #1189 open.
+
+## Local execution on 2026-12-14
+
+[Claim #1309](https://github.com/wjhuang88/talos/pull/1309) reached main at `ce956d24f2929d3966cbb640f0a8257ea1a4d475`. Verified both owner pairs on that target before creating `feat/i370-explicit-language-routing` from the merge. Use pinned Rust 1.99.0 with an isolated home and target.
+
+A1. `cargo test --locked -p talos-text --features code-intelligence` passed 22 tests. `cargo test --locked -p talos-cli --bin talos language_routing::` passed both initial selection tests. Verified canonical declarations, duplicate order, unrecognized languages, built-in controls, retained handles, queued admission and late output. The selection uses the existing shared contract. Next connect both consumers, exercise real guest identities and check publication at retirement and recovery.
+
+A2. One explicit selection now serves both consumers. The [replacement checks](../backlog/active/LANG-004-A-explicit-language-routing.md#replacement-and-stop) passed all eighteen routing and transition tests. Keep preparation private across retirement and revoke both the session and its language instances when the old runtime stops. The conversation loop owns the only command receiver. A second receiver could mask failed publication.
+
+A3. The [mixed project](../backlog/active/LANG-004-A-explicit-language-routing.md#mixed-project) and [lifecycle comparison](../backlog/active/LANG-004-A-explicit-language-routing.md#replacement-and-stop) passed 195 tool requests on one isolated Linux binary. Observe provider calls separately from text, colors and diagnostic lists. Keep the installation and production release gates open under #1189.
+
+See [build checks](../backlog/active/LANG-004-A-explicit-language-routing.md#build-checks-and-remaining-gates) for the search test failure and successful repeats, toolchain and feature checks. Continue on `feat/i370-explicit-language-routing` with the workspace preflight and governance checks. Review the staged diff and candidate, then require independent review, native CI, Kit checks and a maintainer decision before merging. A later closeout records the implementation PR and existing merge SHA.

@@ -304,6 +304,7 @@ mod tests {
         attach_session_plugins(
             &command,
             SessionPlugins {
+                languages: None,
                 sources: Arc::from([Source::Explicit {
                     directory: base.clone(),
                     component: "demo".into(),
