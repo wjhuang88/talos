@@ -315,8 +315,10 @@ impl AnthropicProvider {
         if self.copilot_auth {
             return Ok(request.bearer_auth(&self.api_key));
         }
-        let mut value = reqwest::header::HeaderValue::from_bytes(self.api_key.as_bytes())
-            .map_err(|_| ProviderError::InvalidResponse("invalid Anthropic API key header".into()))?;
+        let mut value =
+            reqwest::header::HeaderValue::from_bytes(self.api_key.as_bytes()).map_err(|_| {
+                ProviderError::InvalidResponse("invalid Anthropic API key header".into())
+            })?;
         value.set_sensitive(true);
         Ok(request.header("x-api-key", value))
     }
