@@ -116,6 +116,48 @@ fn admitted_identity_survives_manifest_change_and_guest_failure_never_retries() 
     }
 }
 
+#[tokio::test]
+async fn failed_tool_withdraws_only_its_own_language() {
+    use talos_plugin::lifecycle::PluginState;
+
+    let root = tempfile::tempdir().expect("root");
+    let mixed = fixture(root.path(), "mixed", "rust", "i64.const 0");
+    let manifest = mixed.join("talos-plugin.toml");
+    let mut contents = fs::read_to_string(&manifest).expect("language");
+    contents.push_str("\n[[tools]]\nname = \"broken\"\nhandler = \"tool.wat\"\n");
+    fs::write(manifest, contents).expect("mixed package");
+    fs::write(
+        mixed.join("tool.wat"),
+        r#"(module (func (export "run") (result i32) unreachable))"#,
+    )
+    .expect("tool");
+    let other = fixture(root.path(), "other", "python", "i64.const 0");
+    let selected = admit(&[mixed, other]).expect("both providers");
+    selected.publish();
+    let retained = selected.context.clone();
+    let rust = LanguageId::parse("rust").expect("rust");
+    let python = LanguageId::parse("python").expect("python");
+    let owner = &selected.owners[0];
+    let tool = owner.tools().remove(0);
+    assert!(retained.supports(&rust));
+    assert!(tool.execute(serde_json::json!({})).await.is_error);
+    assert_eq!(owner.state(), PluginState::Stopped);
+    assert!(!retained.supports(&rust));
+    let source = "fn should_not_fall_back() {}";
+    assert_eq!(
+        retained.highlight(&rust, source),
+        HighlightResult::PlainText
+    );
+    assert!(
+        retained
+            .with_symbols(|p| p.list_symbols("rust", source, "file.rs", None))
+            .expect("active session")
+            .is_err()
+    );
+    assert!(retained.supports(&python));
+    assert_eq!(selected.owners[1].state(), PluginState::Active);
+}
+
 type ObservedCall = (String, &'static str, String);
 
 #[derive(Clone, Default)]

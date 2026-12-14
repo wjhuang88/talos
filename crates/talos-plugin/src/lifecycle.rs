@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -79,15 +80,17 @@ struct Gate {
 
 struct Shared {
     gate: Mutex<Gate>,
+    language_provider_gate: Arc<AtomicBool>,
     registry: Arc<Mutex<CapabilityRegistry>>,
 }
 
 impl Shared {
     fn stop(&self) -> Result<(), LifecycleError> {
-        let mut gate = self
-            .gate
-            .lock()
-            .map_err(|_| LifecycleError::Synchronization)?;
+        // Tool failure, cancellation and explicit stop all revoke the same
+        // language handles, even if cleanup cannot acquire a healthy lock.
+        let gate = self.gate.lock();
+        self.language_provider_gate.store(false, Ordering::Release);
+        let mut gate = gate.map_err(|_| LifecycleError::Synchronization)?;
         gate.state = PluginState::Stopped;
         if let Some(registration) = &gate.registration {
             self.registry
@@ -130,7 +133,6 @@ pub struct PluginLifecycle {
     tools: Vec<Arc<dyn AgentTool>>,
     package: Option<LoadedPluginPackage>,
     language_provider: Option<LoadedLanguageProvider>,
-    language_provider_gate: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl PluginLifecycle {
@@ -142,6 +144,7 @@ impl PluginLifecycle {
                     state: PluginState::Unloaded,
                     registration: None,
                 }),
+                language_provider_gate: Arc::new(AtomicBool::new(false)),
                 registry,
             }),
             manifest: None,
@@ -150,7 +153,6 @@ impl PluginLifecycle {
             tools: Vec::new(),
             package: None,
             language_provider: None,
-            language_provider_gate: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
 
@@ -244,8 +246,6 @@ impl PluginLifecycle {
             .collect();
         self.package = Some(package);
         self.language_provider = language_provider;
-        self.language_provider_gate
-            .store(false, std::sync::atomic::Ordering::Release);
         self.shared
             .gate
             .lock()
@@ -273,7 +273,7 @@ impl PluginLifecycle {
         Ok(self.language_provider.take().map(|provider| {
             LoadedLanguageProvider::into_shared_context_with_gate(
                 provider,
-                self.language_provider_gate.clone(),
+                self.shared.language_provider_gate.clone(),
             )
         }))
     }
@@ -301,16 +301,15 @@ impl PluginLifecycle {
             .map_err(|error| LifecycleError::Invalid(error.to_string()))?;
         gate.registration = Some(registration);
         gate.state = PluginState::Active;
-        self.language_provider_gate
-            .store(true, std::sync::atomic::Ordering::Release);
+        self.shared
+            .language_provider_gate
+            .store(true, Ordering::Release);
         Ok(())
     }
 
     /// Stop new admissions and withdraw owned capabilities. Calls admitted before
     /// this fence may finish under their existing WASM fuel/wall-clock bounds.
     pub fn stop(&self) -> Result<(), LifecycleError> {
-        self.language_provider_gate
-            .store(false, std::sync::atomic::Ordering::Release);
         self.shared.stop()
     }
 
@@ -496,7 +495,6 @@ impl AgentTool for LifecycleTool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::task::{Context, Poll};
 
     #[test]
@@ -539,6 +537,7 @@ mod tests {
                 state: PluginState::Active,
                 registration: None,
             }),
+            language_provider_gate: Arc::new(AtomicBool::new(true)),
             registry: Arc::new(Mutex::new(CapabilityRegistry::default())),
         });
         (
@@ -582,5 +581,39 @@ mod tests {
         assert!(
             matches!(later.as_mut().poll(&mut context), Poll::Ready(result) if result.is_error)
         );
+    }
+
+    #[cfg(feature = "code-intelligence")]
+    #[test]
+    fn cancelled_tool_withdraws_retained_language_context() {
+        use talos_text::{HighlightProvider, LanguageId};
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/language-provider");
+        let mut owner = PluginLifecycle::new(Arc::new(Mutex::new(CapabilityRegistry::default())));
+        owner.load(&root).expect("load");
+        owner
+            .initialize(Arc::new(WasmRuntime::new(100_000, 250).expect("runtime")))
+            .expect("initialize");
+        owner.activate().expect("activate");
+        let provider = owner
+            .take_language_provider_context()
+            .expect("active")
+            .expect("provider");
+        let retained = provider.clone();
+        let rust = LanguageId::parse("rust").expect("rust");
+        assert!(provider.supports(&rust));
+        // The WASM tool runs synchronously. Hold an admitted invocation
+        // pending so cancellation is deterministic.
+        let tool = LifecycleTool {
+            inner: Arc::new(ControlledTool(Arc::new(AtomicBool::new(false)))),
+            shared: owner.shared.clone(),
+        };
+        let mut call = tool.execute(Value::Null);
+        let mut context = Context::from_waker(futures_util::task::noop_waker_ref());
+        assert!(call.as_mut().poll(&mut context).is_pending());
+        drop(call);
+        assert_eq!(owner.state(), PluginState::Stopped);
+        assert!(!retained.supports(&rust));
+        assert!(provider.with_symbols(|_| ()).is_none());
     }
 }

@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-14 - Check every route to plugin stop
+
+- Trigger: A mixed package supplied both a tool and a language in I370.
+- Symptom: A retained language handle still reported support after a failed or cancelled tool had stopped the package.
+- Root cause: Only the public stop method revoked the language gate. Tool failure and cancellation used the shared stop method directly.
+- Fix: Give the shared lifecycle the language gate and revoke it on every stop path.
+- Prevention: Test a failed WASM tool and a cancelled pending invocation while retaining language handles. Verify a second language independently.
+- Promoted to rule/check: `failed_tool_withdraws_only_its_own_language` and `cancelled_tool_withdraws_retained_language_context`.
+
 ## 2026-12-14 - Observe a command route without acknowledging its delivery
 
 - Trigger: I370 connected the TUI highlighter to the current session.
@@ -288,6 +297,7 @@ repeating known mistakes.
 
 ## Lesson Index
 
+- [Check every route to plugin stop](#2026-12-14---check-every-route-to-plugin-stop) (I370).
 - [Observe a command route without acknowledging its delivery](#2026-12-14---observe-a-command-route-without-acknowledging-its-delivery) (I370).
 - [Check both plugin summaries after a session switch](#2026-12-14---check-both-plugin-summaries-after-a-session-switch) (I369).
 - [Check the trust record independently of directory order](#2026-12-13---check-the-trust-record-independently-of-directory-order) (I368).

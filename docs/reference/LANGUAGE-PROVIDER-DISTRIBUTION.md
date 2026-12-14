@@ -48,6 +48,9 @@ inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
   Failed highlighting preserves the source. A definition scan may omit a match, and another
   symbol query may report an error, including for a mixed directory. The host never retries
   that source with a different provider. Other languages remain available.
+- If one package supplies a tool and a language, a tool error or cancellation after admission
+  stops that package's language provider too. Start a new session with a working package to
+  use that language provider again.
 - A failed preparation leaves the active session usable. After shutdown begins, a failed
   handoff leaves language calls unavailable. Resume a session or start a new one after fixing
   the inputs. A successful switch replaces the selection for both consumers together.

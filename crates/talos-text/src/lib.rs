@@ -66,10 +66,17 @@ impl SharedLanguageProvider {
         &self,
         operation: impl FnOnce(&mut dyn LanguageProviderBundle) -> R,
     ) -> Option<R> {
-        use std::sync::atomic::Ordering::Acquire;
-        if !self.active.load(Acquire) {
+        if !self.active.load(std::sync::atomic::Ordering::Acquire) {
             return None;
         }
+        self.with_locked_provider(operation)
+    }
+
+    fn with_locked_provider<R>(
+        &self,
+        operation: impl FnOnce(&mut dyn LanguageProviderBundle) -> R,
+    ) -> Option<R> {
+        use std::sync::atomic::Ordering::Acquire;
         // Waiting for another consumer does not reserve admission. Discard late
         // output if the runtime retired while a bounded operation was running.
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -624,7 +631,6 @@ mod tests {
     fn stop_rejects_queued_and_retained_calls_and_discards_late_results() {
         use super::{HighlightProvider, SharedLanguageProvider};
         use std::sync::mpsc;
-        use std::time::Duration;
 
         let provider = SharedLanguageProvider::new(Box::new(TestProvider));
         let retained = provider.clone();
@@ -632,7 +638,6 @@ mod tests {
         let (entered, running) = mpsc::sync_channel(0);
         let (release, finish) = mpsc::sync_channel(0);
         let (started, waiting) = mpsc::sync_channel(0);
-        let (sent, result) = mpsc::channel();
         std::thread::scope(|scope| {
             let in_flight = scope.spawn(move || {
                 retained.with_symbols(|_| {
@@ -645,21 +650,23 @@ mod tests {
             let queued = provider.clone();
             let invoked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let flag = invoked.clone();
-            scope.spawn(move || {
+            let waiting_call = scope.spawn(move || {
+                // Pause after the fast check while the first call holds the lock.
+                assert!(queued.active.load(std::sync::atomic::Ordering::Acquire));
+                assert!(matches!(
+                    queued.inner.try_lock(),
+                    Err(std::sync::TryLockError::WouldBlock)
+                ));
                 started.send(()).expect("queued");
-                let value =
-                    queued.with_symbols(|_| flag.store(true, std::sync::atomic::Ordering::Release));
-                sent.send(value).expect("result");
+                queued.with_locked_provider(|_| {
+                    flag.store(true, std::sync::atomic::Ordering::Release)
+                })
             });
             waiting.recv().expect("started");
-            assert_eq!(
-                result.recv_timeout(Duration::from_millis(25)),
-                Err(mpsc::RecvTimeoutError::Timeout)
-            );
             provider.deactivate();
             release.send(()).expect("release");
             assert_eq!(in_flight.join().expect("joined"), None);
-            assert_eq!(result.recv().expect("queued result"), None);
+            assert_eq!(waiting_call.join().expect("queued result"), None);
             assert!(!invoked.load(std::sync::atomic::Ordering::Acquire));
         });
         assert!(!provider.supports(&language));
