@@ -23,6 +23,13 @@ pub enum Language {
 }
 
 impl Language {
+    const SUPPORTED: [Self; 2] = [Self::Rust, Self::Python];
+
+    /// Match an exact canonical download name without expanding aliases or verifying trust.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::SUPPORTED.into_iter().find(|lang| lang.name() == name)
+    }
+
     /// Stable Bundle ID and expected sole component ID.
     pub fn id(self) -> &'static str {
         match self {
@@ -32,7 +39,7 @@ impl Language {
     }
 
     pub(super) fn for_id(id: &str) -> Result<Self> {
-        [Self::Rust, Self::Python]
+        Self::SUPPORTED
             .into_iter()
             .find(|lang| lang.id() == id)
             .ok_or(Error::Identity)

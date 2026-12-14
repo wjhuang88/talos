@@ -1,8 +1,8 @@
 # I372 Inspect local language capabilities
 
-Status: Active
+Status: Review
 
-[LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) under #616 owns this work. The assignment, activation and [ADR-123](../decisions/123-language-capabilities.md) are ineffective until a reviewed governance merge. No implementation starts before that point.
+[LANG-004-C](../backlog/active/LANG-004-C-language-capabilities.md) under #616 owns this work. [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) established this assignment, activation and [ADR-123](../decisions/123-language-capabilities.md) on main at `c6463938`.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active
 | Source Issue | #616 |
 | Governance Claim PR | #1314 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [PR #1314](https://github.com/wjhuang88/talos/pull/1314) requires both governance validators, checks on the proposed commit, independent technical review and a separate maintainer decision because the reviewers share the GitHub account. The claim takes effect only on merge to main. |
+| Authorization Evidence | [Claim #1314](https://github.com/wjhuang88/talos/pull/1314) took effect at c6463938 following [technical review](https://github.com/wjhuang88/talos/pull/1314#issuecomment-7689762625) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1314#issuecomment-7689777997). Implementation requires its own independent security and API review, CI and separate maintainer decision under the shared GitHub account. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-14 |
 | Handoff / Release Condition | Prove parity of existing language inputs and show local capabilities without executing a guest. Keep first use, managed state and trust with #1189. |
@@ -38,3 +38,7 @@ Retain I164 paused and I249 Planned and deferred. Keep I277, I302 and I318 in Re
 Use the pinned Rust toolchain and tracked lockfile. Run `cargo fmt --all -- --check`, locked tests and strict Clippy for text, plugin, CLI, tools, runtime and TUI. Check the no-default text and plugin builds, WASM-only plugin, the independent SDK and ABI 2 consumers, `bash scripts/validate_language_plugins.sh` and Windows MSVC test compilation per [LOCAL-DEV](../sop/LOCAL-DEV.md). Run both governance validators and `./scripts/release_preflight.sh`. Require independent security and API review on the submitted revision, native CI, the applicable five-platform Test Kit builds and download verification, and a separate maintainer merge decision.
 
 Stop on an altered existing route, schema regression, unwarranted capability claim or diagnostic side effect. Revert the inventory and lookup changes together, preserving I370 and I371, installed files, explicit inputs, trust and user choices. No first-use prompt, managed activation, parser retirement, new permission, production key or release.
+
+## Review on 2026-12-14
+
+The [owner record](../backlog/active/LANG-004-C-language-capabilities.md#candidate-validation-on-2026-12-14) covers lookup parity, real operations, read-only CLI results, installation isolation, explicit routing and withdrawal. The [distribution guide](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build) explains report limits. Keep #616 and #1189 open through the remaining work. Await independent review, native checks, five-platform Kit downloads and a separate maintainer decision.

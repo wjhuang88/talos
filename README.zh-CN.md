@@ -239,6 +239,11 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 ### 按需下载和离线安装语言插件包
 
+源码版可用 [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
+查看文件扩展名、语言别名、当前构建可用的语法和下载命令识别的包 ID。脚本可加 `--json`。
+该命令可离线运行，无需项目、模型或配置。例如，当前构建能识别 `.yaml` 文件，但没有直接启用 YAML 语法。
+查看已安装的包请用 `talos bundle list`。
+
 语言插件只分发 [TBND v1](docs/decisions/118-tbnd.md) 文件。旧 ZIP 候选需从源码重新打包，另用空目录演练。
 [独立测试工具](crates/talos-plugin-testkit/README.md) 仍可检查显式开发目录。
 

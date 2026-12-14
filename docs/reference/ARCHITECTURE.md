@@ -673,6 +673,14 @@ plugin discovery, native library loading and alternative carriers such as Lua re
 this installation path. Plugin manifests may describe skills, tools and hooks. Executable
 registration remains explicit at the product composition root.
 
+[ADR-123](../decisions/123-language-capabilities.md) separates build facts from installation and
+session state. `talos-text::KNOWN_LANGUAGES` supplies the exact file extensions and neutral aliases.
+Each entry's `builtin_support()` uses the same guarded grammar lookup as the built-in provider.
+Without `code-intelligence`, identity remains available and the operation lists are empty.
+The [CLI inventory](LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build) pairs those facts with
+the exact name lookup in `talos-plugin` before model or project startup. The installer retains
+the package checks. No source or installed provider participates in that diagnostic.
+
 [ADR-121](../decisions/121-explicit-language-routing.md) and
 [ADR-122](../decisions/122-cli-language-routing.md) define one explicit language selection
 per runtime. The CLI obtains each canonical declaration and provider from the same admitted

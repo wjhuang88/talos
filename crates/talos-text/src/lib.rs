@@ -1,5 +1,8 @@
 //! UI-neutral text and language contracts.
 
+mod languages;
+pub use languages::{BuiltinSupport, KNOWN_LANGUAGES, LanguageInfo, language_for_extension};
+
 /// Shared streaming Markdown semantics without renderer or parser dependencies.
 pub mod stream;
 
@@ -310,8 +313,7 @@ impl BuiltinHighlighter {
 
     /// Whether the built-in grammar bundle contains this language.
     pub fn supports(&self, language: &LanguageId) -> bool {
-        std::panic::catch_unwind(|| arborium::get_language(language.as_str()).is_some())
-            .unwrap_or(false)
+        languages::has_grammar(language.as_str())
     }
 }
 
@@ -414,60 +416,21 @@ impl LanguageProvider for BuiltinHighlighter {
     }
 }
 
-/// Resolve the existing symbol-tool extension policy, including case sensitivity.
-/// Unknown extensions remain unsupported even when a similarly named grammar exists.
-pub fn language_for_extension(extension: &str) -> Option<&'static str> {
-    match Some(extension) {
-        Some("rs") => Some("rust"),
-        Some("py") => Some("python"),
-        Some("ts") | Some("tsx") => Some("typescript"),
-        Some("js") | Some("jsx") | Some("mjs") => Some("javascript"),
-        Some("go") => Some("go"),
-        Some("java") => Some("java"),
-        Some("c") | Some("h") => Some("c"),
-        Some("cpp") | Some("cc") | Some("cxx") | Some("hpp") => Some("cpp"),
-        Some("cs") => Some("c-sharp"),
-        Some("sh") | Some("bash") | Some("zsh") => Some("bash"),
-        Some("sql") => Some("sql"),
-        Some("ps1") => Some("powershell"),
-        Some("lua") => Some("lua"),
-        Some("dart") => Some("dart"),
-        Some("html") => Some("html"),
-        Some("css") => Some("css"),
-        Some("json") => Some("json"),
-        Some("yaml") | Some("yml") => Some("yaml"),
-        Some("toml") => Some("toml"),
-        Some("md") => Some("markdown"),
-        Some("rb") => Some("ruby"),
-        Some("php") => Some("php"),
-        Some("kt") | Some("kts") => Some("kotlin"),
-        Some("swift") => Some("swift"),
-        _ => None,
-    }
-}
-
 /// Canonical language identifier used by text consumers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanguageId(String);
 
 impl LanguageId {
-    /// Normalize a user or file-extension alias into a canonical identifier.
+    /// Normalize a neutral alias, preserving unknown nonempty IDs. For files use [`language_for_extension`].
     pub fn parse(value: &str) -> Option<Self> {
         let normalized = value.trim().trim_start_matches('.').to_ascii_lowercase();
-        let canonical = match normalized.as_str() {
-            "rs" | "rust" => "rust",
-            "py" | "python" => "python",
-            "js" | "jsx" | "javascript" => "javascript",
-            "ts" | "tsx" | "typescript" => "typescript",
-            "sh" | "bash" | "zsh" => "bash",
-            "yml" | "yaml" => "yaml",
-            "md" | "markdown" => "markdown",
-            "c++" | "cpp" | "cc" | "cxx" => "cpp",
-            "c#" | "cs" | "c-sharp" => "c-sharp",
-            other if !other.is_empty() => other,
-            _ => return None,
-        };
-        Some(Self(canonical.to_owned()))
+        if normalized.is_empty() {
+            return None;
+        }
+        let alias = KNOWN_LANGUAGES
+            .iter()
+            .find(|info| info.aliases.contains(&normalized.as_str()));
+        Some(Self(alias.map_or(normalized, |info| info.id.to_owned())))
     }
 
     /// Return the canonical identifier string.

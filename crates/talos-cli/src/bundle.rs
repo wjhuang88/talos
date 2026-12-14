@@ -69,11 +69,7 @@ pub(crate) struct Download {
 }
 
 fn language(name: &str) -> Result<Language, &'static str> {
-    match name {
-        "rust" => Ok(Language::Rust),
-        "python" => Ok(Language::Python),
-        _ => Err("choose rust or python"),
-    }
+    Language::from_name(name).ok_or("choose rust or python")
 }
 
 #[derive(Clone, Args)]

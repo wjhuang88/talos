@@ -152,6 +152,11 @@ does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
 ### Check and install language bundles
 
+In a source build, run [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
+to see file extensions, aliases used by the text library, available grammars and recognized download IDs.
+Add `--json` for scripts. The command works offline without a project, model or configuration.
+For example, the current build recognizes `.yaml` files but has no direct YAML grammar.
+
 The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks explicit language
 directories and portable `.tbnd` files from a source build. Use `validate` for static integrity checks
 or `verify` to also probe each guest in the bounded WASM runtime. The
