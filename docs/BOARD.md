@@ -1,4 +1,4 @@
-[I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes removing the cumulative 50-call stop. Pending assignment.
+[I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes removing the cumulative 50-call stop. Active and Claimed only on merge of #1337.
 
 [TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 

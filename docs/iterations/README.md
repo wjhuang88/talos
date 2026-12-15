@@ -1,4 +1,4 @@
-[I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes a turn with more than 50 tools and unchanged repeated-call protection. Pending assignment.
+[I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes a turn with more than 50 tool calls and unchanged repeated-call protection. Active and Claimed only on merge of #1337.
 
 [I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Claimed / Active only upon #1288 merge. Offline only.
 

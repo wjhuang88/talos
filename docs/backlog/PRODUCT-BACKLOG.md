@@ -1,4 +1,4 @@
-[AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 proposes continuing useful tool calls past 50 in one turn. Pending assignment.
+[AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 proposes continuing useful tool calls past 50 in one turn. In Progress only on merge of #1337.
 
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
