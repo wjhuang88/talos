@@ -607,4 +607,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I375 Uninstall one managed Bundle
 
-[I375](I375-managed-bundle-uninstall.md) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) is in Review under #1189 for explicit uninstall, version leases and recovery after [#1321](https://github.com/wjhuang88/talos/pull/1321).
+[I375](I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed uninstall, version leases and recovery.

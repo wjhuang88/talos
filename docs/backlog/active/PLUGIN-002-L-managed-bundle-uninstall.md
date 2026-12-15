@@ -1,6 +1,8 @@
 # PLUGIN-002-L Uninstall a managed Bundle
 
-Status: Review
+Status: Complete
+
+Completion Commit: 28013c37d08dd9ad1c72fb463c29bf6d9fa914de
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189) owns actual uninstall and retention of removal intent. [I375](../../iterations/I375-managed-bundle-uninstall.md), this claim and [ADR-126](../../decisions/126-managed-bundle-uninstall.md) took effect together on main through [#1321](https://github.com/wjhuang88/talos/pull/1321) at `5c464185`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-L operator-approved uninstall of one signed Bundle with version leases and retained trust |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1321 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) established the claim at 5c464185 after [independent review](https://github.com/wjhuang88/talos/pull/1321#issuecomment-7702935128), [CI](https://github.com/wjhuang88/talos/actions/runs/49312923584) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1321#issuecomment-7703660250). The implementation needs separate review and approval. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1321](https://github.com/wjhuang88/talos/pull/1321) took effect at `5c464185`. [Implementation #1323](https://github.com/wjhuang88/talos/pull/1323) passed [security and API review](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7706372462), [native CI](https://github.com/wjhuang88/talos/actions/runs/49337223981) and [five Kit jobs with download checks](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7707013765). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7721048710) applied to `3ae97406`. |
+| Implementation PR | #1323 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify removal of only approved payloads, cross-process leases, interrupted recovery and safe reinstall. Keep publication and default loading with #1189. |
+| Handoff / Release Condition | Uninstall, live version protection and recovery accepted. Keep activation, distribution and release under #1189. |
 
 ## User outcome
 
@@ -61,3 +63,9 @@ Used [producer #49](https://github.com/wjhuang88/talos-plugins/pull/49) at `dbe3
 On Linux, four disposable stores covered both installation orders and each removal through both the CLI and an independent Rust consumer. Across 208 separate process invocations the I374 host installed 0.3.0 and the candidate upgraded to 0.3.1. Both readers agreed on the active state. The consumer and CLI matched every preview field and independently calculated digests. Checks compared all 14 starting files, rejected live use and unrelated approvals, verified the two exact unlinks, retained trust, receipts and the other language, and exercised repeat removal. The other language still produced symbols and highlighting. The I374 reader refused the removed record. Clear alone restored nothing. Reinstall left the exclusion and no rollback slot. The old reader accepted the fresh active selection and new explicit consent restored dispatch after a separate clear.
 
 The loopback HTTPS exercise covers both orders with generated and producer inputs. It includes install, upgrade, rollback, uninstall, rejected stale consent, fetching the missing payload again and explicit policy clear. Keep the separate publication, production authority, first-use and release gates under [#1189](https://github.com/wjhuang88/talos/issues/1189). There is no change to the producer or a real operator store.
+
+## Acceptance on 2026-12-15
+
+[Merge 28013c37](https://github.com/wjhuang88/talos/commit/28013c37d08dd9ad1c72fb463c29bf6d9fa914de) delivered [#1323](https://github.com/wjhuang88/talos/pull/1323) under claim #1321. Both parents and the file tree matched the [pre-merge check](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7721048710). The [operator guide](../../reference/LOCAL-BUNDLES.md#uninstall-one-bundle) covers preview, confirmation, interruption and reinstall. The [isolated checks](#review-on-2026-12-15) exercised real Rust and Python payloads in disposable stores. A live version blocks deletion. Uninstall preserves the publisher, release records and removal choice. Reinstallation needs fresh consent and leaves that choice intact.
+
+See [I375 verification](../../iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) and the [cross-repository record](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7721351933). This closes the host removal task only. No background cleanup, automatic loading or publisher change. Keep [#1189](https://github.com/wjhuang88/talos/issues/1189) open.
