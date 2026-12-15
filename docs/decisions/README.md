@@ -30,7 +30,11 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Proposed | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) requires reviewed [#1321](https://github.com/wjhuang88/talos/pull/1321) merge. |
+| [130: Immediate feedback on repeated tool failures](130-tool-failure-feedback.md) | Accepted | #1346 [I381](../iterations/I381-tool-failure-feedback.md) effective with #1348 at `e890466e`. |
+| [129: One approved alternate for language downloads](129-language-mirror.md) | Accepted | #1189 [I380](../iterations/I380-language-mirror.md) under [#1345](https://github.com/wjhuang88/talos/pull/1345). |
+| [128: Remove the fixed tool count stop](128-turn-tool-count.md) | Proposed | #1336 [I378](../iterations/I378-turn-tool-count.md) effective on merge of #1337. |
+| [127: Local revocation across language calls](127-managed-language-revocation.md) | Accepted | #1189 [I376](../iterations/I376-managed-language-revocation.md) effective with #1333 at `ae4ef683`. |
+| [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Accepted | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) effective with #1321 at `5c464185`. |
 | [125: Explicit session use of installed languages](125-managed-language-session.md) | Accepted | #1189 [I374](../iterations/I374-managed-language-session.md) effective with #1318 at `b5faf6b0`. |
 | [124: Operator changes to Bundle exclusions](124-bundle-policy.md) | Accepted | #1189 explicit policy updates in [I373](../iterations/I373-bundle-policy.md) under #1316. No removal or activation. |
 | [123: Local language capabilities](123-language-capabilities.md) | Accepted | #616 local language inventory in [I372](../iterations/I372-language-capabilities.md). No provider execution or download. |

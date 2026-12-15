@@ -5,9 +5,9 @@ mod provider;
 
 use super::{
     Error, Guard, Proof, Result, Selection, Trust, approval_digest, digest,
-    discovery::{self, Report, Source, inventory},
+    discovery::{Report, Source, inventory},
     download::{self, Language},
-    guarded, local, policy, store, valid_hash,
+    local, policy, store, valid_hash, with_budget,
 };
 use crate::{
     LoadedLanguageProvider, ResolutionLimits, WasmLanguageProvider,
@@ -28,6 +28,8 @@ use talos_text::SharedLanguageProvider;
 #[derive(Serialize)]
 pub struct Preview {
     schema_version: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_revision: Option<std::num::NonZeroU32>,
     operation: &'static str,
     store: PathBuf,
     language: Language,
@@ -81,6 +83,7 @@ impl Candidate {
         let target = &stored.release;
         let preview = Preview {
             schema_version: 1,
+            policy_revision: None,
             operation: "use_language_for_session",
             store: root.to_owned(),
             language,
@@ -169,7 +172,15 @@ fn inspect(
         return Err(Error::Session);
     }
     let mut expiry = Timestamp::MAX;
-    for candidate in &candidates {
+    // Bind only the chosen language to the exact policy bytes inspected above.
+    // Revision zero retains the original preview and approval digest.
+    let checked = policy::parse(policy.as_deref())?;
+    for candidate in &mut candidates {
+        let preview = &mut candidate.preview;
+        if let Some(revision) = std::num::NonZeroU32::new(checked.revision(preview.language)) {
+            preview.schema_version = 2;
+            preview.policy_revision = Some(revision);
+        }
         expiry = expiry.min(candidate.trust.expiry()?);
     }
     let batch = Batch {
@@ -187,18 +198,8 @@ fn bounded<T>(
     cancelled: impl Fn() -> bool,
     f: impl FnOnce(&Guard<'_>) -> Result<T>,
 ) -> Result<T> {
-    let limits = ResolutionLimits {
-        timeout: limits.timeout.min(discovery::DEADLINE),
-    };
-    guarded(limits, cancelled, |guard| {
-        let guard = Guard {
-            budget: Some(discovery::Budget::new(
-                discovery::MAX_READ,
-                discovery::MAX_EXPANDED,
-            )),
-            ..*guard
-        };
-        let value = f(&guard)?;
+    with_budget(limits, cancelled, |guard| {
+        let value = f(guard)?;
         guard.check()?;
         Ok(value)
     })

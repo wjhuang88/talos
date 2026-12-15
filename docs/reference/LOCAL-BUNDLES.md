@@ -1,4 +1,4 @@
-# Inspect installed Bundles and manage exclusions offline
+# Manage local Bundles offline
 
 Use a source build before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
 
@@ -52,7 +52,9 @@ In the TUI, `/plugins` shows a `Session` line with the pinned version and a sepa
 
 Each operation checks the local policy, private paths, retained release and current trust after waiting for the provider. A busy installer may make one call unavailable. Retry after it finishes. A missing file, changed retained bytes, invalid policy, observed exclusion, expired trust, withdrawal or unverifiable root transition retires the binding. Refresh the signed evidence through a separately approved installation if needed, verify the publisher and preview again. Keep the existing store for diagnosis. See [language recovery](LANGUAGE-PROVIDER-DISTRIBUTION.md#installed-languages) for failed queries.
 
-Offline checks see only persisted decisions. If a disable and a clear both occur between observations, schema 1 has no record of the interval. An already admitted call may finish under its existing limits. To ensure a stopped runtime cannot do further work, end it before clearing the exclusion. There is no background refresh or immediate notice of a remote withdrawal.
+When you disable a language or mark it removed, even clearing the entry before the next check leaves the old approval invalid. Queued requests and prepared replacement runtimes check the revision before sending source to the guest. An already admitted call may finish under its existing limits. There is no background refresh or immediate notice of a remote withdrawal.
+
+To use that language again, check eligibility and run `talos bundle session rust` or `talos bundle session python` again. Review the new `policy_revision` and digest. Start a new invocation with the new approval. The other language retains its approval if its own preview is unchanged. One stale digest rejects the entire requested batch before any managed guest runs.
 
 ## Record exclusions
 
@@ -73,7 +75,17 @@ talos bundle list
 
 An approval binds the operation and the whole prior file, including other entries and whitespace. The digest does not authenticate the user. A changed file or different request requires a fresh preview. A matching choice keeps the exact bytes and modification time. Clearing an absent entry creates nothing. Clearing the last recorded exclusion leaves an empty map. To undo an edit, preview and approve the earlier choice again.
 
-The operator may also maintain the optional UTF-8 `discovery.json` manually while no writer is active. Neither inspection nor the installer writes it. The following example disables Python and remembers a prior Rust removal.
+**Upgrade every client using this store before approving migration.** The first approved change to the exclusion for `talos-language-rust` or `talos-language-python` writes schema 2. This includes clearing an existing entry or changing it during uninstall. Check `revision.before`, `revision.after` and the first migration warning in the policy preview. Uninstall nests this preview under `policy`. Older clients reject the entire document, including decisions for other packages.
+
+Each change advances just that language's counter. An unchanged choice, unrelated ID, inspection, startup, installation or rollback cannot trigger migration. Schema 2 keeps both counters even with no exclusions. For example, disabling Rust and then clearing it in an empty store leaves this file.
+
+```json
+{"schema_version":2,"exclusions":{},"revisions":{"talos-language-python":0,"talos-language-rust":2}}
+```
+
+An absent policy or a valid schema 1 file starts both revisions at zero. The session preview and digest for a language at zero retain their previous format. A nonzero revision appears in a schema 2 session preview. Each counter ranges from 0 to 4294967295. On exhaustion, stop using the affected language and preserve the store for recovery. Talos rejects a change that would wrap the counter.
+
+Before migration you can maintain a schema 1 file manually with all clients stopped. Manual edits cannot record changes between checks. The following legacy example disables Python and remembers a prior Rust removal.
 
 ```json
 {
@@ -89,11 +101,47 @@ Both exclusions survive restart, reinstall, upgrade and rollback. Clearing an en
 
 ### Recover an interrupted edit
 
+After migration use the approved editor. Stop all clients before maintenance. Keep the latest complete `discovery.json` and both counters. Deleting the file, recreating it from exclusions, reducing counters or restoring an older copy can erase revocations. If the writer fails, keep a compatible reader and preserve the installed files and trust history. If you cannot establish which policy is current, suspend managed execution until you can restore independently verified state and obtain fresh approvals.
+
 An approved change stages one complete file at `discovery.pending` and renames it to `discovery.json` in the same directory. All IDs share this writer slot. An overlapping inspection can report an incomplete inventory, including a candidate limit at 64 directories. A blocked filesystem call can outlast cancellation. There is no guarantee against power loss.
 
 1. Wait for all writers to finish. Never remove a pending file to force a retry.
 2. If the file remains after all writers have stopped, inspect it and move it outside the store for diagnosis. Keep `discovery.json` in place. Never promote pending bytes manually.
 3. Run `talos bundle list` again. Check the current exclusion and any issues. An interrupted command may have already published the change. Preview again before approving any outstanding edit.
+
+## Uninstall one Bundle
+
+Close older Talos processes first. Hosts that predate [version leases](../decisions/126-managed-bundle-uninstall.md#ownership-and-ordering) cannot advertise a running guest. Keep one generation of writers per private local store. Reliable file locks and atomic rename are required.
+
+Preview the removal offline. To use a custom absolute store, pass the same `--root "$STORE"` to every command.
+
+```sh
+talos bundle uninstall talos-language-rust
+```
+
+Read the private JSON preview. Check the destination, ID, initial root, selection, policy change and the sorted `versions` list. Each entry shows the receipt hash, TBND hash and original length. Only `present: true` entries count toward `bytes_to_remove`. That total measures file lengths. Actual free space can differ. The command removes **all present versions of this ID**, including rollback. To keep the files, use [policy](#record-exclusions) instead.
+
+If you accept the loss of these payloads, replace `SHA256` below with this preview's `approval_sha256`. A policy, installation or session digest cannot approve the removal.
+
+```sh
+talos bundle uninstall talos-language-rust --approve SHA256
+talos bundle status talos-language-rust
+talos bundle list
+talos bundle uninstall talos-language-rust
+```
+
+Check for `selection: null`, `eligibility: "removed"`, list evidence `removed`, an exclusion of `removed` and zero remaining bytes in the last preview. These are separate facts. A policy edit alone leaves the installation intact. A complete repeat with the same exclusion makes no writes. The command keeps trust, receipts, the installation lock and the last release identity. It leaves other IDs, development directories, downloaded source repositories and built-ins alone. There is no secure erase or background collection.
+
+### Recover an interrupted uninstall
+
+1. If the operation reports contention, close sessions and release every retained handle to this package, including old versions. Wait for competing writers to finish. A busy receipt stops removal before the policy changes. Never remove locks or receipts to force it.
+2. Preserve unexpected files. With all writers stopped, follow [policy recovery](#recover-an-interrupted-edit) for `discovery.pending`. Inspect an abandoned `ID/selection.pending` and move it outside the store for diagnosis. Keep `selection.json` in place. Never promote staging files. For an interrupted install, follow [installer recovery](OFFLINE-BUNDLES.md#interpret-status-and-recover).
+3. Inspect the current status, list and a fresh uninstall preview. The exclusion can be committed while a version is still selected. After deselection some files may remain. The interruption count covers this attempt only. Review the remaining files and the latest policy before explicitly approving a retry. Cancellation cannot undo a committed change. A later policy edit can supersede the exclusion.
+4. Preserve the store on conflicting identities, missing selected or rollback files, invalid evidence, unsupported locks or exceeded limits. The operation checks at most 64 version directories with a cumulative 256 MiB read budget, 512 MiB expansion budget and cooperative 30-second deadline. A stalled filesystem call may take longer. It never chooses a subset to fit a limit. Expired or withdrawn signed evidence can support removal after verification. It grants no new eligibility.
+
+To restore a package, request an [offline install](OFFLINE-BUNDLES.md) or [HTTPS download](LANGUAGE-DOWNLOAD.md) with fresh approval. The signed release must be at least as new as the last selection and agree with any retained receipt. Reinstall starts without a rollback slot. Review and clear the exclusion separately, then [choose the installed language](#choose-an-installed-language) if needed. Clearing alone restores no files.
+
+Older readers reject the schema 4 removal record. Before downgrading the host, finish recovery and reinstall each affected ID using a compatible new host, or keep the store offline. Do not edit schema versions or discard trust history.
 
 ## Diagnose and recover
 
@@ -101,6 +149,7 @@ An approved change stages one complete file at `discovery.pending` and renames i
 |---|---|
 | `verified` | Compare the version, eligibility, exclusion and loaded fields separately. |
 | `missing` | No directory was found in a complete inventory. Check the selected root and any prior exclusion. |
+| `removed` | No selected release or rollback slot. Check remaining bytes with the [uninstall preview](#uninstall-one-bundle). The exclusion can change separately. Desktop may display unknown evidence for this state. |
 | `busy` | Wait for the writer or policy change to finish and inspect again. Never remove a lock to clear contention. |
 | `incomplete` | Preserve the store. Check the selection and trust history with `bundle status`. Follow the [recovery procedure](OFFLINE-BUNDLES.md#interpret-status-and-recover) for interrupted operations. |
 | `invalid` | Verify local paths, receipts, signatures and file integrity. Preserve evidence before recovery. A changed digest or length under the same signed ID, version and target is an integrity conflict. The older `bundle status` eligibility field groups that case with withdrawn selections. |

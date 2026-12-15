@@ -3,7 +3,7 @@
 use super::super::{Selection, Trust, digest, store, trust};
 use super::*;
 use crate::archive::PortableArchive;
-use std::fs::{self, File, TryLockError};
+use std::fs::{self, File};
 
 #[derive(Default, PartialEq)]
 struct Inventory {
@@ -97,6 +97,7 @@ pub(in crate::signed) fn collect(
     let raw = policy::read(root, guard);
     let exclusions = match &raw {
         Ok(bytes) if bytes.is_some() == inventory.policy => policy::parse(bytes.as_deref())
+            .map(|policy| policy.exclusions)
             .unwrap_or_else(|_| {
                 report.issues.insert(Issue::Policy);
                 BTreeMap::new()
@@ -134,9 +135,14 @@ pub(in crate::signed) fn collect(
         }
         match inspect_one(root, &id, guard, &mut capture) {
             Ok(view) => {
+                row.evidence = view.evidence;
+                if row.evidence == Evidence::Removed {
+                    report.push(row);
+                    selected.push(view);
+                    continue;
+                }
                 row.version = Some(view.version.clone());
                 row.carrier = Some("wasm");
-                row.evidence = view.evidence;
                 if row.evidence == Evidence::Incomplete {
                     report.issues.insert(Issue::Package);
                 }
@@ -297,14 +303,7 @@ pub(in crate::signed) fn shared_lock(base: &Path) -> Result<File> {
     if !local::dir(base, true)? || !local::file(&path)? {
         return Err(missing());
     }
-    let lock = File::open(path)?;
-    if !lock.metadata()?.is_file() {
-        return Err(Error::Path);
-    }
-    lock.try_lock_shared().map_err(|error| match error {
-        TryLockError::WouldBlock => Error::Busy,
-        TryLockError::Error(e) => Error::Io(e),
-    })?;
+    let lock = local::shared_lock(&path)?;
     if interrupted(base)? {
         return Err(missing());
     }
@@ -325,19 +324,25 @@ fn inspect_one(
     // Verify signatures even on expired evidence. This historical instant
     // is for diagnostics only. Eligibility always uses the real clock.
     let index = if trust.complete {
-        let at = if expiry <= guard.now {
-            expiry
-                .checked_sub(jiff::SignedDuration::from_secs(1))
-                .map_err(|_| Error::State)?
-        } else {
-            guard.now
-        };
-        Some(trust.cached_index(at)?)
+        Some(trust.historical_index(guard.now)?)
     } else {
         None
     };
     guard.check()?;
-    let selection = Selection::record(&base, Some(&trust), guard)?.ok_or_else(missing)?;
+    let record = store::Record::read_record(&base, Some(&trust), guard)?.ok_or_else(missing)?;
+    let Some(selection) = record.selected() else {
+        return Ok(View {
+            _lock: lock,
+            base,
+            id: id.to_owned(),
+            version: String::new(),
+            evidence: Evidence::Removed,
+            expiry,
+            components: Vec::new(),
+            trust: digest(&local::encode(&trust)?),
+            selection: digest(&local::encode(&record)?),
+        });
+    };
     let release = &selection.current.release;
     let authenticated = match index.map(|i| i.select(&release.custom.version)) {
         Some(Ok(target)) if target == release => true,
@@ -347,7 +352,7 @@ fn inspect_one(
         Some(Err(error)) => return Err(error),
     };
     // Matching local receipts alone cannot establish an unsupported signed profile.
-    let (_, archive, stored) = match selection.current.checked(&base, guard) {
+    let (_, archive, stored) = match selection.current.checked(&base, &trust, guard) {
         Err(Error::Unsupported) if !authenticated => return Err(Error::Archive),
         other => other?,
     };
@@ -358,7 +363,7 @@ fn inspect_one(
         Some(_) => Evidence::Withdrawn,
     };
     if evidence == Evidence::Verified {
-        capture(&trust, &selection, &stored, &archive)?;
+        capture(&trust, selection, &stored, &archive)?;
     }
     guard.check()?;
     Ok(View {
@@ -370,6 +375,6 @@ fn inspect_one(
         expiry,
         components: archive.components().map(|c| c.id.to_owned()).collect(),
         trust: digest(&local::encode(&trust)?),
-        selection: digest(&local::encode(&selection)?),
+        selection: digest(&local::encode(selection)?),
     })
 }

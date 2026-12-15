@@ -1,14 +1,16 @@
 # I375 Uninstall one managed Bundle
 
-Status: Active upon claim merge
+Status: Complete
 
-[PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) under #1189 owns this outcome. The proposed [decision](../decisions/126-managed-bundle-uninstall.md), assignment and activation take effect together only after a reviewed governance merge to main.
+Completion Commit: 28013c37d08dd9ad1c72fb463c29bf6d9fa914de
+
+[PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) under #1189 owns this outcome. The [decision](../decisions/126-managed-bundle-uninstall.md), assignment and activation took effect together on main through [#1321](https://github.com/wjhuang88/talos/pull/1321) at `5c464185`.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-L operator-approved uninstall of one signed Bundle with version leases and retained trust |
@@ -16,10 +18,10 @@ Status: Active upon claim merge
 | Source Issue | #1189 |
 | Governance Claim PR | #1321 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) requires independent security and API review, exact checks and a separate maintainer decision. No effect before merge. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-14 |
-| Handoff / Release Condition | Verify removal of only approved payloads, cross-process leases, interrupted recovery and safe reinstall. Keep publication and default loading with #1189. |
+| Authorization Evidence | [Claim #1321](https://github.com/wjhuang88/talos/pull/1321) took effect at `5c464185`. [Implementation #1323](https://github.com/wjhuang88/talos/pull/1323) passed [security and API review](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7706372462), [native CI](https://github.com/wjhuang88/talos/actions/runs/49337223981) and [five Kit jobs with download checks](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7707013765). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7721048710) applied to `3ae97406`. |
+| Implementation PR | #1323 |
+| Last Updated | 2026-12-15 |
+| Handoff / Release Condition | Uninstall, live version protection and recovery accepted. Keep activation, distribution and release under #1189. |
 
 ## Selection and dependencies
 
@@ -38,3 +40,17 @@ Retain I164 paused, I249 Planned and deferred, and I277, I302 and I318 in Review
 Run pinned formatting, locked CLI and plugin tests, reduced feature checks, strict Clippy, an external Rust consumer, [MSVC test compilation](../sop/LOCAL-DEV.md), the governance and claim validators and `./scripts/release_preflight.sh`. Require independent security and API review, native CI, five standalone Kit jobs with downloaded file verification and a separate exact implementation decision. Record inputs, commits, digests, commands, failures and evidence under #1189.
 
 Stop on unapproved deletion, mutation of foreign files, changed trust, broken leases, accidental rollback, implicit activation, healthy unrelated installs becoming unusable after removal or lost concurrent edits. Withdraw the writer, keep the reader for the removed state and retain evidence for operator-led recovery. Restrict destructive tests to fresh test data. No background cleanup, new trust, distribution changes, release or permission expansion.
+
+## Review on 2026-12-15
+
+See the [consumer and input record](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#review-on-2026-12-15). The first tests found no CLI or library operation. Subsequent regressions covered cancellation after the last unlink, a redundant policy staging write on repeat removal and a receipt claiming a future root. The candidate checks cancellation before committing, skips all staging on a completed no-op and validates receipts against retained authority. It also stops before deselection if releasing the policy writer fails. The bounded subprocess test holds the old version across an upgrade, checks contention and exits without destructors. Retired handles and queued calls keep their leases. Separate process exits cover policy and selection staging, both publications and each of two deletions.
+
+Independent review of the first local commit found that a selection could cite an older root than its immutable receipt. The regression failed before the fix. Both current and rollback slots now use the same release and root ordering checks as the installer. An inconsistent pair blocks preview and apply without mutation. Reinstall after a legitimate root rotation remains supported.
+
+The [claim merge push](https://github.com/wjhuang88/talos/actions/runs/49318407435) hit a macOS archive recovery failure in `legacy_noncanonical_uuid_archive_names_keep_existing_recovery_semantics`. Thirteen isolated Linux runs passed. The next main push superseded the rerun. The cause remains unconfirmed. [#1319](https://github.com/wjhuang88/talos/pull/1319) changed unrelated tests and I334 documents. Both claims remained intact at `f19d5125`. Require the candidate's own native jobs, downloaded Kits, independent security and API review and separate maintainer decision before merge. Record the final evidence with #1189.
+
+## Acceptance on 2026-12-15
+
+[Implementation 3ae97406](https://github.com/wjhuang88/talos/commit/3ae9740669ddbe7e7f82c9a8f15f318378d043a2) merged into `e42be754` at [28013c37](https://github.com/wjhuang88/talos/commit/28013c37d08dd9ad1c72fb463c29bf6d9fa914de). All 12 native checks and five standalone Kit jobs passed on the submitted commit. The [download record](https://github.com/wjhuang88/talos/pull/1323#issuecomment-7707013765) covers five executable and manifest pairs, the Linux x86_64 Kit and all twelve archive probes against two versions of each language. See [the removal record](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#review-on-2026-12-15) for the CLI and external Rust consumer.
+
+The merged tree `341e02cc8090bba48a6069417810b674e5223463` passed `./scripts/release_preflight.sh` on Linux x86_64 with Rust 1.99.0. There were 6,087 passing top-level tests, four external Runtime SDK configurations and an external SQLite check. Both governance validators passed with two pre-existing SEARCH claim warnings. The [push workflow](https://github.com/wjhuang88/talos/actions/runs/49446350262) was cancelled after the next main update. The [#1189 report](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7721351933) tracks main separately. Publication, first setup and automatic activation remain open.

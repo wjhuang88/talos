@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRuntime};
-use talos_text::wasm_provider::WasmProviderLimits;
+use talos_text::wasm_provider::{
+    ProviderResponse, WasmProviderLimits, decode_response, validate_spans,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use tracing_subscriber::prelude::*;
@@ -59,25 +61,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let highlight =
                 serde_json::to_vec(&serde_json::json!({"language":language,"source":source}))?;
             let started = std::time::Instant::now();
-            let result: serde_json::Value =
-                serde_json::from_slice(&provider.execute_payload(&module, &highlight)?)?;
+            let result = provider.execute_payload(&module, &highlight)?;
             println!(
                 "{language} highlight: {} bytes, {:?}, fuel ceiling {}",
                 source.len(),
                 started.elapsed(),
                 limits.fuel
             );
-            let bounded_output_fallback =
-                source.len() > 250_000 && result["Unavailable"] == "response exceeds guest limit";
-            if !bounded_output_fallback
-                && !result["Spans"]
-                    .as_array()
-                    .is_some_and(|spans| !spans.is_empty())
-            {
-                return Err(format!("{language} highlight failed: {result}").into());
-            }
-            if bounded_output_fallback {
-                println!("{language}: near-limit highlight returned bounded output fallback");
+            match decode_response(&result, limits.max_source_bytes)? {
+                ProviderResponse::Spans(spans) => {
+                    validate_spans(&spans, source.len())?;
+                    // Only declarations contain the expected name in these fixtures.
+                    let expected = source.match_indices(name).map(|(i, _)| (i, i + name.len()));
+                    let actual = spans
+                        .iter()
+                        .filter(|(_, _, tag)| tag == "function")
+                        .map(|(start, end, _)| (*start, *end));
+                    if actual.ne(expected) {
+                        return Err(
+                            format!("{language} incorrect function highlights for {name}").into(),
+                        );
+                    }
+                }
+                ProviderResponse::Unavailable(reason)
+                    if source.len() > 250_000 && reason == "response exceeds guest limit" =>
+                {
+                    println!("{language}: near-limit highlight returned bounded output fallback");
+                }
+                other => return Err(format!("{language} highlight failed: {other:?}").into()),
             }
             let request = serde_json::to_vec(&serde_json::json!({
                 "language":language,"source":source,"abi_version":1,

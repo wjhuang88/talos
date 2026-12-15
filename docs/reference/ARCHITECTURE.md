@@ -716,8 +716,8 @@ operations do no networking. Neither path activates a guest or grants any permis
 
 [ADR-119](../decisions/119-language-download.md) adds an explicit [single-language request](LANGUAGE-DOWNLOAD.md).
 Only the CLI implements HTTPS. A blocking worker drives the common trust and storage engine
-and supplies a bounded fetch callback for host-derived names. Each operation pins one checked
-public DNS answer to the TLS origin. Signed metadata precedes consent. An approved request
+and supplies a bounded fetch callback for host-derived names. Each contacted TLS origin gets its own checked
+public DNS answer. Signed metadata precedes consent. An approved request
 checks the offer twice. If the per-ID lock exists, the second check holds it. Otherwise the host
 creates the lock only after both offers match the approval, then rechecks local trust, selection
 and the initial directory contents under the lock before committing the change.
@@ -725,6 +725,15 @@ The host rechecks the single ABI 2 guest and both required assets even for cache
 Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The separate
 [Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
 No ordinary startup, SDK, model or workspace input can initiate this command.
+
+[ADR-129](../decisions/129-language-mirror.md) extends this command with one optional alternate.
+The CLI owns address resolution, TLS and shared time, byte and request limits.
+The `signed::download::mirror` API binds both addresses in order, cached availability and
+possible receipts in a distinct approval domain. Its callback receives the base, relative path
+and response limit. Only `signed::Error::Unavailable` permits one switch. The library
+checks completed metadata against the alternate before continuing and verifies the
+actual supplier of a new target in the selection. Reusing a file keeps its source.
+The single-source API, approval and on-disk schemas stay compatible.
 
 [ADR-120](../decisions/120-local-bundle-discovery.md) adds [read-only discovery](LOCAL-BUNDLES.md)
 inside `talos-plugin/signed-bundles`. The inspector tries existing shared locks and reuses the
@@ -735,7 +744,7 @@ host's private root. No discovery result enters model context, session persisten
 
 [ADR-124](../decisions/124-bundle-policy.md) adds explicit [operator edits](LOCAL-BUNDLES.md#record-exclusions)
 through `talos_plugin::signed::policy` and `talos bundle policy`. The signed feature shares the
-schema 1 reader and bounded root enumeration with discovery. The caller obtains consent to
+policy reader and bounded root enumeration with discovery. The caller obtains consent to
 the exact preview. One exclusively created `discovery.pending` serializes edits across IDs.
 The editor rechecks the prior policy, syncs and verifies the new bytes, rechecks the prior
 policy again and publishes by same-directory rename. The CLI runs this before model setup.
@@ -755,9 +764,34 @@ private paths, receipt, retained TBND digest and trust under a shared nonblockin
 lock. An updated trust record must authenticate the pinned target and respect the previously
 observed role versions. An unobserved intermediate root requires fresh approval. The wrapper
 releases the lock before executing WASM. Retirement withdraws the registration, rejects new
-calls and discards late results. No persistent lease, extraction or cleanup runs. The TUI
+calls and discards late results. The receipt lease lasts until the final provider reference drops. The TUI
 checks the binding during local diagnostics and displays its version separately from the disk
 selection. Neither approval material nor paths enter the model or transcript.
+
+[ADR-126](../decisions/126-managed-bundle-uninstall.md) adds [offline uninstall](LOCAL-BUNDLES.md#uninstall-one-bundle)
+through `talos_plugin::signed::uninstall` and the CLI. Binding acquires a shared lock on the
+immutable version receipt under the installation lock. Uninstall rechecks consent under the
+exclusive installation lock, then takes all receipt locks exclusively in numeric version order.
+Every lock is nonblocking. The policy writer compares the previous document and records
+removal before a schema 4 record atomically deselects the ID. Only verified TBND files in
+the approved inventory are unlinked. Active selection schemas 2 and 3 remain unchanged.
+
+Trust keeps the initial pin, latest root and history commitment. Receipts cannot cite a future
+root. The host checks the initial fingerprint for version 1 and the current fingerprint and
+authorized target signer IDs for the current root. It does not retain intermediate key sets
+for historical revalidation. The retained identity constrains reinstall. A receipt alone
+never grants selection, execution or permission. The producer and Test Kit require no access
+to the private installation store.
+
+[ADR-127](../decisions/127-managed-language-revocation.md) records independent Rust and Python
+revisions in schema 2 of `discovery.json`. An absent file or valid schema 1 policy gives both
+languages revision zero. The editor and uninstaller advance only the affected counter on an
+approved exclusion change and publish it atomically with the new policy. Revision zero keeps
+the original session preview. A nonzero revision enters the session digest and remains with
+the binding. Diagnostics and dispatch compare the current revision after waiting, including
+on first use of a prepared runtime. A mismatch retires the binding even after a clear.
+Older clients reject the whole document. Follow the [recovery guide](LOCAL-BUNDLES.md#recover-an-interrupted-edit)
+and preserve the latest counters.
 
 For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
 the current session command channel. `signed::discovery::is_display_label` checks the display

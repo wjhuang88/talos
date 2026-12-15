@@ -100,12 +100,17 @@ Check that the proposed selection is the retained 0.2.0. Set `ROLLBACK_APPROVAL`
 
 Rollback verifies the retained local TBND file against fresh signed metadata. It consumes the previous selection and keeps the trust versions. Installed bytes remain on disk. Never edit the selection, replace an immutable version or reset trust to recover from a failed request.
 
+### Remove installed files
+
+Use [`bundle uninstall`](LOCAL-BUNDLES.md#uninstall-one-bundle) to review and confirm removal of the managed TBND files for one ID. Close older hosts first. Active references to any version block removal. Talos retains the trust chain's latest state and immutable receipts. It records the last selection as the minimum version for a fresh install. An explicit reinstall verifies fresh metadata, restores only matching bytes and preserves policy. Rollback becomes available again after a subsequent upgrade. Finish [removal recovery](LOCAL-BUNDLES.md#recover-an-interrupted-uninstall) before using an older reader.
+
 ## Interpret status and recover
 
-Status checks the local TBND file and the stored evidence at the displayed UTC time. It cannot learn about an update absent from both the local evidence and supplied repository. Inspection alone records no revocations.
+For an active selection, status checks the local TBND file and the stored evidence at the displayed UTC time. It cannot learn about an update absent from both the local evidence and supplied repository. Inspection alone records no revocations.
 
 | Eligibility | Meaning and next action |
 |---|---|
+| `removed` | The operator deselected the package. Check the uninstall preview for any remaining payloads and inspect the exclusion separately. |
 | `unselected` | No committed selection. Trust may already have advanced. Inspect the recorded root before retrying. |
 | `eligible` | The selected TBND file matches the locally known, unexpired signed record. Session use requires a separate decision. |
 | `withdrawn` | Current metadata omits or no longer matches this release. Select an eligible upgrade. |

@@ -146,6 +146,20 @@ impl Trust {
         Ok(expiry)
     }
 
+    // Authenticate historical evidence for diagnostics and removal only.
+    // This never establishes eligibility for a new installation or execution.
+    pub(super) fn historical_index(&self, now: Timestamp) -> Result<&Envelope> {
+        let expiry = self.expiry()?;
+        let at = if expiry <= now {
+            expiry
+                .checked_sub(jiff::SignedDuration::from_secs(1))
+                .map_err(|_| Error::State)?
+        } else {
+            now
+        };
+        self.cached_index(at)
+    }
+
     pub(super) fn cached_index(&self, now: Timestamp) -> Result<&Envelope> {
         if self.expiry()? <= now {
             return Err(Error::Expired);
@@ -321,7 +335,7 @@ impl Repository<'_> {
                 }
                 Some(local::read(&path, LIMIT, guard)?)
             }
-            Repository::Https(fetch) => fetch(&format!("metadata/{name}"), LIMIT)?,
+            Repository::Https(fetch) => fetch.get(&format!("metadata/{name}"), LIMIT, guard)?,
         };
         guard.check()?;
         if bytes.as_ref().is_some_and(|b| b.len() > LIMIT) {

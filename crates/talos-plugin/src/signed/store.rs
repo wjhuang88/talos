@@ -41,7 +41,8 @@ impl Receipt {
             .ok_or(Error::State)
     }
 
-    fn validate(&self, id: &str, pin: &str) -> Result<()> {
+    pub(super) fn validate(&self, trust: &Trust) -> Result<()> {
+        let id = &trust.bundle_id;
         self.release.validate(id)?;
         match (self.schema_version, &self.source, &self.https_source) {
             (2, Some(source), None) => local::absolute(source)?,
@@ -51,8 +52,9 @@ impl Receipt {
             }
             _ => return Err(Error::State),
         }
-        if self.pin != pin
-            || self.root_version == 0
+        if self.pin != trust.initial
+            || !(1..=trust.root.signed.version).contains(&self.root_version)
+            || (self.root_version == 1 && self.root_sha256 != trust.initial)
             || !valid_hash(&self.root_sha256)
             || self.release.custom.target != "portable"
             || !(1..=8).contains(&self.signers.len())
@@ -61,32 +63,65 @@ impl Receipt {
         {
             return Err(Error::State);
         }
+        if self.root_version == trust.root.signed.version {
+            if self.root_sha256 != digest(&canonical(&trust.root)?) {
+                return Err(Error::State);
+            }
+            trust.root.check_target_signers(&self.signers)?;
+        }
         Ok(())
     }
 
-    fn version(&self) -> &str {
+    pub(super) fn version(&self) -> &str {
         &self.release.custom.version
     }
 
-    fn read(&self, base: &Path, guard: &Guard<'_>) -> Result<Vec<u8>> {
-        self.checked(base, guard).map(|(bytes, _, _)| bytes)
+    #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+    pub(super) fn lease(&self, root: &Path) -> Result<fs::File> {
+        let file = root
+            .join(&self.release.custom.bundle_id)
+            .join("versions")
+            .join(self.version())
+            .join("receipt.json");
+        local::shared_lock(&file)
     }
 
-    pub(super) fn checked(
-        &self,
-        base: &Path,
-        guard: &Guard<'_>,
-    ) -> Result<(Vec<u8>, PortableArchive, Self)> {
+    fn read(&self, base: &Path, trust: &Trust, guard: &Guard<'_>) -> Result<Vec<u8>> {
+        self.checked(base, trust, guard).map(|(bytes, _, _)| bytes)
+    }
+
+    fn retained(&self, base: &Path, trust: &Trust, guard: &Guard<'_>) -> Result<Self> {
         let path = base.join("versions").join(self.version());
         if !local::dir(&base.join("versions"), true)? || !local::dir(&path, true)? {
             return Err(missing(guard));
         }
         let stored: Self = local::record(&path.join("receipt.json"), RECORD_LIMIT, guard)?
             .ok_or_else(|| missing(guard))?;
-        stored.validate(&self.release.custom.bundle_id, &self.pin)?;
-        if stored.release != self.release {
+        stored.validate(trust)?;
+        self.check_retained(&stored)?;
+        Ok(stored)
+    }
+
+    // A later reinstall may refresh the selection under a newer authority.
+    // The original receipt cannot postdate that selection.
+    pub(super) fn check_retained(&self, stored: &Self) -> Result<()> {
+        if stored.release != self.release
+            || stored.root_version > self.root_version
+            || (stored.root_version == self.root_version && stored.root_sha256 != self.root_sha256)
+        {
             return Err(Error::Conflict);
         }
+        Ok(())
+    }
+
+    pub(super) fn checked(
+        &self,
+        base: &Path,
+        trust: &Trust,
+        guard: &Guard<'_>,
+    ) -> Result<(Vec<u8>, PortableArchive, Self)> {
+        let stored = self.retained(base, trust, guard)?;
+        let path = base.join("versions").join(self.version());
         let bytes = local::read(&path.join("bundle.tbnd"), self.release.length, guard)?;
         let archive = self.release.admit(&bytes, guard)?;
         if self.https_source.is_some() || stored.https_source.is_some() {
@@ -109,23 +144,62 @@ fn missing(guard: &Guard<'_>) -> Error {
 pub(super) struct Selection {
     schema_version: u8,
     pub(super) current: Receipt,
-    previous: Option<Receipt>,
+    pub(super) previous: Option<Receipt>,
 }
 
-impl Selection {
+// Keep schemas 2 and 3 byte-for-byte compatible. A removal has no executable
+// selection or rollback slot. Its last identity still constrains reinstallation.
+#[derive(Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Removal {
+    schema_version: u8,
+    last: Receipt,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(untagged)]
+pub(super) enum Record {
+    Selected(Box<Selection>),
+    Removed(Box<Removal>),
+}
+
+impl Record {
+    pub(super) fn last(&self) -> &Receipt {
+        match self {
+            Self::Selected(active) => &active.current,
+            Self::Removed(removed) => &removed.last,
+        }
+    }
+
+    pub(super) fn selected(&self) -> Option<&Selection> {
+        match self {
+            Self::Selected(active) => Some(active),
+            Self::Removed(_) => None,
+        }
+    }
+
+    pub(super) fn deselected(&self) -> Self {
+        Self::Removed(Box::new(Removal {
+            schema_version: 4,
+            last: self.last().clone(),
+        }))
+    }
+
     pub(super) fn load(
         base: &Path,
         trust: Option<&Trust>,
         guard: &Guard<'_>,
     ) -> Result<Option<Self>> {
-        let selection = Self::record(base, trust, guard)?;
-        if let Some(selected) = &selection {
-            selected.current.checked(base, guard)?;
+        let selection = Self::read_record(base, trust, guard)?;
+        if let Some(Self::Selected(selected)) = &selection {
+            selected
+                .current
+                .checked(base, trust.ok_or(Error::State)?, guard)?;
         }
         Ok(selection)
     }
 
-    pub(super) fn record(
+    pub(super) fn read_record(
         base: &Path,
         trust: Option<&Trust>,
         guard: &Guard<'_>,
@@ -136,31 +210,52 @@ impl Selection {
             return Ok(None);
         };
         let trust = trust.ok_or(Error::State)?;
-        if selection.schema_version
-            != selection
-                .current
-                .schema_version
-                .max(selection.previous.as_ref().map_or(2, |p| p.schema_version))
-        {
-            return Err(Error::State);
-        }
-        let current = &selection.current;
-        current.validate(&trust.bundle_id, &trust.initial)?;
-        if let Some(prev) = &selection.previous {
-            prev.validate(&trust.bundle_id, &trust.initial)?;
-            if version(prev.version())? >= version(current.version())? {
-                return Err(Error::State);
+        match &selection {
+            Self::Selected(active) => active.validate(trust)?,
+            Self::Removed(removal) => {
+                if removal.schema_version != 4 {
+                    return Err(Error::State);
+                }
+                removal.last.validate(trust)?;
+                removal.last.retained(base, trust, guard)?;
             }
         }
         Ok(Some(selection))
     }
+}
 
-    pub(super) fn proposal(req: &Intent<'_>, trust: &Trust, old: Option<&Self>) -> Result<Self> {
+impl Selection {
+    fn validate(&self, trust: &Trust) -> Result<()> {
+        if self.schema_version
+            != self
+                .current
+                .schema_version
+                .max(self.previous.as_ref().map_or(2, |p| p.schema_version))
+        {
+            return Err(Error::State);
+        }
+        let current = &self.current;
+        current.validate(trust)?;
+        if let Some(prev) = &self.previous {
+            prev.validate(trust)?;
+            if version(prev.version())? >= version(current.version())? {
+                return Err(Error::State);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn proposal(
+        req: &Intent<'_>,
+        trust: &Trust,
+        prior: Option<&Record>,
+    ) -> Result<Self> {
         let index = trust
             .targets
             .as_ref()
             .filter(|_| trust.complete)
             .ok_or(Error::State)?;
+        let old = prior.and_then(Record::selected);
         let previous = old.and_then(|s| s.previous.as_ref());
         let requested = match req.action {
             Action::Install(v) => v,
@@ -170,8 +265,8 @@ impl Selection {
         if release.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
-        if let Some(selection) = old {
-            let current = &selection.current;
+        if let Some(record) = prior {
+            let current = record.last();
             match req.action {
                 Action::Rollback => {
                     if previous.is_none_or(|p| &p.release != release) {
@@ -218,28 +313,79 @@ impl Selection {
         })
     }
 
+    // The preview binds both possible suppliers. A verified cache hit has
+    // no new supplier, even when its original receipt was local.
+    pub(super) fn mirror_selection(
+        &mut self,
+        alternate: &str,
+        base: &Path,
+        trust: &Trust,
+        prior: Option<&Record>,
+        guard: &Guard<'_>,
+    ) -> Result<Option<Self>> {
+        let versions = base.join("versions");
+        let dir = versions.join(self.current.version());
+        if local::dir(&versions, true)?
+            && local::dir(&dir, true)?
+            && local::file(&dir.join("bundle.tbnd"))?
+        {
+            let stored = self.current.retained(base, trust, guard)?;
+            let origin = prior
+                .map(Record::last)
+                .filter(|receipt| receipt.release == stored.release)
+                .unwrap_or(&stored);
+            self.current.source.clone_from(&origin.source);
+            self.current.https_source.clone_from(&origin.https_source);
+            self.current.schema_version = origin.schema_version;
+            self.schema_version = origin
+                .schema_version
+                .max(self.previous.as_ref().map_or(2, |p| p.schema_version));
+            return Ok(None);
+        }
+        let mut other = self.clone();
+        other.current.https_source = Some(alternate.to_owned());
+        Ok(Some(other))
+    }
+
     pub(super) fn check(
         &self,
         req: &Intent<'_>,
         repository: &mut Repository<'_>,
+        expected_cache: Option<bool>,
+        trust: &Trust,
         guard: &Guard<'_>,
     ) -> Result<Vec<u8>> {
         let base = req.root.join(req.id);
         if req.action == Action::Rollback {
-            return self.current.read(&base, guard);
+            return self.current.read(&base, trust, guard);
         }
         let item = &self.current.release;
         let versions = base.join("versions");
-        let cached = local::dir(&versions, true)?
-            && local::dir(&versions.join(self.current.version()), true)?;
+        let dir = versions.join(self.current.version());
+        let cached = if local::dir(&versions, true)? && local::dir(&dir, true)? {
+            // A receipt survives uninstall. A directory alone is not a cache hit.
+            self.current.retained(&base, trust, guard)?;
+            local::file(&dir.join("bundle.tbnd"))?
+        } else {
+            false
+        };
         let source = match repository {
             Repository::Https(fetch) => {
+                if expected_cache.is_some_and(|approved| approved != cached) {
+                    return Err(Error::Consent);
+                }
                 if cached {
-                    return self.current.read(&base, guard);
+                    let (bytes, archive, _) = self.current.checked(&base, trust, guard)?;
+                    if req.mirror.is_some() {
+                        download::check_language(&archive)?;
+                    }
+                    return Ok(bytes);
                 }
                 let path = format!("targets/{}", item.filename());
                 guard.check()?;
-                let bytes = fetch(&path, item.length)?.ok_or(Error::Response)?;
+                let bytes = fetch
+                    .get(&path, item.length, guard)?
+                    .ok_or(Error::Response)?;
                 guard.check()?;
                 download::check_language(&item.admit(&bytes, guard)?)?;
                 return Ok(bytes);
@@ -254,7 +400,7 @@ impl Selection {
         let bytes = local::read(&targets.join(name), item.length, guard)?;
         item.admit(&bytes, guard)?;
         if cached {
-            self.current.read(&base, guard)?;
+            self.current.read(&base, trust, guard)?;
         }
         guard.check()?;
         Ok(bytes)
@@ -281,8 +427,17 @@ impl Selection {
             )?;
             guard.check()?;
             fs::rename(stage, &version)?;
+        } else if !local::file(&version.join("bundle.tbnd"))? {
+            self.current.retained(base, trust, guard)?;
+            let stage = base.join("stage");
+            local::mkdir(&stage)?;
+            let staged = stage.join("bundle.tbnd");
+            local::write(&staged, bytes, guard)?;
+            guard.check()?;
+            fs::rename(staged, version.join("bundle.tbnd"))?;
+            fs::remove_dir(stage)?;
         }
-        self.current.read(base, guard)?;
+        self.current.read(base, trust, guard)?;
         local::replace(
             &base.join("selection.json"),
             &local::encode(self)?,

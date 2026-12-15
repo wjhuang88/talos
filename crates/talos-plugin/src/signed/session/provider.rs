@@ -12,6 +12,9 @@ pub(super) fn context(
     owner: &Arc<PluginLifecycle>,
     candidate: Candidate,
 ) -> Result<(SharedLanguageProvider, Arc<Mutex<Authority>>)> {
+    // Batch still holds the shared installation lock. The independent receipt
+    // handle travels with the provider, including retired and queued contexts.
+    let lease = candidate.receipt.lease(&candidate.preview.store)?;
     let live = owner.language_gate();
     let authority = Arc::new(Mutex::new(Authority {
         root: candidate.preview.store,
@@ -20,12 +23,15 @@ pub(super) fn context(
         trusted_bytes: local::encode(&candidate.trust)?,
         expiry: candidate.trust.expiry()?,
         trust: candidate.trust,
+        language: candidate.preview.language,
+        revision: candidate.preview.policy_revision.map_or(0, u32::from),
         policy_bytes: None,
     }));
     let provider = Provider {
         owner: Arc::downgrade(owner),
         live: live.clone(),
         guest,
+        _lease: lease,
         authority: authority.clone(),
     };
     Ok((
@@ -38,6 +44,7 @@ struct Provider {
     owner: Weak<PluginLifecycle>,
     live: Arc<AtomicBool>,
     guest: LoadedLanguageProvider,
+    _lease: std::fs::File,
     authority: Arc<Mutex<Authority>>,
 }
 
@@ -48,6 +55,8 @@ pub(super) struct Authority {
     trusted_bytes: Vec<u8>,
     expiry: Timestamp,
     trust: Trust,
+    language: Language,
+    revision: u32,
     policy_bytes: Option<Vec<u8>>,
 }
 
@@ -86,8 +95,10 @@ impl Authority {
             guard,
         )?);
         if selection != self.selection_digest {
-            let next = Selection::record(&base, Some(&self.trust), guard)?.ok_or(Error::State)?;
-            if digest(&local::encode(&next)?) != selection
+            let record =
+                store::Record::read_record(&base, Some(&self.trust), guard)?.ok_or(Error::State)?;
+            let next = record.selected().ok_or(Error::State)?;
+            if digest(&local::encode(next)?) != selection
                 || (next.current.release.custom == self.receipt.release.custom
                     && next.current.release != self.receipt.release)
             {
@@ -110,8 +121,12 @@ impl Authority {
             guard,
         )?;
         let policy = policy::read(&self.root, guard)?;
-        if policy != self.policy_bytes {
-            if policy::parse(policy.as_deref())?.contains_key(id) {
+        // An absent file means revision zero, even before the first cache fill.
+        if policy.is_none() || policy != self.policy_bytes {
+            let checked = policy::parse(policy.as_deref())?;
+            if checked.exclusions.contains_key(id)
+                || checked.revision(self.language) != self.revision
+            {
                 return Err(Error::Ineligible);
             }
             self.policy_bytes = policy;

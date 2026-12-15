@@ -1,0 +1,55 @@
+# TOOL-028 可续读的工具输出与截断提示
+
+Status: Refinement / Unclaimed
+
+Source: [#1338](https://github.com/wjhuang88/talos/issues/1338)
+
+Type: Product Story
+
+Parent Epic: None
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | Not assigned |
+| Claimed At | Not applicable |
+| Source Issue | #1338 |
+| Governance Claim PR | Not applicable |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-15 |
+| Handoff / Release Condition | Keep this item open until the model can recover omitted output within the approved limits and the checks below pass. |
+
+## 用户目标与边界
+
+用户让 Talos 阅读长文件或分析命令失败时，模型应知道自己实际看到了哪些内容、如何取得下一段、哪些内容已无法恢复。避免因预览不完整而重复执行有副作用的命令。此任务单独跟踪，尚未排入迭代。实现前按[变更流程](../../sop/CHANGE-CONTROL.md)确定方案及兼容性，建立生效的认领。
+
+主仓 `talos-tools` 负责有界采集和分页，`talos-agent` 负责传给模型的文本、工具调用与结果配对、请求准入。涉及留存时需核对 `talos-session` 的会话隔离及保留策略。CLI 和 TUI 验证显示、恢复及导出。保持插件仓、[调用次数 #1336](AGENT-004-turn-tool-count.md)、[Shell 语义过滤 #143](TOOL-025-rtk-derived-semantic-output-filters.md)、[上下文压缩研究](MEM-007-active-context-compression.md)和 [#1189](PLUGIN-002-official-bundle-delivery.md) 的边界。此登记不启用压缩、不更改存储格式、不解除资源保护。
+
+## 可复现的现状
+
+2026-12-15 用 [25dc0907](https://github.com/wjhuang88/talos/commit/25dc0907705b7d95a06dc37c98e1063d97386c21) 的 Linux x86_64 CLI、隔离 HOME 和回环模型运行 `talos --no-context --print probe`。模型依次请求 `read`，检查下一次请求中的工具结果。当前主线 [e3b612b0](https://github.com/wjhuang88/talos/commit/e3b612b094c8d0699b1175fced6f77965fef9a68) 仍有相同的预览逻辑。
+
+- 分别生成 2,500 行 UTF-8 文本，行首为 `ROW0000 ` 至 `ROW2499 `，接四次 `example` 或四次“示例文本”，每行以 LF 结束。省略范围或传 `offset=0, limit=2000`，英文结果停在 `ROW0092` 中间，中文停在 `ROW0063` 中间。两者都只剩总字节提示，续读位置丢失。
+- 用 `limit=30` 依次读取偏移 0 和 30，两个样本分别给出 30、60 的下一偏移。单行由 5,000 个 ASCII 字母 A、`FINAL_MARKER` 和 LF 组成，即使 `limit=1` 也看不到末尾标记。
+- 普通成功结果按 UTF-8 边界保留至多 4,000 **字节**再追加提示。工具端按行计算的下一偏移可能在提示之前就被截掉。历史压缩另有 4,000 **字符**的策略。错误结果、内建 `history_search`、受保护调用和可选 Shell 压缩有单独路径，不能假定所有返回都走同一分支。
+
+## 实施与验收
+
+- [ ] **区分采集与预览。** 盘点普通与流式执行、成功与失败、模型与界面投影、历史压缩。给出可测量的预览预算和最小提示空间。单次请求接近上下文上限时缩短预览或明确拒绝，保持调用和结果配对。避免已经分页的结果再次丢失续读提示。
+- [ ] **先验证文件续读。** 给定上述中英文样本，模型仅根据返回的续读信息逐页读到末行，内容无遗漏、无重复、无损坏的 UTF-8。短页偏移从实际返回处推进。超长单行能取到末尾标记。验证边界前后各一字节、空文件、CRLF、末行无换行、跨页内容改变和旧参数。不得将局部行伪装成完整编辑锚点。
+- [ ] **保留命令诊断。** 对 `bash`、`powershell`、`exec` 的长 stdout 和 stderr 分别放置首尾标记和末尾错误。检查首尾、退出状态、超时及省略说明。已保留内容可按权限取回，采集时已丢弃、无法保存、过期或无权读取均应如实说明。不得为补取结果自动重跑命令。
+- [ ] **覆盖其他受限结果。** 对搜索、HTTP 和文档读取检查工具自身的上限及提示。能续读时给出有效范围，不能续读时说明限制和可行的缩小范围方式。保留搜索工作量、下载、进程管道、后台缓存、超时、并发、权限和上下文上限。
+- [ ] **验证隔离与兼容。** 用隔离会话检查越权、撤销、清理、磁盘错误、重启和导出。若引入留存，先确定配额、寿命、授权、清理和恢复方式。严禁将私有路径、敏感输出或内部标识从显示面带入模型。保留原有权限检查、脱敏与重复调用保护。
+- [ ] **交付证据。** 用固定工具链运行 `cargo test --locked -p talos-agent -p talos-tools`、变更所涉及的会话与客户端测试、两项治理校验及 `./scripts/release_preflight.sh`。在回环模型中检查真实下一次请求，记录实际字节、续读跨度、峰值内存和上下文开销。对平台相关命令做原生验收。更新 [README](../../../README.md) 和[中文说明](../../../README.zh-CN.md)。本文件记录实现提交、独立复审与未完成项，随后同步索引、Board 和 Issue。
+
+## Required Reads
+
+- [默认配置](../../../crates/talos-agent/src/configuration.rs)、[串行与批量结果](../../../crates/talos-agent/src/lib.rs)、[工具观察](../../../crates/talos-agent/src/tool_execution.rs)、[预览截断](../../../crates/talos-agent/src/tool_output.rs)、[历史压缩](../../../crates/talos-agent/src/compaction/constants.rs)和[文件读取](../../../crates/talos-tools/src/file_tools/read_tool.rs)。
+- [ADR-037](../../decisions/037-compact-text-session-log-format.md) 区分工具投影与会话归档。[编辑快照](TOOL-022-model-private-snapshot-anchored-edits.md)和[后台输出](TOOL-024-C-model-readable-process-job-control.md)保留各自的授权边界。按[协作流程](../../sop/AGENT-COLLABORATION.md)及[测试规范](../../sop/TESTING.md)验证。
+- [Pi 预览参数](https://github.com/badlogic/pi-mono/blob/5b64100ad9036e633a1f74c9e843482ce9007723/packages/coding-agent/src/core/tools/truncate.ts#L11)及[文件分页](https://github.com/badlogic/pi-mono/blob/5b64100ad9036e633a1f74c9e843482ce9007723/packages/coding-agent/src/core/tools/read.ts#L242)和 [OpenCode](https://github.com/anomalyco/opencode/blob/43985927da5b3dd39fc1a18f4bd1b87e2938f99e/packages/core/src/tool-output.ts#L83) 采用行数及字节双重限制，默认 2,000 行或 50 KiB。OpenCode 提示全文位置或保存失败。[Codex](https://github.com/openai/codex/blob/6b5312b8cd19a173a6f71934ff5086ce015c3f94/codex-rs/core/src/unified_exec/output.rs#L25) 分开处理首尾采集和返回预算。这些数值与落盘方式仅供对照，Talos 的默认预算、续读协议与留存方案待实测决定。

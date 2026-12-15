@@ -1,3 +1,11 @@
+[I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
+
+[I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345) under [ADR-129](../decisions/129-language-mirror.md).
+
+[I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
+
+[I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 is in Review under #1337 with checks for long turns, interruption and repeated calls.
+
 [I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Claimed / Active only upon #1288 merge. Offline only.
 
 [I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
@@ -89,7 +97,7 @@ All four child implementations are merged, ending with Bedrock #1009.
 [I321](I321-store-002-capability-contract-foundation.md): governance #908 and implementation #909 merged; exactly seven typed capability IDs, metadata-only registry requests and authority inventory, no functional provider binding or local storage migration. #670 OPEN for C/D/E/F.
 ## I334 / ARCH-035 E3a — effective claim, partial accepted source, accepted startup/selector parity / Memory accepted
 
-**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
+[I377](I377-session-lease-release.md) / ARCH-035-A / #1305 is Complete / Closed under #1335. [#1349](https://github.com/wjhuang88/talos/pull/1349) merged as `7a2f79fd`. The [native results](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7729966787) cover both SDK interrupt paths and both bindings. I334 retains #897 under #995.
 
 
 [I334](I334-arch-035-e3a-cli-sdk-host-parity.md) / [ARCH-035](../backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [#897](https://github.com/wjhuang88/talos/issues/897): atomic claim #995 **MERGED and effective** (`08f2a41c`), E3a **Active / Review**; #996 `51b6e54` and #998 `ce6c56d` **accepted as partial source** (SDK independent `local-storage` Cargo-root fixture CI #4561 8/8 and reviewed). [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selector (CI #4657 attempt 2); [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Outstanding permission/receipt/cancel/fault parity means **NO I334 Completion Commit**. E3b Desktop, E4 full parity, STORE-002 F/#670 and ServerHost remain separately gated, parent #897 **OPEN**.
@@ -607,4 +615,8 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I375 Uninstall one managed Bundle
 
-[I375](I375-managed-bundle-uninstall.md) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) is proposed under #1189 for explicit uninstall, lease checks and recovery. Activation requires the reviewed [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.
+[I375](I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed uninstall, version leases and recovery.
+
+## I376 Remember local language revocation
+
+[I376](I376-managed-language-revocation.md) / [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5` under #1189 and [ADR-127](../decisions/127-managed-language-revocation.md). See the [acceptance](I376-managed-language-revocation.md#acceptance-on-2026-12-15).

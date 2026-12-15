@@ -224,10 +224,10 @@ impl OwnedCommandOperation {
         let executable = super::resolve_windows_program(program)?;
         let mut command = Command::new(executable);
         command.args(args).current_dir(cwd).env_clear();
-        // Materialize inheritance before entering the owned native boundary.
-        // The shared environment encoder still rejects dangerous names.
+        // Check overrides before Windows compares the keys or merges aliases.
+        super::windows_environment::validate_overrides(environment)?;
         let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
-        for (key, value) in std::env::vars_os() {
+        for (key, value) in super::windows_environment::inherited() {
             if !dangerous
                 .iter()
                 .any(|name| key.to_string_lossy().eq_ignore_ascii_case(name))

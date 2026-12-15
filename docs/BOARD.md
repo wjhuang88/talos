@@ -1,3 +1,13 @@
+[I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
+
+[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
+
+[I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 is in Review under #1337. The candidate removes the cumulative count stop and retains cancellation and repeated-call protection.
+
+[TOOL-028](backlog/active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](backlog/active/TOOL-028-tool-output-continuation.md#required-reads).
+
+[I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
+
 [TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
 ## v0.11.7 / #1252
@@ -20,11 +30,15 @@
 
 [PLUGIN-002-G](backlog/active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installed packages remain inactive.
 
+[Interactive language demand](backlog/active/PLUGIN-002-H-interactive-language-demand.md) and [first setup](backlog/active/PLUGIN-002-I-official-starter-installation.md) under #1189 are Intake / Unclaimed. Both need publisher, source and consent decisions. The approved starter set is empty.
+
 [PLUGIN-002-J](backlog/active/PLUGIN-002-J-bundle-policy.md) / [I373](iterations/I373-bundle-policy.md) completed in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189 for an explicit change to one local exclusion. No change to installed files, trust or live providers.
 
 [PLUGIN-002-K](backlog/active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) / [I374](iterations/I374-managed-language-session.md#acceptance-on-2026-12-14) completed in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under #1189 for explicit session use of installed Rust and Python.
 
-[PLUGIN-002-L](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) / [I375](iterations/I375-managed-bundle-uninstall.md) is proposed under #1189 for explicit uninstall, version leases and recovery. No claim or activation before [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.
+[PLUGIN-002-L](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) / [I375](iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed uninstall, version leases and recovery.
+
+[PLUGIN-002-M](backlog/active/PLUGIN-002-M-managed-language-revocation.md) / [I376](iterations/I376-managed-language-revocation.md) / #1189 completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5`. Only the revoked language needs a new approval. [Acceptance](iterations/I376-managed-language-revocation.md#acceptance-on-2026-12-15).
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
@@ -206,9 +220,7 @@ is a proposal, not an activated repair. Owner statuses and manual/native residua
 
 ## ARCH-035 / I334 E3a — effective claim, partial accepted CLI/SDK, accepted startup / selector / Memory accepted
 
-[ARCH-035-A](backlog/active/ARCH-035-A-sdk-interrupt-lease-retention.md) — Intake / Unclaimed.
-
-**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
+[I377](iterations/I377-session-lease-release.md) / ARCH-035-A / #1305 is Complete / Closed under #1335. [#1349](https://github.com/wjhuang88/talos/pull/1349) merged as `7a2f79fd`. The [native results](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7729966787) cover both SDK interrupt paths and both bindings. I334 retains #897 under #995.
 
 
 [ARCH-035](backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [I334](iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897): **effective E3a claim #995** (merged `08f2a41c`), delivery **Active / Review, Claim State Claimed**, actor @wjhuang88. Accepted partial source [#996](https://github.com/wjhuang88/talos/pull/996) `51b6e54` and [#998](https://github.com/wjhuang88/talos/pull/998) `ce6c56d` (CI #4561 8/8 and independent code APPROVE) cover canonical CLI actor/Todo callback and external `local-storage` SDK Cargo-root lock, without changing production defaults or authorities. [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selection/identity (CI #4657 attempt 2). [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Permission/receipt/cancel/fault parity remains open; no E3a Completion Commit. E3b Desktop, E4 broad conformance, STORE-002 F, ServerHost separately gated; parents #897 and #670 **OPEN**.
@@ -382,6 +394,7 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 
 | Item | State | Owner Doc | Gate |
 |---|---|---|---|
+| External BrowserHost example / #452 | Complete / Closed | [WEB-007-F1](backlog/active/WEB-007-F1-browser-host-lock.md#acceptance-on-2026-12-15) | #1331 at `e9b6d7cf` passed locked execution with all 371 previous versions retained. Real browser delivery remains open. |
 | Protected zero-key compatibility helpers / SEARCH-001-K | Complete / Closed | [SEARCH-001-K](backlog/active/SEARCH-001-K-compat-fallback-ownership.md) / [I317](iterations/I317-search-compat-fallback-ownership.md) / #850 | Existing Completion Commit `e32ea0a6220889e8346676d368110310171e2cce` (#860); CI3862 8/8, independent security review no blockers and CAS passed; #624 remains Open, legacy dependency retained. |
 | Explicit search provider overrides / SEARCH-001-H | Complete / Closed | [SEARCH-001-H](backlog/active/SEARCH-001-H-explicit-search-overrides.md) / [I314](iterations/I314-search-explicit-overrides.md) / #832 | Completion Commit `9ba327728bfc87775ed31740d58636ba73a5c68e` (#842); CI3800 8/8, independent security review no blockers, CAS passed. Parent #624 and E/F/G/I remain separate. |
 | Whole-request compaction / T4 | Complete / Closed | [I312](iterations/I312-whole-request-compaction.md) | #818 merged `65500a869`; eight CI jobs, independent review and CAS passed. |

@@ -20,6 +20,7 @@ use tokio::sync::mpsc;
 
 use crate::compression::BashOutputCompressor;
 use crate::permission_pipeline::PermissionAuthorizationRequest;
+use crate::tool_failures::ToolFailures;
 use crate::transient_text::PrivateTokens;
 use crate::{
     Agent, AgentError, AgentResult, MAX_CONCURRENT_READ_ONLY, PendingToolCall,
@@ -151,15 +152,6 @@ impl Agent {
         if calls.is_empty() {
             return Ok((Vec::new(), Vec::new()));
         }
-
-        let mut seen: std::collections::HashSet<(String, String)> =
-            std::collections::HashSet::new();
-        let deduped: Vec<ToolCall> = calls
-            .iter()
-            .filter(|c| seen.insert((c.name.clone(), c.input.to_string())))
-            .cloned()
-            .collect();
-        let calls: &[ToolCall] = &deduped;
 
         let mut results: Vec<Option<ToolExecutionResult>> = vec![None; calls.len()];
         let mut all_parts: Vec<ContentPart> = Vec::new();
@@ -368,6 +360,7 @@ impl Agent {
         preparation: Option<&crate::checkpoint_tools::BatchPreparation<'_>>,
         hook_ctx: &HookContext,
         calls: &[PendingToolCall],
+        failures: &mut ToolFailures,
         event_tx: &mpsc::UnboundedSender<AgentEvent>,
         messages: &mut Vec<Message>,
         user_intent: Option<&str>,
@@ -375,26 +368,18 @@ impl Agent {
         presented_tool_names: &std::collections::HashSet<String>,
         private_tokens: &mut PrivateTokens,
     ) -> AgentResult<(Vec<ToolExecutionResult>, Vec<ContentPart>)> {
-        let mut seen: std::collections::HashSet<(String, String)> =
-            std::collections::HashSet::new();
-        let deduped: Vec<PendingToolCall> = calls
-            .iter()
-            .filter(|pending| {
-                seen.insert((pending.call.name.clone(), pending.call.input.to_string()))
-            })
-            .cloned()
-            .collect();
-
-        let mut results = Vec::with_capacity(deduped.len());
+        let mut results = Vec::with_capacity(calls.len());
         let mut all_parts: Vec<ContentPart> = Vec::new();
         let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
-        for pending in deduped {
+        for pending in calls {
             let mut visible_call = pending.call.clone();
             private_tokens.project_value(&mut visible_call.input);
             let _ = event_tx.send(self.tool_call_event(&visible_call, &pending.provenance));
 
-            let (result, parts) = self
-                .execute_single_tool_with_presentation(
+            let (result, parts) = if let Some(advice) = failures.skipped(&pending.call) {
+                (ToolExecutionResult::error(advice), Vec::new())
+            } else {
+                self.execute_single_tool_with_presentation(
                     preparation.map(|batch| (batch, messages.as_slice())),
                     hook_ctx,
                     &self.tools,
@@ -405,14 +390,16 @@ impl Agent {
                     &read_image_quota,
                     private_tokens,
                 )
-                .await?;
+                .await?
+            };
             all_parts.extend(parts);
             results.push(
                 self.observe_tool_result(
                     hook_ctx,
                     &pending.call,
                     result,
-                    event_tx,
+                    failures,
+                    Some(event_tx),
                     messages,
                     private_tokens,
                 )
@@ -423,12 +410,14 @@ impl Agent {
         Ok((results, all_parts))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn observe_tool_result(
         &self,
         hook_ctx: &HookContext,
         call: &ToolCall,
         result: ToolExecutionResult,
-        event_tx: &mpsc::UnboundedSender<AgentEvent>,
+        failures: &mut ToolFailures,
+        event_tx: Option<&mpsc::UnboundedSender<AgentEvent>>,
         messages: &mut Vec<Message>,
         private_tokens: &mut PrivateTokens,
     ) -> AgentResult<ToolExecutionResult> {
@@ -484,16 +473,27 @@ impl Agent {
             .tools
             .get(&call.name)
             .is_some_and(|tool| tool.requires_original_invocation());
+        let skipped = failures.skipped(call).is_some();
+        let feedback = failures.record(
+            call,
+            (observed.call == *call && !original_only && result.is_error)
+                .then_some(&observed.result),
+        );
         let llm_result = if observed.result.is_error && !original_only {
-            MessageToolResult {
-                content: format!(
+            let content = match feedback {
+                Some(advice) if skipped => advice,
+                Some(advice) => format!("{}\n\n{advice}", projection.model_content),
+                None => format!(
                     "{}\n\n[Analyze the error above and try a different approach.]",
                     projection.model_content
                 ),
+            };
+            MessageToolResult {
+                content,
                 ..ui_result.clone()
             }
         } else if self.bash_compression_enabled
-            && matches!(observed.call.name.as_str(), "bash" | "powershell")
+            && crate::should_compress_shell_output(&observed.call.name)
         {
             let compressed = BashOutputCompressor::new().compress(&projection.model_content);
             MessageToolResult {
@@ -521,19 +521,23 @@ impl Agent {
                 ..ui_result.clone()
             }
         };
-        if observed.call == *call {
+        if !skipped && observed.call == *call {
             self.record_checkpoint_result(&call.name, &llm_result);
         }
         let _ = crate::background_consumption::TURN_CONSUMPTION.try_with(|evidence| {
             evidence.bind_result(
                 &call.id,
-                (observed.call == *call
+                (!skipped
+                    && observed.call == *call
                     && observed.result.content == result.content
                     && observed.result.is_error == result.is_error)
                     .then_some(&llm_result),
             );
         });
         messages.push(Message::Tool { result: llm_result });
+        let Some(event_tx) = event_tx else {
+            return Ok(observed.result);
+        };
         let todo_presentation = if !ui_result.is_error
             && observed.call == *call
             && self.tools.get(&call.name).is_some_and(|tool| {

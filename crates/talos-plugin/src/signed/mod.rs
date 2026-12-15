@@ -1,4 +1,4 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 and ADR-125). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127 and ADR-129). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
@@ -13,6 +13,7 @@ mod target;
 #[cfg(test)]
 mod tests;
 mod trust;
+pub mod uninstall;
 
 use crate::ResolutionLimits;
 use jiff::Timestamp;
@@ -36,11 +37,14 @@ pub enum Error {
     /// The application could not complete the approved HTTPS request.
     #[error("bundle HTTPS request failed, check connectivity and the server certificate")]
     Transport,
+    /// Confirmed temporary unavailability of one approved HTTPS source (ADR-129).
+    #[error("bundle repository temporarily unavailable")]
+    Unavailable,
     /// The server did not supply a complete, unencoded response.
     #[error("missing or invalid bundle HTTPS response, use a direct repository endpoint")]
     Response,
-    /// An online request or resource limit was reached.
-    #[error("bundle retrieval limit exceeded, use an offline repository")]
+    /// A network, local inspection or archive budget was exhausted.
+    #[error("bundle operation exceeded its resource limits")]
     Limit,
     /// Consent was denied or inputs changed.
     #[error("explicit approval of this exact preview is required")]
@@ -53,7 +57,7 @@ pub enum Error {
     Guest,
     /// The policy, Bundle ID or bounded root inventory is invalid.
     #[error(
-        "check the Bundle ID, private store entries and discovery.json (schema 1, up to 64 IDs and 16 KiB)"
+        "check the Bundle ID, private store entries and discovery.json (schema 1 or 2, up to 64 exclusions and 16 KiB). Preserve both revision counters"
     )]
     Policy,
     /// Another policy writer or an interrupted attempt owns the pending name.
@@ -62,8 +66,19 @@ pub enum Error {
     /// Cancellation or deadline elapsed.
     #[error("bundle operation cancelled or timed out")]
     Cancelled,
-    /// Another installer holds the lock.
-    #[error("another installer holds the bundle lock")]
+    /// The approved cleanup stopped after the exclusion decision.
+    #[error(
+        "uninstall interrupted after {removed} payloads removed. Inspect status and preview again"
+    )]
+    Interrupted {
+        /// Number of files already unlinked by this attempt.
+        removed: usize,
+        /// Cause of the interruption.
+        #[source]
+        source: Box<Error>,
+    },
+    /// Another writer or a live version lease holds the lock.
+    #[error("bundle is busy, close users of the version or wait for the writer")]
     Busy,
     /// A library panicked.
     #[error("bundle verification dependency failed")]
@@ -186,7 +201,27 @@ fn guarded<T>(
     .map_err(|_| Error::Dependency)?
 }
 
-use store::Selection;
+fn with_budget<T>(
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+    f: impl FnOnce(&Guard<'_>) -> Result<T>,
+) -> Result<T> {
+    let limits = ResolutionLimits {
+        timeout: limits.timeout.min(discovery::DEADLINE),
+    };
+    guarded(limits, cancelled, |guard| {
+        let guard = Guard {
+            budget: Some(discovery::Budget::new(
+                discovery::MAX_READ,
+                discovery::MAX_EXPANDED,
+            )),
+            ..*guard
+        };
+        f(&guard)
+    })
+}
+
+use store::{Record, Selection};
 use trust::{Progress, Proof, Trust};
 
 /// Requested change to a managed, inactive selection.
@@ -223,6 +258,7 @@ enum Origin<'a> {
 struct Intent<'a> {
     root: &'a Path,
     source: Origin<'a>,
+    mirror: Option<&'a str>,
     id: &'a str,
     pin: &'a str,
     action: Action<'a>,
@@ -233,6 +269,7 @@ impl<'a> From<&Request<'a>> for Intent<'a> {
         Self {
             root: req.root,
             source: Origin::Local(req.source),
+            mirror: None,
             id: req.id,
             pin: req.pin,
             action: req.action,
@@ -242,7 +279,7 @@ impl<'a> From<&Request<'a>> for Intent<'a> {
 
 enum Repository<'a> {
     Local(&'a Path),
-    Https(&'a mut download::Fetch<'a>),
+    Https(&'a mut dyn download::Fetch),
 }
 
 /// Verifiable input to one consent decision. Inspect the full serialized value.
@@ -253,6 +290,8 @@ pub struct Preview<'a> {
     source: Origin<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     download: Option<download::Binding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mirror: Option<download::mirror::Offer<'a>>,
     destination: &'a Path,
     bundle_id: &'a str,
     initial_root_sha256: &'a str,
@@ -260,7 +299,7 @@ pub struct Preview<'a> {
     verified_chain: Vec<Proof>,
     final_root: Proof,
     earliest_expiry: String,
-    prior_selection: Option<Selection>,
+    prior_selection: Option<Record>,
     proposed_selection: Option<Selection>,
     blocked: Option<String>,
     warning: &'static str,
@@ -325,14 +364,31 @@ fn plan_with<'a>(
     }
     let base = req.root.join(req.id);
     let existing = Trust::load(&base, req.id, guard)?;
-    let prior_selection = Selection::load(&base, existing.as_ref(), guard)?;
+    let prior_selection = Record::load(&base, existing.as_ref(), guard)?;
     let prior_trust_sha256 = trust_digest(existing.as_ref())?;
     let progress = Progress::inspect(repository, req.id, req.pin, existing, guard)?;
     if prior_trust_sha256.is_none() {
         progress.start.check_initial(&base, guard)?;
     }
+    let mut mirror = req.mirror.map(download::mirror::Offer::new);
     let (proposed_selection, blocked) = if progress.failure.is_none() {
-        match Selection::proposal(req, &progress.end, prior_selection.as_ref()) {
+        // A conflicting retained version can prevent installation without
+        // invalidating a signed withdrawal in the same verified index.
+        let proposal = Selection::proposal(req, &progress.end, prior_selection.as_ref()).and_then(
+            |mut next| {
+                if let Some(offer) = &mut mirror {
+                    offer.bind(
+                        &mut next,
+                        &base,
+                        &progress.end,
+                        prior_selection.as_ref(),
+                        guard,
+                    )?;
+                }
+                Ok(next)
+            },
+        );
+        match proposal {
             Ok(next) => (Some(next), None),
             Err(e) => (None, Some(e)),
         }
@@ -351,11 +407,16 @@ fn plan_with<'a>(
     }
     let download = match req.source {
         Origin::Local(_) => None,
-        Origin::Https(_) => Some(download::Binding::new(req.id, proposed_selection.as_ref())?),
+        Origin::Https(_) => Some(download::Binding::new(
+            req.id,
+            proposed_selection.as_ref(),
+            mirror.is_some(),
+        )?),
     };
     let preview = Preview {
         schema_version: if download.is_some() { 3 } else { 2 },
         download,
+        mirror,
         operation: req.action,
         source: req.source,
         destination: req.root,
@@ -411,6 +472,8 @@ pub fn verify<'a>(
             .check(
                 &Intent::from(req),
                 &mut Repository::Local(req.source),
+                None,
+                &plan.progress.end,
                 guard,
             )?;
         guard.check()?;
@@ -484,7 +547,7 @@ fn apply_with(
         validate_store(req.root, req.id)?;
         let trust = Trust::load(&base, req.id, guard)?;
         if trust_digest(trust.as_ref())? != plan.preview.prior_trust_sha256
-            || Selection::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
+            || Record::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
         {
             return Err(Error::Consent);
         }
@@ -522,13 +585,21 @@ fn commit_plan(
     if let Some(error) = plan.blocked {
         return Err(error);
     }
-    let next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
+    let mut next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
     guard.check()?;
     if state.expiry()? <= Timestamp::now() {
         return Err(Error::Expired);
     }
-    let bytes = next.check(req, repository, guard)?;
+    let expected_cache = plan.preview.mirror.as_ref().map(|offer| offer.cached);
+    let bytes = next.check(req, repository, expected_cache, &state, guard)?;
     guard.check()?;
+    if let Repository::Https(fetch) = repository
+        && fetch.switched()
+        && let Some(mirror) = plan.preview.mirror
+        && !mirror.cached
+    {
+        next = mirror.selection.ok_or(Error::State)?;
+    }
     next.publish(base, &bytes, &state, guard)
 }
 
@@ -554,9 +625,11 @@ pub fn status(
         validate_store(root, id)?;
         let base = root.join(id);
         let state = Trust::load(&base, id, guard)?;
-        let selection = Selection::load(&base, state.as_ref(), guard)?;
+        let record = Record::load(&base, state.as_ref(), guard)?;
+        let selection = record.as_ref().and_then(Record::selected);
         let now = Timestamp::now();
         let eligibility = match (&state, &selection) {
+            (_, None) if record.is_some() => "removed",
             (_, None) => "unselected",
             (Some(trust), Some(s)) => match trust.cached_index(now) {
                 Err(Error::Expired) => "expired",
@@ -581,7 +654,7 @@ pub fn status(
             as_of_utc: now.to_string(),
             initial_root_sha256: state.as_ref().map(|s| s.initial.clone()),
             trusted_root: state.as_ref().map(|s| Proof::of(&s.root)).transpose()?,
-            selection,
+            selection: selection.cloned(),
             eligibility,
         })
     })
