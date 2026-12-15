@@ -2070,7 +2070,7 @@ impl RuntimeBuilder {
                     );
                 }
             }
-            actor.run().await;
+            actor.run_for_shutdown().await
         });
         let coordinator = ShutdownCoordinator::new(
             admission,
@@ -2327,11 +2327,15 @@ impl RuntimeHandle {
     }
 
     /// Starts or joins structured bounded shutdown without consuming the handle.
+    /// A complete report confirms release of any durable Session lease. A competing
+    /// owner may acquire it immediately. An unverified release makes the report incomplete.
     pub async fn shutdown_with(&self, options: ShutdownOptions) -> RuntimeResult<ShutdownReport> {
         self.coordinator.shutdown(options).await
     }
 
     /// Shuts down the runtime actor and waits for it to finish.
+    /// Returns [`RuntimeError::ShutdownIncomplete`] if durable Session lease
+    /// release cannot be confirmed after cleanup.
     pub async fn shutdown(mut self) -> RuntimeResult<()> {
         self.primary_drop_armed = false;
         let report = self
@@ -3583,6 +3587,7 @@ mod tests {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push("durable");
             actor_admission.record_reconciliation(0, true);
+            None
         });
         let registry = RuntimeFinalizerRegistry::freeze(vec![test_finalizer(
             "test.finalizer",
@@ -5204,6 +5209,9 @@ mod tests {
             }
         }
     }
+
+    #[cfg(feature = "local-storage")]
+    mod lease_release;
 
     #[cfg(feature = "local-storage")]
     #[tokio::test]
