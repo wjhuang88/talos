@@ -7,13 +7,15 @@ use crate::SessionError;
 
 /// Exclusive execution/recovery ownership of a Session.
 ///
-/// The OS releases ownership when the last handle closes, including on process
-/// death. Lock files are permanent identity anchors: never unlink them, including
-/// during Session deletion. All cooperating writers must use this protocol;
-/// older binaries and external filesystem modification are outside its boundary.
+/// The last logical owner unlocks in the acquiring process. After a crash,
+/// OS cleanup may wait for inherited handles to close. Lock files are permanent
+/// identity anchors. Never unlink them, including during Session deletion.
+/// All cooperating writers must use this protocol.
+/// Older binaries and external filesystem modification are outside its boundary.
 #[derive(Debug)]
 pub struct SessionRuntimeLease {
-    _file: File,
+    file: File,
+    acquiring_pid: Option<u32>,
     identity: PathBuf,
     transcript: PathBuf,
 }
@@ -40,7 +42,8 @@ impl SessionRuntimeLease {
             .parent()
             .ok_or_else(|| SessionError::DurableTurn("Session transcript has no parent".into()))?;
         std::fs::create_dir_all(parent)?;
-        let directory = parent.canonicalize()?.join(".runtime-locks");
+        let parent = parent.canonicalize()?;
+        let directory = parent.join(".runtime-locks");
         match std::fs::create_dir(&directory) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -72,20 +75,52 @@ impl SessionRuntimeLease {
             }
             Err(error) => return Err(error.into()),
         };
+        let transcript = parent.join(transcript.file_name().ok_or_else(|| {
+            SessionError::DurableTurn("Session transcript has no filename".into())
+        })?);
         file.try_lock().map_err(|error| {
             SessionError::DurableTurn(format!(
                 "Session is in use or runtime lock unavailable: {error}"
             ))
         })?;
         Ok(Self {
-            _file: file,
+            file,
+            acquiring_pid: Some(std::process::id()),
             identity: path,
-            transcript: parent
-                .canonicalize()?
-                .join(transcript.file_name().ok_or_else(|| {
-                    SessionError::DurableTurn("Session transcript has no filename".into())
-                })?),
+            transcript,
         })
+    }
+
+    /// Consume the final owner and verify release before reporting shutdown success.
+    /// A failed unlock leaves OS handle cleanup as the fallback.
+    pub fn release(mut self) -> Result<(), SessionError> {
+        self.unlock_with(File::unlock)
+    }
+
+    // A forked child shares the open description, but inherits no authority
+    // to use the guard for recovery or to unlock the parent's lease.
+    fn check_owner(&self) -> Result<(), SessionError> {
+        if self.acquiring_pid != Some(std::process::id()) {
+            return Err(SessionError::DurableTurn(
+                "Session lease owner mismatch".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn unlock_with(
+        &mut self,
+        unlock: impl FnOnce(&File) -> std::io::Result<()>,
+    ) -> Result<(), SessionError> {
+        self.check_owner()?;
+        // Disarm Drop before the call, even if the OS result is uncertain.
+        self.acquiring_pid = None;
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unlock(&self.file))) {
+            Ok(Ok(())) => Ok(()),
+            _ => Err(SessionError::DurableTurn(
+                "Session lease unlock failed".into(),
+            )),
+        }
     }
 
     pub(crate) fn check_session(&self, session: &crate::Session) -> Result<(), SessionError> {
@@ -95,6 +130,7 @@ impl SessionRuntimeLease {
     /// Verify that this lease owns the exact transcript, resolving parent aliases.
     /// A matching stem with a different format extension is not sufficient.
     pub fn check_transcript(&self, transcript: &Path) -> Result<(), SessionError> {
+        self.check_owner()?;
         let parent = transcript
             .parent()
             .ok_or_else(|| SessionError::DurableTurn("Session transcript has no parent".into()))?;
@@ -114,6 +150,7 @@ impl SessionRuntimeLease {
     /// Verify all native transcript records before interpreting missing outcomes.
     /// Corrupt or truncated tails are refused, never silently skipped or rewritten.
     pub fn validate_transcript(&self) -> Result<(), SessionError> {
+        self.check_owner()?;
         crate::history_page::validate_host_transcript(&self.transcript).map_err(|error| {
             SessionError::DurableTurn(format!("cannot validate interrupted transcript: {error}"))
         })
@@ -190,6 +227,17 @@ impl SessionRuntimeLease {
         })
     }
 }
+
+impl Drop for SessionRuntimeLease {
+    fn drop(&mut self) {
+        if self.acquiring_pid == Some(std::process::id()) {
+            let _ = self.unlock_with(File::unlock);
+        }
+    }
+}
+
+#[cfg(test)]
+mod release_tests;
 
 #[cfg(test)]
 mod tests {

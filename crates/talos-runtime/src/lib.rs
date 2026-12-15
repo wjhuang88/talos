@@ -1263,6 +1263,7 @@ pub struct RuntimeBuilder {
     #[cfg(test)]
     startup_capture_gate: Option<Box<dyn FnOnce() + Send>>,
     model_context_limit: u32,
+    tool_failure_threshold: std::num::NonZeroU32,
     approval_handler: Option<Arc<dyn ApprovalHandler>>,
     auto_assistance: bool,
     auto_evaluator: Option<RuntimeAutoEvaluator>,
@@ -1344,6 +1345,7 @@ impl RuntimeBuilder {
             #[cfg(test)]
             startup_capture_gate: None,
             model_context_limit: 128_000,
+            tool_failure_threshold: Agent::DEFAULT_TOOL_FAILURE_THRESHOLD,
             approval_handler: None,
             auto_assistance: false,
             auto_evaluator: None,
@@ -1499,6 +1501,15 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn initial_history(mut self, history: Vec<Message>) -> Self {
         self.initial_history = history;
+        self
+    }
+
+    /// Sets how many consecutive equivalent tool failures trigger guidance
+    /// in the current result. Defaults to three. The model can continue
+    /// in the same turn and receives feedback for suppressed duplicates.
+    #[must_use]
+    pub fn tool_failure_threshold(mut self, threshold: std::num::NonZeroU32) -> Self {
+        self.tool_failure_threshold = threshold;
         self
     }
 
@@ -1888,6 +1899,7 @@ impl RuntimeBuilder {
                 fallback_handler,
             )
         }
+        .with_tool_failure_threshold(self.tool_failure_threshold)
         .with_image_input_supported(self.image_input_capability.allows_attachment());
         agent
             .enable_model_checkpoint_tools()
@@ -2070,7 +2082,7 @@ impl RuntimeBuilder {
                     );
                 }
             }
-            actor.run().await;
+            actor.run_for_shutdown().await
         });
         let coordinator = ShutdownCoordinator::new(
             admission,
@@ -2327,11 +2339,15 @@ impl RuntimeHandle {
     }
 
     /// Starts or joins structured bounded shutdown without consuming the handle.
+    /// A complete report confirms release of any durable Session lease. A competing
+    /// owner may acquire it immediately. An unverified release makes the report incomplete.
     pub async fn shutdown_with(&self, options: ShutdownOptions) -> RuntimeResult<ShutdownReport> {
         self.coordinator.shutdown(options).await
     }
 
     /// Shuts down the runtime actor and waits for it to finish.
+    /// Returns [`RuntimeError::ShutdownIncomplete`] if durable Session lease
+    /// release cannot be confirmed after cleanup.
     pub async fn shutdown(mut self) -> RuntimeResult<()> {
         self.primary_drop_armed = false;
         let report = self
@@ -3583,6 +3599,7 @@ mod tests {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push("durable");
             actor_admission.record_reconciliation(0, true);
+            None
         });
         let registry = RuntimeFinalizerRegistry::freeze(vec![test_finalizer(
             "test.finalizer",
@@ -5053,6 +5070,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn host_failure_threshold_reaches_durable_turn_without_retrying_denied_writes() {
+        let directory = tempfile::tempdir().expect("session directory");
+        let session = SessionManager::with_dir(directory.path().to_owned())
+            .create_or_open_session("failure-threshold")
+            .expect("session");
+        let args = serde_json::json!({"message":"request"});
+        let provider = MockProvider::new()
+            .with_tool_call("record_write", args.clone())
+            .with_tool_call("record_write", args)
+            .with_response("changed course");
+        let executions = Arc::new(AtomicUsize::new(0));
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(provider))
+            .durable_session(session.clone())
+            .tool(Arc::new(RecordingWriteTool {
+                executions: executions.clone(),
+            }))
+            .tool_failure_threshold(std::num::NonZeroU32::MIN)
+            .build()
+            .expect("runtime");
+        runtime.submit("write").await.expect("submit");
+        assert!(matches!(
+            collect_until_turn_completed(&mut runtime).await,
+            Some(TurnCompletionStatus::Success { final_text, .. }) if final_text == "changed course"
+        ));
+        runtime.shutdown().await.expect("shutdown");
+        assert_eq!(executions.load(Ordering::SeqCst), 0);
+        let messages = session.read_messages().expect("history");
+        let failures: Vec<_> = messages
+            .iter()
+            .filter_map(|message| match message {
+                Message::Tool { result } if result.is_error => Some(result),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(failures.len(), 2);
+        let requested_ids: Vec<_> = messages
+            .iter()
+            .filter_map(|message| match message {
+                Message::Assistant { tool_calls, .. } => Some(tool_calls),
+                _ => None,
+            })
+            .flatten()
+            .map(|call| &call.id)
+            .collect();
+        assert_eq!(
+            failures
+                .iter()
+                .map(|result| &result.tool_use_id)
+                .collect::<Vec<_>>(),
+            requested_ids
+        );
+        assert!(
+            failures[0].content.contains("1 failure"),
+            "{}",
+            failures[0].content
+        );
+        assert!(failures[0].content.contains("Respect the denial"));
+        assert!(failures[1].content.contains("suppressed"));
+    }
+
+    #[tokio::test]
     async fn runtime_denies_ask_tools_by_default() {
         let provider = Arc::new(
             MockProvider::new()
@@ -5204,6 +5283,9 @@ mod tests {
             }
         }
     }
+
+    #[cfg(feature = "local-storage")]
+    mod lease_release;
 
     #[cfg(feature = "local-storage")]
     #[tokio::test]

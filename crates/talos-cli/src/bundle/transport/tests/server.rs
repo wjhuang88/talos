@@ -15,6 +15,7 @@ type Log = Arc<Mutex<Vec<(String, usize)>>>;
 pub(super) struct Server {
     pub(super) address: SocketAddr,
     pub(super) ca: reqwest::Certificate,
+    host: &'static str,
     requests: Log,
     task: JoinHandle<()>,
 }
@@ -44,12 +45,27 @@ pub(super) fn response(files: &Files, path: &str) -> Vec<u8> {
 
 impl Server {
     pub(super) async fn new(reply: impl Fn(&str) -> Vec<u8> + Send + 'static) -> Result<Self> {
+        Self::at("plugins.example.org", reply).await
+    }
+
+    pub(super) async fn at(
+        host: &'static str,
+        reply: impl Fn(&str) -> Vec<u8> + Send + 'static,
+    ) -> Result<Self> {
+        Self::respond(host, reply, None).await
+    }
+
+    pub(super) async fn respond(
+        host: &'static str,
+        reply: impl Fn(&str) -> Vec<u8> + Send + 'static,
+        stall_path: Option<&'static str>,
+    ) -> Result<Self> {
         let mut ca = CertificateParams::default();
         ca.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         let ca_key = KeyPair::generate()?;
         let cert = ca.self_signed(&ca_key)?;
         let key = KeyPair::generate()?;
-        let params = CertificateParams::new(vec!["plugins.example.org".to_string()])?;
+        let params = CertificateParams::new(vec![host.to_string()])?;
         let leaf = params.signed_by(&key, &Issuer::from_params(&ca, &ca_key))?;
         let provider = rustls::crypto::aws_lc_rs::default_provider();
         let config = ServerConfig::builder_with_provider(Arc::new(provider))
@@ -82,6 +98,7 @@ impl Server {
                 }
                 let raw = String::from_utf8_lossy(&buf[..n]);
                 let path = raw.split_whitespace().nth(1).unwrap_or_default();
+                let stall = stall_path.is_some_and(|prefix| path.starts_with(prefix));
                 let data = reply(path);
                 let body = data
                     .windows(4)
@@ -92,11 +109,15 @@ impl Server {
                     std::future::pending::<()>().await;
                 }
                 let _ = stream.write_all(&data).await;
+                if stall {
+                    std::future::pending::<()>().await;
+                }
                 let _ = stream.shutdown().await;
             }
         });
         Ok(Self {
             address,
+            host,
             ca: reqwest::Certificate::from_der(cert.der())?,
             requests,
             task,
@@ -119,13 +140,11 @@ impl Server {
                 assert!(req.starts_with("GET /") && req.ends_with(" HTTP/1.1"));
                 for line in lines.filter(|l| !l.is_empty()) {
                     assert!(
-                        matches!(
-                            line.to_ascii_lowercase().as_str(),
-                            "host: plugins.example.org"
-                                | "accept: */*"
-                                | "accept-encoding: identity"
-                                | "connection: close"
-                        ),
+                        line.eq_ignore_ascii_case(&format!("host: {}", self.host))
+                            || matches!(
+                                line.to_ascii_lowercase().as_str(),
+                                "accept: */*" | "accept-encoding: identity" | "connection: close"
+                            ),
                         "unexpected header {line}"
                     );
                 }

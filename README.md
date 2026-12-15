@@ -169,6 +169,9 @@ To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source buil
 Use `python` with its own HTTPS repository and separately authenticated root for Python.
 This first command requests signed metadata only. Review the exact offer before repeating
 it with `--approve`. The host retrieves only the selected file and reuses verified local bytes.
+To prefer a regional copy, put it in `--source`. You can include [one alternate](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)
+with `--mirror "$ALTERNATE"` in both commands. Check both addresses and their order before approval.
+Talos can switch once during a temporary outage. A verification failure stops the download.
 No production root or official endpoint ships yet. Startup does not fetch language packages.
 
 The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
@@ -540,6 +543,22 @@ Requirements:
 cargo build --locked --release -p talos-cli
 ./target/release/talos --help
 ```
+
+### Repeated tool failures
+
+By default, the third consecutive equivalent failure tells the model how many attempts
+failed, why and what to try next. An identical retry receives feedback without running the
+tool again. The model can change the arguments or choose another permitted tool in the
+same turn. Success or a new turn clears the streak. Repeated successful calls still have
+their own pause rule. Each additional model request can cost time and tokens. Press
+`Esc` in the TUI to interrupt the turn.
+
+Browser and desktop tools that require the original private arguments keep their own
+result format. Talos cannot compare those requests using their public placeholders,
+so this feedback rule skips them.
+
+Embedding hosts can pass a positive `std::num::NonZeroU32` to
+`RuntimeBuilder::tool_failure_threshold` or `Agent::with_tool_failure_threshold`.
 
 ### Embedded Durable Runtime Session
 
@@ -1051,7 +1070,9 @@ process can still race between that check and rename.
   through `powershell.exe -NoProfile -NonInteractive` on Windows. Command tools are
   non-interactive: stdin is closed unless an `exec` pipe supplies data, and Unix children are
   detached from the TUI controlling terminal, so password prompts fail instead of reading from
-  the composer.
+  the composer. On Windows, each `exec` or PowerShell launch skips inherited private
+  entries such as `=ExitCode` and keeps drive directories such as `=C:`. Talos leaves
+  the parent environment intact and rejects malformed `exec` environment overrides.
 - Session planning: `todo_create`, `todo_update_status`, `todo_update`, `todo_delete`,
   `todo_add_dependency`, `todo_remove_dependency`, `todo_query` (session-scoped todo state)
 - Session scheduling: `delay` (schedule a one-shot delayed follow-up message; session-scoped, dies on process exit; Execute/Ask permission), `schedule` (schedule a recurring follow-up at a bounded interval 5–3600s; MissedTickBehavior::Delay, no catch-up burst; Execute/Ask permission), `list_scheduled_tasks` (read-only list of active scheduled tasks; shows task ID, kind, and timing only — does not expose message content; Read/Allow), `cancel_scheduled_task` (cancel a scheduled task by ID; Execute/Ask permission)
@@ -1382,6 +1403,13 @@ shutdown fence closes, new SDK submissions return typed `RuntimeClosing` without
 existing consuming `RuntimeHandle::shutdown()` remains available and returns
 `ShutdownIncomplete` instead of reporting incomplete cleanup as success.
 
+A durable Session remains exclusive through turn finalization and ordered cleanup.
+After successful shutdown you can immediately try to reopen it. Another process may win
+that race. A cancelled turn alone does not release the Session. If a worker still holds
+the lease or the runtime cannot verify unlock, `ShutdownReport::actor()` returns
+`ShutdownActorOutcome::LeaseReleaseFailed` and `is_complete()` is false. After a crash,
+OS cleanup may wait for inherited file handles to close.
+
 When the pending journal is genuinely absent, pausing unstarted work during shutdown returns zero
 without initializing SQLite or creating its parent directories. This is an operation snapshot; later
 admission by another store instance remains durable, and Running records keep their existing state.
@@ -1389,7 +1417,7 @@ admission by another store instance remains durable, and Running records keep th
 After actor-owned durable reconciliation, shutdown runs a build-time frozen set of Talos-owned
 resource finalizers once in fixed order under the same total deadline. `ShutdownReport::finalizers()`
 contains only fixed identifiers and typed outcomes; arbitrary embedder callbacks and caller-provided
-report text are not supported. The current default composition installs no resource finalizers.
+report text are not supported. The default composition includes background job cleanup.
 
 Registered tools are permission-wrapped by default. In headless embedding, unresolved `Ask`
 decisions are denied unless the embedder supplies policy or an approval handler. `AlwaysApprove`

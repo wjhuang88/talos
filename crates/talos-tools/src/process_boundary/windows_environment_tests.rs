@@ -1,7 +1,77 @@
 use super::encode;
 
 #[test]
+fn only_inherited_non_drive_pseudo_variables_are_skipped() {
+    for name in ["=ExitCode", "=other", "=", "=1:", "=é:", "=C", "=C:extra"] {
+        let key = name.encode_utf16().collect::<Vec<_>>();
+        assert!(!super::should_inherit(&key), "{name}");
+        assert!(encode([(key, vec![65])]).is_err(), "{name}");
+    }
+
+    for name in ["=C:", "=z:", "Path", "空"] {
+        assert!(super::should_inherit(
+            &name.encode_utf16().collect::<Vec<_>>()
+        ));
+    }
+    assert!(!super::should_inherit(&[61, 0xd800]));
+    assert!(super::should_inherit(&[0xd800]));
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn background_block_omits_private_entries_but_keeps_drive_directories() {
+    const TEST: &str = "process_boundary::windows_environment::tests::background_block_omits_private_entries_but_keeps_drive_directories";
+    const HOST: &str = "TALOS_I379_BACKGROUND";
+    if std::env::var_os(HOST).is_none() {
+        let mut host = tokio::process::Command::new(std::env::current_exe().expect("test binary"));
+        host.kill_on_drop(true)
+            .args(["--exact", TEST, "--nocapture"])
+            .env(HOST, "inherited")
+            .env("=PrivateEntry", "fixture")
+            .env("=Z:", r"Z:\work");
+        let output = tokio::time::timeout(std::time::Duration::from_secs(30), host.output())
+            .await
+            .expect("isolated host timed out")
+            .expect("run isolated host");
+        assert!(output.status.success(), "{output:?}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains("background-block-verified"));
+        return;
+    }
+
+    let extra = std::collections::BTreeMap::from([(HOST.to_owned(), "overridden".to_owned())]);
+    let block = super::super::windows_environment(&extra).expect("background environment");
+    let block = String::from_utf16_lossy(&block);
+    assert!(
+        !block
+            .split('\0')
+            .any(|entry| entry.starts_with("=PrivateEntry="))
+    );
+    assert!(block.split('\0').any(|entry| entry == r"=Z:=Z:\work"));
+    assert!(
+        block
+            .split('\0')
+            .any(|entry| entry == "TALOS_I379_BACKGROUND=overridden")
+    );
+    assert!(std::env::vars_os().any(|(name, val)| name == "=PrivateEntry" && val == "fixture"));
+    println!("background-block-verified");
+}
+
+#[test]
+fn filtering_leaves_invalid_ordinary_entries_for_strict_validation() {
+    for key in [vec![], vec![65, 61, 66], vec![65, 0]] {
+        assert!(super::should_inherit(&key));
+        assert!(encode([(key, vec![])]).is_err());
+    }
+}
+
+#[test]
 fn empty_and_nonempty_blocks_have_double_nul_terminators() {
+    let private =
+        ["=ExitCode", "=another"].map(|key| (key.encode_utf16().collect::<Vec<_>>(), vec![65]));
+    let filtered = private
+        .into_iter()
+        .filter(|(name, _)| super::should_inherit(name));
+    assert_eq!(encode(filtered).expect("only private entries"), vec![0, 0]);
     assert_eq!(encode([]).expect("empty"), vec![0, 0]);
     assert_eq!(
         encode([(vec![65], vec![])]).expect("empty value"),

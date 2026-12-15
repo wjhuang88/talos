@@ -250,6 +250,9 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。
+要优先使用大陆站点，把它填在 `--source`。也可以在预览和确认两次命令中都加上
+[`--mirror "$ALTERNATE"`](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)，核对两个地址和顺序后再确认。
+首选站临时不可用时，Talos 最多切换一次。验证失败会停止下载。
 普通启动不会下载语言包。当前没有预置的生产根或正式下载地址。
 
 离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
@@ -689,7 +692,8 @@ Talos 自带一组面向编码 Agent 工作流的工具：
 - Git：`git_status`、`git_diff`、`git_log`、`git_show`、`git_branch_list`、`git_add`、`git_commit`、`git_push`、`git_pull`、`git_checkout`
 - 网络：`fetch_url`（有边界的 URL 上下文读取 — 公开页面、HTML 提取、JSON）、`http_request`（按需披露的高级 HTTP/API 检查 — 自定义方法/请求头/请求体，通过 continuation 触发）、`save_url`（下载 URL 到本地文件 — 网络+写入双重权限）、`web_search`
 - 图片读取：`read_image`（模型主动调用的图片读取工具，仅面向支持图片输入的模型；通过共享安全校验模块验证 PNG/JPEG/GIF/WebP；精确路径授权；返回安全摘要和一次性 provider continuation artifact（ADR-051）；仅当当前模型 catalog 元数据确认 `image_input = true` 时才呈现给模型）
-- Shell 兜底：Unix 使用 `bash`（通过 `sh -c`），Windows 使用 `powershell`（通过 `powershell.exe -NoProfile -NonInteractive`）；两者都经过执行权限管线
+- Shell 兜底：Unix 使用 `bash`（通过 `sh -c`），Windows 使用 `powershell`（通过 `powershell.exe -NoProfile -NonInteractive`）。两者都经过执行权限管线。
+  在 Windows 上，每次启动 `exec` 或 PowerShell 时，Talos 都会跳过继承的 `=ExitCode` 等私有项，保留 `=C:` 等盘符对应的当前目录。父进程环境保持原样，`exec` 显式传入的无效环境变量仍会被拒绝。
 
 `diff` 在每一行旁显示旧／新文件行号；空列表示该侧没有对应行（新增或删除）。
 `edit` 预览为删除片段标注原文件行号，为新增片段标注结果文件行号；多个锚定修改
@@ -799,10 +803,15 @@ Rust 应用可以依赖 `talos-runtime` crate，在不链接 Talos CLI 或 TUI c
 `RuntimeHandle::shutdown()` 仍然保留，并在清理未完成时返回 `ShutdownIncomplete`，不会伪报
 成功。
 
+持久化 Session 的独占租约覆盖 Turn 终态写入和有序清理。成功关闭后可立即尝试重新打开，
+其他进程也可能先取得租约。仅收到取消终态时，租约仍然有效。如果仍有工作任务持有租约，
+或运行时无法确认解锁，`ShutdownReport::actor()` 返回
+`ShutdownActorOutcome::LeaseReleaseFailed`，`is_complete()` 为假。发生崩溃后，
+操作系统可能需要等继承的文件句柄关闭才能释放锁。
+
 在 actor 自己完成持久化协调后，关闭流程会在同一个总 deadline 内，按固定顺序且仅执行
 一次构建期冻结的 Talos 自有资源 finalizer。`ShutdownReport::finalizers()` 只包含固定标识和
-类型化结果，不支持嵌入方任意 callback 或调用方提供的报告文本。当前默认组合不安装资源
-finalizer。
+类型化结果，不支持嵌入方任意 callback 或调用方提供的报告文本。默认组合包含后台任务清理。
 
 注册的工具默认会经过权限包装。在 headless 嵌入模式下，未解决的 `Ask` 决策会被拒绝，
 除非 embedder 提供更窄的 allow-list 规则。
@@ -969,6 +978,16 @@ TUI 将同一后台任务连续的 `process read/status` 折叠为一条摘要�
 需要与前台操作配合时使用后台；保留任务句柄，按需读取返回游标，确认终态并清理
 临时服务。这些规则也适用于自定义 identity 提示；它们是模型选择指引，不替代运行时
 权限检查，也不保证模型永远不会选错工具。
+
+### 工具连续失败时的反馈
+
+默认情况下，同一操作连续三次遇到相同错误时，模型会在第三次的结果中看到失败次数、原因和调整建议。
+再次提交相同请求时，Talos 会返回提示并跳过重复执行。模型可以在同一轮修正参数或改用其他获准的工具。
+调用成功或开始新一轮后重新计数。每次请求模型仍会消耗时间和 token，在 TUI 中可按 `Esc` 中断。
+浏览器和桌面工具如需使用原始私有参数，会保留各自的结果格式。公开的占位值无法判断请求是否相同，因此这些调用不适用这条反馈规则。
+
+嵌入式宿主可以向 `RuntimeBuilder::tool_failure_threshold` 或 `Agent::with_tool_failure_threshold`
+传入正整数（`std::num::NonZeroU32`）调整阈值。
 
 ### 执行保护与暂停说明
 

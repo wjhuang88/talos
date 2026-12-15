@@ -1439,8 +1439,10 @@ fn create_windows_job_native_checked(
 fn windows_environment(
     extra: &std::collections::BTreeMap<String, String>,
 ) -> Result<Vec<u16>, String> {
+    // A filtered name must not hide a malformed explicit value.
+    windows_environment::validate_overrides(extra)?;
     let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
-    let entries = std::env::vars_os().chain(extra.iter().map(|(name, value)| {
+    let entries = windows_environment::inherited().chain(extra.iter().map(|(name, value)| {
         (
             std::ffi::OsString::from(name),
             std::ffi::OsString::from(value),
@@ -1635,6 +1637,14 @@ mod windows_tests {
     }
 
     #[test]
+    fn windows_background_environment_rejects_malformed_overrides() {
+        for (name, value) in [("=ExitCode", "37"), ("a=b", "x"), ("A", "a\0b")] {
+            let extra = BTreeMap::from([(name.to_owned(), value.to_owned())]);
+            assert!(windows_environment(&extra).is_err());
+        }
+    }
+
+    #[test]
     fn windows_environment_filters_dangerous_names_case_insensitively() {
         let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
         let Some(name) = dangerous.first() else {
@@ -1645,6 +1655,9 @@ mod windows_tests {
         let block =
             String::from_utf16_lossy(&windows_environment(&extra).expect("valid environment"));
         assert!(!block.contains("must-not-appear"));
+
+        extra.insert(name.to_ascii_lowercase(), "invalid\0value".to_owned());
+        assert!(windows_environment(&extra).is_err());
     }
 
     #[tokio::test]

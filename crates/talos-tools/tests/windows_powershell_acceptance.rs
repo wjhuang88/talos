@@ -119,6 +119,94 @@ fn runner_value(name: &str) -> String {
 }
 
 #[tokio::test]
+async fn windows_private_entries_do_not_prevent_exec_or_powershell() {
+    let executable = env::current_exe().expect("test executable");
+    const TEST: &str = "windows_private_entries_do_not_prevent_exec_or_powershell";
+    const STAGE: &str = "TALOS_I379_STAGE";
+    let has_entry =
+        |name: &str, value: &str| env::vars_os().any(|(key, val)| key == name && val == value);
+    match env::var(STAGE).as_deref() {
+        Ok("host") => {}
+        Ok("child") => {
+            assert!(!env::vars_os().any(|(key, _)| key == "=ExitCode"));
+            assert!(has_entry("=Z:", r"Z:\work"));
+            assert!(has_entry("TALOS_I379_NORMAL", "a=b"));
+            println!("child-environment-verified");
+            return;
+        }
+        _ => {
+            // Launch a disposable host with a raw Windows environment block.
+            // A private name cannot be set portably with std::env::set_var.
+            let _environment_lock = ENVIRONMENT_LOCK.lock().await;
+            let mut host = tokio::process::Command::new(&executable);
+            host.kill_on_drop(true)
+                .args(["--exact", TEST, "--nocapture"])
+                .env(STAGE, "host")
+                .env("=ExitCode", "37")
+                .env("=Z:", r"Z:\work")
+                .env("TALOS_I379_NORMAL", "a=b");
+            let host = tokio::time::timeout(Duration::from_secs(60), host.output())
+                .await
+                .expect("isolated host timed out")
+                .expect("run isolated host");
+            assert!(host.status.success(), "{host:?}");
+            assert!(String::from_utf8_lossy(&host.stdout).contains("both-tools-verified"));
+            return;
+        }
+    }
+
+    let check_parent = || {
+        assert!(has_entry("=ExitCode", "37"));
+        assert!(has_entry("=Z:", r"Z:\work"));
+        assert!(has_entry("TALOS_I379_NORMAL", "a=b"));
+    };
+    check_parent();
+    let exec = talos_tools::ExecTool::new(test_dir());
+    let result = exec
+        .execute(serde_json::json!({
+            "command": executable,
+            "args": ["--exact", TEST, "--nocapture"],
+            "env": { (STAGE): "child" }
+        }))
+        .await;
+    assert!(!result.is_error, "{}", result.content);
+    assert!(result.content.contains("child-environment-verified"));
+    check_parent();
+
+    let shell = BashTool::new(test_dir())
+        .execute(serde_json::json!({ "command": "Write-Output $env:TALOS_I379_NORMAL" }))
+        .await;
+    assert!(!shell.is_error, "{}", shell.content);
+    assert!(captured_output(&shell.content).contains("a=b"));
+    check_parent();
+    println!("both-tools-verified");
+}
+
+#[tokio::test]
+async fn windows_exec_rejects_malformed_overrides_before_launch() {
+    let _environment_lock = ENVIRONMENT_LOCK.lock().await;
+    let exec = talos_tools::ExecTool::new(test_dir());
+    for (name, value) in [
+        ("=ExitCode", "37"),
+        ("", "empty"),
+        ("A=B", "invalid"),
+        ("A\0B", "invalid"),
+        ("VALID", "a\0b"),
+    ] {
+        let result = exec
+            .execute(serde_json::json!({
+                "command": "cmd.exe",
+                "args": ["/d", "/c", "exit 0"],
+                "env": { (name): value }
+            }))
+            .await;
+        assert!(result.is_error);
+        assert!(result.content.contains("process start: NotStarted"));
+        assert!(result.content.contains("invalid name or NUL"));
+    }
+}
+
+#[tokio::test]
 async fn windows_spawned_powershell_child_cannot_observe_dangerous_parent_environment() {
     let _environment_lock = ENVIRONMENT_LOCK.lock().await;
     let original = [
