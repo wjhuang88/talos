@@ -1,3 +1,5 @@
+[I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345) under [ADR-129](../decisions/129-language-mirror.md).
+
 [I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows command startup with private environment entries. Active and Claimed on merge of #1343.
 
 [I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes a turn with more than 50 tool calls and unchanged repeated-call protection. Active and Claimed only on merge of #1337.
