@@ -1,3 +1,5 @@
+[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 covers Windows private environment entries. In Progress on merge of #1343. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
+
 [AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is in Review under #1337. A turn can complete more than 50 distinct calls in the candidate.
 
 [TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
@@ -28,7 +30,7 @@
 
 [PLUGIN-002-L](active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed [I375](../iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed removal after the final version lease. See [ADR-126](../decisions/126-managed-bundle-uninstall.md) and [claim #1321](https://github.com/wjhuang88/talos/pull/1321).
 
-[PLUGIN-002-M](active/PLUGIN-002-M-managed-language-revocation.md) / [I376](../iterations/I376-managed-language-revocation.md) becomes In Progress on merge of #1333. Remember local exclusions across calls without interrupting the other managed language. Require a fresh session approval for a revoked language.
+[PLUGIN-002-M](active/PLUGIN-002-M-managed-language-revocation.md) / [I376](../iterations/I376-managed-language-revocation.md) is in Review under claim #1333. Remember local exclusions across calls without interrupting the other managed language. Require a fresh session approval for a revoked language.
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
@@ -125,7 +127,7 @@ Complete / Closed via #1007, f4eb947c. [Story, acceptance and required reads](ac
 
 ## ARCH-035 / I334 E3a — active claim / partial accepted parity; accepted startup / selector / Memory accepted
 
-[ARCH-035-A](active/ARCH-035-A-sdk-interrupt-lease-retention.md) — Intake / Unclaimed.
+[I377](../iterations/I377-session-lease-release.md) / ARCH-035-A / #1305 becomes Active / Claimed on merge of #1335. I334 retains parent review under #995.
 
 **I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
 

@@ -1,4 +1,4 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-126). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
@@ -54,7 +54,7 @@ pub enum Error {
     Guest,
     /// The policy, Bundle ID or bounded root inventory is invalid.
     #[error(
-        "check the Bundle ID, private store entries and discovery.json (schema 1, up to 64 IDs and 16 KiB)"
+        "check the Bundle ID, private store entries and discovery.json (schema 1 or 2, up to 64 exclusions and 16 KiB). Preserve both revision counters"
     )]
     Policy,
     /// Another policy writer or an interrupted attempt owns the pending name.

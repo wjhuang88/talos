@@ -155,6 +155,28 @@ fn policy_changes_require_a_preview_and_only_edit_the_managed_root() -> anyhow::
             serde_json::json!(expected)
         );
         assert_eq!(value["preview"]["will_write"], true);
+        let revision = &value["preview"]["revision"];
+        assert_eq!(revision["schema_version"], 2);
+        assert_eq!(
+            revision["before"],
+            match choice {
+                "disabled" => 0,
+                "removed" => 1,
+                _ => 2,
+            }
+        );
+        assert_eq!(
+            revision["after"],
+            match choice {
+                "disabled" => 1,
+                "removed" => 2,
+                _ => 3,
+            }
+        );
+        assert_eq!(
+            revision.get("migration_warning").is_some(),
+            before.is_none()
+        );
         let token = value["approval_sha256"].as_str().expect("digest");
         assert_eq!(token.len(), 64);
         assert_eq!(run(choice, Some(&"0".repeat(64)))?.status.code(), Some(1));
@@ -179,7 +201,7 @@ fn policy_changes_require_a_preview_and_only_edit_the_managed_root() -> anyhow::
     }
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&fs::read(policy)?)?,
-        serde_json::json!({"schema_version":1,"exclusions":{}})
+        serde_json::json!({"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":3,"talos-language-python":0}})
     );
     Ok(())
 }

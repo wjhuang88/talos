@@ -28,6 +28,8 @@ use talos_text::SharedLanguageProvider;
 #[derive(Serialize)]
 pub struct Preview {
     schema_version: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_revision: Option<std::num::NonZeroU32>,
     operation: &'static str,
     store: PathBuf,
     language: Language,
@@ -81,6 +83,7 @@ impl Candidate {
         let target = &stored.release;
         let preview = Preview {
             schema_version: 1,
+            policy_revision: None,
             operation: "use_language_for_session",
             store: root.to_owned(),
             language,
@@ -169,7 +172,15 @@ fn inspect(
         return Err(Error::Session);
     }
     let mut expiry = Timestamp::MAX;
-    for candidate in &candidates {
+    // Bind only the chosen language to the exact policy bytes inspected above.
+    // Revision zero retains the original preview and approval digest.
+    let checked = policy::parse(policy.as_deref())?;
+    for candidate in &mut candidates {
+        let preview = &mut candidate.preview;
+        if let Some(revision) = std::num::NonZeroU32::new(checked.revision(preview.language)) {
+            preview.schema_version = 2;
+            preview.policy_revision = Some(revision);
+        }
         expiry = expiry.min(candidate.trust.expiry()?);
     }
     let batch = Batch {
