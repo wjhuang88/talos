@@ -335,7 +335,7 @@ impl Repository<'_> {
                 }
                 Some(local::read(&path, LIMIT, guard)?)
             }
-            Repository::Https(fetch) => fetch(&format!("metadata/{name}"), LIMIT)?,
+            Repository::Https(fetch) => fetch.get(&format!("metadata/{name}"), LIMIT, guard)?,
         };
         guard.check()?;
         if bytes.as_ref().is_some_and(|b| b.len() > LIMIT) {

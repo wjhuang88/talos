@@ -5,6 +5,9 @@ use download::{Language, Request as Online};
 const BASE: &str = "https://plugins.example.org/rust/";
 const RUST_ID: &str = "talos-language-rust";
 
+#[path = "mirror_tests.rs"]
+mod mirror_tests;
+
 #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 #[path = "session_tests.rs"]
 mod session_tests;

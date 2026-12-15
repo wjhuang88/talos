@@ -169,6 +169,9 @@ To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source buil
 Use `python` with its own HTTPS repository and separately authenticated root for Python.
 This first command requests signed metadata only. Review the exact offer before repeating
 it with `--approve`. The host retrieves only the selected file and reuses verified local bytes.
+To prefer a regional copy, put it in `--source`. You can include [one alternate](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)
+with `--mirror "$ALTERNATE"` in both commands. Check both addresses and their order before approval.
+Talos can switch once during a temporary outage. A verification failure stops the download.
 No production root or official endpoint ships yet. Startup does not fetch language packages.
 
 The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)

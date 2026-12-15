@@ -716,8 +716,8 @@ operations do no networking. Neither path activates a guest or grants any permis
 
 [ADR-119](../decisions/119-language-download.md) adds an explicit [single-language request](LANGUAGE-DOWNLOAD.md).
 Only the CLI implements HTTPS. A blocking worker drives the common trust and storage engine
-and supplies a bounded fetch callback for host-derived names. Each operation pins one checked
-public DNS answer to the TLS origin. Signed metadata precedes consent. An approved request
+and supplies a bounded fetch callback for host-derived names. Each contacted TLS origin gets its own checked
+public DNS answer. Signed metadata precedes consent. An approved request
 checks the offer twice. If the per-ID lock exists, the second check holds it. Otherwise the host
 creates the lock only after both offers match the approval, then rechecks local trust, selection
 and the initial directory contents under the lock before committing the change.
@@ -725,6 +725,15 @@ The host rechecks the single ABI 2 guest and both required assets even for cache
 Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The separate
 [Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
 No ordinary startup, SDK, model or workspace input can initiate this command.
+
+[ADR-129](../decisions/129-language-mirror.md) extends this command with one optional alternate.
+The CLI owns address resolution, TLS and shared time, byte and request limits.
+The `signed::download::mirror` API binds both addresses in order, cached availability and
+possible receipts in a distinct approval domain. Its callback receives the base, relative path
+and response limit. Only `signed::Error::Unavailable` permits one switch. The library
+checks completed metadata against the alternate before continuing and verifies the
+actual supplier of a new target in the selection. Reusing a file keeps its source.
+The single-source API, approval and on-disk schemas stay compatible.
 
 [ADR-120](../decisions/120-local-bundle-discovery.md) adds [read-only discovery](LOCAL-BUNDLES.md)
 inside `talos-plugin/signed-bundles`. The inspector tries existing shared locks and reuses the
