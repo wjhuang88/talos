@@ -10,7 +10,7 @@ fn row<'a>(report: &'a Report, id: &str) -> &'a Row {
         .expect("reported Bundle")
 }
 
-fn capture(path: &Path) -> Test<BTreeMap<PathBuf, Vec<u8>>> {
+pub(super) fn capture(path: &Path) -> Test<BTreeMap<PathBuf, Vec<u8>>> {
     let mut snapshot = BTreeMap::new();
     for entry in fs::read_dir(path)? {
         let path = entry?.path();

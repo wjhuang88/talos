@@ -266,6 +266,11 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 `removed` 可记录移除意向并保留文件，换成 `clear` 可清除这条记录。
 会话中的托管插件一旦发现排除记录就会停用，清除记录也不会让该实例重新运行。
 
+要[卸载一个受管插件包](docs/reference/LOCAL-BUNDLES.md#uninstall-one-bundle)，请先关闭旧版 Talos，
+运行 `talos bundle uninstall talos-language-rust`。核对所有版本、文件大小和失去回退能力的影响后，
+在原命令后加 `--approve` 和本次预览的确认摘要。任一版本仍被占用时，卸载会停止。
+卸载保留信任记录、版本收据和排除设置。重装与清除排除设置需要分别确认。
+
 要[仅在本次运行中使用已安装的语言包](docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language)，
 先执行 `talos bundle session rust` 或 `talos bundle session python`。通过独立渠道核对发布者的初始根指纹，
 检查来源、版本和文件摘要。所选插件可以收到对应语言的源码，用于高亮和符号查询。

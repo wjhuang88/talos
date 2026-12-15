@@ -755,9 +755,24 @@ private paths, receipt, retained TBND digest and trust under a shared nonblockin
 lock. An updated trust record must authenticate the pinned target and respect the previously
 observed role versions. An unobserved intermediate root requires fresh approval. The wrapper
 releases the lock before executing WASM. Retirement withdraws the registration, rejects new
-calls and discards late results. No persistent lease, extraction or cleanup runs. The TUI
+calls and discards late results. The receipt lease lasts until the final provider reference drops. The TUI
 checks the binding during local diagnostics and displays its version separately from the disk
 selection. Neither approval material nor paths enter the model or transcript.
+
+[ADR-126](../decisions/126-managed-bundle-uninstall.md) adds [offline uninstall](LOCAL-BUNDLES.md#uninstall-one-bundle)
+through `talos_plugin::signed::uninstall` and the CLI. Binding acquires a shared lock on the
+immutable version receipt under the installation lock. Uninstall rechecks consent under the
+exclusive installation lock, then takes all receipt locks exclusively in numeric version order.
+Every lock is nonblocking. The policy writer compares the previous document and records
+removal before a schema 4 record atomically deselects the ID. Only verified TBND files in
+the approved inventory are unlinked. Active selection schemas 2 and 3 remain unchanged.
+
+Trust keeps the initial pin, latest root and history commitment. Receipts cannot cite a future
+root. The host checks the initial fingerprint for version 1 and the current fingerprint and
+authorized target signer IDs for the current root. It does not retain intermediate key sets
+for historical revalidation. The retained identity constrains reinstall. A receipt alone
+never grants selection, execution or permission. The producer and Test Kit require no access
+to the private installation store.
 
 For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
 the current session command channel. `signed::discovery::is_display_label` checks the display

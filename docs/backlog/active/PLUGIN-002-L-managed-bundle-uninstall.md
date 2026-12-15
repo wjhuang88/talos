@@ -1,8 +1,8 @@
 # PLUGIN-002-L Uninstall a managed Bundle
 
-Status: In Progress upon claim merge
+Status: Review
 
-[PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189) owns actual uninstall and retention of removal intent. [I375](../../iterations/I375-managed-bundle-uninstall.md), this claim and [ADR-126](../../decisions/126-managed-bundle-uninstall.md) are proposals until their reviewed governance merge to main.
+[PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189) owns actual uninstall and retention of removal intent. [I375](../../iterations/I375-managed-bundle-uninstall.md), this claim and [ADR-126](../../decisions/126-managed-bundle-uninstall.md) took effect together on main through [#1321](https://github.com/wjhuang88/talos/pull/1321) at `5c464185`.
 
 ## Collaboration Claim
 
@@ -16,9 +16,9 @@ Status: In Progress upon claim merge
 | Source Issue | #1189 |
 | Governance Claim PR | #1321 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) requires independent security and API review, exact checks and a separate maintainer decision. No effect before merge. |
+| Authorization Evidence | [#1321](https://github.com/wjhuang88/talos/pull/1321) established the claim at 5c464185 after [independent review](https://github.com/wjhuang88/talos/pull/1321#issuecomment-7702935128), [CI](https://github.com/wjhuang88/talos/actions/runs/49312923584) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1321#issuecomment-7703660250). The implementation needs separate review and approval. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-14 |
+| Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify removal of only approved payloads, cross-process leases, interrupted recovery and safe reinstall. Keep publication and default loading with #1189. |
 
 ## User outcome
@@ -46,3 +46,18 @@ Read [ADR-126](../../decisions/126-managed-bundle-uninstall.md), [offline storag
 ## Limits
 
 Use only disposable test homes. No removal from a real user's store, automatic collection, legacy directory deletion, trust reset, activation, new permission, production key, release, guest migration or Desktop and SDK product changes. Retain H, I, #616 and #1189.
+
+## Review on 2026-12-15
+
+The source candidate adds [CLI and library removal](../../reference/LOCAL-BUNDLES.md#uninstall-one-bundle). The existing exclusion command still retains files. Only an approved uninstall can deselect and remove the listed managed payloads. An interrupted attempt requires inspection and another explicit decision.
+
+Used [producer #49](https://github.com/wjhuang88/talos-plugins/pull/49) at `dbe33b02` from [run 49318593196](https://github.com/wjhuang88/talos-plugins/actions/runs/49318593196). Verified three downloads and 20 inventory entries. The eight development files and four signed targets matched [run 49216046638](https://github.com/wjhuang88/talos-plugins/actions/runs/49216046638). The two disposable roots changed. These pins identify only this test input.
+
+| Language | Initial root SHA-256 | 0.3.0 and 0.3.1 bytes removed |
+|---|---|---:|
+| Rust | `2f79070f4510184dd54a1607df8859913d273db3197f824af4ffe8c5c566a23c` | 1,071,844 |
+| Python | `a890e0b4c9115334dd177d21ac2f1a76ec0ef1bafd4ece2df471a39eb7eb3f69` | 861,884 |
+
+On Linux, four disposable stores covered both installation orders and each removal through both the CLI and an independent Rust consumer. Across 208 separate process invocations the I374 host installed 0.3.0 and the candidate upgraded to 0.3.1. Both readers agreed on the active state. The consumer and CLI matched every preview field and independently calculated digests. Checks compared all 14 starting files, rejected live use and unrelated approvals, verified the two exact unlinks, retained trust, receipts and the other language, and exercised repeat removal. The other language still produced symbols and highlighting. The I374 reader refused the removed record. Clear alone restored nothing. Reinstall left the exclusion and no rollback slot. The old reader accepted the fresh active selection and new explicit consent restored dispatch after a separate clear.
+
+The loopback HTTPS exercise covers both orders with generated and producer inputs. It includes install, upgrade, rollback, uninstall, rejected stale consent, fetching the missing payload again and explicit policy clear. Keep the separate publication, production authority, first-use and release gates under [#1189](https://github.com/wjhuang88/talos/issues/1189). There is no change to the producer or a real operator store.

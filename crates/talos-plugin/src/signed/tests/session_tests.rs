@@ -2,6 +2,9 @@
 use super::*;
 use talos_text::SharedLanguageProvider;
 
+#[path = "lock_holder.rs"]
+mod lock_holder;
+
 fn versioned(version: &str) -> Test<Vec<u8>> {
     let payload = json!({"Result":[{"name":version,"file":"","kind":"fn","line":1}]}).to_string();
     let wat = format!(
@@ -236,7 +239,11 @@ fn stale_source_and_receipt_changes_require_separate_session_consent() -> Test {
     let mut data: Value = serde_json::from_slice(&raw)?;
     data["https_source"] = json!("https://other.example.org/rust/");
     let changed: store::Receipt = serde_json::from_value(data)?;
-    fs::write(&receipt, local::encode(&changed)?)?;
+    // A shared receipt lease can deny in-place writes on Windows. Replace
+    // the path to model an out-of-band edit on every platform.
+    let replacement = dir.join("replacement");
+    fs::write(&replacement, local::encode(&changed)?)?;
+    fs::rename(&replacement, &receipt)?;
     assert!(matches!(bind(&r, &local), Err(Error::Consent)));
     assert!(owner.recheck(|| false).is_err());
     fs::write(&receipt, raw)?;
@@ -303,10 +310,16 @@ fn recheck_after_wait_retires_queued_work_and_discards_late_output() -> Test {
     let (called, callback) = std::sync::mpsc::channel();
     let queued = std::thread::spawn(move || queued.with_symbols(|_| called.send(())));
     owner.stop();
+    drop(owner);
+    let limits = ResolutionLimits::default();
+    let token = uninstall::preview(&r.root, RUST_ID, limits, || false)?.approval_digest()?;
+    let busy = uninstall::apply(&r.root, RUST_ID, &token, limits, || false);
     resume.send(())?;
+    assert!(matches!(busy, Err(Error::Busy)));
     assert!(running.join().expect("running").is_none());
     assert!(queued.join().expect("queued").is_none());
     assert!(callback.try_recv().is_err());
+    uninstall::apply(&r.root, RUST_ID, &token, limits, || false)?;
     Ok(())
 }
 

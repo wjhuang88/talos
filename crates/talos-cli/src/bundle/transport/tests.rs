@@ -237,6 +237,38 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
                 assert_eq!(old["current"]["release"]["custom"]["version"], first);
                 assert_discovery(&root, &id, first)?;
                 assert!(server.take().is_empty());
+
+                // The retained receipt is not an HTTPS cache hit. An uninstall
+                // invalidates the prior offer and leaves no rollback slot.
+                let removal = signed::uninstall::preview(&root, &id, limits, || false)?;
+                let approval = removal.approval_digest()?;
+                signed::uninstall::apply(&root, &id, &approval, limits, || false)?;
+                assert!(server.take().is_empty());
+                let policy = root.join("discovery.json");
+                let excluded = fs::read(&policy)?;
+                assert!(invoke(&req, &server).await.is_err());
+                assert_eq!(server.take(), metadata);
+                req.approve = None;
+                let reinstall = invoke(&req, &server).await?.expect("reinstall");
+                assert_eq!(server.take(), metadata);
+                assert_eq!(reinstall["preview"]["prior_selection"]["schema_version"], 4);
+                req.approve = Some(hash(&repository::canonical(reinstall["preview"].clone())));
+                assert!(invoke(&req, &server).await?.is_none());
+                assert_eq!(server.take(), expected);
+                let restored: Value = serde_json::from_slice(&fs::read(&selection)?)?;
+                assert_eq!(restored["current"]["release"]["custom"]["version"], next);
+                assert_eq!(restored["previous"], Value::Null);
+                assert_eq!(fs::read(&policy)?, excluded);
+                let clear = signed::policy::Request {
+                    root: &root,
+                    id: &id,
+                    exclusion: None,
+                };
+                let consent =
+                    signed::policy::preview(&clear, limits, || false)?.approval_digest()?;
+                signed::policy::apply(&clear, &consent, limits, || false)?;
+                assert_discovery(&root, &id, next)?;
+                assert!(server.take().is_empty());
             }
             assert_eq!(snapshot(&other)?, original);
         }

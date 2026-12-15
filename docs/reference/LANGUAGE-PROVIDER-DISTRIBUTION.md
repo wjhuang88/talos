@@ -68,6 +68,11 @@ error or no match, and highlighting can return plain text. A mixed directory que
 stop at an unavailable file. Query unaffected files separately. The host never sends that
 input to a replacement guest. See [local recovery](LOCAL-BUNDLES.md#choose-an-installed-language).
 
+[Uninstall](LOCAL-BUNDLES.md#uninstall-one-bundle) covers every retained version of one language.
+An old session can still hold its version after an upgrade. Close sessions using that ID and
+release retained contexts before retrying. The other installed language remains independent.
+Reinstall requires fresh approval, preserves the exclusion and starts without rollback.
+
 ## Explicit TUI language selection
 
 Build the host from source and supply [trusted development directories](../../plugins/README.md#use-both-directories).

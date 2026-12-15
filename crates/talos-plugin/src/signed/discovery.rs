@@ -103,6 +103,8 @@ pub enum Evidence {
     Verified,
     /// Absent from a complete inventory.
     Missing,
+    /// A durable removal record, regardless of remaining bytes or policy.
+    Removed,
     /// Lock, selection, record or trust progress incomplete.
     Incomplete,
     /// Contention or evidence changed during inspection.

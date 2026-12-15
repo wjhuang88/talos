@@ -1,4 +1,4 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 and ADR-125). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-126). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
@@ -13,6 +13,7 @@ mod target;
 #[cfg(test)]
 mod tests;
 mod trust;
+pub mod uninstall;
 
 use crate::ResolutionLimits;
 use jiff::Timestamp;
@@ -39,8 +40,8 @@ pub enum Error {
     /// The server did not supply a complete, unencoded response.
     #[error("missing or invalid bundle HTTPS response, use a direct repository endpoint")]
     Response,
-    /// An online request or resource limit was reached.
-    #[error("bundle retrieval limit exceeded, use an offline repository")]
+    /// A network, local inspection or archive budget was exhausted.
+    #[error("bundle operation exceeded its resource limits")]
     Limit,
     /// Consent was denied or inputs changed.
     #[error("explicit approval of this exact preview is required")]
@@ -62,8 +63,19 @@ pub enum Error {
     /// Cancellation or deadline elapsed.
     #[error("bundle operation cancelled or timed out")]
     Cancelled,
-    /// Another installer holds the lock.
-    #[error("another installer holds the bundle lock")]
+    /// The approved cleanup stopped after the exclusion decision.
+    #[error(
+        "uninstall interrupted after {removed} payloads removed. Inspect status and preview again"
+    )]
+    Interrupted {
+        /// Number of files already unlinked by this attempt.
+        removed: usize,
+        /// Cause of the interruption.
+        #[source]
+        source: Box<Error>,
+    },
+    /// Another writer or a live version lease holds the lock.
+    #[error("bundle is busy, close users of the version or wait for the writer")]
     Busy,
     /// A library panicked.
     #[error("bundle verification dependency failed")]
@@ -186,7 +198,27 @@ fn guarded<T>(
     .map_err(|_| Error::Dependency)?
 }
 
-use store::Selection;
+fn with_budget<T>(
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+    f: impl FnOnce(&Guard<'_>) -> Result<T>,
+) -> Result<T> {
+    let limits = ResolutionLimits {
+        timeout: limits.timeout.min(discovery::DEADLINE),
+    };
+    guarded(limits, cancelled, |guard| {
+        let guard = Guard {
+            budget: Some(discovery::Budget::new(
+                discovery::MAX_READ,
+                discovery::MAX_EXPANDED,
+            )),
+            ..*guard
+        };
+        f(&guard)
+    })
+}
+
+use store::{Record, Selection};
 use trust::{Progress, Proof, Trust};
 
 /// Requested change to a managed, inactive selection.
@@ -260,7 +292,7 @@ pub struct Preview<'a> {
     verified_chain: Vec<Proof>,
     final_root: Proof,
     earliest_expiry: String,
-    prior_selection: Option<Selection>,
+    prior_selection: Option<Record>,
     proposed_selection: Option<Selection>,
     blocked: Option<String>,
     warning: &'static str,
@@ -325,7 +357,7 @@ fn plan_with<'a>(
     }
     let base = req.root.join(req.id);
     let existing = Trust::load(&base, req.id, guard)?;
-    let prior_selection = Selection::load(&base, existing.as_ref(), guard)?;
+    let prior_selection = Record::load(&base, existing.as_ref(), guard)?;
     let prior_trust_sha256 = trust_digest(existing.as_ref())?;
     let progress = Progress::inspect(repository, req.id, req.pin, existing, guard)?;
     if prior_trust_sha256.is_none() {
@@ -411,6 +443,7 @@ pub fn verify<'a>(
             .check(
                 &Intent::from(req),
                 &mut Repository::Local(req.source),
+                &plan.progress.end,
                 guard,
             )?;
         guard.check()?;
@@ -484,7 +517,7 @@ fn apply_with(
         validate_store(req.root, req.id)?;
         let trust = Trust::load(&base, req.id, guard)?;
         if trust_digest(trust.as_ref())? != plan.preview.prior_trust_sha256
-            || Selection::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
+            || Record::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
         {
             return Err(Error::Consent);
         }
@@ -527,7 +560,7 @@ fn commit_plan(
     if state.expiry()? <= Timestamp::now() {
         return Err(Error::Expired);
     }
-    let bytes = next.check(req, repository, guard)?;
+    let bytes = next.check(req, repository, &state, guard)?;
     guard.check()?;
     next.publish(base, &bytes, &state, guard)
 }
@@ -554,9 +587,11 @@ pub fn status(
         validate_store(root, id)?;
         let base = root.join(id);
         let state = Trust::load(&base, id, guard)?;
-        let selection = Selection::load(&base, state.as_ref(), guard)?;
+        let record = Record::load(&base, state.as_ref(), guard)?;
+        let selection = record.as_ref().and_then(Record::selected);
         let now = Timestamp::now();
         let eligibility = match (&state, &selection) {
+            (_, None) if record.is_some() => "removed",
             (_, None) => "unselected",
             (Some(trust), Some(s)) => match trust.cached_index(now) {
                 Err(Error::Expired) => "expired",
@@ -581,7 +616,7 @@ pub fn status(
             as_of_utc: now.to_string(),
             initial_root_sha256: state.as_ref().map(|s| s.initial.clone()),
             trusted_root: state.as_ref().map(|s| Proof::of(&s.root)).transpose()?,
-            selection,
+            selection: selection.cloned(),
             eligibility,
         })
     })

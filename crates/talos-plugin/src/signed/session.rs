@@ -5,9 +5,9 @@ mod provider;
 
 use super::{
     Error, Guard, Proof, Result, Selection, Trust, approval_digest, digest,
-    discovery::{self, Report, Source, inventory},
+    discovery::{Report, Source, inventory},
     download::{self, Language},
-    guarded, local, policy, store, valid_hash,
+    local, policy, store, valid_hash, with_budget,
 };
 use crate::{
     LoadedLanguageProvider, ResolutionLimits, WasmLanguageProvider,
@@ -187,18 +187,8 @@ fn bounded<T>(
     cancelled: impl Fn() -> bool,
     f: impl FnOnce(&Guard<'_>) -> Result<T>,
 ) -> Result<T> {
-    let limits = ResolutionLimits {
-        timeout: limits.timeout.min(discovery::DEADLINE),
-    };
-    guarded(limits, cancelled, |guard| {
-        let guard = Guard {
-            budget: Some(discovery::Budget::new(
-                discovery::MAX_READ,
-                discovery::MAX_EXPANDED,
-            )),
-            ..*guard
-        };
-        let value = f(&guard)?;
+    with_budget(limits, cancelled, |guard| {
+        let value = f(guard)?;
         guard.check()?;
         Ok(value)
     })

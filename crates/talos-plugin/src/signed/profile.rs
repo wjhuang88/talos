@@ -251,6 +251,16 @@ impl Envelope {
         roles.get(name).ok_or(Error::Key)
     }
 
+    // Only the latest root is retained. Check recorded target signer IDs when
+    // that root issued the receipt. This cannot replace signature validation.
+    pub(super) fn check_target_signers(&self, signers: &[String]) -> Result<()> {
+        let role = self.authority("targets")?;
+        if signers.len() < role.threshold || signers.iter().any(|id| !role.keyids.contains(id)) {
+            return Err(Error::State);
+        }
+        Ok(())
+    }
+
     pub(super) fn online_rotation(&self, next: &Self) -> Result<bool> {
         for name in ["timestamp", "snapshot"] {
             let old = self.authority(name)?;

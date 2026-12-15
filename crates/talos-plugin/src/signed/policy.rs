@@ -2,6 +2,7 @@
 
 mod edit;
 pub use edit::{Preview, Request, apply, preview};
+pub(super) use edit::{plan, publish};
 
 use super::{Error, Guard, Result, discovery::Exclusion, local, valid_store_id};
 use schemars::JsonSchema;

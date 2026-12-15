@@ -42,6 +42,14 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         approve: Option<String>,
     },
+    /// Inspect or explicitly remove all versions of one managed Bundle. Keeps trust and receipts.
+    Uninstall {
+        #[command(flatten)]
+        store: Store,
+        /// SHA-256 of this exact reviewed uninstall preview.
+        #[arg(long)]
+        approve: Option<String>,
+    },
     /// Preview one language over HTTPS. Supply a reviewed approval to install it inactive.
     Download(Download),
     /// Verify the signed metadata and entire TBND file without recording trust.
@@ -166,6 +174,7 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
         BundleCommand::Download(_)
             | BundleCommand::List { .. }
             | BundleCommand::Policy { .. }
+            | BundleCommand::Uninstall { .. }
             | BundleCommand::Session { .. }
     );
     let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
@@ -238,6 +247,29 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
                 );
                 eprintln!(
                     "Read only. Review the policy change before repeating this command with --approve SHA256. A null requested_exclusion clears the entry. No uninstall or activation."
+                );
+            }
+            return Ok(());
+        }
+        BundleCommand::Uninstall { store, approve } => {
+            let root = store_path(&store.root)?;
+            let cancelled = || cancellation.is_cancelled();
+            if let Some(token) = approve {
+                signed::uninstall::apply(&root, &store.id, token, limits, cancelled)?;
+                println!(
+                    "Removed the approved payloads for {}. Trust and receipts retained. Reinstall requires fresh consent.",
+                    store.id
+                );
+            } else {
+                let preview = signed::uninstall::preview(&root, &store.id, limits, cancelled)?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "preview": preview, "approval_sha256": preview.approval_digest()?,
+                    }))?
+                );
+                eprintln!(
+                    "Read only. Stop older hosts. Review every version and the loss of rollback before repeating this command with --approve SHA256."
                 );
             }
             return Ok(());

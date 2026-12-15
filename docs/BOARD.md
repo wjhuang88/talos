@@ -24,7 +24,7 @@
 
 [PLUGIN-002-K](backlog/active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) / [I374](iterations/I374-managed-language-session.md#acceptance-on-2026-12-14) completed in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under #1189 for explicit session use of installed Rust and Python.
 
-[PLUGIN-002-L](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) / [I375](iterations/I375-managed-bundle-uninstall.md) is proposed under #1189 for explicit uninstall, version leases and recovery. No claim or activation before [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.
+[PLUGIN-002-L](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md) / [I375](iterations/I375-managed-bundle-uninstall.md) is in Review under #1189 for explicit uninstall, version leases and recovery. [#1321](https://github.com/wjhuang88/talos/pull/1321) established the claim. See the [review evidence](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#review-on-2026-12-15).
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
