@@ -1,6 +1,7 @@
 # AGENT-005 Repeated deterministic tool failures
 
-Status: Review / Claimed
+Status: Complete
+Completion Commit: 121567a2f0c3828a6cd4f99aed1f6bc482593836
 
 [Issue #1346](https://github.com/wjhuang88/talos/issues/1346) reports that repeated Windows process startup failures consumed the turn's tool budget. [TOOL-029](TOOL-029-windows-child-environment.md) covers the specific environment error. This separate request concerns the shared agent loop across hosts and tools.
 
@@ -8,7 +9,7 @@ Status: Review / Claimed
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | AGENT-005 report consecutive equivalent tool failures in the threshold result and support recovery in the same turn |
@@ -16,10 +17,10 @@ Status: Review / Claimed
 | Source Issue | #1346 |
 | Governance Claim PR | #1348 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) merged at `e890466eb203a078b068f6d69229492ca9e8c295` after [CI](https://github.com/wjhuang88/talos/actions/runs/49493571474) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1348#issuecomment-7728083517). Implementation review is separate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) merged at `e890466eb203a078b068f6d69229492ca9e8c295` after [CI](https://github.com/wjhuang88/talos/actions/runs/49493571474) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1348#issuecomment-7728083517). [#1352](https://github.com/wjhuang88/talos/pull/1352) passed [independent review](https://github.com/wjhuang88/talos/pull/1352#issuecomment-7729388251), [integration review](https://github.com/wjhuang88/talos/pull/1352#issuecomment-7730520085) and [CI](https://github.com/wjhuang88/talos/actions/runs/49503323348). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1352#issuecomment-7731264437) applied to `a2ea1059`. |
+| Implementation PR | #1352 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Demonstrate feedback at the threshold and recovery within the same turn. |
+| Handoff / Release Condition | Threshold feedback, duplicate pairing and recovery passed in the same turn. |
 
 ## Scope
 
@@ -35,6 +36,6 @@ Status: Review / Claimed
 
 Read [ADR-128](../../decisions/128-turn-tool-count.md), the [agent loop](../../../crates/talos-agent/src/lib.rs), [tool dispatch](../../../crates/talos-agent/src/tool_execution.rs), [protection tests](../../../crates/talos-agent/src/tests/protection_stop.rs), the [runtime builder](../../../crates/talos-runtime/src/lib.rs) and [testing procedure](../../sop/TESTING.md).
 
-## Candidate on 2026-12-15
+## Delivery on 2026-12-15
 
-The third equivalent failure tells the model what happened and how to change course. The default is configurable through `Agent::with_tool_failure_threshold` and `RuntimeBuilder::tool_failure_threshold`. Repeated requests receive a result under their own ID. A changed request can execute immediately. See [I381](../../iterations/I381-tool-failure-feedback.md#execution-on-2026-12-15) for evidence and remaining gates.
+The third equivalent failure tells the model what happened and how to change course. The default is configurable through `Agent::with_tool_failure_threshold` and `RuntimeBuilder::tool_failure_threshold`. Repeated requests receive a result under their own ID. A changed request can execute immediately. See [I381](../../iterations/I381-tool-failure-feedback.md#execution-on-2026-12-15) for verification and limits.

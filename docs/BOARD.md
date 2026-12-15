@@ -1,12 +1,12 @@
 [I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
 
-[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Review / Claimed under #1343.
+[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
 [I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 is in Review under #1337. The candidate removes the cumulative count stop and retains cancellation and repeated-call protection.
 
 [TOOL-028](backlog/active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](backlog/active/TOOL-028-tool-output-continuation.md#required-reads).
 
-[I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Review under #1348. The model can change strategy in the same turn.
+[I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
 
 [TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 

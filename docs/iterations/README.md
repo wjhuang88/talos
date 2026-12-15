@@ -1,8 +1,8 @@
-[I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Review under #1348. The model can change strategy in the same turn.
+[I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
 
 [I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345) under [ADR-129](../decisions/129-language-mirror.md).
 
-[I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows command startup with private environment entries. Review / Claimed under #1343.
+[I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
 [I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 is in Review under #1337 with checks for long turns, interruption and repeated calls.
 
