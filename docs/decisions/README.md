@@ -30,6 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [128: Remove the fixed tool count stop](128-turn-tool-count.md) | Proposed | #1336 [I378](../iterations/I378-turn-tool-count.md) pending assignment. |
 | [127: Local revocation across language calls](127-managed-language-revocation.md) | Proposed | #1189 [I376](../iterations/I376-managed-language-revocation.md) effective on merge of #1333. |
 | [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Accepted | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) effective with #1321 at `5c464185`. |
 | [125: Explicit session use of installed languages](125-managed-language-session.md) | Accepted | #1189 [I374](../iterations/I374-managed-language-session.md) effective with #1318 at `b5faf6b0`. |
