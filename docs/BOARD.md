@@ -1,6 +1,6 @@
 [I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
 
-[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Active and Claimed on merge of #1343.
+[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Review / Claimed under #1343.
 
 [I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes removing the cumulative 50-call stop. Active and Claimed only on merge of #1337.
 

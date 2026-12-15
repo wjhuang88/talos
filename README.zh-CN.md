@@ -689,7 +689,8 @@ Talos 自带一组面向编码 Agent 工作流的工具：
 - Git：`git_status`、`git_diff`、`git_log`、`git_show`、`git_branch_list`、`git_add`、`git_commit`、`git_push`、`git_pull`、`git_checkout`
 - 网络：`fetch_url`（有边界的 URL 上下文读取 — 公开页面、HTML 提取、JSON）、`http_request`（按需披露的高级 HTTP/API 检查 — 自定义方法/请求头/请求体，通过 continuation 触发）、`save_url`（下载 URL 到本地文件 — 网络+写入双重权限）、`web_search`
 - 图片读取：`read_image`（模型主动调用的图片读取工具，仅面向支持图片输入的模型；通过共享安全校验模块验证 PNG/JPEG/GIF/WebP；精确路径授权；返回安全摘要和一次性 provider continuation artifact（ADR-051）；仅当当前模型 catalog 元数据确认 `image_input = true` 时才呈现给模型）
-- Shell 兜底：Unix 使用 `bash`（通过 `sh -c`），Windows 使用 `powershell`（通过 `powershell.exe -NoProfile -NonInteractive`）；两者都经过执行权限管线
+- Shell 兜底：Unix 使用 `bash`（通过 `sh -c`），Windows 使用 `powershell`（通过 `powershell.exe -NoProfile -NonInteractive`）。两者都经过执行权限管线。
+  在 Windows 上，每次启动 `exec` 或 PowerShell 时，Talos 都会跳过继承的 `=ExitCode` 等私有项，保留 `=C:` 等盘符对应的当前目录。父进程环境保持原样，`exec` 显式传入的无效环境变量仍会被拒绝。
 
 `diff` 在每一行旁显示旧／新文件行号；空列表示该侧没有对应行（新增或删除）。
 `edit` 预览为删除片段标注原文件行号，为新增片段标注结果文件行号；多个锚定修改

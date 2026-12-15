@@ -1,19 +1,33 @@
-//! UTF-16 environment blocks without reading or mutating the parent environment.
+//! UTF-16 environment blocks for Windows child processes.
+
+fn is_drive_name(name: &[u16]) -> bool {
+    name.len() == 3
+        && name[0] == b'=' as u16
+        && ((b'A' as u16..=b'Z' as u16).contains(&name[1])
+            || (b'a' as u16..=b'z' as u16).contains(&name[1]))
+        && name[2] == b':' as u16
+}
+
+#[cfg(any(test, all(windows, feature = "shell")))]
+fn should_inherit(name: &[u16]) -> bool {
+    !name.starts_with(&[b'=' as u16]) || is_drive_name(name)
+}
+
+/// Windows can add private entries after startup. Keep drive directories (=C:)
+/// and apply the exception only to the current parent snapshot, before overrides.
+#[cfg(all(windows, any(feature = "shell", test)))]
+pub(super) fn inherited() -> impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)> {
+    use std::os::windows::ffi::OsStrExt;
+    std::env::vars_os().filter(|(name, _)| should_inherit(&name.encode_wide().collect::<Vec<_>>()))
+}
 
 /// Entries must already have Windows case-insensitive ordering and uniqueness.
 fn encode(entries: impl IntoIterator<Item = (Vec<u16>, Vec<u16>)>) -> Result<Vec<u16>, String> {
     let mut block = Vec::new();
     for (name, value) in entries {
-        // Drive-current-directory pseudo variables (=C:) are inherited by
-        // Windows. Accept that exact shape, but no arbitrary embedded '='.
-        let drive = name.len() == 3
-            && name[0] == b'=' as u16
-            && ((b'A' as u16..=b'Z' as u16).contains(&name[1])
-                || (b'a' as u16..=b'z' as u16).contains(&name[1]))
-            && name[2] == b':' as u16;
         if name.is_empty()
             || name.contains(&0)
-            || (!drive && name.contains(&(b'=' as u16)))
+            || (!is_drive_name(&name) && name.contains(&(b'=' as u16)))
             || value.contains(&0)
         {
             return Err("Windows environment contains an invalid name or NUL".into());
@@ -28,6 +42,20 @@ fn encode(entries: impl IntoIterator<Item = (Vec<u16>, Vec<u16>)>) -> Result<Vec
     }
     block.push(0);
     Ok(block)
+}
+
+/// Check every explicit override before filtering names or merging aliases.
+#[cfg(all(windows, any(feature = "shell", test)))]
+pub(super) fn validate_overrides(
+    entries: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    for (name, value) in entries {
+        encode([(
+            name.encode_utf16().collect(),
+            value.encode_utf16().collect(),
+        )])?;
+    }
+    Ok(())
 }
 
 /// Encode an explicit snapshot. `Command` supplies the standard library's

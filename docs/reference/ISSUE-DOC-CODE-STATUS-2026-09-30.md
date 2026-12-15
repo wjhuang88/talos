@@ -30,7 +30,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1341](https://github.com/wjhuang88/talos/issues/1341) | Windows command startup with inherited private entries | [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) | Proposed activation | I379 takes effect on merge of #1343. |
+| [#1341](https://github.com/wjhuang88/talos/issues/1341) | Windows command startup with inherited private entries | [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) | Review / Claimed | I379 active under #1343. Native Windows CI and independent review pending. |
 | [#1336](https://github.com/wjhuang88/talos/issues/1336) | Remove the cumulative tool call limit | [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) | Proposed activation | I378 effective on merge of #1337. Retain repeated-call protection and cancellation. |
 | [#1338](https://github.com/wjhuang88/talos/issues/1338) | Recover omitted tool output | [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) | Refinement / Unclaimed | File continuation, command diagnostics and explicit capture limits. No implementation assigned. |
 | [#1277](https://github.com/wjhuang88/talos/issues/1277) | Inline attachment markers in TUI composer and transcript | [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) | Intake / Unclaimed | Preserve drop position, attachment identity, deletion, sent order and error feedback. |
