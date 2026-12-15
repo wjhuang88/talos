@@ -28,7 +28,7 @@ Parent: [ARCH-035 / #897](ARCH-035-behavior-preserving-host-composition.md), [I3
 | Work Slice | Investigate intermittent macOS SDK lease retention after standalone interrupt; no overlapping implementation claim |
 | Claimed At | Not applicable |
 | Source Issue | #1305 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
