@@ -1,6 +1,8 @@
 # I376 Remember local language revocation
 
-Status: Review
+Status: Complete
+
+Completion Commit: e805d3f57a74ecaa755e71204035ca3d61e87caf
 
 [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) under #1189 and [ADR-127](../decisions/127-managed-language-revocation.md) took effect at `ae4ef683` on main. An operator must be able to revoke one managed language between calls and later clear the exclusion without reviving previously approved work.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-M retain per-language revocation across local policy changes and session admission |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1333 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [Claim #1333](https://github.com/wjhuang88/talos/pull/1333) merged at [ae4ef683](https://github.com/wjhuang88/talos/commit/ae4ef683c32f91c874183fe913de171f70c40c7d) after [technical review](https://github.com/wjhuang88/talos/pull/1333#issuecomment-7722963792) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1333#issuecomment-7723414449). Separate review and authorization required for implementation. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1333](https://github.com/wjhuang88/talos/pull/1333) took effect at `ae4ef683`. [Implementation #1340](https://github.com/wjhuang88/talos/pull/1340) passed [security and API review](https://github.com/wjhuang88/talos/pull/1340#issuecomment-7726428883), [native CI](https://github.com/wjhuang88/talos/actions/runs/49479365688) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49479365784). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1340#issuecomment-7726629506) applied to `a7722581`. |
+| Implementation PR | #1340 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify cross-process revocation, rejection of old approvals, independent language use and explicit readmission. |
+| Handoff / Release Condition | Local revocation and explicit readmission accepted. Keep remote withdrawal, automatic loading and release under #1189. |
 
 ## Selection and dependencies
 
@@ -42,3 +44,9 @@ Use the pinned toolchain, locked plugin, CLI and TUI tests, reduced features, st
 On Rust 1.99.0 the locked tests passed for `talos-plugin --all-features` (194), CLI and TUI (1,321), signed bundles without the optional execution features (124), and the separate real guest test. Formatting, strict all-target Clippy including the reduced feature set and `cargo xwin check --locked --tests -p talos-plugin -p talos-cli -p talos-tui --target x86_64-pc-windows-msvc` passed. Record governance and workspace preflight, independent security and API review, native CI, five Kit jobs, downloaded files and the implementation decision with the PR. Backfill the PR number at closure. Keep the claim until then.
 
 The first local preflight stopped in two `checkpoint_tools` history tests while preparing a host context and a replacement scope. All 26 history tests passed with one thread and again with four. The full single-thread preflight passed 6,094 top-level tests, four standalone runtime SDK checks and the external SQLite fixture. The Git sentinel parent ran its isolated child. No failing test was disabled. The cause of the initial history failures is unconfirmed. The later [#1339 baseline](https://github.com/wjhuang88/talos/commit/b91e2f01efd1ec2609408686fba485f3d32ffa91) adds documentation only. The code and test diff is unchanged.
+
+## Acceptance on 2026-12-15
+
+[PR #1340](https://github.com/wjhuang88/talos/pull/1340) merged `a7722581` into `b91e2f01`. The resulting tree `50e197358ac331ae5e97fb682cd692147700b361` matched the reviewed preview and local application. The candidate passed 12 CI checks and five Kit jobs. See the [owner](../backlog/active/PLUGIN-002-M-managed-language-revocation.md#acceptance-on-2026-12-15) for both repositories and the [repeat exercise](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7726579440) for the exact inputs.
+
+The subsequent [main run](https://github.com/wjhuang88/talos/actions/runs/49484427114/job/152335554360) stopped at remote Issue reconciliation because the matrix lacked newly opened #1341. [#1343](https://github.com/wjhuang88/talos/pull/1343) tracks that separate registration. No production release or user store migration took place.
