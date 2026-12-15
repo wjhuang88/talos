@@ -1,14 +1,15 @@
 # I381 Immediate feedback on repeated tool failures
 
-Status: Review / Claimed
+Status: Complete
+Completion Commit: 121567a2f0c3828a6cd4f99aed1f6bc482593836
 
-[AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / [#1346](https://github.com/wjhuang88/talos/issues/1346) lets the model recover from repeated tool failures in one turn. The claim, activation and [ADR-130](../decisions/130-tool-failure-feedback.md) take effect together on merge to main.
+[AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / [#1346](https://github.com/wjhuang88/talos/issues/1346) lets the model recover from repeated tool failures in one turn. The claim, activation and [ADR-130](../decisions/130-tool-failure-feedback.md) took effect together in #1348.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | AGENT-005 report consecutive equivalent tool failures in the threshold result and support recovery in the same turn |
@@ -16,10 +17,10 @@ Status: Review / Claimed
 | Source Issue | #1346 |
 | Governance Claim PR | #1348 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) merged at `e890466eb203a078b068f6d69229492ca9e8c295` after [CI](https://github.com/wjhuang88/talos/actions/runs/49493571474) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1348#issuecomment-7728083517). Implementation review is separate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) merged at `e890466eb203a078b068f6d69229492ca9e8c295` after [CI](https://github.com/wjhuang88/talos/actions/runs/49493571474) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1348#issuecomment-7728083517). [#1352](https://github.com/wjhuang88/talos/pull/1352) passed [independent review](https://github.com/wjhuang88/talos/pull/1352#issuecomment-7729388251), [integration review](https://github.com/wjhuang88/talos/pull/1352#issuecomment-7730520085) and [CI](https://github.com/wjhuang88/talos/actions/runs/49503323348). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1352#issuecomment-7731264437) applied to `a2ea1059`. |
+| Implementation PR | #1352 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Demonstrate feedback at the threshold and recovery within the same turn. |
+| Handoff / Release Condition | Threshold feedback, duplicate pairing and recovery passed in the same turn. |
 
 ## Selection and dependencies
 
@@ -40,3 +41,5 @@ The scripted provider reproduced the old pause before the third attempt at `e890
 The streak stores a digest of the input and uses a recognized cause, structured code or digest of an unstructured error. Suppression requires the same tool and input. The browser and desktop protocols keep their closed result format and protected original argument path. Generic placeholder arguments cannot establish equivalence.
 
 After #1342 merged, three regressions reproduced the independent review findings. PowerShell startup errors include the Windows memory policy. Single-command exec reports a duration and status ahead of child output. The tests vary durations, exit codes and timeouts and include misleading status lines in both output streams. Streaming and nonstreaming paths now finalize guidance before recording the model result. Checkpoint projection accepts the third failure with its guidance and excludes tampered content and unexecuted repeats. The 20 focused Agent tests and one durable Runtime test passed together on the I378 baseline.
+
+All seven Agent regressions and the denied-write Runtime case passed on [Windows](https://github.com/wjhuang88/talos/actions/runs/49503323348/job/152400966114) and [macOS](https://github.com/wjhuang88/talos/actions/runs/49503323348/job/152400966092) at `a2ea1059`. Pinned Linux preflight passed with 6,104 test passes. A separate local-storage run against #1349 passed seven Agent and five Runtime tests, including both lease checks and two interrupt cases. Unrecognized multi-step and free-text errors use exact digests. Changes in that text can split a streak. Repeated model requests still consume time and tokens.
