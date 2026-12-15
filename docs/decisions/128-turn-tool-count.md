@@ -1,6 +1,6 @@
 # ADR-128 Remove the fixed tool count stop
 
-Status: Effective only on merge of [#1337](https://github.com/wjhuang88/talos/pull/1337).
+Status: Accepted in [#1337](https://github.com/wjhuang88/talos/pull/1337). Implemented in [#1342](https://github.com/wjhuang88/talos/pull/1342).
 
 ## Decision
 
