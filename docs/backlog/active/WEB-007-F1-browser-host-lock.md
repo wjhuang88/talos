@@ -1,0 +1,47 @@
+# WEB-007-F1 Restore the locked external BrowserHost example
+
+Status: In Progress upon merge of #1325
+
+[WEB-007 / #452](WEB-007-optional-managed-browser-tool-core.md) retains the host contract. [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) needs a working downstream check before migrating a Browser backend to [the receiving project](https://github.com/wjhuang88/talos-plugins/issues/9). This infrastructure task keeps the existing opt-in [external consumer](../../../tests/fixtures/browser-host-external/Cargo.toml) runnable. It introduces no product behavior or numbered iteration. The assignment is ineffective until its reviewed governance PR reaches main.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | WEB-007-F1 synchronize the independent BrowserHost fixture lock with the existing network dependencies |
+| Claimed At | 2026-12-15 |
+| Source Issue | #452 |
+| Governance Claim PR | #1325 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | #1325 must record independent technical review, passing checks and the maintainer's separate decision because the reviewer shares the GitHub account. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-15 |
+| Handoff / Release Condition | Prove locked external execution, preserve existing versions and leave native delivery with #452 and #1189. |
+
+## Reproduction and scope
+
+At `f19d5125fc15c42a24a5992dce2f10d62bb91513`, export the host without `plugins/`. With Rust 1.99.0 and a populated registry, the I295 example, 71 browser executor tests and two Runtime tests passed. The independent sample failed before execution because Cargo could not use its tracked lock. Run the first command below against [the parent](https://github.com/wjhuang88/talos/commit/1db8c18e8e4e4b871fcf2fe0a5f2416b45abc2e2) and [the network change](https://github.com/wjhuang88/talos/commit/d8cb94d2aa7b63fe05a9d32b76b1061f59533ec4). The same fixture lock passed on the parent and failed on the change that added `rmcp` to `talos-tools/network`.
+
+```sh
+cargo metadata --locked --offline --format-version 1 --manifest-path tests/fixtures/browser-host-external/Cargo.toml
+cargo run --locked --offline --manifest-path tests/fixtures/browser-host-external/Cargo.toml
+```
+
+In a disposable export, `cargo update --offline --workspace --manifest-path tests/fixtures/browser-host-external/Cargo.toml` retained all 371 existing package versions. It supplied just `rmcp 3.2.0` and `futures-executor 0.3.34` with the root lock's registry checksums and the missing edges from `talos-tools` and `futures`. The fixture ran successfully. A package-specific update also changed Windows resolution, so reject that broader diff. This independent workspace changes its dependency graph and requires a claim. No implementation has been submitted.
+
+## Acceptance and recovery
+
+1. After the claim takes effect, reproduce the failure on the current base and regenerate only the fixture lock. Preserve both manifests, the root lock, all previously locked packages, features and sources. Compare registry checksums and edges. Stop on unexpected resolution changes.
+2. Run both commands above. Require the external process to verify default denial and one authorized operation. Repeat the [I295 commands](../../reference/I295-BROWSER-HOST-MIGRATION.md#runnable-local-example) and `cargo test --locked -p talos-tools --features network --lib browser_executor::`. Record the external command in that guide. Keep [I295](../../iterations/I295-web007f-frame-aware-browser-contract.md) and [WEB-007-F](WEB-007-F-frame-aware-contract.md) closed.
+3. Run the governance and claim validators and `./scripts/release_preflight.sh`. Require independent review, applicable CI, a separate maintainer decision and verification of the proposed merge. Record the implementation commit before closure. If the check regresses, withdraw the fixture change and keep the failed command visible.
+
+No product dependency, runtime, API, permission, schema, process carrier, Browser backend, workflow or release change. This sample uses a deterministic executor. Native browser operations and the [read-only connector under #508](BROWSER-001-read-only-browser-provider-connector.md) retain separate owners.
+
+## Selection and required reads
+
+Retain I164 paused and I249 deferred. I277, I302 and I318 remain in Review for human or device evidence. I324 remains blocked on a production decision. Keep I334 and I340 with their CLI, SDK and provider owners, I359, I360 and I362 with Computer, I363 with Git, I364 with hosted MCP and I375 with Bundle removal. No separate Blocked header was found. The open candidates #1089, #1293, #1322, #1323 and #1324 leave this fixture untouched. Keep the language Test Kit, guest builds and the Browser implementation outside the assignment.
+
+Read the [collaboration procedure](../../sop/AGENT-COLLABORATION.md), [testing guide](../../sop/TESTING.md), [frame boundary](../../decisions/086-frame-aware-browser-invocation-boundary.md), [conditional backends](TOOL-014-conditional-tool-backends.md), [plugin boundary](../../decisions/027-plugin-runtime-boundary.md) and [fixture source](../../../tests/fixtures/browser-host-external/src/main.rs).
