@@ -1,6 +1,8 @@
 # PLUGIN-002-M Remember a language exclusion across session calls
 
-Status: Review
+Status: Complete
+
+Completion Commit: e805d3f57a74ecaa755e71204035ca3d61e87caf
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189) requires revocation to prevent new work. An operator can disable a managed language in a second process, then clear the exclusion before the next request. The original runtime should stay retired for that language. Using the same package again requires a fresh explicit session decision.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-M retain per-language revocation across local policy changes and session admission |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1333 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [Claim #1333](https://github.com/wjhuang88/talos/pull/1333) merged at [ae4ef683](https://github.com/wjhuang88/talos/commit/ae4ef683c32f91c874183fe913de171f70c40c7d) after [technical review](https://github.com/wjhuang88/talos/pull/1333#issuecomment-7722963792) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1333#issuecomment-7723414449). Separate review and authorization required for implementation. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim #1333](https://github.com/wjhuang88/talos/pull/1333) took effect at `ae4ef683`. [Implementation #1340](https://github.com/wjhuang88/talos/pull/1340) passed [security and API review](https://github.com/wjhuang88/talos/pull/1340#issuecomment-7726428883), [native CI](https://github.com/wjhuang88/talos/actions/runs/49479365688) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49479365784). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1340#issuecomment-7726629506) applied to `a7722581`. |
+| Implementation PR | #1340 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify cross-process revocation, rejection of old approvals, independent language use and explicit readmission. |
+| Handoff / Release Condition | Local revocation and explicit readmission accepted. Keep remote withdrawal, automatic loading and release under #1189. |
 
 [ADR-127](../../decisions/127-managed-language-revocation.md), this claim and [I376](../../iterations/I376-managed-language-revocation.md) took effect together on main at `ae4ef683`.
 
@@ -58,4 +60,10 @@ The Linux x86_64 source build used Rust 1.99.0 on [main after #1334](https://git
 - Race two CLI writers with approvals based on the same document across 24 pairs of edits. Only one writer succeeded per pair. Previewing again before retry preserved both counters. An unrelated exclusion preserved both approvals. Uninstall for each language migrated a schema 1 file, kept trust and required a separate clear after reinstall. Upgrade and rollback preserved the revisions and the other language's files.
 - The [TUI replacement test](../../../crates/talos-cli/src/bundle/transport/tests.rs) uses two signed WASM fixtures and the real runtime transition. Prepare a replacement, disable Rust and clear it before publication. A new preparation with stale choices fails. In the already prepared replacement, Rust cannot answer and Python still returns its own symbol. The signed library tests cover queued and cloned handles, diagnostics, unchanged writes, malformed documents, exhausted counters and version leases.
 
-The [iteration](../../iterations/I376-managed-language-revocation.md) tracks the remaining checks and decision. Keep #1189 open for the other delivery requirements.
+## Acceptance on 2026-12-15
+
+[PR #1340](https://github.com/wjhuang88/talos/pull/1340) merged at [e805d3f5](https://github.com/wjhuang88/talos/commit/e805d3f57a74ecaa755e71204035ca3d61e87caf). The [download check](https://github.com/wjhuang88/talos/pull/1340#issuecomment-7726428883) covered all five Kit archives and ten members. The Linux x86_64 Kit verified 19 inputs offline against the [plugin main build](https://github.com/wjhuang88/talos-plugins/actions/runs/49477609321) at `37fc4744`. All 20 producer files matched the build record.
+
+The [second host exercise](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7726579440) used that build's own test roots. In eight isolated stores the unaffected language answered all 24 requests. The revoked language answered the first request in each store and refused the following 16. Replacing only its approval restored both providers. The earlier executable refused all 48 policy, session and uninstall previews after migration. Both installation orders passed 24 writer races, removal, reinstall, upgrade and rollback.
+
+The [iteration](../../iterations/I376-managed-language-revocation.md#acceptance-on-2026-12-15) records the merge and CI evidence. Follow the [operator guide](../../reference/LOCAL-BUNDLES.md#record-exclusions) before changing policy. Keep #1189 open for the remaining delivery stages.

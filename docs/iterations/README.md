@@ -1,3 +1,9 @@
+[I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Active and Claimed on merge of #1348.
+
+[I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345) under [ADR-129](../decisions/129-language-mirror.md).
+
+[I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows command startup with private environment entries. Active and Claimed on merge of #1343.
+
 [I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes a turn with more than 50 tool calls and unchanged repeated-call protection. Active and Claimed only on merge of #1337.
 
 [I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Claimed / Active only upon #1288 merge. Offline only.
@@ -615,4 +621,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## I376 Remember local language revocation
 
-[I376](I376-managed-language-revocation.md) / [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) under #1189 is in Review with [ADR-127](../decisions/127-managed-language-revocation.md) and claim [#1333](https://github.com/wjhuang88/talos/pull/1333). Verify that clearing an exclusion cannot revive prior approvals or bindings. Keep the other language available.
+[I376](I376-managed-language-revocation.md) / [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5` under #1189 and [ADR-127](../decisions/127-managed-language-revocation.md). See the [acceptance](I376-managed-language-revocation.md#acceptance-on-2026-12-15).

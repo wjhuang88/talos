@@ -1,6 +1,12 @@
+[I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
+
+[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Active and Claimed on merge of #1343.
+
 [I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes removing the cumulative 50-call stop. Active and Claimed only on merge of #1337.
 
 [TOOL-028](backlog/active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](backlog/active/TOOL-028-tool-output-continuation.md#required-reads).
+
+[I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Active and Claimed on merge of #1348.
 
 [TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
@@ -32,7 +38,7 @@
 
 [PLUGIN-002-L](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) / [I375](iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed uninstall, version leases and recovery.
 
-[PLUGIN-002-M](backlog/active/PLUGIN-002-M-managed-language-revocation.md) / [I376](iterations/I376-managed-language-revocation.md) / #1189 is in Review under [claim #1333](https://github.com/wjhuang88/talos/pull/1333). Reject prior bindings and approvals after an exclusion is cleared. Keep startup, automatic activation and release separate.
+[PLUGIN-002-M](backlog/active/PLUGIN-002-M-managed-language-revocation.md) / [I376](iterations/I376-managed-language-revocation.md) / #1189 completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5`. Only the revoked language needs a new approval. [Acceptance](iterations/I376-managed-language-revocation.md#acceptance-on-2026-12-15).
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

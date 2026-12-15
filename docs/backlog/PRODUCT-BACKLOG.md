@@ -1,6 +1,12 @@
+[PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. In Progress on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
+
+[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 covers Windows private environment entries. In Progress on merge of #1343. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
+
 [AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 proposes continuing useful tool calls past 50 in one turn. In Progress only on merge of #1337.
 
 [TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
+
+[AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 covers immediate feedback on repeated tool failures. In Progress on merge of #1348. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
 
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
@@ -28,7 +34,7 @@
 
 [PLUGIN-002-L](active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed [I375](../iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed removal after the final version lease. See [ADR-126](../decisions/126-managed-bundle-uninstall.md) and [claim #1321](https://github.com/wjhuang88/talos/pull/1321).
 
-[PLUGIN-002-M](active/PLUGIN-002-M-managed-language-revocation.md) / [I376](../iterations/I376-managed-language-revocation.md) is in Review under claim #1333. Remember local exclusions across calls without interrupting the other managed language. Require a fresh session approval for a revoked language.
+[PLUGIN-002-M](active/PLUGIN-002-M-managed-language-revocation.md) / [I376](../iterations/I376-managed-language-revocation.md) completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5` under #1189 and claim #1333. Clearing an exclusion leaves the old language approval invalid.
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
