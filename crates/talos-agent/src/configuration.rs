@@ -22,6 +22,19 @@ use crate::{
 };
 
 impl Agent {
+    /// Default number of consecutive equivalent failures before the model gets guidance.
+    pub const DEFAULT_TOOL_FAILURE_THRESHOLD: std::num::NonZeroU32 =
+        std::num::NonZeroU32::new(3).expect("three is positive");
+
+    /// Sends guidance in the result that reaches this threshold. Exact repeats
+    /// receive feedback without execution until the model changes course.
+    /// The streak resets on success and at the start of each turn.
+    #[must_use]
+    pub fn with_tool_failure_threshold(mut self, threshold: std::num::NonZeroU32) -> Self {
+        self.tool_failure_threshold = threshold;
+        self
+    }
+
     /// Sets the total budget for one permission decision and final hook gate.
     /// Prepared normal-tool continuations share one absolute admission deadline;
     /// admitted execution has a separate cumulative wall-clock budget.
@@ -110,6 +123,7 @@ impl Agent {
             replay_reasoning: true,
             bash_compression_enabled: false,
             tool_output_threshold: 4000,
+            tool_failure_threshold: Self::DEFAULT_TOOL_FAILURE_THRESHOLD,
             image_input_supported: false,
             request_budget_spec: RequestBudgetSpec::default(),
             checkpoint_session: Default::default(),
@@ -272,6 +286,7 @@ impl Agent {
             replay_reasoning: true,
             bash_compression_enabled: false,
             tool_output_threshold: 4000,
+            tool_failure_threshold: Self::DEFAULT_TOOL_FAILURE_THRESHOLD,
             image_input_supported: false,
             request_budget_spec: RequestBudgetSpec::default(),
             checkpoint_session: Default::default(),

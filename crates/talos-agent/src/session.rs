@@ -445,6 +445,19 @@ impl AppServerSession {
 
     /// Runs the session actor until shutdown or SQ disconnect.
     pub async fn run(&mut self) {
+        self.run_inner().await;
+        self.runtime_lease = None;
+    }
+
+    /// Run the SDK actor, retaining custody in the task result through ordered
+    /// runtime cleanup. The coordinator must verify unique ownership and release
+    /// after joining the task, before reporting successful shutdown.
+    pub async fn run_for_shutdown(mut self) -> Option<Arc<talos_session::SessionRuntimeLease>> {
+        self.run_inner().await;
+        self.runtime_lease.take()
+    }
+
+    async fn run_inner(&mut self) {
         let transcript = self
             .persistence
             .as_ref()
@@ -479,7 +492,6 @@ impl AppServerSession {
             return;
         }
         self.run_owned().await;
-        self.runtime_lease = None;
     }
 
     async fn run_custody_fenced(&mut self) {

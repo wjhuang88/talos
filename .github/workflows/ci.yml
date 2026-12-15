@@ -651,13 +651,16 @@ jobs:
             exit 1
           }
 
-      - name: Verify SDK provider recovery and standalone interrupt on Windows
-        # Workspace defaults omit local-storage. Require both named tests to pass.
+      - name: Verify SDK recovery and Session lease release on Windows
+        # Workspace defaults omit local-storage. Require each named test to pass.
         shell: pwsh
         run: |
           $tests = @(
             'tests::i334_sdk_provider_fault_allows_explicit_recovery',
-            'tests::i334_sdk_durable_standalone_interrupt'
+            'tests::i334_sdk_durable_standalone_interrupt',
+            'tests::i334_sdk_durable_shutdown_interrupts_active_turn',
+            'tests::lease_release::custody_spans_ordered_cleanup',
+            'tests::lease_release::live_worker_prevents_success_and_early_unlock'
           )
           $output = @(cargo test --locked -p talos-runtime --features local-storage --lib -- --exact --format pretty --color never @tests)
           $result = $LASTEXITCODE
@@ -786,6 +789,22 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libegl1-mesa-dev libvulkan-dev bubblewrap
       - name: Native Bubblewrap isolation regressions
         run: cargo test -p talos-sandbox --features bwrap_installed --locked
+      - name: Verify Session exclusion and SDK interrupt release on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p talos-session --lib runtime_lease::
+          tests=(
+            tests::i334_sdk_durable_standalone_interrupt
+            tests::i334_sdk_durable_shutdown_interrupts_active_turn
+            tests::lease_release::custody_spans_ordered_cleanup
+            tests::lease_release::live_worker_prevents_success_and_early_unlock
+          )
+          cargo test --locked -p talos-runtime --features local-storage --lib -- \
+            --exact --format pretty --color never "${tests[@]}" | tee "$RUNNER_TEMP/i377-sdk.log"
+          for test in "${tests[@]}"; do
+            grep -Fx "test $test ... ok" "$RUNNER_TEMP/i377-sdk.log"
+          done
       - name: Desktop explicit feature validation
         shell: bash
         run: |

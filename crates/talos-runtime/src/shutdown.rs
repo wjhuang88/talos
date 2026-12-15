@@ -22,6 +22,7 @@ use crate::{
 };
 
 type SessionPermissions = (Option<AutoPermissionControl>, Arc<PermissionSessionState>);
+type ActorTask = JoinHandle<Option<Arc<talos_session::SessionRuntimeLease>>>;
 
 const LEGACY_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(30);
 static NEXT_SHUTDOWN_PLAN_ID: AtomicU64 = AtomicU64::new(1);
@@ -163,6 +164,8 @@ pub enum ShutdownActorOutcome {
     Joined,
     /// The Session actor task failed while joining.
     Failed,
+    /// A legitimate owner survived the actor or the OS unlock was unconfirmed.
+    LeaseReleaseFailed,
     /// The global deadline forced task abortion.
     Contained,
 }
@@ -402,7 +405,7 @@ enum CoordinatorState {
 pub(crate) struct ShutdownCoordinator {
     admission: RuntimeAdmissionControl,
     command_tx: mpsc::Sender<SessionOp>,
-    actor_task: Mutex<Option<JoinHandle<()>>>,
+    actor_task: Mutex<Option<ActorTask>>,
     state: Mutex<CoordinatorState>,
     changed: Notify,
     runtime: Handle,
@@ -414,7 +417,7 @@ impl ShutdownCoordinator {
     pub(crate) fn new(
         admission: RuntimeAdmissionControl,
         command_tx: mpsc::Sender<SessionOp>,
-        actor_task: JoinHandle<()>,
+        actor_task: ActorTask,
         runtime: Handle,
         finalizers: RuntimeFinalizerRegistry,
         permissions: Option<SessionPermissions>,
@@ -478,7 +481,7 @@ impl ShutdownCoordinator {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn actor_task(&self) -> MutexGuard<'_, Option<JoinHandle<()>>> {
+    fn actor_task(&self) -> MutexGuard<'_, Option<ActorTask>> {
         self.actor_task
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -646,7 +649,16 @@ impl ShutdownCoordinator {
 
         let actor_outcome = if let Some(mut actor) = actor {
             match tokio::time::timeout_at(deadline, &mut actor).await {
-                Ok(Ok(())) => ShutdownActorOutcome::Joined,
+                Ok(Ok(None)) => ShutdownActorOutcome::Joined,
+                Ok(Ok(Some(lease))) => {
+                    // A pending abort does not prove that the last worker exited.
+                    // Only consuming the unique Arc permits an explicit unlock.
+                    if Arc::try_unwrap(lease).is_ok_and(|lease| lease.release().is_ok()) {
+                        ShutdownActorOutcome::Joined
+                    } else {
+                        ShutdownActorOutcome::LeaseReleaseFailed
+                    }
+                }
                 Ok(Err(error)) => {
                     actor_join_error = Some(error);
                     ShutdownActorOutcome::Failed
@@ -862,7 +874,7 @@ mod tests {
         let coordinator = ShutdownCoordinator::new(
             RuntimeAdmissionControl::new(),
             command_tx,
-            tokio::spawn(async {}),
+            tokio::spawn(async { None }),
             Handle::current(),
             RuntimeFinalizerRegistry::freeze(entries).expect("valid registry"),
             None,

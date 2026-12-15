@@ -1,6 +1,6 @@
 # I381 Immediate feedback on repeated tool failures
 
-Status: Active upon merge of #1348
+Status: Review / Claimed
 
 [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / [#1346](https://github.com/wjhuang88/talos/issues/1346) lets the model recover from repeated tool failures in one turn. The claim, activation and [ADR-130](../decisions/130-tool-failure-feedback.md) take effect together on merge to main.
 
@@ -16,7 +16,7 @@ Status: Active upon merge of #1348
 | Source Issue | #1346 |
 | Governance Claim PR | #1348 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) covers documentation only. Require both validators, applicable CI and the maintainer decision. Review the implementation separately. |
+| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) merged at `e890466eb203a078b068f6d69229492ca9e8c295` after [CI](https://github.com/wjhuang88/talos/actions/runs/49493571474) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1348#issuecomment-7728083517). Implementation review is separate. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Demonstrate feedback at the threshold and recovery within the same turn. |
@@ -32,3 +32,11 @@ Under [change control](../sop/CHANGE-CONTROL.md), this new outcome preserves I37
 1. Verify the claim on main, read the [story](../backlog/active/AGENT-005-deterministic-tool-failures.md#required-reads) and demonstrate the old third-call stop with a failing regression. Exercise the shared agent with a scripted provider and a counted tool.
 2. Demonstrate [every acceptance case](../backlog/active/AGENT-005-deterministic-tool-failures.md#acceptance). Verify tool IDs, the next provider request, history, a final answer after repeated suppression, transient retries and cancellation. Document the default, host controls and provider cost in the [README](../../README.md) and [Chinese README](../../README.zh-CN.md).
 3. Use the pinned toolchain, locked focused tests, formatting, strict Clippy, both governance validators and `./scripts/release_preflight.sh`. Require applicable CI, API and behavioral review and a separate merge decision. If recovery or unrelated protection regresses, revert the change and repeat both sets of tests. Record the implementation commit before closure.
+
+## Execution on 2026-12-15
+
+The scripted provider reproduced the old pause before the third attempt at `e890466e`. The new test inspects the request immediately following that failure. A further 52 requests receive feedback without another execution. A correction succeeds in the same turn and a further attempt starts fresh. Both streaming and nonstreaming tests check result identity. The other cases exercise a mixed batch, a timeout followed by success, a new turn, changed input and a shared Windows environment error across commands. A durable runtime with a threshold of one keeps both denied results and the final answer with zero writes.
+
+The streak stores a digest of the input and uses a recognized cause, structured code or digest of an unstructured error. Suppression requires the same tool and input. The browser and desktop protocols keep their closed result format and protected original argument path. Generic placeholder arguments cannot establish equivalence.
+
+After #1342 merged, three regressions reproduced the independent review findings. PowerShell startup errors include the Windows memory policy. Single-command exec reports a duration and status ahead of child output. The tests vary durations, exit codes and timeouts and include misleading status lines in both output streams. Streaming and nonstreaming paths now finalize guidance before recording the model result. Checkpoint projection accepts the third failure with its guidance and excludes tampered content and unexecuted repeats. The 20 focused Agent tests and one durable Runtime test passed together on the I378 baseline.

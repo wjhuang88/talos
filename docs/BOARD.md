@@ -1,12 +1,12 @@
 [I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
 
-[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Active and Claimed on merge of #1343.
+[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Review / Claimed under #1343.
 
-[I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes removing the cumulative 50-call stop. Active and Claimed only on merge of #1337.
+[I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 is in Review under #1337. The candidate removes the cumulative count stop and retains cancellation and repeated-call protection.
 
 [TOOL-028](backlog/active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](backlog/active/TOOL-028-tool-output-continuation.md#required-reads).
 
-[I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Active and Claimed on merge of #1348.
+[I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Review under #1348. The model can change strategy in the same turn.
 
 [TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
@@ -220,9 +220,7 @@ is a proposal, not an activated repair. Owner statuses and manual/native residua
 
 ## ARCH-035 / I334 E3a — effective claim, partial accepted CLI/SDK, accepted startup / selector / Memory accepted
 
-[I377](iterations/I377-session-lease-release.md) / ARCH-035-A / #1305 becomes Active / Claimed on merge of #1335. I334 retains parent review under #995.
-
-**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
+[I377](iterations/I377-session-lease-release.md) / ARCH-035-A / #1305 is Complete / Closed under #1335. [#1349](https://github.com/wjhuang88/talos/pull/1349) merged as `7a2f79fd`. The [native results](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7729966787) cover both SDK interrupt paths and both bindings. I334 retains #897 under #995.
 
 
 [ARCH-035](backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [I334](iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897): **effective E3a claim #995** (merged `08f2a41c`), delivery **Active / Review, Claim State Claimed**, actor @wjhuang88. Accepted partial source [#996](https://github.com/wjhuang88/talos/pull/996) `51b6e54` and [#998](https://github.com/wjhuang88/talos/pull/998) `ce6c56d` (CI #4561 8/8 and independent code APPROVE) cover canonical CLI actor/Todo callback and external `local-storage` SDK Cargo-root lock, without changing production defaults or authorities. [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selection/identity (CI #4657 attempt 2). [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Permission/receipt/cancel/fault parity remains open; no E3a Completion Commit. E3b Desktop, E4 broad conformance, STORE-002 F, ServerHost separately gated; parents #897 and #670 **OPEN**.

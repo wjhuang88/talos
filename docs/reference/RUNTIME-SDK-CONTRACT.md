@@ -114,6 +114,7 @@ support boundaries. See [I280 migration](I280-RUNTIME-FACADE-MIGRATION.md).
 | Type | Role | Stability |
 |---|---|---|
 | `RuntimeBuilder` | Configure and construct an embedded runtime | Pre-1.0 stable shape; method set may grow |
+| `RuntimeBuilder::tool_failure_threshold` | Positive `NonZeroU32` count for guidance on consecutive equivalent failures. Defaults to three. The model can recover in the same turn. | I381 additive API under [ADR-130](../decisions/130-tool-failure-feedback.md) |
 | `RuntimeHandle` | Interact with a running runtime (submit, events, shutdown) | Pre-1.0 stable shape; method set may grow |
 | `RuntimeShutdownHandle` | Cloneable shutdown-only controller; starts or joins one bounded plan | I216 additive API |
 | `ShutdownOptions` / `ActiveTurnPolicy` | Validated total timeout and active-turn policy | I216 additive API |

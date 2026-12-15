@@ -1,6 +1,6 @@
 # TOOL-029 Launch Windows commands with private environment entries
 
-Status: In Progress upon merge of #1343
+Status: Review / Claimed
 
 [Issue #1341](https://github.com/wjhuang88/talos/issues/1341) reports that both `exec` and `powershell` on Windows x64 stop before process creation in 0.11.7. An inherited name beginning with `=` reappeared after startup cleanup. The actual name and source are unknown. This standalone defect belongs to [I379](../../iterations/I379-windows-child-environment.md).
 
@@ -16,7 +16,7 @@ Status: In Progress upon merge of #1343
 | Source Issue | #1341 |
 | Governance Claim PR | #1343 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1343](https://github.com/wjhuang88/talos/pull/1343) covers documentation only. Require both validators, applicable CI and the maintainer decision. Independent security review remains mandatory for the implementation. |
+| Authorization Evidence | [#1343](https://github.com/wjhuang88/talos/pull/1343) merged at `a2b56f46c56e26fa4801075801f78c14f990d475` after [CI](https://github.com/wjhuang88/talos/actions/runs/49485015999). The implementation requires separate independent security review. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify both Windows tools, parent isolation and strict validation before closure. |
@@ -32,3 +32,7 @@ Keep the fix inside the Windows child environment path in `talos-tools`. Preserv
 ## Required Reads
 
 Read [ADR-057](../../decisions/057-windows-powershell-process-boundary.md) for child isolation, [ADR-068](../../decisions/068-windows-job-object-process-ownership.md) for background ownership, the [foreground adapter](../../../crates/talos-tools/src/process_boundary/windows_foreground.rs), [background builder](../../../crates/talos-tools/src/process_boundary.rs), [encoder](../../../crates/talos-tools/src/process_boundary/windows_environment.rs) and [I379 validation plan](../../iterations/I379-windows-child-environment.md#delivery-and-verification).
+
+## Candidate on 2026-12-15
+
+Both command launchers filter the parent snapshot before applying overrides. Explicit snapshots retain their strict encoding rules. See [execution evidence](../../iterations/I379-windows-child-environment.md#execution-on-2026-12-15) for the reproduction and outstanding acceptance.

@@ -1,6 +1,6 @@
 # AGENT-004 Continue a turn past 50 tool calls
 
-Status: In Progress upon merge of #1337
+Status: Review
 
 [Issue #1336](https://github.com/wjhuang88/talos/issues/1336) asks Talos to finish a long turn without requiring a continuation solely because it has used 50 tool calls. This standalone product story changes the shared agent loop. It is independent of plugin delivery.
 
@@ -10,13 +10,13 @@ Status: In Progress upon merge of #1337
 |---|---|
 | Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
-| Executing Agent | Codex / GPT-5 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | AGENT-004 remove the cumulative count stop in the shared agent loop while preserving independent controls |
 | Claimed At | 2026-12-15 |
 | Source Issue | #1336 |
 | Governance Claim PR | #1337 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1337](https://github.com/wjhuang88/talos/pull/1337) requires independent technical review, applicable CI and a separate maintainer decision. Implementation needs its own review and decision. |
+| Authorization Evidence | [#1337](https://github.com/wjhuang88/talos/pull/1337) merged at [e3b612b0](https://github.com/wjhuang88/talos/commit/e3b612b094c8d0699b1175fced6f77965fef9a68) after [technical review](https://github.com/wjhuang88/talos/pull/1337#issuecomment-7725207685) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1337#issuecomment-7725296736). The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Demonstrate long turns, repeated-call protection, cancellation and complete result history. |
@@ -37,3 +37,11 @@ Remove this count-based stop in `talos-agent`. Keep public error and hook types 
 ## Required Reads
 
 Read the [decision](../../decisions/128-turn-tool-count.md), [shared agent loop](../../../crates/talos-agent/src/lib.rs), [guard tests](../../../crates/talos-agent/src/tests/protection_stop.rs), [tool scheduling tests](../../../crates/talos-agent/src/tests.rs), [hook types](../../../crates/talos-plugin/src/event.rs) and [testing procedure](../../sop/TESTING.md). The main repository owns the implementation, validation and any regression.
+
+## Implementation candidate on 2026-12-15
+
+The shared loop no longer checks cumulative call count after the pre-batch hook. The repeated-call pause still reports the completed prefix. No budget event or automatic continuation message is sent for passing 50. Compatibility types remain available. [TOOL-028](TOOL-028-tool-output-continuation.md) separately tracks usable output after truncation. The current preview limits remain in effect.
+
+Four regression cases failed against the original stop. The candidate passed the [ordered calls and final snapshot test](../../../crates/talos-agent/src/tests.rs), the [edit and repeat guards](../../../crates/talos-agent/src/tests/protection_stop.rs) and the [session tests](../../../crates/talos-agent/src/session/tests.rs). A single batch of 65 calls and batches of 49, 3 and 13 all delivered each result in order. The command check following each of 26 real file edits finished. Repeating a request after 52 distinct calls paused once. Interrupting at a closed boundary preserved and verified all recovery receipts for one and 51 calls. Reopening a successful session retained all 55 results and the final answer.
+
+Repeat the Linux CLI check in an isolated home against a loopback OpenAI-compatible model. In a new workspace create 65 Rust files `unit0.rs` through `unit64.rs`, each with a distinct function `name0` through `name64`. Run `talos --no-context --print probe`. Request one `list_symbols` call per response, checking the returned name and using a fresh call ID each time. On request 66 return final text. A control with 54 distinct queries followed by three identical calls for a new file must deliver 56 results then pause on repetition. The old executable returned 50 of 55 results, exit code zero. The candidate produced both expected outcomes. See [I378](../../iterations/I378-turn-tool-count.md#verification-on-2026-12-15) for costs and remaining gates.
