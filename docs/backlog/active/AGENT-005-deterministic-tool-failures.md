@@ -1,6 +1,6 @@
 # AGENT-005 Repeated deterministic tool failures
 
-Status: Complete
+**Status**: Complete
 Completion Commit: 121567a2f0c3828a6cd4f99aed1f6bc482593836
 
 [Issue #1346](https://github.com/wjhuang88/talos/issues/1346) reports that repeated Windows process startup failures consumed the turn's tool budget. [TOOL-029](TOOL-029-windows-child-environment.md) covers the specific environment error. This separate request concerns the shared agent loop across hosts and tools.
