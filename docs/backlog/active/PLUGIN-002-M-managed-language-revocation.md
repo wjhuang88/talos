@@ -1,6 +1,6 @@
 # PLUGIN-002-M Remember a language exclusion across session calls
 
-Status: Intake / Unclaimed
+Status: In Progress upon merge of #1333
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189) requires revocation to prevent new work. An operator can disable a managed language in a second process, then clear the exclusion before the next request. The original runtime should stay retired for that language. Using the same package again requires a fresh explicit session decision.
 
@@ -8,18 +8,20 @@ Status: Intake / Unclaimed
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-M retain per-language revocation across local policy changes and session admission |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-15 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1333 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1333](https://github.com/wjhuang88/talos/pull/1333) requires independent security and API review, applicable CI and a separate maintainer decision for this exact governance change. Implementation requires its own decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify cross-process revocation, rejection of old approvals, independent language use and explicit readmission. |
+
+[ADR-127](../../decisions/127-managed-language-revocation.md), this claim and [I376](../../iterations/I376-managed-language-revocation.md) take effect together only on main. No implementation before that merge.
 
 ## Baseline and ownership
 
