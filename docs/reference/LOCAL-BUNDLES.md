@@ -52,7 +52,9 @@ In the TUI, `/plugins` shows a `Session` line with the pinned version and a sepa
 
 Each operation checks the local policy, private paths, retained release and current trust after waiting for the provider. A busy installer may make one call unavailable. Retry after it finishes. A missing file, changed retained bytes, invalid policy, observed exclusion, expired trust, withdrawal or unverifiable root transition retires the binding. Refresh the signed evidence through a separately approved installation if needed, verify the publisher and preview again. Keep the existing store for diagnosis. See [language recovery](LANGUAGE-PROVIDER-DISTRIBUTION.md#installed-languages) for failed queries.
 
-Offline checks see only persisted decisions. If a disable and a clear both occur between observations, schema 1 has no record of the interval. An already admitted call may finish under its existing limits. To ensure a stopped runtime cannot do further work, end it before clearing the exclusion. There is no background refresh or immediate notice of a remote withdrawal.
+When you disable a language or mark it removed, even clearing the entry before the next check leaves the old approval invalid. Queued requests and prepared replacement runtimes check the revision before sending source to the guest. An already admitted call may finish under its existing limits. There is no background refresh or immediate notice of a remote withdrawal.
+
+To use that language again, check eligibility and run `talos bundle session rust` or `talos bundle session python` again. Review the new `policy_revision` and digest. Start a new invocation with the new approval. The other language retains its approval if its own preview is unchanged. One stale digest rejects the entire requested batch before any managed guest runs.
 
 ## Record exclusions
 
@@ -73,7 +75,17 @@ talos bundle list
 
 An approval binds the operation and the whole prior file, including other entries and whitespace. The digest does not authenticate the user. A changed file or different request requires a fresh preview. A matching choice keeps the exact bytes and modification time. Clearing an absent entry creates nothing. Clearing the last recorded exclusion leaves an empty map. To undo an edit, preview and approve the earlier choice again.
 
-The operator may also maintain the optional UTF-8 `discovery.json` manually while no writer is active. Neither inspection nor the installer writes it. The following example disables Python and remembers a prior Rust removal.
+**Upgrade every client using this store before approving migration.** The first approved change to the exclusion for `talos-language-rust` or `talos-language-python` writes schema 2. This includes clearing an existing entry or changing it during uninstall. Check `revision.before`, `revision.after` and the first migration warning in the policy preview. Uninstall nests this preview under `policy`. Older clients reject the entire document, including decisions for other packages.
+
+Each change advances just that language's counter. An unchanged choice, unrelated ID, inspection, startup, installation or rollback cannot trigger migration. Schema 2 keeps both counters even with no exclusions. For example, disabling Rust and then clearing it in an empty store leaves this file.
+
+```json
+{"schema_version":2,"exclusions":{},"revisions":{"talos-language-python":0,"talos-language-rust":2}}
+```
+
+An absent policy or a valid schema 1 file starts both revisions at zero. The session preview and digest for a language at zero retain their previous format. A nonzero revision appears in a schema 2 session preview. Each counter ranges from 0 to 4294967295. On exhaustion, stop using the affected language and preserve the store for recovery. Talos rejects a change that would wrap the counter.
+
+Before migration you can maintain a schema 1 file manually with all clients stopped. Manual edits cannot record changes between checks. The following legacy example disables Python and remembers a prior Rust removal.
 
 ```json
 {
@@ -88,6 +100,8 @@ The operator may also maintain the optional UTF-8 `discovery.json` manually whil
 Both exclusions survive restart, reinstall, upgrade and rollback. Clearing an entry grants no permission. Use at most 16 KiB and 64 distinct [Bundle IDs](../decisions/118-tbnd.md). Duplicate keys, unknown fields, unsupported versions, unsafe paths and invalid values invalidate the policy. The editor refuses to overwrite invalid data. Preserve it and correct the problem before relying on the inventory.
 
 ### Recover an interrupted edit
+
+After migration use the approved editor. Stop all clients before maintenance. Keep the latest complete `discovery.json` and both counters. Deleting the file, recreating it from exclusions, reducing counters or restoring an older copy can erase revocations. If the writer fails, keep a compatible reader and preserve the installed files and trust history. If you cannot establish which policy is current, suspend managed execution until you can restore independently verified state and obtain fresh approvals.
 
 An approved change stages one complete file at `discovery.pending` and renames it to `discovery.json` in the same directory. All IDs share this writer slot. An overlapping inspection can report an incomplete inventory, including a candidate limit at 64 directories. A blocked filesystem call can outlast cancellation. There is no guarantee against power loss.
 

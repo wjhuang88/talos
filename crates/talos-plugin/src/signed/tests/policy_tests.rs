@@ -539,3 +539,117 @@ fn approval_binds_choice_store_and_entire_previous_document() -> Test {
     assert_eq!(fs::read_dir(&repo.root)?.count(), 1);
     Ok(())
 }
+
+#[test]
+fn revision_migration_requires_a_real_change_and_preserves_unrelated_choices() -> Test {
+    let r = Repo::new()?;
+    let limits = ResolutionLimits::default();
+    let path = r.root.join(policy::NAME);
+    let rust = "talos-language-rust";
+    let python = "talos-language-python";
+    let edit = |id, exclusion| -> Test<Value> {
+        let req = Request {
+            root: &r.root,
+            id,
+            exclusion,
+        };
+        let before = fs::read(&path).ok();
+        let view = preview(&req, limits, || false)?;
+        let rendered = serde_json::to_value(&view)?;
+        assert_eq!(fs::read(&path).ok(), before);
+        apply(&req, &view.approval_digest()?, limits, || false)?;
+        let after = fs::read(&path).ok();
+        assert_eq!(
+            rendered["proposed_sha256"],
+            json!(after.as_deref().map(digest))
+        );
+        assert_eq!(rendered["will_write"], before != after);
+        Ok(rendered)
+    };
+    assert_eq!(edit(rust, None)?["will_write"], false);
+    assert!(!path.exists());
+    let _ = edit(ID, Some(Removed))?;
+    let old=br#" { "schema_version":1, "exclusions":{"talos-language-rust":"disabled","other":"removed"}} "#;
+    fs::write(&path, old)?;
+    assert!(edit(rust, Some(Disabled))?.get("revision").is_none());
+    assert_eq!(fs::read(&path)?, old);
+    let migration = edit(rust, None)?;
+    assert_eq!(migration["operation"], "talos.bundle.policy.v2");
+    assert_eq!(migration["revision"]["before"], 0);
+    assert_eq!(migration["revision"]["after"], 1);
+    assert_eq!(migration["revision"]["schema_version"], 2);
+    assert!(
+        migration["revision"]["migration_warning"]
+            .as_str()
+            .ok_or("missing warning")?
+            .contains("entire")
+    );
+    assert!(!migration.to_string().contains(python));
+    assert!(!migration.to_string().contains("\"other\""));
+    let untouched = fs::read(&path)?;
+    assert_eq!(edit(rust, None)?["will_write"], false);
+    assert_eq!(fs::read(&path)?, untouched);
+    let next = edit(python, Some(Disabled))?;
+    assert!(next["revision"].get("migration_warning").is_none());
+    assert_eq!(next["revision"]["after"], 1);
+    assert!(edit("other", None)?.get("revision").is_none());
+    assert_eq!(edit(python, Some(Removed))?["revision"]["after"], 2);
+    assert_eq!(edit(python, None)?["revision"]["after"], 3);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(&path)?)?,
+        json!({
+            "schema_version":2,"exclusions":{},"revisions":{(rust):1,(python):3}
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn malformed_or_exhausted_revisions_never_replace_policy() -> Test {
+    let r = Repo::new()?;
+    let limits = ResolutionLimits::default();
+    let req = Request {
+        id: "talos-language-rust",
+        ..disable(&r.root)
+    };
+    let token = approval(&req)?;
+    apply(&req, &token, limits, || false)?;
+    let path = r.root.join(policy::NAME);
+    for invalid in [
+        r#"{"schema_version":1,"exclusions":{},"revisions":null}"#,
+        r#"{"schema_version":1,"exclusions":{},"revisions":{"talos-language-rust":2,"talos-language-python":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":null}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":[0,1]}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-python":0,"other":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-\u0072ust":1,"talos-language-python":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":-1,"talos-language-python":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":1.0,"talos-language-python":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":4294967296,"talos-language-python":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-python":0},"revisions":{"talos-language-rust":0,"talos-language-python":0}}"#,
+    ] {
+        fs::write(&path, invalid)?;
+        assert!(matches!(approval(&req), Err(Error::Policy)), "{invalid}");
+        assert!(apply(&req, &token, limits, || false).is_err());
+        assert_eq!(fs::read(&path)?, invalid.as_bytes());
+    }
+    let max=br#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":4294967295,"talos-language-python":0}}"#;
+    fs::write(&path, max)?;
+    assert!(matches!(approval(&req), Err(Error::Policy)));
+    let unchanged = Request {
+        exclusion: None,
+        ..req
+    };
+    apply(&unchanged, &approval(&unchanged)?, limits, || false)?;
+    assert_eq!(fs::read(&path)?, max);
+    let other = Request {
+        id: "talos-language-python",
+        ..req
+    };
+    apply(&other, &approval(&other)?, limits, || false)?;
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(&path)?)?["revisions"],
+        json!({"talos-language-rust":u32::MAX,"talos-language-python":1})
+    );
+    Ok(())
+}

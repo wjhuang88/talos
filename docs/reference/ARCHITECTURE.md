@@ -735,7 +735,7 @@ host's private root. No discovery result enters model context, session persisten
 
 [ADR-124](../decisions/124-bundle-policy.md) adds explicit [operator edits](LOCAL-BUNDLES.md#record-exclusions)
 through `talos_plugin::signed::policy` and `talos bundle policy`. The signed feature shares the
-schema 1 reader and bounded root enumeration with discovery. The caller obtains consent to
+policy reader and bounded root enumeration with discovery. The caller obtains consent to
 the exact preview. One exclusively created `discovery.pending` serializes edits across IDs.
 The editor rechecks the prior policy, syncs and verifies the new bytes, rechecks the prior
 policy again and publishes by same-directory rename. The CLI runs this before model setup.
@@ -773,6 +773,16 @@ authorized target signer IDs for the current root. It does not retain intermedia
 for historical revalidation. The retained identity constrains reinstall. A receipt alone
 never grants selection, execution or permission. The producer and Test Kit require no access
 to the private installation store.
+
+[ADR-127](../decisions/127-managed-language-revocation.md) records independent Rust and Python
+revisions in schema 2 of `discovery.json`. An absent file or valid schema 1 policy gives both
+languages revision zero. The editor and uninstaller advance only the affected counter on an
+approved exclusion change and publish it atomically with the new policy. Revision zero keeps
+the original session preview. A nonzero revision enters the session digest and remains with
+the binding. Diagnostics and dispatch compare the current revision after waiting, including
+on first use of a prepared runtime. A mismatch retires the binding even after a clear.
+Older clients reject the whole document. Follow the [recovery guide](LOCAL-BUNDLES.md#recover-an-interrupted-edit)
+and preserve the latest counters.
 
 For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
 the current session command channel. `signed::discovery::is_display_label` checks the display

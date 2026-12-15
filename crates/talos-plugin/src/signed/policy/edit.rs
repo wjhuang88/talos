@@ -1,6 +1,6 @@
-//! Explicit, compare-before-publish policy changes (ADR-124).
+//! Explicit, compare-before-publish policy changes (ADR-124 and ADR-127).
 
-use super::{Exclusion, LIMIT, MAX_EXCLUSIONS, NAME, PENDING, Policy, parse, read};
+use super::{Exclusion, LIMIT, Language, MAX_EXCLUSIONS, NAME, PENDING, parse, read};
 use crate::ResolutionLimits;
 use crate::signed::{
     Error, Guard, Result, approval_digest, digest, discovery, guarded, local, valid_hash,
@@ -31,6 +31,17 @@ pub struct Preview<'a> {
     prior_sha256: Option<String>,
     proposed_sha256: Option<String>,
     pub(in crate::signed) will_write: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<RevisionChange>,
+}
+
+#[derive(Serialize)]
+struct RevisionChange {
+    before: u32,
+    after: u32,
+    schema_version: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    migration_warning: Option<&'static str>,
 }
 
 impl Preview<'_> {
@@ -50,26 +61,39 @@ pub(in crate::signed) fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Resul
         return Err(Error::Policy);
     }
     let input = discovery::policy_input(req.root, guard)?;
-    let mut exclusions = parse(input.as_deref()).map_err(|_| Error::Policy)?;
-    let prior = exclusions.get(req.id).copied();
+    let mut policy = parse(input.as_deref()).map_err(|_| Error::Policy)?;
+    let prior = policy.exclusions.get(req.id).copied();
+    let mut revision = None;
     let replacement = if prior == req.exclusion {
         None
     } else {
         match req.exclusion {
             Some(choice) => {
-                exclusions.insert(req.id.to_owned(), choice);
+                policy.exclusions.insert(req.id.to_owned(), choice);
             }
             None => {
-                exclusions.remove(req.id);
+                policy.exclusions.remove(req.id);
             }
         }
-        if exclusions.len() > MAX_EXCLUSIONS {
+        if policy.exclusions.len() > MAX_EXCLUSIONS {
             return Err(Error::Policy);
         }
-        let bytes = local::encode(&Policy {
-            schema_version: 1,
-            exclusions,
-        })?;
+        if let Ok(language) = Language::for_id(req.id) {
+            let migration_warning = (policy.schema_version == 1).then_some(
+                "Upgrade all clients before approval. Older clients reject the entire schema 2 discovery policy, including other languages. Keep the latest policy and its revisions.",
+            );
+            let counter = policy.revisions.get_or_insert_default().counter(language);
+            let before = *counter;
+            *counter = before.checked_add(1).ok_or(Error::Policy)?;
+            policy.schema_version = 2;
+            revision = Some(RevisionChange {
+                before,
+                after: *counter,
+                schema_version: policy.schema_version,
+                migration_warning,
+            });
+        }
+        let bytes = local::encode(&policy)?;
         if bytes.len() > LIMIT {
             return Err(Error::Policy);
         }
@@ -77,7 +101,12 @@ pub(in crate::signed) fn plan<'a>(req: &Request<'a>, guard: &Guard<'_>) -> Resul
     };
     guard.check()?;
     let preview = Preview {
-        operation: "talos.bundle.policy.v1",
+        operation: if revision.is_some() {
+            "talos.bundle.policy.v2"
+        } else {
+            "talos.bundle.policy.v1"
+        },
+        revision,
         destination: req.root,
         bundle_id: req.id,
         prior_exclusion: prior,
@@ -101,7 +130,7 @@ pub fn preview<'a>(
     guarded(limits, cancelled, |guard| Ok(plan(req, guard)?.preview))
 }
 
-/// Apply an operator-approved preview. This neither deletes files nor changes a live session.
+/// Apply an operator-approved preview. A changed language revision prevents further admission under earlier consent.
 /// Use an operator-controlled filesystem with atomic same-directory replacement. Coordinate
 /// manual edits separately and inspect interrupted staging before retrying.
 pub fn apply(

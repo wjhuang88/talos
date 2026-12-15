@@ -97,6 +97,7 @@ pub(in crate::signed) fn collect(
     let raw = policy::read(root, guard);
     let exclusions = match &raw {
         Ok(bytes) if bytes.is_some() == inventory.policy => policy::parse(bytes.as_deref())
+            .map(|policy| policy.exclusions)
             .unwrap_or_else(|_| {
                 report.issues.insert(Issue::Policy);
                 BTreeMap::new()

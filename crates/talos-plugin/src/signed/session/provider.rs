@@ -23,6 +23,8 @@ pub(super) fn context(
         trusted_bytes: local::encode(&candidate.trust)?,
         expiry: candidate.trust.expiry()?,
         trust: candidate.trust,
+        language: candidate.preview.language,
+        revision: candidate.preview.policy_revision.map_or(0, u32::from),
         policy_bytes: None,
     }));
     let provider = Provider {
@@ -53,6 +55,8 @@ pub(super) struct Authority {
     trusted_bytes: Vec<u8>,
     expiry: Timestamp,
     trust: Trust,
+    language: Language,
+    revision: u32,
     policy_bytes: Option<Vec<u8>>,
 }
 
@@ -117,8 +121,12 @@ impl Authority {
             guard,
         )?;
         let policy = policy::read(&self.root, guard)?;
-        if policy != self.policy_bytes {
-            if policy::parse(policy.as_deref())?.contains_key(id) {
+        // An absent file means revision zero, even before the first cache fill.
+        if policy.is_none() || policy != self.policy_bytes {
+            let checked = policy::parse(policy.as_deref())?;
+            if checked.exclusions.contains_key(id)
+                || checked.revision(self.language) != self.revision
+            {
                 return Err(Error::Ineligible);
             }
             self.policy_bytes = policy;
