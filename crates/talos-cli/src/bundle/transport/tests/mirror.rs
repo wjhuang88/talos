@@ -239,19 +239,22 @@ async fn only_confirmed_outages_reach_the_second_site() -> Result<()> {
         Some(Error::Transport)
     ));
     assert!(wrong.take().is_empty() && alternate.take().is_empty());
-    let duplicate = Download {
-        mirror: Some(format!("{}/", req.source)),
-        ..req.clone()
-    };
     let first = site(GLOBAL, &files).await?;
-    assert!(matches!(
-        request(&duplicate, &first, &alternate)
-            .await
-            .expect_err("duplicate")
-            .downcast_ref::<Error>(),
-        Some(Error::Endpoint)
-    ));
-    assert!(first.take().is_empty() && alternate.take().is_empty());
+    for mirror in [
+        format!("{}/", req.source),
+        "https://xn--a.org/rust/".to_owned(),
+    ] {
+        let invalid = Download {
+            mirror: Some(mirror),
+            ..req.clone()
+        };
+        let result = request(&invalid, &first, &alternate).await;
+        assert!(first.take().is_empty() && alternate.take().is_empty());
+        assert!(matches!(
+            result.expect_err("invalid pair").downcast_ref::<Error>(),
+            Some(Error::Endpoint)
+        ));
+    }
     for code in [502, 503, 504] {
         let server = Server::new(move |_| {
             format!("HTTP/1.1 {code} Outage\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
@@ -297,7 +300,7 @@ async fn incomplete_reads_share_one_budget_and_never_resume_a_partial_file() -> 
     .await?;
     let mut client = pair(&partial, &alternate);
     let other = format!("https://{REGION}/rust/");
-    client.allow_mirror(&other);
+    client.allow_mirror("https://plugins.example.org/rust/", &other)?;
     client.metadata = MAX_METADATA - 64;
     let fetch = client.fetch(
         "https://plugins.example.org/rust/",

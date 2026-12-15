@@ -370,7 +370,7 @@ impl Download {
         let base = canonical(&self.source);
         let alternate = self.mirror.as_deref().map(canonical);
         if let Some(site) = &alternate {
-            client.allow_mirror(site);
+            client.allow_mirror(&base, site)?;
         }
         let request = download::Request {
             root: &root,

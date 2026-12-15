@@ -29,14 +29,19 @@ pub(super) struct Client {
 }
 
 impl Client {
-    pub(super) fn allow_mirror(&mut self, alternate: &str) {
+    pub(super) fn allow_mirror(&mut self, primary: &str, alternate: &str) -> Result<(), Error> {
+        // Both bases must round-trip through the transport's URL parser
+        // before either one is resolved, even if we never switch.
+        Self::endpoint(primary)?;
+        Self::endpoint(alternate)?;
         self.alternate = Some(alternate.to_owned());
+        Ok(())
     }
 
-    async fn connect(&self, base: &str) -> Result<(Url, reqwest::Client), Error> {
+    fn endpoint(base: &str) -> Result<Url, Error> {
         let url = Url::parse(base).map_err(|_| Error::Endpoint)?;
-        let host = url.domain().ok_or(Error::Endpoint)?;
-        if url.scheme() != "https"
+        if url.domain().is_none()
+            || url.scheme() != "https"
             || url.port_or_known_default() != Some(443)
             || url.as_str() != base
             || !url.username().is_empty()
@@ -46,6 +51,12 @@ impl Client {
         {
             return Err(Error::Endpoint);
         }
+        Ok(url)
+    }
+
+    async fn connect(&self, base: &str) -> Result<(Url, reqwest::Client), Error> {
+        let url = Self::endpoint(base)?;
+        let host = url.domain().ok_or(Error::Endpoint)?;
         let builder = reqwest::Client::builder()
             .https_only(true)
             .http1_only()
