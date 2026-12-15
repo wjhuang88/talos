@@ -264,7 +264,9 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 用 `talos bundle policy talos-language-rust disabled` 预览[本地排除设置](docs/reference/LOCAL-BUNDLES.md#record-exclusions)。
 核对目录、包 ID 和变更后，在原命令后加 `--approve` 和预览中的确认摘要。将 `disabled` 换成
 `removed` 可记录移除意向并保留文件，换成 `clear` 可清除这条记录。
-会话中的托管插件一旦发现排除记录就会停用，清除记录也不会让该实例重新运行。
+即使在下一次调用前清除排除记录，原来的授权也会失效。请重新运行 `talos bundle session`
+预览并确认该语言，另一种语言的授权保持有效。首次更改 Rust 或 Python 的排除设置前，
+请升级使用该目录的所有客户端。卸载时也可能触发迁移，旧客户端将拒绝整份新策略。
 
 要[卸载一个受管插件包](docs/reference/LOCAL-BUNDLES.md#uninstall-one-bundle)，请先关闭旧版 Talos，
 运行 `talos bundle uninstall talos-language-rust`。核对所有版本、文件大小和失去回退能力的影响后，

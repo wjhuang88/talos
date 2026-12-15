@@ -183,8 +183,11 @@ and exclusions after restart. Discovery cannot activate a guest or authorize ins
 In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
 with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
 then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a
-removal decision without deleting files, or `clear` to forget the exclusion. A running managed
-provider retires when it observes an exclusion. Clearing it cannot revive that instance.
+removal decision without deleting files, or `clear` to lift the exclusion. Even if you clear
+it before the next call, that language needs a fresh `bundle session` approval. The other
+language keeps its approval. Upgrade every client using this store before approving the first
+Rust or Python policy change, including one made by uninstall. Older clients reject the
+entire [updated policy](docs/reference/LOCAL-BUNDLES.md#record-exclusions).
 
 To [uninstall one managed Bundle](docs/reference/LOCAL-BUNDLES.md#uninstall-one-bundle), close
 older hosts and run `talos bundle uninstall talos-language-rust`. Review all versions, byte

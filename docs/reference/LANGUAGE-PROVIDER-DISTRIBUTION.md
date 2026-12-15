@@ -68,6 +68,13 @@ error or no match, and highlighting can return plain text. A mixed directory que
 stop at an unavailable file. Query unaffected files separately. The host never sends that
 input to a replacement guest. See [local recovery](LOCAL-BUNDLES.md#choose-an-installed-language).
 
+If you disable Rust and clear it before the next request, existing Rust bindings still
+retire on their next check. Previously approved sessions cannot start with that Rust digest.
+Review `talos bundle session rust` again and start a new invocation with the new digest.
+Python keeps its approval as long as its own selection and policy stay valid. The same
+rule applies with the languages reversed and when you mark a package removed.
+Upgrade all readers before accepting the first [policy migration](LOCAL-BUNDLES.md#record-exclusions).
+
 [Uninstall](LOCAL-BUNDLES.md#uninstall-one-bundle) covers every retained version of one language.
 An old session can still hold its version after an upgrade. Close sessions using that ID and
 release retained contexts before retrying. The other installed language remains independent.

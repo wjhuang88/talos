@@ -32,7 +32,7 @@
 
 [PLUGIN-002-L](backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) / [I375](iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed uninstall, version leases and recovery.
 
-[PLUGIN-002-M](backlog/active/PLUGIN-002-M-managed-language-revocation.md) / [I376](iterations/I376-managed-language-revocation.md) / #1189 becomes Active and Claimed only on merge of [#1333](https://github.com/wjhuang88/talos/pull/1333). Reject prior bindings and approvals after an exclusion is cleared. Keep startup, automatic activation and release separate.
+[PLUGIN-002-M](backlog/active/PLUGIN-002-M-managed-language-revocation.md) / [I376](iterations/I376-managed-language-revocation.md) / #1189 is in Review under [claim #1333](https://github.com/wjhuang88/talos/pull/1333). Reject prior bindings and approvals after an exclusion is cleared. Keep startup, automatic activation and release separate.
 
 [PLUGIN-002-A standalone WASM Test Kit](backlog/active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 

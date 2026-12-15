@@ -1,8 +1,8 @@
 # I376 Remember local language revocation
 
-Status: Active upon merge of #1333
+Status: Review
 
-[PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) under #1189 and [ADR-127](../decisions/127-managed-language-revocation.md) take effect only with the reviewed assignment on main. An operator must be able to revoke one managed language between calls and later clear the exclusion without reviving previously approved work.
+[PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) under #1189 and [ADR-127](../decisions/127-managed-language-revocation.md) took effect at `ae4ef683` on main. An operator must be able to revoke one managed language between calls and later clear the exclusion without reviving previously approved work.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active upon merge of #1333
 | Source Issue | #1189 |
 | Governance Claim PR | #1333 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1333](https://github.com/wjhuang88/talos/pull/1333) requires independent security and API review, applicable CI and a separate maintainer decision for this exact governance change. Implementation requires its own decision. |
+| Authorization Evidence | [Claim #1333](https://github.com/wjhuang88/talos/pull/1333) merged at [ae4ef683](https://github.com/wjhuang88/talos/commit/ae4ef683c32f91c874183fe913de171f70c40c7d) after [technical review](https://github.com/wjhuang88/talos/pull/1333#issuecomment-7722963792) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1333#issuecomment-7723414449). Separate review and authorization required for implementation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify cross-process revocation, rejection of old approvals, independent language use and explicit readmission. |
@@ -34,3 +34,11 @@ Inventory on `505e3f824cf66c5fe766f1235f7dffec95c63720` on 2026-12-15 found I164
 3. Update [README](../../README.md), [Chinese README](../../README.zh-CN.md), [local management](../reference/LOCAL-BUNDLES.md), [language selection](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md), [architecture](../reference/ARCHITECTURE.md), both owners and derived indexes. Document old-reader refusal, manual maintenance, the limits of local revocation and [recovery](../decisions/127-managed-language-revocation.md#compatibility-and-recovery).
 
 Use the pinned toolchain, locked plugin, CLI and TUI tests, reduced features, strict Clippy, formatting, [MSVC test checks](../sop/LOCAL-DEV.md), both governance validators and `./scripts/release_preflight.sh`. Require independent security and API review, applicable native CI, five platform Kit checks and file verification, plus a separate maintainer decision for the implementation. Record both repository inputs, actual hashes, validation and recovery evidence before closure. No changes to the production root, release, startup selection, routing or permission rules.
+
+## Review on 2026-12-15
+
+[Candidate verification](../backlog/active/PLUGIN-002-M-managed-language-revocation.md#candidate-verification-on-2026-12-15) records both binaries, the two producer downloads, actual dispatches, old-client refusal and competing writers. Use the [local guide](../reference/LOCAL-BUNDLES.md#recover-an-interrupted-edit) for interrupted writes or recovery. No live store was migrated.
+
+On Rust 1.99.0 the locked tests passed for `talos-plugin --all-features` (194), CLI and TUI (1,321), signed bundles without the optional execution features (124), and the separate real guest test. Formatting, strict all-target Clippy including the reduced feature set and `cargo xwin check --locked --tests -p talos-plugin -p talos-cli -p talos-tui --target x86_64-pc-windows-msvc` passed. Record governance and workspace preflight, independent security and API review, native CI, five Kit jobs, downloaded files and the implementation decision with the PR. Backfill the PR number at closure. Keep the claim until then.
+
+The first local preflight stopped in two `checkpoint_tools` history tests while preparing a host context and a replacement scope. All 26 history tests passed with one thread and again with four. The full single-thread preflight passed 6,094 top-level tests, four standalone runtime SDK checks and the external SQLite fixture. The Git sentinel parent ran its isolated child. No failing test was disabled. The cause of the initial history failures is unconfirmed. The later [#1339 baseline](https://github.com/wjhuang88/talos/commit/b91e2f01efd1ec2609408686fba485f3d32ffa91) adds documentation only. The code and test diff is unchanged.

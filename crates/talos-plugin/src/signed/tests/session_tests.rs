@@ -524,6 +524,18 @@ fn language_choices_do_not_share_consent_source_or_revocation() -> Test {
     assert!(dispatch(&rust).is_none());
     assert_eq!(python_call().ok_or("python")??[0].name, "python");
     assert!(batch(&rust_token, &py_token).is_err());
+    change_exclusion(&r, RUST_ID, None)?;
+    let fresh = review(&r)?;
+    assert_ne!(fresh, rust_token);
+    assert_eq!(
+        session::preview(&r.root, python, limits, || false)?.approval_digest()?,
+        py_token
+    );
+    assert!(matches!(batch(&rust_token, &py_token), Err(Error::Consent)));
+    let replaced = batch(&fresh, &py_token)?;
+    assert_eq!(replaced.len(), 2);
+    assert!(dispatch(&rust).is_none());
+    assert_eq!(python_call().ok_or("python")??[0].name, "python");
     drop(owners);
     assert!(python_call().is_none());
     Ok(())
@@ -566,5 +578,129 @@ fn admission_rechecks_the_policy_bytes_that_established_eligibility() -> Test {
             Ok(())
         },
     )?;
+    Ok(())
+}
+
+fn change_exclusion(r: &Repo, id: &str, exclusion: Option<discovery::Exclusion>) -> Result<()> {
+    let req = policy::Request {
+        root: &r.root,
+        id,
+        exclusion,
+    };
+    let limits = ResolutionLimits::default();
+    let token = policy::preview(&req, limits, || false)?.approval_digest()?;
+    policy::apply(&req, &token, limits, || false)
+}
+
+#[test]
+fn revocation_survives_clear_before_or_after_observation() -> Test {
+    use discovery::Exclusion::{Disabled, Removed};
+    for choice in [Disabled, Removed] {
+        for observed in [false, true] {
+            let r = installed()?;
+            let first = review(&r)?;
+            let owner = bind(&r, &first)?;
+            let handle = owner.context();
+            let clone = handle.clone();
+            assert_eq!(dispatch(&handle).as_deref(), Some(V1));
+            change_exclusion(&r, RUST_ID, Some(choice))?;
+            if observed {
+                assert!(owner.recheck(|| false).is_err());
+            }
+            change_exclusion(&r, RUST_ID, None)?;
+            assert!(dispatch(&clone).is_none());
+            assert!(!owner.is_active());
+            assert!(dispatch(&handle).is_none());
+            assert!(matches!(bind(&r, &first), Err(Error::Consent)));
+            let next = review(&r)?;
+            assert_ne!(first, next);
+            let new = bind(&r, &next)?;
+            assert_eq!(dispatch(&new.context()).as_deref(), Some(V1));
+            assert!(dispatch(&clone).is_none());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn revocation_invalidates_approval_even_when_no_binding_was_live() -> Test {
+    let r = installed()?;
+    let token = review(&r)?;
+    change_exclusion(&r, RUST_ID, Some(discovery::Exclusion::Disabled))?;
+    change_exclusion(&r, RUST_ID, None)?;
+    assert!(matches!(bind(&r, &token), Err(Error::Consent)));
+    let active = bind(&r, &review(&r)?)?;
+    // A missing policy means revision zero, including on the first check.
+    fs::remove_file(r.root.join(policy::NAME))?;
+    assert!(active.recheck(|| false).is_err());
+    assert!(!active.is_active());
+    Ok(())
+}
+
+#[test]
+fn revocation_while_queued_is_checked_after_acquiring_the_provider() -> Test {
+    let r = installed()?;
+    let owner = bind(&r, &review(&r)?)?;
+    let first = owner.context();
+    let queued = first.clone();
+    let (ready, wait) = std::sync::mpsc::channel();
+    let (resume, resumed) = std::sync::mpsc::channel();
+    let running = std::thread::spawn(move || {
+        first.with_symbols(|s| {
+            let result = s.list_symbols("rust", "", "", None);
+            ready.send(()).expect("ready");
+            resumed.recv().expect("resume");
+            result
+        })
+    });
+    wait.recv()?;
+    let (entered, waiting) = std::sync::mpsc::channel();
+    let later = std::thread::spawn(move || {
+        entered.send(()).expect("waiting");
+        dispatch(&queued)
+    });
+    waiting.recv()?;
+    change_exclusion(&r, RUST_ID, Some(discovery::Exclusion::Removed))?;
+    change_exclusion(&r, RUST_ID, None)?;
+    resume.send(())?;
+    assert_eq!(
+        running.join().expect("first").ok_or("first call")??[0].name,
+        V1
+    );
+    assert!(later.join().expect("queued").is_none());
+    assert!(!owner.is_active());
+    Ok(())
+}
+
+#[test]
+fn revocation_after_uninstall_blocks_same_version_reuse() -> Test {
+    let r = installed()?;
+    let first = review(&r)?;
+    let limits = ResolutionLimits::default();
+    let preview = uninstall::preview(&r.root, RUST_ID, limits, || false)?;
+    let rendered = serde_json::to_value(&preview)?;
+    assert!(rendered["policy"]["revision"]["migration_warning"].is_string());
+    assert!(!r.root.join(policy::NAME).exists());
+    uninstall::apply(
+        &r.root,
+        RUST_ID,
+        &preview.approval_digest()?,
+        limits,
+        || false,
+    )?;
+    let path = r.root.join(policy::NAME);
+    let state = fs::read(&path)?;
+    r.install_online(V1)?;
+    assert_eq!(fs::read(&path)?, state);
+    assert!(review(&r).is_err());
+    change_exclusion(&r, RUST_ID, None)?;
+    let renewed = review(&r)?;
+    assert_ne!(renewed, first);
+    assert!(matches!(bind(&r, &first), Err(Error::Consent)));
+    let owner = bind(&r, &renewed)?;
+    assert_eq!(dispatch(&owner.context()).as_deref(), Some(V1));
+    change_exclusion(&r, "another", Some(discovery::Exclusion::Removed))?;
+    assert_eq!(review(&r)?, renewed);
+    assert_eq!(dispatch(&owner.context()).as_deref(), Some(V1));
     Ok(())
 }
