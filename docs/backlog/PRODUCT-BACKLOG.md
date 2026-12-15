@@ -16,6 +16,8 @@
 
 [PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installation and activation remain separate.
 
+[PLUGIN-002-H](active/PLUGIN-002-H-interactive-language-demand.md) and [PLUGIN-002-I](active/PLUGIN-002-I-official-starter-installation.md) under #1189 remain Intake / Unclaimed. Offer one missing language on interactive demand. Reserve first setup for a separately approved non-language set, currently empty. See [H required reads](active/PLUGIN-002-H-interactive-language-demand.md#required-reads) and [I required reads](active/PLUGIN-002-I-official-starter-installation.md#required-reads).
+
 [PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) completed [I373](../iterations/I373-bundle-policy.md) in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
 
 [PLUGIN-002-K](active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) completed [I374](../iterations/I374-managed-language-session.md#acceptance-on-2026-12-14) in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under claim #1318 for explicit use of installed languages.
