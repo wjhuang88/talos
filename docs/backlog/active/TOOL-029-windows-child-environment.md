@@ -1,6 +1,6 @@
 # TOOL-029 Launch Windows commands with private environment entries
 
-Status: Complete
+**Status**: Complete
 Completion Commit: c74e40946442a1bab416aeb9acd2d0b15a43af7c
 
 [Issue #1341](https://github.com/wjhuang88/talos/issues/1341) reports that both `exec` and `powershell` on Windows x64 stop before process creation in 0.11.7. An inherited name beginning with `=` reappeared after startup cleanup. The actual name and source are unknown. This standalone defect belongs to [I379](../../iterations/I379-windows-child-environment.md).
