@@ -30,7 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [130: Immediate feedback on repeated tool failures](130-tool-failure-feedback.md) | Proposed | #1346 [I381](../iterations/I381-tool-failure-feedback.md) effective on merge of #1348. |
+| [130: Immediate feedback on repeated tool failures](130-tool-failure-feedback.md) | Accepted | #1346 [I381](../iterations/I381-tool-failure-feedback.md) effective with #1348 at `e890466e`. |
 | [129: One approved alternate for language downloads](129-language-mirror.md) | Proposed | #1189 [I380](../iterations/I380-language-mirror.md) effective on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345). |
 | [128: Remove the fixed tool count stop](128-turn-tool-count.md) | Proposed | #1336 [I378](../iterations/I378-turn-tool-count.md) effective on merge of #1337. |
 | [127: Local revocation across language calls](127-managed-language-revocation.md) | Accepted | #1189 [I376](../iterations/I376-managed-language-revocation.md) effective with #1333 at `ae4ef683`. |

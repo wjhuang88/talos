@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-15 - Distinguish retries from replayed tool IDs
+
+- Trigger: I381 tested an agent retry and a durable runtime denial.
+- Symptom: A replay refusal reset the successful call counter. A separate runtime test expected two distinct IDs but received the same one twice.
+- Root cause: A retry with a fresh provider ID and a repeated delivery of one logical call have different execution histories. The current MockProvider always emits `mock_call_1`.
+- Fix: Preserve replay protection, compare persisted IDs with provider requests, and use a scripted provider with distinct IDs for actual retries.
+- Prevention: Check execution counts as well as the result IDs in the next provider request.
+- Promoted to rule/check: `test_doom_loop_detection` and `third_failure_guides_the_next_request_and_duplicates_never_stop_recovery`.
+
 ## 2026-12-14 - Check the final directory component before following a trailing separator
 
 - Trigger: Independent review of the I373 Bundle policy editor tested multiple spellings of the same store.
@@ -305,6 +314,8 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Distinguish retries from replayed tool IDs](#2026-12-15---distinguish-retries-from-replayed-tool-ids) (I381).
 
 - [Check the final directory component before following a trailing separator](#2026-12-14---check-the-final-directory-component-before-following-a-trailing-separator) (I373).
 - [Check every route to plugin stop](#2026-12-14---check-every-route-to-plugin-stop) (I370).
