@@ -1,6 +1,6 @@
 # I380 Download one language from an approved alternate
 
-Status: Planned
+Status: Active upon merge of #1345
 
 [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) lets an operator preview and install one language when only a regional copy is reachable. The [decision](../decisions/129-language-mirror.md) and the assignment require review and merge before work starts.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-N one approved alternate HTTPS source for a single language download |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-15 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1345 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) requires independent security and API review, applicable CI and a separate maintainer decision on the reviewed commit. The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify source binding, single-switch recovery, actual provenance and refusal on trust failures. |
