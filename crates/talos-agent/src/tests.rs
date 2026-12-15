@@ -10,6 +10,7 @@ mod sandbox_command_binding;
 mod save_url_auto;
 mod search_disposition;
 mod todo_auto;
+mod tool_failures;
 mod write_auto;
 use std::path::PathBuf;
 use std::sync::Arc;

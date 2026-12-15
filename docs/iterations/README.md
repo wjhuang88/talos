@@ -1,4 +1,4 @@
-[I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Active and Claimed on merge of #1348.
+[I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 covers immediate feedback on repeated tool failures. Review under #1348. The model can change strategy in the same turn.
 
 [I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. Active and Claimed on merge of [#1345](https://github.com/wjhuang88/talos/pull/1345) under [ADR-129](../decisions/129-language-mirror.md).
 

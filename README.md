@@ -541,6 +541,18 @@ cargo build --locked --release -p talos-cli
 ./target/release/talos --help
 ```
 
+### Repeated tool failures
+
+By default, the third consecutive equivalent failure tells the model how many attempts
+failed, why and what to try next. An identical retry receives feedback without running the
+tool again. The model can change the arguments or choose another permitted tool in the
+same turn. Success or a new turn clears the streak. Repeated successful calls still have
+their own pause rule. Each additional model request can cost time and tokens. Press
+`Esc` in the TUI to interrupt the turn.
+
+Embedding hosts can pass a positive `std::num::NonZeroU32` to
+`RuntimeBuilder::tool_failure_threshold` or `Agent::with_tool_failure_threshold`.
+
 ### Embedded Durable Runtime Session
 
 An embedding host can keep Talos model history in a host-selected directory without using

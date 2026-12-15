@@ -152,15 +152,6 @@ impl Agent {
             return Ok((Vec::new(), Vec::new()));
         }
 
-        let mut seen: std::collections::HashSet<(String, String)> =
-            std::collections::HashSet::new();
-        let deduped: Vec<ToolCall> = calls
-            .iter()
-            .filter(|c| seen.insert((c.name.clone(), c.input.to_string())))
-            .cloned()
-            .collect();
-        let calls: &[ToolCall] = &deduped;
-
         let mut results: Vec<Option<ToolExecutionResult>> = vec![None; calls.len()];
         let mut all_parts: Vec<ContentPart> = Vec::new();
         let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
@@ -368,6 +359,7 @@ impl Agent {
         preparation: Option<&crate::checkpoint_tools::BatchPreparation<'_>>,
         hook_ctx: &HookContext,
         calls: &[PendingToolCall],
+        suppressed: &std::collections::HashMap<String, String>,
         event_tx: &mpsc::UnboundedSender<AgentEvent>,
         messages: &mut Vec<Message>,
         user_intent: Option<&str>,
@@ -375,26 +367,18 @@ impl Agent {
         presented_tool_names: &std::collections::HashSet<String>,
         private_tokens: &mut PrivateTokens,
     ) -> AgentResult<(Vec<ToolExecutionResult>, Vec<ContentPart>)> {
-        let mut seen: std::collections::HashSet<(String, String)> =
-            std::collections::HashSet::new();
-        let deduped: Vec<PendingToolCall> = calls
-            .iter()
-            .filter(|pending| {
-                seen.insert((pending.call.name.clone(), pending.call.input.to_string()))
-            })
-            .cloned()
-            .collect();
-
-        let mut results = Vec::with_capacity(deduped.len());
+        let mut results = Vec::with_capacity(calls.len());
         let mut all_parts: Vec<ContentPart> = Vec::new();
         let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
-        for pending in deduped {
+        for pending in calls {
             let mut visible_call = pending.call.clone();
             private_tokens.project_value(&mut visible_call.input);
             let _ = event_tx.send(self.tool_call_event(&visible_call, &pending.provenance));
 
-            let (result, parts) = self
-                .execute_single_tool_with_presentation(
+            let (result, parts) = if let Some(advice) = suppressed.get(&pending.call.id) {
+                (ToolExecutionResult::error(advice), Vec::new())
+            } else {
+                self.execute_single_tool_with_presentation(
                     preparation.map(|batch| (batch, messages.as_slice())),
                     hook_ctx,
                     &self.tools,
@@ -405,7 +389,8 @@ impl Agent {
                     &read_image_quota,
                     private_tokens,
                 )
-                .await?;
+                .await?
+            };
             all_parts.extend(parts);
             results.push(
                 self.observe_tool_result(

@@ -80,6 +80,7 @@ mod scheduler;
 pub mod session;
 mod tool_cleanup;
 mod tool_execution;
+mod tool_failures;
 
 pub use scheduler::{
     PendingSchedulerActor, create_delay_tool_and_scheduler, create_scheduler_tools,
@@ -388,6 +389,7 @@ pub struct Agent {
     /// before entering model context. Default: false.
     bash_compression_enabled: bool,
     tool_output_threshold: usize,
+    tool_failure_threshold: std::num::NonZeroU32,
     /// Whether the active model supports image input. When false, the
     /// `read_image` tool is registered but not presented to the model
     /// (ADR-051 / I154 capability gate).
@@ -953,7 +955,10 @@ impl Agent {
             checkpoint_observer,
             private_replays,
         } = prepared;
-        let mut doom_tracker: HashMap<(String, String), u32> = HashMap::new();
+        // Track the latest successful ID as well as the repeat count so
+        // replaying an already completed call cannot clear this protection.
+        let mut doom_tracker: HashMap<(String, String), (u32, String)> = HashMap::new();
+        let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
         let mut pending_images = Vec::new();
         let mut initial_plan = Some(initial_plan);
@@ -1774,6 +1779,7 @@ impl Agent {
                 }
             };
 
+            let suppressed = failures.plan(&effective_tool_calls, &original_tool_names);
             // Only completed mutations from a preceding batch count. A proposed
             // same-batch edit is not evidence that validation has new input.
             if protection_progress::take() {
@@ -1782,10 +1788,14 @@ impl Agent {
                 });
             }
             for call in &effective_tool_calls {
+                if suppressed.contains_key(&call.id) {
+                    continue;
+                }
                 let key = (call.name.clone(), call.input.to_string());
-                let count = doom_tracker.entry(key).or_insert(0);
-                *count += 1;
-                if *count >= DOOM_LOOP_THRESHOLD {
+                if doom_tracker
+                    .get(&key)
+                    .is_some_and(|(count, _)| *count + 1 >= DOOM_LOOP_THRESHOLD)
+                {
                     let signature = format!(
                         "tool '{}' called {} times with identical arguments",
                         call.name, DOOM_LOOP_THRESHOLD
@@ -1856,6 +1866,7 @@ impl Agent {
                 None
             };
             messages.push(assistant_msg);
+            let results_start = messages.len();
 
             let tool_results = if !original_calls.is_empty() {
                 let user_intent = messages.iter().rev().find_map(|message| match message {
@@ -1910,6 +1921,7 @@ impl Agent {
                                 preparation.as_ref(),
                                 &hook_ctx,
                                 &pending,
+                                &suppressed,
                                 tx,
                                 &mut messages,
                                 user_intent.as_deref(),
@@ -1944,6 +1956,7 @@ impl Agent {
                         preparation.as_ref(),
                         &hook_ctx,
                         &effective_pending,
+                        &suppressed,
                         tx,
                         &mut messages,
                         user_intent.as_deref(),
@@ -1971,13 +1984,18 @@ impl Agent {
                     Message::User { content } => Some(content.as_str()),
                     _ => None,
                 });
+                let dispatch: Vec<_> = effective_tool_calls
+                    .iter()
+                    .filter(|call| !suppressed.contains_key(&call.id))
+                    .cloned()
+                    .collect();
                 let (tool_results, parts) = match self
                     .execute_tools_with_presentation(
                         preparation
                             .as_ref()
                             .map(|batch| (batch, messages.as_slice())),
                         &hook_ctx,
-                        &effective_tool_calls,
+                        &dispatch,
                         user_intent,
                         &active_tool_presentation_policy,
                         &active_presented_tool_names,
@@ -1992,6 +2010,14 @@ impl Agent {
                 };
                 pending_continuation_parts.extend(parts);
 
+                let mut executed = tool_results.into_iter();
+                let tool_results: Vec<_> = effective_tool_calls
+                    .iter()
+                    .map(|call| match suppressed.get(&call.id) {
+                        Some(feedback) => talos_core::tool::ToolResult::error(feedback),
+                        None => executed.next().expect("one result per dispatched call"),
+                    })
+                    .collect();
                 for (call, result) in effective_tool_calls.iter().zip(tool_results.iter()) {
                     if let Some(tool) = self.tools.get(&call.name) {
                         private_tokens.extend(tool.model_private_tokens(result));
@@ -2106,6 +2132,38 @@ impl Agent {
                 tool_results
             };
 
+            // Apply feedback in request order, after tool-specific projection.
+            for ((call, outcome), message) in effective_tool_calls
+                .iter()
+                .zip(&tool_results)
+                .zip(&mut messages[results_start..])
+            {
+                if !suppressed.contains_key(&call.id) {
+                    let key = (call.name.clone(), call.input.to_string());
+                    if outcome.is_error {
+                        if let Some((count, id)) = doom_tracker.get_mut(&key)
+                            && *id == call.id
+                        {
+                            *count += 1;
+                            continue;
+                        }
+                        doom_tracker.remove(&key);
+                    } else {
+                        let (count, id) = doom_tracker.entry(key).or_default();
+                        *count += 1;
+                        id.clone_from(&call.id);
+                    }
+                }
+                if let Message::Tool { result } = message {
+                    failures.record(
+                        call,
+                        outcome,
+                        result,
+                        suppressed.contains_key(&call.id),
+                        original_tool_names.contains(&call.name),
+                    );
+                }
+            }
             self.apply_tool_continuations(
                 &tool_results,
                 &mut active_tool_presentation_policy,
