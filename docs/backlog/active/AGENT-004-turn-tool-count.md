@@ -1,6 +1,6 @@
 # AGENT-004 Continue a turn past 50 tool calls
 
-Status: Complete
+**Status**: Complete
 
 Completion Commit: 3e0e06f5c5296cd632fa322d4982689e3c1086ab
 
