@@ -128,7 +128,15 @@ async fn todo_observation_checks_producer_redaction_error_and_preserves_model_by
         let (tx, mut rx) = mpsc::unbounded_channel();
         let mut messages = Vec::new();
         agent
-            .observe_tool_result(&context, &call, result, &tx, &mut messages, &mut private)
+            .observe_tool_result(
+                &context,
+                &call,
+                result,
+                &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+                Some(&tx),
+                &mut messages,
+                &mut private,
+            )
             .await
             .expect("observe");
         let event = rx.try_recv().expect("result event");
@@ -6907,7 +6915,8 @@ async fn checkpoint_receipt_from_live_observation_rejects_tampering_and_same_nam
             &context,
             &call,
             ToolExecutionResult::success("model-visible verified output"),
-            &tx,
+            &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+            Some(&tx),
             &mut messages,
             &mut private,
         )
@@ -7146,7 +7155,8 @@ async fn output_bounds_do_not_trust_names_or_change_original_protocol_results() 
                 &context,
                 &call,
                 ToolExecutionResult::success(content.clone()),
-                &tx,
+                &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+                Some(&tx),
                 &mut messages,
                 &mut crate::transient_text::PrivateTokens::default(),
             )
@@ -7221,7 +7231,8 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
             &HookContext::new(TurnId::new(), PathBuf::from(".")),
             &call,
             ToolExecutionResult::success(content),
-            &tx,
+            &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+            Some(&tx),
             &mut messages,
             &mut crate::transient_text::PrivateTokens::default(),
         )

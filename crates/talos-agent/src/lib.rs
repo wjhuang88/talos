@@ -95,14 +95,11 @@ use talos_core::tool::{
     ProtocolFailureDisposition, classify_protocol_failure, parse_recovery_decision,
 };
 use talos_core::tool::{ToolPresentationPolicy, ToolProvenance, ToolRegistry};
-use talos_plugin::{
-    HookContext, HookEvent, HookOutcome, HookRegistry, ToolObservation, TurnId, TurnStatus,
-};
+use talos_plugin::{HookContext, HookEvent, HookOutcome, HookRegistry, TurnId, TurnStatus};
 use talos_sandbox::SandboxProvider;
 use thiserror::Error;
 use tokio::sync::mpsc;
 
-use crate::compression::BashOutputCompressor;
 use crate::configuration::describe_presented_tools;
 
 pub use compression::{CompressionMetrics, RetrievalMetrics};
@@ -1779,7 +1776,7 @@ impl Agent {
                 }
             };
 
-            let suppressed = failures.plan(&effective_tool_calls, &original_tool_names);
+            failures.plan(&effective_tool_calls, &original_tool_names);
             // Only completed mutations from a preceding batch count. A proposed
             // same-batch edit is not evidence that validation has new input.
             if protection_progress::take() {
@@ -1788,7 +1785,7 @@ impl Agent {
                 });
             }
             for call in &effective_tool_calls {
-                if suppressed.contains_key(&call.id) {
+                if failures.skipped(call).is_some() {
                     continue;
                 }
                 let key = (call.name.clone(), call.input.to_string());
@@ -1866,7 +1863,6 @@ impl Agent {
                 None
             };
             messages.push(assistant_msg);
-            let results_start = messages.len();
 
             let tool_results = if !original_calls.is_empty() {
                 let user_intent = messages.iter().rev().find_map(|message| match message {
@@ -1899,7 +1895,8 @@ impl Agent {
                                 &hook_ctx,
                                 call,
                                 output.output.result,
-                                tx,
+                                &mut failures,
+                                Some(tx),
                                 &mut messages,
                                 &mut private_tokens,
                             )
@@ -1921,7 +1918,7 @@ impl Agent {
                                 preparation.as_ref(),
                                 &hook_ctx,
                                 &pending,
-                                &suppressed,
+                                &mut failures,
                                 tx,
                                 &mut messages,
                                 user_intent.as_deref(),
@@ -1956,7 +1953,7 @@ impl Agent {
                         preparation.as_ref(),
                         &hook_ctx,
                         &effective_pending,
-                        &suppressed,
+                        &mut failures,
                         tx,
                         &mut messages,
                         user_intent.as_deref(),
@@ -1986,7 +1983,7 @@ impl Agent {
                 });
                 let dispatch: Vec<_> = effective_tool_calls
                     .iter()
-                    .filter(|call| !suppressed.contains_key(&call.id))
+                    .filter(|call| failures.skipped(call).is_none())
                     .cloned()
                     .collect();
                 let (tool_results, parts) = match self
@@ -2011,157 +2008,48 @@ impl Agent {
                 pending_continuation_parts.extend(parts);
 
                 let mut executed = tool_results.into_iter();
-                let tool_results: Vec<_> = effective_tool_calls
-                    .iter()
-                    .map(|call| match suppressed.get(&call.id) {
+                let mut results = Vec::with_capacity(effective_tool_calls.len());
+                for call in &effective_tool_calls {
+                    let result = match failures.skipped(call) {
                         Some(feedback) => talos_core::tool::ToolResult::error(feedback),
                         None => executed.next().expect("one result per dispatched call"),
-                    })
-                    .collect();
-                for (call, result) in effective_tool_calls.iter().zip(tool_results.iter()) {
-                    if let Some(tool) = self.tools.get(&call.name) {
-                        private_tokens.extend(tool.model_private_tokens(result));
-                    }
-                    let mut projected_call = self.project_tool_call(call);
-                    private_tokens.project_value(&mut projected_call.input);
-                    let mut projected_result = self.project_tool_result(&call.name, result);
-                    projected_result.content = private_tokens.project(&projected_result.content);
-                    let observation = ToolObservation {
-                        call: projected_call.clone(),
-                        result: projected_result.clone(),
                     };
-                    let observed = match self
-                        .run_hook(
+                    match self
+                        .observe_tool_result(
                             &hook_ctx,
-                            HookEvent::OnToolResultObserved {
-                                observation: &observation,
-                            },
+                            call,
+                            result,
+                            &mut failures,
+                            None,
+                            &mut messages,
+                            &mut private_tokens,
                         )
                         .await
                     {
-                        Ok(HookOutcome::Continue(HookEvent::OnToolResultObserved {
-                            observation,
-                        }))
-                        | Ok(HookOutcome::Skip(HookEvent::OnToolResultObserved { observation })) => {
-                            observation.clone()
-                        }
-                        Ok(_) => observation,
-                        Err(error) => {
-                            break 'turn_loop (Err(error), TurnStatus::Denied);
-                        }
-                    };
-                    let observed = ToolObservation {
-                        call: Self::restore_private_call_if_unchanged(
-                            call,
-                            &projected_call,
-                            &observed.call,
-                        ),
-                        result: Self::restore_private_result_if_unchanged(
-                            result,
-                            &projected_result,
-                            &observed.result,
-                        ),
-                    };
-
-                    let projection = self
-                        .tools
-                        .get(&observed.call.name)
-                        .map(|tool| tool.project_result(&observed.result))
-                        .unwrap_or_else(|| {
-                            talos_core::tool::ToolResultProjection::shared(
-                                observed.result.content.clone(),
-                            )
-                        });
-                    let ui_result = MessageToolResult {
-                        tool_use_id: observed.call.id.clone(),
-                        content: private_tokens.project(&projection.display_content),
-                        is_error: observed.result.is_error,
-                    };
-                    let llm_result = if observed.result.is_error {
-                        MessageToolResult {
-                            content: format!(
-                                "{}\n\n[Analyze the error above and try a different approach.]",
-                                projection.model_content
-                            ),
-                            ..ui_result.clone()
-                        }
-                    } else if self.bash_compression_enabled
-                        && should_compress_shell_output(&observed.call.name)
-                    {
-                        let compressed =
-                            BashOutputCompressor::new().compress(&projection.model_content);
-                        MessageToolResult {
-                            content: compressed.content,
-                            ..ui_result.clone()
-                        }
-                    } else if projection.model_content.len() > self.tool_output_threshold
-                        && !(observed.call == *call
-                            && call.name == "history_search"
-                            && self.tools.is_builtin_instance("history_search")
-                            && projection.model_content.len() <= 16_384)
-                    {
-                        let compressed = crate::tool_output::compress_tool_output(
-                            &projection.model_content,
-                            self.tool_output_threshold,
-                        );
-                        MessageToolResult {
-                            content: compressed.model_content,
-                            ..ui_result.clone()
-                        }
-                    } else {
-                        MessageToolResult {
-                            content: projection.model_content,
-                            ..ui_result.clone()
-                        }
-                    };
-                    if observed.call == *call {
-                        self.record_checkpoint_result(&call.name, &llm_result);
+                        Ok(result) => results.push(result),
+                        Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
                     }
-                    let _ = crate::background_consumption::TURN_CONSUMPTION.try_with(|evidence| {
-                        evidence.bind_result(
-                            &call.id,
-                            (observed.call == *call
-                                && observed.result.content == result.content
-                                && observed.result.is_error == result.is_error)
-                                .then_some(&llm_result),
-                        );
-                    });
-                    messages.push(Message::Tool { result: llm_result });
                 }
-
-                tool_results
+                results
             };
 
-            // Apply feedback in request order, after tool-specific projection.
-            for ((call, outcome), message) in effective_tool_calls
-                .iter()
-                .zip(&tool_results)
-                .zip(&mut messages[results_start..])
-            {
-                if !suppressed.contains_key(&call.id) {
-                    let key = (call.name.clone(), call.input.to_string());
-                    if outcome.is_error {
-                        if let Some((count, id)) = doom_tracker.get_mut(&key)
-                            && *id == call.id
-                        {
-                            *count += 1;
-                            continue;
-                        }
-                        doom_tracker.remove(&key);
-                    } else {
-                        let (count, id) = doom_tracker.entry(key).or_default();
-                        *count += 1;
-                        id.clone_from(&call.id);
-                    }
+            for (call, outcome) in effective_tool_calls.iter().zip(&tool_results) {
+                if failures.skipped(call).is_some() {
+                    continue;
                 }
-                if let Message::Tool { result } = message {
-                    failures.record(
-                        call,
-                        outcome,
-                        result,
-                        suppressed.contains_key(&call.id),
-                        original_tool_names.contains(&call.name),
-                    );
+                let key = (call.name.clone(), call.input.to_string());
+                if outcome.is_error {
+                    if let Some((count, id)) = doom_tracker.get_mut(&key)
+                        && *id == call.id
+                    {
+                        *count += 1;
+                        continue;
+                    }
+                    doom_tracker.remove(&key);
+                } else {
+                    let (count, id) = doom_tracker.entry(key).or_default();
+                    *count += 1;
+                    id.clone_from(&call.id);
                 }
             }
             self.apply_tool_continuations(

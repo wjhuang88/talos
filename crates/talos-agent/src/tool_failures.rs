@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU32;
 
 use sha2::{Digest, Sha256};
-use talos_core::message::{MessageToolResult, ToolCall};
+use talos_core::message::ToolCall;
 use talos_core::tool::ToolResult;
 
 #[derive(PartialEq, Eq)]
@@ -11,6 +11,7 @@ enum Cause {
     InvalidInput,
     Permission,
     Timeout,
+    Exit(i32),
     WindowsEnvironment,
     Startup,
     Code([u8; 32]),
@@ -18,7 +19,7 @@ enum Cause {
 }
 
 impl Cause {
-    fn classify(error: &str) -> Self {
+    fn classify(tool: &str, error: &str) -> Self {
         // Never interpolate tool-supplied text or codes into the feedback.
         if error.len() <= 16_384
             && let Ok(value) = serde_json::from_str::<serde_json::Value>(error)
@@ -32,6 +33,17 @@ impl Cause {
                 _ => Self::Code(Sha256::digest(code.to_string()).into()),
             };
         }
+        if tool == "exec"
+            && let Some(status) = Self::exec_status(error)
+        {
+            return status;
+        }
+        // Foreground PowerShell prepends its memory policy even on startup failure.
+        let error = if tool == "powershell" && error.starts_with("memory_limit_mib: ") {
+            error.split_once('\n').map_or(error, |(_, cause)| cause)
+        } else {
+            error
+        };
         if error == "process start: NotStarted; Windows environment contains an invalid name or NUL"
         {
             Self::WindowsEnvironment
@@ -46,15 +58,46 @@ impl Cause {
         }
     }
 
-    fn description(&self) -> &'static str {
+    // Read only the single-step exec header. Child output and elapsed time
+    // can vary between attempts and must not supply the status.
+    fn exec_status(error: &str) -> Option<Self> {
+        let (header, _) = error.split_once("\n\nstdout (")?;
+        let mut lines = header.lines().rev();
+        let status = lines.next()?;
+        lines
+            .next()?
+            .strip_prefix("duration_ms: ")?
+            .parse::<u128>()
+            .ok()?;
+        let mut cwd = lines.next()?;
+        if cwd.starts_with("env: ") {
+            cwd = lines.next()?;
+        }
+        cwd.strip_prefix("cwd: ")?;
+        lines
+            .next()?
+            .strip_prefix("args: ")?
+            .parse::<usize>()
+            .ok()?;
+        lines.next()?.strip_prefix("command: ")?;
+        if status == "[timeout]" {
+            return Some(Self::Timeout);
+        }
+        let code = status.strip_prefix("exit_code: ")?.parse::<i32>().ok()?;
+        (code != 0).then_some(Self::Exit(code))
+    }
+
+    fn description(&self) -> String {
         match self {
             Self::InvalidInput => "invalid input",
             Self::Permission => "permission denied",
             Self::Timeout => "tool timed out",
+            Self::Exit(code) => return format!("exit code {code}"),
             Self::WindowsEnvironment => "invalid Windows process environment",
             Self::Startup => "process could not start",
             Self::Code(_) | Self::Other(_) => "the tool returned the same error",
         }
+        .to_owned()
     }
 }
 
@@ -93,6 +136,7 @@ impl Streak {
 pub(super) struct ToolFailures {
     threshold: NonZeroU32,
     last: Option<Streak>,
+    skipped: HashMap<String, String>,
 }
 
 impl ToolFailures {
@@ -100,12 +144,13 @@ impl ToolFailures {
         Self {
             threshold,
             last: None,
+            skipped: HashMap::new(),
         }
     }
 
     /// Make one decision per batch before scheduling parallel reads. A
     /// coalesced request still needs a result under its own provider ID.
-    pub(super) fn plan(&self, calls: &[ToolCall], original: &[String]) -> HashMap<String, String> {
+    pub(super) fn plan(&mut self, calls: &[ToolCall], original: &[String]) {
         let mut seen = HashSet::new();
         let mut suppressed = HashMap::new();
         for call in calls {
@@ -125,7 +170,11 @@ impl ToolFailures {
                 );
             }
         }
-        suppressed
+        self.skipped = suppressed;
+    }
+
+    pub(super) fn skipped(&self, call: &ToolCall) -> Option<&str> {
+        self.skipped.get(&call.id).map(String::as_str)
     }
 
     fn suppressed(&self, call: &ToolCall, input: [u8; 32]) -> Option<String> {
@@ -134,28 +183,24 @@ impl ToolFailures {
             .then(|| format!("Duplicate suppressed. {}", last.advice()))
     }
 
+    /// Record the outcome before binding the final model bytes to a receipt.
     pub(super) fn record(
         &mut self,
         call: &ToolCall,
-        outcome: &ToolResult,
-        result: &mut MessageToolResult,
-        skipped: bool,
-        original: bool,
-    ) {
-        if result.tool_use_id != call.id || !result.is_error || !outcome.is_error || original {
+        outcome: Option<&ToolResult>,
+    ) -> Option<String> {
+        let Some(error) = outcome.filter(|result| result.is_error) else {
             self.last = None;
-            return;
-        }
-        if skipped {
-            // A batch duplicate can follow the threshold failure itself.
-            if let Some(advice) = self.suppressed(call, input_digest(call)) {
-                result.content = advice;
-            }
-            return;
-        }
-        let error = &outcome.content;
+            return None;
+        };
         let input = input_digest(call);
-        let cause = Cause::classify(error);
+        if let Some(advice) = self.skipped(call) {
+            // The first execution in this batch may itself have reached the threshold.
+            return self
+                .suppressed(call, input)
+                .or_else(|| Some(advice.to_owned()));
+        }
+        let cause = Cause::classify(&call.name, &error.content);
         // A command change can still yield the same pre-launch environment
         // failure. Always let a changed request run before classifying it.
         let count = self
@@ -175,16 +220,7 @@ impl ToolFailures {
             cause,
             count,
         });
-        if count >= self.threshold.get() {
-            if let Some(prefix) = result
-                .content
-                .strip_suffix("\n\n[Analyze the error above and try a different approach.]")
-            {
-                result.content.truncate(prefix.len());
-            }
-            result.content.push_str("\n\n");
-            result.content.push_str(&streak.advice());
-        }
+        (count >= self.threshold.get()).then(|| streak.advice())
     }
 }
 

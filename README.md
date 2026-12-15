@@ -550,6 +550,10 @@ same turn. Success or a new turn clears the streak. Repeated successful calls st
 their own pause rule. Each additional model request can cost time and tokens. Press
 `Esc` in the TUI to interrupt the turn.
 
+Browser and desktop tools that require the original private arguments keep their own
+result format. Talos cannot compare those requests using their public placeholders,
+so this feedback rule skips them.
+
 Embedding hosts can pass a positive `std::num::NonZeroU32` to
 `RuntimeBuilder::tool_failure_threshold` or `Agent::with_tool_failure_threshold`.
 

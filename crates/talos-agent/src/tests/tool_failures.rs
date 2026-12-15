@@ -1,12 +1,14 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-struct FailingTool(Arc<AtomicUsize>);
+const WINDOWS_MEMORY: &str = "memory_limit_mib: 4096 (Windows Job per-process committed virtual memory; setup required before resume; not RSS or an aggregate process-tree quota)";
+
+struct FailingTool(Arc<AtomicUsize>, &'static str);
 
 #[async_trait]
 impl AgentTool for FailingTool {
     fn name(&self) -> &str {
-        "attempt"
+        self.1
     }
     fn description(&self) -> &str {
         "Record a real attempt"
@@ -20,6 +22,19 @@ impl AgentTool for FailingTool {
 
     async fn execute(&self, input: Value) -> ToolExecutionResult {
         let attempt = self.0.fetch_add(1, Ordering::SeqCst);
+        if self.1 == "exec" {
+            let status = match attempt {
+                0 => "exit_code: 1",
+                1..=3 => "exit_code: 2",
+                _ => "[timeout]",
+            };
+            return ToolExecutionResult::error(format!(
+                "memory child evidence: Windows Job configured before resume\n{WINDOWS_MEMORY}\n\
+                 command: sample\nargs: 0\ncwd: C:\\work\nenv: PATH (values redacted)\n\
+                 duration_ms: {attempt}\n{status}\n\nstdout (10 bytes):\n[timeout]\n\
+                 \n\nstderr (12 bytes):\nexit_code: 1"
+            ));
+        }
         match input["value"].as_str() {
             Some("fixed") => ToolExecutionResult::success("corrected"),
             Some("transient") if attempt >= 2 => ToolExecutionResult::success("recovered"),
@@ -33,7 +48,7 @@ impl AgentTool for FailingTool {
 
 fn registry(counter: &Arc<AtomicUsize>) -> ToolRegistry {
     let mut tools = ToolRegistry::new();
-    tools.register(Arc::new(FailingTool(counter.clone())));
+    tools.register(Arc::new(FailingTool(counter.clone(), "attempt")));
     tools.register(Arc::new(TimedMockTool {
         tool_name: "alternative".into(),
         read_only: false,
@@ -220,7 +235,11 @@ async fn windows_environment_failures_across_commands_allow_changed_arguments() 
             tool_name: name.into(),
             read_only: false,
             delay_ms: 0,
-            result: ToolExecutionResult::error(CAUSE),
+            result: ToolExecutionResult::error(if name == "powershell" {
+                format!("{WINDOWS_MEMORY}\n{CAUSE}")
+            } else {
+                CAUSE.to_owned()
+            }),
             execution_log: invocations.clone(),
         }));
     }
@@ -286,4 +305,83 @@ async fn changed_input_starts_a_new_streak_even_before_success() {
     assert!(!all[1].content.contains("consecutive failures"));
     assert!(all[2].content.contains("2 consecutive failures"));
     assert_eq!(counter.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test]
+async fn exec_status_ignores_duration_and_markers_in_output() {
+    let counter = Arc::new(AtomicUsize::new(0));
+    let mut tools = ToolRegistry::new();
+    tools.register(Arc::new(FailingTool(counter.clone(), "exec")));
+    let mut script: Vec<_> = (0..8).map(|id| {
+        let mut events = batch(&[(id, "unused")]);
+        if let AgentEvent::ToolCall { call, .. } = &mut events[1] {
+            call.name = "exec".into();
+            call.input = serde_json::json!({"command": "sample", "timeout_secs": if id < 4 { 3 } else { 1 }});
+        }
+        events
+    }).collect();
+    script.push(finish());
+    let (model, requests) = CapturingMockModel::new(script);
+    let agent = Agent::new(Arc::new(model), tools);
+    assert_eq!(agent.run("work".into()).await.expect("turn"), "done");
+    let requests = requests.lock().await;
+    let all = results(requests.last().expect("last request"));
+    assert!(!all[2].content.contains("consecutive failures"));
+    assert!(
+        all[3]
+            .content
+            .contains("3 consecutive failures (exit code 2)")
+    );
+    assert!(
+        all[6]
+            .content
+            .contains("3 consecutive failures (tool timed out)")
+    );
+    assert!(all[7].content.contains("suppressed"));
+    assert_eq!(counter.load(Ordering::SeqCst), 7);
+}
+
+#[tokio::test]
+async fn checkpoints_authenticate_final_feedback_only_for_real_attempts() {
+    for streaming in [false, true] {
+        let mut script: Vec<_> = (0..4).map(|id| batch(&[(id, "bad")])).collect();
+        script.push(finish());
+        let (model, requests) = CapturingMockModel::new(script);
+        let agent = Agent::new(Arc::new(model), registry(&Arc::new(AtomicUsize::new(0))));
+        if streaming {
+            let (tx, _rx) = mpsc::unbounded_channel();
+            agent
+                .run_streaming("work".into(), vec![], tx)
+                .await
+                .expect("turn");
+        } else {
+            agent.run("work".into()).await.expect("turn");
+        }
+        let mut history = requests.lock().await[4].clone();
+        let tokens = crate::transient_text::PrivateTokens::default();
+        let projected = agent
+            .checkpoint_projection(&history, &tokens)
+            .await
+            .expect("project");
+        let verified = results(&projected);
+        assert!(verified[2].content.contains("3 consecutive failures"));
+        assert_eq!(verified[2].content, results(&history)[2].content);
+        assert!(verified[3].content.contains("unverifiable provenance"));
+        for message in &mut history {
+            if let Message::Tool { result } = message
+                && result.tool_use_id == "try_2"
+            {
+                result.content.push('!');
+            }
+        }
+        let changed = agent
+            .checkpoint_projection(&history, &tokens)
+            .await
+            .expect("project");
+        assert!(
+            results(&changed)[2]
+                .content
+                .contains("unverifiable provenance")
+        );
+    }
 }
