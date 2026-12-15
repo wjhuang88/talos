@@ -6,7 +6,12 @@ Status: Active upon merge of #1335
 
 ## Selection and boundaries
 
-At ae4ef683c32f91c874183fe913de171f70c40c7d retain I249 deferred, I277 and I318 review gates, I164 pause, I324 production block and I334 parity. Preserve I306, I308, I329, I340, I359, I360, I362, I364 and I376 under their owners. Open browser, search, plugin and provider PRs have separate deliverables. The prior docs/i334-register-1305 branch registered the defect. Exclude host composition, permission policy, sandbox changes, process hardening and lock format migration. Recheck overlaps at CAS.
+Selection on `ae4ef683c32f91c874183fe913de171f70c40c7d` retains I164 Paused, I249 Planned and deferred, I277 and I318 in Review for visual and physical acceptance, and I324 Active with its production decision blocked. I306, I308 and I329 have completed their published work.
+
+- Keep [I302](I302-windows-owned-handle-evidence.md) in Review under #718. TEST-003 owns Windows self-process PSS handle evidence and cleanup. I377 verifies exclusion through the Session API and leaves native handle diagnostics to I302.
+- Keep [I363](I363-legacy-git-command-approval.md) In Progress under #1269. It owns native Git eligibility, one-use approvals and command supervision. I377 uses child processes as lease test fixtures and excludes Git dispatch, permission policy, process hardening and sandbox changes.
+- Retain I334 Active / Review under #995 for CLI and SDK parity. Coordinate shared test files before submission. I377 owns final Session lease release, excluding host composition and lock format migration.
+- Retain I340 provider authorization, I359/I360/I362 Computer, I364 hosted MCP and I376 language revocation with their active owners. Open browser, search, plugin and provider PRs have separate deliverables. The prior docs/i334-register-1305 branch registered the defect. Recheck overlaps at CAS.
 
 ## Evidence and decision gate
 
