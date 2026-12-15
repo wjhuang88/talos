@@ -13,6 +13,7 @@ use std::{
 use talos_plugin::{ResolutionLimits, signed};
 use tokio_util::sync::CancellationToken;
 
+mod mirror;
 mod repository;
 mod server;
 use server::{Server, response};
@@ -128,6 +129,7 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
             all.insert(format!("/{lang}/{path}"), bytes.clone());
         }
     }
+    mirror::qualify(&repos, &all).await?;
     let server = Server::new(move |path| response(&all, path)).await?;
     for order in [[0, 1], [1, 0]] {
         let temp = tempfile::tempdir()?;
@@ -711,4 +713,33 @@ async fn tui_replacement_prepared_before_revocation_checks_again_on_dispatch() -
     assert!(symbols(&published, "python").is_none());
     assert_eq!(snapshot(&root)?, unchanged);
     Ok(())
+}
+
+#[test]
+fn mirror_cli_selects_one_ordered_alternate() {
+    let parsed = crate::Cli::try_parse_from([
+        "talos",
+        "bundle",
+        "download",
+        "rust",
+        "--mirror",
+        "https://regional.example.org/rust/",
+        "--source",
+        "https://plugins.example.org/rust/",
+        "--version",
+        V1,
+        "--root-sha256",
+        &"ab".repeat(32),
+    ]);
+    let Some(crate::TalosCommand::Bundle {
+        command: BundleCommand::Download(req),
+    }) = parsed.expect("allow ordered pair").command
+    else {
+        panic!("download")
+    };
+    assert_eq!(req.source, "https://plugins.example.org/rust/");
+    assert_eq!(
+        req.mirror.as_deref(),
+        Some("https://regional.example.org/rust/")
+    );
 }

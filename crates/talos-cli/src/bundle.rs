@@ -89,6 +89,9 @@ pub(crate) struct Download {
     /// Direct public HTTPS repository base for this language.
     #[arg(long)]
     source: String,
+    /// Optional second HTTPS base for the same signed files. Try it once on temporary outages.
+    #[arg(long)]
+    mirror: Option<String>,
     /// Exact X.Y.Z release.
     #[arg(long)]
     version: String,
@@ -278,11 +281,13 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             let result = args
                 .retrieve(limits, cancellation, transport::Client::default())
                 .context("download failed, inspect bundle status for retained trust progress")?;
-            if let Some(preview) = result {
-                println!("{}", serde_json::to_string_pretty(&preview)?);
-                eprintln!(
-                    "Read only. Requested metadata only. Check the publisher and pin independently. Review the preview before using --approve SHA256 on the same download command."
-                );
+            if let Some(report) = result {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                if args.approve.is_none() {
+                    eprintln!(
+                        "Read only. Requested metadata only. Check the publisher and pin independently. Review the preview before using --approve SHA256 on the same download command."
+                    );
+                }
             } else {
                 println!(
                     "Selected inactive bundle {}. No activation or permissions granted.",
@@ -355,9 +360,17 @@ impl Download {
     ) -> Result<Option<serde_json::Value>> {
         let deadline = tokio::time::Instant::now() + limits.timeout;
         let root = store_path(&self.root)?;
-        let mut base = self.source.clone();
-        if !base.ends_with('/') {
-            base.push('/');
+        let canonical = |value: &str| {
+            if value.ends_with('/') {
+                value.to_owned()
+            } else {
+                format!("{value}/")
+            }
+        };
+        let base = canonical(&self.source);
+        let alternate = self.mirror.as_deref().map(canonical);
+        if let Some(site) = &alternate {
+            client.allow_mirror(site);
         }
         let request = download::Request {
             root: &root,
@@ -368,16 +381,54 @@ impl Download {
         };
         let cancelled = || cancellation.is_cancelled() || tokio::time::Instant::now() >= deadline;
         let handle = tokio::runtime::Handle::current();
-        let fetch = |path: &str, limit: usize| {
+        let mut fetch = |site: &str, path: &str, limit: usize| {
             handle.block_on(async {
-                let response = tokio::time::timeout_at(deadline, client.fetch(&base, path, limit));
+                let now = tokio::time::Instant::now();
+                if now >= deadline {
+                    return Err(signed::Error::Cancelled);
+                }
+                // Reserve half the remaining time for replay and the second
+                // route. The outer deadline and user cancellation take priority.
+                let cut = if alternate.is_some() && site == base {
+                    now + (deadline - now) / 2
+                } else {
+                    deadline
+                };
+                let response = tokio::time::timeout_at(cut, client.fetch(site, path, limit));
                 tokio::select! {
                     biased;
                     _ = cancellation.cancelled() => Err(signed::Error::Cancelled),
-                    result = response => result.map_err(|_| signed::Error::Cancelled)?,
+                    result = response => match result {
+                        Ok(value) => value,
+                        Err(_) if tokio::time::Instant::now() < deadline => Err(signed::Error::Unavailable),
+                        Err(_) => Err(signed::Error::Cancelled),
+                    },
                 }
             })
         };
+        if let Some(site) = alternate.as_deref() {
+            let report = if let Some(approval) = &self.approve {
+                let delivery =
+                    download::mirror::apply(&request, site, approval, limits, cancelled, fetch)?;
+                serde_json::json!({
+                    "selected_inactive": self.language.id(),
+                    "metadata_source": delivery.metadata_source,
+                    "target_source": delivery.target_source,
+                    "cache_reused": delivery.target_source.is_none(),
+                })
+            } else {
+                let (preview, responding) =
+                    download::mirror::preview(&request, site, limits, cancelled, fetch)?;
+                serde_json::json!({
+                    "preview": preview,
+                    "approval_sha256": preview.approval_digest()?,
+                    "metadata_source": responding,
+                    "archive_verified": false,
+                })
+            };
+            return Ok(Some(report));
+        }
+        let fetch = |path: &str, limit: usize| fetch(&base, path, limit);
         if let Some(approval) = &self.approve {
             download::apply(&request, approval, limits, cancelled, fetch)?;
             Ok(None)

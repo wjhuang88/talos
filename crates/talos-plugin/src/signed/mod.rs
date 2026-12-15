@@ -1,4 +1,4 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127 and ADR-129). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
@@ -37,6 +37,9 @@ pub enum Error {
     /// The application could not complete the approved HTTPS request.
     #[error("bundle HTTPS request failed, check connectivity and the server certificate")]
     Transport,
+    /// Confirmed temporary unavailability of one approved HTTPS source (ADR-129).
+    #[error("bundle repository temporarily unavailable")]
+    Unavailable,
     /// The server did not supply a complete, unencoded response.
     #[error("missing or invalid bundle HTTPS response, use a direct repository endpoint")]
     Response,
@@ -255,6 +258,7 @@ enum Origin<'a> {
 struct Intent<'a> {
     root: &'a Path,
     source: Origin<'a>,
+    mirror: Option<&'a str>,
     id: &'a str,
     pin: &'a str,
     action: Action<'a>,
@@ -265,6 +269,7 @@ impl<'a> From<&Request<'a>> for Intent<'a> {
         Self {
             root: req.root,
             source: Origin::Local(req.source),
+            mirror: None,
             id: req.id,
             pin: req.pin,
             action: req.action,
@@ -274,7 +279,7 @@ impl<'a> From<&Request<'a>> for Intent<'a> {
 
 enum Repository<'a> {
     Local(&'a Path),
-    Https(&'a mut download::Fetch<'a>),
+    Https(&'a mut dyn download::Fetch),
 }
 
 /// Verifiable input to one consent decision. Inspect the full serialized value.
@@ -285,6 +290,8 @@ pub struct Preview<'a> {
     source: Origin<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     download: Option<download::Binding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mirror: Option<download::mirror::Offer<'a>>,
     destination: &'a Path,
     bundle_id: &'a str,
     initial_root_sha256: &'a str,
@@ -363,8 +370,25 @@ fn plan_with<'a>(
     if prior_trust_sha256.is_none() {
         progress.start.check_initial(&base, guard)?;
     }
+    let mut mirror = req.mirror.map(download::mirror::Offer::new);
     let (proposed_selection, blocked) = if progress.failure.is_none() {
-        match Selection::proposal(req, &progress.end, prior_selection.as_ref()) {
+        // A conflicting retained version can prevent installation without
+        // invalidating a signed withdrawal in the same verified index.
+        let proposal = Selection::proposal(req, &progress.end, prior_selection.as_ref()).and_then(
+            |mut next| {
+                if let Some(offer) = &mut mirror {
+                    offer.bind(
+                        &mut next,
+                        &base,
+                        &progress.end,
+                        prior_selection.as_ref(),
+                        guard,
+                    )?;
+                }
+                Ok(next)
+            },
+        );
+        match proposal {
             Ok(next) => (Some(next), None),
             Err(e) => (None, Some(e)),
         }
@@ -383,11 +407,16 @@ fn plan_with<'a>(
     }
     let download = match req.source {
         Origin::Local(_) => None,
-        Origin::Https(_) => Some(download::Binding::new(req.id, proposed_selection.as_ref())?),
+        Origin::Https(_) => Some(download::Binding::new(
+            req.id,
+            proposed_selection.as_ref(),
+            mirror.is_some(),
+        )?),
     };
     let preview = Preview {
         schema_version: if download.is_some() { 3 } else { 2 },
         download,
+        mirror,
         operation: req.action,
         source: req.source,
         destination: req.root,
@@ -443,6 +472,7 @@ pub fn verify<'a>(
             .check(
                 &Intent::from(req),
                 &mut Repository::Local(req.source),
+                None,
                 &plan.progress.end,
                 guard,
             )?;
@@ -555,13 +585,21 @@ fn commit_plan(
     if let Some(error) = plan.blocked {
         return Err(error);
     }
-    let next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
+    let mut next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
     guard.check()?;
     if state.expiry()? <= Timestamp::now() {
         return Err(Error::Expired);
     }
-    let bytes = next.check(req, repository, &state, guard)?;
+    let expected_cache = plan.preview.mirror.as_ref().map(|offer| offer.cached);
+    let bytes = next.check(req, repository, expected_cache, &state, guard)?;
     guard.check()?;
+    if let Repository::Https(fetch) = repository
+        && fetch.switched()
+        && let Some(mirror) = plan.preview.mirror
+        && !mirror.cached
+    {
+        next = mirror.selection.ok_or(Error::State)?;
+    }
     next.publish(base, &bytes, &state, guard)
 }
 

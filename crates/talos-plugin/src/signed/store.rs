@@ -313,10 +313,45 @@ impl Selection {
         })
     }
 
+    // The preview binds both possible suppliers. A verified cache hit has
+    // no new supplier, even when its original receipt was local.
+    pub(super) fn mirror_selection(
+        &mut self,
+        alternate: &str,
+        base: &Path,
+        trust: &Trust,
+        prior: Option<&Record>,
+        guard: &Guard<'_>,
+    ) -> Result<Option<Self>> {
+        let versions = base.join("versions");
+        let dir = versions.join(self.current.version());
+        if local::dir(&versions, true)?
+            && local::dir(&dir, true)?
+            && local::file(&dir.join("bundle.tbnd"))?
+        {
+            let stored = self.current.retained(base, trust, guard)?;
+            let origin = prior
+                .map(Record::last)
+                .filter(|receipt| receipt.release == stored.release)
+                .unwrap_or(&stored);
+            self.current.source.clone_from(&origin.source);
+            self.current.https_source.clone_from(&origin.https_source);
+            self.current.schema_version = origin.schema_version;
+            self.schema_version = origin
+                .schema_version
+                .max(self.previous.as_ref().map_or(2, |p| p.schema_version));
+            return Ok(None);
+        }
+        let mut other = self.clone();
+        other.current.https_source = Some(alternate.to_owned());
+        Ok(Some(other))
+    }
+
     pub(super) fn check(
         &self,
         req: &Intent<'_>,
         repository: &mut Repository<'_>,
+        expected_cache: Option<bool>,
         trust: &Trust,
         guard: &Guard<'_>,
     ) -> Result<Vec<u8>> {
@@ -336,12 +371,21 @@ impl Selection {
         };
         let source = match repository {
             Repository::Https(fetch) => {
+                if expected_cache.is_some_and(|approved| approved != cached) {
+                    return Err(Error::Consent);
+                }
                 if cached {
-                    return self.current.read(&base, trust, guard);
+                    let (bytes, archive, _) = self.current.checked(&base, trust, guard)?;
+                    if req.mirror.is_some() {
+                        download::check_language(&archive)?;
+                    }
+                    return Ok(bytes);
                 }
                 let path = format!("targets/{}", item.filename());
                 guard.check()?;
-                let bytes = fetch(&path, item.length)?.ok_or(Error::Response)?;
+                let bytes = fetch
+                    .get(&path, item.length, guard)?
+                    .ok_or(Error::Response)?;
                 guard.check()?;
                 download::check_language(&item.admit(&bytes, guard)?)?;
                 return Ok(bytes);

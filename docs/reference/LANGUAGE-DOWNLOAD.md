@@ -38,11 +38,33 @@ An approved command retrieves fresh metadata twice and compares both offers with
 
 A non-null `blocked` means the requested selection cannot be made. You may explicitly accept the verified trust changes alone. The command then returns an error and never requests the file. A withdrawal can invalidate an existing selection even if a subsequent file transfer fails. Use offline status to inspect the result.
 
+## Choose an alternate
+
+For a direct regional download, set `BASE` to that repository and use the single-source commands above. To allow one switch during an outage, set `ALTERNATE` to a second HTTPS directory serving the same signed repository for the same language. For example, use a mainland site as `BASE` and a global copy as `ALTERNATE`, or reverse them. The CLI always starts with `--source`. Both addresses must be distinct after adding the trailing slash. Each site must meet the [hosting requirements](#serving-files).
+
+```bash
+pair=("${args[@]}" --mirror "$ALTERNATE")
+"$TALOS" bundle download "${pair[@]}"
+```
+
+Review the new `preview`. Check `source`, `mirror.source` and the possible receipts in `proposed_selection` and `mirror.selection`. With `mirror.cached` set to true, both routes reuse the same local file after verification. The original source is retained and the alternate selection is null. A blocked preview permits trust changes alone. The approval domain is `talos.language-download.mirror.v1`. Adding, removing, editing or reordering the sites changes the approval, as does a change between fetching and reusing a file. The responding `metadata_source` appears outside the preview so a change in availability alone keeps the approval valid.
+
+After reviewing this pair, set `PAIR_APPROVAL` manually to its displayed digest. Repeat the same command with that decision.
+
+```bash
+"$TALOS" bundle download "${pair[@]}" --approve "$PAIR_APPROVAL"
+"$TALOS" bundle status talos-language-rust --root "$STORE"
+```
+
+The JSON result reports the installed ID in `selected_inactive`, the final `metadata_source` and the actual `target_source`. A cache hit reports `cache_reused: true` and a null target source. Reinstalling after uninstall can select a new supplier while preserving the original version receipt and the [removal exclusion](LOCAL-BUNDLES.md#record-exclusions).
+
+Only a temporary DNS failure, refused connection, network timeout with time left or a valid HTTP 502, 503 or 504 can trigger the switch. The second site must reproduce the metadata already read during the current inspection, including any absent next root. An interrupted transfer restarts at byte zero. The client stays on that site for the rest of the command. A certificate error, redirect, missing required file, short response, signature or digest failure, conflicting metadata, cancellation or exhausted budget stops the command. If the first site is unreachable, signed freshness checks cannot tell you whether it has a newer release.
+
 ## Serving files
 
 Use a direct HTTPS directory on the default port with a lowercase public DNS hostname and a simple path of ASCII letters, numbers, dots, hyphens and underscores separated by single slashes. The CLI supplies a trailing slash if missing. No user information, explicit port, IP literal, query, fragment, percent escapes, dot segments or redirects are allowed. Publish the [signed repository layout](../decisions/117-signed-offline-bundle-installation.md#signed-repository-profile) using [TBND target names and custom schema 2](../decisions/118-tbnd.md#signed-identity-and-migration). Preserve numbered roots. Return a complete 404 for the absent next root and complete 200 responses for required files. Disable content encoding. An HTML fallback for a missing root fails verification.
 
-The command checks public addresses and TLS hostnames, uses no ambient proxy or credentials and sends only the requested repository paths. It does not send local paths, source text, project names or model credentials. DNS and connection setup each have a five-second limit within one 30-second cooperative deadline per invocation. A blocked local filesystem call can take longer. The client permits up to 64 historical roots including the first, 32 new roots per inspection, 1 MiB per metadata response, 16 MiB of metadata in total and 137 requests including both checks and the single target. The signed size can be at most 128 MiB. A mirror change requires a new preview and the same initial pin. Use [offline installation](OFFLINE-BUNDLES.md) if direct access is unavailable.
+The command checks public addresses and TLS hostnames, uses no ambient proxy or credentials and sends only the requested repository paths. It does not send local paths, source text, project names or model credentials. DNS and connection setup each have a five-second limit within one 30-second cooperative deadline per invocation. A blocked local filesystem call can take longer. The client permits up to 64 historical roots including the first, 32 new roots per inspection, 1 MiB per metadata response, 16 MiB of metadata in total and 137 requests for one site including both checks and the single target. With an alternate, both sites share the same deadline and metadata budget, including bytes read before a timeout. Each primary request has at most half the remaining time. Replaying one inspection and restarting the file raises the request ceiling to 206. Each of at most two file attempts is bounded by the signed size of at most 128 MiB. Changing either site requires a new preview and the same initial pin. Use [offline installation](OFFLINE-BUNDLES.md) if direct access is unavailable.
 
 ## Compatibility and recovery
 

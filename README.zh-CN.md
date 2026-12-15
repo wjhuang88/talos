@@ -250,6 +250,9 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。
+要优先使用大陆站点，把它填在 `--source`。也可以在预览和确认两次命令中都加上
+[`--mirror "$ALTERNATE"`](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)，核对两个地址和顺序后再确认。
+首选站临时不可用时，Talos 最多切换一次。验证失败会停止下载。
 普通启动不会下载语言包。当前没有预置的生产根或正式下载地址。
 
 离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
