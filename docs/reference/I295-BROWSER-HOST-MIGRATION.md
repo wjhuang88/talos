@@ -1,6 +1,6 @@
 # I295 Browser Host Migration
 
-Status: local implementation candidate; not released or accepted as complete.
+Status: [I295](../iterations/I295-web007f-frame-aware-browser-contract.md) completed the host contract in [#683](https://github.com/wjhuang88/talos/pull/683). Native browser integration remains open under [#452](https://github.com/wjhuang88/talos/issues/452).
 Decision: [ADR-086](../decisions/086-frame-aware-browser-invocation-boundary.md).
 Acceptance owner: [I295](../iterations/I295-web007f-frame-aware-browser-contract.md).
 
@@ -106,6 +106,21 @@ cargo test -p talos-runtime --locked --test i295_browser_host
 
 The example discovers a cross-origin child, authorizes one exact press, and rejects its reference
 after invalidation. The Runtime integration tests cover opt-in registration, default denial,
-explicit approval and shutdown of an in-flight executor. Neither is a native browser or a claim
-that the full mandatory conformance matrix has passed. External independent host consumption,
-the remaining conformance evidence and exact-head review remain I295 completion gates.
+explicit approval and shutdown of an in-flight executor.
+
+To check the public adapter from a [separate Cargo workspace](../../tests/fixtures/browser-host-external/Cargo.toml),
+run these commands from the repository root with the pinned toolchain. The offline commands
+require the registry index and packages in the local Cargo cache. For a fresh cache, run
+`cargo fetch --locked --manifest-path tests/fixtures/browser-host-external/Cargo.toml` first.
+
+```sh
+cargo metadata --locked --offline --format-version 1 --manifest-path tests/fixtures/browser-host-external/Cargo.toml
+cargo run --locked --offline --manifest-path tests/fixtures/browser-host-external/Cargo.toml
+```
+
+The [external example](../../tests/fixtures/browser-host-external/src/main.rs) uses a deterministic
+executor. It checks default denial, exactly one authorized wait and denial through the managed
+adapter without a second dispatch. A successful run prints
+`external browser host: explicit authorization and default denial passed`.
+These checks require no browser process. The [fixture lock](../backlog/active/WEB-007-F1-browser-host-lock.md)
+is independent of the application lock.

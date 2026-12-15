@@ -1,8 +1,8 @@
 # WEB-007-F1 Restore the locked external BrowserHost example
 
-Status: In Progress upon merge of #1325
+Status: Review
 
-[WEB-007 / #452](WEB-007-optional-managed-browser-tool-core.md) retains the host contract. [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) needs a working downstream check before migrating a Browser backend to [the receiving project](https://github.com/wjhuang88/talos-plugins/issues/9). This infrastructure task keeps the existing opt-in [external consumer](../../../tests/fixtures/browser-host-external/Cargo.toml) runnable. It introduces no product behavior or numbered iteration. The assignment is ineffective until its reviewed governance PR reaches main.
+[WEB-007 / #452](WEB-007-optional-managed-browser-tool-core.md) retains the host contract. [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) needs a working downstream check before migrating a Browser backend to [the receiving project](https://github.com/wjhuang88/talos-plugins/issues/9). This infrastructure task keeps the existing opt-in [external consumer](../../../tests/fixtures/browser-host-external/Cargo.toml) runnable. It introduces no product behavior or numbered iteration. [#1325](https://github.com/wjhuang88/talos/pull/1325) established the assignment on main at `e04d759e`.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: In Progress upon merge of #1325
 | Source Issue | #452 |
 | Governance Claim PR | #1325 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | #1325 must record independent technical review, passing checks and the maintainer's separate decision because the reviewer shares the GitHub account. |
+| Authorization Evidence | [#1325](https://github.com/wjhuang88/talos/pull/1325) merged after [independent review](https://github.com/wjhuang88/talos/pull/1325#issuecomment-7711947056), [CI](https://github.com/wjhuang88/talos/actions/runs/49377675104) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1325#issuecomment-7721118629). The implementation needs its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Prove locked external execution, preserve existing versions and leave native delivery with #452 and #1189. |
@@ -30,7 +30,7 @@ cargo metadata --locked --offline --format-version 1 --manifest-path tests/fixtu
 cargo run --locked --offline --manifest-path tests/fixtures/browser-host-external/Cargo.toml
 ```
 
-In a disposable export, `cargo update --offline --workspace --manifest-path tests/fixtures/browser-host-external/Cargo.toml` retained all 371 existing package versions. It supplied just `rmcp 3.2.0` and `futures-executor 0.3.34` with the root lock's registry checksums and the missing edges from `talos-tools` and `futures`. The fixture ran successfully. A package-specific update also changed Windows resolution, so reject that broader diff. This independent workspace changes its dependency graph and requires a claim. No implementation has been submitted.
+In a disposable export, `cargo update --offline --workspace --manifest-path tests/fixtures/browser-host-external/Cargo.toml` retained all 371 existing package versions. It supplied just `rmcp 3.2.0` and `futures-executor 0.3.34` with the root lock's registry checksums and the missing edges from `talos-tools` and `futures`. The fixture ran successfully. A package-specific update also changed Windows resolution, so reject that broader diff. This independent workspace changes its dependency graph and requires a claim.
 
 ## Acceptance and recovery
 
@@ -45,3 +45,11 @@ No product dependency, runtime, API, permission, schema, process carrier, Browse
 Retain I164 paused and I249 deferred. I277, I302 and I318 remain in Review for human or device evidence. I324 remains blocked on a production decision. Keep I334 and I340 with their CLI, SDK and provider owners, I359, I360 and I362 with Computer, I363 with Git, I364 with hosted MCP and I375 with Bundle removal. No separate Blocked header was found. The open candidates #1089, #1293, #1322, #1323 and #1324 leave this fixture untouched. Keep the language Test Kit, guest builds and the Browser implementation outside the assignment.
 
 Read the [collaboration procedure](../../sop/AGENT-COLLABORATION.md), [testing guide](../../sop/TESTING.md), [frame boundary](../../decisions/086-frame-aware-browser-invocation-boundary.md), [conditional backends](TOOL-014-conditional-tool-backends.md), [plugin boundary](../../decisions/027-plugin-runtime-boundary.md) and [fixture source](../../../tests/fixtures/browser-host-external/src/main.rs).
+
+## Candidate verification on 2026-12-15
+
+On Linux x86_64 at `507ae02e617cf272a2abf61f50ad32f2ffe9145a`, Cargo 1.99.0 rejected locked offline metadata with exit 101 because the fixture lock needed an update. Repeating the workspace update above changed only [the fixture lock](../../../tests/fixtures/browser-host-external/Cargo.lock). The application lock and both manifests stayed unchanged.
+
+Compared all 371 prior records by name, version and source. Every checksum and dependency list matched after accounting for the two additional edges. Both new registry packages matched the versions, sources and checksums in the root lock. Locked metadata resolved the same 373 identities as the updated lock. Its SHA-256 changed from `8d493a2ad02a702a83afeef03d777ed47627aab29f7404044fd560777e65b201` to `d6e9f1b0830e50b88fb6ef03cda0cd25c46660bc7412d80c299c6ba61870b17b`.
+
+The [guide commands](../../reference/I295-BROWSER-HOST-MIGRATION.md#runnable-local-example) passed offline. The external fixture observed one authorized call and default denial. The I295 example rejected the invalidated reference. Both Runtime tests and all 71 browser executor tests passed. Keep the production carrier and native browser evidence open under #1189 and #452.
