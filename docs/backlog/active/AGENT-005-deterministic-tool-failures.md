@@ -1,6 +1,6 @@
 # AGENT-005 Repeated deterministic tool failures
 
-Status: Proposed activation / Unclaimed
+Status: In Progress upon merge of #1348
 
 [Issue #1346](https://github.com/wjhuang88/talos/issues/1346) reports that repeated Windows process startup failures consumed the turn's tool budget. [TOOL-029](TOOL-029-windows-child-environment.md) covers the specific environment error. This separate request concerns the shared agent loop across hosts and tools.
 
@@ -8,22 +8,22 @@ Status: Proposed activation / Unclaimed
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | AGENT-005 report consecutive equivalent tool failures in the threshold result and support recovery in the same turn |
+| Claimed At | 2026-12-15 |
 | Source Issue | #1346 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1348 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) covers documentation only. Require both validators, applicable CI and the maintainer decision. Review the implementation separately. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Demonstrate feedback at the threshold and recovery within the same turn. |
 
 ## Scope
 
-[Issue #1346](https://github.com/wjhuang88/talos/issues/1346) requires a tool result on the failure that reaches the host threshold. The model can continue immediately. Keep the existing checks for repeated successful calls, authorization, cancellation and provider limits. Coordinate with [AGENT-004](AGENT-004-turn-tool-count.md) and #1342 on the shared loop. That work owns the cumulative budget.
+[Issue #1346](https://github.com/wjhuang88/talos/issues/1346) requires a tool result on the failure that reaches the host threshold. The model can continue immediately. [I381](../../iterations/I381-tool-failure-feedback.md) implements [ADR-130](../../decisions/130-tool-failure-feedback.md). Keep the existing checks for repeated successful calls, authorization, cancellation and provider limits. Coordinate with [AGENT-004](AGENT-004-turn-tool-count.md) and #1342 on the shared loop. That work owns the cumulative budget.
 
 ## Acceptance
 

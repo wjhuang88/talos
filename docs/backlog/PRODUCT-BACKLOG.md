@@ -6,7 +6,7 @@
 
 [TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
 
-[AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / #1346 proposes immediate feedback on repeated tool failures. Proposed activation / Unclaimed. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
+[AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 covers immediate feedback on repeated tool failures. In Progress on merge of #1348. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
 
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 

@@ -1,0 +1,34 @@
+# I381 Immediate feedback on repeated tool failures
+
+Status: Active upon merge of #1348
+
+[AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / [#1346](https://github.com/wjhuang88/talos/issues/1346) lets the model recover from repeated tool failures in one turn. The claim, activation and [ADR-130](../decisions/130-tool-failure-feedback.md) take effect together on merge to main.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | AGENT-005 report consecutive equivalent tool failures in the threshold result and support recovery in the same turn |
+| Claimed At | 2026-12-15 |
+| Source Issue | #1346 |
+| Governance Claim PR | #1348 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1348](https://github.com/wjhuang88/talos/pull/1348) covers documentation only. Require both validators, applicable CI and the maintainer decision. Review the implementation separately. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-15 |
+| Handoff / Release Condition | Demonstrate feedback at the threshold and recovery within the same turn. |
+
+## Selection and dependencies
+
+Inventory on 2026-12-15 at `1fbfe4c176ea73a96ee09bb5e10f3c2d1f36f21d` retains I164 paused, I249 Planned and deferred, I277, I302 and I318 in Review for visual, Windows and device evidence, and I324 blocked on the Git decision. No other Blocked header was present. Keep I334 on CLI and SDK parity, I340 on provider authorization (#1089), I359/I360/I362 on Computer, I363 on native Git, I364 on hosted MCP (#1330), I377 on session leases and I380 on the language mirror. I376 closed in #1344. I379 covers the separate Windows repair in #1347.
+
+Under [change control](../sop/CHANGE-CONTROL.md), this new outcome preserves I378 and its cumulative count change in #1342. Both touch the shared loop. Compare the latest target and #1342 before integrating, preserve completed edits and repeated successful call protection, and run both sets of regressions on the combined code when available. Leave all permission and process boundaries with their current owners.
+
+## Execution and acceptance
+
+1. Verify the claim on main, read the [story](../backlog/active/AGENT-005-deterministic-tool-failures.md#required-reads) and demonstrate the old third-call stop with a failing regression. Exercise the shared agent with a scripted provider and a counted tool.
+2. Demonstrate [every acceptance case](../backlog/active/AGENT-005-deterministic-tool-failures.md#acceptance). Verify tool IDs, the next provider request, history, a final answer after repeated suppression, transient retries and cancellation. Document the default, host controls and provider cost in the [README](../../README.md) and [Chinese README](../../README.zh-CN.md).
+3. Use the pinned toolchain, locked focused tests, formatting, strict Clippy, both governance validators and `./scripts/release_preflight.sh`. Require applicable CI, API and behavioral review and a separate merge decision. If recovery or unrelated protection regresses, revert the change and repeat both sets of tests. Record the implementation commit before closure.
