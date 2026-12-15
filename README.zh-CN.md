@@ -799,10 +799,15 @@ Rust 应用可以依赖 `talos-runtime` crate，在不链接 Talos CLI 或 TUI c
 `RuntimeHandle::shutdown()` 仍然保留，并在清理未完成时返回 `ShutdownIncomplete`，不会伪报
 成功。
 
+持久化 Session 的独占租约覆盖 Turn 终态写入和有序清理。成功关闭后可立即尝试重新打开，
+其他进程也可能先取得租约。仅收到取消终态时，租约仍然有效。如果仍有工作任务持有租约，
+或运行时无法确认解锁，`ShutdownReport::actor()` 返回
+`ShutdownActorOutcome::LeaseReleaseFailed`，`is_complete()` 为假。发生崩溃后，
+操作系统可能需要等继承的文件句柄关闭才能释放锁。
+
 在 actor 自己完成持久化协调后，关闭流程会在同一个总 deadline 内，按固定顺序且仅执行
 一次构建期冻结的 Talos 自有资源 finalizer。`ShutdownReport::finalizers()` 只包含固定标识和
-类型化结果，不支持嵌入方任意 callback 或调用方提供的报告文本。当前默认组合不安装资源
-finalizer。
+类型化结果，不支持嵌入方任意 callback 或调用方提供的报告文本。默认组合包含后台任务清理。
 
 注册的工具默认会经过权限包装。在 headless 嵌入模式下，未解决的 `Ask` 决策会被拒绝，
 除非 embedder 提供更窄的 allow-list 规则。

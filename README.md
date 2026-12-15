@@ -1378,6 +1378,13 @@ shutdown fence closes, new SDK submissions return typed `RuntimeClosing` without
 existing consuming `RuntimeHandle::shutdown()` remains available and returns
 `ShutdownIncomplete` instead of reporting incomplete cleanup as success.
 
+A durable Session remains exclusive through turn finalization and ordered cleanup.
+After successful shutdown you can immediately try to reopen it. Another process may win
+that race. A cancelled turn alone does not release the Session. If a worker still holds
+the lease or the runtime cannot verify unlock, `ShutdownReport::actor()` returns
+`ShutdownActorOutcome::LeaseReleaseFailed` and `is_complete()` is false. After a crash,
+OS cleanup may wait for inherited file handles to close.
+
 When the pending journal is genuinely absent, pausing unstarted work during shutdown returns zero
 without initializing SQLite or creating its parent directories. This is an operation snapshot; later
 admission by another store instance remains durable, and Running records keep their existing state.
@@ -1385,7 +1392,7 @@ admission by another store instance remains durable, and Running records keep th
 After actor-owned durable reconciliation, shutdown runs a build-time frozen set of Talos-owned
 resource finalizers once in fixed order under the same total deadline. `ShutdownReport::finalizers()`
 contains only fixed identifiers and typed outcomes; arbitrary embedder callbacks and caller-provided
-report text are not supported. The current default composition installs no resource finalizers.
+report text are not supported. The default composition includes background job cleanup.
 
 Registered tools are permission-wrapped by default. In headless embedding, unresolved `Ask`
 decisions are denied unless the embedder supplies policy or an approval handler. `AlwaysApprove`
