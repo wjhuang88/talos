@@ -31,6 +31,8 @@ The [model setup wizard](../../../crates/talos-cli/src/main.rs) and the presence
 
 ## Decisions before activation
 
+The [first setup proposal](../../proposals/PLUGIN-002-I-first-setup.md) outlines one review of the selected downloads, recovery across restarts and an empty-set control after uninstall. The decisions below remain open.
+
 1. Name each eligible package and capability, compatible version and target, official publisher, independently authenticated initial root, allowed origins and regional mirrors. Establish a verified non-language profile and a host retrieval path for it. Keep the language allowlist exact. The [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/main/docs/migration.md) owns the actual packages, signatures and independent releases.
 2. Specify the interactive setup event, supported host surfaces, per-user scope, what constitutes a completed setup and how existing installations upgrade. Distinguish skip, durable opt-out, exclusion, interrupted setup and explicit retry. Decide how concurrent clients coordinate and how recovery works across host versions before writing persistent state.
 3. Decide how the user reviews the set. [ADR-077](../../decisions/077-consented-on-demand-bundle-resolution.md) requires consent bound to each exact identity, version, source and integrity digest. Unattended installation requires a reviewed policy change. A distribution default, an empty configuration or prior use of a different package cannot supply approval.
