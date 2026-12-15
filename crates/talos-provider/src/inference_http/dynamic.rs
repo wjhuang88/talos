@@ -240,6 +240,8 @@ struct Sender {
     client: Client,
     #[cfg(test)]
     backoff_started: tokio::sync::Notify,
+    #[cfg(test)]
+    before_admission: Option<tokio::sync::Barrier>,
 }
 
 impl Sender {
@@ -254,6 +256,8 @@ impl Sender {
             client,
             #[cfg(test)]
             backoff_started: tokio::sync::Notify::new(),
+            #[cfg(test)]
+            before_admission: None,
         })
     }
 
@@ -369,6 +373,12 @@ impl Sender {
                 .insert(header::AUTHORIZATION, bearer(material)?);
             Ok::<(), AdmissionError>(())
         })??;
+        // A test can stop here after credential attachment and outside B's lock.
+        #[cfg(test)]
+        if let Some(gate) = &self.before_admission {
+            gate.wait().await;
+            gate.wait().await;
+        }
         // Final admission: B resamples expiry and checks generation/revision while
         // holding its gate; the callback checks cancellation/deadline after sampling.
         // No lock survives this synchronous operation or spans HTTP I/O.

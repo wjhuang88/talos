@@ -257,3 +257,13 @@ C10 sender review and executable coverage
 | Private dynamic path | dynamic.rs seals the authorized request before dispatch. The 25 inference_http tests include lease admission, substitution, replay budgets and cancellation. No host activation added. |
 
 Synchronized main through #1321 (`5c4641855a2f8fa2ac0a299bd01e2ec8f7d57a70`). Verified the 24 I340 and 62 upstream changed paths were disjoint and all 2,555 merged tree entries matched the expected union before adding the test. Rust 1.99.0 workspace formatting passed. In a disposable workspace copy excluding Desktop to avoid its pending Git dependencies, `cargo test --locked -p talos-provider` passed 384 unit, 51 integration and 2 doc tests. The new integration test passed Clippy with warnings denied. No shipped manifest or lockfile change. Full workspace CI and independent technical/security review on the new head remain required.
+
+### Stage 23 — Final admission ordering and generation replacement (2026-12-15)
+
+[CI #5759](https://github.com/wjhuang88/talos/actions/runs/49322356437) passed all 12 jobs on retry at `9b9ecae5eaf8af4a531643284339af3d3e761b33`. GitHub returned HTTP 503 during the initial Issue reconciliation. Copilot reported no inline findings and requested independent review of the B/C boundary. That review remains open.
+
+C03 now exercises the interval between header attachment and final admission. A test-only two-phase barrier pauses the sender outside B's lock. The test changes one condition at a time, then releases the same sealed request. Revocation, generation replacement, revision replacement, expiry, shutdown, cancellation and deadline exhaustion must each return the expected redacted error with zero POSTs at both destinations. A fresh L2 under the still-valid binding must send exactly once. No barrier or new suspension point is compiled into the production path.
+
+C04 now also replaces the enrollment while L1 is on the wire and before the 401 arrives. The retired binding must not acquire again or resend. A separate same-generation L2 case permits replay with the existing replacement and checks that no third acquisition occurs. C07 still bounds local cancellation after admission without claiming physical recall of admitted bytes.
+
+Rust 1.99.0, disposable workspace excluding Desktop, synthetic credentials and loopback only. All 26 inference_http tests passed. Removing only the second with_current_credential call in the disposable copy failed lease_changes_after_attachment_are_rejected_at_final_admission on Revoke. After restoring the check, 385 unit tests, 51 integration tests and 2 doctests passed. Independent security sign-off and CI on the new candidate remain required.

@@ -237,3 +237,7 @@ Stage 20 verification on the source tree of `f549ef5000e29b8b1490b86cd1486fbacfb
 ### Stage 21–22 — C08 and C10 verification (2026-12-14)
 
 CI #5751 passed 12/12 at `97e5287867b5218fa3a6aa26b2e82fbad2512d29`. The [owner](../backlog/active/PROVIDER-003-C-final-request-authorization.md) records request header sensitivity, Bedrock dispatch signature comparison, the per-sender review and 27 additional direct public adapter calls. The scoped non-Desktop workspace passed 384 Provider unit tests, 51 integration tests and 2 doc tests. Pending full CI on the updated candidate and independent technical/security review. No completion or merge authorization claimed.
+
+### Stage 23 — B/C admission race verification (2026-12-15)
+
+CI #5759 passed 12/12 on retry for the prior head. See the [owner](../backlog/active/PROVIDER-003-C-final-request-authorization.md) for the seven post-attachment C03 cases, the missing-check negative control and the C04 delayed 401 generation replacement. No production behavior change. Independent security review remains open.

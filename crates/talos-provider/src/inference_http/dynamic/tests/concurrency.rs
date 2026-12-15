@@ -54,7 +54,7 @@ async fn reply(socket: &mut TcpStream, response: &[u8]) {
 
 #[tokio::test]
 async fn delayed_401_replay_observes_replacement_or_revocation() {
-    for revoke in [false, true] {
+    for (revoke, replace_profile) in [(false, false), (true, false), (false, true)] {
         let fixture = Fixture::new();
         let l1 = fixture.lease().await;
         let (listener, url) = listener().await;
@@ -73,7 +73,13 @@ async fn delayed_401_replay_observes_replacement_or_revocation() {
         let wire = async {
             let mut first = accept(&listener, "Bearer i340-synthetic-bearer").await;
             // L1 is on the wire; no response has been emitted yet.
-            let replacement = if revoke {
+            let replacement = if replace_profile {
+                fixture
+                    .resolver
+                    .replace_profile(fixture.spec.profile, &[fixture.spec])
+                    .expect("replace profile");
+                None
+            } else if revoke {
                 fixture
                     .resolver
                     .revoke_profile(fixture.spec.profile)
@@ -414,4 +420,167 @@ async fn truncated_response_after_delivery_is_terminal_without_replay() {
         .resolver
         .validate_current(fixture.binding, lease, deadline())
         .expect("transport failure preserves the lease");
+}
+
+#[tokio::test]
+async fn lease_changes_after_attachment_are_rejected_at_final_admission() {
+    #[derive(Clone, Copy, Debug)]
+    enum Change {
+        Revoke,
+        ReplaceProfile,
+        ReplaceLease,
+        Expire,
+        Shutdown,
+        Cancel,
+        Deadline,
+    }
+
+    let mut a = mockito::Server::new_async().await;
+    let mut b = mockito::Server::new_async().await;
+    let origin = a
+        .mock("POST", mockito::Matcher::Any)
+        .with_status(307)
+        .with_header("location", &b.url())
+        .expect(0)
+        .create_async()
+        .await;
+    let target = b
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    for change in [
+        Change::Revoke,
+        Change::ReplaceProfile,
+        Change::ReplaceLease,
+        Change::Expire,
+        Change::Shutdown,
+        Change::Cancel,
+        Change::Deadline,
+    ] {
+        let fixture = Fixture::new();
+        let lease = fixture.lease().await;
+        let mut sender =
+            Sender::new(Destination::fixture(fixture.binding, endpoint(&a)).expect("destination"))
+                .expect("sender");
+        sender.before_admission = Some(tokio::sync::Barrier::new(2));
+        let gate = sender.before_admission.as_ref().expect("gate");
+        let (cancel, signal) = cancellation_pair();
+        let binding = authority(fixture.binding);
+        let expires = deadline();
+        let operation = sender.send(
+            &fixture.resolver,
+            &binding,
+            lease,
+            request(endpoint(&a)),
+            expires,
+            signal,
+        );
+        let mut replacement = None;
+        let mutate = async {
+            gate.wait().await;
+            let expected = match change {
+                Change::Revoke => {
+                    fixture
+                        .resolver
+                        .revoke_profile(fixture.spec.profile)
+                        .expect("revoke");
+                    CredentialError::Revoked
+                }
+                Change::ReplaceProfile => {
+                    fixture
+                        .resolver
+                        .replace_profile(fixture.spec.profile, &[fixture.spec])
+                        .expect("replace");
+                    CredentialError::Revoked
+                }
+                Change::ReplaceLease => {
+                    assert_eq!(
+                        fixture
+                            .resolver
+                            .invalidate_if_current(fixture.binding, lease)
+                            .expect("invalidate"),
+                        Invalidation::Invalidated
+                    );
+                    let l2 = fixture.lease().await;
+                    assert_ne!(lease, l2);
+                    replacement = Some(l2);
+                    fixture
+                        .resolver
+                        .validate_current(fixture.binding, l2, expires)
+                        .expect("current L2");
+                    CredentialError::Stale
+                }
+                Change::Expire => {
+                    fixture.clock.elapsed.store(100, Ordering::SeqCst);
+                    CredentialError::Stale
+                }
+                Change::Shutdown => {
+                    fixture.resolver.shutdown(expires).await.expect("shutdown");
+                    CredentialError::Revoked
+                }
+                Change::Cancel => {
+                    cancel.send_replace(true);
+                    CredentialError::Cancelled
+                }
+                Change::Deadline => {
+                    tokio::time::pause();
+                    tokio::time::advance(Duration::from_secs(6)).await;
+                    CredentialError::Deadline
+                }
+            };
+            gate.wait().await;
+            expected
+        };
+        let (outcome, expected) = tokio::time::timeout(Duration::from_secs(15), async {
+            tokio::join!(operation, mutate)
+        })
+        .await
+        .expect("bounded admission");
+        if matches!(change, Change::Deadline) {
+            tokio::time::resume();
+        }
+        let error = outcome.as_ref().expect_err("no stale dispatch");
+        assert!(!format!("{error:?} {error}").contains("i340-synthetic"));
+        assert!(
+            matches!(outcome, Err(AdmissionError::Credential(error)) if error == expected),
+            "{change:?}"
+        );
+        assert_eq!(
+            fixture.source.0.load(Ordering::SeqCst),
+            1 + usize::from(matches!(change, Change::ReplaceLease))
+        );
+        origin.assert_async().await;
+        target.assert_async().await;
+        if let Some(l2) = replacement {
+            sender.before_admission = None;
+            let positive = a
+                .mock("POST", "/inference")
+                .match_query(mockito::Matcher::Exact("wire=one".into()))
+                .match_header("authorization", "Bearer i340-synthetic-replacement")
+                .match_body(PAYLOAD)
+                .expect(1)
+                .with_status(200)
+                .create_async()
+                .await;
+            let (_keep_alive, fresh) = cancellation_pair();
+            let response = sender
+                .send(
+                    &fixture.resolver,
+                    &binding,
+                    l2,
+                    request(endpoint(&a)),
+                    deadline(),
+                    fresh,
+                )
+                .await
+                .expect("fresh dispatch");
+            assert_eq!(response.status(), 200);
+            positive.assert_async().await;
+            positive.remove_async().await;
+            origin.assert_async().await;
+            target.assert_async().await;
+            assert_eq!(fixture.source.0.load(Ordering::SeqCst), 2);
+        }
+    }
 }
