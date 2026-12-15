@@ -916,9 +916,13 @@ The composer wraps long input to the terminal width. `Shift+Enter` inserts a new
 modified-key reporting; `Ctrl+J` is the portable newline fallback for terminals or multiplexers
 that do not support the protocol.
 
-Press `Esc` during an active turn to request cancellation. `Ctrl+C` clears the
-composer locally; with an empty idle composer, press `Ctrl+C` twice to exit
-Talos. A graceful exit restores terminal input and display modes. If Talos is unavoidably hard
+A turn can continue past 50 tool calls without asking you to resume. Repeated
+calls with unchanged arguments can still pause a turn. Permissions, tool timeouts
+and context limits still apply. Long turns can use more time, memory and paid
+model requests. Press `Esc` during an active turn to request cancellation.
+
+`Ctrl+C` clears the composer locally. With an empty idle composer, press `Ctrl+C`
+twice to exit Talos. A graceful exit restores terminal input and display modes. If Talos is unavoidably hard
 killed and the shell remains in a raw or mouse-reporting state, run `reset` or open a fresh terminal.
 
 If you type a message while the model is still processing, it queues automatically and is sent
