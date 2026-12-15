@@ -608,3 +608,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## I375 Uninstall one managed Bundle
 
 [I375](I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) / [PLUGIN-002-L](../backlog/active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed uninstall, version leases and recovery.
+
+## I376 Remember local language revocation
+
+[I376](I376-managed-language-revocation.md) / [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) under #1189 becomes Active with [ADR-127](../decisions/127-managed-language-revocation.md) and claim [#1333](https://github.com/wjhuang88/talos/pull/1333) only on main. Verify that clearing an exclusion cannot revive prior approvals or bindings. Keep the other language available.

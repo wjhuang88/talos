@@ -30,6 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [127: Local revocation across language calls](127-managed-language-revocation.md) | Proposed | #1189 [I376](../iterations/I376-managed-language-revocation.md) effective on merge of #1333. |
 | [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Accepted | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) effective with #1321 at `5c464185`. |
 | [125: Explicit session use of installed languages](125-managed-language-session.md) | Accepted | #1189 [I374](../iterations/I374-managed-language-session.md) effective with #1318 at `b5faf6b0`. |
 | [124: Operator changes to Bundle exclusions](124-bundle-policy.md) | Accepted | #1189 explicit policy updates in [I373](../iterations/I373-bundle-policy.md) under #1316. No removal or activation. |

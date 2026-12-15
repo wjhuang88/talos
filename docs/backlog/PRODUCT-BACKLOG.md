@@ -24,6 +24,8 @@
 
 [PLUGIN-002-L](active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed [I375](../iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed removal after the final version lease. See [ADR-126](../decisions/126-managed-bundle-uninstall.md) and [claim #1321](https://github.com/wjhuang88/talos/pull/1321).
 
+[PLUGIN-002-M](active/PLUGIN-002-M-managed-language-revocation.md) / [I376](../iterations/I376-managed-language-revocation.md) becomes In Progress on merge of #1333. Remember local exclusions across calls without interrupting the other managed language. Require a fresh session approval for a revoked language.
+
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
 [PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) is in Review under claim #1284. The workflow is in #1285. Binary publication and pinned consumer CI remain open.
