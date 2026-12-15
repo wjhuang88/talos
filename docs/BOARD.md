@@ -1,4 +1,4 @@
-[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Planned / Unclaimed.
+[I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows child environments for `exec` and PowerShell. Active and Claimed on merge of #1343.
 
 [I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes removing the cumulative 50-call stop. Active and Claimed only on merge of #1337.
 

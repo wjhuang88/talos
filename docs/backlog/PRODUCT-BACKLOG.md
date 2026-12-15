@@ -1,4 +1,4 @@
-[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 covers Windows private environment entries. Ready / Unclaimed. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
+[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 covers Windows private environment entries. In Progress on merge of #1343. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
 
 [AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 proposes continuing useful tool calls past 50 in one turn. In Progress only on merge of #1337.
 

@@ -1,6 +1,6 @@
 # I379 Windows child environment inheritance
 
-Status: Planned
+Status: Active upon merge of #1343
 
 [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / [#1341](https://github.com/wjhuang88/talos/issues/1341) enables Windows users to run `exec` and PowerShell even when a private entry appears in the inherited environment between launches. Assignment and activation take effect together on merge to main.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-029 filter inherited Windows private entries for foreground and background shell tool launches |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-15 |
 | Source Issue | #1341 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Pending |
+| Governance Claim PR | #1343 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1343](https://github.com/wjhuang88/talos/pull/1343) covers documentation only. Require both validators, applicable CI and the maintainer decision. Independent security review remains mandatory for the implementation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify both Windows tools, parent isolation and strict validation before closure. |

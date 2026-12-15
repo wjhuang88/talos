@@ -1,4 +1,4 @@
-[I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows command startup with private environment entries. Planned / Unclaimed.
+[I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 covers Windows command startup with private environment entries. Active and Claimed on merge of #1343.
 
 [I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 proposes a turn with more than 50 tool calls and unchanged repeated-call protection. Active and Claimed only on merge of #1337.
 
