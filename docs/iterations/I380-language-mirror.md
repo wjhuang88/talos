@@ -1,6 +1,6 @@
 # I380 Download one language from an approved alternate
 
-Status: Active upon merge of #1345
+Status: Review
 
 [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) lets an operator preview and install one language when only a regional copy is reachable. The [decision](../decisions/129-language-mirror.md) and the assignment require review and merge before work starts.
 
@@ -16,7 +16,7 @@ Status: Active upon merge of #1345
 | Source Issue | #1189 |
 | Governance Claim PR | #1345 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) requires independent security and API review, applicable CI and a separate maintainer decision on the reviewed commit. The implementation requires its own review and decision. |
+| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) merged at [1fbfe4c1](https://github.com/wjhuang88/talos/commit/1fbfe4c176ea73a96ee09bb5e10f3c2d1f36f21d) after [technical review](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727304858) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727431722). The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Verify source binding, single-switch recovery, actual provenance and refusal on trust failures. |
@@ -34,3 +34,20 @@ Inventory at `1942ae3f1569ad25cad91f6acb27bce1c84f6e8c` on 2026-12-15 retains I1
 3. Update [English](../../README.md) and [Chinese](../../README.zh-CN.md) instructions, the [language download guide](../reference/LANGUAGE-DOWNLOAD.md), [architecture](../reference/ARCHITECTURE.md), owners and indexes. Describe both the direct regional route and the ordered alternate, visible sources, limits, safe retry and offline recovery. Withdraw the option if authorization, origin reporting or recovery regresses. Preserve trust and installed bytes.
 
 Run pinned formatting, locked plugin and CLI tests, reduced features, strict Clippy, [Windows MSVC checks](../sop/LOCAL-DEV.md), both governance checks and `./scripts/release_preflight.sh`. Require independent security and API review, applicable native CI, five platform Kit checks and file verification, and a separate maintainer decision. Record commands and results, hashes for both language inputs, reproducible failure controls and any residual before closing the assignment.
+
+## Local verification on 2026-12-15
+
+The assignment became effective in [#1345](https://github.com/wjhuang88/talos/pull/1345) at `1fbfe4c1`. The single-source control passed with the same signed files. The earlier parser rejected `--mirror`. The candidate accepted it in either flag order and kept the original one-source approval separate. The [library cases](../../crates/talos-plugin/src/signed/tests/mirror_tests.rs) interrupt each of the eleven request positions on a fresh install. They check replay of successful roles and the absent next root, refusal of stale approvals, competing installation, release conflicts, withdrawal, retained receipts and local reuse. A cache change after the final inspection originally caused an unapproved file request. Comparing against the reviewed cache state now stops both changes before reading a target. A second control reproduced a retained version conflict that prevented review of a withdrawal. The operator can now approve the verified trust change alone.
+
+The [CLI cases](../../crates/talos-cli/src/bundle/transport/tests/mirror.rs) use two loopback TLS servers, separate temporary certificates and private stores. They check connection refusal, certificate rejection, gateway status, timeouts, cancellation, response framing, body limits, exact request paths and headers. A gateway reply with an unsupported transfer coding originally triggered a switch. Paired downloads now reject it and conflicting framing. An independent review found that a malformed internationalized alternate could pass the ASCII checks and reach the primary. The two-server regression reproduced the request. Both bases now pass the CLI URL parser before any DNS lookup. The invalid pair reaches neither server. No test authority or loopback override is available in a production build.
+
+Use the [producer CI download](https://github.com/wjhuang88/talos-plugins/actions/runs/49477609321) after checking the 20-file manifest with SHA-256 `29935d417797143dcf8e5491e6fcc808b55594c5e7eaa79dc8eb3bca7056319d`. Set `TALOS_TEST_LANGUAGE_REPOSITORIES` to its extracted signed directory. Set `TALOS_TEST_RUST_ROOT_SHA256` and `TALOS_TEST_PYTHON_ROOT_SHA256` to the independently checked test pins for this run. Run `cargo test --locked -p talos-cli --bin talos both_orders_cold_warm_upgrade_and_offline_rollback -- --nocapture` before test metadata expires. The built-in disposable test repositories run without environment variables. Both orders, both site preferences, upgrades, local reuse and offline rollback passed with these TBND files.
+
+| Language | Version | Bytes | SHA-256 |
+|---|---|---:|---|
+| Rust | 0.3.0 | 535922 | `c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210` |
+| Rust | 0.3.1 | 535922 | `d3e8b39221c1fa188e564752acfcfd592a0594c10351e30aaaecd492dea39167` |
+| Python | 0.3.0 | 430942 | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` |
+| Python | 0.3.1 | 430942 | `434183dead130701d085b9e2975703b949248f762a2f1a7367828ec25e695cb8` |
+
+The fixtures do not establish reachability in mainland China. Keep regional publication and three-carrier evidence with the parent. Backfill the implementation PR in both claims at closeout.
