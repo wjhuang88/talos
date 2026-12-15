@@ -30,7 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [131: Installed language publisher](131-installed-publisher.md) | Proposed | #1189 [I382](../iterations/I382-installed-publisher.md) covers offline comparison with an empty shipping table. |
+| [131: Installed language publisher](131-installed-publisher.md) | Proposed | #1189 [I382](../iterations/I382-installed-publisher.md) covers offline comparison with an empty shipping table under [#1360](https://github.com/wjhuang88/talos/pull/1360). |
 | [130: Immediate feedback on repeated tool failures](130-tool-failure-feedback.md) | Accepted | #1346 [I381](../iterations/I381-tool-failure-feedback.md) effective with #1348 at `e890466e`. |
 | [129: One approved alternate for language downloads](129-language-mirror.md) | Accepted | #1189 [I380](../iterations/I380-language-mirror.md) under [#1345](https://github.com/wjhuang88/talos/pull/1345). |
 | [128: Remove the fixed tool count stop](128-turn-tool-count.md) | Proposed | #1336 [I378](../iterations/I378-turn-tool-count.md) effective on merge of #1337. |

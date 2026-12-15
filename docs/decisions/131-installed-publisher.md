@@ -1,6 +1,6 @@
 # ADR-131 Recognize an installed language release offline
 
-Status: Proposed for [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent security and API review, a separate maintainer decision and merge of the claim.
+Status: Proposed for [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent security and API review, a separate maintainer decision and merge of [#1360](https://github.com/wjhuang88/talos/pull/1360).
 
 ## Problem
 
@@ -14,7 +14,7 @@ Each future entry names the approved publisher, one [canonical language and sole
 
 1. Reuse the bounded, read-only managed [language inspection](../../crates/talos-plugin/src/signed/session.rs) in `talos-plugin` behind `signed-bundles`. Take one consistent view of the verified selection, receipt, trust, policy and actual file. Recheck the evidence and clock before returning. Respect the [inventory bounds](120-local-bundle-discovery.md#bounded-inspection), conflicts, exclusion, removal, freshness, withdrawal, cancellation and concurrent change checks. Return failure when local eligibility cannot be established. Never join independent command results or deserialize an approval preview to infer identity.
 2. On success, show only the verified language and package identity, initial pin, exact release fields above, earliest expiry and the comparison outcome. Distinguish an absent host record, a different initial root, a different release under the same root and an exact match. Display the recognized publisher only on an exact match. An absent record leaves room for independent operator verification. A mirror change or an offline copy does not change the publisher. The result describes evidence available locally at inspection time. It cannot reveal a later remote withdrawal.
-3. Keep this view separate from existing status output and [session consent](125-managed-language-session.md). Emit no source path, approval digest, raw metadata or private material. A completed comparison can return an explicit mismatch. Missing or unsafe inputs and unresolved state must exit unsuccessfully without an affirmative result. No network, modification, execution, capability registration or permission change. Preserve existing public types, approval bytes and on-disk formats.
+3. Keep this view separate from existing status output and [session consent](125-managed-language-session.md). Emit no source path, approval digest, raw metadata or private material. Return a successful comparison with an explicit outcome even for a mismatch or absent entry. Exit status alone cannot establish a match. Missing or unsafe inputs and unresolved state must exit unsuccessfully without an affirmative result. No network, modification, execution, capability registration or permission change. Preserve existing public types, approval bytes and on-disk formats.
 
 ## Release boundary
 

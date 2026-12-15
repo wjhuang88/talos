@@ -1,6 +1,6 @@
 # PLUGIN-002-O Identify the publisher of an installed language
 
-Status: Ready
+Status: In Progress
 
 An operator needs to know whether an installed Rust or Python package matches a release recognized by this copy of Talos. Two publishers can sign the same file under different roots. The [observed inventories](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7741641656) were identical. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) owns this distinction under [#1189](https://github.com/wjhuang88/talos/issues/1189).
 
@@ -8,15 +8,15 @@ An operator needs to know whether an installed Rust or Python package matches a 
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-O read-only comparison of one installed language against the host distribution's publisher record |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-16 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1360 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) requires independent security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed commit. Effective only on merge. The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify independent roots, exact package comparison, refusal on uncertainty and unchanged local state. Keep production entries and offers with #1189. |
