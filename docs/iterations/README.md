@@ -91,6 +91,8 @@ All four child implementations are merged, ending with Bedrock #1009.
 [I321](I321-store-002-capability-contract-foundation.md): governance #908 and implementation #909 merged; exactly seven typed capability IDs, metadata-only registry requests and authority inventory, no functional provider binding or local storage migration. #670 OPEN for C/D/E/F.
 ## I334 / ARCH-035 E3a — effective claim, partial accepted source, accepted startup/selector parity / Memory accepted
 
+[I377](I377-session-lease-release.md) / ARCH-035-A / #1305 becomes Active / Claimed on merge of #1335. I334 retains parent review under #995.
+
 **I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
 
 
