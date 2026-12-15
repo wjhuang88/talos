@@ -651,6 +651,24 @@ jobs:
             exit 1
           }
 
+      - name: Verify SDK provider recovery and standalone interrupt on Windows
+        # Workspace defaults omit local-storage. Require both named tests to pass.
+        shell: pwsh
+        run: |
+          $tests = @(
+            'tests::i334_sdk_provider_fault_allows_explicit_recovery',
+            'tests::i334_sdk_durable_standalone_interrupt'
+          )
+          $output = @(cargo test --locked -p talos-runtime --features local-storage --lib -- --exact --format pretty --color never @tests)
+          $result = $LASTEXITCODE
+          $output | Write-Output
+          if ($result -ne 0) { exit $result }
+          foreach ($test in $tests) {
+            if ($output -cnotcontains "test $test ... ok") {
+              throw "Missing passing SDK test on Windows: $test"
+            }
+          }
+
       - name: Diagnose concurrent SQLite WAL path spelling
         # Run after workspace tests even when they failed; retain both outcomes.
         if: ${{ !cancelled() }}
