@@ -102,12 +102,12 @@ async fn hook_activity_does_not_manufacture_file_progress() {
 }
 
 #[tokio::test]
-async fn progress_preserves_total_budget_and_noncommand_repeat_limits() {
-    for scenario in ["budget", "edit_loop", "read_loop", "one_change"] {
+async fn real_progress_continues_past_fifty_but_repetition_still_stops() {
+    for scenario in ["progress", "edit_loop", "read_loop", "one_change"] {
         let root = tempfile::tempdir().expect("root");
         std::fs::write(root.path().join("source.txt"), "0").expect("source");
         let mut responses = vec![];
-        for i in 0..if scenario == "budget" { 26 } else { 4 } {
+        for i in 0..if scenario == "progress" { 26 } else { 4 } {
             if scenario != "one_change" || i == 0 {
                 responses.push(call(i*2, "edit", if scenario == "edit_loop" {
                     serde_json::json!({"path":"source.txt","old_string":"","new_string":"a"})
@@ -125,30 +125,28 @@ async fn progress_preserves_total_budget_and_noncommand_repeat_limits() {
                 serde_json::json!({"message":"same"}),
             ));
         }
+        responses.push(text_done_events("verified"));
         let agent = Agent::new(
             Arc::new(MockModel::new(responses)),
             editing_registry(root.path()),
         );
         // Exercise non-streaming batch execution too.
         let text = agent.run("work".into()).await.expect("bounded");
-        assert!(
-            text.contains(if scenario == "budget" {
-                "limit"
-            } else {
-                "repeated"
-            }),
-            "{scenario}: {text}"
-        );
+        if scenario == "progress" {
+            assert_eq!(text, "verified");
+        } else {
+            assert!(text.contains("repeated"), "{scenario}: {text}");
+        }
         if scenario == "edit_loop" {
             assert!(text.contains("'edit'"));
         }
         if scenario == "read_loop" {
             assert!(text.contains("'echo'"));
         }
-        if scenario == "budget" {
+        if scenario == "progress" {
             assert_eq!(
                 std::fs::read_to_string(root.path().join("source.txt")).expect("source"),
-                "25"
+                "26"
             );
         }
     }
@@ -302,15 +300,9 @@ async fn completed_real_edits_allow_repeated_command_validation() {
 
 #[tokio::test]
 async fn protection_stops_are_streamed_and_persisted_once() {
-    for budget in [false, true] {
-        let responses = (0..if budget { 51 } else { 3 })
-            .map(|i| {
-                call(
-                    i,
-                    "echo",
-                    serde_json::json!({"message": if budget { i } else { 0 }}),
-                )
-            })
+    for distinct in [0, 52] {
+        let responses = (0..distinct + 3)
+            .map(|i| call(i, "echo", serde_json::json!({"message": i.min(distinct)})))
             .collect();
         let agent = Agent::new(Arc::new(MockModel::new(responses)), registry());
         let prepared = agent
@@ -330,7 +322,7 @@ async fn protection_stops_are_streamed_and_persisted_once() {
             .run_prepared_session_turn(prepared, tx, Some(snap_tx), None, None)
             .await;
         let reason = result.expect("guard preserves completed work");
-        assert!(reason.contains(if budget { "limit" } else { "repeated" }));
+        assert!(reason.contains("repeated"));
         let mut texts = vec![];
         while let Ok(event) = rx.try_recv() {
             if let AgentEvent::TextDelta { delta } = event {
@@ -355,7 +347,7 @@ async fn protection_stops_are_streamed_and_persisted_once() {
                 .iter()
                 .filter(|m| matches!(m, Message::Tool { .. }))
                 .count(),
-            if budget { 50 } else { 2 }
+            distinct + 2
         );
     }
 }
