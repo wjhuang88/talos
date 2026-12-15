@@ -1,6 +1,8 @@
 # I377 Session lease release after SDK interruption
 
-Status: Review
+Status: Complete
+
+Completion Commit: 7a2f79fdb59771ea8a0ba4e684e8bb6f88cd5f4f
 
 [ARCH-035-A](../backlog/active/ARCH-035-A-sdk-interrupt-lease-retention.md) owns #1305. Deliver immediate exclusive Session reacquisition after successful shutdown in talos-runtime. Update SDK shutdown rustdoc and README.md with lifecycle and error behavior. Keep #897 and I334 under #995 for parent parity and independent review.
 
@@ -49,7 +51,7 @@ The SDK is the delivery surface. Validate through RuntimeBuilder, both original 
 
 On macOS arm64 the first tests against the claim merge failed with exit 101. The live child descriptor blocked the first acquisition after the final logical owner dropped. The child-close control passed. A separate probe acquired during ordered cleanup and failed the SDK test. Both regressions passed after the change. The full locked Session run passed 481 tests. Runtime local-storage passed 113 library tests and one vector source test on macOS and Linux arm64. The initial Linux I300 checkout fixture required a consistent Git installation. Selecting /usr/lib/git-core first resolved the path mismatch. The Linux lease suite passed 14 tests as a non-root user after isolating the injected unlock failure's last-close assertion from concurrent forks.
 
-The final code also passed all 14 macOS lease tests and the MSVC cross-check for Session and Runtime tests with `cargo xwin check --locked --tests -p talos-session -p talos-runtime --features talos-runtime/local-storage --target x86_64-pc-windows-msvc`. The cross-check used LLVM 21.1.8. Native Windows execution remains a separate gate.
+The final code also passed all 14 macOS lease tests and the MSVC cross-check for Session and Runtime tests with `cargo xwin check --locked --tests -p talos-session -p talos-runtime --features talos-runtime/local-storage --target x86_64-pc-windows-msvc`. The cross-check used LLVM 21.1.8. See the native Windows results below.
 
 On macOS 26.5.2 build 25F84 arm64, the final diagnostic repeated the real fork experiment with the same child handshake and a single acquisition. In each of the four pre-exec cases the first attempt succeeded while `lsof` still showed the child and the new parent owner on the same device and inode. The four post-exec controls also succeeded and only the parent retained the anchor. No historical runner recorded equivalent descriptor evidence.
 
@@ -64,13 +66,23 @@ The final macOS pressure diagnostic used three threads of 20 hardened true comma
 
 Final local archive `i377-final-native.tgz` SHA256 `ed4de32da6724b008d1705e5a328da335cfa254ece080aa0ab9a43c1b879df5e` contains the overlay patches, per-case logs, diagnostic binary hashes, both pre-fix regression failures and the 200-observation matrix. There were 127 overlaps including 86 full spans. The span ends at the timestamp just after acquisition. Timings alone cannot establish descriptor inheritance.
 
-Earlier pressure archive before the process check was extended to recovery SHA256 `7552d679fb89fe3df7ecee87234875155a84bf73653c86dc76d47f2057c2b8ed`. Pre-fix fork and timing archive SHA256 `25278855fe0c94e07a346f2b3c6f8368523cd49a84337901f6600dbbbf0c70bc`. These timing samples do not identify a historical CI holder. Exact candidate native CI including Windows, Copilot disposition, independent technical/security review, maintainer decision and final CAS remain open.
+Earlier pressure archive before the process check was extended to recovery SHA256 `7552d679fb89fe3df7ecee87234875155a84bf73653c86dc76d47f2057c2b8ed`. Pre-fix fork and timing archive SHA256 `25278855fe0c94e07a346f2b3c6f8368523cd49a84337901f6600dbbbf0c70bc`. These timing samples do not identify a historical CI holder.
+
+## Delivery and verification on main
+
+[#1349](https://github.com/wjhuang88/talos/pull/1349) merged as [7a2f79fd](https://github.com/wjhuang88/talos/commit/7a2f79fdb59771ea8a0ba4e684e8bb6f88cd5f4f) on 2026-12-15. The actor task hands the lease to the shutdown coordinator through its result. The coordinator retains custody through ordered cleanup on both interrupt paths. The SDK documentation and both READMEs explain successful transfer and incomplete shutdown. I377 is Complete / Closed on publication of this record. The I334 owner retains #897 and #995.
+
+[CI #5817](https://github.com/wjhuang88/talos/actions/runs/49497371504/attempts/1) passed all 12 jobs on `ebe7f8db9119c71224afcc41dbbf8255cc6ce838`. [Copilot](https://github.com/wjhuang88/talos/pull/1349#pullrequestreview-6347120006) reported no open findings. The [native results](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7729966787) identify the test names and log lines. Linux passed nine named checks. Windows and macOS passed the same nine plus provider recovery. Both original interrupt tests ran each binding and retained immediate reacquisition. The worker, live-child, stale-close, failure and process-death checks passed. The inherited-guard PID assertions run on Unix.
+
+The local macOS workspace preflight passed 6,096 tests with zero failures. The existing isolated Git helper ran through its passing parent. All four external SDK configurations and the SQLite consumer passed. The local archive `i377-1349-evidence.tgz` has SHA256 `cd0fa0c9d5a540a38d349fc2131d344295e395aa9d6b770eb0d8545fe6f01056`.
+
+The independent I334 Agent reviewed both the implementation and main `3e0e06f5c5296cd632fa322d4982689e3c1086ab` using the shared GitHub identity. [Seven integration tests](https://github.com/wjhuang88/talos/pull/1349#issuecomment-7729115861) passed on macOS against tree `d6ef4c72d6ff90517225fc34b9681defed51e0d7`. The merged tree matches. Cleanup still relies on cooperative task cancellation. A crash may leave the lock held until inherited handles close. The controlled fork establishes a sufficient mechanism. Historical CI attribution remains REPRODUCED BUT UNRESOLVED.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | ARCH-035-A / I377 final Session runtime lease release and immediate reacquisition across both SDK interrupt paths |
@@ -78,7 +90,7 @@ Earlier pressure archive before the process check was extended to recovery SHA25
 | Source Issue | #1305 |
 | Governance Claim PR | #1335 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | #1335 merged 86897df43bcc06c97c2ba76fe6b9b46b6e3910f1 after review 7726564951, CI 49468066905, maintainer decision 7724699923 and CAS 7726716656 |
-| Implementation PR | Not started |
+| Authorization Evidence | #1335 merged at 86897df43bcc06c97c2ba76fe6b9b46b6e3910f1 after review 7726564951, CI 49468066905, decision 7724699923 and CAS 7726716656. [#1349](https://github.com/wjhuang88/talos/pull/1349) passed [I334 technical and security review](https://github.com/wjhuang88/talos/pull/1349#issuecomment-7729640652), [target review](https://github.com/wjhuang88/talos/pull/1349#issuecomment-7729645450) and [CI #5817](https://github.com/wjhuang88/talos/actions/runs/49497371504). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1349#issuecomment-7730198223) covered only the implementation head. [Final CAS](https://github.com/wjhuang88/talos/pull/1349#issuecomment-7730219298) passed. |
+| Implementation PR | #1349 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Reviewed implementation on main with native three-platform evidence, owner closure and I334 handoff |
+| Handoff / Release Condition | I377 delivered the lease fix on main. I334 retains #897 and parent acceptance under #995. |
