@@ -1051,7 +1051,9 @@ process can still race between that check and rename.
   through `powershell.exe -NoProfile -NonInteractive` on Windows. Command tools are
   non-interactive: stdin is closed unless an `exec` pipe supplies data, and Unix children are
   detached from the TUI controlling terminal, so password prompts fail instead of reading from
-  the composer.
+  the composer. On Windows, each `exec` or PowerShell launch skips inherited private
+  entries such as `=ExitCode` and keeps drive directories such as `=C:`. Talos leaves
+  the parent environment intact and rejects malformed `exec` environment overrides.
 - Session planning: `todo_create`, `todo_update_status`, `todo_update`, `todo_delete`,
   `todo_add_dependency`, `todo_remove_dependency`, `todo_query` (session-scoped todo state)
 - Session scheduling: `delay` (schedule a one-shot delayed follow-up message; session-scoped, dies on process exit; Execute/Ask permission), `schedule` (schedule a recurring follow-up at a bounded interval 5–3600s; MissedTickBehavior::Delay, no catch-up burst; Execute/Ask permission), `list_scheduled_tasks` (read-only list of active scheduled tasks; shows task ID, kind, and timing only — does not expose message content; Read/Allow), `cancel_scheduled_task` (cancel a scheduled task by ID; Execute/Ask permission)
