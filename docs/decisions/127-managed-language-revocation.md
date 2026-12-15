@@ -1,6 +1,6 @@
 # ADR-127 Remember local revocation for managed languages
 
-Status: Effective under [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) upon review and merge of [#1333](https://github.com/wjhuang88/talos/pull/1333).
+Status: Accepted through [#1333](https://github.com/wjhuang88/talos/pull/1333) at `ae4ef683` for [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md).
 
 ## Reason
 
