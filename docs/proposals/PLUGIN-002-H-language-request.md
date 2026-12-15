@@ -26,7 +26,7 @@ For the first release, include an exact compatibility list in an independently a
 
 Pinning one tested version limits automatic discovery of later releases. Updating this list would require another trusted host distribution. A separately updated catalog would need its own authenticated update and recovery design. Keep [manual downloads](../reference/LANGUAGE-DOWNLOAD.md) available with independent operator verification. Neither a workspace, a mirror, a test key nor a familiar ID can assign official status. With no approved entries the interactive flow stays local.
 
-[Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) supplies signed packages, full root history, matching site inventories and release receipts. Talos owns the official mapping, session context, consent, transport and installation. Allow the user to put the regional site first. Apply [the approved mirror rules](../decisions/129-language-mirror.md) only when the client supports the pair. Show the order and require a fresh review after a change. Preserve [regional field acceptance](PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback).
+[Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) supplies signed packages, full root history, matching site inventories and release receipts. Talos owns the official mapping, session context, consent, transport and installation. Allow the user to put the regional site first. Use two sites only if [ADR-129](../decisions/129-language-mirror.md) is accepted and the client supports a reviewed pair. Show the order and require a fresh review after a change. Preserve [regional field acceptance](PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback).
 
 ## Review and cancellation
 
