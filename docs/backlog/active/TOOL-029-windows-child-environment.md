@@ -1,6 +1,7 @@
 # TOOL-029 Launch Windows commands with private environment entries
 
-Status: Review / Claimed
+**Status**: Complete
+Completion Commit: c74e40946442a1bab416aeb9acd2d0b15a43af7c
 
 [Issue #1341](https://github.com/wjhuang88/talos/issues/1341) reports that both `exec` and `powershell` on Windows x64 stop before process creation in 0.11.7. An inherited name beginning with `=` reappeared after startup cleanup. The actual name and source are unknown. This standalone defect belongs to [I379](../../iterations/I379-windows-child-environment.md).
 
@@ -8,7 +9,7 @@ Status: Review / Claimed
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-029 filter inherited Windows private entries for foreground and background shell tool launches |
@@ -16,10 +17,10 @@ Status: Review / Claimed
 | Source Issue | #1341 |
 | Governance Claim PR | #1343 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1343](https://github.com/wjhuang88/talos/pull/1343) merged at `a2b56f46c56e26fa4801075801f78c14f990d475` after [CI](https://github.com/wjhuang88/talos/actions/runs/49485015999). The implementation requires separate independent security review. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1343](https://github.com/wjhuang88/talos/pull/1343) merged at `a2b56f46c56e26fa4801075801f78c14f990d475` after [CI](https://github.com/wjhuang88/talos/actions/runs/49485015999). [#1347](https://github.com/wjhuang88/talos/pull/1347) passed [independent review](https://github.com/wjhuang88/talos/pull/1347#issuecomment-7729198795), [integration review](https://github.com/wjhuang88/talos/pull/1347#issuecomment-7730518351) and [CI](https://github.com/wjhuang88/talos/actions/runs/49501992542). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1347#issuecomment-7730857493) applied to `a161de69`. |
+| Implementation PR | #1347 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify both Windows tools, parent isolation and strict validation before closure. |
+| Handoff / Release Condition | Both Windows launchers passed native isolation and override tests. |
 
 ## Scope and acceptance
 
@@ -33,6 +34,6 @@ Keep the fix inside the Windows child environment path in `talos-tools`. Preserv
 
 Read [ADR-057](../../decisions/057-windows-powershell-process-boundary.md) for child isolation, [ADR-068](../../decisions/068-windows-job-object-process-ownership.md) for background ownership, the [foreground adapter](../../../crates/talos-tools/src/process_boundary/windows_foreground.rs), [background builder](../../../crates/talos-tools/src/process_boundary.rs), [encoder](../../../crates/talos-tools/src/process_boundary/windows_environment.rs) and [I379 validation plan](../../iterations/I379-windows-child-environment.md#delivery-and-verification).
 
-## Candidate on 2026-12-15
+## Delivery on 2026-12-15
 
-Both command launchers filter the parent snapshot before applying overrides. Explicit snapshots retain their strict encoding rules. See [execution evidence](../../iterations/I379-windows-child-environment.md#execution-on-2026-12-15) for the reproduction and outstanding acceptance.
+Both command launchers filter the parent snapshot before applying overrides. Explicit snapshots retain their strict encoding rules. See [execution evidence](../../iterations/I379-windows-child-environment.md#execution-on-2026-12-15) for the reproduction and native verification.

@@ -1,6 +1,6 @@
 # ADR-130 Immediate feedback on repeated tool failures
 
-Status: Effective on merge of [#1348](https://github.com/wjhuang88/talos/pull/1348).
+Status: Accepted in [#1348](https://github.com/wjhuang88/talos/pull/1348) on 2026-12-15. Implemented in [#1352](https://github.com/wjhuang88/talos/pull/1352).
 
 ## Decision
 

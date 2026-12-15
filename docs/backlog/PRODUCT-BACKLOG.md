@@ -1,12 +1,12 @@
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 covers Windows private environment entries. Review / Claimed under #1343. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
+[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
 
 [AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is in Review under #1337. A turn can complete more than 50 distinct calls in the candidate.
 
 [TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
 
-[AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 covers immediate feedback on repeated tool failures. Review under #1348. The model can change strategy in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
+[AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
 
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
