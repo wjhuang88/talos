@@ -95,8 +95,7 @@ use talos_core::tool::{
 };
 use talos_core::tool::{ToolPresentationPolicy, ToolProvenance, ToolRegistry};
 use talos_plugin::{
-    BudgetKind, HookContext, HookEvent, HookOutcome, HookRegistry, ToolObservation, TurnId,
-    TurnStatus,
+    HookContext, HookEvent, HookOutcome, HookRegistry, ToolObservation, TurnId, TurnStatus,
 };
 use talos_sandbox::SandboxProvider;
 use thiserror::Error;
@@ -171,9 +170,6 @@ pub(crate) struct SteeringBoundaryAcknowledgement {
     pub(crate) projected: tokio::sync::oneshot::Sender<()>,
 }
 
-/// Maximum number of tool calls allowed per turn before budget exhaustion.
-const MAX_TOOL_CALLS_PER_TURN: usize = 50;
-
 /// Maximum number of concurrent read-only tool executions.
 const MAX_CONCURRENT_READ_ONLY: usize = 10;
 
@@ -238,8 +234,8 @@ pub enum AgentError {
     #[error("tool error: {0}")]
     ToolError(String),
 
-    /// The turn exceeds the maximum allowed tool call budget.
-    #[error("turn budget exceeded: maximum of {MAX_TOOL_CALLS_PER_TURN} tool calls per turn")]
+    /// Retained for compatibility. The default agent has no per-turn tool count limit.
+    #[error("turn tool call budget exceeded")]
     TurnBudgetExceeded,
 
     /// The next provider request would exceed the configured model context.
@@ -536,8 +532,8 @@ impl Agent {
     ///
     /// If the model emits tool calls during the turn, they are executed and
     /// results are fed back until the model produces a final text response.
-    /// [`AgentError::TurnBudgetExceeded`] if the tool call budget is exceeded,
-    /// or [`AgentError::DoomLoopDetected`] if a doom loop is detected.
+    /// There is no cumulative tool count limit. The repeated-call guard can
+    /// pause the turn and return an explanation. Completed results stay in history.
     pub async fn run(&self, user_message: String) -> AgentResult<String> {
         let (result, _) = self.run_inner(user_message, vec![], None, None).await;
         result
@@ -957,7 +953,6 @@ impl Agent {
             checkpoint_observer,
             private_replays,
         } = prepared;
-        let mut total_tool_calls: usize = 0;
         let mut doom_tracker: HashMap<(String, String), u32> = HashMap::new();
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
         let mut pending_images = Vec::new();
@@ -1779,27 +1774,6 @@ impl Agent {
                 }
             };
 
-            total_tool_calls += effective_tool_calls.len();
-            if total_tool_calls > MAX_TOOL_CALLS_PER_TURN {
-                let _ = self
-                    .run_hook(
-                        &hook_ctx,
-                        HookEvent::OnBudgetExceeded {
-                            kind: BudgetKind::ToolCalls,
-                            used: total_tool_calls as u64,
-                            limit: MAX_TOOL_CALLS_PER_TURN as u64,
-                        },
-                    )
-                    .await;
-                break 'turn_loop (
-                    Ok(format!(
-                        "Reached the per-turn tool call limit ({MAX_TOOL_CALLS_PER_TURN}). \
-                             All results so far are preserved above — reply \"continue\" to resume."
-                    )),
-                    TurnStatus::BudgetExceeded,
-                );
-            }
-
             // Only completed mutations from a preceding batch count. A proposed
             // same-batch edit is not evidence that validation has new input.
             if protection_progress::take() {
@@ -2377,10 +2351,8 @@ impl Agent {
             }
         };
 
-        if matches!(
-            final_status,
-            TurnStatus::BudgetExceeded | TurnStatus::DoomLoopDetected
-        ) && let Ok(reason) = &result
+        if final_status == TurnStatus::DoomLoopDetected
+            && let Ok(reason) = &result
         {
             let content = private_tokens.project(reason);
             if let Some(tx) = &event_tx {
