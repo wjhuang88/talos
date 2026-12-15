@@ -1,6 +1,8 @@
 # WEB-007-F1 Restore the locked external BrowserHost example
 
-Status: Review
+Status: Complete
+
+Completion Commit: e9b6d7cfc524cdd0c7b7057096521aa052e51136
 
 [WEB-007 / #452](WEB-007-optional-managed-browser-tool-core.md) retains the host contract. [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) needs a working downstream check before migrating a Browser backend to [the receiving project](https://github.com/wjhuang88/talos-plugins/issues/9). This infrastructure task keeps the existing opt-in [external consumer](../../../tests/fixtures/browser-host-external/Cargo.toml) runnable. It introduces no product behavior or numbered iteration. [#1325](https://github.com/wjhuang88/talos/pull/1325) established the assignment on main at `e04d759e`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | WEB-007-F1 synchronize the independent BrowserHost fixture lock with the existing network dependencies |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #452 |
 | Governance Claim PR | #1325 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1325](https://github.com/wjhuang88/talos/pull/1325) merged after [independent review](https://github.com/wjhuang88/talos/pull/1325#issuecomment-7711947056), [CI](https://github.com/wjhuang88/talos/actions/runs/49377675104) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1325#issuecomment-7721118629). The implementation needs its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1325](https://github.com/wjhuang88/talos/pull/1325) merged after [independent review](https://github.com/wjhuang88/talos/pull/1325#issuecomment-7711947056), [CI](https://github.com/wjhuang88/talos/actions/runs/49377675104) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1325#issuecomment-7721118629). [Implementation #1331](https://github.com/wjhuang88/talos/pull/1331) passed [technical review](https://github.com/wjhuang88/talos/pull/1331#issuecomment-7721691780), [CI](https://github.com/wjhuang88/talos/actions/runs/49450567264) and a [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1331#issuecomment-7722896231). |
+| Implementation PR | #1331 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Prove locked external execution, preserve existing versions and leave native delivery with #452 and #1189. |
+| Handoff / Release Condition | Locked execution accepted. Keep native delivery with #452 and #1189. |
 
 ## Reproduction and scope
 
@@ -53,3 +55,9 @@ On Linux x86_64 at `507ae02e617cf272a2abf61f50ad32f2ffe9145a`, Cargo 1.99.0 reje
 Compared all 371 prior records by name, version and source. Every checksum and dependency list matched after accounting for the two additional edges. Both new registry packages matched the versions, sources and checksums in the root lock. Locked metadata resolved the same 373 identities as the updated lock. Its SHA-256 changed from `8d493a2ad02a702a83afeef03d777ed47627aab29f7404044fd560777e65b201` to `d6e9f1b0830e50b88fb6ef03cda0cd25c46660bc7412d80c299c6ba61870b17b`.
 
 The [guide commands](../../reference/I295-BROWSER-HOST-MIGRATION.md#runnable-local-example) passed offline. The external fixture observed one authorized call and default denial. The I295 example rejected the invalidated reference. Both Runtime tests and all 71 browser executor tests passed. Keep the production carrier and native browser evidence open under #1189 and #452.
+
+## Acceptance on 2026-12-15
+
+[#1331](https://github.com/wjhuang88/talos/pull/1331) merged `25dc0907705b7d95a06dc37c98e1063d97386c21` onto `505e3f824cf66c5fe766f1235f7dffec95c63720` at [e9b6d7cf](https://github.com/wjhuang88/talos/commit/e9b6d7cfc524cdd0c7b7057096521aa052e51136). Both parents and tree `8ae2f4cb6debad3cfc682ef18413fa7bcd762b72` match the independent merge calculation. The candidate and the [base](https://github.com/wjhuang88/talos/actions/runs/49454615090) each passed twelve CI checks. On the combined tree the untagged preflight passed 6,087 top-level tests, the external Runtime SDK and SQLite checks and both governance validators. Two existing SEARCH claim warnings remain.
+
+Repeated both [offline commands](#reproduction-and-scope) from the merge with the pinned Rust 1.99.0 toolchain and a populated registry. Metadata resolved all 373 expected package identities. The fixture verified default denial and one authorized call. The [receipt](https://github.com/wjhuang88/talos/issues/452#issuecomment-7722978569) records the unchanged lock digest. This closes only the independent example. [Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9#issuecomment-7722981437) retains backend qualification. The host still needs real authorized execution under #452 and transport under #1189.

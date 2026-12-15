@@ -66,7 +66,7 @@ than invent their own frame authorization. Parent #452 V1 is not silently expand
 ## External host example
 
 [I295](../../iterations/I295-web007f-frame-aware-browser-contract.md) delivered the opt-in
-frame-aware contract in #683. [WEB-007-F1](WEB-007-F1-browser-host-lock.md) tracks the
-independent Cargo lock that stopped the external consumer from running. This follow-up
+frame-aware contract in #683. [WEB-007-F1](WEB-007-F1-browser-host-lock.md#acceptance-on-2026-12-15) restored the
+independent consumer in [#1331](https://github.com/wjhuang88/talos/pull/1331) at `e9b6d7cf`. This follow-up
 leaves V1, process transport, real browser qualification and the receiving
 [plugin task](https://github.com/wjhuang88/talos-plugins/issues/9) open.

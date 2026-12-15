@@ -384,7 +384,7 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 
 | Item | State | Owner Doc | Gate |
 |---|---|---|---|
-| External BrowserHost example / #452 | Review / Claimed via #1325 | [WEB-007-F1](backlog/active/WEB-007-F1-browser-host-lock.md#candidate-verification-on-2026-12-15) | Locked execution passed with all 371 previous package versions retained. |
+| External BrowserHost example / #452 | Complete / Closed | [WEB-007-F1](backlog/active/WEB-007-F1-browser-host-lock.md#acceptance-on-2026-12-15) | #1331 at `e9b6d7cf` passed locked execution with all 371 previous versions retained. Real browser delivery remains open. |
 | Protected zero-key compatibility helpers / SEARCH-001-K | Complete / Closed | [SEARCH-001-K](backlog/active/SEARCH-001-K-compat-fallback-ownership.md) / [I317](iterations/I317-search-compat-fallback-ownership.md) / #850 | Existing Completion Commit `e32ea0a6220889e8346676d368110310171e2cce` (#860); CI3862 8/8, independent security review no blockers and CAS passed; #624 remains Open, legacy dependency retained. |
 | Explicit search provider overrides / SEARCH-001-H | Complete / Closed | [SEARCH-001-H](backlog/active/SEARCH-001-H-explicit-search-overrides.md) / [I314](iterations/I314-search-explicit-overrides.md) / #832 | Completion Commit `9ba327728bfc87775ed31740d58636ba73a5c68e` (#842); CI3800 8/8, independent security review no blockers, CAS passed. Parent #624 and E/F/G/I remain separate. |
 | Whole-request compaction / T4 | Complete / Closed | [I312](iterations/I312-whole-request-compaction.md) | #818 merged `65500a869`; eight CI jobs, independent review and CAS passed. |
