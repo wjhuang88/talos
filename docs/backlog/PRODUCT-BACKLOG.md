@@ -1,4 +1,4 @@
-[PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
+[PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
 [TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
 

@@ -1,6 +1,8 @@
 # PLUGIN-002-N Approve one alternate language repository
 
-Status: Review
+Status: Complete
+
+Completion Commit: 3f65498286add0d4b50859c1edcde2fa65a74a46
 
 A user can reach the regional repository while the global site is down. [#1189](https://github.com/wjhuang88/talos/issues/1189) calls for installation in this situation without changing who may publish the package. Let an operator request one version of Rust or Python from two named copies and authorize one bounded switch. Keep the existing one-source command available.
 
@@ -8,7 +10,7 @@ A user can reach the regional repository while the global site is down. [#1189](
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-N one approved alternate HTTPS source for a single language download |
@@ -16,10 +18,10 @@ A user can reach the regional repository while the global site is down. [#1189](
 | Source Issue | #1189 |
 | Governance Claim PR | #1345 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) merged at [1fbfe4c1](https://github.com/wjhuang88/talos/commit/1fbfe4c176ea73a96ee09bb5e10f3c2d1f36f21d) after [technical review](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727304858) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727431722). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) merged at [1fbfe4c1](https://github.com/wjhuang88/talos/commit/1fbfe4c176ea73a96ee09bb5e10f3c2d1f36f21d) after [technical review](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727304858) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727431722). [Implementation #1350](https://github.com/wjhuang88/talos/pull/1350) passed [security and API review](https://github.com/wjhuang88/talos/pull/1350#issuecomment-7732834260), [native CI](https://github.com/wjhuang88/talos/actions/runs/49526256662) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49526256622). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1350#issuecomment-7736317301) applied to `19c19982`. |
+| Implementation PR | #1350 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify source binding, single-switch recovery, actual provenance and refusal on trust failures. |
+| Handoff / Release Condition | Source binding, recovery and refusal verified. Production distribution and mainland trials remain with #1189. |
 
 ## Baseline and dependencies
 
@@ -47,4 +49,8 @@ Read the [regional contract](../../proposals/PLUGIN-002-official-delivery-contra
 
 The [operator guide](../../reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate) describes how to review an ordered pair. The [library](../../../crates/talos-plugin/src/signed/download/mirror.rs) verifies the signed chain and the completed metadata on a switch. The [CLI](../../../crates/talos-cli/src/bundle/transport.rs) controls the two HTTPS connections and the shared budget. A request without `--mirror` keeps its original API and approval domain. No source or pin comes from a configuration default.
 
-The [iteration](../../iterations/I380-language-mirror.md#local-verification-on-2026-12-15) records checks against two controlled origins. A successful installation reports the actual supplier or verified local reuse. A retained conflict blocks the installation but the operator can still review a signed withdrawal. The [parent](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) retains official site selection, production trust, real mainland trials, release and migration. Keep this assignment in Review through independent review, CI, downloaded Kit verification and the maintainer decision.
+The [iteration](../../iterations/I380-language-mirror.md#local-verification-on-2026-12-15) records checks against two controlled origins. A successful installation reports the actual supplier or verified local reuse. A retained conflict blocks the installation but the operator can still review a signed withdrawal. The [parent](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) retains official site selection, production trust, real mainland trials, release and migration.
+
+## Acceptance on 2026-12-15
+
+The [implementation](https://github.com/wjhuang88/talos/pull/1350) merged at [3f654982](https://github.com/wjhuang88/talos/commit/3f65498286add0d4b50859c1edcde2fa65a74a46) under [ADR-129](../../decisions/129-language-mirror.md). The [iteration](../../iterations/I380-language-mirror.md#acceptance-on-2026-12-15) records the reviewed change and validation. An operator can try a regional copy first and authorize one switch on temporary failure. Verification failures stop the command. The [producer](https://github.com/wjhuang88/talos-plugins/issues/4) retains publication and [replica checks](https://github.com/wjhuang88/talos-plugins/pull/64). Keep #1189 open for production trust, regional service and network trials, setup, activation, migration and release.

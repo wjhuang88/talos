@@ -1,6 +1,6 @@
 # ADR-129 One approved alternate for language downloads
 
-Status: Accepted in [#1345](https://github.com/wjhuang88/talos/pull/1345) for [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189).
+Status: Accepted in [#1345](https://github.com/wjhuang88/talos/pull/1345) for [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Delivered by [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982`.
 
 ## Problem
 
