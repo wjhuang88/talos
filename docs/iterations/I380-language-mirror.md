@@ -1,14 +1,16 @@
 # I380 Download one language from an approved alternate
 
-Status: Review
+Status: Complete
 
-[PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) lets an operator preview and install one language when only a regional copy is reachable. The [decision](../decisions/129-language-mirror.md) and the assignment require review and merge before work starts.
+Completion Commit: 3f65498286add0d4b50859c1edcde2fa65a74a46
+
+[PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) lets an operator preview and install one language when only a regional copy is reachable. The [decision](../decisions/129-language-mirror.md) and assignment took effect in #1345.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-N one approved alternate HTTPS source for a single language download |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1345 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) merged at [1fbfe4c1](https://github.com/wjhuang88/talos/commit/1fbfe4c176ea73a96ee09bb5e10f3c2d1f36f21d) after [technical review](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727304858) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727431722). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1345](https://github.com/wjhuang88/talos/pull/1345) merged at [1fbfe4c1](https://github.com/wjhuang88/talos/commit/1fbfe4c176ea73a96ee09bb5e10f3c2d1f36f21d) after [technical review](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727304858) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1345#issuecomment-7727431722). [Implementation #1350](https://github.com/wjhuang88/talos/pull/1350) passed [security and API review](https://github.com/wjhuang88/talos/pull/1350#issuecomment-7732834260), [native CI](https://github.com/wjhuang88/talos/actions/runs/49526256662) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49526256622). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1350#issuecomment-7736317301) applied to `19c19982`. |
+| Implementation PR | #1350 |
 | Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify source binding, single-switch recovery, actual provenance and refusal on trust failures. |
+| Handoff / Release Condition | Source binding, recovery and refusal verified. Production distribution and mainland trials remain with #1189. |
 
 ## Selection and dependencies
 
@@ -50,4 +52,12 @@ Use the [producer CI download](https://github.com/wjhuang88/talos-plugins/action
 | Python | 0.3.0 | 430942 | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` |
 | Python | 0.3.1 | 430942 | `434183dead130701d085b9e2975703b949248f762a2f1a7367828ec25e695cb8` |
 
-The fixtures do not establish reachability in mainland China. Keep regional publication and three-carrier evidence with the parent. Backfill the implementation PR in both claims at closeout.
+The fixtures do not establish reachability in mainland China. Keep regional publication and three-carrier evidence with the parent.
+
+## Acceptance on 2026-12-15
+
+[Implementation #1350](https://github.com/wjhuang88/talos/pull/1350) merged at [3f654982](https://github.com/wjhuang88/talos/commit/3f65498286add0d4b50859c1edcde2fa65a74a46) on [45aec0e9](https://github.com/wjhuang88/talos/commit/45aec0e9373ff49c165e4bacbbc77c056fce643e). All 25 files in the comparison against current main matched the reviewed tree. Two additional owner labels in the older PR comparison were already present through [#1356](https://github.com/wjhuang88/talos/pull/1356). The [main CI](https://github.com/wjhuang88/talos/actions/runs/49549582554) passed.
+
+The pinned `./scripts/release_preflight.sh` passed 6,120 tests, four SDK configurations and external SQLite checks on `0fc74360`. The subsequent synchronization affected nine documents. Both governance validators passed with two existing search warnings. The original Windows session timeout passed on rerun. The synchronized candidate passed all 12 native checks and five Kit jobs. [Downloaded artifacts](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7733558904) matched all five archives and ten members. The Linux x86_64 musl executable had SHA-256 `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23`.
+
+The [producer run](https://github.com/wjhuang88/talos-plugins/actions/runs/49505566794) matched its 20-file record with SHA-256 `f607e4f80111701147c8c26d1d9b327fd9dad16a6e310d751e7c8904c42d9c7f`. With this run's disposable roots and the four target digests above, the two-origin TLS case passed in both orders. Three offline runs of the plugin repository’s verification script passed. The Rust and Python runs checked five inputs each. The combined run checked nine, for 19 checks including repeated inputs. In 84 separate CLI calls, 32 attempts to substitute another root were rejected without changing the store. Repeat with new test material after expiry. [Published Kit verification](../backlog/active/PLUGIN-002-B-testkit-distribution.md), production sites, trust and mainland trials remain with #1189.
