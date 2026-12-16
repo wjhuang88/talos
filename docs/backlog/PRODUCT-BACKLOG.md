@@ -6,7 +6,7 @@
 
 [AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). A turn can complete more than 50 distinct calls.
 
-[TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks [I383](../iterations/I383-tool-output-continuation.md) in Review after #1366. File continuation and same-turn diagnostic retrieval await final checks and implementation evidence. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
+[TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) and [I383](../iterations/I383-tool-output-continuation.md) completed in #1373 (`93b45517`). Large file reads and authorized command pages passed native checks. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
 
 [PLUGIN-002-O](active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. [Required reads](active/PLUGIN-002-O-installed-publisher.md#required-reads). Completed in [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07` under claim #1360. The host table is empty.
 

@@ -1,6 +1,8 @@
 # I383 Continue reading bounded tool output
 
-Status: Review
+Status: Complete
+
+Completion Commit: 93b45517d00a74b5879aadddaf763f2ab2a082dd
 
 [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) lets a CLI model reach the end of a long file and inspect a command failure without executing the command again. Assignment, activation and [ADR-132](../decisions/132-tool-output-continuation.md) take effect together only on merge of the finalized claim to main.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-028 bounded tool previews, revision-checked file pages and authorized diagnostic retrieval in one turn |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1338 |
 | Governance Claim PR | #1366 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [Independent review](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759875056) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759906010) for #1366 at `ac3fbdd7`. Separate review and merge decision required for this implementation. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent review](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759875056) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759906010) for #1366 at `ac3fbdd7`. [Implementation #1373](https://github.com/wjhuang88/talos/pull/1373) passed [independent review](https://github.com/wjhuang88/talos/pull/1373#issuecomment-7767162435) and [12 CI checks](https://github.com/wjhuang88/talos/actions/runs/49773565000). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1373#issuecomment-7771922633) covers `64c66e09`. |
+| Implementation PR | #1373 |
 | Last Updated | 2026-12-16 |
-| Handoff / Release Condition | Keep this item open until the model can recover omitted output within the approved limits and the checks below pass. |
+| Handoff / Release Condition | Completed file continuation, command retrieval and native validation on main. |
 
 ## Selection and dependencies
 
@@ -47,7 +49,7 @@ The Linux Agent fixture reads a middle marker, denies the next page after revoki
 
 The first formal review identified two regressions. An isolated shell terminated by signal reproduced the false timeout. An oversized successful shell command with optional compression lost the start of stdout. The updated tests verify the separate timeout flag, both stream diagnostics, the short line-compression control and absence of an obsolete export hint.
 
-Keep the issue open for final review, locked workspace preflight, Windows PowerShell and exec checks on the candidate and implementation evidence. Record final validation on the implementation PR.
+The final validation and authorization are recorded on [#1373](https://github.com/wjhuang88/talos/pull/1373).
 
 ## Execution and verification
 
@@ -56,3 +58,11 @@ Keep the issue open for final review, locked workspace preflight, Windows PowerS
 3. Update the [English](../../README.md) and [Chinese](../../README.zh-CN.md) guides, tool schemas, owner and indexes. Record loopback request sizes, returned ranges, peak memory, request admission and all outstanding native evidence here. Keep the issue open until each owner records an existing implementation commit and acceptance passes.
 
 Run pinned formatting, locked agent, tools, sandbox and affected session and client tests, both governance validators and `./scripts/release_preflight.sh`. Follow [local Windows validation](../sop/LOCAL-DEV.md) with MSVC test cross-checks and native Windows PowerShell and exec runs. Require independent technical, API and security review of the actual changes, including capture, permission, isolation and cleanup, plus CI on the proposed commit. Revert the affected code if input bytes change, a cursor skips data or output crosses an authorization boundary. Discard transient state on rollback.
+
+## Mainline verification
+
+On 2026-12-16 main merged `64c66e09` into `59027528`. The remote and local parents and tree `3adbfafcaa813a141f24311fca0468808f108972` matched the trial merge. The three affected runtime crates matched the reviewed candidate. Both governance validators, the 42 focused checks, strict Clippy, locked workspace preflight and the MSVC test cross-check passed. All 12 CI jobs passed.
+
+[Windows](https://github.com/wjhuang88/talos/actions/runs/49773565000/job/153339839411) verified both stream heads and tails, 51,440 bytes lost per PowerShell stream and 1,067,248 per exec stream, and exit 17. The timeout and truncation test passed. Both console host runs passed. Physical desktop focus remains with #1363.
+
+The Linux loopback model also tried to continue after the file moved, became a directory, contained invalid UTF-8 or changed revision. Each request reported an error and returned no stale file data. Command retention has no disk spool. The recovery limits and measured request costs in [candidate evidence](#candidate-evidence) apply on main.

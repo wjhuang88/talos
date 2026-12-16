@@ -1,6 +1,6 @@
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 becomes Active on merge of #1369. Inspect one TUI language route and verify consent for an inactive installation without external tools.
 
-[I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 is in Review after #1366. Follow large file reads and inspect retained command diagnostics within the current turn.
+[I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 completed in #1373 (`93b45517`). Follow large file reads and inspect retained command diagnostics within the current turn.
 
 [I382](I382-installed-publisher.md) / [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. Completed in [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07` under claim #1360. The host table is empty.
 
