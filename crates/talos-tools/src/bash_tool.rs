@@ -150,6 +150,7 @@ fn render_shell(
         pipe: None,
         index: 0,
         exit_code: (!timed_out).then_some(code),
+        timed_out,
         stdout,
         stderr,
         lost: [

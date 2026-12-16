@@ -1,9 +1,8 @@
 #![allow(dead_code)]
 //! Tool output compression (ADR-037 Mechanism A).
 //!
-//! When a tool produces output exceeding a threshold, the content is split into
-//! a model-facing summary and a raw full version. The model gets the summary;
-//! the raw version is stored in SessionMetadata.raw_content for UI display.
+//! Model previews and live display use separate projections. Transient command
+//! output stays out of session metadata.
 
 pub struct ToolOutputCompression {
     pub model_content: String,
@@ -107,9 +106,11 @@ pub(crate) fn command_preview(
             Some(pipe) => format!("pipe[{pipe}] pipe_step[{}]", step.index),
             None => format!("step[{}]", step.index),
         };
-        let status = step
-            .exit_code
-            .map_or_else(|| "[timeout]".into(), |code| format!("exit_code: {code}"));
+        let status = match (step.timed_out, step.exit_code) {
+            (true, _) => "[timeout]".into(),
+            (false, Some(code)) => format!("exit_code: {code}"),
+            (false, None) => "[no exit code]".into(),
+        };
         let header = format!("{title} {status}\n");
         let label = |name, lost| {
             if lost == 0 {
@@ -164,6 +165,33 @@ fn step_preview(content: &str, budget: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn command_preview_distinguishes_signal_from_timeout() {
+        use talos_core::tool::AgentTool;
+        let root = tempfile::tempdir().expect("workspace");
+        let exec = talos_tools::ExecTool::new(root.path().into())
+            .with_timeout(std::time::Duration::from_secs(2));
+        for (ending, expected, excluded) in [
+            ("kill -TERM $$", "[no exit code]", "[timeout]"),
+            ("exec sleep 20", "[timeout]", "[no exit code]"),
+        ] {
+            let command = format!("printf '%5000s' x; printf READY >&2; {ending}");
+            let (result, steps) = talos_sandbox::observe_command_steps(
+                exec.execute(serde_json::json!({"command":"sh","args":["-c",command]})),
+            )
+            .await;
+            assert!(result.is_error);
+            assert!(result.content.len() > 4000);
+            let text = command_preview(&result.content, 4000, &steps);
+            for report in [&text, &result.content] {
+                assert!(report.contains(expected), "missing {expected} in output");
+                assert!(!report.contains(excluded));
+                assert!(report.contains("READY"));
+            }
+        }
+    }
 
     #[cfg(unix)]
     #[tokio::test]

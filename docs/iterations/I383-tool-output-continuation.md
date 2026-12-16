@@ -45,6 +45,8 @@ Initial requests measured 62,633 bytes. The largest child RSS across the run was
 
 The Linux Agent fixture reads a middle marker, denies the next page after revoking either permission and counts one write. The live UI receives the command result. After closing and reopening both session writer variants, replay, JSON, Markdown and raw session bytes contain neither the middle marker nor the output reference. Both exports retain the diagnostic preview. The cache is scoped to the turn, including cancellation. It uses no disk spool. Tests cover both quotas, unavailable pages, stale files, broken UTF-8 positions, changed hook identities and pipe input. The Bubblewrap fixture with two oversized streams observed 51,440 bytes lost per stream and exit 17. It also verifies timeout after a permission diagnostic. Capture places its own loss notice before the retained data. The preview never extracts a byte count from matching child output.
 
+The first formal review identified two regressions. An isolated shell terminated by signal reproduced the false timeout. An oversized successful shell command with optional compression lost the start of stdout. The updated tests verify the separate timeout flag, both stream diagnostics, the short line-compression control and absence of an obsolete export hint.
+
 Keep the issue open for final review, locked workspace preflight, Windows PowerShell and exec checks on the candidate and implementation evidence. Record final validation on the implementation PR.
 
 ## Execution and verification

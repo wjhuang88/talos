@@ -530,6 +530,8 @@ impl Agent {
             }
         } else if !protected
             && self.bash_compression_enabled
+            // Preserve both diagnostic streams before applying the byte limit.
+            && (!is_command || model.len() <= limit)
             && crate::should_compress_shell_output(&observed.call.name)
         {
             compressed = BashOutputCompressor::new().compress(model);

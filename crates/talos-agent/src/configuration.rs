@@ -347,9 +347,9 @@ impl Agent {
 
     /// Enables or disables bash output compression for model context.
     ///
-    /// When enabled, bash tool output exceeding 30 lines is compressed to the
-    /// last 30 lines plus a truncation marker before entering model context.
-    /// The raw output is preserved on the UI event/export surface.
+    /// When enabled, keep the last 30 lines of successful shell output and
+    /// mark earlier omissions. Built-in results over the byte budget use a
+    /// preview of both streams. The UI receives the original display projection.
     ///
     /// Default: disabled (false).
     #[must_use]

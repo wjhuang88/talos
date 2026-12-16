@@ -1111,7 +1111,9 @@ page never runs the command. The oldest entries expire first at eight results or
 per turn, including command details. Ending or cancelling the turn clears the cache.
 The session keeps a preview and omits retrieved pages. Bytes lost during capture are
 unavailable. Narrow searches and request smaller HTTP or document results when prompted.
-Each additional page uses context in the next model request.
+Each additional page uses context in the next model request. When optional shell
+compression is enabled, oversized results still show both streams. A missing exit code
+can mean the process ended by signal. A timeout is reported separately.
 
 For an existing-file edit, add `"retain_backup": true` to retain the original contents.
 The result returns a `recovery_id`; restore with

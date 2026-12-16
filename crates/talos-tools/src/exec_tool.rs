@@ -1291,6 +1291,8 @@ fn append_step_output(
     }
     if let Some(marker) = result.marker {
         output.push_str(&format!("[{marker}]\n"));
+    } else if result.exit_code.is_none() {
+        output.push_str("[no exit code]\n");
     }
     output.push_str(&format!(
         "\nstdout ({} bytes):\n",
@@ -1322,6 +1324,7 @@ fn append_step_output(
         pipe,
         index,
         exit_code: result.exit_code,
+        timed_out: result.marker == Some("timeout"),
         stdout,
         stderr,
         lost: [

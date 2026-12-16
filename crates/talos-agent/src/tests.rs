@@ -5656,6 +5656,67 @@ async fn test_bash_compression_does_not_change_stable_prefix() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+#[allow(deprecated)]
+async fn bash_compression_keeps_both_large_streams_and_capture_loss() {
+    use talos_core::tool::{ToolContribution, ToolContributionSource};
+    let root = tempfile::tempdir().expect("workspace");
+    let mut registry = ToolRegistry::new();
+    registry
+        .register_builtin_contributions([ToolContribution::new(
+            ToolContributionSource::new("talos-tools:bash"),
+            Arc::new(talos_tools::BashTool::new(root.path().into())),
+        )])
+        .expect("builtin");
+    let command = "printf OUT_HEAD; head -c 1100000 /dev/zero | tr '\\000' x; printf OUT_TAIL; { printf ERR_HEAD; head -c 1100000 /dev/zero | tr '\\000' y; printf '%040d' 0 | tr 0 '\\n'; printf ERR_TAIL; } >&2";
+    let (model, captured) = CapturingMessagesModel::new(vec![
+        vec![
+            AgentEvent::TurnStart,
+            AgentEvent::ToolCall {
+                call: ToolCall {
+                    id: "compressed".into(),
+                    name: "bash".into(),
+                    input: serde_json::json!({"command":command}),
+                },
+                provenance: Default::default(),
+                summary_fields: vec![],
+            },
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::ToolUse,
+                usage: Usage::default(),
+            },
+        ],
+        text_done_events("done"),
+    ]);
+    let agent = Agent::new(Arc::new(model), registry).with_bash_compression(true);
+    agent.run("run".into()).await.expect("turn");
+    let captured = captured.lock().expect("messages");
+    let result = captured[1]
+        .iter()
+        .find_map(|m| match m {
+            Message::Tool { result } => Some(result),
+            _ => None,
+        })
+        .expect("provider result");
+    assert!(!result.is_error);
+    assert!(result.content.len() <= 4000);
+    for marker in [
+        "OUT_HEAD",
+        "OUT_TAIL",
+        "ERR_HEAD",
+        "ERR_TAIL",
+        "exit_code: 0",
+    ] {
+        assert!(result.content.contains(marker), "missing {marker}");
+    }
+    assert_eq!(
+        result.content.matches("bytes lost during capture").count(),
+        2
+    );
+    assert!(!result.content.contains("/export"));
+}
+
 #[tokio::test]
 #[allow(deprecated)]
 async fn test_bash_compression_preserves_ui_result_and_compresses_model_context() {
@@ -5718,6 +5779,7 @@ async fn test_bash_compression_preserves_ui_result_and_compresses_model_context(
         })
         .expect("second provider call should include model-facing tool result");
     assert!(model_tool_result.content.contains("first 20 lines omitted"));
+    assert!(!model_tool_result.content.contains("/export"));
     assert!(model_tool_result.content.contains("row-020"));
     assert!(model_tool_result.content.contains("row-049"));
     assert!(!model_tool_result.content.contains("row-000"));

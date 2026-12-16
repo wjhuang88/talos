@@ -66,8 +66,10 @@ pub struct CommandStep {
     pub pipe: Option<usize>,
     /// Zero-based step index in this command or pipe.
     pub index: usize,
-    /// Process status. A timeout has no exit code.
+    /// Exit code when available. Termination by signal can also leave it absent.
     pub exit_code: Option<i32>,
+    /// True only when the supervisor observed a timeout.
+    pub timed_out: bool,
     /// Byte range of rendered standard output.
     pub stdout: std::ops::Range<usize>,
     /// Byte range of rendered standard error.
