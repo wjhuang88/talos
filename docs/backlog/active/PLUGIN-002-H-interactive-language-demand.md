@@ -1,25 +1,25 @@
 # PLUGIN-002-H First interactive request for a language
 
-Status: Intake / Unclaimed
+Status: In Progress on merge of #1369
 
-[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) owns the installation choice. When a user requests an unavailable language in an interactive session, offer the matching official package once. The user can keep working without installing it. This is a future outcome. No iteration, implementation, publisher or network policy is approved here.
+[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) owns the installation choice. When a user requests an unavailable language in an interactive session, offer the matching official package once. The user can keep working without installing it. [I385](../../iterations/I385-language-request.md), this assignment and [ADR-133](../../decisions/133-language-request.md) take effect together only when the reviewed [#1369](https://github.com/wjhuang88/talos/pull/1369) reaches main. Ship an empty publisher table. Test the complete flow with isolated publishers.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | PLUGIN-002-H offer and retrieve one missing language on an interactive request |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PLUGIN-002-H interactive TUI request, review and confirmed inactive installation of one portable language |
+| Claimed At | 2026-12-16 |
 | Source Issue | #1189 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1369 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) requires independent security and API review, applicable checks and a separate maintainer decision for the reviewed commit. Implementation requires its own review and decision. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-15 |
-| Handoff / Release Condition | Verify one-language offers, refusals, retry and inactive installation. Retain routing with #616 and starter installation with I. |
+| Last Updated | 2026-12-16 |
+| Handoff / Release Condition | Verify the local decision, private choices, request limits, revocation, cancellation and inactive installation. Leave production entries, first setup and session use with their respective owners. |
 
 ## What the host can establish today
 
@@ -27,7 +27,9 @@ On Linux x86_64 at [f19d5125](https://github.com/wjhuang88/talos/commit/f19d5125
 
 A separate [build without the two grammars](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7713027086) illustrates why the current session matters. Start with equivalent empty stores, with and without explicit directories declaring `rust` and `python` under different package names. Repeat with both installed and with each installation excluded. For the same store state, the build report and managed inventory agree across runs even when the language calls differ. The [session routes](../../../crates/talos-cli/src/language_routing.rs) identify the chosen provider by canonical language. Never probe guests with source to decide what to offer.
 
-## Decisions before activation
+## Decision and original questions
+
+The [proposal](../../proposals/PLUGIN-002-H-language-request.md) compares download and session previews across policy edits. [ADR-133](../../decisions/133-language-request.md) addresses the following questions for the TUI. Keep production trust and endpoint approval with [the parent](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake). The shipping build can report local facts but has no official package to offer until that separate review.
 
 - Specify which interactive user actions count as a request on each supported surface, how long a skip lasts and how to request an external provider explicitly when a built-in works. Preserve quiet automation, ordinary startup and SDK defaults. A model request, project content, file extension or render failure cannot authorize network access.
 - Establish the approved publisher, per-ID initial root, compatible version selection and direct HTTPS origins including regional mirrors. Keep the initial trust independent of the download source. A familiar ID or an operator-supplied test root cannot identify an official publisher.
@@ -48,10 +50,14 @@ A separate [build without the two grammars](https://github.com/wjhuang88/talos/i
 
 ## Verification and handoff
 
+Run the shipped host with an empty executable search path and no development tools. Exercise signed TBND verification, inactive installation, upgrade, discovery and the [separate session choice](../../decisions/125-managed-language-session.md). Verify real Python and Rust WASM highlighting and symbol results. Repeat the interactive flow against the controlled repository. Check runtime dependencies separately from the producer's build and CI prerequisites.
+
 Exercise `talos-cli`, `talos-tui` and the shared `talos-plugin` checks in private stores with a controlled HTTPS fixture. Assert request paths, bytes, prompt counts, unchanged unrelated files and no source, project path or model credentials sent to a distributor. Cover Rust alone, Python alone, both orders, warm offline reuse, a wrong language, simultaneous requests, interruption, withdrawal and rollback. Prove supported user interfaces directly. Keep print, pipe, RPC and non-interactive inline runs as controls. Withdraw the offer on regression and preserve manual commands and local choices.
 
 [LANG-004 / #616](LANG-004-language-provider-composition-migration-closure.md) retains detection, routing and grammar migration. [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) retains packaging and publication. [First setup](PLUGIN-002-I-official-starter-installation.md) excludes languages. Keep existing built-ins until separately accepted. Update both READMEs, [download instructions](../../reference/LANGUAGE-DOWNLOAD.md) and [language selection](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md) with the implementation.
 
 ## Required Reads
+
+Read [the iteration](../../iterations/I385-language-request.md), [interactive decision](../../decisions/133-language-request.md), [per-language revisions](../../decisions/127-managed-language-revocation.md), [ordered sites](../../decisions/129-language-mirror.md) and [host records](../../decisions/131-installed-publisher.md).
 
 Read the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#language-demand-and-first-run), [defaults](../../decisions/076-language-provider-default-distribution-policy.md), [consent](../../decisions/077-consented-on-demand-bundle-resolution.md), [transport](../../decisions/119-language-download.md), [discovery](../../decisions/120-local-bundle-discovery.md), [capabilities](../../decisions/123-language-capabilities.md), [exclusions](../../decisions/124-bundle-policy.md) and [session scope](../../decisions/125-managed-language-session.md).

@@ -1,4 +1,4 @@
-# 133 Windows console allocation for non-interactive tool commands
+# 134 Windows console allocation for non-interactive tool commands
 
 Status: Proposed for [I384](../iterations/I384-windows-console-visibility.md) under [#1367](https://github.com/wjhuang88/talos/pull/1367). Independent process review and Windows evidence pending.
 

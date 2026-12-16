@@ -82,8 +82,21 @@ code-validation route; changes to root plugin sources or reused talos-text modul
 The opt-in `plugin-acceptance` features require `TALOS_LANGUAGE_BUNDLE_ROOT` pointing to a directory
 containing real `rust/` and `python/` packages; missing artifacts fail instead of silently skipping.
 
-To test a separately built pair without compiling guest sources here, set
-`TALOS_LANGUAGE_BUNDLE_ROOT` to the parent of the two verified development directories and run
+To repeat all six host checks without building guest sources, use the verified development
+directories from a single [plugin build](https://github.com/wjhuang88/talos-plugins/blob/main/docs/language-ci.md).
+Check the source commit, successful delivery job, file lengths and SHA-256 values independently
+before running the guests. Keep the files unchanged throughout the checks. Pass the parent of
+`rust/` and `python/`, each containing `manifest.toml`, `talos-plugin.toml` and `provider.wasm`.
+
+```sh
+bash scripts/validate_language_consumers.sh /path/to/bundles
+```
+
+The script runs the same two host examples and four consumer tests as the full build.
+It leaves the input directories in place. Signed `.tbnd` installation and publisher verification
+have [separate checks](../docs/reference/OFFLINE-BUNDLES.md).
+
+For the CLI lifetime test alone, set `TALOS_LANGUAGE_BUNDLE_ROOT` to the verified parent and run
 
 ```sh
 cargo test --locked -p talos-cli --features plugin-acceptance --bin talos language_routing::integration::two_real_guests_keep_independent_lifetimes -- --exact

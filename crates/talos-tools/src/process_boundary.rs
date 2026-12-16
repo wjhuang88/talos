@@ -1261,7 +1261,7 @@ fn create_windows_job_native_checked(
         observe!("before_process");
         let mut flags =
             CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
-        // ADR-133. GetConsoleWindow takes no inputs. Only inspect its borrowed
+        // ADR-134. GetConsoleWindow takes no inputs. Only inspect its borrowed
         // handle for null. Preserve attached consoles, including pseudoconsoles.
         if command.non_interactive_tool
             && windows_sys::Win32::System::Console::GetConsoleWindow().is_null()

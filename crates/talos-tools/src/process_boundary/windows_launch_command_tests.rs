@@ -1,7 +1,7 @@
 use super::*;
 
 // Exercise the production foreground and background adapters in an isolated
-// console-less host. Only the fixture host uses DETACHED_PROCESS (ADR-133).
+// console-less host. Only the fixture host uses DETACHED_PROCESS (ADR-134).
 #[cfg(feature = "shell")]
 #[tokio::test]
 async fn console_visibility_in_command_hosts() {
@@ -19,7 +19,7 @@ async fn console_visibility_in_command_hosts() {
     let cwd = std::env::current_dir().expect("test workspace");
     let exec = crate::ExecTool::new(cwd.clone());
 
-    // SAFETY: no arguments, inspect only the borrowed console window (ADR-133).
+    // SAFETY: no arguments, inspect only the borrowed console window (ADR-134).
     let console = unsafe { GetConsoleWindow() };
     match std::env::var(STAGE).as_deref() {
         Ok("child") => {

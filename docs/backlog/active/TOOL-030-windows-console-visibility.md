@@ -68,7 +68,7 @@ An observed window from another launcher requires a fresh scope decision. Preser
 
 ## Candidate under review
 
-The assignment took effect at `5819eb0d`. [ADR-133](../../decisions/133-windows-command-console.md) scopes the creation flag to the non-interactive command adapters. The foreground command adapter and supervised background launcher both opt in. The check uses the host console immediately before creation and retains the existing suspended launch and Job lifetime. Git and project validation keep their previous behavior.
+The assignment took effect at `5819eb0d`. [ADR-134](../../decisions/134-windows-command-console.md) scopes the creation flag to the non-interactive command adapters. The foreground command adapter and supervised background launcher both opt in. The check uses the host console immediately before creation and retains the existing suspended launch and Job lifetime. Git and project validation keep their previous behavior.
 
 The isolated Windows fixture covers a detached host, exec, PowerShell and a background job. An attached runner also compares the inherited console handle. The fixture checks the window style when the child runs. A transient flash or change in foreground focus still needs the desktop comparison above. Track validation and outstanding evidence in [I384](../../iterations/I384-windows-console-visibility.md). Keep #1363 open.
 
