@@ -1,6 +1,6 @@
 # TOOL-030 Windows console visibility for non-interactive commands
 
-Status: Refinement / Unclaimed
+Status: In Progress on merge of #1367
 
 Source: [#1363](https://github.com/wjhuang88/talos/issues/1363)
 
@@ -12,15 +12,15 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | TOOL-030 attribute and prevent Windows console flashes for non-interactive PowerShell and exec in GUI hosts |
+| Claimed At | 2026-12-16 |
 | Source Issue | #1363 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1367 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | [#1367](https://github.com/wjhuang88/talos/pull/1367) proposes this assignment. Require independent process review and a maintainer decision before merge. The implementation needs separate security review and Windows evidence. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Identify the process that opens the window and verify focus, output, permissions and cleanup on Windows. |
