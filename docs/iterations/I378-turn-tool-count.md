@@ -1,6 +1,8 @@
 # I378 Continue a turn past 50 tool calls
 
-Status: Review
+Status: Complete
+
+Completion Commit: 3e0e06f5c5296cd632fa322d4982689e3c1086ab
 
 [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / [#1336](https://github.com/wjhuang88/talos/issues/1336) delivers one runnable outcome. A Talos CLI turn completes more than 50 distinct tool calls and returns the provider's final answer. The assignment, activation and [ADR-128](../decisions/128-turn-tool-count.md) took effect at `e3b612b0`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | AGENT-004 remove the cumulative count stop in the shared agent loop while preserving independent controls |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1336 |
 | Governance Claim PR | #1337 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1337](https://github.com/wjhuang88/talos/pull/1337) merged at [e3b612b0](https://github.com/wjhuang88/talos/commit/e3b612b094c8d0699b1175fced6f77965fef9a68) after [technical review](https://github.com/wjhuang88/talos/pull/1337#issuecomment-7725207685) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1337#issuecomment-7725296736). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1337](https://github.com/wjhuang88/talos/pull/1337) merged at [e3b612b0](https://github.com/wjhuang88/talos/commit/e3b612b094c8d0699b1175fced6f77965fef9a68) after [technical review](https://github.com/wjhuang88/talos/pull/1337#issuecomment-7725207685) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1337#issuecomment-7725296736). [Implementation #1342](https://github.com/wjhuang88/talos/pull/1342) passed [independent technical review](https://github.com/wjhuang88/talos/pull/1342#issuecomment-7727499754) and [12 CI checks](https://github.com/wjhuang88/talos/actions/runs/49490153122). The [separate maintainer decision](https://github.com/wjhuang88/talos/pull/1342#issuecomment-7728824041) covers `c667d050`. |
+| Implementation PR | #1342 |
 | Last Updated | 2026-12-15 |
 | Handoff / Release Condition | Demonstrate long turns, repeated-call protection, cancellation and complete result history. |
 
@@ -41,4 +43,4 @@ The [candidate](../backlog/active/AGENT-004-turn-tool-count.md#implementation-ca
 
 With one short symbol result per request, 25, 50, 100 and 200 distinct calls finished in a single turn. One Linux process per size reported peak resident memory of 164,520, 164,676, 174,180 and 198,520 KiB respectively using child `ru_maxrss`. These observations are machine-specific. Watch long turns for cost and memory growth. The [session](../../crates/talos-agent/src/session/turn.rs) retains successive complete snapshots until termination. With one new result per batch, the queued prefixes alone can contain a quadratic number of result copies. Evaluate retaining only the latest complete snapshot separately before changing session internals. Do not lose recovery evidence on cancellation, failure or success. No storage format change in this candidate.
 
-Keep this claim in Review until workspace preflight, independent review, applicable CI, a separate maintainer decision and merge verification. Backfill the PR number at closeout.
+The pinned, locked `./scripts/release_preflight.sh` passed 6,093 top-level tests and both governance validators. [PR #1342](https://github.com/wjhuang88/talos/pull/1342) merged `c667d050` into `e890466e` on 2026-12-15. The remote and local merge parents and tree `88d26718204d849178ea7d847f84c7cd4565e397` matched the pre-merge checks. The full implementation commit is recorded above. [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) remains open for preview limits. The snapshot cost described above remains a separate concern.
