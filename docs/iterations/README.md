@@ -1,3 +1,5 @@
+[I382](I382-installed-publisher.md) / [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. Active on merge of [#1360](https://github.com/wjhuang88/talos/pull/1360).
+
 [I381](I381-tool-failure-feedback.md) / [AGENT-005](../backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
 
 [I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345) under [ADR-129](../decisions/129-language-mirror.md).

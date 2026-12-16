@@ -1,0 +1,43 @@
+# PLUGIN-002-O Identify the publisher of an installed language
+
+Status: In Progress
+
+An operator needs to know whether an installed Rust or Python package matches a release recognized by this copy of Talos. Two publishers can sign the same file under different roots. The [observed inventories](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7741641656) were identical. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) owns this distinction under [#1189](https://github.com/wjhuang88/talos/issues/1189).
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PLUGIN-002-O read-only comparison of one installed language against the host distribution's publisher record |
+| Claimed At | 2026-12-16 |
+| Source Issue | #1189 |
+| Governance Claim PR | #1360 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) requires independent security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed commit. Effective only on merge. The implementation requires its own review and decision. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-16 |
+| Handoff / Release Condition | Verify independent roots, exact package comparison, refusal on uncertainty and unchanged local state. Keep production entries and offers with #1189. |
+
+## Scope
+
+Add an explicit offline view to `talos bundle status <id> --publisher` in [I382](../../iterations/I382-installed-publisher.md). Restrict this view to the two canonical language IDs. [ADR-131](../../decisions/131-installed-publisher.md) describes the evidence and the limits of the result. The reviewed table ships empty. Operators can still compare the observed initial fingerprint and exact release with an author through an independent channel. The default status, list, manual workflows and session approvals keep their existing contracts.
+
+Talos owns comparison and admission. [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) supplies the signed bytes and publication evidence. [Independent authors](https://github.com/wjhuang88/talos-plugins/issues/50) control their own roots. Leave production entries, host distribution authentication, network access, source selection, [interactive requests](PLUGIN-002-H-interactive-language-demand.md), [initial setup](PLUGIN-002-I-official-starter-installation.md), automatic loading and release to their separate decisions.
+
+## Acceptance
+
+| Given | When | Required observation |
+|---|---|---|
+| An eligible managed installation and the shipping empty table | The operator requests the publisher view | Show the observed initial root SHA-256 and release identity with no host record. Never infer a publisher from a name. |
+| Two otherwise identical installations under unrelated roots | A test host recognizes exactly one | Only the installation with the approved initial root and exact release matches. Report a different root explicitly and preserve both stores. |
+| An authorized rotation or renewal | Current evidence still validates the same approved file | Match against the original pin. A replacement initial pin, another version or altered content cannot inherit that match. |
+| A missing, excluded, removed, expired, withdrawn, conflicted or unverifiable selection | Inspection cannot establish current eligibility | Return a bounded local reason or an error. Produce no positive result, approval or automatic repair. |
+| Both languages installed | The operator changes or revokes just one | Inspect each independently. Check both orders. Preserve valid results for the other language when inventory is complete. |
+| Any invocation, including interruption or concurrent writes | The command exits | No network, store mutation, guest execution or approval. Keep private paths, source URLs, trust documents and credentials out of this view. |
+
+## Required Reads
+
+Use the [signed profile](../../decisions/117-signed-offline-bundle-installation.md), [TBND](../../decisions/118-tbnd.md), [language checks](../../decisions/119-language-download.md), [discovery](../../decisions/120-local-bundle-discovery.md), [session inspection](../../decisions/125-managed-language-session.md), [revocation](../../decisions/127-managed-language-revocation.md), [host comparison](../../decisions/131-installed-publisher.md) and [validation plan](../../iterations/I382-installed-publisher.md#execution-and-verification). Keep implementation and release evidence separate.
