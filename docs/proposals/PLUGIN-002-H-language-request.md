@@ -1,6 +1,6 @@
 # Requesting one language in an interactive session
 
-Proposal for [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). H remains unclaimed. No command, official publisher, network access or activation is approved here.
+Proposal for [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). [ADR-133](../decisions/133-language-request.md) records the proposed decision for [I385](../iterations/I385-language-request.md). Only the reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369) establishes the assignment. Official entries and activation require separate decisions.
 
 ## User choice
 
