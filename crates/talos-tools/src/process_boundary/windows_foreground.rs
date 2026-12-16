@@ -151,7 +151,7 @@ struct CancelOnDrop(Option<oneshot::Sender<()>>);
 
 #[derive(Default)]
 struct CapturedStream {
-    bytes: Vec<u8>,
+    bytes: talos_sandbox::CommandStream,
     total: usize,
 }
 #[derive(Default)]
@@ -219,6 +219,7 @@ impl OwnedCommandOperation {
         input: Option<Vec<u8>>,
         deadline: Duration,
         limit: usize,
+        pipe_stdout: bool,
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> Result<ToolCommandOutput, CommandFailure> {
         let executable = super::resolve_windows_program(program)?;
@@ -239,6 +240,14 @@ impl OwnedCommandOperation {
         let capture = Arc::new(ToolCapture {
             #[cfg(feature = "windows-shell-test-observer")]
             stage: crate::windows_shell_test_observer::for_workspace(cwd),
+            stdout: Mutex::new(CapturedStream {
+                bytes: talos_sandbox::CommandStream::new(limit, pipe_stdout),
+                total: 0,
+            }),
+            stderr: Mutex::new(CapturedStream {
+                bytes: talos_sandbox::CommandStream::new(limit, false),
+                total: 0,
+            }),
             ..Default::default()
         });
         let output = self
@@ -413,7 +422,7 @@ impl OwnedCommandOperation {
 async fn read(
     mut file: tokio::fs::File,
     remaining: Arc<std::sync::atomic::AtomicUsize>,
-    capture: Option<(Arc<ToolCapture>, bool, usize)>,
+    capture: Option<(Arc<ToolCapture>, bool)>,
 ) -> Result<Vec<u8>, String> {
     use std::sync::atomic::Ordering;
     let mut output = Vec::new();
@@ -426,7 +435,7 @@ async fn read(
         if count == 0 {
             return Ok(output);
         }
-        if let Some((capture, is_stdout, limit)) = &capture {
+        if let Some((capture, is_stdout)) = &capture {
             let stream = if *is_stdout {
                 &capture.stdout
             } else {
@@ -434,8 +443,7 @@ async fn read(
             };
             let mut stream = stream.lock().unwrap_or_else(|e| e.into_inner());
             stream.total = stream.total.saturating_add(count);
-            let retained = count.min(limit.saturating_sub(stream.bytes.len()));
-            stream.bytes.extend_from_slice(&buffer[..retained]);
+            stream.bytes.push(&buffer[..count]);
             continue;
         }
         remaining
@@ -499,13 +507,9 @@ async fn supervise(
     let mut stdout = tokio::spawn(read(
         stdout,
         remaining.clone(),
-        capture.clone().map(|c| (c, true, limit)),
+        capture.clone().map(|c| (c, true)),
     ));
-    let mut stderr = tokio::spawn(read(
-        stderr,
-        remaining,
-        capture.clone().map(|c| (c, false, limit)),
-    ));
+    let mut stderr = tokio::spawn(read(stderr, remaining, capture.clone().map(|c| (c, false))));
     let mut writer = tokio::spawn(async move {
         match (stdin, input) {
             (Some(mut writer), Some(input)) => {
@@ -587,14 +591,16 @@ async fn supervise(
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .bytes,
-        );
+        )
+        .into_bytes();
         output.stderr = std::mem::take(
             &mut capture
                 .stderr
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .bytes,
-        );
+        )
+        .into_bytes();
     }
     if cleanup_error.is_some() || !stdout_closed || !stderr_closed || !writer_closed {
         // Preserve the failed boundary and execution outcome: an unconfirmed

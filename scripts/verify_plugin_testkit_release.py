@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import stat
 
 
 TARGETS = (
@@ -41,6 +42,10 @@ def verify(directory, version, commit):
         binary = directory / name
         metadata = directory / f"{name}.json"
         expected_files.update((name, metadata.name))
+        for asset in (binary, metadata):
+            info = asset.lstat()
+            if not stat.S_ISREG(info.st_mode) or not info.st_size:
+                raise ValueError(f"expected a nonempty regular Test Kit file: {asset.name}")
         record = read_record(metadata)
         with binary.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()

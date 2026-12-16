@@ -159,6 +159,9 @@ fn format_output(
 
     if total == 0 {
         let mut text = format!("no matches found for pattern '{pattern}'");
+        if output.truncated {
+            text.push_str("\n[Search limit reached. Narrow the path or pattern before concluding there are no matches.]");
+        }
         append_search_summary(&mut text, output);
         return Ok(text);
     }
@@ -176,7 +179,7 @@ fn format_output(
 
     if output.truncated || total >= max_results {
         text.push_str(&format!(
-            "\n... (showing first {max_results} matches, refine pattern for more)"
+            "\n... (showing first {total} matches, refine pattern for more or narrow the path)"
         ));
     }
 
@@ -475,6 +478,7 @@ mod grep_tool_tests {
             .count();
         assert_eq!(match_count, 1);
         assert!(result.content.contains("showing first 1"));
+        assert!(result.content.contains("narrow the path"));
     }
 
     #[tokio::test]

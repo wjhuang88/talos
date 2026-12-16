@@ -1103,6 +1103,23 @@ history, exports, transcripts, and TLOG. Display/history retain ordinary sanitiz
 resumed or rebuilt Runtime must read the file again, and every write still passes the current
 permission policy.
 
+For long files, `read` returns complete lines within a 4,000-byte preview. When you see
+`[continue read {...}]`, use the same path and copy the returned fields. The zero-based
+`offset` advances by the lines actually shown. A long line may take several fragments.
+Each gives a UTF-8 byte range and has no edit anchor. Follow `byte_offset` within that
+line. If the path or contents change, read again to get a fresh revision.
+
+For foreground `exec`, `bash` and `powershell`, look for `read_command_output` at the end
+of the preview. Use its reference and byte offset to inspect retained text in the same
+turn. Each page checks both the reader and the original command permissions. Reading a
+page never runs the command. The oldest entries expire first at eight results or 4 MiB
+per turn, including command details. Ending or cancelling the turn clears the cache.
+The session keeps a preview and omits retrieved pages. Bytes lost during capture are
+unavailable. Narrow searches and request smaller HTTP or document results when prompted.
+Each additional page uses context in the next model request. When optional shell
+compression is enabled, oversized results still show both streams. A missing exit code
+can mean the process ended by signal. A timeout is reported separately.
+
 For an existing-file edit, add `"retain_backup": true` to retain the original contents.
 The result returns a `recovery_id`; restore with
 `{"path":"src/example.rs","recovery_id":"<returned-id>"}` through the same `edit`

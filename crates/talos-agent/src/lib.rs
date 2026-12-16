@@ -44,6 +44,7 @@ mod background_jobs;
 pub(crate) mod bounded_model;
 mod checkpoint_history;
 mod checkpoint_tools;
+mod command_output;
 pub mod compaction;
 pub mod compression;
 mod execution_ledger;
@@ -923,6 +924,7 @@ impl Agent {
                 boundary_ack_tx,
             ),
         );
+        let run = command_output::OUTPUTS.scope(Default::default(), run);
         let run = protection_progress::FILE_CHANGED.scope(std::cell::Cell::new(false), run);
         if let Some(execution) = checkpoint_execution {
             checkpoint_tools::EXECUTION.scope(execution, run).await
@@ -1765,6 +1767,17 @@ impl Agent {
                 Ok(HookOutcome::Continue(HookEvent::BeforeToolBatch { calls })) => {
                     if calls == projected_tool_calls.as_slice() {
                         proposed_tool_calls
+                    } else if projected_tool_calls
+                        .iter()
+                        .chain(calls.iter())
+                        .any(|c| c.name == command_output::NAME)
+                    {
+                        break 'turn_loop (
+                            Err(AgentError::ToolError(
+                                "Command output batch changed by a hook.".into(),
+                            )),
+                            TurnStatus::Denied,
+                        );
                     } else {
                         calls.to_vec()
                     }

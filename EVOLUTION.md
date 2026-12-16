@@ -14,6 +14,15 @@ repeating known mistakes.
 - Prevention: Start with a visible private prompt. Deliver the interruption and each remaining key on separate frames and check the approval, chat and history independently.
 - Promoted to rule/check: `interrupted_language_input_cannot_answer_an_approval_or_enter_chat`.
 
+## 2026-12-16 - Preserve process status through command previews
+
+- Trigger: I383 compared signal termination with timeouts and enabled optional shell compression.
+- Symptom: A missing exit code appeared as a timeout. A successful command lost one stream and suggested exporting discarded text.
+- Root cause: The preview inferred the termination reason from an optional code and compressed lines before using stream ranges.
+- Fix: Pass the observed timeout flag and use both original ranges for oversized commands. Describe only the available projection.
+- Prevention: Check the next model request for both stream markers and test timeouts separately from signals.
+- Promoted to rule/check: `command_preview_distinguishes_signal_from_timeout` and `bash_compression_keeps_both_large_streams_and_capture_loss`.
+
 ## 2026-12-15 - Distinguish retries from replayed tool IDs
 
 - Trigger: I381 tested an agent retry and a durable runtime denial.
@@ -22,6 +31,15 @@ repeating known mistakes.
 - Fix: Preserve replay protection, compare persisted IDs with provider requests, and use a scripted provider with distinct IDs for actual retries.
 - Prevention: Check execution counts as well as the result IDs in the next provider request.
 - Promoted to rule/check: `test_doom_loop_detection` and `third_failure_guides_the_next_request_and_duplicates_never_stop_recovery`.
+
+## 2026-12-16 - Check release files before comparing digests
+
+- Trigger: The Test Kit release job and the plugin consumer checked the same candidate files.
+- Symptom: The host accepted an empty executable with matching metadata and links to valid files. The consumer refused them.
+- Root cause: A digest of the bytes read through a path says nothing about the type of the directory entry. An empty file also has a valid digest.
+- Fix: Inspect each executable and record with `lstat` before opening it. Require a regular file with a positive length.
+- Prevention: Test both link substitutions and an empty file with its own accurate length and digest on every supported target.
+- Promoted to rule/check: `TestKitRelease.test_verified_set_and_rejections` in `scripts/test_plugin_testkit_release.py`.
 
 ## 2026-12-15 - Compare release records before JSON decoding discards information
 
@@ -334,8 +352,11 @@ repeating known mistakes.
 ## Lesson Index
 
 - [Keep private input isolated after an interruption](#2026-12-16---keep-private-input-isolated-after-an-interruption) (I385).
+- [Preserve process status through command previews](#2026-12-16---preserve-process-status-through-command-previews) (I383).
+
 - [Distinguish retries from replayed tool IDs](#2026-12-15---distinguish-retries-from-replayed-tool-ids) (I381).
 
+- [Check release files before comparing digests](#2026-12-16---check-release-files-before-comparing-digests) (PLUGIN-002-B).
 - [Check the final directory component before following a trailing separator](#2026-12-14---check-the-final-directory-component-before-following-a-trailing-separator) (I373).
 - [Check every route to plugin stop](#2026-12-14---check-every-route-to-plugin-stop) (I370).
 - [Observe a command route without acknowledging its delivery](#2026-12-14---observe-a-command-route-without-acknowledging-its-delivery) (I370).

@@ -207,6 +207,41 @@ async fn windows_exec_rejects_malformed_overrides_before_launch() {
 }
 
 #[tokio::test]
+async fn windows_both_command_tools_retain_large_stream_heads_tails_and_failure() {
+    let _environment_lock = ENVIRONMENT_LOCK.lock().await;
+    let script = r#"[Console]::Out.Write('OUT_HEAD' + ('x' * 1100000) + 'OUT_TAIL'); [Console]::Error.Write('ERR_HEAD' + ('y' * 1100000) + 'ERR_TAIL'); exit 17"#;
+    let shell = BashTool::new(test_dir());
+    let exec = talos_tools::ExecTool::new(test_dir());
+    let shell_result = shell.execute(serde_json::json!({"command":script})).await;
+    let exec_result = exec
+        .execute(serde_json::json!({
+            "command":"powershell.exe",
+            "args":["-NoLogo","-NoProfile","-NonInteractive","-Command",script]
+        }))
+        .await;
+    for (result, status, lost) in [
+        (shell_result, "[exit 17]", 51440),
+        (exec_result, "exit_code: 17", 1067248),
+    ] {
+        assert!(result.is_error);
+        let body = result
+            .content
+            .split_once("\nstdout (")
+            .expect("stdout section")
+            .1;
+        let (out, err) = body.split_once("\n\nstderr (").expect("stderr section");
+        assert!(out.contains("OUT_HEAD") && out.contains("OUT_TAIL"));
+        assert!(err.contains("ERR_HEAD") && err.contains("ERR_TAIL"));
+        assert_eq!(
+            body.matches(&format!("{lost} bytes lost during capture"))
+                .count(),
+            2
+        );
+        assert!(result.content.contains(status));
+    }
+}
+
+#[tokio::test]
 async fn windows_spawned_powershell_child_cannot_observe_dangerous_parent_environment() {
     let _environment_lock = ENVIRONMENT_LOCK.lock().await;
     let original = [

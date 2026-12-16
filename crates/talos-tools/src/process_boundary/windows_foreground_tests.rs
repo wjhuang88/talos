@@ -94,6 +94,7 @@ async fn job_memory_policy_denies_real_allocation() {
             None,
             Duration::from_secs(20),
             4096,
+            false,
             crate::process_memory::ProcessMemoryPolicy::resolve(Some(128), Default::default())
                 .expect("policy"),
         )
@@ -118,7 +119,7 @@ async fn tool_memory_adapter_preserves_truncation_and_timeout_output() {
         let script = if timed_out {
             "[Console]::Out.Write('started'); [Console]::Out.Flush(); Start-Sleep -Seconds 30"
         } else {
-            "[Console]::Out.Write(('x' * 4096)); [Console]::Error.Write(('y' * 2048))"
+            "[Console]::Out.Write(('x' * 4092) + 'OUT!'); [Console]::Error.Write(('y' * 2044) + 'ERR!')"
         };
         let args = [
             "-NoLogo",
@@ -137,6 +138,7 @@ async fn tool_memory_adapter_preserves_truncation_and_timeout_output() {
                 None,
                 Duration::from_secs(if timed_out { 5 } else { 20 }),
                 32,
+                false,
                 crate::process_memory::ProcessMemoryPolicy::default(),
             )
             .await
@@ -147,8 +149,14 @@ async fn tool_memory_adapter_preserves_truncation_and_timeout_output() {
             assert_eq!(result.stdout_total, 7);
         } else {
             assert!(result.output.status.success());
-            assert_eq!(result.output.stdout, vec![b'x'; 32]);
-            assert_eq!(result.output.stderr, vec![b'y'; 32]);
+            assert_eq!(
+                result.output.stdout,
+                [vec![b'x'; 28], b"OUT!".to_vec()].concat()
+            );
+            assert_eq!(
+                result.output.stderr,
+                [vec![b'y'; 28], b"ERR!".to_vec()].concat()
+            );
             assert_eq!((result.stdout_total, result.stderr_total), (4096, 2048));
         }
         owner.seal();

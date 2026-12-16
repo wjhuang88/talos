@@ -111,6 +111,7 @@ pub(super) async fn run_turn_with_forwarding(turn: TurnForwarding) {
     let forwarder = tokio::spawn(async move {
         let _runtime_lease = forwarder_lease;
         let mut response_ordinal = 0_u32;
+        let mut transient_commands = std::collections::HashSet::new();
         loop {
             tokio::select! {
                 biased;
@@ -152,7 +153,13 @@ pub(super) async fn run_turn_with_forwarding(turn: TurnForwarding) {
                                     };
                                 }
                             }
+                            if let AgentEvent::ToolCall { call, .. } = &event
+                                && (crate::command_output::command(&call.name) || call.name == crate::command_output::NAME)
+                            {
+                                transient_commands.insert(call.id.clone());
+                            }
                             if let AgentEvent::ToolResult { result, .. } = &event
+                                && !transient_commands.contains(&result.tool_use_id)
                                 && let Ok(mut outputs) = progress_raw_tool_outputs.lock()
                             {
                                 outputs.insert(
