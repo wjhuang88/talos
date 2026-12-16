@@ -742,6 +742,14 @@ session observations separate. The CLI owns `bundle list` and local TUI scheduli
 schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
 host's private root. No discovery result enters model context, session persistence or activation.
 
+[ADR-131](../decisions/131-installed-publisher.md) adds [offline publisher inspection](LOCAL-BUNDLES.md#check-the-publisher-offline)
+in `talos_plugin::signed::publisher`. It shares the locked inventory and single-language profile
+with session admission. It rechecks the selected receipt and TBND, inventory, policy and expiry
+under the same budgets. It works with `signed-bundles` alone. Only the host distribution can
+supply records for the initial root and exact release. This build ships an empty table.
+The comparison reads the trusted local history after rotation and never executes a guest.
+Session consent, current metadata and action permissions remain separate checks.
+
 [ADR-124](../decisions/124-bundle-policy.md) adds explicit [operator edits](LOCAL-BUNDLES.md#record-exclusions)
 through `talos_plugin::signed::policy` and `talos bundle policy`. The signed feature shares the
 policy reader and bounded root enumeration with discovery. The caller obtains consent to

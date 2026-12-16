@@ -1,6 +1,6 @@
 # PLUGIN-002-O Identify the publisher of an installed language
 
-Status: In Progress
+Status: Review
 
 An operator needs to know whether an installed Rust or Python package matches a release recognized by this copy of Talos. Two publishers can sign the same file under different roots. The [observed inventories](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7741641656) were identical. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) owns this distinction under [#1189](https://github.com/wjhuang88/talos/issues/1189).
 
@@ -16,7 +16,7 @@ An operator needs to know whether an installed Rust or Python package matches a 
 | Source Issue | #1189 |
 | Governance Claim PR | #1360 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) requires independent security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed commit. Effective only on merge. The implementation requires its own review and decision. |
+| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) merged at [be9cd5d1](https://github.com/wjhuang88/talos/commit/be9cd5d1ab918b6da8de20a64554f20b30becff3) after [independent review](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7744274912) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7755384205). The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify independent roots, exact package comparison, refusal on uncertainty and unchanged local state. Keep production entries and offers with #1189. |
@@ -41,3 +41,9 @@ Talos owns comparison and admission. [Plugin #4](https://github.com/wjhuang88/ta
 ## Required Reads
 
 Use the [signed profile](../../decisions/117-signed-offline-bundle-installation.md), [TBND](../../decisions/118-tbnd.md), [language checks](../../decisions/119-language-download.md), [discovery](../../decisions/120-local-bundle-discovery.md), [session inspection](../../decisions/125-managed-language-session.md), [revocation](../../decisions/127-managed-language-revocation.md), [host comparison](../../decisions/131-installed-publisher.md) and [validation plan](../../iterations/I382-installed-publisher.md#execution-and-verification). Keep implementation and release evidence separate.
+
+## Implementation candidate on 2026-12-16
+
+The [CLI](../../../crates/talos-cli/src/bundle.rs) exposes [offline comparison](../../reference/LOCAL-BUNDLES.md#check-the-publisher-offline) for one installed Rust or Python package before model setup. The [signed library](../../../crates/talos-plugin/src/signed/publisher.rs) uses the same bounded eligibility check as session admission. The integrated table is empty. Only internal tests use recognized records.
+
+[I382](../../iterations/I382-installed-publisher.md#local-verification-on-2026-12-16) records the comparison inputs and results. Keep this slice in Review through independent security and API review, native CI, Kit downloads and the maintainer decision. The [parent](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) retains real entries, authenticated host release, production signing and any offer to fetch or run a guest.

@@ -1,11 +1,13 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127 and ADR-129). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127, ADR-129 and ADR-131). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod discovery;
 pub mod download;
+mod installed;
 mod local;
 pub mod policy;
 mod profile;
+pub mod publisher;
 #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 pub mod session;
 mod store;
