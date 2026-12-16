@@ -1,6 +1,6 @@
 # I386 Count consecutive identical tool calls
 
-Status: Planned
+Status: Active on merge of #1376
 
 [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) delivers a CLI turn that runs twenty identical checks and starts a fresh count after a different request. The claim and [ADR-135](../decisions/135-consecutive-tool-calls.md) require a finalized governance PR on main before implementation.
 
@@ -10,15 +10,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | None |
-| Executing Agent | None |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | AGENT-006 count consecutive identical calls in the agent loop and pause before the twenty-first |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-16 |
 | Source Issue | #1375 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1376 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | Awaiting review and a maintainer decision. No implementation authority. |
+| Authorization Evidence | The maintainer authorized the claim subject to independent review, validation and final checks on [#1376](https://github.com/wjhuang88/talos/pull/1376). Effective only after merge. Separate implementation approval required. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify the boundary, interleaving, replay, failure recovery and durable history on main. |
