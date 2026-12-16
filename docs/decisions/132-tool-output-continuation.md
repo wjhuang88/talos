@@ -1,6 +1,6 @@
 # 132 Bounded tool results and continuation
 
-Status: Proposed with [I383](../iterations/I383-tool-output-continuation.md). Effective only on merge of [#1366](https://github.com/wjhuang88/talos/pull/1366).
+Status: Accepted with [I383](../iterations/I383-tool-output-continuation.md) in [#1366](https://github.com/wjhuang88/talos/pull/1366) at `ac3fbdd7`.
 
 ## Context
 

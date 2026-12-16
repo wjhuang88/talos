@@ -518,7 +518,7 @@ impl AgentTool for HttpRequestTool {
 
         if truncated {
             output.push_str(&format!(
-                "\n\n[Response truncated at {} bytes. Received at least {} bytes; remaining body not read]",
+                "\n\n[Response truncated at {} bytes. Received at least {} bytes; remaining body not read] [Request a smaller resource or a server-supported page. Avoid repeating writes.]",
                 self.max_body_bytes,
                 body_bytes.len()
             ));
@@ -528,7 +528,7 @@ impl AgentTool for HttpRequestTool {
     }
 }
 
-async fn read_bounded_body(
+pub(crate) async fn read_bounded_body(
     mut response: reqwest::Response,
     limit: usize,
 ) -> Result<(Vec<u8>, bool), reqwest::Error> {

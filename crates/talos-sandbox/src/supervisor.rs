@@ -322,6 +322,7 @@ impl Drop for OwnedChild {
     }
 }
 
+#[cfg(test)]
 pub(crate) async fn execute(
     command: Command,
     cleanup: Arc<Cleanup>,
@@ -374,6 +375,13 @@ pub(crate) async fn execute_with_start_evidence(
     .await
 }
 
+pub(crate) struct Capture {
+    pub(crate) counts: Arc<crate::CommandCapture>,
+    pub(crate) stdout_prefix: bool,
+    pub(crate) stderr_prefix: bool,
+    pub(crate) denial: Option<Arc<std::sync::atomic::AtomicBool>>,
+}
+
 pub(crate) async fn execute_with_capture(
     mut command: Command,
     cleanup: Arc<Cleanup>,
@@ -381,7 +389,7 @@ pub(crate) async fn execute_with_capture(
     resources: impl Send + 'static,
     output_limit: usize,
     input: Option<Vec<u8>>,
-    capture: Option<Arc<crate::CommandCapture>>,
+    capture: Option<Capture>,
 ) -> Result<Output, OwnedCommandFailure> {
     let started = tokio::time::Instant::now();
     let mut receipt = cleanup.register().map_err(|source| OwnedCommandFailure {
@@ -502,7 +510,7 @@ async fn supervise_limited_with_input(
     deadline: Duration,
     output_limit: usize,
     input: Option<Vec<u8>>,
-    capture: Option<Arc<crate::CommandCapture>>,
+    capture: Option<Capture>,
 ) -> (Result<Output, SandboxError>, Option<String>) {
     let stdin = owner.child.stdin.take();
     let input = async move {
@@ -582,13 +590,24 @@ async fn supervise_io_limited(
     (mut stdout, mut stderr): (impl AsyncRead + Unpin, impl AsyncRead + Unpin),
     output_limit: usize,
     input: impl std::future::Future<Output = io::Result<()>>,
-    capture: Option<Arc<crate::CommandCapture>>,
+    capture: Option<Capture>,
 ) -> (Result<Output, SandboxError>, Option<String>) {
     tokio::pin!(input);
     let mut input_done = false;
     let mut timed_out = false;
-    let mut out = Vec::new();
-    let mut err = Vec::new();
+    let mut out = crate::CommandStream::new(
+        output_limit,
+        capture.as_ref().is_none_or(|c| c.stdout_prefix),
+    );
+    let mut err = crate::CommandStream::new(
+        output_limit,
+        capture.as_ref().is_none_or(|c| c.stderr_prefix),
+    );
+    let mut denial = capture
+        .as_ref()
+        .and_then(|c| c.denial.clone())
+        .map(DenialCheck::new);
+    let capture = capture.map(|c| c.counts);
     let mut out_eof = false;
     let mut err_eof = false;
     let mut out_buf = [0u8; 8192];
@@ -617,12 +636,11 @@ async fn supervise_io_limited(
                 Ok(n) => {
                     if let Some(capture) = &capture {
                         record_bytes(&capture.stdout_bytes, n);
-                        let retain = n.min(output_limit.saturating_sub(out.len()));
-                        out.extend_from_slice(&out_buf[..retain]);
+                        out.push(&out_buf[..n]);
                         continue;
                     }
                     if out.len().saturating_add(n) > output_limit { break Some("command output limit exceeded".into()); }
-                    out.extend_from_slice(&out_buf[..n]);
+                    out.push(&out_buf[..n]);
                 },
                 Err(error) => break Some(format!("sandbox stdout read failed: {error}")),
             },
@@ -631,12 +649,12 @@ async fn supervise_io_limited(
                 Ok(n) => {
                     if let Some(capture) = &capture {
                         record_bytes(&capture.stderr_bytes, n);
-                        let retain = n.min(output_limit.saturating_sub(err.len()));
-                        err.extend_from_slice(&err_buf[..retain]);
+                        if let Some(check) = &mut denial { check.observe(&err_buf[..n]); }
+                        err.push(&err_buf[..n]);
                         continue;
                     }
                     if err.len().saturating_add(n) > output_limit { break Some("command output limit exceeded".into()); }
-                    err.extend_from_slice(&err_buf[..n]);
+                    err.push(&err_buf[..n]);
                 },
                 Err(error) => break Some(format!("sandbox stderr read failed: {error}")),
             },
@@ -661,8 +679,8 @@ async fn supervise_io_limited(
             &mut err,
             out_eof,
             err_eof,
-            output_limit,
             capture.as_deref(),
+            denial.as_mut(),
         ),
     )
     .await;
@@ -671,14 +689,14 @@ async fn supervise_io_limited(
             let result = match reason {
                 Some(_) if capture.is_some() && timed_out => Ok(Output {
                     status,
-                    stdout: out,
-                    stderr: err,
+                    stdout: out.into_bytes(),
+                    stderr: err.into_bytes(),
                 }),
                 Some(reason) => Err(failed(reason)),
                 None => Ok(Output {
                     status,
-                    stdout: out,
-                    stderr: err,
+                    stdout: out.into_bytes(),
+                    stderr: err.into_bytes(),
                 }),
             };
             (result, None)
@@ -700,18 +718,23 @@ async fn finish_cleanup(
     out_eof: bool,
     err_eof: bool,
 ) -> io::Result<std::process::ExitStatus> {
-    finish_cleanup_limited(
+    let mut collected_out = crate::CommandStream::new(usize::MAX, true);
+    let mut collected_err = crate::CommandStream::new(usize::MAX, true);
+    let status = finish_cleanup_limited(
         owner,
         stdout,
         stderr,
-        out,
-        err,
+        &mut collected_out,
+        &mut collected_err,
         out_eof,
         err_eof,
-        usize::MAX,
+        None,
         None,
     )
-    .await
+    .await;
+    out.extend(collected_out.into_bytes());
+    err.extend(collected_err.into_bytes());
+    status
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -719,12 +742,12 @@ async fn finish_cleanup_limited(
     owner: &mut OwnedChild,
     stdout: &mut (impl AsyncRead + Unpin),
     stderr: &mut (impl AsyncRead + Unpin),
-    out: &mut Vec<u8>,
-    err: &mut Vec<u8>,
+    out: &mut crate::CommandStream,
+    err: &mut crate::CommandStream,
     mut out_eof: bool,
     mut err_eof: bool,
-    output_limit: usize,
     capture: Option<&crate::CommandCapture>,
+    mut denial: Option<&mut DenialCheck>,
 ) -> io::Result<std::process::ExitStatus> {
     let mut out_buf = [0u8; 8192];
     let mut err_buf = [0u8; 8192];
@@ -742,7 +765,7 @@ async fn finish_cleanup_limited(
                     if let Some(capture) = capture {
                         record_bytes(&capture.stdout_bytes, n);
                     }
-                    out.extend_from_slice(&out_buf[..n.min(output_limit.saturating_sub(out.len()))]);
+                    out.push(&out_buf[..n]);
                 },
                 Err(error) => return Err(error),
             },
@@ -752,7 +775,8 @@ async fn finish_cleanup_limited(
                     if let Some(capture) = capture {
                         record_bytes(&capture.stderr_bytes, n);
                     }
-                    err.extend_from_slice(&err_buf[..n.min(output_limit.saturating_sub(err.len()))]);
+                    if let Some(check) = &mut denial { check.observe(&err_buf[..n]); }
+                    err.push(&err_buf[..n]);
                 },
                 Err(error) => return Err(error),
             },
@@ -760,6 +784,41 @@ async fn finish_cleanup_limited(
         }
     }
     owner.reap().await
+}
+
+// The platform adapters historically classify these stderr diagnostics as
+// permission failures. Inspect every chunk, including bytes the ring discards.
+struct DenialCheck {
+    seen: Arc<std::sync::atomic::AtomicBool>,
+    pending: Vec<u8>,
+}
+impl DenialCheck {
+    fn new(seen: Arc<std::sync::atomic::AtomicBool>) -> Self {
+        Self {
+            seen,
+            pending: Vec::new(),
+        }
+    }
+
+    fn observe(&mut self, chunk: &[u8]) {
+        use std::sync::atomic::Ordering;
+        if self.seen.load(Ordering::Relaxed) {
+            return;
+        }
+        self.pending.extend_from_slice(chunk);
+        let denied = if cfg!(target_os = "macos") {
+            "denied"
+        } else {
+            "Permission denied"
+        };
+        let text = String::from_utf8_lossy(&self.pending);
+        if text.contains(denied) || text.contains("Operation not permitted") {
+            self.seen.store(true, Ordering::Release);
+        }
+        let keep = "Operation not permitted".len() - 1;
+        self.pending
+            .drain(..self.pending.len().saturating_sub(keep));
+    }
 }
 
 fn record_bytes(counter: &std::sync::atomic::AtomicUsize, bytes: usize) {
@@ -805,8 +864,8 @@ mod tests {
             tokio::process::ChildStderr::from_std(owner.child.stderr.take().expect("stderr"))
                 .expect("async stderr");
         let capture = crate::CommandCapture::default();
-        let mut out = Vec::new();
-        let mut err = Vec::new();
+        let mut out = crate::CommandStream::new(3, true);
+        let mut err = crate::CommandStream::new(3, true);
         tokio::time::timeout(
             Duration::from_secs(3),
             finish_cleanup_limited(
@@ -817,15 +876,15 @@ mod tests {
                 &mut err,
                 false,
                 false,
-                3,
                 Some(&capture),
+                None,
             ),
         )
         .await
         .expect("bounded drain")
         .expect("cleanup");
-        assert_eq!(out, b"abc");
-        assert_eq!(err, b"uvw");
+        assert_eq!(out.into_bytes(), b"abc");
+        assert_eq!(err.into_bytes(), b"uvw");
         assert_eq!(
             capture
                 .stdout_bytes

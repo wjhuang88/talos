@@ -102,6 +102,74 @@ impl ShellOutputLine {
     }
 }
 
+#[cfg(any(unix, windows))]
+fn append_stream(output: &mut String, name: &str, bytes: &[u8], total: usize) {
+    let mut lines = ShellOutputLine::default();
+    if total > bytes.len() {
+        let (head, tail) = bytes.split_at(bytes.len().div_ceil(2));
+        lines.push(head, output);
+        lines.flush(output);
+        output.push_str(&format!(
+            "[{name} truncated at {} bytes] [{} bytes lost during capture]\n",
+            bytes.len(),
+            total - bytes.len()
+        ));
+        lines.push(tail, output);
+    } else {
+        lines.push(bytes, output);
+    }
+    lines.flush(output);
+}
+
+#[cfg(any(unix, windows))]
+fn render_shell(
+    command: &str,
+    evidence: &str,
+    captured: std::process::Output,
+    totals: [usize; 2],
+    timed_out: bool,
+    memory: crate::process_memory::ProcessMemoryPolicy,
+) -> ToolResult {
+    let mut output = format!("$ {command}\n{evidence}\n");
+    let label_streams = output.len() + captured.stdout.len() + captured.stderr.len() > 3000;
+    // The shell adds its memory annotation before the two streams. Use the
+    // actual annotation size so multiline commands cannot affect our ranges.
+    let offset = memory.describe().len() + 1;
+    let mut append = |name: &str, bytes: &[u8], total| {
+        if label_streams {
+            output.push_str(&format!("\n{name} ({total} bytes):\n"));
+        }
+        let start = output.len();
+        append_stream(&mut output, name, bytes, total);
+        (start + offset)..(output.len() + offset)
+    };
+    let stdout = append("stdout", &captured.stdout, totals[0]);
+    let stderr = append("stderr", &captured.stderr, totals[1]);
+    let code = captured.status.code().unwrap_or(-1);
+    talos_sandbox::record_command_steps(vec![talos_sandbox::CommandStep {
+        pipe: None,
+        index: 0,
+        exit_code: (!timed_out).then_some(code),
+        timed_out,
+        stdout,
+        stderr,
+        lost: [
+            totals[0].saturating_sub(captured.stdout.len()),
+            totals[1].saturating_sub(captured.stderr.len()),
+        ],
+    }]);
+    if timed_out {
+        output.push_str("[timeout]");
+        return ToolResult::error(output);
+    }
+    output.push_str(&format!("[exit {code}]"));
+    if is_expected_exit_code(command, code) {
+        ToolResult::success(output)
+    } else {
+        ToolResult::error(output)
+    }
+}
+
 fn directory_identity(path: &std::path::Path) -> Option<String> {
     let canonical = path.canonicalize().ok()?;
     let metadata = std::fs::metadata(&canonical).ok()?;
@@ -267,41 +335,31 @@ impl BashTool {
         let result = self
             .executor
             .operation()
-            .execute_captured(
+            .execute_diagnostic(
                 cmd.into_std(),
                 timeout_duration,
                 STREAM_LIMIT,
                 None,
                 capture.clone(),
+                false,
             )
             .await;
         let result = match result {
             Ok(result) => result,
             Err(error) => return ToolResult::error(format!("failed to execute shell: {error}")),
         };
-        let mut output = format!("$ {command}\n{}\n", evidence.describe());
-        for (name, bytes, total) in [
-            ("stdout", &result.stdout, &capture.stdout_bytes),
-            ("stderr", &result.stderr, &capture.stderr_bytes),
-        ] {
-            let mut lines = ShellOutputLine::default();
-            lines.push(bytes, &mut output);
-            lines.flush(&mut output);
-            if total.load(std::sync::atomic::Ordering::SeqCst) > bytes.len() {
-                output.push_str(&format!("[{name} truncated at {} bytes]\n", bytes.len()));
-            }
-        }
-        if capture.timed_out.load(std::sync::atomic::Ordering::SeqCst) {
-            output.push_str("[timeout]");
-            return ToolResult::error(output);
-        }
-        let exit_code = result.status.code().unwrap_or(-1);
-        output.push_str(&format!("[exit {exit_code}]"));
-        if is_expected_exit_code(command, exit_code) {
-            ToolResult::success(output)
-        } else {
-            ToolResult::error(output)
-        }
+        use std::sync::atomic::Ordering;
+        render_shell(
+            command,
+            &evidence.describe(),
+            result,
+            [
+                capture.stdout_bytes.load(Ordering::SeqCst),
+                capture.stderr_bytes.load(Ordering::SeqCst),
+            ],
+            capture.timed_out.load(Ordering::SeqCst),
+            memory,
+        )
     }
 
     #[cfg(not(any(unix, windows)))]
@@ -459,6 +517,7 @@ impl BashTool {
                 None,
                 timeout_duration,
                 STREAM_LIMIT,
+                false,
                 memory,
             )
             .await;
@@ -471,30 +530,14 @@ impl BashTool {
                 ));
             }
         };
-        let mut output = format!("$ {command}\n");
-        output.push_str("memory child evidence: Windows Job configured before resume\n");
-        for (name, bytes, total) in [
-            ("stdout", &result.output.stdout, result.stdout_total),
-            ("stderr", &result.output.stderr, result.stderr_total),
-        ] {
-            let mut lines = ShellOutputLine::default();
-            lines.push(bytes, &mut output);
-            lines.flush(&mut output);
-            if total > bytes.len() {
-                output.push_str(&format!("[{name} truncated at {} bytes]\n", bytes.len()));
-            }
-        }
-        if result.timed_out {
-            output.push_str("[timeout]");
-            return ToolResult::error(output);
-        }
-        let code = result.output.status.code().unwrap_or(-1);
-        output.push_str(&format!("[exit {code}]"));
-        if is_expected_exit_code(command, code) {
-            ToolResult::success(output)
-        } else {
-            ToolResult::error(output)
-        }
+        render_shell(
+            command,
+            "memory child evidence: Windows Job configured before resume",
+            result.output,
+            [result.stdout_total, result.stderr_total],
+            result.timed_out,
+            memory,
+        )
     }
 }
 

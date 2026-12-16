@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-16 - Preserve process status through command previews
+
+- Trigger: I383 compared signal termination with timeouts and enabled optional shell compression.
+- Symptom: A missing exit code appeared as a timeout. A successful command lost one stream and suggested exporting discarded text.
+- Root cause: The preview inferred the termination reason from an optional code and compressed lines before using stream ranges.
+- Fix: Pass the observed timeout flag and use both original ranges for oversized commands. Describe only the available projection.
+- Prevention: Check the next model request for both stream markers and test timeouts separately from signals.
+- Promoted to rule/check: `command_preview_distinguishes_signal_from_timeout` and `bash_compression_keeps_both_large_streams_and_capture_loss`.
+
 ## 2026-12-15 - Distinguish retries from replayed tool IDs
 
 - Trigger: I381 tested an agent retry and a durable runtime denial.
@@ -332,6 +341,8 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Preserve process status through command previews](#2026-12-16---preserve-process-status-through-command-previews) (I383).
 
 - [Distinguish retries from replayed tool IDs](#2026-12-15---distinguish-retries-from-replayed-tool-ids) (I381).
 

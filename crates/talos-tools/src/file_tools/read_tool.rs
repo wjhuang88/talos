@@ -8,7 +8,66 @@ use talos_core::tool::{AgentTool, ToolExecutionAuthorization, ToolFamily, ToolNa
 use talos_core::tool_parameters;
 
 use super::{FileSnapshotRegistry, FileToolError, is_binary_file, resolve_authorized_path};
-use crate::file_tools::snapshot::line_spans;
+
+/// Extra model parameters live outside the public Rust ReadInput.
+#[derive(Deserialize, JsonSchema)]
+struct PageRequest {
+    #[serde(flatten)]
+    range: ReadInput,
+    /// Revision from the previous page. Supply with the returned offset.
+    #[serde(default)]
+    revision: Option<String>,
+    /// Zero-based UTF-8 byte position in the line at offset, for long lines only.
+    #[serde(default)]
+    byte_offset: Option<usize>,
+}
+
+const PAGE_BYTES: usize = 4000;
+const NOTICE_BYTES: usize = 384;
+
+fn continuation(remaining: usize, offset: usize, byte_offset: usize, revision: &str) -> String {
+    let mut args = serde_json::json!({"offset":offset, "revision":revision});
+    if byte_offset != 0 {
+        args["byte_offset"] = byte_offset.into();
+    }
+    format!(
+        "\n... ({remaining} more lines, use offset={offset} with the same path)\n[continue read {args}]"
+    )
+}
+
+fn fragment(
+    line: &str,
+    index: usize,
+    start: usize,
+    count: usize,
+    revision: &str,
+) -> Result<String, FileToolError> {
+    if start >= line.len() || !line.is_char_boundary(start) {
+        return Err(FileToolError::InvalidInput(
+            "Invalid continuation byte position".into(),
+        ));
+    }
+    let end = line.floor_char_boundary(
+        start
+            .saturating_add(PAGE_BYTES - NOTICE_BYTES)
+            .min(line.len()),
+    );
+    let mut result = format!(
+        "[fragment of line {}, UTF-8 bytes {start}..{end} of {}, no edit anchor]\n{}\n",
+        index + 1,
+        line.len(),
+        &line[start..end]
+    );
+    let (next, byte) = if end == line.len() {
+        (index + 1, 0)
+    } else {
+        (index, end)
+    };
+    if next < count {
+        result.push_str(&continuation(count - next, next, byte, revision));
+    }
+    Ok(result)
+}
 
 /// Input parameters for the [`ReadTool`].
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -65,9 +124,22 @@ impl ReadTool {
         input: Value,
         authorizations: &[ToolExecutionAuthorization],
     ) -> Result<String, FileToolError> {
-        let read_input: ReadInput = serde_json::from_value(input)
+        let request: PageRequest = serde_json::from_value(input)
             .map_err(|e| FileToolError::InvalidInput(e.to_string()))?;
 
+        let PageRequest {
+            range: read_input,
+            revision,
+            byte_offset,
+        } = request;
+        if revision.is_some() && read_input.offset.is_none()
+            || read_input.limit == Some(0)
+            || (byte_offset.is_some() && (revision.is_none() || read_input.offset.is_none()))
+        {
+            return Err(FileToolError::InvalidInput(
+                "Use a positive limit and continue fragments with offset and revision".into(),
+            ));
+        }
         let path = resolve_authorized_path(
             &self.workspace_root,
             &read_input.path,
@@ -92,7 +164,21 @@ impl ReadTool {
             }
             tokio::fs::read_to_string(&path).await?
         };
-        let lines: Vec<&str> = content.lines().collect();
+        let current = std::cell::LazyCell::new(|| {
+            use sha2::{Digest, Sha256};
+            let mut hash = Sha256::new();
+            hash.update(path.as_os_str().as_encoded_bytes());
+            hash.update([0]);
+            hash.update(content.as_bytes());
+            hash.finalize()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        });
+        if revision.as_ref().is_some_and(|prior| prior != &*current) {
+            return Err(FileToolError::FileRevisionMismatch);
+        }
+        let lines: Vec<_> = content.lines().collect();
         let total_lines = lines.len();
 
         let (start, max_lines) = if read_input.offset.is_some() || read_input.limit.is_some() {
@@ -117,60 +203,58 @@ impl ReadTool {
         };
 
         let start = start.min(total_lines);
-        let end = (start + max_lines).min(total_lines);
-        let selected = &lines[start..end];
-
-        let show_line_numbers = total_lines > 50
+        let end = start.saturating_add(max_lines).min(total_lines);
+        if let Some(byte) = byte_offset {
+            let line = lines
+                .get(start)
+                .ok_or_else(|| FileToolError::InvalidInput("Invalid continuation line".into()))?;
+            return fragment(line, start, byte, total_lines, &current);
+        }
+        let numbered = total_lines > 50
             || read_input.offset.is_some()
             || read_input.limit.is_some()
             || read_input.start_line.is_some()
             || read_input.end_line.is_some();
-
-        let snapshot = if let Some(registry) = &self.snapshots {
-            let bytes = content.as_bytes();
-            match registry.capture(&path, bytes) {
-                Ok((id, codes)) => Some((id, codes, line_spans(bytes))),
+        let snapshot = match &self.snapshots {
+            Some(registry) => match registry.capture(&path, content.as_bytes()) {
+                Ok(snapshot) => Some(snapshot),
                 Err(FileToolError::SnapshotLimit(_)) => None,
                 Err(error) => return Err(error),
-            }
-        } else {
-            None
+            },
+            None => None,
         };
-
         let mut output = String::new();
-        if let Some((id, _, _)) = &snapshot {
+        if let Some((id, _)) = &snapshot {
             output.push_str(&format!("[snapshot:{id}]\n"));
         }
-        for (i, line) in selected.iter().enumerate() {
-            if let Some((_, codes, spans)) = &snapshot {
-                let line_index = start + i;
-                let rendered = spans
-                    .get(line_index)
-                    .and_then(|span| content.get(span.content_start..span.content_end))
-                    .unwrap_or(line);
-                output.push_str(&format!(
-                    "{}:{}|{}\n",
-                    line_index + 1,
-                    codes.get(line_index).map(String::as_str).unwrap_or("00"),
-                    rendered
-                ));
-            } else if show_line_numbers {
-                let line_num = start + i + 1;
-                output.push_str(&format!("{line_num}: {line}\n"));
+        for (i, line) in lines.iter().enumerate().take(end).skip(start) {
+            let prefix = if let Some((_, codes)) = &snapshot {
+                format!("{}:{}|", i + 1, codes[i])
+            } else if numbered {
+                format!("{}: ", i + 1)
             } else {
-                output.push_str(line);
-                output.push('\n');
+                String::new()
+            };
+            let needed = output.len() + prefix.len() + line.len() + 1;
+            if needed > PAGE_BYTES
+                || (i + 1 < total_lines
+                    && needed > PAGE_BYTES - NOTICE_BYTES
+                    && needed + continuation(total_lines - i - 1, i + 1, 0, &current).len()
+                        > PAGE_BYTES)
+            {
+                if i == start {
+                    return fragment(line, i, 0, total_lines, &current);
+                }
+                output.push_str(&continuation(total_lines - i, i, 0, &current));
+                return Ok(output);
             }
+            output.push_str(&prefix);
+            output.push_str(line);
+            output.push('\n');
         }
-
-        let remaining = total_lines.saturating_sub(end);
-        if remaining > 0 {
-            let next_offset = end;
-            output.push_str(&format!(
-                "\n... ({remaining} more lines, use offset={next_offset} to continue)"
-            ));
+        if end < total_lines {
+            output.push_str(&continuation(total_lines - end, end, 0, &current));
         }
-
         Ok(output)
     }
 }
@@ -183,14 +267,14 @@ impl AgentTool for ReadTool {
 
     fn description(&self) -> &str {
         if self.snapshots.is_some() {
-            "Read file content with compact line:hh anchors and a transient snapshot id for precise edit calls. Anchors work for a one-line file without a trailing newline; replacing that line preserves the absence of a final newline."
+            "Read file content with compact line:hh anchors and a transient snapshot id for precise edit calls. Anchors work for a one-line file without a trailing newline; replacing that line preserves the absence of a final newline. Follow [continue read] with the same path and returned fields. Fragments have no edit anchors."
         } else {
-            "Read file content with optional line range or offset/limit pagination"
+            "Read file content with optional line range or offset/limit pagination. Follow [continue read] with the same path and returned fields."
         }
     }
 
     fn parameters(&self) -> Value {
-        tool_parameters!(ReadInput)
+        tool_parameters!(PageRequest)
     }
 
     async fn execute(&self, input: Value) -> ToolResult {
@@ -301,5 +385,143 @@ impl AgentTool for ReadTool {
             }
         }
         tokens
+    }
+}
+
+#[cfg(test)]
+mod continuation_tests {
+    use super::*;
+    use serde_json::json;
+
+    // Consume only the next argument string seen by the model.
+    fn next(text: &str) -> Option<Value> {
+        text.lines()
+            .last()?
+            .strip_prefix("[continue read ")?
+            .strip_suffix(']')
+            .map(|s| serde_json::from_str(s).expect("cursor JSON"))
+    }
+
+    #[tokio::test]
+    async fn page_samples() {
+        for suffix in ["example", "示例文本"] {
+            let dir = tempfile::tempdir().expect("workspace");
+            let tool =
+                ReadTool::with_snapshot_registry(dir.path().into(), FileSnapshotRegistry::new());
+            let expected: Vec<_> = (0..2500)
+                .map(|i| format!("ROW{i:04} {}", suffix.repeat(4)))
+                .collect();
+            std::fs::write(dir.path().join("input"), expected.join("\r\n")).expect("fixture");
+            let mut input = json!({"path":"input","offset":0,"limit":2000});
+            let mut done = 0;
+            for _ in 0..100 {
+                let result = tool.execute(input).await;
+                assert!(!result.is_error, "{}", result.content);
+                assert!(
+                    result.content.len() <= 4000,
+                    "oversize {}",
+                    result.content.len()
+                );
+                let previous = done;
+                for (refno, text) in result.content.lines().filter_map(|s| s.split_once('|')) {
+                    assert_eq!(
+                        refno.split_once(':').expect("anchor").0,
+                        (done + 1).to_string()
+                    );
+                    assert_eq!(text, expected[done]);
+                    done += 1;
+                }
+                assert!(done > previous);
+                let Some(mut args) = next(&result.content) else {
+                    break;
+                };
+                assert_eq!(args["offset"], done);
+                args["path"] = json!("input");
+                input = args;
+            }
+            assert_eq!(done, expected.len());
+        }
+    }
+
+    #[tokio::test]
+    async fn long_line_changed_and_invalid_cursor() {
+        let dir = tempfile::tempdir().expect("workspace");
+        let tool = ReadTool::with_snapshot_registry(dir.path().into(), FileSnapshotRegistry::new());
+        let path = dir.path().join("file");
+        let data = "A😃中".repeat(1600) + "FINAL_MARKER";
+        std::fs::write(&path, &data).expect("fixture");
+        let mut all = String::new();
+        let mut input = json!({"path":"file","limit":1});
+        let mut cursor = None;
+        for _ in 0..8 {
+            let result = tool.execute(input).await;
+            assert!(!result.is_error, "{}", result.content);
+            assert!(!result.content.contains("[snapshot:"));
+            assert!(result.content.len() <= 4000);
+            assert!(result.content.starts_with("[fragment "));
+            all.push_str(result.content.lines().nth(1).expect("data"));
+            let Some(mut args) = next(&result.content) else {
+                break;
+            };
+            assert_eq!(args["byte_offset"], all.len());
+            args["path"] = json!("file");
+            cursor = Some(args.clone());
+            input = args;
+        }
+        assert_eq!(data, all);
+        let mut input = cursor.expect("first page cut");
+        std::fs::write(dir.path().join("copy"), &data).expect("same text elsewhere");
+        let mut other = input.clone();
+        other["path"] = json!("copy");
+        assert!(
+            tool.execute(other)
+                .await
+                .content
+                .contains("FILE_REV_MISMATCH")
+        );
+        input["byte_offset"] = json!(2);
+        assert!(tool.execute(input.clone()).await.is_error);
+        input["byte_offset"] = json!(1);
+        std::fs::write(&path, data + "!").expect("change");
+        assert!(
+            tool.execute(input)
+                .await
+                .content
+                .contains("FILE_REV_MISMATCH")
+        );
+    }
+
+    #[tokio::test]
+    async fn boundaries_and_legacy_queries() {
+        let dir = tempfile::tempdir().expect("workspace");
+        let path = dir.path().join("file");
+        let tool = ReadTool::new(dir.path().into());
+        assert!(tool.parameters()["properties"]["revision"].is_object());
+        for size in [0, 3998, 3999, 4000] {
+            let data = "x".repeat(size);
+            std::fs::write(&path, &data).expect("fixture");
+            let res = tool.execute(json!({"path":"file"})).await;
+            assert!(!res.is_error);
+            assert!(res.content.len() <= 4000);
+            if size < 4000 {
+                assert_eq!(res.content.trim_end(), data);
+            } else {
+                assert_eq!(next(&res.content).expect("cursor")["offset"], 0);
+            }
+        }
+        std::fs::write(&path, "a\r\n\r\nb\nc").expect("fixture");
+        let res = tool
+            .execute(json!({"path":"file","start_line":2,"end_line":3}))
+            .await;
+        assert!(res.content.starts_with("2: \n3: b\n"));
+        assert_eq!(next(&res.content).expect("cursor")["offset"], 3);
+        let last = tool
+            .execute(json!({"path":"file","offset":3,"limit":1}))
+            .await;
+        assert_eq!(last.content, "4: c\n");
+        let invalid = tool
+            .execute(json!({"path":"file","offset":0,"byte_offset":3}))
+            .await;
+        assert!(invalid.is_error);
     }
 }

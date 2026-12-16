@@ -255,12 +255,12 @@ impl AgentTool for FetchUrlTool {
         let status = response.status();
         let response_headers = response.headers().clone();
         let final_url = response.url().clone();
-        let body_bytes = match response.bytes().await {
-            Ok(bytes) => bytes,
-            Err(e) => return ToolResult::error(format!("failed to read response body: {e}")),
-        };
+        let (body_bytes, truncated) =
+            match crate::http_request::read_bounded_body(response, self.max_body_bytes).await {
+                Ok(body) => body,
+                Err(e) => return ToolResult::error(format!("failed to read response body: {e}")),
+            };
 
-        let truncated = body_bytes.len() > self.max_body_bytes;
         let body_display = if truncated {
             &body_bytes[..self.max_body_bytes]
         } else {
@@ -272,7 +272,7 @@ impl AgentTool for FetchUrlTool {
             .unwrap_or("");
         let size_label = if truncated {
             format!(
-                "first {} of {} bytes",
+                "first {} of at least {} bytes",
                 self.max_body_bytes,
                 body_bytes.len()
             )
@@ -351,7 +351,7 @@ impl AgentTool for FetchUrlTool {
 
         if truncated {
             output.push_str(&format!(
-                "\n\n[Response truncated at {} bytes. Total size: {} bytes]",
+                "\n\n[Response truncated at {} bytes. Received at least {} bytes. Stopped reading at the limit.] [Use a smaller resource or a server-supported page.]",
                 self.max_body_bytes,
                 body_bytes.len()
             ));
@@ -514,6 +514,28 @@ mod tests {
             .write_all(response2.as_bytes())
             .expect("write failed");
         stream.flush().expect("flush failed");
+    }
+
+    #[tokio::test]
+    async fn fetch_stops_at_limit_without_claiming_the_total_size() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().expect("address");
+        let server = thread::spawn(move || {
+            serve_http(
+                &listener,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 9000\r\nConnection: close\r\n\r\nabcde",
+            );
+        });
+        let result = FetchUrlTool::for_testing(3, 0)
+            .execute(serde_json::json!({"url":format!("http://{address}/")}))
+            .await;
+        server.join().expect("server");
+        assert!(!result.is_error, "{}", result.content);
+        assert!(result.content.contains("abc"));
+        assert!(!result.content.contains("abcd"));
+        assert!(result.content.contains("Received at least 4 bytes"));
+        assert!(result.content.contains("server-supported page"));
+        assert!(!result.content.contains("Total size:"));
     }
 
     #[tokio::test]

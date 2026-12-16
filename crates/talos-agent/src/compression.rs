@@ -2,7 +2,7 @@
 //!
 //! This module implements MEM-007 active context compression, starting with
 //! `bash` tool output. Compression applies only to the model-facing
-//! representation; raw output is preserved on the UI event/export surface.
+//! representation. The live UI receives the original display projection.
 //!
 //! # Design Constraints
 //!
@@ -23,8 +23,7 @@ pub const DEFAULT_BASH_LINE_THRESHOLD: usize = 30;
 /// Truncation marker prepended to compressed bash output.
 ///
 /// The `{omitted}` placeholder is replaced with the count of omitted lines.
-const TRUNCATION_MARKER_TEMPLATE: &str =
-    "\n... (first {omitted} lines omitted, see /export for full output)\n";
+const TRUNCATION_MARKER_TEMPLATE: &str = "\n... (first {omitted} lines omitted)\n";
 
 /// Result of compressing bash tool output.
 #[derive(Debug, Clone)]
@@ -43,7 +42,7 @@ pub struct CompressedOutput {
 ///
 /// When enabled and bash output exceeds the configured line threshold, the
 /// model-facing content is compressed to the last N lines plus a truncation
-/// marker. Full output is preserved on the UI event/export surface.
+/// marker. Long built-in command results use the two-stream preview first.
 #[derive(Debug, Clone, Copy)]
 pub struct BashOutputCompressor {
     /// Maximum number of lines to retain from the end of the output.

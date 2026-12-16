@@ -1,6 +1,6 @@
 # TOOL-028 可续读的工具输出与截断提示
 
-Status: In Progress on merge of #1366
+Status: Review
 
 Source: [#1338](https://github.com/wjhuang88/talos/issues/1338)
 
@@ -20,7 +20,7 @@ Parent Epic: None
 | Source Issue | #1338 |
 | Governance Claim PR | #1366 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [#1366](https://github.com/wjhuang88/talos/pull/1366) proposes this assignment. Independent review, checks and a maintainer decision are required before merge. Protected code requires its own security review. |
+| Authorization Evidence | [Independent review](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759875056) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759906010) for #1366 at `ac3fbdd7`. Separate review and merge decision required for this implementation. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Keep this item open until the model can recover omitted output within the approved limits and the checks below pass. |
@@ -55,6 +55,12 @@ Parent Epic: None
 在工作树外的临时实验中，回环模型仅按实际返回的参数翻页。英文 30 页、中文 43 页均逐行匹配 2,500 行，每页最大 3,972 和 3,989 字节。单行分两段完整取得末尾。三个样本的最大请求体分别为 190,459、247,181 和 67,264 字节，子进程峰值 RSS 的最大值为 166,076 KiB。命令对照在每路 5,500 字节时保留了首尾和退出码 17，超过 `exec` 的 32 KiB 或 `bash` 的 1 MiB 采集限制时，两路均失去末尾。此处仅记录可行性和基线，不计入交付验收。
 
 按 [ADR-132](../../decisions/132-tool-output-continuation.md) 验证受限分页和取回。命令采集、权限和原生进程路径须经独立安全复审。任务归本文件，验证结果和待验收项记入 [I383](../../iterations/I383-tool-output-continuation.md)。
+
+## 2026-12-16 候选实现
+
+#1366 在 `ac3fbdd7` 生效。维护者授权与 I384 同时推进，两项实施从 `5819eb0d` 开始。文件按完整行或 UTF-8 片段续读。命令采集和预览各自报告损失，当前轮读取留存文本时重新检查读取工具与原命令的权限。先前的调用次数保护、后台进程读取和整次请求准入继续独立生效。
+
+[验证结果](../../iterations/I383-tool-output-continuation.md#candidate-evidence)记录实际模型请求及复审整改。两种会话写入方式均通过重开和导出检查。已在组合工作树中核对 #1368 共用的 Windows 前台适配器和原生清单。保留 Review，待正式候选的 Windows 原生验收、独立复审、完整检查及主线交付证据。
 
 ## Required Reads
 
