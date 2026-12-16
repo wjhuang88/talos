@@ -10,7 +10,7 @@
 
 [I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345) and [ADR-129](../decisions/129-language-mirror.md).
 
-[I384](I384-windows-console-visibility.md) / [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) / #1363 is in Review under #1367. Non-interactive launch changes await native and desktop verification.
+[I384](I384-windows-console-visibility.md) / [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) / #1363 is Complete via #1368. Local Windows verification passed.
 
 [I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 

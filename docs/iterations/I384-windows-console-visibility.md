@@ -1,6 +1,8 @@
 # I384 Check Windows console visibility in GUI hosts
 
-Status: Review
+Status: Complete
+
+Completion Commit: 4175582024f80c38d0de94694a6c115e71fcaf8b
 
 [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) aims to let a Windows GUI user run non-interactive PowerShell and exec calls without a flashing console or a focus change. Registration [#1365](https://github.com/wjhuang88/talos/pull/1365) reached main at `d30f0c0f`. Require independent process-boundary review. Neither activation nor assignment is effective before a finalized claim merges.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-030 attribute and prevent Windows console flashes for non-interactive PowerShell and exec in GUI hosts |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1363 |
 | Governance Claim PR | #1367 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [Review](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759661647) and [concurrent activation decision](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759945493) for #1367 at `5819eb0d`. Implementation review and Windows evidence pending. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-16 |
-| Handoff / Release Condition | Identify the process that opens the window and verify focus, output, permissions and cleanup on Windows. |
+| Authorization Evidence | [Review](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759661647) and [concurrent activation decision](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759945493) for #1367 at `5819eb0d`. [Implementation review](https://github.com/wjhuang88/talos/pull/1368#issuecomment-7762531485) and [merge decision](https://github.com/wjhuang88/talos/pull/1368#issuecomment-7764503385) cover #1368. |
+| Implementation PR | #1368 |
+| Last Updated | 2026-12-17 |
+| Handoff / Release Condition | The maintainer accepted local Windows validation on 2026-12-17 and waived the affected-device comparison. |
 
 ## Selection and dependencies
 
@@ -43,3 +45,13 @@ Run the native fixture in the Windows CI suite and record results on the PR. Ori
 2. Exercise the foreground and supervised background paths with manual and automatic approval. Verify focus in a separate application. Require distinct stdout and stderr markers, successful and failing exits, denial before launch, finite pipeline input, cancellation, timeout, child cleanup and stable handle counts. Check ordinary console and pseudoconsole sessions, unrelated consumers and interactive launches. Record all [acceptance rows](../backlog/active/TOOL-030-windows-console-visibility.md#acceptance-and-verification) and any remaining device work here.
 3. Review proposed flag semantics against [ADR-057](../decisions/057-windows-powershell-process-boundary.md) and [ADR-068](../decisions/068-windows-job-object-process-ownership.md). Any new unsafe site needs its own decision before implementation. Require independent security review of process creation, handle transfer, error paths and the native source inventory. Revert the change on any regression in ownership, visibility, streams or interactive behavior.
 4. Use pinned Rust and `cargo xwin check --locked -p talos-tools --all-features --tests --target x86_64-pc-windows-msvc`, both governance validators, `./scripts/release_preflight.sh`, native Windows regression tests and the desktop comparison. Update the [English](../../README.md) and [Chinese](../../README.zh-CN.md) instructions with the verified behavior. Keep the issue open until implementation and evidence are on main.
+
+## Accepted Windows evidence (2026-12-17)
+
+The maintainer accepted local Windows validation as sufficient for #1363. This supersedes the affected-device requirement in the original plan. [CI](https://github.com/wjhuang88/talos/actions/runs/49742279486) passed on the reviewed #1368 head `83fda81a`.
+
+On Windows build 26300 with Rust 1.99.0 MSVC, locked talos-tools tests with the shell feature passed at the merge commit above. The Windows and process filters passed 68 library tests and 4 PowerShell integration tests. The shell and exec filters passed 61 library tests. The selections overlap.
+
+Five additional runs of `console_visibility_in_command_hosts` passed from a console-less runner. The fixture checks foreground exec, PowerShell, background execution, both output streams and exit codes 0 and 17. Across 91 samples the foreground window stayed unchanged within each run and the visible console window count never rose above its starting value.
+
+Sampling can miss a brief flash. The original window owner remains unknown. These runs did not reproduce the original GUI approval sequence or independently compare attached, pseudoconsole and interactive sessions. Reopen #1363 for process attribution if the symptom recurs.

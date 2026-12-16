@@ -1,6 +1,8 @@
 # TOOL-030 Windows console visibility for non-interactive commands
 
-Status: Review
+Status: Complete
+
+Completion Commit: 4175582024f80c38d0de94694a6c115e71fcaf8b
 
 Source: [#1363](https://github.com/wjhuang88/talos/issues/1363)
 
@@ -12,7 +14,7 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-030 attribute and prevent Windows console flashes for non-interactive PowerShell and exec in GUI hosts |
@@ -20,10 +22,10 @@ Parent Epic: None
 | Source Issue | #1363 |
 | Governance Claim PR | #1367 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [Review](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759661647) and [concurrent activation decision](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759945493) for #1367 at `5819eb0d`. Implementation review and Windows evidence pending. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-16 |
-| Handoff / Release Condition | Identify the process that opens the window and verify focus, output, permissions and cleanup on Windows. |
+| Authorization Evidence | [Review](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759661647) and [concurrent activation decision](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759945493) for #1367 at `5819eb0d`. [Implementation review](https://github.com/wjhuang88/talos/pull/1368#issuecomment-7762531485) and [merge decision](https://github.com/wjhuang88/talos/pull/1368#issuecomment-7764503385) cover #1368. |
+| Implementation PR | #1368 |
+| Last Updated | 2026-12-17 |
+| Handoff / Release Condition | The maintainer accepted local Windows validation on 2026-12-17 and waived the affected-device comparison. |
 
 ## User goal and scope
 
@@ -64,13 +66,13 @@ On the affected Windows build, record the executable names, parent and child pro
 - Repeat in a terminal with an attached console, a pseudoconsole and redirected streams. Check interactive programs explicitly launched outside these non-interactive command paths. Compare a literal exec pipeline with finite input and an unrelated Git operation.
 - Check Windows lifecycle, permission and process ownership tests and obtain independent protected review of the launcher and native inventory before accepting any code change. A Linux MSVC cross-check cannot establish absence of focus loss.
 
-An observed window from another launcher requires a fresh scope decision. Preserve all handle, environment and Job Object checks. Keep #1363 open until the report, implementation commit and native comparison are reconciled.
+An observed window from another launcher requires a fresh scope decision. Preserve all handle, environment and Job Object checks. See the revised acceptance decision below.
 
-## Candidate under review
+## Implementation and acceptance
 
 The assignment took effect at `5819eb0d`. [ADR-134](../../decisions/134-windows-command-console.md) scopes the creation flag to the non-interactive command adapters. The foreground command adapter and supervised background launcher both opt in. The check uses the host console immediately before creation and retains the existing suspended launch and Job lifetime. Git and project validation keep their previous behavior.
 
-The isolated Windows fixture covers a detached host, exec, PowerShell and a background job. An attached runner also compares the inherited console handle. The fixture checks the window style when the child runs. A transient flash or change in foreground focus still needs the desktop comparison above. Track validation and outstanding evidence in [I384](../../iterations/I384-windows-console-visibility.md). Keep #1363 open.
+The isolated Windows fixture covers a detached host, exec, PowerShell and a background job. An attached runner also compares the inherited console handle. The fixture checks the window style when the child runs. The maintainer accepted local Windows validation on a different machine. Five runs showed no focus change or increase in visible console count across 91 samples. See [I384](../../iterations/I384-windows-console-visibility.md#accepted-windows-evidence-2026-12-17) for test results and limits. The original window owner remains unknown.
 
 ## Required Reads
 
