@@ -68,6 +68,13 @@ def owner_is_terminal(owner_text: str) -> bool:
     """Accept delivered owners and explicitly cancelled owner status declarations."""
     if "Complete / Closed" in owner_text or "**Status**: Complete" in owner_text:
         return True
+    # Only recognize a plain completion label as the first field after an
+    # optional title. Later history and indented code can quote this line.
+    header = owner_text.lstrip("\r\n")
+    if header.startswith("# "):
+        header = header.partition("\n")[2].lstrip("\r\n")
+    if header.partition("\n")[0].rstrip() == "Status: Complete":
+        return True
     # Cancelled is a terminal state in AGENT-COLLABORATION, but mentioning
     # cancellation in a plan or quoted historical note must not close an owner.
     return re.search(
