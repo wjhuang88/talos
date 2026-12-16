@@ -1,14 +1,16 @@
 # I382 Inspect the publisher of an installed language
 
-Status: Review
+Status: Complete
 
-[PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) gives an operator a local answer to a specific question. Does this installed language match a release the host recognizes? Deliver an explicit `talos bundle status talos-language-rust --publisher` and its Python equivalent under [ADR-131](../decisions/131-installed-publisher.md). The assignment and decision take effect together on merge of [#1360](https://github.com/wjhuang88/talos/pull/1360) to main.
+Completion Commit: 093d2a077d152ce8e79b05a9b11413df23604cdd
+
+[PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) gives an operator a local answer to a specific question. Does this installed language match a release the host recognizes? Deliver an explicit `talos bundle status talos-language-rust --publisher` and its Python equivalent under [ADR-131](../decisions/131-installed-publisher.md). The assignment and decision took effect together on merge of [#1360](https://github.com/wjhuang88/talos/pull/1360) to main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-O read-only comparison of one installed language against the host distribution's publisher record |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1360 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) merged at [be9cd5d1](https://github.com/wjhuang88/talos/commit/be9cd5d1ab918b6da8de20a64554f20b30becff3) after [independent review](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7744274912) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7755384205). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) merged at [be9cd5d1](https://github.com/wjhuang88/talos/commit/be9cd5d1ab918b6da8de20a64554f20b30becff3) after [independent review](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7744274912) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7755384205). [Implementation #1362](https://github.com/wjhuang88/talos/pull/1362) passed [security and API review](https://github.com/wjhuang88/talos/pull/1362#issuecomment-7756931757), [native CI](https://github.com/wjhuang88/talos/actions/runs/49700819509) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49700819543). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1362#issuecomment-7757521311) covered `3e5b7b33`. |
+| Implementation PR | #1362 |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify independent roots, exact package comparison, refusal on uncertainty and unchanged local state. Keep production entries and offers with #1189. |
 
@@ -65,4 +67,10 @@ A second run used the CLI built by the workspace preflight with debug informatio
 - Formatting, strict Clippy and `cargo xwin check --locked -p talos-plugin -p talos-cli --all-features --tests --target x86_64-pc-windows-msvc` passed. Native Windows execution remains a separate check.
 - `./scripts/release_preflight.sh` passed with 6,127 top-level workspace tests, four runtime SDK configurations and the external SQLite check. The isolated Git child fixture is ignored at the top level and invoked by its passing parent. Claim validation reported two existing SEARCH warnings.
 
-Keep this change in Review pending the independent security and API review, native CI, five Kit downloads and the maintainer decision.
+## Acceptance on 2026-12-16
+
+[PR #1362](https://github.com/wjhuang88/talos/pull/1362) merged [3e5b7b33](https://github.com/wjhuang88/talos/commit/3e5b7b3346b6f98a5e742d859aaf42c8dcbc7bde) into `b4a8df25` as [093d2a07](https://github.com/wjhuang88/talos/commit/093d2a077d152ce8e79b05a9b11413df23604cdd). All 17 checks passed. The merge tree `0701c02c157a3e1c0c0c82ee74fb15f9920dfc34` matched the reviewed tree and the local replay.
+
+[Download verification](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7757256954) matched five CI archives to their recorded SHA-256 values and checked the executable and JSON record for each platform against the source commit. The host accepted 15 valid record variants and rejected 60 invalid ones. The [plugin consumer](https://github.com/wjhuang88/talos-plugins/blob/d5324d6059c3e5b292647f2f4c2084cdf6c1e02e/scripts/check_testkit_release.py) agreed on all 15 Linux x86_64 cases. The Linux musl executable had SHA-256 `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23`. Its JSON record had SHA-256 `f4f68d5ee8b7cb35289f01f69eb61ee88c169b5619abb22b0ad63823c8a8fab0`. The isolated run checked the 20 files from the second plugin build with 19 Kit inputs, including repeats across single and combined checks.
+
+[Operator instructions](../reference/LOCAL-BUNDLES.md#check-the-publisher-offline) cover the empty table and independent comparison. The [parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) retains production records, distribution and installation offers. [Kit publication](../backlog/active/PLUGIN-002-B-testkit-distribution.md) remains open.
