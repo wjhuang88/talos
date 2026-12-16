@@ -63,7 +63,13 @@ pub(crate) enum BundleCommand {
         approve: Option<String>,
     },
     /// Inspect the selected TBND file and its offline eligibility.
-    Status(Store),
+    Status {
+        #[command(flatten)]
+        store: Store,
+        /// Compare a Rust or Python Bundle with this host's publisher records offline.
+        #[arg(long)]
+        publisher: bool,
+    },
     /// Preview or approve returning to the retained eligible previous version.
     Rollback {
         #[command(flatten)]
@@ -179,6 +185,10 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
             | BundleCommand::Policy { .. }
             | BundleCommand::Uninstall { .. }
             | BundleCommand::Session { .. }
+            | BundleCommand::Status {
+                publisher: true,
+                ..
+            }
     );
     let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
     tokio::select! {
@@ -296,9 +306,22 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             }
             return Ok(());
         }
-        BundleCommand::Status(store) => {
-            let status = signed::status(&store_path(&store.root)?, &store.id, limits, || false)?;
-            println!("{}", serde_json::to_string_pretty(&status)?);
+        BundleCommand::Status { store, publisher } => {
+            let root = store_path(&store.root)?;
+            let output = if *publisher {
+                let report = signed::publisher::inspect(&root, &store.id, limits, || {
+                    cancellation.is_cancelled()
+                })?;
+                let output = serde_json::to_string_pretty(&report)?;
+                if cancellation.is_cancelled() {
+                    return Err(signed::Error::Cancelled.into());
+                }
+                output
+            } else {
+                let status = signed::status(&root, &store.id, limits, || false)?;
+                serde_json::to_string_pretty(&status)?
+            };
+            println!("{output}");
             return Ok(());
         }
         BundleCommand::Verify(install) => {
@@ -478,6 +501,26 @@ mod tests {
             assert!(parse(vec!["talos", "--use-language", value]).is_err());
         }
         assert!(parse(vec!["talos", "--bundle-root", "/store"]).is_err());
+    }
+
+    #[test]
+    fn publisher_view_is_explicit_and_read_only() {
+        let mut args = vec![
+            "talos",
+            "bundle",
+            "status",
+            "talos-language-python",
+            "--publisher",
+        ];
+        crate::Cli::try_parse_from(&args).expect("offline publisher inspection");
+        for option in ["--approve", "--source", "--root-sha256"] {
+            let mut extra = args.clone();
+            extra.extend([option, "private"]);
+            assert!(crate::Cli::try_parse_from(extra).is_err());
+        }
+        args[2] = "list";
+        args.remove(3);
+        assert!(crate::Cli::try_parse_from(args).is_err());
     }
 
     #[test]

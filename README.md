@@ -183,6 +183,11 @@ Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDL
 network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
 and exclusions after restart. Discovery cannot activate a guest or authorize installation.
 
+To [check an installed publisher offline](docs/reference/LOCAL-BUNDLES.md#check-the-publisher-offline),
+run `talos bundle status talos-language-rust --publisher` or use `talos-language-python`.
+This build ships with an empty publisher table. For `no_record`, verify the initial root
+fingerprint and exact package digests with the author through an independent channel.
+
 In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
 with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
 then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a

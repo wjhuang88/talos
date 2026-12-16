@@ -5,9 +5,9 @@ mod provider;
 
 use super::{
     Error, Guard, Proof, Result, Selection, Trust, approval_digest, digest,
-    discovery::{Report, Source, inventory},
-    download::{self, Language},
-    local, policy, store, valid_hash, with_budget,
+    discovery::{Source, inventory},
+    download::Language,
+    installed, local, policy, store, valid_hash, with_budget,
 };
 use crate::{
     LoadedLanguageProvider, ResolutionLimits, WasmLanguageProvider,
@@ -77,8 +77,6 @@ impl Candidate {
         stored: &store::Receipt,
         archive: &PortableArchive,
     ) -> Result<Self> {
-        // Offline installations may contain more than the download profile allows.
-        download::check_language(archive)?;
         let guest = archive.components().next().ok_or(Error::Identity)?;
         let target = &stored.release;
         let preview = Preview {
@@ -116,79 +114,31 @@ impl Candidate {
     }
 }
 
-struct Batch {
-    views: Vec<inventory::View>,
-    policy: Option<Vec<u8>>,
-    candidates: Vec<Candidate>,
-    expiry: Timestamp,
-}
-
-impl Batch {
-    fn check(&self, root: &Path, guard: &Guard<'_>) -> Result<()> {
-        inventory::recheck(root, &self.views, self.policy.as_deref(), guard)?;
-        if self.expiry <= Timestamp::now() {
-            return Err(Error::Expired);
-        }
-        Ok(())
-    }
-}
-
 fn inspect(
     root: &Path,
     languages: &[Language],
     sources: &[Source],
     guard: &Guard<'_>,
-) -> Result<Batch> {
-    let mut candidates = Vec::new();
-    let mut report = Report {
-        managed_only: sources.is_empty(),
-        issues: Default::default(),
-        rows: vec![],
-    };
-    let (views, policy) = inventory::collect(
+) -> Result<installed::Batch<Candidate>> {
+    let mut batch = installed::inspect(
         root,
+        languages,
         sources,
         guard,
-        &mut report,
-        |trust, selection, stored, archive| {
-            if let Some(&language) = languages.iter().find(|lang| lang.id() == archive.id()) {
-                candidates.push(Candidate::checked(
-                    root, language, trust, selection, stored, archive,
-                )?);
-            }
-            Ok(())
+        |language, trust, selection, stored, archive| {
+            Candidate::checked(root, language, trust, selection, stored, archive)
         },
     )?;
-    guard.check()?;
-    report.finish();
-    if !report.issues.is_empty()
-        || candidates.len() != languages.len()
-        || !languages.iter().all(|lang| {
-            report.rows.iter().any(|row| {
-                row.bundle_id.as_deref() == Some(lang.id()) && row.eligible == Some(true)
-            })
-        })
-    {
-        return Err(Error::Session);
-    }
-    let mut expiry = Timestamp::MAX;
     // Bind only the chosen language to the exact policy bytes inspected above.
     // Revision zero retains the original preview and approval digest.
-    let checked = policy::parse(policy.as_deref())?;
-    for candidate in &mut candidates {
+    let checked = policy::parse(batch.policy.as_deref())?;
+    for candidate in &mut batch.candidates {
         let preview = &mut candidate.preview;
         if let Some(revision) = std::num::NonZeroU32::new(checked.revision(preview.language)) {
             preview.schema_version = 2;
             preview.policy_revision = Some(revision);
         }
-        expiry = expiry.min(candidate.trust.expiry()?);
     }
-    let batch = Batch {
-        views,
-        policy,
-        candidates,
-        expiry,
-    };
     batch.check(root, guard)?;
     Ok(batch)
 }
