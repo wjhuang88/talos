@@ -11,6 +11,8 @@ mod git_watch;
 mod highlight;
 mod history_projection;
 mod inline_terminal;
+/// Private interactive language package requests.
+pub mod language;
 mod observed_approval;
 mod panel_state;
 mod process_poll;

@@ -1,6 +1,7 @@
 //! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127, ADR-129 and ADR-131). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
+pub mod demand;
 pub mod discovery;
 pub mod download;
 mod installed;
@@ -477,6 +478,7 @@ pub fn verify<'a>(
                 None,
                 &plan.progress.end,
                 guard,
+                None,
             )?;
         guard.check()?;
         if plan.progress.end.expiry()? <= Timestamp::now() {
@@ -517,6 +519,19 @@ fn apply_with(
     repository: &mut Repository<'_>,
     guard: &Guard<'_>,
 ) -> Result<()> {
+    let (_lock, plan) = approved_plan(req, approval, repository, guard, false)?;
+    let base = req.root.join(req.id);
+    let result = commit_plan(req, repository, guard, plan, &base, None, || Ok(()));
+    recover_after(req, &base, result)
+}
+
+fn approved_plan<'a>(
+    req: &Intent<'a>,
+    approval: &str,
+    repository: &mut Repository<'_>,
+    guard: &Guard<'_>,
+    first_only: bool,
+) -> Result<(std::fs::File, Plan<'a>)> {
     if !valid_hash(approval)
         || plan_with(req, repository, guard)?
             .preview
@@ -529,21 +544,26 @@ fn apply_with(
     let base = req.root.join(req.id);
     // A new lock would change a clean store even if the second HTTPS offer
     // differs. Never unlink a lock that another writer could already hold.
-    let lock =
-        if matches!(req.source, Origin::Https(_)) && !local::file(&base.join("install.lock"))? {
-            None
-        } else {
-            Some(local::lock(req.root, req.id)?)
-        };
+    let lock = if first_only
+        || matches!(req.source, Origin::Https(_)) && !local::file(&base.join("install.lock"))?
+    {
+        None
+    } else {
+        Some(local::lock(req.root, req.id)?)
+    };
     let plan = plan_with(req, repository, guard)?;
     if plan.preview.approval_digest()? != approval {
         return Err(Error::Consent);
     }
-    let _lock = if let Some(lock) = lock {
+    let held = if let Some(lock) = lock {
         lock
     } else {
         guard.check()?;
-        let lock = local::lock(req.root, req.id)?;
+        let lock = if first_only {
+            local::first_lock(req.root, req.id)?
+        } else {
+            local::lock(req.root, req.id)?
+        };
         // Bind the authenticated offer to the live local state while locked.
         // A competing first writer may have committed during the second fetch.
         validate_store(req.root, req.id)?;
@@ -562,24 +582,29 @@ fn apply_with(
         // Only a validated trust record establishes ownership of staging files.
         store::recover(&base)?;
     }
-    let result = commit_plan(req, repository, guard, plan, &base);
+    Ok((held, plan))
+}
+
+fn recover_after(req: &Intent<'_>, base: &Path, result: Result<()>) -> Result<()> {
     // Recover only reserved names after the verified initial trust record
     // establishes ownership. Do this while the per-ID lock is still held.
     if result.is_err()
         && matches!(req.source, Origin::Https(_))
         && local::file(&base.join("trust.json"))?
     {
-        store::recover(&base)?;
+        store::recover(base)?;
     }
     result
 }
 
-fn commit_plan(
+fn commit_plan<G>(
     req: &Intent<'_>,
     repository: &mut Repository<'_>,
     guard: &Guard<'_>,
     plan: Plan<'_>,
     base: &Path,
+    module_sha256: Option<&str>,
+    enter: impl FnOnce() -> Result<G>,
 ) -> Result<()> {
     let state = plan
         .progress
@@ -593,7 +618,14 @@ fn commit_plan(
         return Err(Error::Expired);
     }
     let expected_cache = plan.preview.mirror.as_ref().map(|offer| offer.cached);
-    let bytes = next.check(req, repository, expected_cache, &state, guard)?;
+    let bytes = next.check(
+        req,
+        repository,
+        expected_cache,
+        &state,
+        guard,
+        module_sha256,
+    )?;
     guard.check()?;
     if let Repository::Https(fetch) = repository
         && fetch.switched()
@@ -602,7 +634,7 @@ fn commit_plan(
     {
         next = mirror.selection.ok_or(Error::State)?;
     }
-    next.publish(base, &bytes, &state, guard)
+    next.publish(base, &bytes, &state, guard, enter)
 }
 
 /// Local evidence only. An eligible selection is still inactive.

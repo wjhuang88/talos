@@ -10,6 +10,8 @@ talos bundle status talos-language-rust --root "$STORE"
 
 Use an absolute, operator-controlled directory for `STORE`. The default is `~/.talos/bundles`. Keep the root and its managed subdirectories private. On Unix remove group and other access. On Windows restrict the ACL to the operator. Ownership and protection against an adversary with write access remain operator responsibilities. A workspace-local directory or a model request cannot redirect discovery. Avoid links, aliases, shared stores, special files and network filesystems.
 
+In a running TUI, use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) for a private view of one language. It follows the session's store and checks the active provider independently of the installed selection. This build has an empty publisher list. Use `/plugins` for the full inventory.
+
 ## Read the report
 
 `list` prints JSON for managed sources only. It includes Rust and Python even when absent, plus any other local IDs and operator exclusions. A combined test package keeps its own ID. The TUI adds current session observations to `/plugins` alongside the existing loaded package and MCP sections. Open **Settings** in [Desktop live mode](../../crates/talos-desktop/README.md) to check the default managed store. Choose **Refresh** after changing it. The [SDK](RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) requires an explicit feature and root.

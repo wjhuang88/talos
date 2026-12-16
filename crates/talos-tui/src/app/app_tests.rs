@@ -2395,6 +2395,47 @@ fn entry_point_up_down_history_navigation() {
     assert!(tui.state.draft_input.is_empty());
 }
 
+#[test]
+fn language_menu_stays_local_and_requires_a_language() {
+    let mut plain = crate::app::Tui::for_test(TuiState::new(), None);
+    plain.handle_input_event(&key_press(KeyCode::Char('/')));
+    assert!(
+        !plain
+            .state
+            .slash_menu
+            .items
+            .iter()
+            .any(|i| i.label == "/language")
+    );
+    let (tx, mut chat) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    tui.set_language_handler(|language, retry| {
+        assert_eq!(language, "python");
+        assert!(!retry);
+        crate::language::Request {
+            pages: mpsc::unbounded_channel().1,
+            current: Box::new(|| true),
+            cancel: Box::new(|| {}),
+        }
+    });
+    for c in "/language".chars() {
+        tui.handle_input_event(&key_press(KeyCode::Char(c)));
+    }
+    tui.handle_input_event(&key_press(KeyCode::Tab));
+    assert_eq!(tui.state.input_buffer, "/language ");
+    assert!(!tui.language.active());
+    for c in "python".chars() {
+        tui.handle_input_event(&key_press(KeyCode::Char(c)));
+    }
+    tui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(tui.language.active());
+    assert!(tui.state.input_buffer.is_empty());
+    tui.handle_input_event(&key_press(KeyCode::Esc));
+    assert!(!tui.language.active());
+    assert!(tui.state.input_history.is_empty());
+    assert!(chat.try_recv().is_err());
+}
+
 /// Entry-point test: slash menu open intercepts Up/Down — history untouched.
 #[test]
 fn entry_point_slash_menu_open_does_not_trigger_history() {

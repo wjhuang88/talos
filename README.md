@@ -164,6 +164,11 @@ or `verify` to also probe each guest in the bounded WASM runtime. The
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
 candidates from source and use a fresh test store. The Kit still awaits publication.
 
+In the TUI, enter [`/language rust` or `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)
+to see the current provider and local package in a private panel. This build has no approved
+publisher, so the panel stays offline. Press Esc to return. Talos uses Rust libraries and
+the packaged WASM guest. You can use the Python language package without a Python interpreter.
+
 To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source build, run
 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
 Use `python` with its own HTTPS repository and separately authenticated root for Python.

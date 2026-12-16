@@ -756,8 +756,20 @@ policy reader and bounded root enumeration with discovery. The caller obtains co
 the exact preview. One exclusively created `discovery.pending` serializes edits across IDs.
 The editor rechecks the prior policy, syncs and verifies the new bytes, rechecks the prior
 policy again and publishes by same-directory rename. The CLI runs this before model setup.
-The runtime SDK, TUI, Desktop and installer keep read-only access to this policy. No edit
+The runtime SDK, Desktop and installer keep read-only access to this policy.
+The interactive host can confirm a disable through the same editor. No edit
 changes a trust record, selected release, grant or producer artifact.
+
+[ADR-133](../decisions/133-language-request.md) adds a [private language panel](LANGUAGE-DOWNLOAD.md#ask-in-the-tui).
+The TUI handles its own input and one-shot replies outside the conversation channel.
+The CLI resolves the sender, language binding and private store. A blocking worker uses
+`signed::demand` for bounded inventory, the immutable publisher table and separate
+metadata and installation choices. The shipping table is empty. The CLI supplies HTTPS.
+The first installation owns a new ID directory and the installation lock. At publication
+the installer reserves the policy writer name and checks the language revision and local
+inventory. It holds the session guard through the selection rename. A confirmed disable
+uses the same guard at policy rename. Session replacement and cancellation invalidate
+outstanding choices. Installation leaves the guest inactive.
 
 [ADR-125](../decisions/125-managed-language-session.md) adds [session approval](LOCAL-BUNDLES.md#choose-an-installed-language).
 With `signed-bundles`, `wasm` and `code-intelligence`, `talos_plugin::signed::session` captures

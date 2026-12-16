@@ -40,6 +40,14 @@ fn admit(roots: &[PathBuf]) -> Result<Arc<SessionLanguages>, String> {
     take_explicit_languages(&mut batch)?.ok_or_else(|| "no explicit inputs".into())
 }
 
+// Keep withdrawal distinct from a single failed guest call.
+pub(crate) fn failing_rust(root: &Path) -> (Arc<SessionLanguages>, impl FnOnce()) {
+    let package = fixture(root, "other-rust", "rust", "unreachable");
+    let routes = admit(&[package]).expect("admit an alternate Rust provider");
+    let active = routes.clone();
+    (routes, move || active.owners[0].stop().expect("stop"))
+}
+
 #[test]
 fn duplicate_alias_and_failed_admission_leave_the_running_selection_untouched() {
     let root = tempfile::tempdir().expect("root");

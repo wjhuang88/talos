@@ -21,6 +21,7 @@ pub(crate) struct SessionLanguages {
     pub(crate) context: SharedLanguageProvider,
     published: Arc<AtomicBool>,
     owners: Vec<PluginLifecycle>,
+    bindings: Vec<(LanguageId, String)>,
     pub(crate) managed: Vec<talos_plugin::signed::session::Binding>,
     pub(crate) store: Option<std::path::PathBuf>,
 }
@@ -28,11 +29,17 @@ pub(crate) struct SessionLanguages {
 impl SessionLanguages {
     pub(crate) fn new(routes: LanguageRoutes, owners: Vec<PluginLifecycle>) -> Self {
         let published = Arc::new(AtomicBool::new(false));
+        let bindings = routes
+            .explicit
+            .iter()
+            .map(|(id, name, _)| (id.clone(), name.clone()))
+            .collect();
         let context = SharedLanguageProvider::new_with_gate(Box::new(routes), published.clone());
         Self {
             context,
             published,
             owners,
+            bindings,
             managed: Vec::new(),
             store: None,
         }
@@ -46,6 +53,18 @@ impl SessionLanguages {
         self.managed = managed;
         self.store = store;
         self
+    }
+
+    /// A stopped provider still owns its route. This lookup never calls the guest.
+    pub(crate) fn bound_package(&self, name: &str) -> Option<&str> {
+        self.bindings
+            .iter()
+            .find(|(id, _)| id.as_str() == name)
+            .map(|(_, package)| package.as_str())
+    }
+
+    pub(crate) fn is_published(&self) -> bool {
+        self.published.load(Ordering::Acquire)
     }
 
     pub(crate) fn has_explicit_language(&self) -> bool {
@@ -97,7 +116,7 @@ impl HighlightProvider for SessionHighlighter {
 }
 
 pub(crate) struct LanguageRoutes {
-    explicit: Vec<(LanguageId, SharedLanguageProvider)>,
+    explicit: Vec<(LanguageId, String, SharedLanguageProvider)>,
     builtin: BuiltinHighlighter,
 }
 
@@ -114,7 +133,7 @@ impl LanguageRoutes {
     /// Validate declarations before a managed probe and again with actual providers.
     pub(crate) fn checked<T>(
         mut entries: Vec<(String, String, T)>,
-    ) -> Result<Vec<(LanguageId, T)>, String> {
+    ) -> Result<Vec<(LanguageId, String, T)>, String> {
         entries.sort_by(|(a, x, _), (b, y, _)| (a, x).cmp(&(b, y)));
         let mut explicit = Vec::with_capacity(entries.len());
         let mut previous = None;
@@ -134,17 +153,17 @@ impl LanguageRoutes {
                     "duplicate explicit language {declared:?} in {name:?} and {package:?}, select only one provider"
                 ));
             }
-            previous = Some((declared, package));
-            explicit.push((id, provider));
+            previous = Some((declared, package.clone()));
+            explicit.push((id, package, provider));
         }
         Ok(explicit)
     }
 
     fn selected(&self, language: &LanguageId) -> Option<&SharedLanguageProvider> {
         self.explicit
-            .binary_search_by(|(id, _)| id.as_str().cmp(language.as_str()))
+            .binary_search_by(|(id, _, _)| id.as_str().cmp(language.as_str()))
             .ok()
-            .map(|index| &self.explicit[index].1)
+            .map(|index| &self.explicit[index].2)
     }
 
     fn symbols<T>(
@@ -227,7 +246,7 @@ impl SymbolProvider for LanguageRoutes {
 }
 
 #[cfg(test)]
-mod integration;
+pub(crate) mod integration;
 
 #[cfg(test)]
 mod tests {

@@ -49,9 +49,9 @@ impl<'a> Offer<'a> {
     }
 }
 
-struct Pair<'a, F> {
-    source: &'a str,
-    alternate: &'a str,
+pub(in crate::signed) struct Pair<'a, F> {
+    pub(in crate::signed) source: &'a str,
+    alternate: Option<&'a str>,
     switched: bool,
     target: bool,
     // Only a fingerprint per completed role. None records a missing root.
@@ -60,13 +60,27 @@ struct Pair<'a, F> {
 }
 
 impl<'a, F> Pair<'a, F> {
-    fn new(request: &Request<'a>, alternate: &'a str, fetch: F) -> Result<(Intent<'a>, Self)> {
+    pub(in crate::signed) fn new(
+        request: &Request<'a>,
+        alternate: &'a str,
+        fetch: F,
+    ) -> Result<(Intent<'a>, Self)> {
+        Self::ordered(request, Some(alternate), fetch)
+    }
+
+    pub(in crate::signed) fn ordered(
+        request: &Request<'a>,
+        alternate: Option<&'a str>,
+        fetch: F,
+    ) -> Result<(Intent<'a>, Self)> {
         let mut intent = request.intent()?;
-        validate_base(alternate)?;
-        if request.base == alternate {
-            return Err(Error::Endpoint);
+        if let Some(site) = alternate {
+            validate_base(site)?;
+            if request.base == site {
+                return Err(Error::Endpoint);
+            }
         }
-        intent.mirror = Some(alternate);
+        intent.mirror = alternate;
         Ok((
             intent,
             Self {
@@ -93,9 +107,9 @@ impl<F: FnMut(&str, &str, usize) -> Result<Option<Vec<u8>>>> Fetch for Pair<'_, 
             self.prefix.clear();
         }
         let value = match (self.fetch)(self.source, path, limit) {
-            Err(Error::Unavailable) if !self.switched => {
+            Err(Error::Unavailable) if !self.switched && self.alternate.is_some() => {
                 self.switched = true;
-                self.source = self.alternate;
+                self.source = self.alternate.ok_or(Error::Endpoint)?;
                 for (name, expected) in &self.prefix {
                     guard.check()?;
                     let copy = (self.fetch)(self.source, name, LIMIT)?;

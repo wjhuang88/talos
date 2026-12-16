@@ -142,6 +142,7 @@ pub struct Tui {
     observed_approval_rx: Option<mpsc::UnboundedReceiver<crate::ObservedApprovalRequest>>,
     observed_approval: Option<crate::observed_approval::ObservedResponder>,
     user_input_tx: Option<mpsc::UnboundedSender<UserInput>>,
+    language: crate::language::Panel,
     /// Logical output awaiting the next application-owned transcript commit.
     pending_transcript: Vec<TranscriptBlock>,
     transcript: TranscriptStore,
@@ -247,6 +248,7 @@ impl Tui {
             ui_output_rx: None,
             observed_approval_rx: None,
             observed_approval: None,
+            language: Default::default(),
             user_input_tx: None,
             pending_transcript: Vec::new(),
             transcript: TranscriptStore::default(),
@@ -304,6 +306,7 @@ impl Tui {
             ui_output_rx: None,
             observed_approval_rx: None,
             observed_approval: None,
+            language: Default::default(),
             user_input_tx,
             pending_transcript: Vec::new(),
             transcript: TranscriptStore::default(),
@@ -354,6 +357,14 @@ impl Tui {
     ) {
         self.retire_observed_approvals();
         self.observed_approval_rx = Some(rx);
+    }
+
+    /// Attach the local language handler. Its channel never carries chat messages.
+    pub fn set_language_handler(
+        &mut self,
+        handler: impl FnMut(&str, bool) -> crate::language::Request + Send + 'static,
+    ) {
+        self.language.handler = Some(Box::new(handler));
     }
 
     pub fn set_ui_output_rx(&mut self, rx: mpsc::UnboundedReceiver<UiOutput>) {
@@ -672,6 +683,7 @@ impl Tui {
             Observed(Option<crate::ObservedApprovalRequest>),
             Stream(Option<String>),
             ApprovalClosed,
+            Language,
             Queued,
             Git(Option<crate::git_snapshot_worker::ScanResult>),
             GitChanged(Option<crate::git_watch::State>),
@@ -679,6 +691,14 @@ impl Tui {
         let mut output_open = true;
         loop {
             dirty |= self.retire_closed_approval();
+            if self.language.active()
+                && (self.state.should_exit
+                    || !matches!(self.state.approval_state, ApprovalState::Hidden)
+                    || self.state.slash_menu.is_open)
+            {
+                self.language.close();
+                dirty = true;
+            }
             if dirty
                 && (self.state.should_exit
                     || stream_frame_deadline.is_none_or(|deadline| scheduling::now() >= deadline))
@@ -813,6 +833,7 @@ impl Tui {
                     }
                 } => Wake::Git(result),
                 _ = scheduling::wait_until(deadline) => Wake::Deadline,
+                _ = self.language.changed() => Wake::Language,
                 event = event_stream.next() => Wake::Input(event),
                 output = ui_output_rx.recv(), if output_open && !queued => Wake::Output(output),
                 request = async {
@@ -943,7 +964,12 @@ impl Tui {
                             .as_ref()
                             .map(|_| self.history_scroll.clone());
                         git_refresh_requested |= matches!(event, Event::FocusGained);
+                        let private = self.language.active();
                         let exit = self.handle_input_event(&event);
+                        if private && !self.language.active() {
+                            // Discard the rest of this private batch before returning to chat.
+                            break;
+                        }
                         if previous_scroll
                             .as_ref()
                             .is_some_and(|previous| *previous != self.history_scroll)
@@ -1036,6 +1062,10 @@ impl Tui {
                         }
                     }
                     dirty = true;
+                }
+                Wake::Language => {
+                    dirty = true;
+                    stream_frame_deadline = None;
                 }
                 Wake::ApprovalClosed => {
                     dirty |= self.retire_closed_approval();

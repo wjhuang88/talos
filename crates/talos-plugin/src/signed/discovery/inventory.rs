@@ -14,6 +14,15 @@ struct Inventory {
 }
 
 fn enumerate(root: &Path, guard: &Guard<'_>, editing: bool) -> Result<Inventory> {
+    enumerate_with_writer(root, guard, editing, false)
+}
+
+fn enumerate_with_writer(
+    root: &Path,
+    guard: &Guard<'_>,
+    editing: bool,
+    reserved: bool,
+) -> Result<Inventory> {
     guard.check()?;
     local::directory(root)?;
     let mut inventory = Inventory {
@@ -32,6 +41,9 @@ fn enumerate(root: &Path, guard: &Guard<'_>, editing: bool) -> Result<Inventory>
             let name = entry?.file_name();
             if name == policy::NAME && !inventory.policy {
                 inventory.policy = true;
+                continue;
+            }
+            if reserved && name == policy::PENDING {
                 continue;
             }
             candidates += 1;
@@ -253,12 +265,53 @@ pub(in crate::signed) fn recheck(
     guard.check()
 }
 
+// An interactive request never upgrades an existing selection. Between
+// checks release other IDs' shared locks. At publication retain them through
+// the rename. Only a writer that owns the pending name may omit it.
+pub(in crate::signed) fn recheck_absence(
+    root: &Path,
+    language: Language,
+    revision: u32,
+    views: &[View],
+    owned_install: bool,
+    reserved: bool,
+    guard: &Guard<'_>,
+) -> Result<Vec<File>> {
+    let mut current = enumerate_with_writer(root, guard, false, reserved)?;
+    let id = language.id();
+    let bytes = policy::read(root, guard)?;
+    let policy = policy::parse(bytes.as_deref())?;
+    if current.malformed
+        || current.policy != bytes.is_some()
+        || policy.exclusions.contains_key(id)
+        || policy.revision(language) != revision
+        || current.ids.remove(id) != owned_install
+        || current.ids.len() != views.len()
+        || current.ids.len() >= MAX_CANDIDATES
+    {
+        return Err(Error::Consent);
+    }
+    let mut locks = Vec::new();
+    for view in views {
+        if !current.ids.contains(&view.id) {
+            return Err(Error::Consent);
+        }
+        locks.push(shared_lock(&view.base)?);
+        view.recheck(guard)?;
+        if view.expiry <= Timestamp::now() && view.evidence == Evidence::Verified {
+            return Err(Error::Expired);
+        }
+    }
+    guard.check()?;
+    Ok(locks)
+}
+
 fn missing() -> Error {
     std::io::Error::from(std::io::ErrorKind::NotFound).into()
 }
 
 pub(in crate::signed) struct View {
-    _lock: File,
+    lock: Option<File>,
     base: PathBuf,
     id: String,
     version: String,
@@ -270,6 +323,10 @@ pub(in crate::signed) struct View {
 }
 
 impl View {
+    pub(in crate::signed) fn release_lock(&mut self) {
+        self.lock.take();
+    }
+
     pub(in crate::signed) fn recheck(&self, guard: &Guard<'_>) -> Result<()> {
         if !local::dir(&self.base, true)?
             || !local::file(&self.base.join("install.lock"))?
@@ -331,7 +388,7 @@ fn inspect_one(
     let record = store::Record::read_record(&base, Some(&trust), guard)?.ok_or_else(missing)?;
     let Some(selection) = record.selected() else {
         return Ok(View {
-            _lock: lock,
+            lock: Some(lock),
             base,
             id: id.to_owned(),
             version: String::new(),
@@ -366,7 +423,7 @@ fn inspect_one(
     }
     guard.check()?;
     Ok(View {
-        _lock: lock,
+        lock: Some(lock),
         base,
         id: id.to_owned(),
         version: archive.version().to_owned(),

@@ -6,6 +6,21 @@ The published v0.11.7 binary predates this command. This candidate has no built-
 
 Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
 
+## Ask in the TUI
+
+In an interactive Talos session, select `/language` from the slash menu and enter `rust` or `python`. You can also type `/language rust` or `/language python` directly. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. **This build has no approved official publisher.** The panel stays offline. The [manual command below](#choose-the-package) remains available if you independently know the repository and root.
+
+A provider under a different package name can serve the requested language. If that provider stops, inspect `/plugins` and start a new session. If the package is already installed, [review it for a new session](LOCAL-BUNDLES.md#choose-an-installed-language). A disabled, removed, damaged, expired, withdrawn or conflicting package requires local review. A missing grammar or an empty symbol result alone cannot trigger a download.
+
+The following choices require an approved record in the host and a clean absence in the store. They are exercised with isolated test publishers.
+
+1. Keep a working built-in by default. Press **E** to consider an external package. Check the publisher and sites. Press **M** to put the alternate first, for example a regional site. Stay offline by pressing **Esc**. Use `/language rust retry` or `/language python retry` to revisit a skipped choice in this session.
+2. To review online, read the entire page, type its six digits, then press Enter after they appear. Use Page Down and Page Up on small displays. This authorizes metadata requests only. **D** instead previews a persistent [disable decision](LOCAL-BUNDLES.md#record-exclusions) with its own confirmation. Check the warning about older clients before changing policy.
+3. Check the signed version, portable ABI, publisher, sites, destination, new trust, expiry, cache status, size and hashes. A new code confirms installation. The result identifies the supplying site. The package stays inactive. The panel rejects pasted approvals. Changing sessions invalidates the choice.
+4. Esc cancels pending work. A completed installation remains on disk. Check `talos bundle status` for the ID after an interruption. Authenticated trust can survive a failed transfer. Use the manual procedure below to resume from that state with a fresh preview.
+
+The host uses Rust libraries for transport, verification and installation. No Python interpreter, Node.js, shell command or external unpacker is required. Keep the operating system's CA certificates available for HTTPS. Ordinary startup, highlighting, symbol searches, `/plugins` and noninteractive runs never ask for these choices.
+
 ## Choose the package
 
 | Argument | Bundle and sole guest ID | Required capability | Portable test release |

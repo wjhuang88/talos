@@ -1,6 +1,6 @@
 # ADR-133 Request a language in the TUI
 
-Status: Proposed for [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / [I385](../iterations/I385-language-request.md). Effective only on reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369).
+Status: Accepted for [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / [I385](../iterations/I385-language-request.md). Effective on the reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369).
 
 ## Context
 

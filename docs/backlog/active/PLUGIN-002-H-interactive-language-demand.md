@@ -1,8 +1,8 @@
 # PLUGIN-002-H First interactive request for a language
 
-Status: In Progress on merge of #1369
+Status: Review
 
-[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) owns the installation choice. When a user requests an unavailable language in an interactive session, offer the matching official package once. The user can keep working without installing it. [I385](../../iterations/I385-language-request.md), this assignment and [ADR-133](../../decisions/133-language-request.md) take effect together only when the reviewed [#1369](https://github.com/wjhuang88/talos/pull/1369) reaches main. Ship an empty publisher table. Test the complete flow with isolated publishers.
+[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) owns the installation choice. When a user requests an unavailable language in an interactive session, offer the matching official package once. The user can keep working without installing it. [I385](../../iterations/I385-language-request.md), this assignment and [ADR-133](../../decisions/133-language-request.md) took effect together when the reviewed [#1369](https://github.com/wjhuang88/talos/pull/1369) reached main. Ship an empty publisher table. Test the complete flow with isolated publishers.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: In Progress on merge of #1369
 | Source Issue | #1189 |
 | Governance Claim PR | #1369 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) requires independent security and API review, applicable checks and a separate maintainer decision for the reviewed commit. Implementation requires its own review and decision. |
+| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). Implementation requires separate security and API review and a maintainer decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify the local decision, private choices, request limits, revocation, cancellation and inactive installation. Leave production entries, first setup and session use with their respective owners. |
@@ -61,3 +61,15 @@ Exercise `talos-cli`, `talos-tui` and the shared `talos-plugin` checks in privat
 Read [the iteration](../../iterations/I385-language-request.md), [interactive decision](../../decisions/133-language-request.md), [per-language revisions](../../decisions/127-managed-language-revocation.md), [ordered sites](../../decisions/129-language-mirror.md) and [host records](../../decisions/131-installed-publisher.md).
 
 Read the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#language-demand-and-first-run), [defaults](../../decisions/076-language-provider-default-distribution-policy.md), [consent](../../decisions/077-consented-on-demand-bundle-resolution.md), [transport](../../decisions/119-language-download.md), [discovery](../../decisions/120-local-bundle-discovery.md), [capabilities](../../decisions/123-language-capabilities.md), [exclusions](../../decisions/124-bundle-policy.md) and [session scope](../../decisions/125-managed-language-session.md).
+
+## Candidate verification
+
+On 2026-12-16, the [I385](../../iterations/I385-language-request.md#candidate-verification-on-2026-12-16) candidate ran on Linux x86_64 with Rust 1.99.0. The distribution table remained empty. An isolated host with an empty executable path, the platform libraries and system CA data ran the TUI offline. Both requests showed built-in support, absence and no approved package. The private commands and reports were absent from saved state. The store stayed absent.
+
+Using [the producer inputs](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7760683911) with record SHA-256 `d48c7641302b040f8e2a9adee52cd1b415987aa393c35ae1563a58371128ee6b`, the static Linux Kit verified two directories and four TBNDs. In a network namespace without an interpreter or host utilities, the host examples checked real WASM highlighting and symbols. For both languages, the CLI verified and installed 0.3.0, upgraded to 0.3.1, checked the unknown publisher and previewed session use. Both disk selections remained eligible and inactive.
+
+At the `1a709d50` baseline the empty-table CLI rebuilt in a clean Cargo target directory (SHA-256 `e92bda9e0bdf7e36d2bbaa5aef1b5fb8958e84d9eafc435b4c611b5f2fef0a19`) also returned mock responses in print, pipe, inline and RPC modes without opening the panel or creating the store. On private copies the TUI distinguished unselected installations from the same two packages approved with `--use-language`. It showed a Rust exclusion independently of Python, a retained removal after clearing the policy and an unfinished policy write.
+
+A disposable source copy (debug CLI SHA-256 `fb610e6b9bd8d13289b8321eadcb018525a037e1638b2f0cca351506ac7b7b11`) added the two records and resolved the two named test hosts to loopback. The test driver waited for the interactive prompt before sending commands. In both language orders each review read five signed metadata paths with no payload. A direct install took 16 requests including the review. A regional-first HTTP 503 on the target took 22 including replay. The only successful target for each language matched the producer's portable TBND (535,922 bytes for Rust and 430,942 for Python). The driver checked the allowed paths and headers, receipt source, inactive selection, zero requests on the next inspection and absence of panel details in saved histories. Skip, explicit retry and confirmed disable remained offline. Cancelling during payload transfer preserved trust without selecting a package.
+
+The host uses the existing platform TLS trust service. Removing all CA files exposed a separate startup failure in the general URL tools during client construction. Keep this with the network tools owner. Do not relax certificate checks. Keep test builds and normal builds in separate Cargo target directories. A shared directory reused the fixture executable when switching source copies. The clean host passed all offline controls. Temporary publisher records, test routes and signing material stay outside the distribution. First setup and official service approval remain separate.
