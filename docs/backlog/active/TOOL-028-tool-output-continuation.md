@@ -18,18 +18,18 @@ Parent Epic: None
 | Work Slice | Not assigned |
 | Claimed At | Not applicable |
 | Source Issue | #1338 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-15 |
+| Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Keep this item open until the model can recover omitted output within the approved limits and the checks below pass. |
 
 ## 用户目标与边界
 
-用户让 Talos 阅读长文件或分析命令失败时，模型应知道自己实际看到了哪些内容、如何取得下一段、哪些内容已无法恢复。避免因预览不完整而重复执行有副作用的命令。此任务单独跟踪，尚未排入迭代。实现前按[变更流程](../../sop/CHANGE-CONTROL.md)确定方案及兼容性，建立生效的认领。
+用户让 Talos 阅读长文件或分析命令失败时，模型应知道自己实际看到了哪些内容、如何取得下一段、哪些内容已无法恢复。避免因预览不完整而重复执行有副作用的命令。[I383](../../iterations/I383-tool-output-continuation.md) 按[变更流程](../../sop/CHANGE-CONTROL.md)单独提议认领。认领、激活和 [ADR-132](../../decisions/132-tool-output-continuation.md) 在最终版本合入主线后同时生效。
 
-主仓 `talos-tools` 负责有界采集和分页，`talos-agent` 负责传给模型的文本、工具调用与结果配对、请求准入。涉及留存时需核对 `talos-session` 的会话隔离及保留策略。CLI 和 TUI 验证显示、恢复及导出。保持插件仓、[调用次数 #1336](AGENT-004-turn-tool-count.md)、[Shell 语义过滤 #143](TOOL-025-rtk-derived-semantic-output-filters.md)、[上下文压缩研究](MEM-007-active-context-compression.md)和 [#1189](PLUGIN-002-official-bundle-delivery.md) 的边界。此登记不启用压缩、不更改存储格式、不解除资源保护。
+主仓 `talos-tools` 负责有界采集和分页，`talos-agent` 负责传给模型的文本、工具调用与结果配对、请求准入。涉及留存时需核对 `talos-session` 的会话隔离及保留策略。CLI 和 TUI 验证显示、恢复及导出。保持插件仓、[调用次数 #1336](AGENT-004-turn-tool-count.md)、[Shell 语义过滤 #143](TOOL-025-rtk-derived-semantic-output-filters.md)、[上下文压缩研究](MEM-007-active-context-compression.md)和 [#1189](PLUGIN-002-official-bundle-delivery.md) 的边界。Unix 命令还涉及 `talos-sandbox` 的管道采集。命令输出只在当前轮次按配额保留，维持既有权限、历史压缩和会话格式。
 
 ## 可复现的现状
 
@@ -47,6 +47,12 @@ Parent Epic: None
 - [ ] **覆盖其他受限结果。** 对搜索、HTTP 和文档读取检查工具自身的上限及提示。能续读时给出有效范围，不能续读时说明限制和可行的缩小范围方式。保留搜索工作量、下载、进程管道、后台缓存、超时、并发、权限和上下文上限。
 - [ ] **验证隔离与兼容。** 用隔离会话检查越权、撤销、清理、磁盘错误、重启和导出。若引入留存，先确定配额、寿命、授权、清理和恢复方式。严禁将私有路径、敏感输出或内部标识从显示面带入模型。保留原有权限检查、脱敏与重复调用保护。
 - [ ] **交付证据。** 用固定工具链运行 `cargo test --locked -p talos-agent -p talos-tools`、变更所涉及的会话与客户端测试、两项治理校验及 `./scripts/release_preflight.sh`。在回环模型中检查真实下一次请求，记录实际字节、续读跨度、峰值内存和上下文开销。对平台相关命令做原生验收。更新 [README](../../../README.md) 和[中文说明](../../../README.zh-CN.md)。本文件记录实现提交、独立复审与未完成项，随后同步索引、Board 和 Issue。
+
+## 2026-12-16 复现与约束
+
+在 `093d2a077` 的运行时代码上用隔离工作区和本地 OpenAI Chat 回环端点检查下一次请求中的实际工具结果。指定 2,000 行时，英文和中文预览均为 4,035 字节，末行分别停在 `ROW0092`、`ROW0063` 中间，均无下一偏移。单行结果为 4,034 字节，缺少 `FINAL_MARKER`。两种文本各读两页 30 行，下一偏移均为 30 和 60。默认范围同样在行中截断。对应的 Linux CLI 在 #1336 对照中正常完成了 65 次不同调用。
+
+按 [ADR-132](../../decisions/132-tool-output-continuation.md) 验证受限分页和取回。命令采集、权限和原生进程路径须经独立安全复审。任务归本文件，验证结果和待验收项记入 [I383](../../iterations/I383-tool-output-continuation.md)。
 
 ## Required Reads
 
