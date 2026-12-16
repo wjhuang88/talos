@@ -1,8 +1,10 @@
+[TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) tracks console flashes during non-interactive commands from Windows GUI hosts. Refinement / Unclaimed. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
+
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. In Review under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
 [TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
 
-[AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is in Review under #1337. A turn can complete more than 50 distinct calls in the candidate.
+[AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). A turn can complete more than 50 distinct calls.
 
 [TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
 
