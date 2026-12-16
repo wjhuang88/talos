@@ -18,7 +18,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
 | Implementation PR | #1285 |
-| Last Updated | 2026-12-14 |
+| Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Hand off immutable binary URLs, supported targets, host contract range and digests to the receiving repository. |
 
 ## Deliverable and acceptance
@@ -36,6 +36,14 @@ Schema 2 archive validation, signed Bundle publication, selection of an official
 Under claim #1284, the [release verifier](../../../scripts/verify_plugin_testkit_release.py) checks each UTF-8 JSON file before publication. Limit each file to 65,536 bytes and reject duplicate keys at every object level, including identical values. This matches the [proposed Linux consumer](https://github.com/wjhuang88/talos-plugins/blob/18e0ecfead9bf0068c02b766f47ba0a5ed44ec81/scripts/check_testkit_release.py). Continue to compare each record with the exact release source and the downloaded executable.
 
 Using copies of [five candidate pairs](https://github.com/wjhuang88/talos/actions/runs/49362006055) at `ad8b59d2c294ca782e6b7c9577636f71f8484d26`, the original verifier accepted four invalid records per target. The [regression test](../../../scripts/test_plugin_testkit_release.py) covers the size boundary, duplicate version, conflicting digest and nested schema key. The corrected verifier accepted the unmodified records and the inclusive limit. It rejected all twenty invalid copies. The Linux consumer agreed on these cases. Keep B in Review until the published binaries and pinned consumer run are available.
+
+## Windows standalone build on 2026-12-16
+
+The x86_64 MSVC [candidate](https://github.com/wjhuang88/talos/actions/runs/49700819543) at `3e5b7b33` imported `VCRUNTIME140.dll`. A hosted runner with developer tools can run that binary even if a clean machine cannot. Under #1284, use [Rust's static CRT setting](https://doc.rust-lang.org/reference/linkage.html#r-link.crt.crt-static) for the Windows Kit. [Microsoft's deployment guidance](https://learn.microsoft.com/en-us/cpp/windows/choosing-a-deployment-method?view=msvc-170#dynamic-linking-is-better-than-static-linking) identifies the servicing cost. Rebuild and redistribute the Kit when a bundled runtime needs a fix.
+
+The [workflow](../../../.github/workflows/plugin-testkit.yml) checks direct and delayed DLL imports with the Windows runner's LLVM tool before upload. Compare the candidate with the reviewed OS libraries and require a native run of the packaged commands. If the tool or expected output is unavailable, stop qualification. Review any new import before admitting it. This build check adds no user prerequisite. It covers the Kit alone and cannot detect every dynamically loaded module.
+
+With Rust 1.99.0 on Linux, `cargo xwin build --locked --offline --release -p talos-plugin-testkit --target x86_64-pc-windows-msvc` and the workflow's target flags produced a 17,935,360-byte executable with SHA-256 `969bbda6aa60314121b23a683a4afb3413d07a7737964a2f4edfa6baa893f0d2`. The linker reported missing Microsoft debug symbols (LNK4099). The import check accepted the four system libraries and rejected the earlier Windows candidate. Keep B in Review for native qualification, publication and pinned consumption.
 
 ## Candidate verification and handoff
 

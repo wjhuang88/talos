@@ -39,6 +39,8 @@ For an independently signed file, follow the [publisher and operator instruction
 
 ## Release binaries
 
+The standalone Kit runs without Python, Node.js, a shell or an external archive tool. Python in the build workflow prepares and checks release files. For Windows x64 the workflow links the Visual C++ runtime statically so authors can use the executable without installing the Visual C++ Redistributable. For a local build set `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS` to `-C target-feature=+crt-static` for the [Windows Kit build step](../../.github/workflows/plugin-testkit.yml).
+
 The release workflow builds a standalone executable for each advertised target. For releases carrying the Kit, select the asset named `talos-plugin-testkit-<target>` (append `.exe` on Windows). Download its matching `.json` record to find the source commit, version, target, supported contract, length and SHA-256. Pin the expected version and executable digest from a trusted release before using it in CI. On Unix, set the executable bit after download.
 
 Each qualification record is a UTF-8 JSON object of at most 65,536 bytes. Reject repeated field names in any object, including `bundle_schemas`. Compare `source_commit` with the commit of the reviewed release tag and check the executable against its independently pinned digest before running it.
