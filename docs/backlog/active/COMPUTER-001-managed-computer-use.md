@@ -26,6 +26,10 @@ Status: Intake / Unclaimed
 | Handoff / Release Condition | Refine and select the first bounded child; no implementation until effective claim and decisions |
 
 
+## Implementation handoff
+
+The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ownership-on-2026-12-16) identifies [talos-plugins #10](https://github.com/wjhuang88/talos-plugins/issues/10) as the destination for the existing [standalone helper](../../../plugins/computer/README.md), platform backends, private tests, probes and producer workflows. Keep the public interface, runtime integration and [recovery acceptance](COMPUTER-001-G-product-composition.md) here. The existing assignments and device evidence remain valid. Switch source ownership after equivalent coverage and verified rollback.
+
 ## Goal and boundaries
 
 Provide a Talos-owned, optional `computer` tool for authorized desktop observation and interaction on Windows, macOS and Linux; align with BrowserHost without importing backend-specific types. Implement functionality in the current talos repository first, then extract the implementation under #1189. SDK explicit host-supplied executors remain first-class after migration. Default runtime does not build or launch native desktop helpers, request OS permissions or disclose an unavailable tool.
