@@ -52,6 +52,15 @@ Migration gates, for each domain:
 
 Stage 0 documentary work becomes effective upon #1271 merge. Production stages require their own accepted decisions and claims. #1189 is the operational phase index; this document governs scope and ownership. Preserve existing published iteration baselines.
 
+## Native plugin ownership on 2026-12-16
+
+Apply the incubation guidance above to existing code. At [41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins) the repositories have different starting points for the two native plugins.
+
+- [Browser](WEB-007-optional-managed-browser-tool-core.md) has a host interface, conformance examples and a separate read-only connector. Hand off the interactive requirements to [talos-plugins #9](https://github.com/wjhuang88/talos-plugins/issues/9) now. That repository selects and builds the backend in its own future iteration. There is no official executor subtree to export. Talos keeps the interface, frame and origin checks, permissions, cancellation and integrated acceptance. Stage 5 still needs a real authorized operation through the installed package.
+- [Computer](COMPUTER-001-managed-computer-use.md) has an existing [helper](../../../plugins/computer/README.md). [talos-plugins #10](https://github.com/wjhuang88/talos-plugins/issues/10) receives its platform code, private tests, probes, producer CI and release packaging after assignment. Talos keeps the SDK, wire contract, permission checks, supervision, recovery and [installed acceptance](COMPUTER-001-G-product-composition.md). Retain the helper and producer checks here until the migration gates above pass.
+
+Both receiving issues remain open. The handoff assigns future work and leaves the shared carrier, platform evidence and release gates in place.
+
 ## Stage 0 requirement and Issue migration
 
 ### Initialize the receiving repository
