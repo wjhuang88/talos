@@ -133,7 +133,7 @@ The host owns binding the independently authenticated initial root to the reques
 
 Before selection, define an independent author workflow for first release, renewal, rotation, withdrawal, lost keys and rollback. Test two unrelated publishers, duplicate IDs, insufficient signatures, new roots, expired or stale mirrors and fresh offline installation without a sibling checkout. Verify anonymous retrieval of identical signed files on free infrastructure and record limits and billing conditions. Retain mainland three-carrier qualification and a GitHub-independent route. No service, production root, signing backend or release is approved by this intake.
 
-[PLUGIN-002-O](PLUGIN-002-O-installed-publisher.md) / [I382](../../iterations/I382-installed-publisher.md) addresses offline comparison of one locally eligible language to a host release record. [ADR-131](../../decisions/131-installed-publisher.md) keeps the shipping table empty. A real entry, endpoint selection, authenticated distribution and installation offers need separate acceptance.
+[PLUGIN-002-O](PLUGIN-002-O-installed-publisher.md) / [I382](../../iterations/I382-installed-publisher.md) completed [offline comparison](../../iterations/I382-installed-publisher.md#acceptance-on-2026-12-16) of one locally eligible language in [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07`. [ADR-131](../../decisions/131-installed-publisher.md) keeps the shipping table empty. A real entry, endpoint selection, authenticated distribution and installation offers need separate acceptance.
 
 ## Official installation and language demand
 

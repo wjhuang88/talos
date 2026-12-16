@@ -1,6 +1,8 @@
 # PLUGIN-002-O Identify the publisher of an installed language
 
-Status: Review
+Status: Complete
+
+Completion Commit: 093d2a077d152ce8e79b05a9b11413df23604cdd
 
 An operator needs to know whether an installed Rust or Python package matches a release recognized by this copy of Talos. Two publishers can sign the same file under different roots. The [observed inventories](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7741641656) were identical. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) owns this distinction under [#1189](https://github.com/wjhuang88/talos/issues/1189).
 
@@ -8,7 +10,7 @@ An operator needs to know whether an installed Rust or Python package matches a 
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-O read-only comparison of one installed language against the host distribution's publisher record |
@@ -16,8 +18,8 @@ An operator needs to know whether an installed Rust or Python package matches a 
 | Source Issue | #1189 |
 | Governance Claim PR | #1360 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) merged at [be9cd5d1](https://github.com/wjhuang88/talos/commit/be9cd5d1ab918b6da8de20a64554f20b30becff3) after [independent review](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7744274912) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7755384205). The implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1360](https://github.com/wjhuang88/talos/pull/1360) merged at [be9cd5d1](https://github.com/wjhuang88/talos/commit/be9cd5d1ab918b6da8de20a64554f20b30becff3) after [independent review](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7744274912) and a [maintainer decision](https://github.com/wjhuang88/talos/pull/1360#issuecomment-7755384205). [Implementation #1362](https://github.com/wjhuang88/talos/pull/1362) passed [security and API review](https://github.com/wjhuang88/talos/pull/1362#issuecomment-7756931757), [native CI](https://github.com/wjhuang88/talos/actions/runs/49700819509) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49700819543). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1362#issuecomment-7757521311) covered `3e5b7b33`. |
+| Implementation PR | #1362 |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify independent roots, exact package comparison, refusal on uncertainty and unchanged local state. Keep production entries and offers with #1189. |
 
@@ -46,4 +48,4 @@ Use the [signed profile](../../decisions/117-signed-offline-bundle-installation.
 
 The [CLI](../../../crates/talos-cli/src/bundle.rs) exposes [offline comparison](../../reference/LOCAL-BUNDLES.md#check-the-publisher-offline) for one installed Rust or Python package before model setup. The [signed library](../../../crates/talos-plugin/src/signed/publisher.rs) uses the same bounded eligibility check as session admission. The integrated table is empty. Only internal tests use recognized records.
 
-[I382](../../iterations/I382-installed-publisher.md#local-verification-on-2026-12-16) records the comparison inputs and results. Keep this slice in Review through independent security and API review, native CI, Kit downloads and the maintainer decision. The [parent](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) retains real entries, authenticated host release, production signing and any offer to fetch or run a guest.
+[I382](../../iterations/I382-installed-publisher.md#local-verification-on-2026-12-16) records the comparison inputs and results. See the [acceptance](../../iterations/I382-installed-publisher.md#acceptance-on-2026-12-16) for merged [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07`. The [parent](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) retains real entries, authenticated host release, production signing and any offer to fetch or run a guest.
