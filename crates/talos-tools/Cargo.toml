@@ -120,6 +120,7 @@ windows-sys = { version = "0.61.2", optional = true, features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_System_Console",
     "Win32_System_IO",
     "Win32_System_JobObjects",
     "Win32_System_Pipes",
@@ -138,7 +139,7 @@ socket2 = "0.6.4"
 tokio-rustls = "0.26.4"
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_ProcessSnapshotting"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_ProcessSnapshotting", "Win32_UI_WindowsAndMessaging"] }
 
 [[test]]
 name = "installed_language_plugins"

@@ -1,4 +1,4 @@
-[TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) proposes [I384](../iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. In Progress on merge of #1367. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
+[TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](../iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. In Review under #1367. Desktop evidence pending. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
