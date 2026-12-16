@@ -17,7 +17,7 @@ Status: Review
 | Governance Claim PR | #1369 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). Implementation requires separate security and API review and a maintainer decision. |
-| Implementation PR | Not started |
+| Implementation PR | #1372 |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify the local decision, private choices, request limits, revocation, cancellation and inactive installation. Leave production entries, first setup and session use with their respective owners. |
 
