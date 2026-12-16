@@ -18,6 +18,7 @@ use talos_sandbox::{SandboxConfig, SandboxError, SandboxProvider, SandboxResult}
 use tokio::sync::Semaphore;
 use tokio::sync::mpsc;
 
+use crate::command_output;
 use crate::compression::BashOutputCompressor;
 use crate::permission_pipeline::PermissionAuthorizationRequest;
 use crate::tool_failures::ToolFailures;
@@ -448,6 +449,13 @@ impl Agent {
             Ok(_) => observation,
             Err(error) => return Err(error),
         };
+        if (call.name == command_output::NAME || observed.call.name == command_output::NAME)
+            && observed.call != projected_call
+        {
+            return Err(AgentError::ToolError(
+                "Command output identity changed by a hook.".into(),
+            ));
+        }
         let observed = ToolObservation {
             call: Self::restore_private_call_if_unchanged(call, &projected_call, &observed.call),
             result: Self::restore_private_result_if_unchanged(
@@ -465,7 +473,7 @@ impl Agent {
                 talos_core::tool::ToolResultProjection::shared(observed.result.content.clone())
             });
         let ui_result = MessageToolResult {
-            tool_use_id: observed.call.id.clone(),
+            tool_use_id: call.id.clone(),
             content: private_tokens.project(&projection.display_content),
             is_error: observed.result.is_error,
         };
@@ -479,47 +487,107 @@ impl Agent {
             (observed.call == *call && !original_only && result.is_error)
                 .then_some(&observed.result),
         );
-        let llm_result = if observed.result.is_error && !original_only {
-            let content = match feedback {
-                Some(advice) if skipped => advice,
-                Some(advice) => format!("{}\n\n{advice}", projection.model_content),
-                None => format!(
-                    "{}\n\n[Analyze the error above and try a different approach.]",
-                    projection.model_content
-                ),
-            };
-            MessageToolResult {
-                content,
-                ..ui_result.clone()
-            }
-        } else if self.bash_compression_enabled
-            && crate::should_compress_shell_output(&observed.call.name)
-        {
-            let compressed = BashOutputCompressor::new().compress(&projection.model_content);
-            MessageToolResult {
-                content: compressed.content,
-                ..ui_result.clone()
-            }
-        } else if !original_only
-            && projection.model_content.len() > self.tool_output_threshold
-            && !(observed.call == *call
+        let is_command =
+            command_output::command(&call.name) && self.tools.is_builtin_instance(&call.name);
+        let steps = is_command
+            .then(|| command_output::consume(call, &result))
+            .flatten()
+            .filter(|_| {
+                !skipped
+                    && observed.call == *call
+                    && observed.result.content == result.content
+                    && observed.result.is_error == result.is_error
+                    && projection.model_content == result.content
+            });
+        let can_retain = self.permission_pipeline.is_some()
+            && steps.is_some()
+            && self.tools.is_builtin_instance(command_output::NAME)
+            && (!self.enforce_tool_presentation_policy
+                || self.presented_tool_names.contains(command_output::NAME));
+        let limit = self.tool_output_threshold;
+        let model = &projection.model_content;
+        let protected = original_only
+            || (observed.call == *call
+                && !observed.result.is_error
                 && call.name == "history_search"
                 && self.tools.is_builtin_instance("history_search")
-                && projection.model_content.len() <= 16_384)
+                && model.len() <= 16_384);
+        let mut suffix = String::new();
+        let mut text = model.as_str();
+        let compressed;
+        if observed.result.is_error && !original_only {
+            if let Some(advice) = feedback {
+                if skipped {
+                    text = "";
+                }
+                suffix = if skipped {
+                    advice
+                } else {
+                    format!("\n\n{advice}")
+                };
+            } else {
+                suffix.push_str("\n\n[Analyze the error above and try a different approach.]");
+            }
+        } else if !protected
+            && self.bash_compression_enabled
+            && crate::should_compress_shell_output(&observed.call.name)
         {
-            let compressed = crate::tool_output::compress_tool_output(
-                &projection.model_content,
-                self.tool_output_threshold,
-            );
-            MessageToolResult {
-                content: compressed.model_content,
-                ..ui_result.clone()
+            compressed = BashOutputCompressor::new().compress(model);
+            text = &compressed.content;
+        }
+        if text.len() + suffix.len() > limit && self.tools.is_builtin_instance(&call.name) {
+            suffix.push_str(match call.name.as_str() {
+                "grep" | "glob" => "\n[Preview limited. Narrow the path or pattern.]",
+                "http_request" | "fetch_url" => "\n[Preview limited. Use a smaller resource or a server-supported page. Avoid repeating writes.]",
+                "document_extract" => "\n[Preview limited. Read the original text in pages or extract a smaller document.]",
+                _ => "",
+            });
+        }
+        let omitted = text != model || text.len() + suffix.len() > limit;
+        if is_command && !skipped && omitted && !protected {
+            let saved = can_retain
+                .then(|| command_output::retain(call, model))
+                .flatten();
+            if let Some(id) = saved {
+                suffix.push_str(&command_output::hint(&id, 0));
+                private_tokens.extend([id]);
+            } else {
+                suffix.push_str(
+                    "\n[Full output unavailable for retrieval. Do not repeat side effects.]",
+                );
             }
+        }
+        let content = if protected {
+            model.clone()
         } else {
-            MessageToolResult {
-                content: projection.model_content,
-                ..ui_result.clone()
-            }
+            let budget = limit.saturating_sub(suffix.len());
+            let mut content = if is_command {
+                crate::tool_output::command_preview(
+                    text,
+                    budget,
+                    if text == model {
+                        steps.as_deref().unwrap_or_default()
+                    } else {
+                        &[]
+                    },
+                )
+            } else if self.tools.is_builtin_instance(&call.name)
+                && matches!(
+                    call.name.as_str(),
+                    "grep" | "glob" | "http_request" | "fetch_url" | "document_extract"
+                )
+            {
+                crate::tool_output::preview(text, budget)
+            } else {
+                crate::tool_output::prefix(text, budget)
+            };
+            content.push_str(&suffix[..suffix.floor_char_boundary(limit.min(suffix.len()))]);
+            content
+        };
+        let llm_result = MessageToolResult {
+            tool_use_id: call.id.clone(),
+            content,
+            is_error: ui_result.is_error,
         };
         if !skipped && observed.call == *call {
             self.record_checkpoint_result(&call.name, &llm_result);
@@ -627,6 +695,7 @@ impl Agent {
         read_image_quota: &std::sync::atomic::AtomicUsize,
         private_tokens: &PrivateTokens,
     ) -> AgentResult<(ToolExecutionResult, Vec<ContentPart>)> {
+        let original_request = call;
         let original_call = call.clone();
         let mut projected_call = self.project_tool_call(call);
         private_tokens.project_value(&mut projected_call.input);
@@ -653,6 +722,15 @@ impl Agent {
             Err(error) => return Err(error),
         };
         let mut call = effective_call.expect("tool call should be present");
+        // A hook may neither turn a page into a command nor select a different page.
+        if (&call != original_request)
+            && (call.name == command_output::NAME || original_request.name == command_output::NAME)
+        {
+            return Ok((
+                ToolExecutionResult::error("Command output request changed by a hook."),
+                Vec::new(),
+            ));
+        }
 
         Self::activate_session_workspace(registry);
         if let Some((batch, messages)) = preparation {
@@ -702,6 +780,37 @@ impl Agent {
             ));
         }
 
+        // Reuse the original permission profile, approval pipeline, hooks and
+        // execution-context check. Keep the page call for the ledger and dispatch.
+        let output_source = if call.name == command_output::NAME
+            && registry.is_builtin_instance(&call.name)
+        {
+            if self.permission_pipeline.is_none() {
+                return Ok((
+                    ToolExecutionResult::error("Command output requires a permission pipeline."),
+                    Vec::new(),
+                ));
+            }
+            match command_output::source(&call.input) {
+                Ok(source)
+                    if registry.is_builtin_instance(&source.name)
+                        && command_output::command(&source.name)
+                        && (!self.enforce_tool_presentation_policy
+                            || presented_tool_names.contains(&source.name)) =>
+                {
+                    Some(source)
+                }
+                Ok(_) => {
+                    return Ok((
+                        ToolExecutionResult::error("Original command unavailable."),
+                        Vec::new(),
+                    ));
+                }
+                Err(reason) => return Ok((ToolExecutionResult::error(reason), Vec::new())),
+            }
+        } else {
+            None
+        };
         let prepared_network = if tool.requires_network_invocation() {
             if self.permission_pipeline.is_none() {
                 return Ok((
@@ -860,6 +969,9 @@ impl Agent {
         let mut authorizations: Option<Vec<ToolExecutionAuthorization>> = None;
         let mut network_authority = None;
         let mut execution_context = None;
+        // Apply the reader's own policy and hooks first. Then reauthorize
+        // the original command with its full profile before releasing a page.
+        let mut checking_source = false;
         let permission_allowed = loop {
             if let Some(operation) = prepared.as_ref() {
                 let Some(identity) = operation.plan_identity().cloned() else {
@@ -892,6 +1004,20 @@ impl Agent {
                         Vec::new(),
                     ));
                 }
+                let source_profile;
+                let (tool, call, permission_profile) =
+                    if let Some(source) = output_source.as_ref().filter(|_| checking_source) {
+                        let Some(origin) = registry.get(&source.name) else {
+                            return Ok((
+                                ToolExecutionResult::error("Original command unavailable."),
+                                Vec::new(),
+                            ));
+                        };
+                        source_profile = origin.permission_profile(&source.input);
+                        (origin, source, &source_profile)
+                    } else {
+                        (tool, &call, &permission_profile)
+                    };
                 let mut permission_call = ToolCall {
                     id: call.id.clone(),
                     name: call.name.clone(),
@@ -958,10 +1084,16 @@ impl Agent {
                 }
                 let mut presentation_input = tool.project_input(&call.input);
                 private_tokens.project_value(&mut presentation_input);
+                if checking_source && let Some(fields) = presentation_input.as_object_mut() {
+                    fields.insert(
+                        "operation".into(),
+                        "Read retained command output only".into(),
+                    );
+                }
                 let authorization_request = PermissionAuthorizationRequest {
                     tool_name: &call.name,
                     provenance: tool.provenance(),
-                    profile: &permission_profile,
+                    profile: permission_profile,
                     input: &call.input,
                     presentation_input,
                     summary_fields: tool
@@ -1139,6 +1271,10 @@ impl Agent {
                 true
             };
 
+            if output_source.is_some() && !checking_source {
+                checking_source = true;
+                continue;
+            }
             let Some(operation) = prepared.take() else {
                 break permission_allowed;
             };
@@ -1206,9 +1342,12 @@ impl Agent {
         };
 
         let execution_context_matches = || {
-            execution_context
-                .as_ref()
-                .is_none_or(|context| context.matches(self, tool, &call.input))
+            let source = output_source.as_ref().unwrap_or(&call);
+            execution_context.as_ref().is_none_or(|context| {
+                registry
+                    .get(&source.name)
+                    .is_some_and(|current| context.matches(self, current, &source.input))
+            })
         };
         if !execution_context_matches() {
             return Ok((
@@ -1240,7 +1379,32 @@ impl Agent {
         let normalized_input = call.input.clone();
 
         let mut file_changed = false;
-        let (mut result, parts) = if let Some(network) = prepared_network {
+        let mut command_steps = Vec::new();
+        let execute = |normalized_input| async move {
+            match background_permit.take() {
+                Some(permit) => {
+                    tool.execute_background_authorized_with_output(
+                        normalized_input,
+                        permit,
+                        authorizations.as_deref().unwrap_or(&[]),
+                    )
+                    .await
+                }
+                None => match authorizations.as_deref() {
+                    Some(grants) => {
+                        tool.execute_authorized_with_output(normalized_input, grants)
+                            .await
+                    }
+                    None => tool.execute_with_output(normalized_input).await,
+                },
+            }
+        };
+        let (mut result, parts) = if output_source.is_some() {
+            (
+                command_output::read(&call.input, self.tool_output_threshold),
+                Vec::new(),
+            )
+        } else if let Some(network) = prepared_network {
             let Some(authority) = network_authority else {
                 return Ok((
                     ToolExecutionResult::error("network_authority_unavailable"),
@@ -1305,23 +1469,9 @@ impl Agent {
                                 Vec::new(),
                             ));
                         }
-                        let output = match background_permit.take() {
-                            Some(permit) => {
-                                tool.execute_background_authorized_with_output(
-                                    normalized_input,
-                                    permit,
-                                    authorizations.as_deref().unwrap_or(&[]),
-                                )
-                                .await
-                            }
-                            None => match authorizations.as_deref() {
-                                Some(grants) => {
-                                    tool.execute_authorized_with_output(normalized_input, grants)
-                                        .await
-                                }
-                                None => tool.execute_with_output(normalized_input).await,
-                            },
-                        };
+                        let (output, steps) =
+                            talos_sandbox::observe_command_steps(execute(normalized_input)).await;
+                        command_steps = steps;
                         (output.result, output.next_provider_parts)
                     } else {
                         (
@@ -1334,46 +1484,22 @@ impl Agent {
                     }
                 }
             } else {
-                let output = match background_permit.take() {
-                    Some(permit) => {
-                        tool.execute_background_authorized_with_output(
-                            normalized_input,
-                            permit,
-                            authorizations.as_deref().unwrap_or(&[]),
-                        )
-                        .await
-                    }
-                    None => match authorizations.as_deref() {
-                        Some(grants) => {
-                            tool.execute_authorized_with_output(normalized_input, grants)
-                                .await
-                        }
-                        None => tool.execute_with_output(normalized_input).await,
-                    },
-                };
+                let (output, steps) =
+                    talos_sandbox::observe_command_steps(execute(normalized_input)).await;
+                command_steps = steps;
                 (output.result, output.next_provider_parts)
             }
         } else {
-            let (output, changed) = talos_core::tool::observe_file_mutation(async {
-                match background_permit.take() {
-                    Some(permit) => {
-                        tool.execute_background_authorized_with_output(
-                            normalized_input,
-                            permit,
-                            authorizations.as_deref().unwrap_or(&[]),
-                        )
-                        .await
-                    }
-                    None => match authorizations.as_deref() {
-                        Some(grants) => {
-                            tool.execute_authorized_with_output(normalized_input, grants)
-                                .await
-                        }
-                        None => tool.execute_with_output(normalized_input).await,
-                    },
-                }
-            })
-            .await;
+            let invocation = talos_core::tool::observe_file_mutation(execute(normalized_input));
+            let (output, changed) = if command_output::command(&call.name)
+                && registry.is_builtin_instance(&call.name)
+            {
+                let (result, steps) = talos_sandbox::observe_command_steps(invocation).await;
+                command_steps = steps;
+                result
+            } else {
+                invocation.await
+            };
             file_changed = changed;
             (output.result, output.next_provider_parts)
         };
@@ -1405,6 +1531,20 @@ impl Agent {
         let mut projected_result = self.project_tool_result(&call.name, &result);
         projected_result.content = private_tokens.project(&projected_result.content);
         let original_result = result;
+        let eligible = command_output::command(&call.name)
+            && registry.is_builtin_instance(&call.name)
+            && !call
+                .input
+                .get("background")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+            && call.name == original_request.name
+            && call.id == original_request.id
+            && call.input
+                == crate::permission_pipeline::normalize_permission_input(
+                    &original_request.name,
+                    original_request.input.clone(),
+                );
         let result = match self
             .run_hook(
                 hook_ctx,
@@ -1427,10 +1567,16 @@ impl Agent {
                 &projected_result,
                 observed_result,
             ),
-            Ok(_) => original_result,
+            Ok(_) => original_result.clone(),
             Err(error) => return Err(error),
         };
 
+        if eligible
+            && result.content == original_result.content
+            && result.is_error == original_result.is_error
+        {
+            command_output::completed(original_request, &result, command_steps);
+        }
         Ok((result, parts))
     }
 
@@ -1520,8 +1666,12 @@ impl Agent {
 
         let start = std::time::Instant::now();
 
+        let mut exit = 1;
         let result = match sandbox.execute(&command, &config).await {
-            Ok(result) => Self::sandbox_result_to_tool_result(result),
+            Ok(result) => {
+                exit = result.exit_code;
+                Self::sandbox_result_to_tool_result(result)
+            }
             Err(SandboxError::NotAvailable) => {
                 ToolExecutionResult::error("sandbox became unavailable during execution".to_owned())
             }
@@ -1533,7 +1683,6 @@ impl Agent {
             }
         };
 
-        let exit = if result.is_error { 1 } else { 0 };
         let _ = self
             .run_hook(
                 hook_ctx,
@@ -1582,17 +1731,14 @@ impl Agent {
 
     /// Converts a [`SandboxResult`] to a [`ToolExecutionResult`].
     pub(crate) fn sandbox_result_to_tool_result(result: SandboxResult) -> ToolExecutionResult {
-        let mut content = String::new();
-        if !result.stdout.is_empty() {
-            content.push_str(&result.stdout);
-        }
-        if !result.stderr.is_empty() {
-            if !content.is_empty() {
-                content.push('\n');
-            }
-            content.push_str(&result.stderr);
-        }
-
+        let content = format!(
+            "exit_code: {}\n\nstdout ({} retained text bytes):\n{}\n\nstderr ({} retained text bytes):\n{}",
+            result.exit_code,
+            result.stdout.len(),
+            result.stdout,
+            result.stderr.len(),
+            result.stderr
+        );
         ToolExecutionResult {
             content,
             is_error: result.exit_code != 0,

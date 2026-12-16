@@ -226,6 +226,8 @@ impl Agent {
         sandbox_fallback_policy: SandboxFallbackPolicy,
         sandbox_fallback_handler: Option<Arc<dyn SandboxFallbackHandler>>,
     ) -> Self {
+        let mut tools = tools;
+        crate::command_output::register(&mut tools);
         let tool_presentation_policy = ToolPresentationPolicy::runtime_default();
         let (descriptions, tool_definitions, presented_tool_names) =
             describe_presented_tools(&tools, &tool_presentation_policy);

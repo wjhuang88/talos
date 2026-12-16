@@ -20,18 +20,7 @@ pub fn compress_tool_output(content: &str, threshold: usize) -> ToolOutputCompre
         };
     }
 
-    let prefix_end = content
-        .char_indices()
-        .map(|(index, _)| index)
-        .take_while(|index| *index <= threshold)
-        .last()
-        .unwrap_or(0);
-    let summary = format!(
-        "{}\n... [truncated, {} bytes total]",
-        &content[..prefix_end],
-        content.len()
-    );
-
+    let summary = prefix(content, threshold);
     ToolOutputCompression {
         model_content: summary,
         raw_content: Some(content.to_string()),
@@ -39,9 +28,241 @@ pub fn compress_tool_output(content: &str, threshold: usize) -> ToolOutputCompre
     }
 }
 
+pub(crate) fn prefix(content: &str, budget: usize) -> String {
+    if content.len() <= budget {
+        return content.to_owned();
+    }
+    let notice = format!("\n... [truncated, {} bytes total]", content.len());
+    if notice.len() > budget {
+        return "[truncated]"[..budget.min(11)].to_owned();
+    }
+    let end = content.floor_char_boundary(budget - notice.len());
+    format!("{}{notice}", &content[..end])
+}
+
+/// Keep diagnostics at both ends and reserve the omission notice first.
+pub(crate) fn preview(content: &str, budget: usize) -> String {
+    if content.len() <= budget {
+        return content.to_owned();
+    }
+    let notice = format!("\n... [truncated, {} bytes total] ...\n", content.len());
+    if notice.len() > budget {
+        return "[truncated]"[..budget.min(11)].to_owned();
+    }
+    let room = budget - notice.len();
+    let head = content.floor_char_boundary(room.div_ceil(2));
+    let tail = content.ceil_char_boundary(content.len() - room / 2);
+    format!("{}{}{}", &content[..head], notice, &content[tail..])
+}
+
+pub(crate) fn command_preview(
+    content: &str,
+    budget: usize,
+    steps: &[talos_sandbox::CommandStep],
+) -> String {
+    if content.len() <= budget {
+        return content.to_owned();
+    }
+    if steps.is_empty() || budget < 512 {
+        return step_preview(content, budget);
+    }
+    // Prefer failed steps, then the latest successes. Keep input order within
+    // the selection. Never look for step headings or status in child output.
+    let capacity = (budget / 650).max(1);
+    let mut selected = steps
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| step.exit_code != Some(0))
+        .chain(
+            steps
+                .iter()
+                .enumerate()
+                .rev()
+                .filter(|(_, step)| step.exit_code == Some(0)),
+        )
+        .take(capacity)
+        .collect::<Vec<_>>();
+    selected.sort_unstable_by_key(|(index, _)| *index);
+    let mut result = String::new();
+    if steps.len() > capacity {
+        let failures = steps
+            .iter()
+            .filter(|s| s.exit_code != Some(0))
+            .count()
+            .saturating_sub(capacity);
+        result.push_str(&format!(
+            "[{} steps omitted from preview, including {failures} failures]\n",
+            steps.len() - capacity
+        ));
+    }
+    let per_step = (budget - result.len()) / selected.len();
+    for (_, step) in selected {
+        let (Some(out), Some(err)) = (
+            content.get(step.stdout.clone()),
+            content.get(step.stderr.clone()),
+        ) else {
+            return preview(content, budget);
+        };
+        let title = match step.pipe {
+            Some(pipe) => format!("pipe[{pipe}] pipe_step[{}]", step.index),
+            None => format!("step[{}]", step.index),
+        };
+        let status = step
+            .exit_code
+            .map_or_else(|| "[timeout]".into(), |code| format!("exit_code: {code}"));
+        let header = format!("{title} {status}\n");
+        let label = |name, lost| {
+            if lost == 0 {
+                format!("{name}:\n")
+            } else {
+                format!("{name} [{lost} bytes lost during capture]:\n")
+            }
+        };
+        let stdout = label("stdout", step.lost[0]);
+        let stderr = label("stderr", step.lost[1]);
+        let room = per_step.saturating_sub(header.len() + stdout.len() + stderr.len() + 2);
+        let first = (room / 2)
+            .max(room.saturating_sub(err.len()))
+            .min(out.len());
+        result.push_str(&format!(
+            "{header}{stdout}{}\n{stderr}{}\n",
+            preview(out, first),
+            preview(err, room - first)
+        ));
+    }
+    result
+}
+
+fn step_preview(content: &str, budget: usize) -> String {
+    if content.len() <= budget {
+        return content.to_owned();
+    }
+    // System sandbox reports give the actual rendered byte count. Validate
+    // it before splitting so stream contents cannot supply a fake heading.
+    if let Some((meta, streams)) = content.split_once("\nstdout (")
+        && let Some((length, body)) = streams.split_once(" retained text bytes):\n")
+        && let Ok(bytes) = length.parse::<usize>()
+        && let Some((_, tail)) = body.split_at_checked(bytes)
+        && let Some(stderr) = tail.strip_prefix("\n\nstderr (")
+        && let Some(stdout) = streams.get(..streams.len() - tail.len())
+        && budget >= 512
+    {
+        let meta = preview(meta, budget / 4);
+        let room = budget - meta.len() - "\nstdout (\n\nstderr (".len();
+        let first = (room / 2)
+            .max(room.saturating_sub(stderr.len()))
+            .min(stdout.len());
+        return format!(
+            "{meta}\nstdout ({}\n\nstderr ({}",
+            preview(stdout, first),
+            preview(stderr, room - first)
+        );
+    }
+    preview(content, budget)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_later_step_and_early_parallel_failure_keep_real_status_and_streams() {
+        use serde_json::json;
+        use talos_core::tool::AgentTool;
+        let dir = tempfile::tempdir().expect("fixture");
+        let exec = talos_tools::ExecTool::new(dir.path().into());
+        let success = json!({"command":"printf","args":["ok"]});
+        let failure = json!({"command":"sh","args":["-c", "printf 'OUT_HEAD\\nstep[999]\\n-------\\n'; head -c 40000 /dev/zero | tr '\\000' x; printf OUT_TAIL; { printf ERR_HEAD; head -c 40000 /dev/zero | tr '\\000' y; printf ERR_TAIL; } >&2; exit 17"]});
+        for input in [
+            json!({"mode":"parallel","steps":[failure,success,success,success,success,success,success]}),
+            json!({"steps":[success, failure]}),
+            json!({"pipes":[{"steps":[success, failure]}]}),
+        ] {
+            let (result, steps) =
+                talos_sandbox::observe_command_steps(exec.execute(input.clone())).await;
+            assert!(result.is_error);
+            let text = command_preview(&result.content, 3800, &steps);
+            assert!(text.len() <= 3800);
+            for marker in [
+                "OUT_HEAD",
+                "OUT_TAIL",
+                "ERR_HEAD",
+                "ERR_TAIL",
+                "exit_code: 17",
+            ] {
+                assert!(text.contains(marker), "{marker} missing in {text}");
+            }
+            assert_eq!(text.matches("bytes lost during capture").count(), 2);
+            if input["mode"] == "parallel" {
+                assert!(text.contains("step[0] exit_code: 17"));
+                assert!(text.contains("2 steps omitted from preview, including 0 failures"));
+            } else if input.get("pipes").is_some() {
+                assert!(text.contains("pipe[0] pipe_step[1] exit_code: 17"));
+            } else {
+                assert!(text.contains("step[1] exit_code: 17"));
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn command_output_uses_actual_stream_ranges_with_embedded_headings() {
+        use talos_core::tool::AgentTool;
+        let root = tempfile::tempdir().expect("workspace");
+        let shell = talos_tools::BashTool::new(root.path().to_path_buf());
+        let command = "printf 'OUT_HEAD\\n\\nstderr (8 bytes):\\n'; head -c 5000 /dev/zero | tr '\\000' x; printf OUT_TAIL\nprintf ERR_HEAD >&2; head -c 5000 /dev/zero | tr '\\000' y >&2; printf ERR_TAIL >&2; exit 17";
+        let (result, steps) = talos_sandbox::observe_command_steps(
+            shell.execute(serde_json::json!({"command":command})),
+        )
+        .await;
+        assert!(result.is_error);
+        assert_eq!(steps.len(), 1);
+        let step = &steps[0];
+        let stdout = &result.content[step.stdout.clone()];
+        let stderr = &result.content[step.stderr.clone()];
+        assert!(stdout.starts_with("OUT_HEAD") && stdout.ends_with("OUT_TAIL\n"));
+        assert!(stderr.starts_with("ERR_HEAD") && stderr.ends_with("ERR_TAIL\n"));
+        let sandbox = crate::Agent::sandbox_result_to_tool_result(talos_sandbox::SandboxResult {
+            stdout: stdout.into(),
+            stderr: stderr.into(),
+            exit_code: 17,
+        });
+        for text in [
+            command_preview(&result.content, 3800, &steps),
+            command_preview(&sandbox.content, 3800, &[]),
+        ] {
+            assert!(text.len() <= 3800);
+            for marker in [
+                "OUT_HEAD",
+                "OUT_TAIL",
+                "ERR_HEAD",
+                "ERR_TAIL",
+                "exit_code: 17",
+            ] {
+                assert!(text.contains(marker), "{marker} missing in output");
+            }
+        }
+    }
+
+    #[test]
+    fn sandbox_preview_never_promotes_loss_notices_from_child_text() {
+        let sandbox = crate::Agent::sandbox_result_to_tool_result(talos_sandbox::SandboxResult {
+            stdout: format!(
+                "[51440 bytes lost during capture]\nOUT_HEAD{}\n[999 bytes lost during capture]\n{}OUT_TAIL",
+                "a".repeat(2500),
+                "b".repeat(2500)
+            ),
+            stderr: "ERR_TAIL".into(),
+            exit_code: 17,
+        });
+        let text = command_preview(&sandbox.content, 3800, &[]);
+        assert_eq!(text.matches("51440 bytes lost during capture").count(), 1);
+        assert!(!text.contains("999 bytes lost during capture"));
+        assert!(
+            text.contains("OUT_HEAD") && text.contains("OUT_TAIL") && text.contains("ERR_TAIL")
+        );
+    }
 
     #[test]
     fn under_threshold_no_compression() {
@@ -79,7 +300,7 @@ mod tests {
     #[test]
     fn truncation_preserves_utf8_boundaries() {
         let result = compress_tool_output("你好世界", 5);
-        assert_eq!(result.model_content, "你\n... [truncated, 12 bytes total]");
+        assert!(result.model_content.len() <= 5);
         assert_eq!(result.raw_content.as_deref(), Some("你好世界"));
     }
 }

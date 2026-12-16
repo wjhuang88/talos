@@ -43,6 +43,9 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 use thiserror::Error;
 
+mod command_stream;
+pub use command_stream::{CommandStep, CommandStream, observe_command_steps, record_command_steps};
+
 pub mod hardening;
 
 #[cfg(unix)]
@@ -147,7 +150,42 @@ impl OwnedCommandOperation {
             (),
             output_limit,
             input,
-            Some(capture),
+            Some(supervisor::Capture {
+                counts: capture,
+                stdout_prefix: true,
+                stderr_prefix: true,
+                denial: None,
+            }),
+        )
+        .await
+    }
+
+    /// Capture diagnostic head and tail in the existing per-stream budget.
+    /// On overflow the suffix starts at ceil(limit / 2) of retained bytes.
+    /// Set `pipe_stdout` for a pipeline producer to keep stdout prefix-only.
+    /// The timeout and cleanup contract is identical to [Self::execute_captured].
+    pub async fn execute_diagnostic(
+        &self,
+        command: std::process::Command,
+        deadline: std::time::Duration,
+        output_limit: usize,
+        input: Option<Vec<u8>>,
+        capture: std::sync::Arc<CommandCapture>,
+        pipe_stdout: bool,
+    ) -> Result<std::process::Output, OwnedCommandFailure> {
+        supervisor::execute_with_capture(
+            command,
+            self.cleanup.clone(),
+            deadline,
+            (),
+            output_limit,
+            input,
+            Some(supervisor::Capture {
+                counts: capture,
+                stdout_prefix: pipe_stdout,
+                stderr_prefix: false,
+                denial: None,
+            }),
         )
         .await
     }
@@ -351,6 +389,75 @@ pub struct SandboxResult {
     pub exit_code: i32,
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+async fn sandbox_command(
+    command: std::process::Command,
+    cleanup: std::sync::Arc<supervisor::Cleanup>,
+    resources: impl Send + 'static,
+) -> Result<SandboxResult, SandboxError> {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let counts = Arc::new(CommandCapture::default());
+    let denial = Arc::new(AtomicBool::new(false));
+    let output = supervisor::execute_with_capture(
+        command,
+        cleanup,
+        std::time::Duration::from_secs(5),
+        resources,
+        1024 * 1024,
+        None,
+        Some(supervisor::Capture {
+            counts: counts.clone(),
+            stdout_prefix: false,
+            stderr_prefix: false,
+            denial: Some(denial.clone()),
+        }),
+    )
+    .await
+    .map_err(|e| e.source)?;
+    let render = |bytes: &[u8], total: usize| {
+        if total <= bytes.len() {
+            return String::from_utf8_lossy(bytes).into_owned();
+        }
+        let (head, tail) = bytes.split_at(bytes.len().div_ceil(2));
+        format!(
+            "[{} bytes lost during capture]\n{}\n[capture gap]\n{}",
+            total - bytes.len(),
+            String::from_utf8_lossy(head),
+            String::from_utf8_lossy(tail)
+        )
+    };
+    let stdout = render(&output.stdout, counts.stdout_bytes.load(Ordering::SeqCst));
+    let stderr = render(&output.stderr, counts.stderr_bytes.load(Ordering::SeqCst));
+    let denied = denial.load(Ordering::Acquire);
+    let timed_out = counts.timed_out.load(Ordering::SeqCst);
+    if denied || timed_out {
+        let status = if timed_out {
+            "sandbox execution timed out".to_owned()
+        } else {
+            format!("exit_code: {}", output.status.code().unwrap_or(1))
+        };
+        let reason = format!(
+            "{status}\nstdout ({} retained text bytes):\n{stdout}\n\nstderr ({} retained text bytes):\n{stderr}{}",
+            stdout.len(),
+            stderr.len(),
+            if timed_out { "\n[timeout]" } else { "" }
+        );
+        return Err(if denied {
+            SandboxError::PermissionDenied(reason)
+        } else {
+            SandboxError::ExecutionFailed(reason)
+        });
+    }
+    Ok(SandboxResult {
+        stdout,
+        stderr,
+        exit_code: output.status.code().unwrap_or(1),
+    })
+}
+
 /// A platform-specific sandbox provider.
 ///
 /// Implementations execute commands within a restricted environment that limits
@@ -503,22 +610,7 @@ mod linux {
             cmd.arg("--die-with-parent");
             cmd.args(["--", "sh", "-c", command]);
 
-            let output =
-                supervisor::execute(cmd, cleanup, std::time::Duration::from_secs(5), ()).await?;
-
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            let exit_code = output.status.code().unwrap_or(1);
-
-            if stderr.contains("Permission denied") || stderr.contains("Operation not permitted") {
-                return Err(SandboxError::PermissionDenied(stderr));
-            }
-
-            Ok(SandboxResult {
-                stdout,
-                stderr,
-                exit_code,
-            })
+            super::sandbox_command(cmd, cleanup, ()).await
         }
     }
 }
@@ -653,27 +745,7 @@ mod macos {
                 .args(["sh", "-c", command]);
             // The profile belongs to the supervisor until execution and cleanup
             // finish, even when the requesting future is dropped immediately.
-            let output = supervisor::execute(
-                cmd,
-                cleanup,
-                std::time::Duration::from_secs(5),
-                profile_file,
-            )
-            .await?;
-
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            let exit_code = output.status.code().unwrap_or(1);
-
-            if stderr.contains("Operation not permitted") || stderr.contains("denied") {
-                return Err(SandboxError::PermissionDenied(stderr));
-            }
-
-            Ok(SandboxResult {
-                stdout,
-                stderr,
-                exit_code,
-            })
+            super::sandbox_command(cmd, cleanup, profile_file).await
         }
     }
 }
@@ -1065,4 +1137,48 @@ mod tests {
             assert_eq!(content.trim(), "hello");
         }
     }
+}
+
+#[cfg(all(test, target_os = "linux", feature = "bwrap_installed"))]
+#[tokio::test]
+async fn sandbox_diagnostics_retain_both_streams_exit_and_timeout() {
+    let dir = tempfile::tempdir().expect("isolated workspace");
+    let config = SandboxConfig {
+        workspace_root: dir.path().into(),
+        allow_network: false,
+        extra_read_paths: vec![],
+    };
+    let provider = create_sandbox();
+    let result = provider.execute(
+        "printf OUT_HEAD; head -c 1100000 /dev/zero | tr '\\000' x; printf OUT_TAIL; { printf ERR_HEAD; head -c 1100000 /dev/zero | tr '\\000' y; printf ERR_TAIL; } >&2; exit 17",
+        &config,
+    ).await.expect("sandbox executes");
+    assert_eq!(result.exit_code, 17);
+    for (stream, name) in [(result.stdout, "OUT"), (result.stderr, "ERR")] {
+        assert!(stream.starts_with(&format!("[51440 bytes lost during capture]\n{name}_HEAD")));
+        assert!(stream.ends_with(&format!("{name}_TAIL")));
+        assert!(stream.contains("[capture gap]"));
+        assert!(stream.len() < 1024 * 1024 + 128);
+    }
+    let denial = provider.execute(
+        "head -c 600000 /dev/zero >&2; printf 'Permission denied' >&2; head -c 600000 /dev/zero >&2", &config,
+    ).await;
+    assert!(
+        matches!(denial, Err(SandboxError::PermissionDenied(reason)) if reason.contains("exit_code:") && reason.contains("bytes lost during capture"))
+    );
+    let denied_timeout = provider
+        .execute(
+            "printf started; printf 'Permission denied' >&2; sleep 20",
+            &config,
+        )
+        .await;
+    assert!(
+        matches!(denied_timeout, Err(SandboxError::PermissionDenied(reason)) if reason.contains("started") && reason.contains("Permission denied") && reason.contains("[timeout]"))
+    );
+    let timeout = provider
+        .execute("printf ready; printf warning >&2; sleep 20", &config)
+        .await;
+    assert!(
+        matches!(timeout,Err(SandboxError::ExecutionFailed(reason)) if reason.contains("ready") && reason.contains("warning") && reason.contains("[timeout]"))
+    );
 }
