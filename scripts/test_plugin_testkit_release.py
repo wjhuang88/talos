@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -198,7 +199,18 @@ class TestKitRelease(unittest.TestCase):
                     saved = asset.rename(root / "absent")
                     with self.subTest(missing=asset.name), self.assertRaises(FileNotFoundError):
                         verify(*args)
+                    asset.symlink_to(saved)
+                    with self.subTest(linked=asset.name), self.assertRaisesRegex(ValueError, re.escape(asset.name)):
+                        verify(*args)
+                    asset.unlink()
                     saved.rename(asset)
+                payload = binary.read_bytes()
+                binary.write_bytes(b"")
+                empty = dict(record, bytes=0, sha256=hashlib.sha256(b"").hexdigest())
+                metadata.write_text(json.dumps(empty))
+                with self.subTest(empty=binary.name), self.assertRaisesRegex(ValueError, re.escape(binary.name)):
+                    verify(*args)
+                binary.write_bytes(payload)
                 for field, value in dict(sha256="0" * 64, target="unknown", language_abi=[2],
                                          bundle_schemas={"directory": 1},
                                          commands=["validate", "test"],
@@ -215,7 +227,6 @@ class TestKitRelease(unittest.TestCase):
                     with self.subTest(formats=formats), self.assertRaises(ValueError):
                         verify(*args)
                 metadata.write_text(json.dumps(record))
-                payload = binary.read_bytes()
                 binary.write_bytes(b"!" + payload[1:])
                 with self.subTest(changed=binary.name), self.assertRaises(ValueError):
                     verify(*args)
