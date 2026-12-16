@@ -1,6 +1,6 @@
 # ADR-131 Recognize an installed language release offline
 
-Status: Proposed for [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent security and API review, a separate maintainer decision and merge of [#1360](https://github.com/wjhuang88/talos/pull/1360).
+Status: Accepted in [#1360](https://github.com/wjhuang88/talos/pull/1360) for [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189).
 
 ## Problem
 

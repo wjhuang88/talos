@@ -28,6 +28,30 @@ Use an absolute, operator-controlled directory for `STORE`. The default is `~/.t
 
 No command here activates a provider, executes a helper, probes a WASM function, downloads metadata, modifies a lock file or grants permission. The check uses cached roles and cannot see subsequent remote withdrawals. A future operation must revalidate its own inputs.
 
+## Check the publisher offline
+
+Use the exact ID of an installed language. Add `--root "$STORE"` if you used a custom store.
+
+```sh
+talos bundle status talos-language-rust --publisher
+talos bundle status talos-language-python --publisher
+```
+
+Read `comparison` in the JSON. A successful exit means the comparison ran. **This build ships with an empty publisher table.** For an eligible installation it returns `no_record`. The other outcomes are covered by internal tests with disposable records.
+
+| `comparison` | Meaning |
+|---|---|
+| `no_record` | This copy of Talos has no approved record for the ID. Verify the publisher independently. |
+| `different_root` | The initial fingerprint differs from the host record, even if the files are identical. |
+| `different_release` | The initial fingerprint agrees but the selected release differs. An upgrade requires a new comparison. |
+| `exact_match` | The initial fingerprint and the entire release match. Only this result includes `publisher`. |
+
+Ask the author through an independently authenticated channel for the package ID, SHA-256 of the complete initial `metadata/1.root.json`, version, TBND byte count and SHA-256, and module SHA-256. Compare these with `bundle_id`, `initial_root_sha256`, `version`, `archive_bytes`, `archive_sha256` and `module_sha256`. Check the component, language capability and version, portable target, WASM carrier and ABI together. Two publishers can sign identical files. Two releases can contain the same module. A mirror cannot establish who owns a name.
+
+The view uses the original pin across authorized rotations. It relies on a trusted host build, the operator's protected installation history and an accurate clock. `earliest_expiry` is the earliest expiry of the cached roles. A later withdrawal may still be unknown. A missing selection, exclusion, conflict, interrupted write, incomplete inventory, invalid or expired evidence, withdrawal or cancellation fails without a comparison. Inspect `bundle list` and preserve the store for [recovery](OFFLINE-BUNDLES.md#interpret-status-and-recover).
+
+This check covers managed packages only. It keeps paths, origins and approval digests private. It grants no approval to download or run a guest. Recheck the same pin and release in the session preview before choosing a language.
+
 ## Choose an installed language
 
 Use a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the single-language packages first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.

@@ -6,7 +6,7 @@
 
 [TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) tracks bounded previews and reliable continuation for large tool results. Refinement / Unclaimed. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
 
-[PLUGIN-002-O](active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. [Required reads](active/PLUGIN-002-O-installed-publisher.md#required-reads). In Progress on merge of [#1360](https://github.com/wjhuang88/talos/pull/1360).
+[PLUGIN-002-O](active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. [Required reads](active/PLUGIN-002-O-installed-publisher.md#required-reads). In Review after claim [#1360](https://github.com/wjhuang88/talos/pull/1360). The host table is empty.
 
 [AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
 

@@ -5,6 +5,9 @@ use download::{Language, Request as Online};
 const BASE: &str = "https://plugins.example.org/rust/";
 const RUST_ID: &str = "talos-language-rust";
 
+#[path = "publisher_tests.rs"]
+mod publisher_tests;
+
 #[path = "mirror_tests.rs"]
 mod mirror_tests;
 

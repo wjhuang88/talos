@@ -70,8 +70,8 @@ pub(in crate::signed) fn policy_input(root: &Path, guard: &Guard<'_>) -> Result<
     Ok(bytes)
 }
 
-// Keep checked bytes private to the inspector. Only the session caller retains
-// requested candidates and the returned shared locks beyond this scan.
+// Keep checked bytes private. Callers using captured candidates must
+// retain the returned locks and reject incomplete or conflicting results.
 pub(in crate::signed) fn collect(
     root: &Path,
     sources: &[Source],
@@ -227,7 +227,6 @@ fn diagnosis(error: &Error) -> Evidence {
     }
 }
 
-#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 pub(in crate::signed) fn recheck(
     root: &Path,
     views: &[View],
