@@ -1,4 +1,4 @@
-[I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 is Planned. Follow large file reads and inspect retained command diagnostics within the current turn.
+[I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 becomes Active on merge of #1366. Follow large file reads and inspect retained command diagnostics within the current turn.
 
 [I382](I382-installed-publisher.md) / [PLUGIN-002-O](../backlog/active/PLUGIN-002-O-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. In Review after claim [#1360](https://github.com/wjhuang88/talos/pull/1360). The host table is empty.
 

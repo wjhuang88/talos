@@ -1,6 +1,6 @@
 # TOOL-028 可续读的工具输出与截断提示
 
-Status: Refinement / Unclaimed
+Status: In Progress on merge of #1366
 
 Source: [#1338](https://github.com/wjhuang88/talos/issues/1338)
 
@@ -12,15 +12,15 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | TOOL-028 bounded tool previews, revision-checked file pages and authorized diagnostic retrieval in one turn |
+| Claimed At | 2026-12-16 |
 | Source Issue | #1338 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1366 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | [#1366](https://github.com/wjhuang88/talos/pull/1366) proposes this assignment. Independent review, checks and a maintainer decision are required before merge. Protected code requires its own security review. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Keep this item open until the model can recover omitted output within the approved limits and the checks below pass. |
