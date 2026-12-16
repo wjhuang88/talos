@@ -25,6 +25,8 @@ Status: Active on merge of #1366
 
 Inventory on 2026-12-16 at `093d2a077` retains I164 paused and defers Planned I249. Keep I277, I302 and I318 in Review for visual, Windows and keyboard evidence. I378, I380 and I382 await #1351, #1357 and #1364 respectively. Keep I324 blocked on its Git decision. No other Blocked header was present. Preserve I334 for CLI and SDK parity (#1354), I340 for provider authorization (#1089), I359, I360 and I362 for Computer, I363 for Git and I364 for hosted MCP (#1330).
 
+[I378](I378-turn-tool-count.md) subsequently closed at `3024f1f3`. [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) was registered in #1365 at `d30f0c0f`. The two changes leave output policy open.
+
 This is a [new objective](../sop/CHANGE-CONTROL.md). Keep #1336 on call counts, #1363 on Windows console visibility, #143 on optional filters and #1189 on plugin delivery. I379 and I381 are complete. Check for overlapping changes to Windows capture and tool observation before submission. Preserve the [existing acceptance rows and required reading](../backlog/active/TOOL-028-tool-output-continuation.md#required-reads). No provider limits, new dependencies, session format migration, release or automatic command retry.
 
 ## Execution and verification
