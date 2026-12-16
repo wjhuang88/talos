@@ -95,6 +95,60 @@ def qualify_archive(program, root):
                   mismatch=(f"{identity}: language probe", "wrong language"))
 
 
+def check_directory(program, root, guest, *, errors=(), damaged=False):
+    digest = hashlib.sha256(guest).hexdigest()
+    manifest = (
+        f'schema_version=1\n[bundle]\nname="release-probe"\nversion="1.0.0"\n'
+        f'carrier="wasm"\nartifact="provider.wat"\ndigest="sha256:{digest}"\n'
+        '[language_provider]\nlanguage="fixture"\nartifact="provider.wat"\n'
+    ).encode()
+    with tempfile.TemporaryDirectory(dir=root) as directory:
+        bundle = Path(directory)
+        inputs = {bundle / "manifest.toml": manifest, bundle / "provider.wat": b"changed" if damaged else guest}
+        for path, data in inputs.items():
+            path.write_bytes(data)
+        for action in ("validate", "test", "verify"):
+            result = subprocess.run([program, action, bundle], cwd=bundle, capture_output=True,
+                                    text=True, timeout=30)
+            if set(bundle.iterdir()) != inputs.keys() or any(
+                    path.is_symlink() or path.read_bytes() != data for path, data in inputs.items()):
+                raise ValueError(f"{action} changed the development bundle")
+            if damaged:
+                reason = "release-probe: missing or mismatched artifact digest" in result.stderr
+            elif errors and action != "validate":
+                reason = ("release-probe: language probe" in result.stderr
+                          and any(detail in result.stderr for detail in errors))
+            else:
+                if result.returncode:
+                    raise ValueError(f"{action} failed for release-probe ({result.returncode}): {result.stderr}")
+                if result.stdout.splitlines() != [f"release-probe 1.0.0 sha256:{digest}"]:
+                    raise ValueError(f"{action} returned an unexpected directory report: {result.stdout!r}")
+                continue
+            if result.returncode != 1 or result.stdout or not reason:
+                raise ValueError(f"{action} did not report the expected directory failure: {result.stderr}")
+
+
+def qualify_directories(program, root):
+    # A successful probe returns the location and length of the encoded PlainText value.
+    def provider(abi, run=f"i64.const {(2048 << 32) | 11}"):
+        allocator = '(func (export "talos_language_alloc") (param i32) (result i32) i32.const 4096)' if abi == 2 else ""
+        return fr'''(module
+          (memory (export "memory") 1)
+          (data (i32.const 2048) "\22PlainText\22")
+          (func (export "talos_language_abi_version") (result i32) i32.const {abi})
+          {allocator}
+          (func (export "talos_language_run") (param i32 i32) (result i64) {run}))'''.encode()
+
+    check_directory(program, root, provider(1))
+    check_directory(program, root, provider(2), damaged=True)
+    check_directory(program, root, provider(99), errors=("unsupported provider ABI version",))
+    check_directory(program, root, provider(2, "i64.const 0"), errors=("provider response decode failed",))
+    # The runtime may reach either limit first. The outer process timeout must never count as rejection.
+    check_directory(program, root, provider(2, "(loop br 0) i64.const 0"),
+                    errors=("execution timed out", "plugin fuel exhausted"))
+    check_directory(program, root, provider(2))
+
+
 def qualify(executable, version):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -102,28 +156,7 @@ def qualify(executable, version):
         reported = subprocess.check_output([program, "--version"], cwd=root, text=True, timeout=30)
         if reported.strip() != f"talos-plugin-testkit {version}":
             raise ValueError(f"unexpected executable version: {reported!r}")
-        provider = root / "provider.wat"
-        for abi in (1, 2):
-            allocator = '(func (export "talos_language_alloc") (param i32) (result i32) i32.const 4096)' if abi == 2 else ""
-            provider.write_bytes((r'''(module
-              (memory (export "memory") 1)
-              (data (i32.const 2048) "\22PlainText\22")
-              (func (export "talos_language_abi_version") (result i32) i32.const ABI)
-              ALLOCATOR
-              (func (export "talos_language_run") (param i32 i32) (result i64)
-                i64.const 8796093022219))'''.replace("ABI", str(abi)).replace("ALLOCATOR", allocator)).encode())
-            digest = hashlib.sha256(provider.read_bytes()).hexdigest()
-            (root / "manifest.toml").write_text(
-                f'schema_version=1\n[bundle]\nname="release-probe"\nversion="1.0.0"\n'
-                f'carrier="wasm"\nartifact="provider.wat"\ndigest="sha256:{digest}"\n'
-                '[language_provider]\nlanguage="fixture"\nartifact="provider.wat"\n',
-                encoding="utf-8",
-            )
-            subprocess.run([program, "verify", root], cwd=root, check=True, timeout=30)
-        provider.write_bytes(b"changed")
-        result = subprocess.run([program, "verify", root], cwd=root, capture_output=True, timeout=30)
-        if result.returncode == 0 or b"mismatched artifact digest" not in result.stderr:
-            raise ValueError("modified artifact did not trigger the integrity check")
+        qualify_directories(program, root)
         qualify_archive(program, root)
 
 
