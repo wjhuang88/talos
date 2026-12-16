@@ -940,10 +940,15 @@ The composer wraps long input to the terminal width. `Shift+Enter` inserts a new
 modified-key reporting; `Ctrl+J` is the portable newline fallback for terminals or multiplexers
 that do not support the protocol.
 
-A turn can continue past 50 tool calls without asking you to resume. Repeated
-calls with unchanged arguments can still pause a turn. Permissions, tool timeouts
-and context limits still apply. Long turns can use more time, memory and paid
-model requests. Press `Esc` during an active turn to request cancellation.
+A turn can continue past 50 tool calls. If the same tool succeeds 20 times in a
+row with identical arguments, Talos pauses before the 21st call. Using another
+tool or changing the arguments starts a new count. For example, after 20 reads
+of file A, reading file B lets the next read of A start at one. A new turn
+also starts fresh. Repeated failures have [separate feedback](#repeated-tool-failures).
+
+Alternating calls can keep a turn running and consume time, memory and paid
+model requests. Press `Esc` to request cancellation. Permissions, tool timeouts
+and context limits still apply.
 
 `Ctrl+C` clears the composer locally. With an empty idle composer, press `Ctrl+C`
 twice to exit Talos. A graceful exit restores terminal input and display modes. If Talos is unavoidably hard

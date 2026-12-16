@@ -959,7 +959,6 @@ impl Agent {
         }
 
         let mut prepared_output = None;
-        let mut prepared_file_changed = false;
         let mut prepared_reserved = false;
         let mut stage_history = talos_core::tool::PreparedStageHistory::default();
         let prepared_deadline_at = prepared
@@ -1318,11 +1317,12 @@ impl Agent {
                     Vec::new(),
                 ));
             }
-            let (stage, changed) = talos_core::tool::observe_file_mutation(
-                tokio::time::timeout_at(deadline_at, operation.execute_stage(Box::new(admission))),
-            )
+            // Keep mutation reports isolated from any enclosing observer.
+            let (stage, _) = talos_core::tool::observe_file_mutation(tokio::time::timeout_at(
+                deadline_at,
+                operation.execute_stage(Box::new(admission)),
+            ))
             .await;
-            prepared_file_changed |= changed;
             let stage = match stage {
                 Ok(stage) => stage,
                 Err(_) => {
@@ -1380,7 +1380,6 @@ impl Agent {
 
         let normalized_input = call.input.clone();
 
-        let mut file_changed = false;
         let mut command_steps = Vec::new();
         let execute = |normalized_input| async move {
             match background_permit.take() {
@@ -1493,7 +1492,7 @@ impl Agent {
             }
         } else {
             let invocation = talos_core::tool::observe_file_mutation(execute(normalized_input));
-            let (output, changed) = if command_output::command(&call.name)
+            let (output, _) = if command_output::command(&call.name)
                 && registry.is_builtin_instance(&call.name)
             {
                 let (result, steps) = talos_sandbox::observe_command_steps(invocation).await;
@@ -1502,16 +1501,8 @@ impl Agent {
             } else {
                 invocation.await
             };
-            file_changed = changed;
             (output.result, output.next_provider_parts)
         };
-        if (file_changed || prepared_file_changed)
-            && !result.is_error
-            && registry.is_builtin_instance(&call.name)
-            && matches!(call.name.as_str(), "write" | "edit" | "delete")
-        {
-            crate::protection_progress::record();
-        }
 
         // Eligibility is an explicit registered producer capability, never a
         // match on a tool name or data supplied by an extension.

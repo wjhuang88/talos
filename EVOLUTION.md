@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-16 - Test consecutive calls with an intervening request
+
+- Trigger: A user asked for the count to restart after another tool or a change of arguments.
+- Symptom: A, B, A, B, A paused on the fifth request.
+- Root cause: The guard stored a count for every input seen during the turn.
+- Fix: Track the current run in request order and exclude suppressed duplicates.
+- Prevention: Exercise both sides of the limit, insert a different request and repeat the full sequence with fresh IDs.
+- Promoted to rule/check: `intervening_tool_or_argument_restarts_the_count` and `batch_order_resets_before_the_command_or_stops_before_any_writes`.
+
 ## 2026-12-16 - Preserve process status through command previews
 
 - Trigger: I383 compared signal termination with timeouts and enabled optional shell compression.
@@ -341,6 +350,8 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Test consecutive calls with an intervening request](#2026-12-16---test-consecutive-calls-with-an-intervening-request) (I386).
 
 - [Preserve process status through command previews](#2026-12-16---preserve-process-status-through-command-previews) (I383).
 
