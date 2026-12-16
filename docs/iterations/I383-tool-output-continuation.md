@@ -31,7 +31,7 @@ This is a [new objective](../sop/CHANGE-CONTROL.md). Keep #1336 on call counts, 
 
 ## Candidate evidence
 
-Claim #1366 reached main at `ac3fbdd7`. The maintainer authorized concurrent I383 and I384 execution starting from `5819eb0d`. I380 and I382 closed in #1357 and #1364. Reconcile the Windows foreground adapter and native inventory with #1368 before the second implementation lands.
+Claim #1366 reached main at `ac3fbdd7`. The maintainer authorized concurrent I383 and I384 execution starting from `5819eb0d`. I380 and I382 closed in #1357 and #1364. The combined Windows adapter retains the launch changes in #1368 and the stream collection in I383. The native inventory was reviewed for both changes together.
 
 A Linux x86_64 CLI with isolated configuration and a loopback OpenAI Chat endpoint followed only the returned arguments and original path. Each tool ID matched the next request. Both 2,500-line files matched line for line with default arguments and with an initial limit of 2,000. The first pages covered rows 0–87 and 0–59. Both 30-line controls advanced to 30 then 60. The 5,012-byte line with limit 1 yielded two fragments and `FINAL_MARKER`. All nine controls passed.
 
@@ -43,7 +43,7 @@ A Linux x86_64 CLI with isolated configuration and a loopback OpenAI Chat endpoi
 
 Initial requests measured 62,633 bytes. The largest child RSS across the run was 167,504 KiB. Repeated history accounts for much of the accumulated request cost. `continuation_budget_recovers_without_reexecuting_tools_or_losing_history` kept estimates at or below 11,000 tokens and all three results in history, with exactly three executions. Whole-request admission can remove older exchanges or reject an oversized request before dispatch.
 
-The Linux Agent fixture reads a middle marker, denies the next page after revoking either permission and counts one write. The live UI receives the command result while the stored transcript excludes the marker and output reference. The cache is scoped to the turn, including cancellation. It uses no disk spool. Tests cover both quotas, unavailable pages, stale files, broken UTF-8 positions, changed hook identities and pipe input. The Bubblewrap fixture with two oversized streams observed 51,440 bytes lost per stream and exit 17. It also verifies timeout after a permission diagnostic.
+The Linux Agent fixture reads a middle marker, denies the next page after revoking either permission and counts one write. The live UI receives the command result. After closing and reopening both session writer variants, replay, JSON, Markdown and raw session bytes contain neither the middle marker nor the output reference. Both exports retain the diagnostic preview. The cache is scoped to the turn, including cancellation. It uses no disk spool. Tests cover both quotas, unavailable pages, stale files, broken UTF-8 positions, changed hook identities and pipe input. The Bubblewrap fixture with two oversized streams observed 51,440 bytes lost per stream and exit 17. It also verifies timeout after a permission diagnostic. Capture places its own loss notice before the retained data. The preview never extracts a byte count from matching child output.
 
 Keep the issue open for final review, locked workspace preflight, Windows PowerShell and exec checks on the candidate and implementation evidence. Record final validation on the implementation PR.
 

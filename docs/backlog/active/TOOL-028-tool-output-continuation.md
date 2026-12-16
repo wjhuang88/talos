@@ -60,7 +60,7 @@ Parent Epic: None
 
 #1366 在 `ac3fbdd7` 生效。维护者授权与 I384 同时推进，两项实施从 `5819eb0d` 开始。文件按完整行或 UTF-8 片段续读。命令采集和预览各自报告损失，当前轮读取留存文本时重新检查读取工具与原命令的权限。先前的调用次数保护、后台进程读取和整次请求准入继续独立生效。
 
-[验证结果](../../iterations/I383-tool-output-continuation.md#candidate-evidence)记录实际模型请求及复审整改。保留 Review，待 Windows 原生验收、独立复审、完整检查及主线交付证据。合入第二项实施前需重新核对与 #1368 共用的 Windows 前台适配器和原生清单。
+[验证结果](../../iterations/I383-tool-output-continuation.md#candidate-evidence)记录实际模型请求及复审整改。两种会话写入方式均通过重开和导出检查。已在组合工作树中核对 #1368 共用的 Windows 前台适配器和原生清单。保留 Review，待正式候选的 Windows 原生验收、独立复审、完整检查及主线交付证据。
 
 ## Required Reads
 

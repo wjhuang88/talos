@@ -565,17 +565,19 @@ mod runtime_tests {
     #[tokio::test]
     async fn output_pages_recheck_authority_without_executing_or_archiving_again() {
         for name in ["exec", NAME] {
-            exercise(Scenario::Revoke(name)).await;
+            for use_durable in [false, true] {
+                exercise(Scenario::Revoke(name), use_durable).await;
+            }
         }
     }
 
     #[tokio::test]
     async fn hooks_cannot_turn_a_page_into_a_command_or_relabel_its_result() {
-        exercise(Scenario::RewriteBatch).await;
-        exercise(Scenario::RenameObservation).await;
+        exercise(Scenario::RewriteBatch, false).await;
+        exercise(Scenario::RenameObservation, false).await;
     }
 
-    async fn exercise(scenario: Scenario) {
+    async fn exercise(scenario: Scenario, use_durable: bool) {
         let temp = tempfile::tempdir().expect("workspace");
         let root = temp.path().to_path_buf();
         std::fs::write(
@@ -625,27 +627,115 @@ mod runtime_tests {
             PermissionContext::new(PermissionMode::Headless, InteractionCapability::Unavailable),
             None,
         );
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        let response = agent.run_streaming("diagnose".into(), vec![], tx).await;
-        assert_eq!(std::fs::read(root.join("counter")).expect("counter"), b"x");
-        if !matches!(scenario, Scenario::Revoke(_)) {
+        if matches!(scenario, Scenario::Revoke(_)) {
+            verify_session(agent, &root, use_durable).await;
+        } else {
+            let (tx, _rx) = mpsc::unbounded_channel();
+            let response = agent.run_streaming("diagnose".into(), vec![], tx).await;
             let error = response.expect_err("rewrite rejected").to_string();
             assert!(error.contains("changed by a hook"), "{error}");
-            return;
         }
-        let (_, messages) = response.expect("turn");
-        let persisted = serde_json::to_string(&messages).expect("stored transcript");
-        assert!(!persisted.contains("TRANSIENT_MIDDLE"));
-        assert!(!persisted.contains("output_"));
-        let mut raw_visible = false;
-        while let Ok(e) = rx.try_recv() {
-            if let AgentEvent::ToolResult { result, .. } = e {
-                assert!(!result.content.contains("output_"));
-                if result.tool_use_id == "tool-0" {
-                    raw_visible = result.content.contains("TRANSIENT_MIDDLE");
+        assert_eq!(std::fs::read(root.join("counter")).expect("counter"), b"x");
+    }
+
+    async fn verify_session(agent: Agent, root: &std::path::Path, use_durable: bool) {
+        use crate::session::AppServerSession;
+        use talos_core::session::{
+            RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnCompletionStatus,
+            TurnEventPayload,
+        };
+        let store = tempfile::tempdir().expect("session workspace");
+        let durable = talos_session::DurableSession::open_or_create(store.path(), "diagnostic")
+            .expect("durable");
+        let (mut handle, mut actor) = AppServerSession::new(
+            agent,
+            SessionConfig {
+                runtime_policy: RuntimePolicy::interactive(),
+                workspace_root: root.into(),
+                initial_history: vec![],
+                model_context_limit: 128000,
+            },
+        );
+        if use_durable {
+            actor.set_durable_persistence(durable.clone(), Default::default());
+        } else {
+            actor.set_persistence(durable.session().clone(), Default::default());
+        }
+        let task = tokio::spawn(async move {
+            actor.run().await;
+        });
+        handle
+            .sq_tx
+            .send(SessionOp::Submit {
+                message: "diagnose".into(),
+            })
+            .await
+            .expect("submit");
+        let mut live = false;
+        tokio::time::timeout(std::time::Duration::from_secs(15), async {
+            loop {
+                match handle.eq_rx.recv().await.expect("session event") {
+                    SessionEvent::TurnEvent {
+                        payload:
+                            TurnEventPayload::Progress {
+                                event: AgentEvent::ToolResult { result, .. },
+                            },
+                        ..
+                    } => {
+                        assert!(!result.content.contains("output_"));
+                        if result.tool_use_id == "tool-0" {
+                            live = result.content.contains("TRANSIENT_MIDDLE");
+                        }
+                    }
+                    SessionEvent::TurnEvent {
+                        payload: TurnEventPayload::Completed { status },
+                        ..
+                    } => {
+                        assert!(
+                            matches!(status, TurnCompletionStatus::Success { .. }),
+                            "completion {status:?}"
+                        );
+                        break;
+                    }
+                    _ => {}
                 }
             }
+        })
+        .await
+        .expect("result deadline");
+        assert!(live);
+
+        handle.sq_tx.send(SessionOp::Shutdown).await.expect("stop");
+        task.await.expect("join");
+        drop(durable);
+        let reopened = talos_session::DurableSession::open_existing(store.path(), "diagnostic")
+            .expect("reopen")
+            .expect("found");
+        let entries = reopened.session().read_entries().expect("entries");
+        let json = talos_session::export_json(&entries).expect("json");
+        let md = talos_session::export_markdown(&entries);
+        let replay = serde_json::to_string(&reopened.read_messages().expect("replayed"))
+            .expect("serialized");
+        let raw = std::fs::read(reopened.file_path()).expect("storage");
+        assert!(entries.iter().all(|e| e.metadata.raw_content.is_none()));
+        for (where_, text) in [
+            ("export_json", &json),
+            ("export_markdown", &md),
+            ("replayed", &replay),
+        ] {
+            assert!(!text.contains("TRANSIENT_MIDDLE"), "marker in {where_}");
+            assert!(!text.contains("output_"), "reference in {where_}");
+            assert!(
+                text.contains("OUT_HEAD") && text.contains("ERR_TAIL"),
+                "missing preview in {where_}"
+            );
         }
-        assert!(raw_visible);
+        for needle in ["TRANSIENT_MIDDLE", "output_"] {
+            assert!(
+                !raw.windows(needle.len())
+                    .any(|part| part == needle.as_bytes()),
+                "stored {needle}"
+            );
+        }
     }
 }
