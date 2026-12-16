@@ -29,6 +29,8 @@ A separate [build without the two grammars](https://github.com/wjhuang88/talos/i
 
 ## Decisions before activation
 
+The [interactive language request proposal](../../proposals/PLUGIN-002-H-language-request.md) compares explicit download and session previews across policy edits. It proposes a TUI request, a host-approved package list and cancellation rules for review. The decisions below remain open.
+
 - Specify which interactive user actions count as a request on each supported surface, how long a skip lasts and how to request an external provider explicitly when a built-in works. Preserve quiet automation, ordinary startup and SDK defaults. A model request, project content, file extension or render failure cannot authorize network access.
 - Establish the approved publisher, per-ID initial root, compatible version selection and direct HTTPS origins including regional mirrors. Keep the initial trust independent of the download source. A familiar ID or an operator-supplied test root cannot identify an official publisher.
 - Agree how concurrent requests share a pending choice and how session replacement, revocation or a policy edit cancels it. Keep the UI responsive. Require a reviewed decision and effective claim before changing the host.
