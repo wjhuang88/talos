@@ -139,6 +139,8 @@ Before selection, define an independent author workflow for first release, renew
 
 ## Official installation and language demand
 
+Keep the Talos runtime self-contained. Discovery, download, signature checks, TBND decoding, installation and language execution must work without an installed Python interpreter, Node.js, shell, package manager or external download and archive tools. Use the host's Rust libraries and embedded WASM runtime. Keep build and CI scripts on the producer or test side. A future native package must include its own approved tools for the selected target and document its OS requirements under the [native target proposal](../../proposals/PLUGIN-002-native-bundle-targets.md).
+
 On 2026-12-13 the maintainer requested an automatic first-run installation of official plugins and a separate download for each programming language on demand. Keep [I367](../../iterations/I367-tbnd.md) and its signed two-provider test intact. These are new outcomes. Preserve one TBND format, existing built-ins, explicit directories and the same-session goal. The [delivery proposal](../../proposals/PLUGIN-002-official-delivery-contract.md#language-demand-and-first-run) defines the handoff.
 
 | Owner | Acceptance and dependency |

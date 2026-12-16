@@ -14,11 +14,11 @@ Status: Intake / Unclaimed
 | Work Slice | PLUGIN-002-H offer and retrieve one missing language on an interactive request |
 | Claimed At | Not applicable |
 | Source Issue | #1189 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-15 |
+| Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify one-language offers, refusals, retry and inactive installation. Retain routing with #616 and starter installation with I. |
 
 ## What the host can establish today
@@ -49,6 +49,8 @@ The [interactive language request proposal](../../proposals/PLUGIN-002-H-languag
 | The selection, policy or offer changes, or transfer fails | The user retries | Discard stale consent and late results. Retain the previous selection and authenticated trust progress. Obtain a fresh preview. |
 
 ## Verification and handoff
+
+Run the shipped host with an empty executable search path and no development tools. Exercise signed TBND verification, inactive installation, upgrade, discovery and the [separate session choice](../../decisions/125-managed-language-session.md). Verify real Python and Rust WASM highlighting and symbol results. Repeat the interactive flow against the controlled repository. Check runtime dependencies separately from the producer's build and CI prerequisites.
 
 Exercise `talos-cli`, `talos-tui` and the shared `talos-plugin` checks in private stores with a controlled HTTPS fixture. Assert request paths, bytes, prompt counts, unchanged unrelated files and no source, project path or model credentials sent to a distributor. Cover Rust alone, Python alone, both orders, warm offline reuse, a wrong language, simultaneous requests, interruption, withdrawal and rollback. Prove supported user interfaces directly. Keep print, pipe, RPC and non-interactive inline runs as controls. Withdraw the offer on regression and preserve manual commands and local choices.
 
