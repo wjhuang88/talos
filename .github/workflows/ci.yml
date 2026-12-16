@@ -486,6 +486,7 @@ jobs:
         shell: pwsh
         run: |
           $tests = @(
+            'process_boundary::windows_launch_command_tests::console_visibility_in_command_hosts',
             'bash_tool::tests::test_shell_template_rejects_cross_platform_path_expansion',
             'bash_tool::tests::continuous_output_does_not_reset_timeout_deadline',
             'bash_tool::tests::timeout_does_not_wait_for_descendant_pipe_eof',

@@ -371,6 +371,9 @@ impl OwnedCommandOperation {
             environment,
             input.is_some(),
         )?;
+        // Only execute_tool_command supplies ToolCapture. Git and validation
+        // also redirect streams, but retain their default console behavior.
+        command.non_interactive_tool = capture.is_some();
         command.memory_bytes = memory_bytes;
         // Register before handing any launch authority to the detached supervisor.
         let mut reservation = self.scope.register()?;

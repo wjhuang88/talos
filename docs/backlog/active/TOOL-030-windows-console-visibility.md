@@ -1,6 +1,6 @@
 # TOOL-030 Windows console visibility for non-interactive commands
 
-Status: In Progress on merge of #1367
+Status: Review
 
 Source: [#1363](https://github.com/wjhuang88/talos/issues/1363)
 
@@ -20,7 +20,7 @@ Parent Epic: None
 | Source Issue | #1363 |
 | Governance Claim PR | #1367 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [#1367](https://github.com/wjhuang88/talos/pull/1367) proposes this assignment. Require independent process review and a maintainer decision before merge. The implementation needs separate security review and Windows evidence. |
+| Authorization Evidence | [Review](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759661647) and [concurrent activation decision](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759945493) for #1367 at `5819eb0d`. Implementation review and Windows evidence pending. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Identify the process that opens the window and verify focus, output, permissions and cleanup on Windows. |
@@ -65,6 +65,12 @@ On the affected Windows build, record the executable names, parent and child pro
 - Check Windows lifecycle, permission and process ownership tests and obtain independent protected review of the launcher and native inventory before accepting any code change. A Linux MSVC cross-check cannot establish absence of focus loss.
 
 An observed window from another launcher requires a fresh scope decision. Preserve all handle, environment and Job Object checks. Keep #1363 open until the report, implementation commit and native comparison are reconciled.
+
+## Candidate under review
+
+The assignment took effect at `5819eb0d`. [ADR-134](../../decisions/134-windows-command-console.md) scopes the creation flag to the non-interactive command adapters. The foreground command adapter and supervised background launcher both opt in. The check uses the host console immediately before creation and retains the existing suspended launch and Job lifetime. Git and project validation keep their previous behavior.
+
+The isolated Windows fixture covers a detached host, exec, PowerShell and a background job. An attached runner also compares the inherited console handle. The fixture checks the window style when the child runs. A transient flash or change in foreground focus still needs the desktop comparison above. Track validation and outstanding evidence in [I384](../../iterations/I384-windows-console-visibility.md). Keep #1363 open.
 
 ## Required Reads
 

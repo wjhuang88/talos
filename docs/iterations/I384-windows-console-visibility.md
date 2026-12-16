@@ -1,6 +1,6 @@
 # I384 Check Windows console visibility in GUI hosts
 
-Status: Active on merge of #1367
+Status: Review
 
 [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) aims to let a Windows GUI user run non-interactive PowerShell and exec calls without a flashing console or a focus change. Registration [#1365](https://github.com/wjhuang88/talos/pull/1365) reached main at `d30f0c0f`. Require independent process-boundary review. Neither activation nor assignment is effective before a finalized claim merges.
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1367
 | Source Issue | #1363 |
 | Governance Claim PR | #1367 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [#1367](https://github.com/wjhuang88/talos/pull/1367) proposes this assignment. Require independent process review and a maintainer decision before merge. The implementation needs separate security review and Windows evidence. |
+| Authorization Evidence | [Review](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759661647) and [concurrent activation decision](https://github.com/wjhuang88/talos/pull/1367#issuecomment-7759945493) for #1367 at `5819eb0d`. Implementation review and Windows evidence pending. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Identify the process that opens the window and verify focus, output, permissions and cleanup on Windows. |
@@ -26,6 +26,16 @@ Status: Active on merge of #1367
 Inventory on 2026-12-16 at `093d2a077` retains I164 paused and defers Planned I249. Keep I277, I302 and I318 in Review for visual, Windows and keyboard evidence. I378, I380 and I382 await #1351, #1357 and #1364 respectively. Keep I324 blocked on its Git decision. No other Blocked header was present. Preserve I334 for CLI and SDK parity (#1354), I340 for provider authorization (#1089), I359, I360 and I362 for Computer, I363 for Git and I364 for hosted MCP (#1330).
 
 Rechecked at `3024f1f3`. I378 closed in #1351. I380 and I382 remain in Review. Keep [the I383 proposal](https://github.com/wjhuang88/talos/pull/1366) on output capture and continuation. Check any changes to the same Windows adapter before starting. I384 concerns launch visibility only. Schedule implementation after I383 reaches Review or obtain explicit parallel authorization. I379 already covers environment encoding. This [new objective](../sop/CHANGE-CONTROL.md) preserves existing Git and project validation, explicit interactive launches, permission decisions and Job Object ownership. Do not widen scope to GUI windows created explicitly by a descendant.
+
+## Candidate evidence
+
+The maintainer authorized concurrent I383 and I384 work. Both branches start at `5819eb0d`, after #1366 and #1367. I380 and I382 closed in #1357 and #1364. Reconcile the shared Windows foreground inventory before merging the second implementation.
+
+The independent source review covered the Job and pipe ownership paths, borrowed console handle, error cleanup, API and permission boundaries before refreshing the two native fingerprints in [ADR-134](../decisions/134-windows-command-console.md)'s scope. The three locked `talos-permission` background command tests passed on Linux. They cover explicit allow, deny and insufficient broad grants. The Windows fixture exercises the production launcher directly. Exercise the Agent separately for manual and automatic foreground approval and denial. For background requests verify both ordinary permission and the exact background grant, including refusal with a foreground-only grant. Background shell requires human review and background exec is excluded from automatic review.
+
+The pinned MSVC cross-check with all features and tests passed after the attached-host assertion and native inventory update. Both governance validators passed with two existing unrelated SEARCH warnings. Record the final workspace preflight and exact candidate review on the implementation PR.
+
+Run the native fixture in the Windows CI suite and record results on the PR. Original attribution, user focus, interactive controls and the approval and cleanup comparison on the affected desktop remain open. Final protected review, CI and a separate merge decision are required.
 
 ## Execution and verification
 
