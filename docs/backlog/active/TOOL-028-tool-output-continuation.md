@@ -1,6 +1,8 @@
 # TOOL-028 可续读的工具输出与截断提示
 
-Status: Review
+Status: Complete
+
+Completion Commit: 93b45517d00a74b5879aadddaf763f2ab2a082dd
 
 Source: [#1338](https://github.com/wjhuang88/talos/issues/1338)
 
@@ -12,7 +14,7 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-028 bounded tool previews, revision-checked file pages and authorized diagnostic retrieval in one turn |
@@ -20,10 +22,10 @@ Parent Epic: None
 | Source Issue | #1338 |
 | Governance Claim PR | #1366 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [Independent review](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759875056) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759906010) for #1366 at `ac3fbdd7`. Separate review and merge decision required for this implementation. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent review](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759875056) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1366#issuecomment-7759906010) for #1366 at `ac3fbdd7`. [Implementation #1373](https://github.com/wjhuang88/talos/pull/1373) passed [independent review](https://github.com/wjhuang88/talos/pull/1373#issuecomment-7767162435) and [12 CI checks](https://github.com/wjhuang88/talos/actions/runs/49773565000). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1373#issuecomment-7771922633) covers `64c66e09`. |
+| Implementation PR | #1373 |
 | Last Updated | 2026-12-16 |
-| Handoff / Release Condition | Keep this item open until the model can recover omitted output within the approved limits and the checks below pass. |
+| Handoff / Release Condition | Completed file continuation, command retrieval and native validation on main. |
 
 ## 用户目标与边界
 
@@ -41,12 +43,12 @@ Parent Epic: None
 
 ## 实施与验收
 
-- [ ] **区分采集与预览。** 盘点普通与流式执行、成功与失败、模型与界面投影、历史压缩。给出可测量的预览预算和最小提示空间。单次请求接近上下文上限时缩短预览或明确拒绝，保持调用和结果配对。避免已经分页的结果再次丢失续读提示。
-- [ ] **先验证文件续读。** 给定上述中英文样本，模型仅根据返回的续读信息逐页读到末行，内容无遗漏、无重复、无损坏的 UTF-8。短页偏移从实际返回处推进。超长单行能取到末尾标记。验证边界前后各一字节、空文件、CRLF、末行无换行、跨页内容改变和旧参数。不得将局部行伪装成完整编辑锚点。
-- [ ] **保留命令诊断。** 对 `bash`、`powershell`、`exec` 的长 stdout 和 stderr 分别放置首尾标记和末尾错误。检查首尾、退出状态、超时及省略说明。已保留内容可按权限取回，采集时已丢弃、无法保存、过期或无权读取均应如实说明。不得为补取结果自动重跑命令。
-- [ ] **覆盖其他受限结果。** 对搜索、HTTP 和文档读取检查工具自身的上限及提示。能续读时给出有效范围，不能续读时说明限制和可行的缩小范围方式。保留搜索工作量、下载、进程管道、后台缓存、超时、并发、权限和上下文上限。
-- [ ] **验证隔离与兼容。** 用隔离会话检查越权、撤销、清理、磁盘错误、重启和导出。若引入留存，先确定配额、寿命、授权、清理和恢复方式。严禁将私有路径、敏感输出或内部标识从显示面带入模型。保留原有权限检查、脱敏与重复调用保护。
-- [ ] **交付证据。** 用固定工具链运行 `cargo test --locked -p talos-agent -p talos-tools`、变更所涉及的会话与客户端测试、两项治理校验及 `./scripts/release_preflight.sh`。在回环模型中检查真实下一次请求，记录实际字节、续读跨度、峰值内存和上下文开销。对平台相关命令做原生验收。更新 [README](../../../README.md) 和[中文说明](../../../README.zh-CN.md)。本文件记录实现提交、独立复审与未完成项，随后同步索引、Board 和 Issue。
+- [x] **区分采集与预览。** 盘点普通与流式执行、成功与失败、模型与界面投影、历史压缩。给出可测量的预览预算和最小提示空间。单次请求接近上下文上限时缩短预览或明确拒绝，保持调用和结果配对。避免已经分页的结果再次丢失续读提示。
+- [x] **先验证文件续读。** 给定上述中英文样本，模型仅根据返回的续读信息逐页读到末行，内容无遗漏、无重复、无损坏的 UTF-8。短页偏移从实际返回处推进。超长单行能取到末尾标记。验证边界前后各一字节、空文件、CRLF、末行无换行、跨页内容改变和旧参数。不得将局部行伪装成完整编辑锚点。
+- [x] **保留命令诊断。** 对 `bash`、`powershell`、`exec` 的长 stdout 和 stderr 分别放置首尾标记和末尾错误。检查首尾、退出状态、超时及省略说明。已保留内容可按权限取回，采集时已丢弃、无法保存、过期或无权读取均应如实说明。不得为补取结果自动重跑命令。
+- [x] **覆盖其他受限结果。** 对搜索、HTTP 和文档读取检查工具自身的上限及提示。能续读时给出有效范围，不能续读时说明限制和可行的缩小范围方式。保留搜索工作量、下载、进程管道、后台缓存、超时、并发、权限和上下文上限。
+- [x] **验证隔离与兼容。** 用隔离会话检查越权、撤销、清理、磁盘错误、重启和导出。若引入留存，先确定配额、寿命、授权、清理和恢复方式。严禁将私有路径、敏感输出或内部标识从显示面带入模型。保留原有权限检查、脱敏与重复调用保护。
+- [x] **交付证据。** 用固定工具链运行 `cargo test --locked -p talos-agent -p talos-tools`、变更所涉及的会话与客户端测试、两项治理校验及 `./scripts/release_preflight.sh`。在回环模型中检查真实下一次请求，记录实际字节、续读跨度、峰值内存和上下文开销。对平台相关命令做原生验收。更新 [README](../../../README.md) 和[中文说明](../../../README.zh-CN.md)。本文件记录实现提交、独立复审与未完成项，随后同步索引、Board 和 Issue。
 
 ## 2026-12-16 复现与约束
 
@@ -61,6 +63,12 @@ Parent Epic: None
 #1366 在 `ac3fbdd7` 生效。维护者授权与 I384 同时推进，两项实施从 `5819eb0d` 开始。文件按完整行或 UTF-8 片段续读。命令采集和预览各自报告损失，当前轮读取留存文本时重新检查读取工具与原命令的权限。先前的调用次数保护、后台进程读取和整次请求准入继续独立生效。
 
 [验证结果](../../iterations/I383-tool-output-continuation.md#candidate-evidence)记录实际模型请求及复审整改。两种会话写入方式均通过重开和导出检查。已在组合工作树中核对 #1368 共用的 Windows 前台适配器和原生清单。保留 Review，待正式候选的 Windows 原生验收、独立复审、完整检查及主线交付证据。
+
+## 2026-12-16 主线核验
+
+[实现提交](https://github.com/wjhuang88/talos/commit/93b45517d00a74b5879aadddaf763f2ab2a082dd) 的两个父提交为 `59027528` 和 `64c66e09`，合并树与预演一致。检查了 [Windows 原生结果](https://github.com/wjhuang88/talos/actions/runs/49773565000/job/153339839411)，PowerShell 和 exec 均保留两路首尾诊断、丢失字节数和退出码 17。超时、控制台宿主、两项治理检查及完整工作区预检均通过。文件改名、路径变为目录、无效 UTF-8 和内容变更均返回错误，未续传旧数据。
+
+两种会话写入方式只保留预览。命令留存使用当前轮次的内存，受 8 项和 4 MiB 两道限制。采集时已丢失的内容无法取回。完整证据见 [I383](../../iterations/I383-tool-output-continuation.md#mainline-verification)。Windows 桌面焦点查验继续由 #1363 跟踪。
 
 ## Required Reads
 
