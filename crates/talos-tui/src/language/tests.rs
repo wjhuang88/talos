@@ -34,6 +34,7 @@ fn only_a_complete_display_and_a_separate_live_enter_can_confirm() -> io::Result
             }),
             screen: Some(Screen::new(page)),
             handler: None,
+            interrupted: false,
         };
         let code = panel.screen.as_ref().expect("screen").code.clone();
         for size in [Size::new(28, 3), Size::new(80, 24)] {
@@ -111,6 +112,8 @@ async fn coalesced_request_drops_its_reply_on_retirement() {
     assert_eq!(count.load(Ordering::SeqCst), 1);
     live.store(false, Ordering::SeqCst);
     panel.input(&press(KeyCode::Enter));
-    assert!(!panel.active());
     assert!(answer.await.is_err());
+    assert!(panel.active());
+    panel.input(&press(KeyCode::Esc));
+    assert!(!panel.active());
 }

@@ -696,7 +696,11 @@ impl Tui {
                     || !matches!(self.state.approval_state, ApprovalState::Hidden)
                     || self.state.slash_menu.is_open)
             {
-                self.language.close();
+                if self.state.should_exit {
+                    self.language.close();
+                } else {
+                    self.language.interrupt();
+                }
                 dirty = true;
             }
             if dirty

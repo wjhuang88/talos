@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-16 - Keep private input isolated after an interruption
+
+- Trigger: An I385 review interrupted a language confirmation with a tool approval between keystrokes.
+- Symptom: The next digit selected a tool permission. Changing sessions could also route the remaining input to chat.
+- Root cause: The panel lost ownership of input as soon as the request ended. Draining a single batch missed later key events.
+- Fix: Cancel the request and discard the preview immediately. Keep consuming input until the user dismisses the interruption with Esc.
+- Prevention: Start with a visible private prompt. Deliver the interruption and each remaining key on separate frames and check the approval, chat and history independently.
+- Promoted to rule/check: `interrupted_language_input_cannot_answer_an_approval_or_enter_chat`.
+
 ## 2026-12-15 - Distinguish retries from replayed tool IDs
 
 - Trigger: I381 tested an agent retry and a durable runtime denial.
@@ -324,6 +333,7 @@ repeating known mistakes.
 
 ## Lesson Index
 
+- [Keep private input isolated after an interruption](#2026-12-16---keep-private-input-isolated-after-an-interruption) (I385).
 - [Distinguish retries from replayed tool IDs](#2026-12-15---distinguish-retries-from-replayed-tool-ids) (I381).
 
 - [Check the final directory component before following a trailing separator](#2026-12-14---check-the-final-directory-component-before-following-a-trailing-separator) (I373).

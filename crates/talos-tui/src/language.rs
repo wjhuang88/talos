@@ -78,6 +78,7 @@ pub(crate) struct Panel {
     pub(crate) handler: Option<Handler>,
     job: Option<Request>,
     screen: Option<Screen>,
+    interrupted: bool,
 }
 
 struct Screen {
@@ -208,12 +209,22 @@ impl Screen {
 
 impl Panel {
     pub(crate) fn active(&self) -> bool {
-        self.job.is_some()
+        self.job.is_some() || self.interrupted
     }
 
     pub(crate) fn close(&mut self) {
         self.job = None;
         self.screen = None;
+        self.interrupted = false;
+    }
+
+    // Cancel now, but keep owning input across batches. Trailing digits and
+    // Enter must never reach an unrelated approval or a new session's chat.
+    pub(crate) fn interrupt(&mut self) {
+        if self.job.is_some() {
+            self.close();
+            self.interrupted = true;
+        }
     }
 
     pub(crate) fn start(&mut self, text: &str) -> bool {
@@ -243,25 +254,29 @@ impl Panel {
             _ = tokio::time::sleep(Duration::from_millis(125)) => {}
         }
         if !(job.current)() {
-            self.close();
+            self.interrupt();
         }
     }
 
     pub(crate) fn draw(&mut self, terminal: &mut TerminalSession) -> io::Result<bool> {
-        let Some(job) = &self.job else {
+        if !self.active() {
             return Ok(false);
-        };
-        if !(job.current)() {
-            self.close();
-            return Ok(false);
+        }
+        if self.job.as_ref().is_some_and(|job| !(job.current)()) {
+            self.interrupt();
         }
         if let Some(screen) = self.screen.as_mut() {
             screen.draw(terminal)?;
         } else {
             let size = terminal.size()?;
+            let message = if self.interrupted {
+                "Language request interrupted. Esc to dismiss"
+            } else {
+                "Checking language package...   Esc to cancel"
+            };
             terminal.draw_with_cursor(size, None, |frame| {
                 frame.render_widget(
-                    Paragraph::new("Checking language package...   Esc to cancel"),
+                    Paragraph::new(message),
                     Rect::new(0, 0, size.width, size.height),
                 )
             })?;
@@ -270,11 +285,19 @@ impl Panel {
     }
 
     pub(crate) fn input(&mut self, event: &Event) {
+        if self.interrupted {
+            if matches!(event, Event::Key(key) if key.kind == KeyEventKind::Press
+                && key.code == KeyCode::Esc && key.modifiers.is_empty())
+            {
+                self.close();
+            }
+            return;
+        }
         let Some(job) = &self.job else {
             return;
         };
         if !(job.current)() || matches!(event, Event::FocusLost) {
-            self.close();
+            self.interrupt();
             return;
         }
         if let Event::Key(key) = event
@@ -342,7 +365,7 @@ impl Panel {
         {
             self.screen = None;
             if response.send(action).is_err() {
-                self.close();
+                self.interrupt();
             }
         }
     }
