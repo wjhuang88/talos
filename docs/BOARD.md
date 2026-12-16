@@ -1,4 +1,4 @@
-[TOOL-030](backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) tracks console flashes during non-interactive commands from Windows GUI hosts. Refinement / Unclaimed. [Required reads](backlog/active/TOOL-030-windows-console-visibility.md#required-reads).
+[TOOL-030](backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) proposes [I384](iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. In Progress on merge of #1367. [Required reads](backlog/active/TOOL-030-windows-console-visibility.md#required-reads).
 
 [I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
 

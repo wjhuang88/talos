@@ -1,6 +1,6 @@
 # TOOL-030 Windows console visibility for non-interactive commands
 
-Status: Refinement / Unclaimed
+Status: In Progress on merge of #1367
 
 Source: [#1363](https://github.com/wjhuang88/talos/issues/1363)
 
@@ -12,15 +12,15 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | TOOL-030 attribute and prevent Windows console flashes for non-interactive PowerShell and exec in GUI hosts |
+| Claimed At | 2026-12-16 |
 | Source Issue | #1363 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1367 |
+| Authorization Mode | Independent review |
+| Authorization Evidence | [#1367](https://github.com/wjhuang88/talos/pull/1367) proposes this assignment. Require independent process review and a maintainer decision before merge. The implementation needs separate security review and Windows evidence. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Identify the process that opens the window and verify focus, output, permissions and cleanup on Windows. |
@@ -40,6 +40,31 @@ Preserve interactive launch behavior, permission checks, handle isolation and Jo
 - Verify explicitly interactive commands and existing console sessions still behave as intended. Cover the affected launch paths with native regression tests. A cross-check alone cannot establish window visibility.
 
 This document owns scope, acceptance and remaining work. Record the implementation commit, native results and residuals here before updating the backlog, Board and Issue. Document verified behavior and limits in the [English](../../../README.md) and [Chinese](../../../README.zh-CN.md) instructions.
+
+## Launch trace on 2026-12-16
+
+The original flashing window still needs attribution on the affected Windows host. [I384](../../iterations/I384-windows-console-visibility.md) proposes that check and the verified repair as one delivery. The assignment takes effect only on merge of a finalized claim.
+
+| Path | Entry | Shared operation |
+|---|---|---|
+| Foreground PowerShell | `bash_tool.rs` calls `execute_tool_command` with `-NonInteractive` | `windows_foreground.rs` prepares a supervised command with captured pipes |
+| Foreground exec | `exec_tool.rs` passes argv and optional finite input | The same operation covers literal commands, steps and pipes |
+| Background shell and exec | `WindowsBackgroundLauncher::launch` | `create_windows_job_with_memory` prepares a supervised launch |
+| Git and project validation | Other operations in `windows_foreground.rs` | They share the final launcher and need their current flags |
+| Direct handle lifecycle probe | `process_boundary/handle_lifecycle_control.rs` | `cfg(all(test, windows))` only |
+
+All production rows above converge at `create_windows_job_native_checked` in `crates/talos-tools/src/process_boundary.rs`. Redirection alone says nothing about whether the parent has a console. [Microsoft documents](https://learn.microsoft.com/en-us/windows/console/getconsolewindow) a non-null handle even with a pseudoconsole. Its [flag contract](https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags) limits CREATE_NO_WINDOW to console programs. A GUI program or a descendant that opens its own window needs separate attribution.
+
+### Windows evidence
+
+On the affected Windows build, record the executable names, parent and child process IDs and window owner while a GUI host with no console issues an inert command in a disposable workspace. Keep command text, paths, environment and screen contents private. Distinguish the immediate command from a helper or descendant. Repeat the same sequence on the candidate. For each observation record host type, approval, command type, status, focus before and after, visible console, stream checks and cleanup. Use a foreground application unrelated to Talos as the focus control.
+
+- Run several short exec and PowerShell requests with manual approval and automatic approval, in foreground and supervised background modes. Emit different stdout and stderr markers and exit with zero and a nonzero status. Verify a denied operation never starts.
+- Cancel and time out a command with a child. Verify the full tree exits, final output and status are delivered once and the host handle count returns to baseline.
+- Repeat in a terminal with an attached console, a pseudoconsole and redirected streams. Check interactive programs explicitly launched outside these non-interactive command paths. Compare a literal exec pipeline with finite input and an unrelated Git operation.
+- Check Windows lifecycle, permission and process ownership tests and obtain independent protected review of the launcher and native inventory before accepting any code change. A Linux MSVC cross-check cannot establish absence of focus loss.
+
+An observed window from another launcher requires a fresh scope decision. Preserve all handle, environment and Job Object checks. Keep #1363 open until the report, implementation commit and native comparison are reconciled.
 
 ## Required Reads
 
