@@ -35,7 +35,9 @@ For an independently signed file, follow the [publisher and operator instruction
 
 The release workflow builds a standalone executable for each advertised target. For releases carrying the Kit, select the asset named `talos-plugin-testkit-<target>` (append `.exe` on Windows). Download its matching `.json` record to find the source commit, version, target, supported contract, length and SHA-256. Pin the expected version and executable digest from a trusted release before using it in CI. On Unix, set the executable bit after download.
 
-For example, with a pinned digest and the downloaded Linux x86_64 executable in the current directory:
+Each qualification record is a UTF-8 JSON object of at most 65,536 bytes. Reject repeated field names in any object, including `bundle_schemas`. Compare `source_commit` with the commit of the reviewed release tag and check the executable against its independently pinned digest before running it.
+
+With a pinned digest and the downloaded Linux x86_64 executable in the current directory, run
 
 ```sh
 binary=talos-plugin-testkit-x86_64-unknown-linux-musl

@@ -120,6 +120,23 @@ class TestKitRelease(unittest.TestCase):
             args = (root, "1.2.3", "a" * 40)
             verify(*args)
             for binary, metadata, record in pairs:
+                raw = metadata.read_bytes()
+                metadata.write_bytes(raw.ljust(65536))
+                verify(*args)
+                for case, invalid in (
+                    ("oversized", raw.ljust(65537)),
+                    ("invalid UTF-8", b"\xff" + raw),
+                    ("incomplete", raw[:-1]),
+                    ("duplicate", b'{"version":"1.2.3",' + raw[1:]),
+                    ("conflicting", b'{"sha256":"wrong",' + raw[1:]),
+                    ("nested", raw.replace(b'"tbnd": 1', b'"tbnd": 2, "tbnd": 1')),
+                ):
+                    with self.subTest(asset=metadata.name, case=case):
+                        metadata.write_bytes(invalid)
+                        with self.assertRaises(ValueError) as error:
+                            verify(*args)
+                        self.assertIn(metadata.name, str(error.exception))
+                metadata.write_bytes(raw)
                 for asset in (binary, metadata):
                     saved = asset.rename(root / "absent")
                     with self.subTest(missing=asset.name), self.assertRaises(FileNotFoundError):
