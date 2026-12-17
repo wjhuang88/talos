@@ -1,4 +1,4 @@
-[I386](iterations/I386-repeated-tool-calls.md) / [AGENT-006](backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 is in Review under #1376. Allow twenty consecutive identical calls. A different request restarts the count.
+[I386](iterations/I386-repeated-tool-calls.md) / [AGENT-006](backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count.
 
 [TOOL-030](backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](backlog/active/TOOL-030-windows-console-visibility.md#required-reads).
 
