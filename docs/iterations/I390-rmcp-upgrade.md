@@ -1,6 +1,8 @@
 # I390 Upgrade rmcp for MCP and hosted search
 
-Status: Review
+Status: Complete
+
+Completion Commit: bae81dcebc1340e681b4d7bb8f0fbb5c1875bb70
 
 The maintainer requested the latest stable rmcp. This standalone dependency iteration follows the [upgrade procedure](../sop/DEPENDENCY-UPGRADE.md) and the [I309 precedent](I309-gix-090-upgrade.md). The deliverable is a Talos CLI that runs its existing MCP server, supervised client and hosted search fixtures with one locked rmcp 3.15.0.
 
@@ -8,7 +10,7 @@ The maintainer requested the latest stable rmcp. This standalone dependency iter
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I390 upgrade rmcp from 3.2.0 to 3.15.0 for CLI, MCP, hosted search and external fixtures |
@@ -16,9 +18,9 @@ The maintainer requested the latest stable rmcp. This standalone dependency iter
 | Source Issue | None, direct maintainer request |
 | Governance Claim PR | #1395 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1395 review](https://github.com/wjhuang88/talos/pull/1395#issuecomment-7802207626) and [decision](https://github.com/wjhuang88/talos/pull/1395#issuecomment-7802291540) cover the claim at 4b76b328. The implementation requires independent security and API review and a separate decision. |
+| Authorization Evidence | [#1395 review](https://github.com/wjhuang88/talos/pull/1395#issuecomment-7802207626) and [decision](https://github.com/wjhuang88/talos/pull/1395#issuecomment-7802291540) cover the claim at 4b76b328. [#1397](https://github.com/wjhuang88/talos/pull/1397) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1397#issuecomment-7804622458), [native CI](https://github.com/wjhuang88/talos/actions/runs/50043318420) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/50043317841). The separate [maintainer decision](https://github.com/wjhuang88/talos/pull/1397#issuecomment-7811961087) covered `a205cd56`. |
 | Implementation PR | #1397 |
-| Last Updated | 2026-12-17 |
+| Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify one resolution, protocol and feature boundaries, independent review and the post-merge baseline. |
 
 ## Inventory and dependencies
@@ -63,3 +65,11 @@ After the review fixes in [#1397](https://github.com/wjhuang88/talos/pull/1397),
 The [first Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/50035536925/job/154246117838) timed out after Auto allowed the PowerShell test and the process started. The Windows Desktop dependency tree reaches only the hosted model types through talos-tools. The same test appears in the [earlier CI inventory](../reference/TEST-005-A-failure-fingerprints.tsv). Keep the original timeout and require the revised candidate to pass native Windows CI.
 
 The [next review](https://github.com/wjhuang88/talos/commit/1b91f3c07de7e65f43fb42d1b808df8a001134fa) identified an additional regression. Replacing SSE body errors concealed the limit type used by the [SDK reconnect policy](https://github.com/modelcontextprotocol/rust-sdk/blob/64dcfe7ca0ced60b010613888101f01bbfc8cf04/crates/rmcp/src/transport/common/client_side_sse.rs). The 16-byte test counted two GETs after an oversized event. Preserve the original stream errors on both GET and POST. The same fixture now records a single GET after exceeding the limit and two after an ordinary disconnect. All three HTTP regression tests passed five consecutive runs. Repeated the workspace checks, Clippy, MSVC test compilation, Rust 1.96 check, MCP and CLI tests and isolated stdio comparison. The serial locked workspace suite with all features passed 6,357 tests. The preflight passed 6,199 tests and its standalone checks. Both retained the isolated Git child. The registry still listed 3.15.0 as the latest stable version and the checksum matched all three locks.
+
+## Acceptance on 2026-12-18
+
+[#1397](https://github.com/wjhuang88/talos/pull/1397) merged at [bae81dce](https://github.com/wjhuang88/talos/commit/bae81dcebc1340e681b4d7bb8f0fbb5c1875bb70). Both parents and the merge tree matched the reviewed result. All 17 candidate checks passed. The [main run](https://github.com/wjhuang88/talos/actions/runs/50095887737) was cancelled when main advanced. The history pagination test had also failed on the [earlier I388 build](I388-native-offline.md#acceptance-on-2026-12-17) with rmcp 3.2.0. Its cause remains unknown.
+
+[Hosted search #1059](https://github.com/wjhuang88/talos/pull/1059) added an optional model dependency pinned to the existing 3.2.0. Its merge and first parent resolve the same single version and checksum. After #1397 the workspace and both external fixtures resolve one rmcp 3.15.0 each. Only the workspace needs the matching macros.
+
+Generated the [accepted baseline](../reference/DEPENDENCY-BASELINE.md) offline from the clean merge. Bash and PowerShell agreed on the 117 records, derived Markdown and a comparison with zero drift. The three rmcp records cover four declarations. The other 114 direct records match the pre-upgrade tree. The older I309 baseline predates separate dependency and consumer changes.

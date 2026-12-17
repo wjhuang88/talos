@@ -1,4 +1,4 @@
-[I390](I390-rmcp-upgrade.md) is in Review under claim #1395 at `4b76b328` for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
+[I390](I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
 [I391](I391-confirm-http-redirect.md) / [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) / #1389 becomes Active on merge of #1398 for a fresh decision on each ordinary tool HTTP 302. [ADR-139](../decisions/139-tool-redirect-confirmation.md) keeps system requests separate.
 
@@ -8,7 +8,7 @@
 
 [I387](I387-native-tbnd-inspection.md) / [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under claim #1382 for #1189. Inspect a native helper and its resources in Talos and the standalone Kit.
 
-[I389](I389-github-releases.md) / [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) is in Review under claim #1391 at `95f4be80` for GitHub Release transport under #1189. See the [inventory](I389-github-releases.md#inventory-and-dependencies).
+[I389](I389-github-releases.md) / [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) completed in [#1396](https://github.com/wjhuang88/talos/pull/1396) at `807396b4` under claim #1391 for GitHub Release transport under #1189. See the [inventory](I389-github-releases.md#inventory-and-dependencies).
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
