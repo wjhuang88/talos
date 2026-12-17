@@ -1,6 +1,6 @@
 # I389 Retrieve signed packages through GitHub Releases
 
-Status: Planned
+Status: Active on merge of #1391
 
 [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers system-managed GitHub asset downloads in [ADR-138](../decisions/138-github-bundle-delivery.md).
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-R GitHub Release transport for approved Bundle requests and single-language downloads |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-17 |
 | Source Issue | #1189 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1391 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1391](https://github.com/wjhuang88/talos/pull/1391) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify direct and redirected GitHub assets under an independent pin, preserve direct HTTPS and isolate tool permissions. |

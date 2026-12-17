@@ -1,6 +1,6 @@
 # PLUGIN-002-R Retrieve signed Bundle files from GitHub Releases
 
-Status: Refinement / Unclaimed
+Status: In Progress on merge of #1391
 
 [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) uses [GitHub Releases](https://github.com/wjhuang88/talos-plugins/issues/80) for initial official publication and downloads. The host owns reliable transport and the [future initial setup](PLUGIN-002-I-official-starter-installation.md). Platform selection and mainland coverage move to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
 
@@ -8,15 +8,15 @@ Status: Refinement / Unclaimed
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-R GitHub Release transport for approved Bundle requests and single-language downloads |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-17 |
 | Source Issue | #1189 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1391 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1391](https://github.com/wjhuang88/talos/pull/1391) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify direct and redirected GitHub assets under an independent pin, preserve direct HTTPS and isolate tool permissions. |
