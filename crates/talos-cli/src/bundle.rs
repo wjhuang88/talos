@@ -158,6 +158,9 @@ pub(crate) struct Store {
 
 #[derive(Clone, Args)]
 pub(crate) struct Repository {
+    /// Select the signed native archive for this Talos build. Never extract or run it.
+    #[arg(long)]
+    native: bool,
     #[command(flatten)]
     store: Store,
     /// Absolute local signed repository path.
@@ -187,23 +190,10 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
     let cancellation = CancellationToken::new();
     let _on_drop = cancellation.clone().drop_guard();
     let token = cancellation.clone();
-    let cancellable = matches!(
-        command,
-        BundleCommand::InspectNative { .. }
-            | BundleCommand::Download(_)
-            | BundleCommand::List { .. }
-            | BundleCommand::Policy { .. }
-            | BundleCommand::Uninstall { .. }
-            | BundleCommand::Session { .. }
-            | BundleCommand::Status {
-                publisher: true,
-                ..
-            }
-    );
     let mut job = tokio::task::spawn_blocking(move || execute(&command, token));
     tokio::select! {
         result = &mut job => result.context("bundle worker failed")?,
-        _ = tokio::signal::ctrl_c(), if cancellable => {
+        _ = tokio::signal::ctrl_c() => {
             cancellation.cancel();
             job.await.context("bundle worker failed")?
         }
@@ -335,7 +325,8 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
                 }
                 output
             } else {
-                let status = signed::status(&root, &store.id, limits, || false)?;
+                let status =
+                    signed::status(&root, &store.id, limits, || cancellation.is_cancelled())?;
                 serde_json::to_string_pretty(&status)?
             };
             println!("{output}");
@@ -362,20 +353,26 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
         pin: &repo.root_sha256,
         action,
     };
+    let cancelled = || cancellation.is_cancelled();
     if let Some(approval) = approval {
-        signed::apply(&req, approval, limits, || false)
-            .context("operation failed, inspect bundle status for retained trust progress")?;
+        if repo.native {
+            signed::native::apply(&req, approval, limits, cancelled)
+        } else {
+            signed::apply(&req, approval, limits, cancelled)
+        }
+        .context("operation failed, inspect bundle status for retained trust progress")?;
         println!(
             "Selected inactive bundle {}. No activation or permissions granted.",
             req.id
         );
         return Ok(());
     }
-    let preview = if matches!(command, BundleCommand::Verify(_)) {
-        signed::verify(&req, limits, || false)?
-    } else {
-        signed::preview(&req, limits, || false)?
-    };
+    let preview = match (repo.native, matches!(command, BundleCommand::Verify(_))) {
+        (true, true) => signed::native::verify(&req, limits, cancelled),
+        (true, false) => signed::native::preview(&req, limits, cancelled),
+        (false, true) => signed::verify(&req, limits, cancelled),
+        (false, false) => signed::preview(&req, limits, cancelled),
+    }?;
     println!(
         "{}",
         serde_json::to_string_pretty(&serde_json::json!({
@@ -568,7 +565,14 @@ mod tests {
             if matches!(subcommand, "install" | "verify") {
                 args.extend(["--version", "0.2.0"])
             }
-            crate::Cli::try_parse_from(args).expect("valid offline command");
+            crate::Cli::try_parse_from(&args).expect("valid offline command");
+            args.push("--native");
+            assert_eq!(
+                crate::Cli::try_parse_from(&args).is_ok(),
+                subcommand != "status"
+            );
+            args.extend(["--target", "x86_64-pc-windows-msvc"]);
+            assert!(crate::Cli::try_parse_from(&args).is_err());
         }
     }
 }

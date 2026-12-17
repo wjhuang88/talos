@@ -256,6 +256,10 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 `talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`。
 把目标改成该包预期的平台。命令核对包内程序、工具和服务的格式及摘要，不安装、不运行，也不验证发布者身份。
 
+已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
+Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
+不同平台请使用不同的私有存储目录，旧版 Talos 无法读取新的原生包记录。
+
 源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。

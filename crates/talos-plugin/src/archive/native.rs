@@ -143,6 +143,57 @@ fn read_local(path: &Path, check: &dyn Fn() -> Result<()>) -> Result<Vec<u8>> {
 type Platform = (&'static str, &'static str, &'static str, &'static str);
 
 fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> Result<String> {
+    let manifest = validate(bytes, platform, check, &|_| true)?;
+    let mut hash = Sha256::new();
+    for chunk in bytes.chunks(64 * 1024) {
+        check()?;
+        hash.update(chunk);
+    }
+    let report = manifest.report(hash);
+    check()?;
+    Ok(report)
+}
+
+// Called under the signed operation's dependency and deadline boundary.
+// Discard the executable contents before returning component identities.
+#[cfg(feature = "signed-bundles")]
+pub(crate) fn read_native(
+    bytes: &[u8],
+    target: &str,
+    id: &str,
+    version: &str,
+    cancelled: &dyn Fn() -> bool,
+    reserve: &dyn Fn(usize) -> bool,
+) -> Result<Vec<String>> {
+    let check = || {
+        if cancelled() {
+            return Err(ArchiveError(
+                "TBND validation cancelled or timed out".into(),
+                Failure::Cancelled,
+            ));
+        }
+        Ok(())
+    };
+    check()?;
+    let &platform = PLATFORMS
+        .iter()
+        .find(|p| p.3 == target)
+        .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
+    let manifest = validate(bytes, platform, &check, reserve)?;
+    if manifest.bundle.id != id || manifest.bundle.version != version {
+        return Err(ArchiveError::invalid(
+            "native release identity mismatch".into(),
+        ));
+    }
+    Ok(manifest.components.into_iter().map(|c| c.id).collect())
+}
+
+fn validate(
+    bytes: &[u8],
+    platform: Platform,
+    check: &dyn Fn() -> Result<()>,
+    reserve: &dyn Fn(usize) -> bool,
+) -> Result<Manifest> {
     let (text, frame) = container::split(bytes)?;
     let manifest: Manifest = parse_manifest(text)?;
     check()?;
@@ -160,6 +211,11 @@ fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> 
                 .iter()
                 .map(|a| (&a.entry, a.size, &a.digest)),
         );
+    super::reserve_expansion(
+        text.len(),
+        entries.clone().map(|(_, size, _)| size),
+        reserve,
+    )?;
     let files = container::read_entries(entries, text.len(), frame, check)?;
     for (name, data) in &files {
         check()?;
@@ -169,14 +225,8 @@ fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> 
             )));
         }
     }
-    let mut hash = Sha256::new();
-    for chunk in bytes.chunks(64 * 1024) {
-        check()?;
-        hash.update(chunk);
-    }
-    let report = manifest.report(hash);
     check()?;
-    Ok(report)
+    Ok(manifest)
 }
 
 impl Manifest {

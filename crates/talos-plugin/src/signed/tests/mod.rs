@@ -9,6 +9,7 @@ use std::{fs, path::PathBuf};
 mod discovery_tests;
 mod download_tests;
 mod metadata;
+mod native_tests;
 mod operations;
 mod policy_tests;
 mod uninstall_tests;

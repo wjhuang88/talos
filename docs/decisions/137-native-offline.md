@@ -1,6 +1,6 @@
 # ADR-137 Signed offline installation of native TBND archives
 
-Status: Proposed in [#1387](https://github.com/wjhuang88/talos/pull/1387) for [I388](../iterations/I388-native-offline.md) / [PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md). Effective only on the reviewed governance merge. Implementation requires separate security and API review.
+Status: Accepted in [#1387](https://github.com/wjhuang88/talos/pull/1387) for [I388](../iterations/I388-native-offline.md) / [PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md). Effective at [95ebd8f5](https://github.com/wjhuang88/talos/commit/95ebd8f5efe79f7e65bb7dd0a11071e1a64965e6). Implementation requires separate security and API review.
 
 ## Operator decision
 

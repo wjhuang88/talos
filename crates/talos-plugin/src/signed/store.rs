@@ -3,11 +3,10 @@
 use super::{
     Action, Error, Guard, Intent, Origin, Repository, Result, digest, download, local,
     profile::canonical,
-    target::{Target, version},
+    target::{Admitted, Target, version},
     trust::Trust,
     valid_hash,
 };
-use crate::archive::PortableArchive;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -16,6 +15,7 @@ use std::{
 };
 
 pub(super) const RECORD_LIMIT: usize = 128 * 1024;
+pub(super) const MAX_VERSIONS: usize = 64;
 
 #[derive(Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -45,8 +45,14 @@ impl Receipt {
         let id = &trust.bundle_id;
         self.release.validate(id)?;
         match (self.schema_version, &self.source, &self.https_source) {
-            (2, Some(source), None) => local::absolute(source)?,
-            (3, None, Some(base)) => {
+            (2, Some(source), None) if self.release.custom.target == "portable" => {
+                local::absolute(source)?
+            }
+            (super::native::SCHEMA, Some(source), None) => {
+                local::absolute(source)?;
+                self.release.check_native_target()?;
+            }
+            (3, None, Some(base)) if self.release.custom.target == "portable" => {
                 download::validate_base(base).map_err(|_| Error::State)?;
                 download::Language::for_id(id).map_err(|_| Error::State)?;
             }
@@ -56,7 +62,6 @@ impl Receipt {
             || !(1..=trust.root.signed.version).contains(&self.root_version)
             || (self.root_version == 1 && self.root_sha256 != trust.initial)
             || !valid_hash(&self.root_sha256)
-            || self.release.custom.target != "portable"
             || !(1..=8).contains(&self.signers.len())
             || !self.signers.iter().all(|id| valid_hash(id))
             || !self.signers.windows(2).all(|pair| pair[0] < pair[1])
@@ -95,10 +100,33 @@ impl Receipt {
         if !local::dir(&base.join("versions"), true)? || !local::dir(&path, true)? {
             return Err(missing(guard));
         }
+        let stored = Self::read_version(
+            &path,
+            self.version(),
+            &self.release.custom.target,
+            trust,
+            guard,
+        )?;
+        self.check_retained(&stored)?;
+        Ok(stored)
+    }
+
+    pub(super) fn read_version(
+        path: &Path,
+        name: &str,
+        target: &str,
+        trust: &Trust,
+        guard: &Guard<'_>,
+    ) -> Result<Self> {
         let stored: Self = local::record(&path.join("receipt.json"), RECORD_LIMIT, guard)?
             .ok_or_else(|| missing(guard))?;
         stored.validate(trust)?;
-        self.check_retained(&stored)?;
+        if stored.version() != name {
+            return Err(Error::Identity);
+        }
+        if stored.release.custom.target != target {
+            return Err(Error::Conflict);
+        }
         Ok(stored)
     }
 
@@ -119,13 +147,13 @@ impl Receipt {
         base: &Path,
         trust: &Trust,
         guard: &Guard<'_>,
-    ) -> Result<(Vec<u8>, PortableArchive, Self)> {
+    ) -> Result<(Vec<u8>, Admitted, Self)> {
         let stored = self.retained(base, trust, guard)?;
         let path = base.join("versions").join(self.version());
         let bytes = local::read(&path.join("bundle.tbnd"), self.release.length, guard)?;
-        let archive = self.release.admit(&bytes, guard)?;
+        let archive = self.release.admit_stored(&bytes, guard)?;
         if self.https_source.is_some() || stored.https_source.is_some() {
-            download::check_language(&archive)?;
+            download::check_language(archive.portable()?)?;
         }
         Ok((bytes, archive, stored))
     }
@@ -199,6 +227,74 @@ impl Record {
         Ok(selection)
     }
 
+    // A crash can publish versions before the first selection. Check this
+    // history during preview and again under the writer lock, before recovery
+    // or trust progress. A valid withdrawal for the same host can still apply.
+    pub(super) fn check_history(
+        req: &Intent<'_>,
+        prior: Option<&Self>,
+        trust: &Trust,
+        guard: &Guard<'_>,
+    ) -> Result<()> {
+        let target = match req.source {
+            Origin::Native(_) => super::target::host().ok_or(Error::Ineligible)?,
+            _ => "portable",
+        };
+        if let Some(record) = prior {
+            if record.last().release.custom.target != target {
+                return Err(Error::Conflict);
+            }
+            // Existing portable selections keep their original checks.
+            if target == "portable" {
+                return Ok(());
+            }
+        }
+        let versions = req.root.join(req.id).join("versions");
+        if !local::dir(&versions, true)? {
+            return Ok(());
+        }
+        let mut previous = prior
+            .and_then(Self::selected)
+            .and_then(|s| s.previous.as_ref());
+        for (i, entry) in fs::read_dir(&versions)?.enumerate() {
+            guard.check()?;
+            if i >= MAX_VERSIONS {
+                return Err(Error::Limit);
+            }
+            // Do not create a native history too large for inspection or
+            // removal. Reuse of an existing version and rollback remain possible.
+            if i + 1 == MAX_VERSIONS
+                && matches!(req.source, Origin::Native(_))
+                && let Action::Install(v) = req.action
+                && !local::dir(&versions.join(v), true)?
+            {
+                return Err(Error::Limit);
+            }
+            let entry = entry?;
+            let path = entry.path();
+            if !local::dir(&path, true)? {
+                return Err(Error::State);
+            }
+            let retained = Receipt::read_version(
+                &path,
+                entry.file_name().to_str().ok_or(Error::Path)?,
+                target,
+                trust,
+                guard,
+            )?;
+            if let Some(p) = previous
+                && p.version() == retained.version()
+            {
+                p.check_retained(&retained)?;
+                previous = None;
+            }
+        }
+        if previous.is_some() {
+            return Err(Error::State);
+        }
+        Ok(())
+    }
+
     pub(super) fn read_record(
         base: &Path,
         trust: Option<&Trust>,
@@ -238,7 +334,9 @@ impl Selection {
         current.validate(trust)?;
         if let Some(prev) = &self.previous {
             prev.validate(trust)?;
-            if version(prev.version())? >= version(current.version())? {
+            if prev.release.custom.target != current.release.custom.target
+                || version(prev.version())? >= version(current.version())?
+            {
                 return Err(Error::State);
             }
         }
@@ -262,11 +360,16 @@ impl Selection {
             Action::Rollback => previous.ok_or(Error::Downgrade)?.version(),
         };
         let release = index.select(requested)?;
-        if release.custom.target != "portable" {
+        if matches!(req.source, Origin::Native(_)) {
+            release.check_native_target()?;
+        } else if release.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
         if let Some(record) = prior {
             let current = record.last();
+            if current.release.custom.target != release.custom.target {
+                return Err(Error::Conflict);
+            }
             match req.action {
                 Action::Rollback => {
                     if previous.is_none_or(|p| &p.release != release) {
@@ -285,6 +388,7 @@ impl Selection {
         }
         let (schema_version, source, https_source) = match req.source {
             Origin::Local(path) => (2, Some(path.to_owned()), None),
+            Origin::Native(path) => (super::native::SCHEMA, Some(path.to_owned()), None),
             Origin::Https(base) => (3, None, Some(base.to_owned())),
         };
         let current = Receipt {
@@ -380,7 +484,7 @@ impl Selection {
                 if cached {
                     let (bytes, archive, _) = self.current.checked(&base, trust, guard)?;
                     if req.mirror.is_some() {
-                        download::check_language(&archive)?;
+                        download::check_language(archive.portable()?)?;
                     }
                     return Ok(bytes);
                 }
@@ -408,7 +512,7 @@ impl Selection {
         }
         let name = item.filename();
         let bytes = local::read(&targets.join(name), item.length, guard)?;
-        item.admit(&bytes, guard)?;
+        item.admit_stored(&bytes, guard)?;
         if cached {
             self.current.read(&base, trust, guard)?;
         }

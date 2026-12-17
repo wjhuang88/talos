@@ -359,6 +359,7 @@ impl Report {
             });
             row.eligible = (complete && row.source == Kind::Managed).then_some(
                 row.evidence == Evidence::Verified
+                    && row.carrier == Some("wasm")
                     && row.exclusion.is_none()
                     && row.conflict == Some(false),
             );

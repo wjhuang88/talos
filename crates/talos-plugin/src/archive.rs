@@ -10,6 +10,8 @@ mod container;
 mod module;
 mod native;
 pub use native::inspect_native;
+#[cfg(feature = "signed-bundles")]
+pub(crate) use native::read_native;
 #[cfg(all(test, feature = "signed-bundles"))]
 pub(crate) use native::tests::native_fixture;
 #[cfg(test)]
@@ -42,6 +44,23 @@ enum Failure {
     Unsupported,
     Limit,
     Cancelled,
+}
+
+fn reserve_expansion(
+    manifest_len: usize,
+    mut sizes: impl Iterator<Item = usize>,
+    reserve: &dyn Fn(usize) -> bool,
+) -> Result<()> {
+    let expanded = sizes
+        .try_fold(manifest_len, usize::checked_add)
+        .ok_or_else(|| ArchiveError::invalid("expanded TBND size overflow".into()))?;
+    if !reserve(expanded) {
+        return Err(ArchiveError(
+            "expanded data budget exhausted".into(),
+            Failure::Limit,
+        ));
+    }
+    Ok(())
 }
 
 impl ArchiveError {
@@ -207,20 +226,12 @@ impl PortableArchive {
         let manifest = parse(text)?;
         check()?;
         // Account for the full declaration even if a later entry or frame fails.
-        let mut sizes = manifest
+        let sizes = manifest
             .components
             .iter()
             .map(|c| c.size)
             .chain(manifest.assets.iter().map(|a| a.size));
-        let expanded = sizes
-            .try_fold(text.len(), usize::checked_add)
-            .ok_or_else(|| ArchiveError::invalid("expanded TBND size overflow".into()))?;
-        if !reserve(expanded) {
-            return Err(ArchiveError(
-                "expanded data budget exhausted".into(),
-                Failure::Limit,
-            ));
-        }
+        reserve_expansion(text.len(), sizes, reserve)?;
         let mut ids = BTreeSet::new();
         let mut capabilities = BTreeSet::new();
         for c in &manifest.components {

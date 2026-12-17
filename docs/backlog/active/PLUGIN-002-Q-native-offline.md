@@ -1,8 +1,8 @@
 # PLUGIN-002-Q Install a signed native Bundle offline
 
-Status: In Progress on merge of #1387
+Status: Review
 
-[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) calls for automatic target selection at installation. [I388](../../iterations/I388-native-offline.md) proposes an explicit offline native profile under [ADR-137](../../decisions/137-native-offline.md). This assignment takes effect only on the reviewed merge of [#1387](https://github.com/wjhuang88/talos/pull/1387).
+[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) calls for automatic target selection at installation. [I388](../../iterations/I388-native-offline.md) covers an explicit offline native profile under [ADR-137](../../decisions/137-native-offline.md). This assignment took effect on the reviewed merge of [#1387](https://github.com/wjhuang88/talos/pull/1387).
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: In Progress on merge of #1387
 | Source Issue | #1189 |
 | Governance Claim PR | #1387 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1387](https://github.com/wjhuang88/talos/pull/1387) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation requires its own review and decision. |
+| Authorization Evidence | [#1387 review](https://github.com/wjhuang88/talos/pull/1387#issuecomment-7798579364) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1387#issuecomment-7798823889) cover the claim at 95ebd8f5. The implementation requires independent security and API review and a separate decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify exact host selection, inactive storage, withdrawal, rollback and portable isolation with signed fixtures. |
@@ -42,3 +42,9 @@ For an offline repository carrying one release for several systems, let operator
 Read [ADR-137](../../decisions/137-native-offline.md), [ADR-136](../../decisions/136-native-tbnd-inspection.md), [ADR-118](../../decisions/118-tbnd.md), [ADR-117](../../decisions/117-signed-offline-bundle-installation.md), [removal](../../decisions/126-managed-bundle-uninstall.md), [native targets](../../proposals/PLUGIN-002-native-bundle-targets.md), [host trust](HOST-TRUST-001-external-native-program-trust.md) and [I388 validation](../../iterations/I388-native-offline.md#validation-and-documentation).
 
 [Computer #10](https://github.com/wjhuang88/talos-plugins/issues/10) owns its producer, notices and platform qualification. [Browser #9](https://github.com/wjhuang88/talos-plugins/issues/9) owns its future implementation. Talos retains contracts, permissions, supervision and installed-host acceptance. Use disposable signed fixtures with a private test store. Do not change existing user data, language distribution, Test Kit publication, production trust, automatic installation, activation, materialization, execution or the original producers. Revert new admission on regression and preserve stored versions and recovery under ADR-137.
+
+## Candidate checks on 2026-12-17
+
+The [claim](https://github.com/wjhuang88/talos/pull/1387) reached main at `95ebd8f5efe79f7e65bb7dd0a11071e1a64965e6`. The [CLI](../../../crates/talos-cli/src/bundle.rs) and [native Rust entry points](../../../crates/talos-plugin/src/signed/native.rs) share the signed offline transaction. The [operator guide](../../reference/OFFLINE-BUNDLES.md#store-a-native-bundle) covers platform choice, consent, storage, compatibility and recovery. [Local validation](../../iterations/I388-native-offline.md#local-validation-on-2026-12-17) includes an actual plugin archive and two independently installed languages.
+
+Review the implementation commit against CI, independent security and API review, downloaded Kit records and a separate maintainer decision. Keep #1189 open for the producer, production trust, online delivery, activation, process supervision, hardware acceptance and release.

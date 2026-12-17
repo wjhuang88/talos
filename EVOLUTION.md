@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-17 - Check retained versions after interrupted installation
+
+- Trigger: I388 cancelled a first install after publishing the version directory.
+- Symptom: A portable upgrade could take over an ID with an intact native receipt.
+- Root cause: An absent selection can coexist with an immutable version. Trust records alone do not identify the target.
+- Fix: Check retained receipts before reusing an unselected ID and check every version before removal.
+- Prevention: Interrupt between the two renames, try a different profile and retry the original target.
+- Promoted to rule/check: `interrupted_first_selection_keeps_profile_of_retained_receipt` and `removal_rejects_unselected_receipts_from_another_profile`.
+
 ## 2026-12-17 - Check the Windows subsystem of PE applications
 
 - Trigger: I387 reviewed a native archive containing a PE32+ image.
@@ -368,6 +377,8 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Check retained versions after interrupted installation](#2026-12-17---check-retained-versions-after-interrupted-installation) (I388).
 
 - [Check the Windows subsystem of PE applications](#2026-12-17---check-the-windows-subsystem-of-pe-applications) (I387).
 

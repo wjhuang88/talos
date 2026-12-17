@@ -1,4 +1,4 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127, ADR-129 and ADR-131). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127, ADR-129, ADR-131 and ADR-137). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
 pub mod demand;
@@ -6,6 +6,7 @@ pub mod discovery;
 pub mod download;
 mod installed;
 mod local;
+pub mod native;
 pub mod policy;
 mod profile;
 pub mod publisher;
@@ -131,13 +132,13 @@ pub enum Error {
     #[error("release is not eligible for this host")]
     Ineligible,
     /// Unsupported carrier.
-    #[error("only portable language TBND files can be installed")]
+    #[error("unsupported TBND profile for this operation")]
     Unsupported,
     /// Failed digest or length validation.
     #[error("length or SHA-256 mismatch")]
     Integrity,
     /// Archive validation failed.
-    #[error("portable language archive validation failed")]
+    #[error("TBND archive validation failed")]
     Archive,
     /// Existing version differs.
     #[error("installed release identity is immutable")]
@@ -255,6 +256,7 @@ pub struct Request<'a> {
 #[serde(untagged)]
 enum Origin<'a> {
     Local(&'a Path),
+    Native(&'a Path),
     Https(&'a str),
 }
 
@@ -356,7 +358,10 @@ fn plan_with<'a>(
     guard: &Guard<'_>,
 ) -> Result<Plan<'a>> {
     validate_store(req.root, req.id)?;
-    if let Origin::Local(path) = req.source {
+    if matches!(req.source, Origin::Native(_)) && download::Language::for_id(req.id).is_ok() {
+        return Err(Error::Identity);
+    }
+    if let Origin::Local(path) | Origin::Native(path) = req.source {
         local::paths(path, req.root)?;
     }
     if !valid_hash(req.pin) {
@@ -368,6 +373,9 @@ fn plan_with<'a>(
     let base = req.root.join(req.id);
     let existing = Trust::load(&base, req.id, guard)?;
     let prior_selection = Record::load(&base, existing.as_ref(), guard)?;
+    if let Some(trust) = &existing {
+        Record::check_history(req, prior_selection.as_ref(), trust, guard)?;
+    }
     let prior_trust_sha256 = trust_digest(existing.as_ref())?;
     let progress = Progress::inspect(repository, req.id, req.pin, existing, guard)?;
     if prior_trust_sha256.is_none() {
@@ -409,7 +417,7 @@ fn plan_with<'a>(
         }
     }
     let download = match req.source {
-        Origin::Local(_) => None,
+        Origin::Local(_) | Origin::Native(_) => None,
         Origin::Https(_) => Some(download::Binding::new(
             req.id,
             proposed_selection.as_ref(),
@@ -417,7 +425,12 @@ fn plan_with<'a>(
         )?),
     };
     let preview = Preview {
-        schema_version: if download.is_some() { 3 } else { 2 },
+        // Even a blocked native preview must never approve portable trust progress.
+        schema_version: match req.source {
+            Origin::Native(_) => native::SCHEMA,
+            Origin::Local(_) => 2,
+            Origin::Https(_) => 3,
+        },
         download,
         mirror,
         operation: req.action,
@@ -435,8 +448,18 @@ fn plan_with<'a>(
             .failure
             .as_ref()
             .or(blocked.as_ref())
-            .map(ToString::to_string),
-        warning: "Approval can advance trust and persist revocations even if installation fails. No activation or grants.",
+            .map(|error| match error {
+                // This text is part of existing portable consent digests.
+                Error::Unsupported if !matches!(req.source, Origin::Native(_)) => {
+                    "only portable language TBND files can be installed".to_owned()
+                }
+                _ => error.to_string(),
+            }),
+        warning: if matches!(req.source, Origin::Native(_)) {
+            "Native archive only, stored inactive. No extraction, execution or grants. Approval can advance trust and persist revocations even if installation fails."
+        } else {
+            "Approval can advance trust and persist revocations even if installation fails. No activation or grants."
+        },
     };
     guard.check()?;
     Ok(Plan {
@@ -463,8 +486,18 @@ pub fn verify<'a>(
     limits: ResolutionLimits,
     cancelled: impl Fn() -> bool,
 ) -> Result<Preview<'a>> {
+    verify_local(&Intent::from(req), req.source, limits, cancelled)
+}
+
+fn verify_local<'a>(
+    req: &Intent<'a>,
+    source: &Path,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Preview<'a>> {
     guarded(limits, cancelled, |guard| {
-        let plan = plan(req, guard)?;
+        let mut repo = Repository::Local(source);
+        let plan = plan_with(req, &mut repo, guard)?;
         if let Some(error) = plan.progress.failure.or(plan.blocked) {
             return Err(error);
         }
@@ -472,14 +505,7 @@ pub fn verify<'a>(
             .proposed_selection
             .as_ref()
             .ok_or(Error::Ineligible)?
-            .check(
-                &Intent::from(req),
-                &mut Repository::Local(req.source),
-                None,
-                &plan.progress.end,
-                guard,
-                None,
-            )?;
+            .check(req, &mut repo, None, &plan.progress.end, guard, None)?;
         guard.check()?;
         if plan.progress.end.expiry()? <= Timestamp::now() {
             return Err(Error::Expired);
@@ -573,7 +599,9 @@ fn approved_plan<'a>(
         {
             return Err(Error::Consent);
         }
-        if trust.is_none() {
+        if let Some(trust) = &trust {
+            Record::check_history(req, plan.preview.prior_selection.as_ref(), trust, guard)?;
+        } else {
             plan.progress.start.check_initial(&base, guard)?;
         }
         lock
