@@ -1,14 +1,16 @@
 # I385 Request one language from the TUI
 
-Status: Review
+Status: Complete
 
-[PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) lets a user inspect the current Rust or Python route, then review and install one eligible package. [ADR-133](../decisions/133-language-request.md), assignment and activation took effect together on the reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369) into main. Start implementation from that merge or later.
+Completion Commit: aeed7cd5e660f54ca284aa9c9976ba58224d0af9
+
+[PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) lets a user inspect the current Rust or Python route, then review and install one eligible package. [ADR-133](../decisions/133-language-request.md), assignment and activation took effect together on the reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369) into main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-H interactive TUI request, review and confirmed inactive installation of one portable language |
@@ -16,9 +18,9 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1369 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). Implementation requires separate security and API review and a maintainer decision. |
+| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). [Implementation #1372](https://github.com/wjhuang88/talos/pull/1372) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1372#issuecomment-7778171718), [native CI](https://github.com/wjhuang88/talos/actions/runs/49843254505) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49843254742). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1372#issuecomment-7790669008) covered `df3f06d9`. |
 | Implementation PR | #1372 |
-| Last Updated | 2026-12-16 |
+| Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify the local decision, private choices, request limits, revocation, cancellation and inactive installation. Leave production entries, first setup and session use with their respective owners. |
 
 ## Selection and dependencies
@@ -47,4 +49,12 @@ Review of `8c7eba1f` reproduced a tool approval consuming a trailing digit after
 
 The three affected packages passed 1,553 tests with `cargo test --locked -p talos-plugin -p talos-tui -p talos-cli`. Strict Clippy with `--all-targets` and `cargo xwin check --locked -p talos-plugin -p talos-tui -p talos-cli --tests --target x86_64-pc-windows-msvc` passed. Both governance validators passed with two existing warnings about unrelated Search claims.
 
-Keep this candidate in Review until the implementation commit, workspace checks, native CI, five Kit downloads, independent security and API review and maintainer decision are recorded. Keep #1189 open for actual publisher qualification and the independent release and migration work.
+## Acceptance on 2026-12-17
+
+[PR #1372](https://github.com/wjhuang88/talos/pull/1372) merged `df3f06d9` into `0a2af349` at [aeed7cd5](https://github.com/wjhuang88/talos/commit/aeed7cd5e660f54ca284aa9c9976ba58224d0af9). The merge matched both independent patch applications. Only the six #1379 documentation files differed from the candidate. Both governance validators passed on that combined tree.
+
+With Rust 1.99.0, `./scripts/release_preflight.sh` passed 6,166 workspace tests. The one ignored child fixture ran through its passing parent. The three affected packages passed 1,553 tests. All 17 PR checks passed. The five downloaded Kit archives and their ten files matched the qualification records. The x86_64 Linux musl Kit SHA-256 was `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23`.
+
+The standard Linux CLI SHA-256 was `4d8a48edece3c515d2ec10f879ba74d9770c8bfd7db1b59ef4077caa83c7a726`. With an empty PATH and no network it distinguished built-ins, inactive and session-selected packages, exclusions, removal and uncertain inventory. Print, pipe, inline and RPC stayed outside the panel. The [plugin build](https://github.com/wjhuang88/talos-plugins/actions/runs/49849515129) at `ca68be18` supplied 20 files in three archives. The Kit verified both directories and four portable TBNDs. Using the temporary pins from the signing step, the host verified both languages, installed 0.3.0 and upgraded to 0.3.1 in isolated storage. Previewing each session left both inactive.
+
+A separate test executable with the two private HTTPS origins had SHA-256 `bda80eb04d0e647dee5e2e63f912a43a784a0992178c9cdfc0f4d604be33df6f`. In both language orders the review fetched five metadata paths before installation consent. The [candidate scenarios](../backlog/active/PLUGIN-002-H-interactive-language-demand.md#candidate-verification) passed again, including one switch on HTTP 503, interrupted transfer and private history. The shipping table remains empty. Keep #1189 open for approved publishers, first setup, production distribution, activation, migration and release.

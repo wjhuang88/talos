@@ -1,6 +1,8 @@
 # PLUGIN-002-H First interactive request for a language
 
-Status: Review
+Status: Complete
+
+Completion Commit: aeed7cd5e660f54ca284aa9c9976ba58224d0af9
 
 [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) owns the installation choice. When a user requests an unavailable language in an interactive session, offer the matching official package once. The user can keep working without installing it. [I385](../../iterations/I385-language-request.md), this assignment and [ADR-133](../../decisions/133-language-request.md) took effect together when the reviewed [#1369](https://github.com/wjhuang88/talos/pull/1369) reached main. Ship an empty publisher table. Test the complete flow with isolated publishers.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-H interactive TUI request, review and confirmed inactive installation of one portable language |
@@ -16,9 +18,9 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1369 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). Implementation requires separate security and API review and a maintainer decision. |
+| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). [Implementation #1372](https://github.com/wjhuang88/talos/pull/1372) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1372#issuecomment-7778171718), [native CI](https://github.com/wjhuang88/talos/actions/runs/49843254505) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49843254742). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1372#issuecomment-7790669008) covered `df3f06d9`. |
 | Implementation PR | #1372 |
-| Last Updated | 2026-12-16 |
+| Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify the local decision, private choices, request limits, revocation, cancellation and inactive installation. Leave production entries, first setup and session use with their respective owners. |
 
 ## What the host can establish today
@@ -73,3 +75,9 @@ At the `1a709d50` baseline the empty-table CLI rebuilt in a clean Cargo target d
 A disposable source copy (debug CLI SHA-256 `fb610e6b9bd8d13289b8321eadcb018525a037e1638b2f0cca351506ac7b7b11`) added the two records and resolved the two named test hosts to loopback. The test driver waited for the interactive prompt before sending commands. In both language orders each review read five signed metadata paths with no payload. A direct install took 16 requests including the review. A regional-first HTTP 503 on the target took 22 including replay. The only successful target for each language matched the producer's portable TBND (535,922 bytes for Rust and 430,942 for Python). The driver checked the allowed paths and headers, receipt source, inactive selection, zero requests on the next inspection and absence of panel details in saved histories. Skip, explicit retry and confirmed disable remained offline. Cancelling during payload transfer preserved trust without selecting a package.
 
 The host uses the existing platform TLS trust service. Removing all CA files exposed a separate startup failure in the general URL tools during client construction. Keep this with the network tools owner. Do not relax certificate checks. Keep test builds and normal builds in separate Cargo target directories. A shared directory reused the fixture executable when switching source copies. The clean host passed all offline controls. Temporary publisher records, test routes and signing material stay outside the distribution. First setup and official service approval remain separate.
+
+## Acceptance on 2026-12-17
+
+[PR #1372](https://github.com/wjhuang88/talos/pull/1372) merged at [aeed7cd5](https://github.com/wjhuang88/talos/commit/aeed7cd5e660f54ca284aa9c9976ba58224d0af9). In the normal TUI, `/language rust` and `/language python` report the session provider and local package status. The publisher table is empty. Only a separate test build exercised metadata consent and confirmed installation over HTTPS. See [I385](../../iterations/I385-language-request.md#acceptance-on-2026-12-17) for the final builds, inputs and checks.
+
+Keep production publishers and distribution, [first setup](PLUGIN-002-I-official-starter-installation.md), automatic loading and releases open under #1189. An installed language still requires an [explicit session choice](PLUGIN-002-K-managed-language-session.md).
