@@ -63,6 +63,10 @@
 [Owner](../tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
 
 
+## SEARCH-001-D2 / #848 — default admission NO-GO
+
+[Owner](active/SEARCH-001-D2-keyless-mcp-admission.md): documentary closeout only. Exa and Parallel are not admitted; close #848 after owner-first publication. Accepted offline evidence remains intact. No runtime, Auto, or Network change; #624 stays open.
+
 ## SEARCH-001-D2-T5 / I364 / #1287
 
 [Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Complete / Closed upon closeout merge (#1293). No live traffic or supplier admission.
