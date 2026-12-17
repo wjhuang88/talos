@@ -11,11 +11,47 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-from package_plugin_testkit import check_archive, check_directory, qualify_archive, qualify_directories
+from package_plugin_testkit import (
+    check_archive, check_directory, check_native, qualify_archive, qualify_directories, qualify_native,
+)
 from verify_plugin_testkit_release import verify
 
 
 class TestKitRelease(unittest.TestCase):
+    def test_native_qualification_rejects_a_helper_only_report(self):
+        target = "x86_64-pc-windows-msvc"
+
+        def inspect(args, **kwargs):
+            tool, action, flag, assertion, path = args
+            self.assertEqual((tool, action, flag), (program, "inspect-native", "--target"))
+            if assertion != target:
+                return subprocess.CompletedProcess(args, 1, "", "invalid native bundle identity, protocol or target")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            lines = [
+                f"static-only publisher=unverified kit-probe 1.0.0 {target} sha256:{digest}",
+                f"component probe test.probe 1.0.0 ABI 1 plugins/probe/helper.exe 3 sha256:{image_digest}",
+            ]
+            return subprocess.CompletedProcess(args, 0, "\n".join(lines) + "\n", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            program = Path(tmp) / "kit.exe"
+            program.write_bytes(b"kit")
+            image_digest = hashlib.sha256(program.read_bytes()).hexdigest()
+            with patch("package_plugin_testkit.subprocess.run", side_effect=inspect):
+                with self.assertRaisesRegex(ValueError, "unexpected native inspection report"):
+                    qualify_native(program, Path(tmp), target)
+
+    def test_native_damage_requires_the_right_path_and_a_clean_rejection(self):
+        args = ["inspect-native", "--target", "x86_64-unknown-linux-musl"]
+        error = "plugins/probe/bin/query: digest mismatch"
+        for code, stdout, stderr in ((0, "", error), (-1, "", error), (1, "partial", error),
+                                     (1, "", "plugins/probe/bin/worker: digest mismatch")):
+            with self.subTest(code=code, stdout=stdout, stderr=stderr), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.CompletedProcess(args, code, stdout, stderr)
+                with patch("package_plugin_testkit.subprocess.run", return_value=result):
+                    with self.assertRaisesRegex(ValueError, "did not reject"):
+                        check_native("kit", Path(tmp), b"fixture", args, error=error)
+
     def test_directory_matrix_keeps_static_dynamic_and_recovery_cases(self):
         with patch("package_plugin_testkit.check_directory") as check:
             qualify_directories("kit", Path("."))

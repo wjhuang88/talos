@@ -18,7 +18,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
 | Implementation PR | #1285 |
-| Last Updated | 2026-12-16 |
+| Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Hand off immutable binary URLs, supported targets, host contract range and digests to the receiving repository. |
 
 ## Deliverable and acceptance
@@ -72,3 +72,9 @@ Repeat the [release script tests](../../../scripts/test_plugin_testkit_release.p
 Under #1284, check the executable and its record as nonempty regular files before reading them. Reject symbolic links. A zero-byte executable with a matching size and digest previously passed [release verification](../../../scripts/verify_plugin_testkit_release.py) but failed the [Linux consumer check](https://github.com/wjhuang88/talos-plugins/blob/636f206e183a15cb13a30c1ed4428ba360af133e/scripts/check_testkit_release.py).
 
 On Linux, copies of the five pairs from [run 49770426919](https://github.com/wjhuang88/talos/actions/runs/49770426919) reproduced the difference. At `41755820` the release check accepted all fifteen modified pairs, one empty executable with matching metadata and two link substitutions per target. The revised check accepted the original set and rejected all fifteen cases. Run `python3 -B scripts/test_plugin_testkit_release.py` to repeat the [regression checks](../../../scripts/test_plugin_testkit_release.py). Keep B in Review for publication and pinned consumption.
+
+## Native resource qualification on 2026-12-17
+
+Under #1284, the [packager](../../../scripts/package_plugin_testkit.py) now checks the [schema 4](../../decisions/136-native-tbnd-inspection.md) resource report on each target. The previous helper-only probe let an inspector that omitted all resources pass. Use distinct bytes for the helper, CLI, service and sample license. Check the complete report, the target assertion, each digest failure and both invalid role and lifetime combinations. Require clean rejection by all three language commands and unchanged inputs after each command.
+
+The [five candidate pairs](https://github.com/wjhuang88/talos/actions/runs/50043317841) from `a205cd56` supplied inert sample data. In an offline Linux environment with an empty search path, the x86_64 musl Kit passed 55 checks. A Linux Talos build from the same revision agreed on all 40 native inspections. Repackaging preserved the Linux Kit and its JSON record byte for byte. Run the five native jobs on the new candidate before merge. These checks cover static inspection only. Keep B in Review until the maintainer resumes publication and the plugin repository pins and consumes the released Kit.

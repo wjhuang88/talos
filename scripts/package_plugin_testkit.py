@@ -149,39 +149,70 @@ def qualify_directories(program, root):
     check_directory(program, root, provider(2))
 
 
+def check_native(program, root, data, args, *, expected=None, error=None):
+    with tempfile.TemporaryDirectory(dir=root) as directory:
+        archive = Path(directory) / "probe.tbnd"
+        archive.write_bytes(data)
+        result = subprocess.run([program, *args, archive], cwd=directory, capture_output=True, text=True, timeout=60)
+        if list(archive.parent.iterdir()) != [archive] or archive.is_symlink() or archive.read_bytes() != data:
+            raise ValueError(f"{args[0]} changed the native input directory")
+        if error is not None:
+            if result.returncode != 1 or result.stdout or error not in result.stderr:
+                raise ValueError(f"{args[0]} did not reject {error!r} as expected: {result.stderr}")
+        else:
+            result.check_returncode()
+            if result.stderr or result.stdout.splitlines() != expected:
+                raise ValueError(f"unexpected native inspection report for {args[-1]}")
+
+
 def qualify_native(program, root, target):
-    # Use this exact candidate as inert file data on each native runner.
+    # Distinct inert copies catch payload ordering mistakes without launching any bundled program.
     image = program.read_bytes()
-    digest = hashlib.sha256(image).hexdigest()
-    entry = "plugins/probe/helper" + (".exe" if target.endswith("-windows-msvc") else "")
+    suffix = ".exe" if target.endswith("-windows-msvc") else ""
+    payload = {}
+    digests = {}
+    lines = []
+
+    def entry(path, data, label):
+        payload[path] = data
+        digest = digests[path] = "sha256:" + hashlib.sha256(data).hexdigest()
+        lines.append(f"{label} {path} {len(data)} {digest}")
+        return f'entry="{path}"\nsize={len(data)}\ndigest="{digest}"\n'
+
     manifest = (
         f'schema_version=4\n[bundle]\nid="kit-probe"\nversion="1.0.0"\n'
         f'host_protocol_min=1\nhost_protocol_max=1\ntarget="{target}"\n'
         f'[[components]]\nid="probe"\ncapability="test.probe"\ncapability_version="1.0.0"\n'
-        f'carrier="helper"\nabi=1\ntarget="{target}"\nentry="{entry}"\n'
-        f'size={len(image)}\ndigest="sha256:{digest}"\n'
-    ).encode()
-    frame = zstd.compress(image, level=3)
-    data = struct.pack("<4sIII", b"TBND", 1, len(manifest), len(frame)) + manifest + frame
-    expected = [
-        f"static-only publisher=unverified kit-probe 1.0.0 {target} sha256:{hashlib.sha256(data).hexdigest()}",
-        f"component probe test.probe 1.0.0 ABI 1 {entry} {len(image)} sha256:{digest}",
-    ]
+        f'carrier="helper"\nabi=1\ntarget="{target}"\n'
+    )
+    manifest += entry(f"plugins/probe/helper{suffix}", image, "component probe test.probe 1.0.0 ABI 1")
+    for name, role, lifetime in (("worker", "service", "session"), ("query", "cli", "request")):
+        manifest += (f'[[components.resources]]\nid="{name}"\nrole="{role}"\n'
+                     f'lifetime="{lifetime}"\ntarget="{target}"\n')
+        manifest += entry(f"plugins/probe/bin/{name}{suffix}", image + name.encode(),
+                          f"resource probe {name} {role} {lifetime}")
+    manifest += "[[assets]]\n" + entry("assets/license", b"license", "asset")
+    frame = zstd.compress(b"".join(payload[key] for key in sorted(payload)), level=3)
+
+    def encode(text):
+        raw = text.encode()
+        return struct.pack("<4sIII", b"TBND", 1, len(raw), len(frame)) + raw + frame
+
+    data = encode(manifest)
+    header = f"static-only publisher=unverified kit-probe 1.0.0 {target} sha256:{hashlib.sha256(data).hexdigest()}"
+    inspect = ["inspect-native", "--target", target]
+    check_native(program, root, data, inspect, expected=[header, *lines])
     alternate = "aarch64-apple-darwin" if target != "aarch64-apple-darwin" else "x86_64-apple-darwin"
-    with tempfile.TemporaryDirectory(dir=root) as directory:
-        archive = Path(directory) / "probe.tbnd"
-        archive.write_bytes(data)
-        for assertion in (target, alternate):
-            result = subprocess.run([program, "inspect-native", "--target", assertion, archive],
-                                    cwd=directory, capture_output=True, text=True, timeout=60)
-            if list(archive.parent.iterdir()) != [archive] or archive.read_bytes() != data:
-                raise ValueError("native inspection changed the input directory")
-            if assertion == target:
-                result.check_returncode()
-                if result.stderr or result.stdout.splitlines() != expected:
-                    raise ValueError(f"unexpected native inspection report for {target}")
-            elif result.returncode != 1 or result.stdout or "target" not in result.stderr:
-                raise ValueError("expected native target mismatch")
+    check_native(program, root, data, ["inspect-native", "--target", alternate],
+                 error="invalid native bundle identity, protocol or target")
+    for path, digest in digests.items():
+        damaged = manifest.replace(digest, "sha256:" + "0" * 64)
+        check_native(program, root, encode(damaged), inspect, error=f"{path}: digest mismatch")
+    for current, wrong in (("session", "request"), ("request", "session")):
+        invalid = manifest.replace(f'lifetime="{current}"', f'lifetime="{wrong}"')
+        check_native(program, root, encode(invalid), inspect, error="invalid or duplicate native resource")
+    for action in ("validate", "test", "verify"):
+        check_native(program, root, data, [action], error="manifest schema mismatch")
 
 
 def qualify(executable, version, target):
