@@ -27,6 +27,8 @@ A single per-user setup operation should coordinate simultaneous clients. Never 
 
 ## Handoff before activation
 
+Use [GitHub Releases](../decisions/138-github-bundle-delivery.md) first for official starter packages. The application owns validated asset redirects within the approved request. Preserve package review and opt-out. No extra tool prompt applies. Additional channel selection is [deferred](https://github.com/wjhuang88/talos-plugins/issues/81).
+
 - Talos must name each eligible first-party capability and bind its exact ID, version, target, compatible host range, publisher, independently authenticated initial root, allowed HTTPS origins, byte length and SHA-256. Require live confirmation for the exact selected set, including ordered alternatives when supported. Stop on identity or integrity failure. Separate [language requests](../backlog/active/PLUGIN-002-H-interactive-language-demand.md), independent authors and native helpers remain outside this set.
 - The [TBND reader](../../crates/talos-plugin/src/archive.rs) and [download selector](../../crates/talos-plugin/src/signed/download.rs) support language delivery today. Qualify a non-language profile in the [single format](../decisions/118-tbnd.md) with the host, standalone Test Kit and producer. Preserve the exact language checks.
 - The [plugin project](https://github.com/wjhuang88/talos-plugins/blob/1d6771d5c9341f9c7c9b2ff3854747a28256f875/docs/migration.md) needs a receiving owner for each selected package, signed files and independently verified copies. Verify a nonempty set, interrupted transfers and two concurrent starts against the [owner's acceptance](../backlog/active/PLUGIN-002-I-official-starter-installation.md#acceptance) before shipping.

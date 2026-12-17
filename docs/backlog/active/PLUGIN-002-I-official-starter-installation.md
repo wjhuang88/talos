@@ -18,18 +18,20 @@ Status: Intake / Unclaimed
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-15 |
+| Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify a nonempty approved installation, quiet startup, opt-out and recovery. Retain activation and permissions with their host owners. |
 
 ## Current gap
 
 The approved set is empty. That means zero requests and zero installations. This is a required control. Successful first-run delivery still needs an eligible nonempty set.
 
-The existing [download selector](../../../crates/talos-plugin/src/signed/download.rs) admits Rust and Python. Both belong to [language demand](PLUGIN-002-H-interactive-language-demand.md). The [TBND reader](../../../crates/talos-plugin/src/archive.rs) checks portable WASM language components only. A non-language starter needs a reviewed component contract shared by the host, Test Kit and packager within the single TBND format. Exclude all language packages, third parties and native helpers.
+The existing [download selector](../../../crates/talos-plugin/src/signed/download.rs) admits Rust and Python. Both belong to [language demand](PLUGIN-002-H-interactive-language-demand.md). The [TBND reader](../../../crates/talos-plugin/src/archive.rs) checks portable language components and statically inspects native helpers. A non-language starter needs a reviewed component contract shared by the host, Test Kit and packager within the single TBND format. Exclude all language packages, third parties and native helpers.
 
 The [model setup wizard](../../../crates/talos-cli/src/main.rs) and the presence of a model configuration cannot establish whether a user wants starter packages. An empty store can also follow removal. Never infer a new installation from either condition.
 
 ## Decisions before activation
+
+The maintainer chose [GitHub Releases](PLUGIN-002-R-github-releases.md) as the first channel for approved startup packages. Talos handles the GitHub asset hop as a system request. No per-hop tool approval applies. Keep the initial fingerprint independent. The [publisher](https://github.com/wjhuang88/talos-plugins/issues/80) owns the signed files. [Additional platforms](https://github.com/wjhuang88/talos-plugins/issues/81) can follow. The approved starter set remains empty.
 
 The [first setup proposal](../../proposals/PLUGIN-002-I-first-setup.md) outlines one review of the selected downloads, recovery across restarts and an empty-set control after uninstall. The decisions below remain open.
 
@@ -50,7 +52,7 @@ The [first setup proposal](../../proposals/PLUGIN-002-I-first-setup.md) outlines
 
 ## Verification and handoff
 
-Use isolated homes, controlled direct HTTPS and valid signed non-language fixtures. Check request paths, counts, payloads, installed digests and status across restarts in `talos-cli` and each participating interactive client. Test cold, warm, simultaneous and interrupted starts, skip, opt-out, retry, upgrade, rollback and uninstall. Compare the default SDK and scripted commands with their previous behavior. Never load a guest or launch a helper as evidence of successful setup. Test activation separately. Keep [mainland network verification](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) and released-host acceptance open until measured.
+Use isolated homes, controlled HTTPS including the GitHub Release hop and valid signed non-language fixtures. Check request paths, counts, payloads, installed digests and status across restarts in `talos-cli` and each participating interactive client. Test cold, warm, simultaneous and interrupted starts, skip, opt-out, retry, upgrade, rollback and uninstall. Compare the default SDK and scripted commands with their previous behavior. Never load a guest or launch a helper as evidence of successful setup. Test activation separately. Keep [mainland network verification](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) and released-host acceptance open until measured.
 
 On regression withdraw the setup path and preserve private state, opt-out, manual operations and prior installations. Update [README](../../../README.md), [Chinese README](../../../README.zh-CN.md), [local management](../../reference/LOCAL-BUNDLES.md) and the relevant client setup guides when the behavior ships.
 
