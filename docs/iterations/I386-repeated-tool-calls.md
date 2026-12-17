@@ -1,6 +1,8 @@
 # I386 Count consecutive identical tool calls
 
-Status: Review
+Status: Complete
+
+Completion Commit: 50d8a79c85518463b5404fbb7faeaa6b6954c86c
 
 [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) delivers a CLI turn that runs twenty identical checks and starts a fresh count after a different request. The claim and [ADR-135](../decisions/135-consecutive-tool-calls.md) require a finalized governance PR on main before implementation.
 
@@ -10,7 +12,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | AGENT-006 count consecutive identical calls in the agent loop and pause before the twenty-first |
@@ -18,10 +20,10 @@ Status: Review
 | Source Issue | #1375 |
 | Governance Claim PR | #1376 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | [Claim #1376](https://github.com/wjhuang88/talos/pull/1376) took effect at [c5b31b51](https://github.com/wjhuang88/talos/commit/c5b31b5101ff8a17b0f082b52f335d36a9f27170) after [independent review](https://github.com/wjhuang88/talos/pull/1376#issuecomment-7772531030) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1376#issuecomment-7772540400). Separate implementation approval required. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-16 |
-| Handoff / Release Condition | Verify the boundary, interleaving, replay, failure recovery and durable history on main. |
+| Authorization Evidence | [Claim #1376](https://github.com/wjhuang88/talos/pull/1376) took effect at [c5b31b51](https://github.com/wjhuang88/talos/commit/c5b31b5101ff8a17b0f082b52f335d36a9f27170) after [independent review](https://github.com/wjhuang88/talos/pull/1376#issuecomment-7772531030) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1376#issuecomment-7772540400). [#1377](https://github.com/wjhuang88/talos/pull/1377) passed [independent review](https://github.com/wjhuang88/talos/pull/1377#issuecomment-7791148563) and [CI](https://github.com/wjhuang88/talos/actions/runs/49945856477). The [maintainer decision](https://github.com/wjhuang88/talos/pull/1377#issuecomment-7791862281) applies to `567af241`. |
+| Implementation PR | #1377 |
+| Last Updated | 2026-12-17 |
+| Handoff / Release Condition | Verified the twenty-call limit, interleaving, replay, failure feedback and durable history. |
 
 ## Selection and dependencies
 
@@ -55,3 +57,11 @@ The Linux CLI used a local OpenAI Chat model in an isolated workspace. Each requ
 | 54 distinct requests followed by 21 calls on a new file | 74 | Paused |
 
 The 64 alternating requests required 65 model exchanges. Monitor time, context use and provider cost. Press Esc in the TUI to interrupt.
+
+## Mainline evidence
+
+On 2026-12-17, [#1377](https://github.com/wjhuang88/talos/pull/1377) merged at [50d8a79c](https://github.com/wjhuang88/talos/commit/50d8a79c85518463b5404fbb7faeaa6b6954c86c). Its parents were `57338cda` and `567af241`. The tree matched the local merge preview. Changes on main since the review affected only documentation. The earlier selection note about leaving #1363 open was superseded by the [Windows acceptance decision](I384-windows-console-visibility.md#accepted-windows-evidence-2026-12-17) in #1379.
+
+The locked workspace preflight passed on `567af241`, including all 802 agent tests. All 12 [CI checks](https://github.com/wjhuang88/talos/actions/runs/49945856477) passed. The [Windows run](https://github.com/wjhuang88/talos/actions/runs/49945856477/job/153946945261) covered the limit, interleaving, batch order, duplicate suppression and durable replay. Both local governance checks passed on the candidate and the combined tree.
+
+The Linux CLI passed all seven sequences above on the integrated candidate. All crates on main matched that build. We reran all 22 focused tests on `50d8a79c` with Rust 1.99.0 and locked dependencies. All passed, including the failed intervening request, single pause message and durable session history.
