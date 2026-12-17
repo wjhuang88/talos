@@ -1,8 +1,8 @@
 {
   "schema": "talos.dependency-baseline/v1",
-  "source_commit": "8b8c43e684bfd7c6bf326ea9cffd192b2cc480db",
-  "accepted_at": "2026-10-28T06:31:00Z",
-  "validation_evidence": "PR #790 exact-head CI 40639632495; full locked all-feature tests; release preflight; independent static security/API review",
+  "source_commit": "bae81dcebc1340e681b4d7bb8f0fbb5c1875bb70",
+  "accepted_at": "2026-12-17T16:06:53Z",
+  "validation_evidence": "PR #1397 at a205cd56, CI 50043318420, Kit 50043317841, locked workspace preflight and all-feature tests, independent security and API review",
   "dependencies": [
     {
       "name": "proptest",
@@ -13,6 +13,7 @@
       "kind": "dev",
       "target": null,
       "used_by": [
+        "talos-plugin",
         "talos-provider"
       ],
       "resolved_versions": [],
@@ -85,6 +86,54 @@
       ],
       "resolved_versions": [
         "1.0.104"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "anyhow",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin-testkit"
+      ],
+      "resolved_versions": [
+        "1.0.104"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "arboard",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=3.6.1"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-cli"
+      ],
+      "resolved_versions": [
+        "3.6.1"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -180,6 +229,102 @@
       }
     },
     {
+      "name": "aws-credential-types",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1.3.1"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-provider"
+      ],
+      "resolved_versions": [
+        "1.3.1"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "aws-sigv4",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1.6.6"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-provider"
+      ],
+      "resolved_versions": [
+        "1.6.6"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "aws-smithy-eventstream",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.61.6"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-provider"
+      ],
+      "resolved_versions": [
+        "0.61.6"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "aws-smithy-types",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1.9.4"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-provider"
+      ],
+      "resolved_versions": [
+        "1.9.4"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "axum",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -228,6 +373,30 @@
       }
     },
     {
+      "name": "brotli",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^8.0.4"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "8.0.4"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "bytes",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -236,7 +405,7 @@
       "kind": null,
       "target": null,
       "used_by": [
-        "talos-mcp"
+        "talos-provider"
       ],
       "resolved_versions": [
         "1.12.1"
@@ -262,7 +431,8 @@
       "used_by": [
         "talos-agent",
         "talos-desktop",
-        "talos-runtime"
+        "talos-runtime",
+        "talos-tools"
       ],
       "resolved_versions": [
         "4.0.3"
@@ -287,6 +457,7 @@
       "target": null,
       "used_by": [
         "talos-agent",
+        "talos-conversation",
         "talos-desktop",
         "talos-runtime",
         "talos-tools"
@@ -390,10 +561,83 @@
       "target": null,
       "used_by": [
         "talos-cli",
+        "talos-desktop",
         "talos-evolution"
       ],
       "resolved_versions": [
         "7.0.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "ed25519-dalek",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=3.0.0"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli"
+      ],
+      "resolved_versions": [
+        "3.0.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "ed25519-dalek",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=3.0.0"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "3.0.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "flate2",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1.1.9"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "1.1.9"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -484,6 +728,55 @@
       }
     },
     {
+      "name": "getrandom",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.4"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli",
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.4.3"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "gix-attributes",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=0.37.1"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "0.37.1"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "gix",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -522,6 +815,30 @@
       ],
       "resolved_versions": [
         "0.3.4"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "google-cloud-auth",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=1.18.0"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-provider"
+      ],
+      "resolved_versions": [
+        "1.18.0"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -609,6 +926,54 @@
       "name": "hex",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
+        "^0.4.3"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli"
+      ],
+      "resolved_versions": [
+        "0.4.3"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "hex",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.4.3"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.4.3"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "hex",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
         "^0.4"
       ],
       "kind": null,
@@ -640,7 +1005,8 @@
       "kind": null,
       "target": null,
       "used_by": [
-        "talos-tools"
+        "talos-tools",
+        "talos-tui"
       ],
       "resolved_versions": [
         "0.4.33"
@@ -705,6 +1071,30 @@
       }
     },
     {
+      "name": "jiff",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.2.38"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.2.46"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "jsonschema",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -729,6 +1119,30 @@
       }
     },
     {
+      "name": "jsonschema",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.58.6"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.58.6"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "libc",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -738,6 +1152,7 @@
       "target": "cfg(unix)",
       "used_by": [
         "talos-sandbox",
+        "talos-session",
         "talos-tools"
       ],
       "resolved_versions": [
@@ -802,6 +1217,54 @@
       }
     },
     {
+      "name": "notify",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^8.2.0"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-tui"
+      ],
+      "resolved_versions": [
+        "8.2.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "object",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.39.1"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.39.1"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "pulldown-cmark",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -838,6 +1301,54 @@
       ],
       "resolved_versions": [
         "0.30.2"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "rcgen",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.14.10"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli"
+      ],
+      "resolved_versions": [
+        "0.14.10"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "rcgen",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.14.5"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "0.14.10"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -904,15 +1415,15 @@
       "name": "rmcp",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
-        "^3.2.0"
+        "=3.15.0"
       ],
-      "kind": "dev",
+      "kind": null,
       "target": null,
       "used_by": [
-        "talos-cli"
+        "talos-tools"
       ],
       "resolved_versions": [
-        "3.2.0"
+        "3.15.0"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -928,7 +1439,31 @@
       "name": "rmcp",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
-        "^3.2.0"
+        "^3.15.0"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli"
+      ],
+      "resolved_versions": [
+        "3.15.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "rmcp",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^3.15.0"
       ],
       "kind": null,
       "target": null,
@@ -937,7 +1472,7 @@
         "talos-mcp"
       ],
       "resolved_versions": [
-        "3.2.0"
+        "3.15.0"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -953,19 +1488,15 @@
       "name": "rusqlite",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
-        "^0.40.2"
+        "^0.43.0"
       ],
-      "kind": null,
+      "kind": "dev",
       "target": null,
       "used_by": [
-        "talos-evolution",
-        "talos-exploration",
-        "talos-memory",
-        "talos-models",
         "talos-session"
       ],
       "resolved_versions": [
-        "0.40.2"
+        "0.43.0"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -978,10 +1509,62 @@
       }
     },
     {
-      "name": "rust-websearch",
+      "name": "rusqlite",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
-        "^0.1"
+        "^0.43.0"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-evolution",
+        "talos-exploration",
+        "talos-memory",
+        "talos-models",
+        "talos-session"
+      ],
+      "resolved_versions": [
+        "0.43.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "rustix",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1.1.4"
+      ],
+      "kind": null,
+      "target": "cfg(unix)",
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "1.1.4"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "rustls",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.23.41"
       ],
       "kind": null,
       "target": null,
@@ -989,7 +1572,31 @@
         "talos-tools"
       ],
       "resolved_versions": [
-        "0.1.2"
+        "0.23.41"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "ruzstd",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=0.9.1"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.9.1"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -1040,6 +1647,7 @@
         "talos-dashboard",
         "talos-memory",
         "talos-permission",
+        "talos-plugin",
         "talos-session",
         "talos-tools"
       ],
@@ -1272,7 +1880,8 @@
       "kind": null,
       "target": null,
       "used_by": [
-        "talos-plugin"
+        "talos-plugin",
+        "talos-plugin-testkit"
       ],
       "resolved_versions": [
         "0.10.9"
@@ -1345,6 +1954,54 @@
       }
     },
     {
+      "name": "socket2",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.6.4"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "0.6.4"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "sse-stream",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.2.6"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-mcp"
+      ],
+      "resolved_versions": [
+        "0.2.6"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "tempfile",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -1354,7 +2011,6 @@
       "target": null,
       "used_by": [
         "talos-agent",
-        "talos-cli",
         "talos-conversation",
         "talos-evolution",
         "talos-exploration",
@@ -1362,6 +2018,8 @@
         "talos-memory",
         "talos-models",
         "talos-permission",
+        "talos-plugin",
+        "talos-plugin-testkit",
         "talos-provider",
         "talos-runtime",
         "talos-sandbox",
@@ -1408,6 +2066,30 @@
       }
     },
     {
+      "name": "tempfile",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^3"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-cli"
+      ],
+      "resolved_versions": [
+        "3.27.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "thiserror",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -1430,7 +2112,7 @@
         "talos-tools"
       ],
       "resolved_versions": [
-        "2.0.20"
+        "2.0.21"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -1459,7 +2141,32 @@
         "talos-rpc"
       ],
       "resolved_versions": [
-        "2.0.20"
+        "2.0.21"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "tokio-rustls",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.26.4"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli",
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "0.26.4"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -1501,13 +2208,38 @@
       "manifest_requirements": [
         "^0.7.19"
       ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-desktop"
+      ],
+      "resolved_versions": [
+        "0.7.19"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "tokio-util",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.7.19"
+      ],
       "kind": null,
       "target": null,
       "used_by": [
         "talos-agent",
         "talos-cli",
         "talos-provider",
-        "talos-runtime"
+        "talos-runtime",
+        "talos-tools"
       ],
       "resolved_versions": [
         "0.7.19"
@@ -1563,7 +2295,8 @@
         "talos-runtime",
         "talos-sandbox",
         "talos-session",
-        "talos-tools"
+        "talos-tools",
+        "talos-tui"
       ],
       "resolved_versions": [
         "1.53.1"
@@ -1805,10 +2538,35 @@
         "talos-models",
         "talos-plugin",
         "talos-provider",
-        "talos-rpc"
+        "talos-rpc",
+        "talos-runtime"
       ],
       "resolved_versions": [
         "0.1.44"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "tuffet",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "=0.1.0"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.1.0"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -1853,7 +2611,8 @@
       "kind": null,
       "target": null,
       "used_by": [
-        "talos-desktop"
+        "talos-desktop",
+        "talos-tui"
       ],
       "resolved_versions": [
         "1.13.3"
@@ -2027,6 +2786,30 @@
       }
     },
     {
+      "name": "wasmparser",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^0.258.0"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-plugin"
+      ],
+      "resolved_versions": [
+        "0.258.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
       "name": "wasmtime",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "manifest_requirements": [
@@ -2040,6 +2823,56 @@
       ],
       "resolved_versions": [
         "48.0.1"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "wat",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1"
+      ],
+      "kind": "dev",
+      "target": null,
+      "used_by": [
+        "talos-cli",
+        "talos-plugin",
+        "talos-plugin-testkit"
+      ],
+      "resolved_versions": [
+        "1.258.0"
+      ],
+      "accepted_version": null,
+      "latest_stable": null,
+      "classification": [
+        "registry-unavailable"
+      ],
+      "signals": {
+        "deprecated": "unknown",
+        "security": "unknown"
+      }
+    },
+    {
+      "name": "webpki-roots",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "manifest_requirements": [
+        "^1.0.9"
+      ],
+      "kind": null,
+      "target": null,
+      "used_by": [
+        "talos-tools"
+      ],
+      "resolved_versions": [
+        "1.0.12"
       ],
       "accepted_version": null,
       "latest_stable": null,
@@ -2084,6 +2917,7 @@
       "kind": null,
       "target": "cfg(windows)",
       "used_by": [
+        "talos-session",
         "talos-tools"
       ],
       "resolved_versions": [

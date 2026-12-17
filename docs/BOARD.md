@@ -1,4 +1,4 @@
-[I390](iterations/I390-rmcp-upgrade.md) is in Review under claim #1395 at `4b76b328` for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
+[I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
@@ -10,7 +10,7 @@
 
 [I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
 
-[I389](iterations/I389-github-releases.md) / [PLUGIN-002-R](backlog/active/PLUGIN-002-R-github-releases.md) is in Review under claim #1391 at `95f4be80` for GitHub Releases as the initial official channel under #1189. [Plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81) defers other platforms.
+[I389](iterations/I389-github-releases.md) / [PLUGIN-002-R](backlog/active/PLUGIN-002-R-github-releases.md) completed in [#1396](https://github.com/wjhuang88/talos/pull/1396) at `807396b4` under claim #1391 for GitHub Releases as the initial official channel under #1189. [Plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81) defers other platforms.
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 

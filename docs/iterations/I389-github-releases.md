@@ -1,6 +1,8 @@
 # I389 Retrieve signed packages through GitHub Releases
 
-Status: Review
+Status: Complete
+
+Completion Commit: 807396b4f35f352dae6aba6b59cd9aa9e9e852af
 
 [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers system-managed GitHub asset downloads in [ADR-138](../decisions/138-github-bundle-delivery.md).
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-R GitHub Release transport for approved Bundle requests and single-language downloads |
@@ -16,9 +18,9 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1391 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1391 review](https://github.com/wjhuang88/talos/pull/1391#issuecomment-7801330406) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1391#issuecomment-7801445573) cover the claim at 95f4be80. The implementation requires independent security and API review and a separate decision. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-17 |
+| Authorization Evidence | [#1391 review](https://github.com/wjhuang88/talos/pull/1391#issuecomment-7801330406) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1391#issuecomment-7801445573) cover the claim at 95f4be80. [#1396](https://github.com/wjhuang88/talos/pull/1396) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1396#issuecomment-7802728982), [native CI](https://github.com/wjhuang88/talos/actions/runs/50029697160) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/50029696789). The separate [maintainer decision](https://github.com/wjhuang88/talos/pull/1396#issuecomment-7812067562) covered `104c2bcd`. |
+| Implementation PR | #1396 |
+| Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify direct and redirected GitHub assets under an independent pin, preserve direct HTTPS and isolate tool permissions. |
 
 ## Inventory and dependencies
@@ -44,3 +46,9 @@ For each language, previewing 0.3.0 and the synthetic upgrade 0.3.1 took five Gi
 The [public checksum observation](../decisions/138-github-bundle-delivery.md#github-transport) and these controlled runs leave real plugin publication and production trust open. The starter set and publisher table remain empty. No native download, new tool authorization or automatic activation.
 
 Strict Clippy, locked MSVC cross-checks with tests and 860 affected tests with all features and both real repositories passed. The first two workspace runs each failed one existing history test, first an archived continuation event timeout and then checkpoint detail preparation. Each passed five isolated retries. A full pinned `./scripts/release_preflight.sh` with `RUST_TEST_THREADS=1` passed 6,199 tests and the standalone fixtures. The existing isolated Git sentinel is normally invoked by its parent. Native CI and release acceptance remain separate.
+
+## Acceptance on 2026-12-18
+
+[#1396](https://github.com/wjhuang88/talos/pull/1396) merged at [807396b4](https://github.com/wjhuang88/talos/commit/807396b4f35f352dae6aba6b59cd9aa9e9e852af) after #1397. Both merge directions, independent patch application and the actual merge matched tree `3b2a84b4cbd6cab8ee00172101f9c6ce4a79e864`. All 17 checks passed on the candidate, including a macOS rerun after the initial offline uninstall test reported Busy. The [main run](https://github.com/wjhuang88/talos/actions/runs/50096335530) was cancelled when main advanced.
+
+The combined I389 and I390 build passed the controlled TLS test for both installation orders with the [plugin test downloads](https://github.com/wjhuang88/talos-plugins/actions/runs/50041993194). The host followed the expected redirects, verified the selected digest, reused the cached payload and restored the prior version offline. See the [download guide](../reference/LANGUAGE-DOWNLOAD.md). Keep first setup, published assets, production trust and real regional delivery under #1189.
