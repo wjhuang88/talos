@@ -34,6 +34,8 @@
 
 [PLUGIN-002-F](backlog/active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
+[I387](iterations/I387-native-tbnd-inspection.md) / [PLUGIN-002-P](backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) / #1189 becomes Active on merge of [#1382](https://github.com/wjhuang88/talos/pull/1382). Inspect a native TBND against the expected target without installation or execution.
+
 [PLUGIN-002-G](backlog/active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installed packages remain inactive.
 
 [Interactive language demand](backlog/active/PLUGIN-002-H-interactive-language-demand.md) / [I385](iterations/I385-language-request.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim [#1369](https://github.com/wjhuang88/talos/pull/1369). Inspect one TUI language locally and require separate review and installation choices. The publisher table is empty. [First setup](backlog/active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed with an empty starter set.

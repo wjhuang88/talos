@@ -116,6 +116,8 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 The [native target proposal](../../proposals/PLUGIN-002-native-bundle-targets.md) records current selection limits and the remaining decisions for self-contained tools, services and cross-platform rollback. Native installation and supervision remain open.
 
+[PLUGIN-002-P](PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../../iterations/I387-native-tbnd-inspection.md) proposes [ADR-136](../../decisions/136-native-tbnd-inspection.md) and [claim #1382](https://github.com/wjhuang88/talos/pull/1382) for static inspection by Talos and the Kit. Keep language validation and signed admission unchanged. The plugin repository owns the producer and release consumer. A successful inspection grants no trust or execution authority.
+
 ## Stage 0 Test Kit and language extraction baseline
 
 [PLUGIN-002-C](PLUGIN-002-C-language-archive.md) delivered [#1291](https://github.com/wjhuang88/talos/pull/1291) (257f805c8) in [I365](../../iterations/I365-portable-language-archive.md). The [independent language producer](https://github.com/wjhuang88/talos-plugins/pull/25) packaged the original unreleased ZIP candidate. The [mainland delivery requirement](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) applies to the signed release and regional acceptance stages. The receiving [distribution record](https://github.com/wjhuang88/talos-plugins/blob/e92b146db27d7ddabef0b2c9282c55c22ab72a74/docs/releases/distribution-options.md#mainland-china-access) tracks origin selection and measurements.

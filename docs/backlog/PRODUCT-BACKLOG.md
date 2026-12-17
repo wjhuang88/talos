@@ -30,6 +30,8 @@
 
 [PLUGIN-002-F](active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
+[PLUGIN-002-P](active/PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../iterations/I387-native-tbnd-inspection.md) / #1189 enters In Progress on merge of #1382. Compare one native TBND with Talos and the standalone Kit. [Required reads](active/PLUGIN-002-P-native-tbnd-inspection.md#required-reads).
+
 [PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installation and activation remain separate.
 
 [PLUGIN-002-H](active/PLUGIN-002-H-interactive-language-demand.md) / [I385](../iterations/I385-language-request.md) under #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The TUI checks one language locally. Isolated publishers exercise consent and inactive installation. [PLUGIN-002-I](active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed. Reserve first setup for a separately approved non-language set, currently empty. See [H required reads](active/PLUGIN-002-H-interactive-language-demand.md#required-reads) and [I required reads](active/PLUGIN-002-I-official-starter-installation.md#required-reads).
