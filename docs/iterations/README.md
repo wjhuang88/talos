@@ -1,6 +1,6 @@
 [I390](I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
-[I391](I391-confirm-http-redirect.md) / [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) / #1389 is in Review under claim #1398 for a fresh decision on each ordinary tool HTTP 302. [ADR-139](../decisions/139-tool-redirect-confirmation.md) keeps system requests separate.
+[I391](I391-confirm-http-redirect.md) / [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) / #1389 is **Complete** in [#1404](https://github.com/wjhuang88/talos/pull/1404) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e). Each ordinary tool HTTP 302 requires a fresh user decision. Official package downloads keep their own policy. [ADR-139](../decisions/139-tool-redirect-confirmation.md).
 
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Pause before the twenty-first identical consecutive call.
 
