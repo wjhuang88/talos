@@ -1,3 +1,5 @@
+[TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is in Refinement and unclaimed for fresh user confirmation of tool HTTP 302 redirects. Official package delivery stays separate.
+
 [I386](iterations/I386-repeated-tool-calls.md) / [AGENT-006](backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count.
 
 [TOOL-030](backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](backlog/active/TOOL-030-windows-console-visibility.md#required-reads).
@@ -36,7 +38,7 @@
 
 [PLUGIN-002-F](backlog/active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](backlog/active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
-[I388](iterations/I388-native-offline.md) / [PLUGIN-002-Q](backlog/active/PLUGIN-002-Q-native-offline.md) proposes host target selection, signed offline installation and inactive rollback under #1189. Activate only on the reviewed merge of [#1387](https://github.com/wjhuang88/talos/pull/1387). No process execution, device acceptance or production release.
+[I388](iterations/I388-native-offline.md) / [PLUGIN-002-Q](backlog/active/PLUGIN-002-Q-native-offline.md) is in Review for automatic host target selection, signed offline installation and inactive rollback under #1189. Claim [#1387](https://github.com/wjhuang88/talos/pull/1387) reached main at `95ebd8f5`. No process execution, device acceptance or production release.
 
 [I387](iterations/I387-native-tbnd-inspection.md) / [PLUGIN-002-P](backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under #1189 and claim [#1382](https://github.com/wjhuang88/talos/pull/1382). Inspect a native TBND against the expected target without installation or execution.
 

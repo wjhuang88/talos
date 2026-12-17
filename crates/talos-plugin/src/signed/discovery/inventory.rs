@@ -1,6 +1,6 @@
 //! Inspect only the selected version and authenticated local records, under shared locks.
 
-use super::super::{Selection, Trust, digest, store, trust};
+use super::super::{Selection, Trust, digest, store, target::Admitted, trust};
 use super::*;
 use crate::archive::PortableArchive;
 use std::fs::{self, File};
@@ -154,7 +154,7 @@ pub(in crate::signed) fn collect(
                     continue;
                 }
                 row.version = Some(view.version.clone());
-                row.carrier = Some("wasm");
+                row.carrier = view.carrier;
                 if row.evidence == Evidence::Incomplete {
                     report.issues.insert(Issue::Package);
                 }
@@ -318,6 +318,7 @@ pub(in crate::signed) struct View {
     evidence: Evidence,
     expiry: Timestamp,
     components: Vec<String>,
+    carrier: Option<&'static str>,
     trust: String,
     selection: String,
 }
@@ -395,6 +396,7 @@ fn inspect_one(
             evidence: Evidence::Removed,
             expiry,
             components: Vec::new(),
+            carrier: None,
             trust: digest(&local::encode(&trust)?),
             selection: digest(&local::encode(&record)?),
         });
@@ -418,18 +420,28 @@ fn inspect_one(
         Some(_) if authenticated => Evidence::Verified,
         Some(_) => Evidence::Withdrawn,
     };
-    if evidence == Evidence::Verified {
-        capture(&trust, selection, &stored, &archive)?;
-    }
+    let (carrier, components) = match archive {
+        Admitted::Portable(archive) => {
+            if evidence == Evidence::Verified {
+                capture(&trust, selection, &stored, &archive)?;
+            }
+            (
+                "wasm",
+                archive.components().map(|c| c.id.to_owned()).collect(),
+            )
+        }
+        Admitted::Native(ids) => ("helper", ids),
+    };
     guard.check()?;
     Ok(View {
         lock: Some(lock),
         base,
         id: id.to_owned(),
-        version: archive.version().to_owned(),
+        version: release.custom.version.clone(),
         evidence,
         expiry,
-        components: archive.components().map(|c| c.id.to_owned()).collect(),
+        components,
+        carrier: Some(carrier),
         trust: digest(&local::encode(&trust)?),
         selection: digest(&local::encode(selection)?),
     })

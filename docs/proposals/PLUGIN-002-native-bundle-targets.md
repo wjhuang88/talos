@@ -1,10 +1,10 @@
 # Selecting a Bundle with native tools
 
-Proposal for [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) under [#1189](https://github.com/wjhuang88/talos/issues/1189). This records an option for review. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) and [ADR-118](../decisions/118-tbnd.md) still allow only portable language archives for signed installation. Native packaging, admission and launch need decisions and effective claims before implementation.
+Proposal for [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) under [#1189](https://github.com/wjhuang88/talos/issues/1189). The native profile builds on the [signed repository](../decisions/117-signed-offline-bundle-installation.md) and the [TBND format](../decisions/118-tbnd.md). Production packaging, distribution and launch still need decisions and effective claims.
 
 [ADR-136](../decisions/136-native-tbnd-inspection.md) defines the static subset for [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382). An explicit target assertion lets authors inspect foreign builds. Keep the running host's selection independent at installation.
 
-[ADR-137](../decisions/137-native-offline.md) proposes the offline storage and rollback subset under [I388](../iterations/I388-native-offline.md) in [#1387](https://github.com/wjhuang88/talos/pull/1387). Use signed target metadata, the actual running build and the shared static reader. Retain this proposal for the remaining publishing and process lifecycle questions.
+[ADR-137](../decisions/137-native-offline.md) defines [offline storage and rollback](../reference/OFFLINE-BUNDLES.md#store-a-native-bundle) under [I388](../iterations/I388-native-offline.md) in [#1387](https://github.com/wjhuang88/talos/pull/1387). Use signed target metadata, the actual running build and the shared static reader. Retain this proposal for the remaining publishing and process lifecycle questions.
 
 ## One request across platforms
 

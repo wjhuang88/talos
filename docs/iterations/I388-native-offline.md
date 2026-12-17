@@ -1,8 +1,8 @@
 # I388 Signed offline installation of inactive native Bundles
 
-Status: Active on merge of #1387
+Status: Review
 
-[PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers matching the running build, verifying the full archive and keeping an inactive selection with a safe way back. The assignment and [ADR-137](../decisions/137-native-offline.md) take effect only on the reviewed governance merge.
+[PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers matching the running build, verifying the full archive and keeping an inactive selection with a safe way back. The assignment and [ADR-137](../decisions/137-native-offline.md) took effect on the reviewed governance merge.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1387
 | Source Issue | #1189 |
 | Governance Claim PR | #1387 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1387](https://github.com/wjhuang88/talos/pull/1387) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation requires its own review and decision. |
+| Authorization Evidence | [#1387 review](https://github.com/wjhuang88/talos/pull/1387#issuecomment-7798579364) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1387#issuecomment-7798823889) cover the claim at 95ebd8f5. The implementation requires independent security and API review and a separate decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify exact host selection, inactive storage, withdrawal, rollback and portable isolation with signed fixtures. |
@@ -39,3 +39,13 @@ An operator can run `talos bundle verify ID --native --version X.Y.Z --source DI
 4. Update the [offline guide](../reference/OFFLINE-BUNDLES.md), [local management](../reference/LOCAL-BUNDLES.md), English and Chinese READMEs, [architecture](../reference/ARCHITECTURE.md#plugin-system), owners and indexes. Document the receipt version and older host limitations. On a regression suspend native installation, preserve trust and use a compatible host for recovery.
 
 [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md) retains production distribution and trust, online delivery, automatic activation, process supervision, true device qualification, source cutover and release. No signing infrastructure, backend, execution authority or release change.
+
+## Local validation on 2026-12-17
+
+With Rust 1.99.0 on Linux x86_64, the CLI, Plugin and Kit passed 854 locked tests with all features and both [real language inputs](https://github.com/wjhuang88/talos-plugins/actions/runs/49999398472). Supply their verified development directories through `TALOS_LANGUAGE_BUNDLE_ROOT` as in the [consumer script](../../scripts/validate_language_consumers.sh). An earlier run without that input failed the real guest prerequisite. One parallel uninstall test reported a busy lock once. It passed 13 isolated attempts and the full rerun. Strict Clippy, the archive-only build and the locked Windows MSVC cross-check with tests passed. Native CI and Kit downloads still require separate acceptance.
+
+Start point [95ebd8f5](https://github.com/wjhuang88/talos/commit/95ebd8f5efe79f7e65bb7dd0a11071e1a64965e6) contains the claim and passed [12 main checks](https://github.com/wjhuang88/talos/actions/runs/50002347896). The earlier installer refused an authentic native fixture. The [signed tests](../../crates/talos-plugin/src/signed/tests/native_tests.rs) cover signed target and manifest identity checks, concurrent approval, expiry, changed bytes, withdrawal, interrupted writes, removal and downgrade protection. The target mapping tests distinguish all eight supported triples.
+
+An interruption after publishing a version but before the first selection initially allowed a portable release to take over a native ID. Checking only during payload admission still allowed foreign retries to overwrite trust first. The installer now checks retained receipts at preview and under the writer lock before cleanup or trust changes. A mismatched orphan, previous receipt or foreign history blocks that attempt. The same host can still record an approved withdrawal when a payload fails. New native versions respect the removal limit of 64 retained directories. Older portable blocked previews keep their original digest input.
+
+In an isolated Linux x86_64 GNU store without networking or PATH utilities, a disposable four-role repository listed the three [unsigned Computer fixtures](https://github.com/wjhuang88/talos-plugins/actions/runs/49997681246) at `0.1.0` and three local manifest variants at `0.1.1`. Only the two host payloads were present. Talos retained the original `0.1.0` archive with SHA-256 `8916b4c6c7422e4fbcc7e3495f710356e1736f62003375d4de7292d75fb09adf` and its receipt. The earlier host refused the selection. Upgrade, repeat, rollback, withdrawal, removal and fresh reinstall kept the expected selection and policy. [Rust and Python](https://github.com/wjhuang88/talos-plugins/actions/runs/49999398472) remained separately selectable. No native program was extracted or launched. These disposable signatures establish no production trust.

@@ -245,6 +245,17 @@ fn valid_native_archive_cannot_enter_the_signed_language_store() -> Test {
     let file = repo.add(V2, triple, &native)?;
     repo.chain(1, 1, 1)?;
     crate::archive::inspect_native(&file, triple, || false)?;
+    // The legacy blocked message is part of the schema 2 consent digest.
+    assert_eq!(
+        preview(
+            &repo.request(Action::Install(V2)),
+            ResolutionLimits::default(),
+            || false
+        )?
+        .blocked
+        .as_deref(),
+        Some("only portable language TBND files can be installed")
+    );
     assert!(matches!(
         repo.inspect(Action::Install(V2)),
         Err(Error::Unsupported)

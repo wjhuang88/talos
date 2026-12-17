@@ -1,3 +1,5 @@
+[TOOL-031](active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is in Refinement and unclaimed. Require a new decision before an ordinary network tool follows a 302. [Required reads](active/TOOL-031-redirect-confirmation.md#required-reads).
+
 [AGENT-006](active/AGENT-006-repeated-tool-calls.md) / [I386](../iterations/I386-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count. [Required reads](active/AGENT-006-repeated-tool-calls.md#required-reads).
 
 [TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](../iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
@@ -32,7 +34,7 @@
 
 [PLUGIN-002-F](active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
-[PLUGIN-002-Q](active/PLUGIN-002-Q-native-offline.md) / [I388](../iterations/I388-native-offline.md) proposes signed offline installation and rollback of inactive native archives under [ADR-137](../decisions/137-native-offline.md) and [#1387](https://github.com/wjhuang88/talos/pull/1387). The claim takes effect on merge. Keep #1189 open.
+[PLUGIN-002-Q](active/PLUGIN-002-Q-native-offline.md) / [I388](../iterations/I388-native-offline.md) is in Review for signed offline installation and rollback of inactive native archives under [ADR-137](../decisions/137-native-offline.md) and [#1387](https://github.com/wjhuang88/talos/pull/1387). The claim reached main at `95ebd8f5`. Keep #1189 open.
 
 [PLUGIN-002-P](active/PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../iterations/I387-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under claim #1382 for #1189. Compare one native TBND with Talos and the standalone Kit. [Required reads](active/PLUGIN-002-P-native-tbnd-inspection.md#required-reads).
 

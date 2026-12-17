@@ -1,10 +1,10 @@
-# Install a signed language Bundle offline
+# Install a signed Bundle offline
 
-This source-build candidate accepts an [ADR-117](../decisions/117-signed-offline-bundle-installation.md) repository containing [portable language `.tbnd` files](../decisions/118-tbnd.md). Talos v0.11.7 predates these commands. No production trust root is distributed. Installation leaves the TBND file inactive. It grants no permission and runs no guest or model. Existing explicit directory loading is unchanged.
+This source-build candidate accepts an [ADR-117](../decisions/117-signed-offline-bundle-installation.md) repository containing [portable language files](../decisions/118-tbnd.md) or, with `--native`, [platform-specific helpers](#store-a-native-bundle). Talos v0.11.7 predates these commands. No production trust root is distributed. Installation leaves the TBND file inactive. It grants no permission and runs no guest, helper or model. Existing explicit directory loading is unchanged.
 
 For a single Rust or Python repository over HTTPS, see [Download one language](LANGUAGE-DOWNLOAD.md). These offline commands never need network access. The combined repository below remains a historical rehearsal. Use the actual language ID, pin, repository and package version for a split candidate.
 
-The only file format is TBND v1. A signed target such as `talos-languages-0.2.0-portable.tbnd` has custom schema 2. Its SHA-256 covers the header, schema 3 manifest and complete Zstandard frame. Talos keeps the exact file at `<store>/<id>/versions/<version>/bundle.tbnd`. Local-only records and offline approvals retain schema 2. The [HTTPS record rules](LANGUAGE-DOWNLOAD.md#compatibility-and-recovery) apply to shared stores with online installations.
+The only file format is TBND v1. Each signed target has custom schema 2. Its SHA-256 covers the header, manifest and complete Zstandard frame. Talos keeps the exact file at `<store>/<id>/versions/<version>/bundle.tbnd`. Portable packages such as `talos-languages-0.2.0-portable.tbnd` use manifest schema 3 and retain schema 2 for local-only records and approvals. The [HTTPS record rules](LANGUAGE-DOWNLOAD.md#compatibility-and-recovery) apply to shared stores with online installations.
 
 For a previous ZIP rehearsal, preserve the original directory. Rebuild from source, sign the new version with fresh disposable keys and select a new empty test store. There is no conversion, trust reset, ZIP reader or rollback across stores. Renaming a file cannot change its format.
 
@@ -23,6 +23,36 @@ The public `metadata/1.root.json` contains Ed25519 verification keys and the sig
 Anyone can build the open-source producer and sign the same bytes with new keys. A fresh store accepts those signatures only if the operator trusts their root. After initialization, supplying a different initial fingerprint fails. A root rotation must advance one version at a time and meet both the previous and new thresholds. A mirror may carry public metadata and files. Never let it select the initial fingerprint.
 
 The test producer generates one disposable key per role, each with threshold one. A CI log and its artifacts share a trust boundary. Use them together only for this test. Production key custody, the trusted host bootstrap and the release process still need separate approval. Keep all production root private keys out of source, ordinary build jobs and distribution.
+
+## Store a native Bundle
+
+Use a signed repository with one Bundle ID and a separate [schema 4 archive](../decisions/136-native-tbnd-inspection.md) for each supported platform. The [Computer test packages](https://github.com/wjhuang88/talos-plugins/pull/78) alone are unsigned. A bare file is suitable for [static inspection](LOCAL-BUNDLES.md#inspect-a-native-file). To install, obtain the signed metadata and authenticate the initial root fingerprint separately.
+
+For this Bash example, set `SOURCE` to the absolute local repository path, `STORE` to a separate absolute private directory and `PIN` to the 64 lowercase hexadecimal digits of the `metadata/1.root.json` SHA-256. Replace `example-tools` and `1.2.0` with the publisher's ID and version.
+
+```bash
+native=(example-tools --native --source "$SOURCE" --root-sha256 "$PIN" --root "$STORE")
+talos bundle verify "${native[@]}" --version 1.2.0
+talos bundle install "${native[@]}" --version 1.2.0
+```
+
+Both commands are read-only. Only `verify` opens the new archive. Check `archive_verified` there. The running Talos build selects the OS, CPU and ABI automatically. For example, Linux x86_64 GNU selects `example-tools-1.2.0-x86_64-unknown-linux-gnu.tbnd` even if a musl file is also signed. There is no target override or fallback. Enter the two language IDs only in the portable workflow.
+
+Review the entire install preview, especially the prior selection, source, destination, root chain, signing keys, expiry and proposed target, length and SHA-256. If `blocked` is set, approval can only record the indicated trust progress. Even a failed install can preserve an authenticated withdrawal. For an accepted offer, put its `approval_sha256` in `APPROVAL` and run
+
+```bash
+talos bundle install "${native[@]}" --version 1.2.0 --approve "$APPROVAL"
+talos bundle status example-tools --root "$STORE"
+talos bundle list --root "$STORE"
+```
+
+Talos keeps the archive and receipt together. It never extracts or starts a tool or service. An `eligible` status confirms local signed evidence. [Discovery](LOCAL-BUNDLES.md#read-the-report) reports `carrier=helper` and `eligible=false` for a verified helper because it cannot serve a session.
+
+To upgrade, verify and approve the higher version separately. To return once, preview `talos bundle rollback "${native[@]}"` and repeat with `--approve "$ROLLBACK_APPROVAL"` using the fresh rollback digest. The lower version must still be signed, eligible and intact locally. A failed rollback keeps the current selection. After interruption check status, preserve the files and review a new preview. [Removal](#remove-installed-files) retains the exclusion and history. Reinstallation requires fresh consent.
+
+Talos checks retained receipts before changing the store, including a version left by an interrupted first install. Keep a native ID within the [removal limit](../decisions/126-managed-bundle-uninstall.md) of 64 version directories, including receipts left after uninstall. At that limit Talos refuses a new version. Existing versions remain subject to the usual checks.
+
+[ADR-137](../decisions/137-native-offline.md) assigns schema 5 to native approvals, receipts and selections. A schema 4 removal record can retain a schema 5 receipt. Earlier hosts reject these records. Keep a compatible build for recovery and a separate private store per target. Before downgrading, switch to a separate store or restore the previous host with its matching untouched store. Never edit schema numbers, erase history or change a stored ID between native and portable packages.
 
 ## Independent publishers
 
@@ -114,7 +144,7 @@ For an active selection, status checks the local TBND file and the stored eviden
 |---|---|
 | `removed` | The operator deselected the package. Check the uninstall preview for any remaining payloads and inspect the exclusion separately. |
 | `unselected` | No committed selection. Trust may already have advanced. Inspect the recorded root before retrying. |
-| `eligible` | The selected TBND file matches the locally known, unexpired signed record. Session use requires a separate decision. |
+| `eligible` | The selected TBND file matches the locally known, unexpired signed record. Only supported languages can be chosen separately for a session. |
 | `withdrawn` | Current metadata omits or no longer matches this release. Select an eligible upgrade. |
 | `expired` | Check the clock and obtain renewed metadata under the trusted chain. |
 | `incomplete` | An update stopped before the full chain was verified or the evidence is inconsistent. Obtain a complete current copy. |

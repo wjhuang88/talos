@@ -709,8 +709,16 @@ For [ADR-136](../decisions/136-native-tbnd-inspection.md), the CLI and Kit call
 `talos_plugin::archive::inspect_native` on an explicit file and expected target. It shares the
 TBND v1 framing, payload checks, limits and target list. A separate closed schema 4 describes
 native helpers and their resources. The Rust `object` reader checks executable headers and load
-tables in memory. Only the complete static report leaves this path. Signed admission continues
-to require a portable target and schema 3. The inspection target cannot change host selection.
+tables in memory. Only the complete static report leaves this path. The inspection target
+cannot change host selection.
+
+[ADR-137](../decisions/137-native-offline.md) adds `signed::native` for the local `--native`
+profile. The shared verifier selects the running build's exact OS, CPU and ABI from the signed
+index. It checks the whole-file digest and runs the same schema 4 validator before storing an
+intact archive. Native consent, receipts and selections use schema 5. The ID keeps its target
+across upgrades, interrupted publication, rollback and removal. Discovery checks component
+conflicts and keeps helpers out of language binding. Existing portable entry points and HTTPS
+still require a schema 3 language package. No path here extracts or starts a native program.
 
 The CLI enables `talos-plugin/signed-bundles` for [offline administration](OFFLINE-BUNDLES.md)
 before model setup. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) restricts

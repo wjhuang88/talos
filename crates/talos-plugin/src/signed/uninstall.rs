@@ -152,7 +152,7 @@ fn inspect<'a>(root: &'a Path, id: &'a str, guard: &Guard<'_>) -> Result<Preview
     let mut names = BTreeMap::new();
     for entry in fs::read_dir(&dir)? {
         guard.check()?;
-        if names.len() >= 64 {
+        if names.len() >= store::MAX_VERSIONS {
             return Err(Error::Limit);
         }
         let name = entry?.file_name().into_string().map_err(|_| Error::Path)?;
@@ -174,6 +174,7 @@ fn inspect<'a>(root: &'a Path, id: &'a str, guard: &Guard<'_>) -> Result<Preview
         let item = inspect_version(
             &path,
             &name,
+            &record.last().release.custom.target,
             required.remove(name.as_str()),
             &trust,
             index,
@@ -205,6 +206,7 @@ fn inspect<'a>(root: &'a Path, id: &'a str, guard: &Guard<'_>) -> Result<Preview
 fn inspect_version(
     path: &Path,
     name: &str,
+    target: &str,
     selected: Option<&store::Receipt>,
     trust: &Trust,
     index: &super::profile::Envelope,
@@ -225,13 +227,7 @@ fn inspect_version(
     if !receipt {
         return Err(Error::State);
     }
-    let stored: store::Receipt =
-        local::record(&path.join("receipt.json"), store::RECORD_LIMIT, guard)?
-            .ok_or(Error::State)?;
-    stored.validate(trust)?;
-    if stored.version() != name {
-        return Err(Error::Identity);
-    }
+    let stored = store::Receipt::read_version(path, name, target, trust, guard)?;
     if let Some(selected) = selected {
         selected.check_retained(&stored)?;
         if !present {
@@ -246,7 +242,7 @@ fn inspect_version(
     }
     if present {
         let bytes = local::read(&path.join("bundle.tbnd"), target.length, guard)?;
-        target.admit(&bytes, guard)?;
+        target.admit_stored(&bytes, guard)?;
     }
     Ok(Version {
         version: name.to_owned(),

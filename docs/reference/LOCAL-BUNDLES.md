@@ -25,6 +25,9 @@ Either command works independently. Both print the same report for the same byte
 
 The commands reject a different target, final symlink, wrong suffix, inconsistent executable header or damaged payload. A failure returns nonzero without a success report. Check the build and [manifest](../decisions/136-native-tbnd-inspection.md#manifest) before retrying. Use the [Kit guide](../../crates/talos-plugin-testkit/README.md#inspect-a-native-archive) for the target list and limits. Static checks cannot establish publisher trust or runtime compatibility. Native packages cannot be installed with the language installer. Inspection bypasses the store and works offline before model setup.
 
+To keep an archive from a signed repository, follow [Store a native Bundle](OFFLINE-BUNDLES.md#store-a-native-bundle).
+Only `inspect-native` lets you specify a different target. Installation chooses the running build automatically.
+
 ## Read the report
 
 `list` prints JSON for managed sources only. It includes Rust and Python even when absent, plus any other local IDs and operator exclusions. A combined test package keeps its own ID. The TUI adds current session observations to `/plugins` alongside the existing loaded package and MCP sections. Open **Settings** in [Desktop live mode](../../crates/talos-desktop/README.md) to check the default managed store. Choose **Refresh** after changing it. The [SDK](RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) requires an explicit feature and root.
@@ -38,8 +41,10 @@ The commands reject a different target, final symlink, wrong suffix, inconsisten
 | `evidence` | Local state described below. `reported` denotes a host-supplied registration or directory. |
 | `exclusion` | The operator's `disabled` or `removed` intent. Null means no observed entry. Check for policy errors before interpreting it. |
 | `conflict` | Different sources with the same component ID. Identical canonical directory and component pairs count once. A shared language name alone does not cause a collision. No source wins by order. |
-| `eligible` | True only for a verified managed selection with a complete inventory, no exclusion and no conflict. Null indicates uncertainty or a source outside managed eligibility. |
+| `eligible` | True only for a verified managed WASM selection with a complete inventory, no exclusion and no conflict. Null indicates uncertainty or a source outside managed eligibility. |
 | `loaded` | Null without session evidence. In the TUI a managed row matches a bound package ID and version. The next operation still requires local admission. |
+
+An intact, signed native selection can have `eligibility=eligible` in `status` and `carrier=helper`, `eligible=false` in a complete `list` report. The first describes the signed release. The second rules out session use. Helper IDs still participate in component conflict checks.
 
 No command here activates a provider, executes a helper, probes a WASM function, downloads metadata, modifies a lock file or grants permission. The check uses cached roles and cannot see subsequent remote withdrawals. A future operation must revalidate its own inputs.
 

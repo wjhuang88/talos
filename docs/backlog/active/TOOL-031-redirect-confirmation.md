@@ -1,0 +1,52 @@
+# TOOL-031 Confirm a tool's HTTP 302 before the next request
+
+Status: Refinement / Unclaimed
+
+Source: [#1389](https://github.com/wjhuang88/talos/issues/1389)
+
+Type: Product and permission Story
+
+Parent Epic: None
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | TOOL-031 require fresh user confirmation for each HTTP 302 in ordinary network tools |
+| Claimed At | Not applicable |
+| Source Issue | #1389 |
+| Governance Claim PR | Not applicable |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-17 |
+| Handoff / Release Condition | Demonstrate zero requests to the next destination until the user confirms that hop. |
+
+## Requirement
+
+An operator who allows a model to call `fetch_url`, `http_request` or `save_url` must see a fresh decision before the tool follows an HTTP 302. The current clients follow redirects under the original invocation. Existing tests exercise that behavior. This record changes no runtime policy.
+
+The host owns the decision. A URL, model response, initial tool approval or permissive automatic mode cannot answer it. Show the original and proposed destination, any change of origin or method, and relevant data or file effects. Redact credentials and sensitive query values. Bind approval to the full resolved destination, effective method, payload, tool invocation and current policy. Expire it on use, cancellation, change or timeout. Keep destination checks, request limits and write permissions in force.
+
+## Acceptance
+
+| Situation | Expected behavior |
+|---|---|
+| Same-origin, relative or cross-origin 302 | Pause before contacting the next destination. Show the resolved change. A fresh user confirmation allows only that hop. |
+| Another redirect, stale answer or different operation | Repeat the decision for each 302. Reject replay or a changed request. Preserve the configured hop limit. |
+| Denied destination, sensitive headers, unsafe replay or a disallowed scheme | Stop without sending the redirected request. User consent cannot waive mandatory checks. Never forward credentials to another origin. |
+| Rejection, cancellation, timeout, missing prompt or noninteractive request | Stop before the next request and before writing the destination. Preserve any existing file. |
+| A direct success or a system-owned official download | No tool redirect prompt. [Official Bundle delivery](PLUGIN-002-official-bundle-delivery.md) owns its GitHub route independently. |
+
+## Decisions and verification
+
+Before activation, define how each interactive client obtains and correlates the decision, how automation reports a required decision, how method changes and other redirect codes interact, and how to preserve the public tool API. Keep provider authentication, search transports, browser navigation, third-party integrations and system requests with their own owners. Require independent permission, security and API review.
+
+Use controlled HTTP fixtures and count requests at both destinations, including two successive redirects. Test rejection and approval through actual host permission handling. Check logs, previews, transcript and final errors for sensitive values. Verify the file identity before and after a declined save. Run locked affected-crate tests, workspace preflight, applicable native CI and both governance validators. Update both READMEs and client permission documentation when behavior ships.
+
+## Required Reads
+
+Read [collaboration](../../sop/AGENT-COLLABORATION.md), [permission triage](../../decisions/069-model-first-permission-triage.md), [ordinary HTTP tests](../../../crates/talos-agent/src/tests/ordinary_http_auto.rs), [save tests](../../../crates/talos-agent/src/tests/save_url_auto.rs) and the [fetch](../../../crates/talos-tools/src/fetch_url.rs), [request](../../../crates/talos-tools/src/http_request.rs) and [save](../../../crates/talos-tools/src/save_url.rs) implementations. Use a separate effective implementation claim.
