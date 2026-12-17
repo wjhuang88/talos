@@ -1,6 +1,6 @@
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Pause before the twenty-first identical consecutive call.
 
-[I388](I388-native-offline.md) / [PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md) under #1189 is in Review after the merge of [#1387](https://github.com/wjhuang88/talos/pull/1387). The host selects, verifies and stores a native archive offline without launching it. See the [inventory](I388-native-offline.md#inventory-and-dependencies) and [ADR-137](../decisions/137-native-offline.md).
+[I388](I388-native-offline.md) / [PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md) under #1189 completed in [#1388](https://github.com/wjhuang88/talos/pull/1388) at `7b5bf2e8` after the merge of [#1387](https://github.com/wjhuang88/talos/pull/1387). The host selects, verifies and stores a native archive offline without launching it. See the [inventory](I388-native-offline.md#inventory-and-dependencies) and [ADR-137](../decisions/137-native-offline.md).
 
 [I387](I387-native-tbnd-inspection.md) / [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under claim #1382 for #1189. Inspect a native helper and its resources in Talos and the standalone Kit.
 
