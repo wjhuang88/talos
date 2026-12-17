@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-S / #1189 saved language selection
 
-[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) proposes [I392](../iterations/I392-saved-languages.md) for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
+[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) enters In Progress under [I392](../iterations/I392-saved-languages.md) on merge of #1400 for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
 
 ## Open Issue Matrix
 

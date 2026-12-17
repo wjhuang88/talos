@@ -1,6 +1,6 @@
 # I392 Use a saved language on the first matching request
 
-Status: Planned
+Status: Active on merge of #1400
 
 [PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) proposes a new selection lifetime under [ADR-140](../decisions/140-saved-languages.md). Preserve I374's invocation-only contract. Start implementation from the effective governance merge or a later main.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-S local startup choices and lazy use of installed Rust and Python in CLI and TUI |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-17 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1400 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1400](https://github.com/wjhuang88/talos/pull/1400) requires independent security and API review, applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify restart, first use, revocation, version changes and recovery with both signed languages. |
