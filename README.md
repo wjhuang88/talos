@@ -1422,6 +1422,12 @@ prompt cache prefix remain stable. Restart the session after changing MCP config
 Streamable HTTP resumable sessions and long-lived server-to-client notification channels are not
 yet supported.
 
+For source builds, use an MCP server that supports the `initialize` handshake through
+`2025-11-25`. Earlier supported versions can still be negotiated. A peer that requires
+the `2026-07-28` lifecycle needs a separate protocol migration. If a server returns malformed
+HTTP data, Talos reports a transport failure or HTTP status without copying the body into
+the diagnostic.
+
 ## Embedding Talos In Rust
 
 Version 0.10.1 adds a single-direct-Talos-dependency SDK: custom providers,

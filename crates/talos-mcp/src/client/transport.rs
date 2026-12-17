@@ -6,6 +6,8 @@ use std::sync::Arc;
 
 use futures_util::StreamExt;
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
+use rmcp::model::{ClientConfig, ClientResult, ProtocolVersion, ServerNotification, ServerRequest};
+use rmcp::service::{NotificationContext, RequestContext, RoleClient, Service};
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -43,7 +45,37 @@ pub struct RpcResponse {
     pub error: Option<RpcErrorBody>,
 }
 
-type ClientService = rmcp::service::RunningService<rmcp::RoleClient, rmcp::model::ClientInfo>;
+type ClientService = rmcp::service::RunningService<RoleClient, HandshakeClient>;
+
+// ClientConfig advertises one version but its default Service accepts every SDK version.
+// Limit negotiation before rmcp acknowledges the peer with notifications/initialized.
+struct HandshakeClient(ClientConfig);
+
+impl Service<RoleClient> for HandshakeClient {
+    fn get_info(&self) -> ClientConfig {
+        self.0.clone()
+    }
+
+    fn supported_protocol_versions(&self) -> std::borrow::Cow<'static, [ProtocolVersion]> {
+        std::borrow::Cow::Borrowed(crate::handshake_versions())
+    }
+
+    async fn handle_request(
+        &self,
+        request: ServerRequest,
+        context: RequestContext<RoleClient>,
+    ) -> std::result::Result<ClientResult, rmcp::ErrorData> {
+        self.0.handle_request(request, context).await
+    }
+
+    async fn handle_notification(
+        &self,
+        notification: ServerNotification,
+        context: NotificationContext<RoleClient>,
+    ) -> std::result::Result<(), rmcp::ErrorData> {
+        self.0.handle_notification(notification, context).await
+    }
+}
 
 type StartFuture = futures_util::future::BoxFuture<
     'static,
@@ -254,24 +286,24 @@ impl McpTransport {
                     .map_err(|e| rpc_error(&session.server, "initialize", e))?,
                 Connection::Http(client, config) => {
                     use rmcp::ServiceExt;
-                    client_info()
+                    HandshakeClient(client_info())
                         .serve(rmcp::transport::StreamableHttpClientTransport::with_client(
                             client, config,
                         ))
                         .await
-                        .map_err(|error| rpc_error(&session.server, "initialize", error))?
+                        .map_err(|error| initialization_error(&session.server, error))?
                 }
             };
             Ok(result)
         })
     }
 
-    fn error(&self, method: &str, error: impl std::fmt::Display) -> McpError {
-        McpError::Rpc {
-            server: self.session.server.clone(),
-            method: method.into(),
-            message: error.to_string(),
-        }
+    fn error(&self, method: &str, error: rmcp::ServiceError) -> McpError {
+        let message = match error {
+            rmcp::ServiceError::TransportSend(error) => transport_failure(&error),
+            other => other.to_string(),
+        };
+        rpc_error(&self.session.server, method, message)
     }
 
     pub(super) async fn initialize(&self) -> Result<()> {
@@ -342,11 +374,53 @@ fn rpc_error(server: &str, method: &str, error: impl std::fmt::Display) -> McpEr
     }
 }
 
-fn client_info() -> rmcp::model::ClientInfo {
-    rmcp::model::ClientInfo::new(
+fn initialization_error(server: &str, error: rmcp::service::ClientInitializeError) -> McpError {
+    use rmcp::service::ClientInitializeError;
+    let message = match error {
+        ClientInitializeError::TransportError { error, .. } => transport_failure(&error),
+        ClientInitializeError::NoCompatibleProtocolVersion { .. } => {
+            "Unsupported MCP protocol version".to_owned()
+        }
+        _ => "Invalid MCP initialization response".to_owned(),
+    };
+    rpc_error(server, "initialize", message)
+}
+
+// rmcp may include a response excerpt or URL in its HTTP diagnostics.
+fn transport_failure(error: &rmcp::transport::DynamicTransportError) -> String {
+    use rmcp::transport::streamable_http_client::StreamableHttpError;
+    match error
+        .error
+        .downcast_ref::<StreamableHttpError<reqwest::Error>>()
+    {
+        Some(StreamableHttpError::HttpStatus(status)) => format!("HTTP {}", status.status),
+        Some(StreamableHttpError::AuthRequired(_)) => "HTTP 401".to_owned(),
+        Some(StreamableHttpError::InsufficientScope(_)) => "HTTP 403".to_owned(),
+        Some(StreamableHttpError::UnexpectedServerResponse(message)) => {
+            // The SDK exposes some status codes only as "HTTP <status>: <body>".
+            if let Some(status) = message
+                .strip_prefix("HTTP ")
+                .and_then(|tail| tail.get(..3))
+                .and_then(|digits| reqwest::StatusCode::from_bytes(digits.as_bytes()).ok())
+            {
+                return format!("HTTP {}", status.as_u16());
+            }
+            "Invalid MCP HTTP response".to_owned()
+        }
+        Some(StreamableHttpError::ResponseBodyTooLarge { .. }) => {
+            "MCP HTTP response too large".to_owned()
+        }
+        Some(_) => "MCP HTTP transport failed".to_owned(),
+        None => "MCP transport failed".to_owned(),
+    }
+}
+
+fn client_info() -> ClientConfig {
+    ClientConfig::new(
         Default::default(),
         rmcp::model::Implementation::new("talos", env!("CARGO_PKG_VERSION")),
     )
+    .with_protocol_version(crate::INITIALIZE_VERSION)
 }
 
 /// Stdio and legacy SSE historically admit peers that explicitly reject initialize.
@@ -358,7 +432,7 @@ async fn start_compatible_service<T: rmcp::transport::Transport<rmcp::RoleClient
         ClientRequest, ErrorCode, InitializeRequest, InitializedNotification, ServerResult,
     };
     let info = client_info();
-    let service = rmcp::service::serve_directly(info.clone(), transport, None);
+    let service = rmcp::service::serve_directly(HandshakeClient(info.clone()), transport, None);
     if initialize {
         match service
             .send_request(ClientRequest::InitializeRequest(InitializeRequest::new(
@@ -366,7 +440,9 @@ async fn start_compatible_service<T: rmcp::transport::Transport<rmcp::RoleClient
             )))
             .await
         {
-            Ok(ServerResult::InitializeResult(result)) => {
+            Ok(ServerResult::InitializeResult(result))
+                if crate::handshake_versions().contains(&result.protocol_version) =>
+            {
                 service.set_peer_info(result.into());
                 service
                     .send_notification(InitializedNotification::default().into())
@@ -544,6 +620,40 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
+    async fn initialize_rejects_versions_outside_the_handshake() {
+        use tokio::io::{AsyncBufReadExt, BufReader};
+
+        for version in ["2026-07-28", "2099-01-01"] {
+            let (client, server) = tokio::io::duplex(4096);
+            let (reader, writer) = tokio::io::split(client);
+            let transport = McpTransport::from_io("fixture".into(), reader, writer);
+            let mut peer = BufReader::new(server);
+            let reply = async {
+                let mut line = String::new();
+                peer.read_line(&mut line).await.expect("initialize");
+                let request: Value = serde_json::from_str(&line).expect("request");
+                assert_eq!(request["method"], "initialize");
+                assert_eq!(request["params"]["protocolVersion"], "2025-11-25");
+                let response = serde_json::json!({
+                    "jsonrpc": "2.0", "id": request["id"],
+                    "result": {"protocolVersion":version,"capabilities":{},
+                        "serverInfo":{"name":"fixture","version":"1"}}
+                });
+                peer.get_mut()
+                    .write_all(format!("{response}\n").as_bytes())
+                    .await
+                    .expect("reply");
+            };
+            let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                tokio::join!(transport.initialize(), reply)
+            })
+            .await
+            .expect("handshake completed");
+            assert!(matches!(result, Err(McpError::Rpc { .. })));
+        }
+    }
+
+    #[tokio::test]
     async fn silent_server_times_out_and_removes_pending_request() {
         let (client, _server) = tokio::io::duplex(256);
         let (reader, writer) = tokio::io::split(client);
@@ -594,6 +704,7 @@ mod tests {
                     write_http_response(&mut socket, "application/json", "{}").await;
                     let result = match method {
                         "initialize" => {
+                            assert_eq!(msg["params"]["protocolVersion"], "2025-11-25");
                             json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}})
                         }
                         "notifications/initialized" => continue,
@@ -692,6 +803,7 @@ mod tests {
                 let method = msg["method"].as_str().expect("method");
                 let mut extra = String::new();
                 let result = if method == "initialize" {
+                    assert_eq!(msg["params"]["protocolVersion"], "2025-11-25");
                     assert_eq!(header("mcp-session-id"), None);
                     extra = format!("Mcp-Session-Id: {session}\r\n");
                     json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}})

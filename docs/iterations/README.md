@@ -1,4 +1,4 @@
-[I390](I390-rmcp-upgrade.md) becomes Active on merge of #1395 for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
+[I390](I390-rmcp-upgrade.md) is in Review under claim #1395 at `4b76b328` for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
 
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Pause before the twenty-first identical consecutive call.
 
