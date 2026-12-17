@@ -28,6 +28,8 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 ## Current Decision Gates
 
+[ADR-139](139-tool-redirect-confirmation.md) is proposed for [I391](../iterations/I391-confirm-http-redirect.md) under #1389. Each HTTP 302 in the three ordinary tools requires a new user decision before the next request. System-managed downloads retain their own policy.
+
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
 | [138: GitHub Release assets](138-github-bundle-delivery.md) | Accepted | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |

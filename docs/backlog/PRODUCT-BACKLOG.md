@@ -1,6 +1,6 @@
 [SEARCH-001-M](active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed for provider plugins under #624. [Required reads](active/SEARCH-001-M-provider-plugins.md#required-reads).
 
-[TOOL-031](active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is in Refinement and unclaimed. Require a new decision before an ordinary network tool follows a 302. [Required reads](active/TOOL-031-redirect-confirmation.md#required-reads).
+[TOOL-031](active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) enters In Progress under [I391](../iterations/I391-confirm-http-redirect.md) on merge of #1398. Require a new decision before an ordinary network tool follows a 302. [Required reads](active/TOOL-031-redirect-confirmation.md#required-reads).
 
 [AGENT-006](active/AGENT-006-repeated-tool-calls.md) / [I386](../iterations/I386-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count. [Required reads](active/AGENT-006-repeated-tool-calls.md#required-reads).
 
