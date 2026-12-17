@@ -57,4 +57,6 @@ Review 6328270743 BLOCK on `c2924b8fe9c260e04e805580abc06c1c0e8f1f67`: terminal 
 
 ## Completion
 
+Completion Commit: `937fb17aa8b9ee4d4044fc68f833469adf23d519`
+
 Implementation merged via #1293 at `937fb17aa8b9ee4d4044fc68f833469adf23d519`; accepted head `2a4458dfa8316685c86e75ed680df55e29667439`. CI #5749 attempt 2: 12/12 successful, including both governance validators. First-attempt Windows Desktop failures passed on retry; root cause undetermined. [Independent re-review ACCEPT](https://github.com/wjhuang88/talos/pull/1293#issuecomment-7719215076) and separate maintainer authorization recorded on PR. Offline acceptance only; deployed wire, rights and regional evidence remain unqualified. #848/#624 stay open. Claim closes upon this governance merge.
