@@ -30,6 +30,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
+| [#1389](https://github.com/wjhuang88/talos/issues/1389) | Confirm each tool HTTP 302 before the next request | [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) | Refinement / Unclaimed | Intake only. System-owned requests have a separate policy. |
 | [#1363](https://github.com/wjhuang88/talos/issues/1363) | Windows console flashes during non-interactive GUI launches | [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) | Complete | I384 merged in #1368. Local Windows validation accepted. Original window owner unknown. |
 | [#1341](https://github.com/wjhuang88/talos/issues/1341) | Windows command startup with inherited private entries | [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) | Complete | I379 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories. |
 | [#1336](https://github.com/wjhuang88/talos/issues/1336) | Remove the cumulative tool call limit | [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) | Complete | I378 merged in #1342 (`3e0e06f5`). Repeated-call protection and cancellation remain active. |
