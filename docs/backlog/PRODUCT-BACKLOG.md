@@ -10,6 +10,8 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
+[PLUGIN-002-S](active/PLUGIN-002-S-saved-languages.md) / [I392](../iterations/I392-saved-languages.md) is proposed under #1189 for offline startup selection and lazy language use in CLI and TUI. [Required reads](active/PLUGIN-002-S-saved-languages.md#required-reads).
+
 [TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
 
 [AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). A turn can complete more than 50 distinct calls.

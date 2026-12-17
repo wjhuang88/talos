@@ -26,6 +26,10 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-S / #1189 saved language selection
+
+[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) proposes [I392](../iterations/I392-saved-languages.md) for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
+
 ## Open Issue Matrix
 
 | Issue | Summary | Owner | Owner Status | Disposition |
