@@ -837,6 +837,72 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn terminal_redirects_cannot_reuse_an_answer_after_cancellation() {
+        let (resolver, mut requests) = terminal_approval_channel();
+        let state = PermissionSessionState::new(PermissionEngine::new());
+        let profile = [ToolPermissionFacet::with_resource(
+            ToolNature::Network,
+            "example.org",
+            ToolResourceKind::Domain,
+        )
+        .with_description("HTTP 302 to https://example.org")];
+        let context = PermissionContext::new(
+            PermissionMode::Interactive,
+            InteractionCapability::Available,
+        );
+        let args = serde_json::json!({"redirect":"HTTP 302 to https://example.org"});
+        let probe =
+            PermissionRequest::native("fetch_url", &profile, &args).with_transitive_effects();
+        let snapshot = state.state_snapshot().expect("state");
+        let request = PermissionApprovalRequest {
+            tool_name: "fetch_url".into(),
+            provenance: ToolProvenance::Native,
+            arguments: args.clone(),
+            summary_fields: vec!["redirect".into()],
+            preview: state.try_preview_once(&probe, &context).expect("preview"),
+            binding: PermissionBinding {
+                session_id: snapshot.session_id.stable_id(),
+                revisions: snapshot.revisions.as_array(),
+                mode: context.mode(),
+                interaction: context.interaction(),
+            },
+        };
+        let ask = || {
+            let resolver = resolver.clone();
+            let request = request.clone();
+            tokio::spawn(async move {
+                resolver
+                    .resolve_http_redirect(request, Duration::from_secs(5))
+                    .await
+            })
+        };
+        let first = ask();
+        let stale = requests.recv().await.expect("first");
+        first.abort();
+        assert!(first.await.expect_err("cancelled").is_cancelled());
+        let second = ask();
+        let fresh = requests.recv().await.expect("second");
+        assert_ne!(stale.id, fresh.id);
+        assert!(
+            stale
+                .response
+                .send(ApprovalObservation::observed_human(
+                    ApprovalChoice::ApproveOnce
+                ))
+                .is_err()
+        );
+        assert!(!second.is_finished());
+        fresh
+            .response
+            .send(ApprovalObservation::user_cancelled())
+            .expect("reply");
+        assert_eq!(
+            second.await.expect("join").expect("response"),
+            ApprovalObservation::user_cancelled()
+        );
+    }
+
+    #[tokio::test]
     async fn expired_terminal_request_cannot_consume_input_and_next_request_resolves() {
         let (resolver, mut requests) = terminal_approval_channel();
         let first_resolver = resolver.clone();

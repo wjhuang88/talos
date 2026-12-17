@@ -528,10 +528,16 @@ not undo completed effects. Unknown jobs and externally replaced registrations d
 not gain this Auto route; explicit Deny and mandatory-human policy remain authoritative.
 
 Product-owned `bash`/`powershell`, `exec`, `fetch_url` and ordinary `http_request` requests can
-receive one-use Auto approval of the complete invocation and its transitive effects.
-`fetch_url` review discloses constructor and timeout-override redirect limits separately;
-its body limit truncates displayed content after buffering the complete response,
-so it is not a transfer or memory cap.
+receive one-use Auto approval for the initial invocation. Each HTTP 302 from
+`fetch_url`, `http_request` or `save_url` pauses before the next request, even on the
+same site. Review the two origins, method and file effect. The prompt hides paths and
+queries. Decline unexpected changes. Choosing **Always approve** on this prompt covers
+only this hop. Closing the prompt, timing out or having no interactive handler stops
+the redirect before the request or file write. The standard readline REPL has no HTTP tools.
+[Official package downloads](docs/decisions/138-github-bundle-delivery.md) handle their own redirects.
+
+`fetch_url` uses the configured redirect limit even with a custom timeout. Its body
+reader retains up to one extra byte to detect truncation. Transport buffers can be larger.
 Review binds the exact arguments, current intent, implementation configuration and
 starting directory identity where applicable. Commands may run other programs,
 change files and access the network; HTTP may follow redirects and inherited proxies.

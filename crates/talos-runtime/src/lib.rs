@@ -2591,6 +2591,8 @@ pub async fn collect_until_turn_completed(
 #[cfg(test)]
 mod tests {
     mod builtin_registration;
+    #[cfg(feature = "shared-composition")]
+    mod http_redirect;
     mod network_invocation;
     mod session_todo;
     mod skill_disclosure;

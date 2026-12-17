@@ -35,11 +35,12 @@ async fn tool_with_download_action(
     });
     let tool = SaveUrlTool {
         client: reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
             .proxy(reqwest::Proxy::all(format!("http://{address}")).expect("proxy"))
             .timeout(Duration::from_secs(5))
             .build()
-            .expect("client"),
+            .ok(),
         max_body_bytes: DEFAULT_MAX_BODY_BYTES,
         recovery: Default::default(),
     };

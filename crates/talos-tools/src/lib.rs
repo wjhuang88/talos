@@ -70,6 +70,8 @@ pub mod file_tools;
 #[cfg(feature = "git")]
 pub mod git;
 #[cfg(feature = "network")]
+mod http_redirect;
+#[cfg(feature = "network")]
 pub mod http_request;
 #[cfg(feature = "image")]
 pub mod image_validation;

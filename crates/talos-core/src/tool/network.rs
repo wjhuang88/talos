@@ -8,6 +8,45 @@ use uuid::Uuid;
 
 use super::{ToolExecutionOutput, ToolPermissionFacet};
 
+/// Safe presentation of a single pending HTTP redirect (ADR-139).
+/// The caller retains the exact prepared request and must send that request
+/// only once, immediately after approval. Never put the raw Location, path,
+/// query, payload, headers or credentials in this projection.
+pub struct ToolHttpRedirect<'a> {
+    /// HTTP status from the current response.
+    pub status: u16,
+    /// Current ASCII origin with no user information.
+    pub from_origin: &'a str,
+    /// Resolved ASCII origin with no user information.
+    pub to_origin: &'a str,
+    /// Host from the parsed destination used for domain policy.
+    pub host: &'a str,
+    /// Method of the request that received the redirect.
+    pub previous_method: &'a str,
+    /// Method of the retained request.
+    pub method: &'a str,
+    /// Whether the preceding request carried a body. No payload is replayed.
+    pub dropped_body: bool,
+}
+
+/// Borrowed from one admitted built-in invocation. No reusable grant or
+/// response token is returned. Dropping the caller abandons this hop.
+#[async_trait]
+pub trait ToolHttpRedirectGate: Send + Sync {
+    /// Check the pending hop, requiring fresh human consent for each HTTP 302.
+    async fn allow(&self, hop: ToolHttpRedirect<'_>) -> bool;
+
+    /// Recheck the original save destination against the admitted workspace
+    /// and permission epoch. This never creates a file grant.
+    fn permits_save(
+        &self,
+        _grant: &super::ToolExecutionAuthorization,
+        _nature: super::ToolNature,
+    ) -> bool {
+        false
+    }
+}
+
 /// Content-free preparation failures. Never attach upstream/configuration diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum ToolNetworkPreparationError {

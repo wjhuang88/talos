@@ -1,6 +1,6 @@
 # TOOL-031 Confirm a tool's HTTP 302 before the next request
 
-Status: In Progress on merge of #1398
+Status: Review
 
 Source: [#1389](https://github.com/wjhuang88/talos/issues/1389)
 
@@ -20,14 +20,14 @@ Parent Epic: None
 | Source Issue | #1389 |
 | Governance Claim PR | #1398 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1398](https://github.com/wjhuang88/talos/pull/1398) requires independent technical, permission, security and API review, applicable checks and a separate maintainer decision. The implementation needs its own review and decision. |
+| Authorization Evidence | [Claim review](https://github.com/wjhuang88/talos/pull/1398#issuecomment-7804222488) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1398#issuecomment-7812135286) cover #1398 at `cbfc0796`. The implementation requires independent permission, security and API review and a separate maintainer decision. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-17 |
+| Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Demonstrate zero requests to the next destination until the user confirms that hop. |
 
 ## Requirement
 
-An operator who allows a model to call `fetch_url`, `http_request` or `save_url` must see a fresh decision before the tool follows an HTTP 302. The current clients follow redirects under the original invocation. Existing tests exercise that behavior. This record changes no runtime policy.
+An operator who allows a model to call `fetch_url`, `http_request` or `save_url` must see a fresh decision before the tool follows an HTTP 302. The original clients followed a 302 under the first invocation. The [implementation rehearsal](../../iterations/I391-confirm-http-redirect.md#local-rehearsal) checks both dispatch and refusal.
 
 The host owns the decision. A URL, model response, initial tool approval or permissive automatic mode cannot answer it. Show the original and proposed destination, any change of origin or method, and relevant data or file effects. Redact credentials and sensitive query values. Bind approval to the full resolved destination, effective method, payload, tool invocation and current policy. Expire it on use, cancellation, change or timeout. Keep destination checks, request limits and write permissions in force.
 
@@ -43,7 +43,7 @@ The host owns the decision. A URL, model response, initial tool approval or perm
 
 ## Decisions and verification
 
-[I391](../../iterations/I391-confirm-http-redirect.md) and [ADR-139](../../decisions/139-tool-redirect-confirmation.md) define the permission contract and validation. Claim and activation take effect only upon the reviewed merge of #1398.
+[I391](../../iterations/I391-confirm-http-redirect.md) and [ADR-139](../../decisions/139-tool-redirect-confirmation.md) define the permission contract and validation. [Claim #1398](https://github.com/wjhuang88/talos/pull/1398) took effect at `cbfc0796`.
 
 Before activation, define how each interactive client obtains and correlates the decision, how automation reports a required decision, how method changes and other redirect codes interact, and how to preserve the public tool API. Keep provider authentication, search transports, browser navigation, third-party integrations and system requests with their own owners. Require independent permission, security and API review.
 

@@ -53,18 +53,14 @@ pub struct SaveUrlInput {
 // ---------------------------------------------------------------------------
 
 pub struct SaveUrlTool {
-    client: reqwest::Client,
+    client: Option<reqwest::Client>,
     max_body_bytes: usize,
     recovery: std::sync::Arc<crate::file_tools::FileRecoveryStore>,
 }
 
 impl SaveUrlTool {
     pub fn new() -> Self {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::limited(5))
-            .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
-            .build()
-            .expect("reqwest Client builder should never fail with default config");
+        let client = crate::http_redirect::client();
 
         Self {
             client,
@@ -75,7 +71,12 @@ impl SaveUrlTool {
 }
 
 impl SaveUrlTool {
-    async fn download(&self, url: &str, limit: usize) -> Result<Vec<u8>, String> {
+    async fn download(
+        &self,
+        url: &str,
+        limit: usize,
+        gate: Option<&dyn talos_core::tool::ToolHttpRedirectGate>,
+    ) -> Result<Vec<u8>, String> {
         // Validate URL.
         let parsed_url = match reqwest::Url::parse(url) {
             Ok(url) => url,
@@ -97,13 +98,21 @@ impl SaveUrlTool {
             return Err(format!("SSRF guard blocked: {e}"));
         }
 
-        // Download.
-        let response = match self.client.get(url).send().await {
-            Ok(resp) => resp,
-            Err(e) => {
-                return Err(SaveUrlError::DownloadFailed(e.to_string()).to_string());
-            }
-        };
+        let client = self.client.as_ref().ok_or("HTTP client unavailable")?;
+        let request = client
+            .get(parsed_url)
+            .build()
+            .map_err(|_| "failed to build request")?;
+        let response = crate::http_redirect::send(
+            client,
+            request,
+            5,
+            Duration::from_secs(DEFAULT_TIMEOUT_SECS),
+            gate,
+            false,
+        )
+        .await
+        .map_err(|error| SaveUrlError::DownloadFailed(error.into()).to_string())?;
 
         let status = response.status();
         if !status.is_success() {
@@ -248,6 +257,28 @@ impl AgentTool for SaveUrlTool {
     }
 
     async fn execute(&self, input: Value) -> ToolResult {
+        self.run(input, None, &[]).await
+    }
+
+    async fn execute_with_http_redirects(
+        &self,
+        input: Value,
+        authorizations: &[talos_core::tool::ToolExecutionAuthorization],
+        gate: &dyn talos_core::tool::ToolHttpRedirectGate,
+    ) -> talos_core::tool::ToolExecutionOutput {
+        talos_core::tool::ToolExecutionOutput::from_result(
+            self.run(input, Some(gate), authorizations).await,
+        )
+    }
+}
+
+impl SaveUrlTool {
+    async fn run(
+        &self,
+        input: Value,
+        gate: Option<&dyn talos_core::tool::ToolHttpRedirectGate>,
+        grants: &[talos_core::tool::ToolExecutionAuthorization],
+    ) -> ToolResult {
         let retain_backup = match input.get("retain_backup") {
             None | Some(Value::Bool(false)) => false,
             Some(Value::Bool(true)) => true,
@@ -274,8 +305,27 @@ impl AgentTool for SaveUrlTool {
             );
         }
 
+        let path = if let Some(gate) = gate {
+            let Ok(path) = prepared::admitted_path(grants, ToolNature::Write) else {
+                return ToolResult::error("missing save authorization");
+            };
+            if !grants
+                .iter()
+                .any(|grant| gate.permits_save(grant, ToolNature::Write))
+                || ((retain_backup || recovery_id.is_some())
+                    && !grants.iter().any(|grant| {
+                        grant.normalized_path() == path
+                            && gate.permits_save(grant, ToolNature::Read)
+                    }))
+            {
+                return ToolResult::error("save permission changed");
+            }
+            path
+        } else {
+            PathBuf::from(&parsed.destination)
+        };
         if let Some(id) = recovery_id {
-            let path = match std::fs::canonicalize(&parsed.destination) {
+            let path = match std::fs::canonicalize(&path) {
                 Ok(path) => path,
                 Err(error) => return ToolResult::error(error.to_string()),
             };
@@ -286,7 +336,7 @@ impl AgentTool for SaveUrlTool {
         }
 
         let captured = if retain_backup {
-            let path = match std::fs::canonicalize(&parsed.destination) {
+            let path = match std::fs::canonicalize(&path) {
                 Ok(path) => path,
                 Err(error) => return ToolResult::error(error.to_string()),
             };
@@ -305,16 +355,41 @@ impl AgentTool for SaveUrlTool {
         } else {
             self.max_body_bytes
         };
-        let body_bytes = match self.download(&parsed.url, limit).await {
+        let target = if gate.is_some() {
+            match destination::Destination::capture(&path) {
+                Ok(target) => Some(target),
+                Err(error) => return ToolResult::error(error),
+            }
+        } else {
+            None
+        };
+        let guard = gate
+            .zip(target.as_ref())
+            .map(|(gate, destination)| destination::Guard {
+                gate,
+                destination,
+                grants,
+                nature: ToolNature::Write,
+            });
+        if guard.as_ref().is_some_and(|g| !g.valid()) {
+            return ToolResult::error("save permission changed");
+        }
+        let checkpoint = guard
+            .as_ref()
+            .map(|g| g as &dyn talos_core::tool::ToolHttpRedirectGate);
+        let body_bytes = match self.download(&parsed.url, limit, checkpoint).await {
             Ok(bytes) => bytes,
             Err(error) => return ToolResult::error(error),
         };
 
-        if let Some((path, before)) = captured {
-            if std::fs::canonicalize(&parsed.destination).ok().as_ref() != Some(&path) {
+        if guard.as_ref().is_some_and(|g| !g.valid()) {
+            return ToolResult::error("save destination or permission changed");
+        }
+        if let Some((original, before)) = captured {
+            if std::fs::canonicalize(&path).ok().as_ref() != Some(&original) {
                 return ToolResult::error("destination identity changed during download");
             }
-            return match self.recovery.replace(&path, &before, &body_bytes, None) {
+            return match self.recovery.replace(&original, &before, &body_bytes, None) {
                 Ok(id) => ToolResult::success(format!(
                     "saved {} bytes to {}; recovery_id: {id}",
                     body_bytes.len(),
@@ -324,8 +399,20 @@ impl AgentTool for SaveUrlTool {
             };
         }
 
-        // Write to file.
-        let dest_path = PathBuf::from(&parsed.destination);
+        if let Some(guard) = guard {
+            if let Err(error) = guard.destination.write(&body_bytes, || guard.valid()) {
+                return ToolResult::error(
+                    SaveUrlError::FileWriteFailed(error.to_string()).to_string(),
+                );
+            }
+            return ToolResult::success(format!(
+                "saved {} bytes to {}",
+                body_bytes.len(),
+                parsed.destination
+            ));
+        }
+
+        let dest_path = path;
         if let Some(parent) = dest_path.parent()
             && let Err(e) = tokio::fs::create_dir_all(parent).await
         {
@@ -349,7 +436,11 @@ async fn read_bounded_body(
     limit: usize,
 ) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "failed to read download body")?
+    {
         if chunk.len() > limit.saturating_sub(body.len()) {
             return Err(format!("response too large (max {limit} bytes)"));
         }
@@ -368,4 +459,5 @@ mod tests;
 #[cfg(test)]
 mod recovery_tests;
 
+mod destination;
 mod prepared;

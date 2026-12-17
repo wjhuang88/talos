@@ -543,6 +543,15 @@ LLM Request -> [ Approval ] -> [ Sandbox ] -> [ Execute ] -> [ Retry ]
 3. **Execute**: The tool runs inside the sandbox.
 4. **Retry**: If the tool fails with a transient error, the pipeline can attempt a recovery or ask the LLM to fix the input.
 
+For the three built-in [ordinary HTTP tools](../decisions/139-tool-redirect-confirmation.md),
+the tool retains each prepared redirect request in memory. The agent rechecks the
+destination against the live permission session and hooks. Each 302 requires a
+fresh human decision through the host's one-use channel. Auto delegates this decision
+directly. The transport drops caller headers on an origin change and refuses unsafe
+replay. All hops share the request deadline. The save tool rechecks the original target
+and authority before writing. Recoverable writes still require a separate admission.
+System-managed GitHub package delivery follows [ADR-138](../decisions/138-github-bundle-delivery.md).
+
 Permission checks use invocation-specific profiles. A simple tool exposes one facet derived from
 `ToolNature`; a hybrid tool exposes every risk surface through `ToolPermissionFacet` plus a
 resource kind such as path, domain, command, or remote. The permission engine evaluates all facets

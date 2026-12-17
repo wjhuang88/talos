@@ -2210,6 +2210,17 @@ impl AutoPermissionResolver {
 
 #[async_trait]
 impl ApprovalResolver for AutoPermissionResolver {
+    async fn resolve_http_redirect(
+        &self,
+        request: PermissionApprovalRequest,
+        remaining: Duration,
+    ) -> Result<crate::permission_pipeline::ApprovalObservation, ApprovalResolverError> {
+        // No automatic assessment or rolling history for server-supplied routes.
+        self.fallback
+            .resolve_http_redirect(request, remaining)
+            .await
+    }
+
     async fn resolve_builtin_file_mutation(
         &self,
         request: PermissionApprovalRequest,

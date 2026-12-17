@@ -2,7 +2,7 @@
 
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
-[TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) enters In Progress under [I391](iterations/I391-confirm-http-redirect.md) on merge of #1398 for fresh user confirmation of tool HTTP 302 redirects. Official package delivery stays separate.
+[TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is in Review under [I391](iterations/I391-confirm-http-redirect.md) and claim #1398 for fresh user confirmation of tool HTTP 302 redirects. Official package delivery stays separate.
 
 [I386](iterations/I386-repeated-tool-calls.md) / [AGENT-006](backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count.
 

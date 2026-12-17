@@ -218,6 +218,7 @@ async fn retargeted_input_link_cannot_redirect_capture_or_later_write() {
         .expect("proxy");
     let tool = SaveUrlTool {
         client: reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
             .proxy(
                 reqwest::Proxy::all(format!(
@@ -227,7 +228,7 @@ async fn retargeted_input_link_cannot_redirect_capture_or_later_write() {
                 .expect("proxy"),
             )
             .build()
-            .expect("client"),
+            .ok(),
         max_body_bytes: DEFAULT_MAX_BODY_BYTES,
         recovery: Default::default(),
     };

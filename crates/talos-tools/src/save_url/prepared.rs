@@ -42,6 +42,7 @@ pub(super) fn prepare(
 }
 
 struct Images {
+    target: destination::Destination,
     path: PathBuf,
     before: Vec<u8>,
     after: Vec<u8>,
@@ -62,6 +63,7 @@ impl PreparedSave {
     async fn advance(
         mut self: Box<Self>,
         admission: Box<dyn std::any::Any + Send>,
+        gate: Option<&dyn talos_core::tool::ToolHttpRedirectGate>,
     ) -> Result<PreparedNormalStage, String> {
         let proof = admission
             .downcast::<AdmittedInvocation>()
@@ -81,7 +83,7 @@ impl PreparedSave {
         let path = admitted_path(&authorizations, ToolNature::Read)?;
         if let Some(images) = &self.images {
             let write_path = admitted_path(&authorizations, ToolNature::Write)?;
-            if path != images.path || write_path != images.path {
+            if path != images.path || write_path != images.path || !images.target.current() {
                 return Err("destination identity changed after download".into());
             }
             let id = self
@@ -97,6 +99,16 @@ impl PreparedSave {
                 ),
             )));
         }
+        let target = destination::Destination::capture(&path)?;
+        let guard = gate.map(|gate| destination::Guard {
+            gate,
+            destination: &target,
+            grants: &authorizations,
+            nature: ToolNature::Read,
+        });
+        if guard.as_ref().is_some_and(|g| !g.valid()) {
+            return Err("destination or permission changed before download".into());
+        }
         let before = crate::file_tools::read_bounded_regular_file(&path)
             .map_err(|e| e.to_string())?
             .0;
@@ -107,8 +119,14 @@ impl PreparedSave {
                 self.tool
                     .max_body_bytes
                     .min(talos_core::tool::MAX_FILE_MUTATION_REVIEW_BYTES),
+                guard
+                    .as_ref()
+                    .map(|g| g as &dyn talos_core::tool::ToolHttpRedirectGate),
             )
             .await?;
+        if !target.current() || guard.as_ref().is_some_and(|g| !g.valid()) {
+            return Err("destination or permission changed during download".into());
+        }
         self.identity = PreparedPlanIdentity::new();
         // Binary images retain human approval rather than being truncated or recoded.
         if let (Ok(before), Ok(after)) = (std::str::from_utf8(&before), std::str::from_utf8(&after))
@@ -126,6 +144,7 @@ impl PreparedSave {
             );
         }
         self.images = Some(Images {
+            target,
             path,
             before,
             after,
@@ -146,7 +165,7 @@ impl PreparedSave {
 
 // The proof covers exactly one path per nature. Use its normalized target;
 // never reinterpret relative input against ambient process cwd.
-fn admitted_path(
+pub(super) fn admitted_path(
     authorizations: &[talos_core::tool::ToolExecutionAuthorization],
     nature: ToolNature,
 ) -> Result<PathBuf, String> {
@@ -177,6 +196,7 @@ impl PreparedNormalToolInvocation for PreparedSave {
             "stage": "capture_existing_file_and_download_without_writes",
             "backend": "reqwest",
             "redirect_limit": 5,
+            "http_302": "requires fresh human approval before every next request",
             "timeout_secs": DEFAULT_TIMEOUT_SECS,
             "maximum_download_bytes": self.tool.max_body_bytes.min(talos_core::tool::MAX_FILE_MUTATION_REVIEW_BYTES),
             "maximum_existing_file_bytes": talos_core::tool::MAX_FILE_MUTATION_REVIEW_BYTES,
@@ -195,7 +215,17 @@ impl PreparedNormalToolInvocation for PreparedSave {
         self: Box<Self>,
         admission: Box<dyn std::any::Any + Send>,
     ) -> PreparedNormalStage {
-        match self.advance(admission).await {
+        match self.advance(admission, None).await {
+            Ok(stage) => stage,
+            Err(error) => PreparedNormalStage::Complete(ToolExecutionOutput::error(error)),
+        }
+    }
+    async fn execute_stage_with_http_redirects(
+        self: Box<Self>,
+        admission: Box<dyn std::any::Any + Send>,
+        gate: &dyn talos_core::tool::ToolHttpRedirectGate,
+    ) -> PreparedNormalStage {
+        match self.advance(admission, Some(gate)).await {
             Ok(stage) => stage,
             Err(error) => PreparedNormalStage::Complete(ToolExecutionOutput::error(error)),
         }
