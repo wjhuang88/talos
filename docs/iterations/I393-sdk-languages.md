@@ -1,6 +1,6 @@
 # I393 Use installed Rust and Python from the runtime SDK
 
-Status: Proposed
+Status: Active on merge of #1403
 
 [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers one embedded session under [ADR-141](../decisions/141-sdk-languages.md). The governance record and activation take effect only together on main.
 
@@ -8,15 +8,15 @@ Status: Proposed
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-T explicit one-session admission and lazy routing of installed Rust and Python in the embedded SDK |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-18 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1403 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | #1403 requires independent security and API review, all applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify the external SDK with both languages, actual permission handling, revocation, shutdown and lease release. |

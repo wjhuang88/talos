@@ -1,6 +1,6 @@
 # PLUGIN-002-T Use two installed languages from an embedded runtime
 
-Status: Ready / Unclaimed
+Status: In Progress on merge of #1403
 
 An application embedding Talos can ask an operator to select Rust and Python from an explicit private store for one session. The application's existing symbol tools use the reviewed versions for matching files. This is part of [stage 3](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) under [#1189](https://github.com/wjhuang88/talos/issues/1189) and [I393](../../iterations/I393-sdk-languages.md).
 
@@ -8,15 +8,15 @@ An application embedding Talos can ask an operator to select Rust and Python fro
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-T explicit one-session admission and lazy routing of installed Rust and Python in the embedded SDK |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-18 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1403 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | #1403 requires independent security and API review, all applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify the external SDK with both languages, actual permission handling, revocation, shutdown and lease release. |

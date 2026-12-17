@@ -34,6 +34,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 |---|---|---|
 | [138: GitHub Release assets](138-github-bundle-delivery.md) | Accepted | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |
 | [137: Signed offline native Bundles](137-native-offline.md) | Accepted | #1189 [I388](../iterations/I388-native-offline.md) under #1387 for automatic host matching, inactive storage and rollback. No native execution. |
+| [141: Installed languages in the SDK](141-sdk-languages.md) | Proposed | #1189 [I393](../iterations/I393-sdk-languages.md) for one explicitly approved runtime on merge of #1403. |
 | [140: Saved language choices](140-saved-languages.md) | Accepted | #1189 [I392](../iterations/I392-saved-languages.md) for operator-approved restart and first use in CLI and TUI. |
 | [136: Static native TBND inspection](136-native-tbnd-inspection.md) | Accepted | #1189 [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382) covers helper, CLI and service checks without installation or execution. |
 | [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Accepted | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
