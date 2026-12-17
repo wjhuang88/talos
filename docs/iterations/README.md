@@ -16,7 +16,7 @@
 
 [I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). Verified long turns, interruption and repeated calls.
 
-[I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Claimed / Active only upon #1288 merge. Offline only.
+[I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Complete / Closed upon closeout merge (#1293). Offline only.
 
 [I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
 

@@ -63,7 +63,7 @@
 
 ## SEARCH-001-D2-T5 / I364 / #1287
 
-[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Claimed / Active only upon #1288 merge. No live traffic or supplier admission.
+[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Complete / Closed upon closeout merge (#1293). No live traffic or supplier admission.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 
