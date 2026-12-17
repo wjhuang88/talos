@@ -1,6 +1,6 @@
 # I390 Upgrade rmcp for MCP and hosted search
 
-Status: Planned
+Status: Active on merge of #1395
 
 The maintainer requested the latest stable rmcp. This standalone dependency iteration follows the [upgrade procedure](../sop/DEPENDENCY-UPGRADE.md) and the [I309 precedent](I309-gix-090-upgrade.md). The deliverable is a Talos CLI that runs its existing MCP server, supervised client and hosted search fixtures with one locked rmcp 3.15.0.
 
@@ -8,15 +8,15 @@ The maintainer requested the latest stable rmcp. This standalone dependency iter
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I390 upgrade rmcp from 3.2.0 to 3.15.0 for CLI, MCP, hosted search and external fixtures |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-17 |
 | Source Issue | None, direct maintainer request |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1395 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1395](https://github.com/wjhuang88/talos/pull/1395) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify one resolution, protocol and feature boundaries, independent review and the post-merge baseline. |

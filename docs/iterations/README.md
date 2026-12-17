@@ -1,3 +1,5 @@
+[I390](I390-rmcp-upgrade.md) becomes Active on merge of #1395 for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
+
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Pause before the twenty-first identical consecutive call.
 
 [I388](I388-native-offline.md) / [PLUGIN-002-Q](../backlog/active/PLUGIN-002-Q-native-offline.md) under #1189 completed in [#1388](https://github.com/wjhuang88/talos/pull/1388) at `7b5bf2e8` after the merge of [#1387](https://github.com/wjhuang88/talos/pull/1387). The host selects, verifies and stores a native archive offline without launching it. See the [inventory](I388-native-offline.md#inventory-and-dependencies) and [ADR-137](../decisions/137-native-offline.md).
