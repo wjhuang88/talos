@@ -30,6 +30,8 @@
 
 [PLUGIN-002-F](active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
+[PLUGIN-002-Q](active/PLUGIN-002-Q-native-offline.md) / [I388](../iterations/I388-native-offline.md) proposes signed offline installation and rollback of inactive native archives under [ADR-137](../decisions/137-native-offline.md) and [#1387](https://github.com/wjhuang88/talos/pull/1387). The claim takes effect on merge. Keep #1189 open.
+
 [PLUGIN-002-P](active/PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../iterations/I387-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under claim #1382 for #1189. Compare one native TBND with Talos and the standalone Kit. [Required reads](active/PLUGIN-002-P-native-tbnd-inspection.md#required-reads).
 
 [PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installation and activation remain separate.

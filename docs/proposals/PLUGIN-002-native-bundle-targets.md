@@ -4,6 +4,8 @@ Proposal for [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.
 
 [ADR-136](../decisions/136-native-tbnd-inspection.md) defines the static subset for [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382). An explicit target assertion lets authors inspect foreign builds. Keep the running host's selection independent at installation.
 
+[ADR-137](../decisions/137-native-offline.md) proposes the offline storage and rollback subset under [I388](../iterations/I388-native-offline.md) in [#1387](https://github.com/wjhuang88/talos/pull/1387). Use signed target metadata, the actual running build and the shared static reader. Retain this proposal for the remaining publishing and process lifecycle questions.
+
 ## One request across platforms
 
 An operator selects a Bundle ID and version. Talos authenticates the release index and derives the target from the running build. The [plugin publisher](https://github.com/wjhuang88/talos-plugins/blob/09cd49afcd58456458e2e5bf4b00249598f40564/docs/migration.md) supplies one complete `.tbnd` per qualified target, including the component, any one-shot CLI tools, managed services, data and notices. All targets of a release share its ID and version. Rust and Python continue as independent portable files.
