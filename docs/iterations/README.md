@@ -1,6 +1,6 @@
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 is in Review under #1376. Pause before the twenty-first identical consecutive call.
 
-[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 is in Review under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
+[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
 [I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 completed in #1373 (`93b45517`). Follow large file reads and inspect retained command diagnostics within the current turn.
 
