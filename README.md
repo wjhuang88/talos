@@ -186,7 +186,11 @@ it with `--approve`. The host retrieves only the selected file and reuses verifi
 To prefer a regional copy, put it in `--source`. You can include [one alternate](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)
 with `--mirror "$ALTERNATE"` in both commands. Check both addresses and their order before approval.
 Talos can switch once during a temporary outage. A verification failure stops the download.
-No production root or official endpoint ships yet. Startup does not fetch language packages.
+
+For a published [GitHub Release](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases),
+use `--source github` with the exact version and independent root fingerprint. Talos follows
+one verified asset redirect automatically. Omit `--mirror` on this route.
+No official package or production root is available yet. Startup does not fetch language packages.
 
 The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root

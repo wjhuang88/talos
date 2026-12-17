@@ -101,7 +101,7 @@ pub(crate) struct Download {
     /// Exactly one portable language (rust or python).
     #[arg(value_parser = language)]
     language: Language,
-    /// Direct public HTTPS repository base for this language.
+    /// Direct public HTTPS repository base, or github for the exact talos-plugins release.
     #[arg(long)]
     source: String,
     /// Optional second HTTPS base for the same signed files. Try it once on temporary outages.
@@ -439,11 +439,13 @@ impl Download {
                 format!("{value}/")
             }
         };
-        let base = canonical(&self.source);
+        let base = if self.source == "github" {
+            transport::github_base(self.language, &self.version)
+        } else {
+            canonical(&self.source)
+        };
         let alternate = self.mirror.as_deref().map(canonical);
-        if let Some(site) = &alternate {
-            client.allow_mirror(&base, site)?;
-        }
+        client.configure((&base, alternate.as_deref()), self.language, &self.version)?;
         let request = download::Request {
             root: &root,
             base: &base,

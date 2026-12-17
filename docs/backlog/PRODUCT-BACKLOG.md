@@ -6,7 +6,7 @@
 
 [TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](../iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
 
-[PLUGIN-002-R](active/PLUGIN-002-R-github-releases.md) / [I389](../iterations/I389-github-releases.md) enters In Progress on merge of #1391 for automatic GitHub asset retrieval for #1189 under [ADR-138](../decisions/138-github-bundle-delivery.md). [Required reads](active/PLUGIN-002-R-github-releases.md#required-reads).
+[PLUGIN-002-R](active/PLUGIN-002-R-github-releases.md) / [I389](../iterations/I389-github-releases.md) is in Review under claim #1391 at `95f4be80` for automatic GitHub asset retrieval for #1189 under [ADR-138](../decisions/138-github-bundle-delivery.md). [Required reads](active/PLUGIN-002-R-github-releases.md#required-reads).
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 

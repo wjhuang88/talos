@@ -1,6 +1,6 @@
 # ADR-138 Download official Bundle assets from GitHub Releases
 
-Status: Proposed in [#1391](https://github.com/wjhuang88/talos/pull/1391) for [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) / [I389](../iterations/I389-github-releases.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective on the reviewed governance merge.
+Status: Accepted in [#1391](https://github.com/wjhuang88/talos/pull/1391) for [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) / [I389](../iterations/I389-github-releases.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at [95f4be80](https://github.com/wjhuang88/talos/commit/95f4be80fe1ea78f158e7dce7bde4b1243e83e51).
 
 ## Decision
 

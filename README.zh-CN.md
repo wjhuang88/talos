@@ -266,7 +266,11 @@ Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安
 要优先使用大陆站点，把它填在 `--source`。也可以在预览和确认两次命令中都加上
 [`--mirror "$ALTERNATE"`](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)，核对两个地址和顺序后再确认。
 首选站临时不可用时，Talos 最多切换一次。验证失败会停止下载。
-普通启动不会下载语言包。当前没有预置的生产根或正式下载地址。
+
+官方包在 [GitHub Releases](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases) 发布后，
+可用 `--source github` 指定来源，同时提供准确版本和通过独立渠道确认的根指纹。
+Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--mirror`。
+目前尚无正式插件包或预置生产根。普通启动不会下载语言包。
 
 离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
 用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
