@@ -235,6 +235,18 @@ impl Tui {
         Ok(tui)
     }
 
+    /// Snapshot background-only routes at the start of each live stream.
+    /// Paint plain text immediately and apply colors only to the same block.
+    /// Replaying a transcript never dispatches work to these providers.
+    pub fn set_background_highlights(
+        &mut self,
+        snapshot: impl Fn() -> Vec<(talos_text::LanguageId, talos_text::SharedLanguageProvider)>
+        + Send
+        + 'static,
+    ) {
+        self.stream_render.background_highlights(snapshot);
+    }
+
     pub fn new() -> io::Result<Self> {
         let _ = crossterm::terminal::disable_raw_mode();
 
@@ -410,6 +422,7 @@ impl Tui {
         use talos_conversation::ToolCallDisplay;
         use talos_core::tool::ToolProvenance;
 
+        self.stream_render.replaying = true;
         let mut pending_tool_names: Vec<String> = Vec::new();
 
         for message in history {
@@ -511,6 +524,7 @@ impl Tui {
                 _ => {}
             }
         }
+        self.stream_render.replaying = false;
     }
 
     pub fn toggle_skill_sidebar(&mut self) {
@@ -683,6 +697,7 @@ impl Tui {
             Observed(Option<crate::ObservedApprovalRequest>),
             Stream(Option<String>),
             ApprovalClosed,
+            Highlight(Option<crate::app_stream::HighlightUpdate>),
             Language,
             Queued,
             Git(Option<crate::git_snapshot_worker::ScanResult>),
@@ -838,6 +853,7 @@ impl Tui {
                 } => Wake::Git(result),
                 _ = scheduling::wait_until(deadline) => Wake::Deadline,
                 _ = self.language.changed() => Wake::Language,
+                update = self.stream_render.next_highlight() => Wake::Highlight(update),
                 event = event_stream.next() => Wake::Input(event),
                 output = ui_output_rx.recv(), if output_open && !queued => Wake::Output(output),
                 request = async {
@@ -1066,6 +1082,12 @@ impl Tui {
                         }
                     }
                     dirty = true;
+                }
+                Wake::Highlight(update) => {
+                    if let Some(update) = update {
+                        self.commit_pending_transcript()?;
+                        dirty |= self.transcript.highlight(update);
+                    }
                 }
                 Wake::Language => {
                     dirty = true;

@@ -40,6 +40,12 @@ pub(crate) enum BundleCommand {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Migrate one default-store language for future choices. Older clients will reject it.
+    PrepareChoice(ChoiceArgs),
+    /// Select one installed language for later CLI and TUI use across workspaces.
+    Remember(ChoiceArgs),
+    /// Withdraw future use. Existing sessions stay pinned until disabled or closed.
+    Forget(ChoiceArgs),
     /// Preview or approve one local exclusion. Managed sessions check it before use.
     Policy {
         #[command(flatten)]
@@ -125,8 +131,21 @@ fn language(name: &str) -> Result<Language, &'static str> {
     Language::from_name(name).ok_or("choose rust or python")
 }
 
+#[derive(Clone, Args)]
+pub(crate) struct ChoiceArgs {
+    /// Canonical language name (rust or python) in ~/.talos/bundles.
+    #[arg(value_parser = language)]
+    language: Language,
+    /// SHA-256 of the exact preview for this operation.
+    #[arg(long)]
+    approve: Option<String>,
+}
+
 #[derive(Clone, Default, Args)]
 pub(crate) struct SessionChoices {
+    /// Skip all saved language choices for this invocation.
+    #[arg(long)]
+    pub(crate) no_saved_languages: bool,
     /// Use a reviewed installed language for this invocation. Repeat once per language.
     #[arg(long = "use-language", value_name = "NAME=SHA256", value_parser = choice)]
     pub(crate) choices: Vec<(Language, String)>,
@@ -200,6 +219,44 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
     }
 }
 
+fn edit_choice(
+    args: &ChoiceArgs,
+    operation: signed::session::choice::Operation,
+    cancellation: CancellationToken,
+) -> Result<()> {
+    use signed::session::choice::{self, Operation};
+    let root = store_path(&None).map_err(|_| anyhow::anyhow!("default user store unavailable"))?;
+    let limits = ResolutionLimits::default();
+    let cancelled = || cancellation.is_cancelled();
+    if let Some(approval) = args.approve.as_deref() {
+        choice::apply(&root, args.language, operation, approval, limits, cancelled)?;
+        let message = match operation {
+            Operation::Prepare => {
+                "Prepared without saving a choice. Review bundle remember separately."
+            }
+            Operation::Remember => {
+                "Saved for future CLI and TUI sessions. Use --no-saved-languages to skip for one invocation."
+            }
+            Operation::Forget => {
+                "Forgot future use. Disable the package to withdraw access from existing sessions."
+            }
+        };
+        println!("{}  {message}", args.language.name());
+    } else {
+        let preview = choice::preview(&root, args.language, operation, limits, cancelled)?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "preview": preview, "approval_sha256": preview.approval_digest()?,
+            }))?
+        );
+        eprintln!(
+            "Read only. Review the scope and compatibility warning before repeating this command with --approve SHA256."
+        );
+    }
+    Ok(())
+}
+
 fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
@@ -209,6 +266,27 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             })?;
             std::io::Write::write_all(&mut std::io::stdout().lock(), report.as_bytes())?;
             return Ok(());
+        }
+        BundleCommand::PrepareChoice(args) => {
+            return edit_choice(
+                args,
+                signed::session::choice::Operation::Prepare,
+                cancellation,
+            );
+        }
+        BundleCommand::Remember(args) => {
+            return edit_choice(
+                args,
+                signed::session::choice::Operation::Remember,
+                cancellation,
+            );
+        }
+        BundleCommand::Forget(args) => {
+            return edit_choice(
+                args,
+                signed::session::choice::Operation::Forget,
+                cancellation,
+            );
         }
         BundleCommand::Session { language, root } => {
             let preview = signed::session::preview(&store_path(root)?, *language, limits, || {
@@ -227,10 +305,13 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             return Ok(());
         }
         BundleCommand::List { root } => {
-            let report = signed::discovery::inspect(&store_path(root)?, None, || {
-                cancellation.is_cancelled()
-            });
-            println!("{}", serde_json::to_string_pretty(&report)?);
+            let (report, choices) =
+                signed::discovery::inspect_with_choices(&store_path(root)?, None, || {
+                    cancellation.is_cancelled()
+                });
+            let mut output = serde_json::to_value(&report)?;
+            output["saved_languages"] = serde_json::to_value(choices)?;
+            println!("{}", serde_json::to_string_pretty(&output)?);
             return Ok(());
         }
         BundleCommand::Policy {

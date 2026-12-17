@@ -1,5 +1,8 @@
 use crossterm::style::Color as CColor;
+use std::sync::Arc;
 use talos_conversation::MessageSource;
+use talos_text::{LanguageId, SharedLanguageProvider};
+use tokio::sync::mpsc;
 
 use crate::highlight::HighlightEngine;
 use crate::inline_terminal::{HistoryAttrs, HistorySegment};
@@ -12,6 +15,8 @@ pub(crate) const SPINNER_FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼'
 #[derive(Clone, Debug, Eq)]
 pub(crate) struct ScrollbackLine {
     pub(crate) text: String,
+    // Only the first row of an asynchronous code block carries this marker.
+    pub(crate) highlight_marker: Option<Arc<()>>,
     pub(crate) segments: Vec<HistorySegment>,
     pub(crate) bg: Option<CColor>,
     pub(crate) fill: Option<HistorySegment>,
@@ -36,6 +41,7 @@ impl ScrollbackLine {
             text,
             bg,
             fill: None,
+            highlight_marker: None,
             continuation_indent: 0,
             table: None,
         }
@@ -59,14 +65,32 @@ impl ScrollbackLine {
             segments,
             bg,
             fill,
+            highlight_marker: None,
             continuation_indent: 0,
             table: None,
         }
     }
 }
 
+type Routes = Vec<(LanguageId, SharedLanguageProvider)>;
+
+pub(crate) struct HighlightUpdate {
+    pub(crate) marker: Arc<()>,
+    pub(crate) rows: Vec<ScrollbackLine>,
+    pub(crate) provider: SharedLanguageProvider,
+}
+
+struct Background {
+    snapshot: Box<dyn Fn() -> Routes + Send>,
+    routes: Routes,
+    sender: mpsc::Sender<HighlightUpdate>,
+    receiver: mpsc::Receiver<HighlightUpdate>,
+}
+
 #[derive(Default)]
 pub(crate) struct StreamRenderState {
+    background: Option<Background>,
+    pub(crate) replaying: bool,
     source: Option<MessageSource>,
     line_count: usize,
     buffer: String,
@@ -79,6 +103,29 @@ pub(crate) struct StreamRenderState {
 }
 
 impl StreamRenderState {
+    pub(crate) fn background_highlights(&mut self, snapshot: impl Fn() -> Routes + Send + 'static) {
+        // One slot covers the worker and its result. A full queue leaves the
+        // source plain, bounding both jobs and retained source during bursts.
+        let (sender, receiver) = mpsc::channel(4);
+        self.background = Some(Background {
+            snapshot: Box::new(snapshot),
+            routes: Vec::new(),
+            sender,
+            receiver,
+        });
+    }
+
+    pub(crate) fn use_background(&self) -> bool {
+        !self.replaying && self.background.is_some()
+    }
+
+    pub(crate) async fn next_highlight(&mut self) -> Option<HighlightUpdate> {
+        match &mut self.background {
+            Some(state) => state.receiver.recv().await,
+            None => std::future::pending().await,
+        }
+    }
+
     pub(crate) fn with_highlight_provider(
         provider: Box<dyn talos_text::HighlightProvider>,
     ) -> Self {
@@ -97,6 +144,10 @@ impl StreamRenderState {
         hold_complete_lines: bool,
     ) -> Vec<ScrollbackLine> {
         let bg = crate::scrollback::stream_bg_for(Some(&source));
+        if let Some(state) = &mut self.background {
+            // Never redirect a partial block across a session transition.
+            state.routes = (state.snapshot)();
+        }
         self.source = Some(source);
         self.line_count = 0;
         self.buffer.clear();
@@ -306,6 +357,43 @@ impl StreamRenderState {
                 }
             }
 
+            if block_lines.len() >= 3
+                && let Some(state) = &self.background
+            {
+                let lang = block_lines[0]
+                    .trim_start()
+                    .trim_start_matches(['`', '~'])
+                    .trim();
+                if let Some((_, provider)) = state.routes.iter().find(|(id, _)| id.as_str() == lang)
+                {
+                    let mut plain = crate::scrollback::render_code_block(&block_lines, bg);
+                    if !self.replaying
+                        && provider.is_active()
+                        && let Ok(runtime) = tokio::runtime::Handle::try_current()
+                        && let Ok(slot) = state.sender.clone().try_reserve_owned()
+                        && let Some(first) = plain.first_mut()
+                    {
+                        let marker = Arc::new(());
+                        first.highlight_marker = Some(marker.clone());
+                        let provider = provider.clone();
+                        runtime.spawn_blocking(move || {
+                            let mut engine =
+                                HighlightEngine::with_provider(Box::new(provider.clone()));
+                            if let Some(rows) =
+                                Self::try_highlight_code_block(&mut engine, &block_lines, bg_source)
+                                && provider.is_active()
+                            {
+                                slot.send(HighlightUpdate {
+                                    marker,
+                                    rows,
+                                    provider,
+                                });
+                            }
+                        });
+                    }
+                    return plain;
+                }
+            }
             if let Some(rendered) =
                 Self::try_highlight_code_block(&mut self.highlight_engine, &block_lines, bg_source)
             {
@@ -467,6 +555,9 @@ impl StreamRenderState {
     }
 
     pub(crate) fn reset(&mut self) {
+        if let Some(state) = &mut self.background {
+            state.routes.clear();
+        }
         self.source = None;
         self.line_count = 0;
         self.buffer.clear();

@@ -5,6 +5,9 @@ use talos_text::SharedLanguageProvider;
 #[path = "lock_holder.rs"]
 mod lock_holder;
 
+#[path = "choice_tests.rs"]
+mod choice_tests;
+
 fn versioned(version: &str) -> Test<Vec<u8>> {
     let payload = json!({"Result":[{"name":version,"file":"","kind":"fn","line":1}]}).to_string();
     let wat = format!(
@@ -474,28 +477,9 @@ fn language_choices_do_not_share_consent_source_or_revocation() -> Test {
         helper.root.clone_from(&r.root);
         native_tests::apply_native(&helper, Action::Install(V1))?;
     }
-    let mut other = Repo::new()?;
+    install_python(&r)?;
     let python = Language::Python;
-    other.targets = json!({});
-    other.add_for(
-        python.id(),
-        V1,
-        "portable",
-        &language_archive(V1, versioned("python")?, |m| m.replace("rust", "python"))?,
-    )?;
-    other.chain(1, 1, 1)?;
-    let req = Request {
-        id: python.id(),
-        root: &r.root,
-        ..other.request(Action::Install(V1))
-    };
     let limits = ResolutionLimits::default();
-    apply(
-        &req,
-        &preview(&req, limits, || false)?.approval_digest()?,
-        limits,
-        || false,
-    )?;
     let rust_token = review(&r)?;
     let py_token = session::preview(&r.root, python, limits, || false)?.approval_digest()?;
     let batch = |a, b| {
@@ -709,5 +693,31 @@ fn revocation_after_uninstall_blocks_same_version_reuse() -> Test {
     change_exclusion(&r, "another", Some(discovery::Exclusion::Removed))?;
     assert_eq!(review(&r)?, renewed);
     assert_eq!(dispatch(&owner.context()).as_deref(), Some(V1));
+    Ok(())
+}
+
+fn install_python(r: &Repo) -> Test {
+    let mut other = Repo::new()?;
+    let python = Language::Python;
+    other.targets = json!({});
+    other.add_for(
+        python.id(),
+        V1,
+        "portable",
+        &language_archive(V1, versioned("python")?, |m| m.replace("rust", "python"))?,
+    )?;
+    other.chain(1, 1, 1)?;
+    let req = Request {
+        id: python.id(),
+        root: &r.root,
+        ..other.request(Action::Install(V1))
+    };
+    let limits = ResolutionLimits::default();
+    apply(
+        &req,
+        &preview(&req, limits, || false)?.approval_digest()?,
+        limits,
+        || false,
+    )?;
     Ok(())
 }

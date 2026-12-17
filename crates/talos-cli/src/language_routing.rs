@@ -94,6 +94,23 @@ impl SessionLanguages {
 pub(crate) struct SessionHighlighter(pub(crate) watch::Sender<mpsc::Sender<SessionOp>>);
 
 impl SessionHighlighter {
+    pub(crate) fn saved_routes(&self) -> Vec<(LanguageId, SharedLanguageProvider)> {
+        let Some(routes) = self.current().filter(|r| r.is_published()) else {
+            return Vec::new();
+        };
+        routes
+            .managed
+            .iter()
+            .filter(|binding| binding.from_saved_choice())
+            .filter_map(|binding| {
+                Some((
+                    LanguageId::parse(binding.language().name())?,
+                    binding.context(),
+                ))
+            })
+            .collect()
+    }
+
     fn current(&self) -> Option<Arc<SessionLanguages>> {
         if self.0.is_closed() {
             return None;

@@ -47,7 +47,11 @@ pub(super) struct Inspection {
     root: PathBuf,
     deadline: Instant,
     cancel: CancellationToken,
-    job: tokio::task::JoinHandle<Report>,
+    job: tokio::task::JoinHandle<(
+        Report,
+        Option<Vec<talos_plugin::signed::download::Language>>,
+    )>,
+    saved: Option<Vec<talos_plugin::signed::download::Language>>,
 }
 
 impl Inspection {
@@ -69,7 +73,7 @@ impl Inspection {
                     let _ = binding.recheck(cancelled);
                 }
             }
-            discovery::inspect(&directory, sources.as_deref(), cancelled)
+            discovery::inspect_with_choices(&directory, sources.as_deref(), cancelled)
         });
         Self {
             sender,
@@ -77,13 +81,16 @@ impl Inspection {
             deadline,
             cancel,
             job,
+            saved: None,
         }
     }
 
     pub(super) async fn result(&mut self) -> Result<Report, &'static str> {
         match tokio::time::timeout_at(self.deadline.into(), &mut self.job).await {
             Ok(result) if Instant::now() < self.deadline => {
-                result.map_err(|_| "Local bundle inspection unavailable")
+                let (report, saved) = result.map_err(|_| "Local bundle inspection unavailable")?;
+                self.saved = saved;
+                Ok(report)
             }
             _ => Err("Local bundle inspection timed out"),
         }
@@ -99,6 +106,15 @@ impl Inspection {
     pub(super) fn render_session(&self, mut report: Report) -> String {
         use std::fmt::Write;
         let mut session = String::new();
+        if let Some(saved) = &self.saved {
+            for lang in saved {
+                let _ = writeln!(
+                    session,
+                    "[System] Saved record for {}. Rechecked at each new session.",
+                    lang.id()
+                );
+            }
+        }
         if let Some(languages) = crate::session_transition::session_plugins(&self.sender)
             .and_then(|plugins| plugins.languages)
         {
@@ -108,11 +124,28 @@ impl Inspection {
                 let active = binding.is_active();
                 for row in &mut report.rows {
                     if row.bundle_id.as_deref() == Some(id) {
-                        row.loaded = Some(active && row.version.as_deref() == Some(version));
+                        row.loaded = Some(
+                            active
+                                && binding.is_initialized()
+                                && row.version.as_deref() == Some(version),
+                        );
                     }
                 }
                 let state = if active { "bound" } else { "retired" };
-                let _ = writeln!(session, "[System] Session {id} {version} {state}");
+                let source = if binding.from_saved_choice() {
+                    "saved choice"
+                } else {
+                    "explicit choice"
+                };
+                let progress = if binding.is_initialized() {
+                    "initialized"
+                } else {
+                    "uninitialized"
+                };
+                let _ = writeln!(
+                    session,
+                    "[System] Session {id} {version} {state} ({source}, {progress})"
+                );
             }
         }
         session + &render(&report)

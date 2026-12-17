@@ -92,6 +92,7 @@ async fn mixed_language_conflicts_are_rejected_before_inspecting_the_store() {
     let selection = crate::bundle::SessionChoices {
         bundle_root: Some(root.path().join("unavailable")),
         choices: vec![(Language::Rust, "0".repeat(64))],
+        ..Default::default()
     };
     let alias = fixture(root.path(), "alias", "rs", "i64.const 0");
     let rust = fixture(root.path(), "local", "rust", "i64.const 0");

@@ -173,6 +173,10 @@ pub(super) struct Selection {
     schema_version: u8,
     pub(super) current: Receipt,
     pub(super) previous: Option<Receipt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) generation: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) saved_choice: Option<String>,
 }
 
 // Keep schemas 2 and 3 byte-for-byte compatible. A removal has no executable
@@ -322,11 +326,21 @@ impl Record {
 
 impl Selection {
     fn validate(&self, trust: &Trust) -> Result<()> {
-        if self.schema_version
-            != self
-                .current
-                .schema_version
-                .max(self.previous.as_ref().map_or(2, |p| p.schema_version))
+        if self.schema_version == 6 {
+            download::Language::for_id(&trust.bundle_id)?;
+            if self.current.release.custom.target != "portable"
+                || self.generation.is_none_or(|n| n == 0)
+                || self.saved_choice.as_deref().is_some_and(|s| !valid_hash(s))
+            {
+                return Err(Error::State);
+            }
+        } else if self.generation.is_some()
+            || self.saved_choice.is_some()
+            || self.schema_version
+                != self
+                    .current
+                    .schema_version
+                    .max(self.previous.as_ref().map_or(2, |p| p.schema_version))
         {
             return Err(Error::State);
         }
@@ -414,7 +428,43 @@ impl Selection {
                 .max(previous.as_ref().map_or(2, |p| p.schema_version)),
             current,
             previous,
+            generation: None,
+            saved_choice: None,
         })
+    }
+
+    // Decide after resolving the actual origin, including mirrored cache hits.
+    // Keep both proposals bound to the prior generation, never to one another.
+    pub(super) fn carry_choice(&mut self, prior: Option<&Record>) -> Result<()> {
+        if let Some(previous) = prior.and_then(Record::selected)
+            && let Some(generation) = previous.generation
+        {
+            self.schema_version = 6;
+            if self.current == previous.current && self.previous == previous.previous {
+                self.generation = Some(generation);
+                self.saved_choice.clone_from(&previous.saved_choice);
+            } else {
+                self.generation = Some(generation.checked_add(1).ok_or(Error::State)?);
+                self.saved_choice = None;
+            }
+            if local::encode(self)?.len() > RECORD_LIMIT {
+                return Err(Error::Limit);
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
+    pub(super) fn advance(&mut self) -> Result<()> {
+        self.schema_version = 6;
+        self.generation = Some(
+            self.generation
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or(Error::State)?,
+        );
+        self.saved_choice = None;
+        Ok(())
     }
 
     // The preview binds both possible suppliers. A verified cache hit has

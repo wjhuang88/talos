@@ -45,11 +45,13 @@ Use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui
 the actual session assignment with local installation evidence. A provider under a different
 ID still owns the language after a failed call. A stopped provider requires a new session.
 With no assignment, the panel reports built-in support. This build offers no online retrieval
-in the panel. An installed package still needs a separate session choice.
+in the panel. An installed package still needs a separate choice.
 
 ## Installed languages
 
-For source builds, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)
+Source builds can [remember an exact installation](LOCAL-BUNDLES.md#remember-an-installed-language) for later sessions in every workspace. After a separate record migration and approval, startup checks the saved package offline. The first matching request initializes it. Use `--no-saved-languages` for a one-time bypass. Any `--plugin` or `--use-language` bypasses all saved choices for that invocation.
+
+For one invocation, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)
 with `talos bundle session rust` or `talos bundle session python`. Check its initial root
 fingerprint independently. Copy only the reviewed session digest for each language you choose.
 An installation digest cannot authorize execution. Keep the preview and digests private.

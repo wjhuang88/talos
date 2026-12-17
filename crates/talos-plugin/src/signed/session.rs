@@ -1,7 +1,11 @@
-//! Explicit one-invocation use of installed languages (ADR-125).
-//! No network, extraction, persisted approval or implicit fallback.
+//! Offline language bindings for one invocation (ADR-125) or saved use (ADR-140).
+//! Only the separate choice operations can write a selection.
 
+pub mod choice;
 mod provider;
+mod saved;
+
+pub use saved::{SavedLanguages, bind_saved};
 
 use super::{
     Error, Guard, Proof, Result, Selection, Trust, approval_digest, digest,
@@ -55,6 +59,13 @@ pub struct Preview {
 }
 
 impl Preview {
+    fn set_revision(&mut self, revision: u32) {
+        if let Some(revision) = std::num::NonZeroU32::new(revision) {
+            self.schema_version = 2;
+            self.policy_revision = Some(revision);
+        }
+    }
+
     /// Bind this entire preview to one explicit choice. A digest is not consent.
     pub fn approval_digest(&self) -> Result<String> {
         approval_digest(self)
@@ -63,6 +74,7 @@ impl Preview {
 
 struct Candidate {
     preview: Preview,
+    selection: Selection,
     trust: Trust,
     receipt: store::Receipt,
     bytes: Vec<u8>,
@@ -107,6 +119,7 @@ impl Candidate {
         };
         Ok(Self {
             preview,
+            selection: selection.clone(),
             trust: trust.clone(),
             receipt: stored.clone(),
             bytes: guest.bytes.to_vec(),
@@ -119,12 +132,14 @@ fn inspect(
     languages: &[Language],
     sources: &[Source],
     guard: &Guard<'_>,
+    writer: Option<Language>,
 ) -> Result<installed::Batch<Candidate>> {
     let mut batch = installed::inspect(
         root,
         languages,
         sources,
         guard,
+        writer,
         |language, trust, selection, stored, archive| {
             Candidate::checked(root, language, trust, selection, stored, archive)
         },
@@ -134,10 +149,7 @@ fn inspect(
     let checked = policy::parse(batch.policy.as_deref())?;
     for candidate in &mut batch.candidates {
         let preview = &mut candidate.preview;
-        if let Some(revision) = std::num::NonZeroU32::new(checked.revision(preview.language)) {
-            preview.schema_version = 2;
-            preview.policy_revision = Some(revision);
-        }
+        preview.set_revision(checked.revision(preview.language));
     }
     batch.check(root, guard)?;
     Ok(batch)
@@ -164,7 +176,7 @@ pub fn preview(
     cancelled: impl Fn() -> bool,
 ) -> Result<Preview> {
     bounded(limits, cancelled, |guard| {
-        let mut batch = inspect(root, &[language], &[], guard)?;
+        let mut batch = inspect(root, &[language], &[], guard, None)?;
         Ok(batch.candidates.pop().ok_or(Error::Session)?.preview)
     })
 }
@@ -174,11 +186,64 @@ pub struct Binding {
     owner: Arc<PluginLifecycle>,
     context: SharedLanguageProvider,
     authority: Arc<Mutex<provider::Authority>>,
+    usage: Arc<provider::Usage>,
+    saved: bool,
     language: Language,
     version: String,
 }
 
 impl Binding {
+    fn admit(
+        registry: Arc<Mutex<CapabilityRegistry>>,
+        candidate: Candidate,
+        loaded: Option<LoadedLanguageProvider>,
+    ) -> Result<Self> {
+        let language = candidate.preview.language;
+        let version = candidate.preview.version.clone();
+        let owner = Arc::new(
+            PluginLifecycle::managed_language(registry, language, &version)
+                .map_err(|_| Error::Conflict)?,
+        );
+        let saved = loaded.is_none();
+        let usage = Arc::new(provider::Usage::default());
+        if !saved {
+            usage.initialized.store(true, Ordering::Release);
+        }
+        let (context, authority) = provider::context(loaded, &owner, candidate, usage.clone())?;
+        Ok(Self {
+            owner,
+            context,
+            authority,
+            usage,
+            saved,
+            language,
+            version,
+        })
+    }
+
+    /// Whether this runtime admitted a saved choice instead of a session digest.
+    /// A later forget cannot change how this route was created.
+    pub fn from_saved_choice(&self) -> bool {
+        self.saved
+    }
+
+    /// Whether the ABI probe succeeded at least once. Does not initialize WASM
+    /// or promise that future operations will be admitted.
+    pub fn is_initialized(&self) -> bool {
+        self.usage.initialized.load(Ordering::Acquire)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn after_compile(&self, action: impl FnOnce() + Send + 'static) {
+        *self.usage.after_compile.lock().expect("hook") = Some(Box::new(action));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn counters(&self) -> impl Fn() -> [usize; 4] + use<> {
+        let usage = self.usage.clone();
+        move || std::array::from_fn(|idx| usage.counts[idx].load(Ordering::Relaxed))
+    }
+
     /// The canonical language and stable package identity.
     pub fn language(&self) -> Language {
         self.language
@@ -246,7 +311,7 @@ pub fn bind(
             }
             languages.push(lang);
         }
-        let mut batch = inspect(root, &languages, sources, guard)?;
+        let mut batch = inspect(root, &languages, sources, guard, None)?;
         // Check *all* choices before the first managed ABI probe.
         for candidate in &batch.candidates {
             let digest = candidate.preview.approval_digest()?;
@@ -266,25 +331,12 @@ pub fn bind(
             if provider.validated_abi(&module).map_err(|_| Error::Guest)? != candidate.preview.abi {
                 return Err(Error::Guest);
             }
-            let language = candidate.preview.language;
-            let version = candidate.preview.version.clone();
-            let owner = Arc::new(
-                PluginLifecycle::managed_language(registry.clone(), language, &version)
-                    .map_err(|_| Error::Conflict)?,
-            );
             let loaded = LoadedLanguageProvider {
-                language: language.name().to_owned(),
+                language: candidate.preview.language.name().to_owned(),
                 provider,
                 module,
             };
-            let (context, authority) = provider::context(loaded, &owner, candidate)?;
-            bindings.push(Binding {
-                owner,
-                context,
-                authority,
-                language,
-                version,
-            });
+            bindings.push(Binding::admit(registry.clone(), candidate, Some(loaded))?);
         }
         batch.check(root, guard)?;
         Ok(bindings)

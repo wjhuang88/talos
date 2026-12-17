@@ -695,6 +695,15 @@ Retirement revokes retained handles, including tools from mixed packages. A turn
 alone leaves unrelated providers available. The legacy REPL has no symbol tools. See
 [language selection](LANGUAGE-PROVIDER-DISTRIBUTION.md) for failure and recovery behavior.
 
+[ADR-140](../decisions/140-saved-languages.md) adds a separate operator decision for future
+CLI and TUI use of installed Rust and Python packages. Each schema 6 selection binds one
+choice to the exact receipt pair, generation, trust, language revision and verified payload.
+Any explicit input or invocation opt-out skips the whole saved set. A blocking worker checks
+the inventory offline and pins eligible versions before runtime publication. Each provider
+serializes first use, checks authority before the ABI probe and source delivery, and discards
+late results. The TUI queues at most four background highlights and checks the original
+block and live provider before updating its colors. See [operator recovery](OFFLINE-BUNDLES.md#recover-a-language-choice).
+
 The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
 offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one
 Zstandard frame in memory. The Rust decoder limits its window to 8 MiB before allocation and

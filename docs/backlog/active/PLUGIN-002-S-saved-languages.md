@@ -1,6 +1,6 @@
 # PLUGIN-002-S Remember an installed language across sessions
 
-Status: In Progress on merge of #1400
+Status: Review
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) assigns stage 3 host selection to Talos. [I392](../../iterations/I392-saved-languages.md) proposes a separate opt-in for future CLI and TUI sessions.
 
@@ -16,9 +16,9 @@ Status: In Progress on merge of #1400
 | Source Issue | #1189 |
 | Governance Claim PR | #1400 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1400](https://github.com/wjhuang88/talos/pull/1400) requires independent security and API review, applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
+| Authorization Evidence | [#1400 review](https://github.com/wjhuang88/talos/pull/1400#issuecomment-7811006272) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1400#issuecomment-7812191622) cover the claim at `1b382c1a`. The implementation requires its own security and API review and maintainer decision. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-17 |
+| Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify restart, first use, revocation, version changes and recovery with both signed languages. |
 
 ## Outcome
@@ -45,3 +45,7 @@ An operator who reviewed a signed language package can choose it once for future
 Use [ADR-140](../../decisions/140-saved-languages.md), the [delivery contract](../../proposals/PLUGIN-002-official-delivery-contract.md#installation-and-startup), [language routing](LANG-004-language-provider-composition-migration-closure.md), [discovery](PLUGIN-002-G-local-discovery.md), [revocation](PLUGIN-002-M-managed-language-revocation.md), [uninstall](PLUGIN-002-L-managed-bundle-uninstall.md) and the [iteration checks](../../iterations/I392-saved-languages.md#validation-and-recovery).
 
 Talos owns verification and runtime composition. [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) owns guest builds and signed releases. Keep SDK and Desktop execution, production trust, first setup, native execution, release qualification and source removal open under #1189. [#616](https://github.com/wjhuang88/talos/issues/616) owns grammar retirement.
+
+## Implementation review on 2026-12-18
+
+The [I392 rehearsal](../../iterations/I392-saved-languages.md#local-rehearsal-on-2026-12-18) covers the default private store, per-language approvals, restart and lazy use in all five CLI and TUI paths. Inspect [saved choices](../../reference/LOCAL-BUNDLES.md#remember-an-installed-language) and [recovery](../../reference/OFFLINE-BUNDLES.md#recover-a-language-choice) before migrating. No migration happens during inspection or startup. The approved record changes old-reader compatibility even after forget. Keep the claim until native CI, independent review and the merged implementation can be verified.

@@ -11,7 +11,7 @@ use jiff::Timestamp;
 use std::path::Path;
 
 pub(super) struct Batch<T> {
-    views: Vec<inventory::View>,
+    pub(super) views: Vec<inventory::View>,
     pub(super) policy: Option<Vec<u8>>,
     pub(super) candidates: Vec<T>,
     expiry: Timestamp,
@@ -32,6 +32,7 @@ pub(super) fn inspect<T>(
     languages: &[Language],
     sources: &[Source],
     guard: &Guard<'_>,
+    writer: Option<Language>,
     mut capture: impl FnMut(
         Language,
         &Trust,
@@ -47,11 +48,12 @@ pub(super) fn inspect<T>(
         issues: Default::default(),
         rows: vec![],
     };
-    let (views, policy) = inventory::collect(
+    let (views, policy) = inventory::collect_for(
         root,
         sources,
         guard,
         &mut report,
+        writer,
         |trust, selection, stored, archive| {
             if let Some(&language) = languages.iter().find(|lang| lang.id() == archive.id()) {
                 // Offline installations may contain more than the download profile allows.

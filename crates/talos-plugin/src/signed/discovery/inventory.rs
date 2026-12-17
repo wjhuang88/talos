@@ -89,6 +89,19 @@ pub(in crate::signed) fn collect(
     sources: &[Source],
     guard: &Guard<'_>,
     report: &mut Report,
+    capture: impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
+) -> Result<(Vec<View>, Option<Vec<u8>>)> {
+    collect_for(root, sources, guard, report, None, capture)
+}
+
+// Acquire the real writer lock in inventory order for an approved choice.
+// Never try to upgrade a shared lock or reopen an exclusively locked file.
+pub(in crate::signed) fn collect_for(
+    root: &Path,
+    sources: &[Source],
+    guard: &Guard<'_>,
+    report: &mut Report,
+    writer: Option<Language>,
     mut capture: impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
 ) -> Result<(Vec<View>, Option<Vec<u8>>)> {
     let inventory = match enumerate(root, guard, false) {
@@ -145,7 +158,13 @@ pub(in crate::signed) fn collect(
             report.push(row);
             continue;
         }
-        match inspect_one(root, &id, guard, &mut capture) {
+        match inspect_one(
+            root,
+            &id,
+            guard,
+            writer.is_some_and(|lang| lang.id() == id),
+            &mut capture,
+        ) {
             Ok(view) => {
                 row.evidence = view.evidence;
                 if row.evidence == Evidence::Removed {
@@ -245,7 +264,19 @@ pub(in crate::signed) fn recheck(
     policy_bytes: Option<&[u8]>,
     guard: &Guard<'_>,
 ) -> Result<()> {
-    let current = enumerate(root, guard, false)?;
+    recheck_publication(root, views, policy_bytes, None, guard)
+}
+
+// Only an editor holding both the per-ID lock and its policy reservation may
+// allow its own two staging files during the final comparison.
+pub(in crate::signed) fn recheck_publication(
+    root: &Path,
+    views: &[View],
+    policy_bytes: Option<&[u8]>,
+    writer: Option<Language>,
+    guard: &Guard<'_>,
+) -> Result<()> {
+    let current = enumerate_with_writer(root, guard, false, writer.is_some())?;
     if !current.present
         || current.malformed
         || current.ids.len() != views.len()
@@ -257,7 +288,7 @@ pub(in crate::signed) fn recheck(
         if !current.ids.contains(&view.id) {
             return Err(Error::Session);
         }
-        view.recheck(guard)?;
+        view.recheck_for(guard, writer.is_some_and(|lang| lang.id() == view.id))?;
     }
     if policy::read(root, guard)?.as_deref() != policy_bytes {
         return Err(Error::Session);
@@ -316,6 +347,7 @@ pub(in crate::signed) struct View {
     id: String,
     version: String,
     evidence: Evidence,
+    pub(in crate::signed) saved: Option<Language>,
     expiry: Timestamp,
     components: Vec<String>,
     carrier: Option<&'static str>,
@@ -329,9 +361,15 @@ impl View {
     }
 
     pub(in crate::signed) fn recheck(&self, guard: &Guard<'_>) -> Result<()> {
+        self.recheck_for(guard, false)
+    }
+
+    fn recheck_for(&self, guard: &Guard<'_>, staged: bool) -> Result<()> {
         if !local::dir(&self.base, true)?
             || !local::file(&self.base.join("install.lock"))?
-            || interrupted(&self.base)?
+            || local::file(&self.base.join("selection.pending"))? != staged
+            || local::file(&self.base.join("trust.pending"))?
+            || local::dir(&self.base.join("stage"), true)?
             || digest(&local::read(
                 &self.base.join("selection.json"),
                 store::RECORD_LIMIT,
@@ -356,11 +394,19 @@ fn interrupted(base: &Path) -> Result<bool> {
 }
 
 pub(in crate::signed) fn shared_lock(base: &Path) -> Result<File> {
+    selection_lock(base, false)
+}
+
+pub(in crate::signed) fn selection_lock(base: &Path, writer: bool) -> Result<File> {
     let path = base.join("install.lock");
     if !local::dir(base, true)? || !local::file(&path)? {
         return Err(missing());
     }
-    let lock = local::shared_lock(&path)?;
+    let lock = if writer {
+        local::exclusive_lock(&path)?
+    } else {
+        local::shared_lock(&path)?
+    };
     if interrupted(base)? {
         return Err(missing());
     }
@@ -371,10 +417,11 @@ fn inspect_one(
     root: &Path,
     id: &str,
     guard: &Guard<'_>,
+    writer: bool,
     capture: &mut impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
 ) -> Result<View> {
     let base = root.join(id);
-    let lock = shared_lock(&base)?;
+    let lock = selection_lock(&base, writer)?;
     let trust = Trust::load(&base, id, guard)?.ok_or_else(missing)?;
     guard.check()?;
     let expiry = trust.expiry()?;
@@ -394,6 +441,7 @@ fn inspect_one(
             id: id.to_owned(),
             version: String::new(),
             evidence: Evidence::Removed,
+            saved: None,
             expiry,
             components: Vec::new(),
             carrier: None,
@@ -439,6 +487,11 @@ fn inspect_one(
         id: id.to_owned(),
         version: release.custom.version.clone(),
         evidence,
+        saved: selection
+            .saved_choice
+            .as_ref()
+            .map(|_| Language::for_id(id))
+            .transpose()?,
         expiry,
         components,
         carrier: Some(carrier),

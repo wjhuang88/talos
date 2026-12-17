@@ -6721,3 +6721,48 @@ fn compaction_activity_remains_visible_after_tip_expires_without_a_fake_turn() {
             .contains("Compacting context")
     );
 }
+
+#[tokio::test]
+async fn saved_highlights_do_not_run_during_replay_or_recolor_a_retired_stream() {
+    use std::time::Duration;
+    use talos_text::{BuiltinHighlighter, LanguageId, SharedLanguageProvider};
+    let rust = LanguageId::parse("rust").expect("rust");
+    let handle = SharedLanguageProvider::new(Box::new(BuiltinHighlighter::default()));
+    let provider = handle.clone();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), None);
+    tui.set_background_highlights(move || vec![(rust.clone(), provider.clone())]);
+    let text = "```rust\nfn hello() {}\n```\n";
+    tui.hydrate_history(&[Message::Assistant {
+        content: text.into(),
+        tool_calls: vec![],
+        reasoning: None,
+    }]);
+    tui.commit_pending_transcript().expect("replay");
+    let marked = |tui: &crate::app::Tui| {
+        tui.transcript.entries().iter().filter(|entry| {
+        matches!(&entry.block,TranscriptBlock::StyledLine(row) if row.highlight_marker.is_some())
+    }).count()
+    };
+    assert_eq!(marked(&tui), 0);
+    for active in [true, false] {
+        tui.handle_ui_output(talos_conversation::UiOutput::Content(
+            talos_conversation::ContentOutput::Block {
+                source: talos_conversation::MessageSource::Assistant,
+                text: text.into(),
+            },
+        ));
+        tui.commit_pending_transcript().expect("live");
+        assert_eq!(marked(&tui), 1);
+        let update =
+            tokio::time::timeout(Duration::from_secs(5), tui.stream_render.next_highlight())
+                .await
+                .expect("background result")
+                .expect("update");
+        let revision = tui.transcript.edit_revision();
+        if !active {
+            handle.deactivate();
+        }
+        assert_eq!(tui.transcript.highlight(update), active);
+        assert_eq!(tui.transcript.edit_revision() != revision, active);
+    }
+}

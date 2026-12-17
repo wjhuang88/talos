@@ -302,7 +302,15 @@ Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--m
 检查来源、版本和文件摘要。所选插件可以收到对应语言的源码，用于高亮和符号查询。
 分别将预览中的 `approval_sha256` 作为确认摘要，例如
 `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`。
-只需一种语言时省略另一项。下次启动需要重新指定。
+只需一种语言时省略另一项。显式参数只影响本次运行。
+
+源码构建还支持[记住语言包](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language)。
+请先升级共用默认目录的所有客户端，旧版本无法读取迁移后的记录。
+运行 `talos bundle prepare-choice rust`，核对预览并在同一命令后加 `--approve SHA256` 完成迁移。
+再单独预览并确认 `talos bundle remember rust`。将 `rust` 换成 `python` 可单独选择 Python。
+此后各工作区的 CLI 和 TUI 会在启动时离线核验，并在首次高亮或符号查询时把相应源码交给所选插件。
+本次跳过所有已保存选择可加 `--no-saved-languages`。指定 `--plugin` 或 `--use-language` 也会跳过全部已保存选择。
+预览并确认 `talos bundle forget rust` 可取消后续使用。要阻止已打开的会话继续调用，请禁用该包。
 
 ## 开发
 
@@ -777,7 +785,7 @@ talos --print --plugin /path/to/rust --plugin /path/to/python "列出这个项�
 TUI、打印、管道输入、行内和 RPC 模式的四个符号工具按语言选择插件，TUI 的代码高亮也使用同一选择。
 两个目录的顺序可以互换。每种语言只能选一个包，其他语言继续使用内置实现。
 插件停止或调用失败时，相应的符号查询可能不可用，TUI 会保留代码原文。
-同时省略语言包目录和 `--use-language` 即可保留内置解析器的默认行为。
+要仅使用内置解析器，请省略 `--plugin` 和 `--use-language`，并加上 `--no-saved-languages`。
 详见[语言选择与恢复](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)。
 
 ## MCP 工具
