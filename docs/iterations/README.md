@@ -1,6 +1,6 @@
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 becomes Active on merge of #1376. Pause before the twenty-first identical consecutive call.
 
-[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 becomes Active on merge of #1369. Inspect one TUI language route and verify consent for an inactive installation without external tools.
+[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 is in Review under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
 [I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 completed in #1373 (`93b45517`). Follow large file reads and inspect retained command diagnostics within the current turn.
 

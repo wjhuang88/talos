@@ -354,6 +354,7 @@ impl Selection {
         expected_cache: Option<bool>,
         trust: &Trust,
         guard: &Guard<'_>,
+        module_sha256: Option<&str>,
     ) -> Result<Vec<u8>> {
         let base = req.root.join(req.id);
         if req.action == Action::Rollback {
@@ -371,7 +372,9 @@ impl Selection {
         };
         let source = match repository {
             Repository::Https(fetch) => {
-                if expected_cache.is_some_and(|approved| approved != cached) {
+                if (module_sha256.is_some() && cached)
+                    || expected_cache.is_some_and(|approved| approved != cached)
+                {
                     return Err(Error::Consent);
                 }
                 if cached {
@@ -387,7 +390,14 @@ impl Selection {
                     .get(&path, item.length, guard)?
                     .ok_or(Error::Response)?;
                 guard.check()?;
-                download::check_language(&item.admit(&bytes, guard)?)?;
+                let archive = item.admit(&bytes, guard)?;
+                download::check_language(&archive)?;
+                if let Some(expected) = module_sha256
+                    && super::digest(archive.components().next().ok_or(Error::Identity)?.bytes)
+                        != expected
+                {
+                    return Err(Error::Identity);
+                }
                 return Ok(bytes);
             }
             Repository::Local(source) => *source,
@@ -406,12 +416,13 @@ impl Selection {
         Ok(bytes)
     }
 
-    pub(super) fn publish(
+    pub(super) fn publish<G>(
         &self,
         base: &Path,
         bytes: &[u8],
         trust: &Trust,
         guard: &Guard<'_>,
+        enter: impl FnOnce() -> Result<G>,
     ) -> Result<()> {
         let versions = base.join("versions");
         local::mkdir(&versions)?;
@@ -443,10 +454,11 @@ impl Selection {
             &local::encode(self)?,
             guard,
             || {
+                let permit = enter()?;
                 if trust.expiry()? <= jiff::Timestamp::now() {
                     return Err(Error::Expired);
                 }
-                Ok(())
+                Ok(permit)
             },
         )
     }

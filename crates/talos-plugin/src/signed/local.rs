@@ -174,6 +174,26 @@ pub(super) fn lock(root: &Path, id: &str) -> Result<File> {
     Ok(writer)
 }
 
+// Interactive consent covered a clean absence. A directory created by
+// another installer (even an empty or abandoned one) invalidates the choice.
+pub(super) fn first_lock(root: &Path, id: &str) -> Result<File> {
+    mkdir(root)?;
+    let base = root.join(id);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(&base)?;
+    }
+    #[cfg(not(unix))]
+    fs::create_dir(&base)?;
+    let writer = private_options()
+        .read(true)
+        .create_new(true)
+        .open(base.join("install.lock"))?;
+    writer.try_lock().map_err(lock_error)?;
+    Ok(writer)
+}
+
 fn lock_error(error: std::fs::TryLockError) -> Error {
     match error {
         std::fs::TryLockError::WouldBlock => Error::Busy,
@@ -290,18 +310,19 @@ pub(super) fn remove_file(path: &Path) -> Result<()> {
 }
 
 // Only the lock holder may reuse these reserved staging names.
-pub(super) fn replace(
+pub(super) fn replace<G>(
     path: &Path,
     bytes: &[u8],
     guard: &Guard<'_>,
-    before_commit: impl FnOnce() -> Result<()>,
+    before_commit: impl FnOnce() -> Result<G>,
 ) -> Result<()> {
     let temp = path.with_extension("pending");
     remove_file(&temp)?;
     file(path)?;
     write(&temp, bytes, guard)?;
     guard.check()?;
-    before_commit()?;
+    // Keep any publication reservation through the atomic selection change.
+    let _permit = before_commit()?;
     fs::rename(&temp, path)?;
     Ok(())
 }

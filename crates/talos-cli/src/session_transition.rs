@@ -21,6 +21,9 @@ use tokio_util::sync::CancellationToken;
 /// Bind diagnostics and execution to one runtime, including across proxies.
 #[derive(Clone)]
 pub(crate) struct SessionPlugins {
+    /// Shared by the actor and every proxy. Serialize interactive language
+    /// publication with retirement even when there is no explicit provider.
+    pub retired: Arc<Mutex<bool>>,
     pub languages: Option<Arc<crate::language_routing::SessionLanguages>>,
     pub sources: Arc<[talos_plugin::signed::discovery::Source]>,
     pub loaded: Arc<[talos_conversation::LoadedPluginDiagnostic]>,
@@ -131,13 +134,16 @@ struct SessionCommandTarget {
     languages: Option<Arc<crate::language_routing::SessionLanguages>>,
     generation: u64,
     route_cancel: CancellationToken,
+    retired: Option<Arc<Mutex<bool>>>,
 }
 
 impl SessionCommandTarget {
     #[must_use]
     fn new(sq_tx: mpsc::Sender<SessionOp>, generation: u64) -> Self {
+        let plugins = session_plugins(&sq_tx);
         Self {
-            languages: session_plugins(&sq_tx).and_then(|plugins| plugins.languages),
+            retired: plugins.as_ref().map(|p| p.retired.clone()),
+            languages: plugins.and_then(|p| p.languages),
             sq_tx,
             generation,
             route_cancel: CancellationToken::new(),
@@ -211,6 +217,11 @@ impl SessionCommandTarget {
     }
 
     fn cancel_routes(&self) {
+        if let Some(retired) = &self.retired
+            && let Ok(mut flag) = retired.lock()
+        {
+            *flag = true;
+        }
         if let Some(languages) = &self.languages {
             languages.retire();
             // Retained command senders must not keep retired guests or their
@@ -769,6 +780,7 @@ mod tests {
         attach_session_plugins(
             sender,
             SessionPlugins {
+                retired: Default::default(),
                 sources: Arc::from([]),
                 loaded: Arc::from([]),
                 languages: Some(languages.clone()),
@@ -792,6 +804,31 @@ mod tests {
             assert!(symbols.is_none());
             assert_eq!(highlight, HighlightResult::PlainText);
         }
+    }
+
+    #[tokio::test]
+    async fn retirement_reaches_the_language_panel_before_replacing_the_sender() {
+        let (origin, _actor) = mpsc::channel(1);
+        attach_session_plugins(
+            &origin,
+            SessionPlugins {
+                retired: Default::default(),
+                sources: Arc::from([]),
+                loaded: Arc::from([]),
+                languages: None,
+            },
+        );
+        let target = SessionCommandTarget::new(origin, 4);
+        let proxy = target.bind_sender();
+        let (route, _watch) = watch::channel(proxy.clone());
+        let flag = session_plugins(&proxy).expect("attached").retired;
+        let mut request = crate::bundle::interactive::handler(route);
+        let panel = request("python", false);
+        assert!((panel.current)());
+        target.cancel_routes();
+        assert!(*flag.lock().expect("retired"));
+        assert!(!(panel.current)());
+        assert!(!proxy.is_closed());
     }
 
     #[tokio::test]

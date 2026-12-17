@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 |---|---|---|
 | [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Proposed | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
 | [134: Windows command console allocation](134-windows-command-console.md) | Proposed | #1363 [I384](../iterations/I384-windows-console-visibility.md) covers non-interactive commands in a host without a console. |
-| [133: Interactive language request](133-language-request.md) | Proposed | #1189 [I385](../iterations/I385-language-request.md) under [#1369](https://github.com/wjhuang88/talos/pull/1369) covers local route inspection and a separate choice for one inactive install. |
+| [133: Interactive language request](133-language-request.md) | Accepted | #1189 [I385](../iterations/I385-language-request.md) under [#1369](https://github.com/wjhuang88/talos/pull/1369) covers local route inspection and a separate choice for one inactive install. |
 | [132: Bounded tool results and continuation](132-tool-output-continuation.md) | Accepted | #1338 [I383](../iterations/I383-tool-output-continuation.md) under [#1366](https://github.com/wjhuang88/talos/pull/1366) covers file pages and command diagnostics. |
 | [131: Installed language publisher](131-installed-publisher.md) | Accepted | #1189 [I382](../iterations/I382-installed-publisher.md) covers offline comparison with an empty shipping table under [#1360](https://github.com/wjhuang88/talos/pull/1360). |
 | [130: Immediate feedback on repeated tool failures](130-tool-failure-feedback.md) | Accepted | #1346 [I381](../iterations/I381-tool-failure-feedback.md) effective with #1348 at `e890466e`. |
