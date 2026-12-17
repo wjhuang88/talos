@@ -56,6 +56,14 @@ pub enum Error {
     /// The complete inventory or a selected language cannot support session use.
     #[error("language unavailable, check bundle list, policy and the signed installation")]
     Session,
+    /// The installed language has no persistent generation counter yet.
+    #[error(
+        "first preview and approve bundle prepare-choice for this language, then request a separate remember preview"
+    )]
+    PrepareChoice,
+    /// A schema 6 record cannot be prepared twice.
+    #[error("already prepared for saved language choices")]
+    AlreadyPrepared,
     /// The isolated language probe failed before registration.
     #[error("installed language failed WASM admission")]
     Guest,
@@ -395,7 +403,11 @@ fn plan_with<'a>(
                         prior_selection.as_ref(),
                         guard,
                     )?;
+                    if let Some(alternate) = &mut offer.selection {
+                        alternate.carry_choice(prior_selection.as_ref())?;
+                    }
                 }
+                next.carry_choice(prior_selection.as_ref())?;
                 Ok(next)
             },
         );

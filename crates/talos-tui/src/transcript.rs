@@ -45,6 +45,29 @@ impl TranscriptStore {
         id
     }
 
+    // Preserve text, ordering, selection anchors and entry IDs. Only apply
+    // colors to the exact block that requested them while its owner is live.
+    pub(crate) fn highlight(&mut self, update: crate::app_stream::HighlightUpdate) -> bool {
+        let Some(start) = self.entries.iter().rposition(|entry| {
+            matches!(&entry.block, TranscriptBlock::StyledLine(row)
+                if row.highlight_marker.as_ref().is_some_and(|key| std::sync::Arc::ptr_eq(key, &update.marker)))
+        }) else { return false };
+        let Some(entries) = self.entries[start..].get_mut(..update.rows.len()) else {
+            return false;
+        };
+        if entries.iter().zip(&update.rows).any(|(entry, next)| {
+            !matches!(&entry.block, TranscriptBlock::StyledLine(old) if old == next)
+        }) || !update.provider.is_active() {
+            return false;
+        }
+        for (entry, row) in entries.iter_mut().zip(update.rows) {
+            entry.block = TranscriptBlock::StyledLine(row);
+        }
+        self.revision = self.revision.saturating_add(1);
+        self.edit_revision = self.revision;
+        true
+    }
+
     pub(crate) fn entries(&self) -> &[TranscriptEntry] {
         &self.entries
     }

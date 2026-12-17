@@ -226,7 +226,17 @@ run `talos bundle session rust` or `talos bundle session python`. Check the publ
 root independently and review the selected version and digests. The guest can receive matching
 source for highlighting and symbol queries. Pass the reviewed `approval_sha256` for each choice,
 for example `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`.
-Omit either flag to leave that language at its default. Nothing is enabled for the next launch.
+Omit either flag to leave that language at its default. These flags apply to this invocation only.
+
+Source builds also let you [remember a language](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language).
+Upgrade every client sharing the default store first. Older readers reject the migrated record.
+Preview `talos bundle prepare-choice rust` and repeat it with the reviewed `--approve SHA256`.
+This only migrates the record. Separately preview and approve `talos bundle remember rust`.
+Use `python` for a separate Python choice. Future CLI and TUI sessions across workspaces verify
+each choice offline and send matching source to that guest on first highlight or symbol use.
+Use `--no-saved-languages` to skip both choices for one invocation. Any `--plugin` or
+`--use-language` also overrides all saved choices. Preview and approve `talos bundle forget rust`
+to withdraw future use. Disable the package to stop calls in existing sessions.
 
 ## Current Release Boundary
 
@@ -1212,7 +1222,7 @@ The TUI, print, piped input, inline and RPC use the same selection for their fou
 tools. The TUI also uses it for highlighting. Either order works. Choose one package per
 canonical language. Other languages keep their built-ins. If a selected provider stops or
 fails, the affected query may be unavailable and TUI code blocks may display as plain text.
-Omit both language directories and `--use-language` to keep the built-in defaults.
+For built-in defaults, omit `--plugin` and `--use-language` and add `--no-saved-languages`.
 See [examples and recovery](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
 
 An optional versioned declaration connects a package's existing WASM tools to the offline

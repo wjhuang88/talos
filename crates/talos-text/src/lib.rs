@@ -59,6 +59,12 @@ impl SharedLanguageProvider {
         }
     }
 
+    /// Read the lifecycle gate without waiting for a provider operation.
+    /// This can discard late output but never grants access to a provider.
+    pub fn is_active(&self) -> bool {
+        self.active.load(std::sync::atomic::Ordering::Acquire)
+    }
+
     /// Revoke access for all cloned contexts retained by consumers.
     pub fn deactivate(&self) {
         self.active

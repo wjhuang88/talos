@@ -1,6 +1,6 @@
 # ADR-140 Remember an exact installed language for later sessions
 
-Status: Proposed in [#1400](https://github.com/wjhuang88/talos/pull/1400) for [PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) in [I392](../iterations/I392-saved-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Requires independent security and API review and a maintainer decision.
+Status: Accepted in [#1400](https://github.com/wjhuang88/talos/pull/1400) for [PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) in [I392](../iterations/I392-saved-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at [1b382c1a](https://github.com/wjhuang88/talos/commit/1b382c1ac6e147da4f343eab9adac5cadaf2f718).
 
 ## Why a separate choice
 

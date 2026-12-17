@@ -90,7 +90,7 @@ talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"
 talos --print --use-language python="$PYTHON_SHA" "List imports in main.py"
 ```
 
-Use only `rust` and `python`, once each, with 64 lowercase hexadecimal digits. Talos loads the approved bytes from memory without extracting them or installing anything. The invocation keeps the choices in memory. Each replacement runtime must verify the same choices again. A changed preview requires a new explicit decision. Restart without the flags to use the defaults.
+Use only `rust` and `python`, once each, with 64 lowercase hexadecimal digits. Talos loads the approved bytes from memory without extracting them or installing anything. The invocation keeps the choices in memory. Each replacement runtime must verify the same choices again. A changed preview requires a new explicit decision. Any `--plugin` or `--use-language` skips saved choices for every language in that invocation. Omit both and add `--no-saved-languages` for built-in defaults.
 
 In the TUI, `/plugins` shows a `Session` line with the pinned version and a separate `Managed` row for the current disk selection. After an upgrade these versions can differ. A `bound` guest still needs to pass the next check. A `retired` guest cannot run again in that runtime. An upgrade or rollback never redirects a live guest to new code.
 
@@ -99,6 +99,29 @@ Each operation checks the local policy, private paths, retained release and curr
 When you disable a language or mark it removed, even clearing the entry before the next check leaves the old approval invalid. Queued requests and prepared replacement runtimes check the revision before sending source to the guest. An already admitted call may finish under its existing limits. There is no background refresh or immediate notice of a remote withdrawal.
 
 To use that language again, check eligibility and run `talos bundle session rust` or `talos bundle session python` again. Review the new `policy_revision` and digest. Start a new invocation with the new approval. The other language retains its approval if its own preview is unchanged. One stale digest rejects the entire requested batch before any managed guest runs.
+
+## Remember an installed language
+
+Use this only if you want future sessions in **every workspace**, including noninteractive CLI runs, to send matching highlight and symbol inputs to a particular WASM guest. The default private `~/.talos/bundles` store is the only choice. Keep the preview and its digest private. Check the initial root fingerprint independently. Only approve the exact publisher, version, origin, expiry, operation and file hashes you reviewed.
+
+Upgrade every client sharing this store before the first step. Older clients reject the new schema 6 selection and may reject the whole inventory. For an existing Rust installation, run the following commands one at a time. Replace each placeholder with that command's own reviewed `approval_sha256`.
+
+```sh
+talos bundle prepare-choice rust
+talos bundle prepare-choice rust --approve "$PREPARE_SHA"
+talos bundle remember rust
+talos bundle remember rust --approve "$REMEMBER_SHA"
+```
+
+Preparation migrates one legacy record and leaves it inactive. Skip preparation if the record already has a generation. It cannot approve a guest. Use `python` for an independent Python choice. Neither command reads approvals from a workspace, a model or session history. A saved choice never grants a tool permission.
+
+Restart the TUI, print, pipe, inline or RPC session. Talos verifies the local store without a download. An uncertain inventory blocks all saved use. A conflict, exclusion or expired choice with conclusive inventory leaves the other eligible language available. Talos initializes each selected guest only for its first matching operation. If it fails, the assigned route yields plain text or an unavailable result. Built-ins continue to serve unassigned languages. The TUI paints a code block immediately and may leave it plain when its background queue is full. Replaying history never starts a saved guest.
+
+`talos bundle list` reports `saved_languages` for the inspected store. A saved entry records a past decision. It can be excluded, expired or superseded. A null result means the scan could not establish the list. Use the TUI's `/plugins` to distinguish the installed version from the session's pinned version, how it was chosen, whether it initialized and whether it has retired. `/language rust` and `/language python` show individual details.
+
+Use `--no-saved-languages` for a one-time bypass. To forget future use, run `talos bundle forget rust`, review the preview, then repeat with its own `--approve SHA256`. A missing guest or expired evidence still allows withdrawal if the local records are intact. This preserves both receipts, the generation history and existing sessions. To stop their next calls, [disable the package](#record-exclusions).
+
+A different installation, rollback or uninstall clears the choice. A changed trust record or a disable followed by clear invalidates it even when the same bytes are available. Review a fresh `remember` preview before enabling it again. After uninstall and reinstall, also clear the exclusion and prepare the new record. An identical reinstall with unchanged trust preserves an existing choice. See [recovery](OFFLINE-BUNDLES.md#recover-a-language-choice) if a write was interrupted.
 
 ## Record exclusions
 

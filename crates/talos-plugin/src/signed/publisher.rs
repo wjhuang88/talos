@@ -141,6 +141,7 @@ fn inspect_locked(
         &[language],
         &[],
         guard,
+        None,
         |lang, trust, _, stored, archive| {
             let guest = archive.components().next().ok_or(Error::Identity)?;
             let target = &stored.release;

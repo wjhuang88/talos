@@ -654,6 +654,13 @@ pub(crate) async fn run_tui_mode(
         )))
     }
     .context("failed to initialize TUI")?;
+    if cli.plugin_packages.is_empty()
+        && cli.session_languages.choices.is_empty()
+        && !cli.session_languages.no_saved_languages
+    {
+        let routes = crate::language_routing::SessionHighlighter(sq_tx_watch_tx.clone());
+        tui.set_background_highlights(move || routes.saved_routes());
+    }
     tui.hydrate_history(&visible_history);
     if !visible_history.is_empty() {
         send_stream(

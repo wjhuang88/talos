@@ -88,7 +88,22 @@ impl Session {
             } else {
                 "[hidden]"
             };
-            if available {
+            if available && let Some(binding) = managed {
+                let choice = if binding.from_saved_choice() {
+                    "saved choice"
+                } else {
+                    "explicit choice"
+                };
+                let state = if binding.is_initialized() {
+                    "initialized"
+                } else {
+                    "waiting for first use"
+                };
+                format!(
+                    "Session provider bound to {label} {} ({choice}, {state}).",
+                    binding.version()
+                )
+            } else if available {
                 format!("Session provider bound to {label}.")
             } else {
                 format!(

@@ -56,7 +56,7 @@ The plugin repository builds, licenses, packages and tests each target's executa
 
 ## Installation and startup
 
-The proposed [saved language choice](../decisions/140-saved-languages.md) covers only installed Rust and Python in the CLI and TUI. Installation alone leaves them inactive. [I392](../iterations/I392-saved-languages.md) tests whether a later session can select an exact approved package without running it during startup. Keep the cross-entry acceptance below open.
+The [saved language choice](../decisions/140-saved-languages.md) covers only installed Rust and Python in the CLI and TUI. Installation alone leaves them inactive. [I392](../iterations/I392-saved-languages.md) tests whether a later session can select an exact approved package without running it during startup. Keep the cross-entry acceptance below open.
 
 Stage within the user installation filesystem. Enforce compressed and expanded size, file count and per-entry limits while streaming. Reject absolute or traversing names, links, special files, duplicate normalized paths, conflicting IDs and undeclared payloads. Acquire a per-bundle install lock before committing. Reinstalling identical verified bytes succeeds idempotently; reject different contents at the same identity. Publish immutable version directories before atomically replacing the activity record. Crash recovery reads the last committed selection, checks referenced bytes and cleans abandoned staging under the lock. Rollback selects the previous verified version. Exercise two concurrent installers and interruption on each side of both publication steps.
 

@@ -16,6 +16,12 @@ Only the separate `talos-language-rust` and `talos-language-python` packages wit
 
 To [change one exclusion](LOCAL-BUNDLES.md#record-exclusions), preview `talos bundle policy talos-language-rust disabled` and repeat with the reviewed `--approve SHA256`. Use `removed` to retain a removal decision without deleting the package or `clear` to clear the entry. Installation and rollback preserve exclusions. A locally verified version can appear as eligible in `status` while `list` excludes it from consideration.
 
+## Recover a language choice
+
+Only a separately approved [saved choice](LOCAL-BUNDLES.md#remember-an-installed-language) can request future use. The schema 6 selection keeps both receipt slots and a generation. A changed selection increments the generation and clears saved use. Forgetting also preserves schema 6. Pre-migration clients may reject the entire inventory.
+
+Start with `--no-saved-languages` if a saved route causes problems. Disable the affected package if possible and stop clients using the store. Inspect `selection.pending`, `discovery.pending` and the last published records under the interruption rules below. Keep receipts, signed trust, generation counters and revocation history. A read-only inspection never repairs an interrupted write. Use a compatible reader. Never remove fields, copy an earlier selection back or downgrade the policy to force acceptance. When verified state is uncertain, withhold use until independent recovery.
+
 ## What the signature establishes
 
 The public `metadata/1.root.json` contains Ed25519 verification keys and the signature threshold for each role. The independently authenticated fingerprint pins that file. The root authorizes the timestamp, snapshot and targets roles. Talos checks their signatures, versions, expiry and linked digests. The targets role binds the entire TBND file to a Bundle ID, version and platform. A trusted signature establishes origin and integrity within that trust policy. It cannot guarantee safe code or grant permission to execute it.

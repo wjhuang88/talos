@@ -745,3 +745,25 @@ fn mirror_cli_selects_one_ordered_alternate() {
         Some("https://regional.example.org/rust/")
     );
 }
+
+#[test]
+fn future_language_choices_are_local_commands_without_root_overrides() -> Result<()> {
+    use crate::Cli;
+    for op in ["prepare-choice", "remember", "forget"] {
+        for name in ["rust", "python"] {
+            let base = ["talos", "bundle", op, name];
+            assert!(Cli::try_parse_from(base).is_ok());
+            assert!(Cli::try_parse_from(base.into_iter().chain(["--root", "/workspace"])).is_err());
+        }
+        for name in ["rs", "py", "Rust", "talos-language-python"] {
+            assert!(Cli::try_parse_from(["talos", "bundle", op, name]).is_err());
+        }
+    }
+    assert!(Cli::try_parse_from(["talos", "--bundle-root", "/workspace", "--tui"]).is_err());
+    assert!(
+        Cli::try_parse_from(["talos", "--no-saved-languages", "--tui"])?
+            .session_languages
+            .no_saved_languages
+    );
+    Ok(())
+}
