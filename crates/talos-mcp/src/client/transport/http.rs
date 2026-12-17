@@ -28,17 +28,6 @@ type Error = HttpError<Failure>;
 type Headers = HashMap<HeaderName, HeaderValue>;
 type Events = BoxStream<'static, std::result::Result<sse_stream::Sse, sse_stream::Error>>;
 
-fn safe_events(events: Events) -> Events {
-    events
-        .map(|event| {
-            event.map_err(|error| match error {
-                sse_stream::Error::Body(_) => sse_stream::Error::Body(Box::new(Failure::Transport)),
-                other => other,
-            })
-        })
-        .boxed()
-}
-
 // The worker logs both Display and Debug representations, including errors before initialize.
 fn redact(error: HttpError<reqwest::Error>) -> Error {
     match error {
@@ -146,10 +135,9 @@ impl StreamableHttpClient for Client {
             .await
             .map_err(redact)?;
         let Some(id) = initialize else {
-            return Ok(match reply {
-                Reply::Sse(events, session) => Reply::Sse(safe_events(events), session),
-                other => other,
-            });
+            // Preserve the SDK's typed SSE size error on both POST and GET streams.
+            // Its reconnect policy must distinguish a hard limit from a dropped connection.
+            return Ok(reply);
         };
         let (message, session) = reply
             .expect_initialized::<reqwest::Error>()
@@ -222,7 +210,6 @@ impl StreamableHttpClient for Client {
                 max_sse_event_size,
             )
             .await
-            .map(safe_events)
             .map_err(redact)
     }
 }

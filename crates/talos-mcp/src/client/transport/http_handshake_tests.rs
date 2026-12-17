@@ -31,6 +31,84 @@ impl tracing::Subscriber for Diagnostics {
 }
 
 #[tokio::test]
+async fn oversized_sse_event_stops_instead_of_reconnecting() {
+    use rmcp::transport::common::client_side_sse::FixedInterval;
+
+    // A clean EOF is a positive control for the retry policy.
+    for (body, expected_gets) in [(": hello\n\n", 2), ("data: 0123456789abcdef\n\n", 1)] {
+        let (listener, client) = fixture().await;
+        {
+            let mut connection = client.session.connection.lock().await;
+            let Some(Connection::Http(_, config)) = connection.as_mut() else {
+                panic!("expected a streamable HTTP client");
+            };
+            let mut retry = FixedInterval::default();
+            retry.max_times = Some(1);
+            retry.duration = Duration::from_millis(1);
+            config.retry_config = Arc::new(retry);
+            config.max_sse_event_size = 16;
+        }
+        let server = async {
+            let mut gets = 0;
+            loop {
+                let wait = if gets == 0 {
+                    Duration::from_secs(3)
+                } else {
+                    Duration::from_millis(500)
+                };
+                let Ok(accepted) = tokio::time::timeout(wait, listener.accept()).await else {
+                    break;
+                };
+                let (mut socket, _) = accepted.expect("connection");
+                let raw = super::tests::read_http_request(&mut socket).await;
+                if raw.starts_with("GET ") {
+                    gets += 1;
+                    if gets == 2 {
+                        respond(&mut socket, "405 Method Not Allowed", "", "text/plain", "").await;
+                        break;
+                    }
+                    respond(&mut socket, "200 OK", "", "text/event-stream", body).await;
+                } else if raw.starts_with("POST ") {
+                    let (_, payload) = raw.split_once("\r\n\r\n").expect("request body");
+                    let msg: Value = serde_json::from_str(payload).expect("request");
+                    match msg["method"].as_str() {
+                        Some("initialize") => {
+                            let reply = json!({"jsonrpc":"2.0","id":msg["id"],"result":{
+                                "protocolVersion":"2025-03-26","capabilities":{},
+                                "serverInfo":{"name":"test","version":"1"}
+                            }});
+                            respond(
+                                &mut socket,
+                                "200 OK",
+                                "Mcp-Session-Id: first\r\n",
+                                "application/json",
+                                &reply.to_string(),
+                            )
+                            .await;
+                        }
+                        Some("notifications/initialized") => {
+                            respond(&mut socket, "202 Accepted", "", "application/json", "").await;
+                        }
+                        _ => panic!("unexpected POST"),
+                    }
+                } else {
+                    assert!(raw.starts_with("DELETE "));
+                    respond(&mut socket, "204 No Content", "", "text/plain", "").await;
+                }
+            }
+            gets
+        };
+        let (result, gets) = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(client.initialize(), server)
+        })
+        .await
+        .expect("bounded stream test");
+        result.expect("HTTP initialization");
+        assert_eq!(gets, expected_gets, "{body:?}");
+    }
+}
+
+#[tokio::test]
 async fn http_worker_logs_do_not_include_invalid_initialization_bodies() {
     let diagnostics = Diagnostics::default();
     let _guard = tracing::subscriber::set_default(diagnostics.clone());
