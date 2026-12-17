@@ -1,0 +1,49 @@
+# SEARCH-001-M Search provider plugin migration
+
+Status: Intake / Unclaimed
+
+Source: [#1392](https://github.com/wjhuang88/talos/issues/1392)
+
+Type: Architecture Epic
+
+Parent Epic: [SEARCH-001 / #624](SEARCH-001-zero-config-global-search.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | SEARCH-001-M track Search provider migration across Talos and talos-plugins |
+| Claimed At | Not applicable |
+| Source Issue | #1392 |
+| Governance Claim PR | Not applicable |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-17 |
+| Handoff / Release Condition | Assign each child separately. Retain compatibility until installed-host acceptance and rollback pass. |
+
+## Outcome and ownership
+
+An operator can select a compatible provider delivered through [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md). Preserve the current `web_search` behavior, explicit options, costs, error reporting and fallback policy. Missing, disabled or incompatible providers must be diagnosable. Never silently enable an unapproved network or paid route. This intake selects no iteration or provider.
+
+Talos retains `SearchBackend`, `SearchRouter`, selection, permission and invocation authority, response limits, diagnostics, global budgets, deadlines, cancellation and host conformance. Reuse the common Bundle, Test Kit and execution path. The [plugin repository](https://github.com/wjhuang88/talos-plugins) would own implementation protocols, parsing, discovery, provider tests and independent delivery. A receiving claim and published compatibility pins are still required. Rust traits supply no cross-process ABI.
+
+## Proposed sequence
+
+| Candidate | Depends on | Evidence before proceeding |
+|---|---|---|
+| SEARCH-001-M1 design | Current claims, contracts and implementation inventory | Review the versioned domain contract, authority model, ownership, migration and rollback matrix in a separate proposal. Keep the spike offline. |
+| SEARCH-001-M2 host contract | M1 and accepted decisions | Shared synthetic vectors verify negotiation, conflicts, cancellation, revocation, budget limits and zero dispatch without permission. |
+| SEARCH-001-M3 provider trial | M1 and separate research clearance | Isolated protocol or private fixtures only. Preserve independent builds and avoid unpublished cross-repository dependencies. Real delegation also requires M2 and a reviewed carrier. |
+| SEARCH-001-M4 installed delivery | M2, M3 and the corresponding #1189 capabilities | Pin released inputs and verify clean installation, new-session selection, refusal, exit, upgrade, rollback and withdrawal in the actual host. |
+| SEARCH-001-M5 compatibility migration | M4 | Inventory current providers, preserve existing admission and behavior, prove equivalence and recovery before removing each replaced source and dependency. |
+| SEARCH-001-M6 acceptance | M5 | Link both repositories' commits, reviews, CI, digests, support matrix, documentation and installed-host receipts. |
+
+The host must enforce authorization at actual egress, including redirects, retries and dynamic peers. Discovery grants no network authority. Budget and cancellation span the invocation. If that boundary cannot be enforced, keep delegation offline. No public peer activity, provider outreach, indexing, search requests, paid fallback or change to existing vendor decisions is authorized here. Preserve separate rights, output-use and regional checks under #624. This work does not close #1189.
+
+## Required Reads
+
+Read [the source scope](https://github.com/wjhuang88/talos/issues/1392), the [parent](SEARCH-001-zero-config-global-search.md) and its A/B/C/H/K/L owners, [plugin runtime](../../decisions/027-plugin-runtime-boundary.md), [provider boundary](../../decisions/072-capability-provider-bundle-boundary.md), [manifest](../../decisions/073-bundle-manifest-migration-contract.md), [routing](../../decisions/085-talos-owned-search-routing-boundary.md), [endpoint authority](../../decisions/090-invocation-bound-search-endpoint-authority.md), [NET-001](https://github.com/wjhuang88/talos/issues/199), [Computer](https://github.com/wjhuang88/talos/issues/1192) and [receiving procedures](https://github.com/wjhuang88/talos-plugins/blob/main/docs/procedures.md). Recheck both main branches, effective claims, active PRs, current transport, Test Kit and host before proposing M1.

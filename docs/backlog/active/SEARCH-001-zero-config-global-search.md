@@ -13,6 +13,8 @@
 | Selected Iteration | None — Epic parents are not executable iterations |
 | Related | TOOL-009; CAP-001 / #466; ADR-072; NET-001 / #199; WEBFETCH-001; TOOL-012/013/014 |
 
+[SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) tracks the proposed provider migration using the shared #1189 delivery path. Intake only. Existing admission decisions remain in force.
+
 ## Collaboration Claim
 
 | Field | Value |
