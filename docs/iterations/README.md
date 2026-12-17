@@ -4,6 +4,8 @@
 
 [I387](I387-native-tbnd-inspection.md) / [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under claim #1382 for #1189. Inspect a native helper and its resources in Talos and the standalone Kit.
 
+[I389](I389-github-releases.md) / [PLUGIN-002-R](../backlog/active/PLUGIN-002-R-github-releases.md) is Planned for GitHub Release transport under #1189. See the [inventory](I389-github-releases.md#inventory-and-dependencies).
+
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
 [I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 completed in #1373 (`93b45517`). Follow large file reads and inspect retained command diagnostics within the current turn.

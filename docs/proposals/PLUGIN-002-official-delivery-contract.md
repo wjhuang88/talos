@@ -36,6 +36,8 @@ Require separate tests for cold Rust only, Python only, both installation orders
 
 ## Mainland China delivery and fallback
 
+The initial channel for official packages and first setup is [GitHub Releases](../decisions/138-github-bundle-delivery.md). The maintainer deferred additional platform selection and the regional criteria below to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81). Retain them for subsequent qualification. Initial GitHub delivery does not establish mainland availability.
+
 Users in mainland China must be able to discover, install, upgrade and roll back official Bundles with GitHub and the global origin unavailable. The [plugin publisher](https://github.com/wjhuang88/talos-plugins/blob/main/docs/releases/distribution-options.md#mainland-china-access) replicates identical archives, signatures and verification material, checks the uploaded objects and publishes the signed index last. Retain the previous eligible release. Provider selection and network qualification remain open.
 
 Talos must be able to locate an approved regional HTTPS endpoint from local configuration or the host distribution before any network request. Keep the initial trust root independent of the mirror. Require equivalent freshness, revocation, signature and platform checks on every route. Validate every redirect against the same endpoint policy. Reachability checks must work without an account, a GitHub API request or a global signing service. Offline session startup uses local installation state.
