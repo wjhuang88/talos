@@ -14,7 +14,7 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[I392](iterations/I392-saved-languages.md) / [PLUGIN-002-S](backlog/active/PLUGIN-002-S-saved-languages.md) is in Review under claim #1400 at `1b382c1a` for saved CLI and TUI language choices under #1189. Installation alone keeps packages inactive.
+[I392](iterations/I392-saved-languages.md) / [PLUGIN-002-S](backlog/active/PLUGIN-002-S-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for saved CLI and TUI language choices under #1189. Installation alone keeps packages inactive.
 
 [I378](iterations/I378-turn-tool-count.md) / [AGENT-004](backlog/active/AGENT-004-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). The CLI finished 65 calls in one turn. Cancellation and repeated-call protection still work.
 

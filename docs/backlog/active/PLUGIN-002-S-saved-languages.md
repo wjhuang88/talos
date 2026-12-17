@@ -1,14 +1,16 @@
 # PLUGIN-002-S Remember an installed language across sessions
 
-Status: Review
+Status: Complete
 
-[PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) assigns stage 3 host selection to Talos. [I392](../../iterations/I392-saved-languages.md) proposes a separate opt-in for future CLI and TUI sessions.
+Completion Commit: 08d64ff0bf2eccaf629e10ed114affa4a3266038
+
+[PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) assigns stage 3 host selection to Talos. [I392](../../iterations/I392-saved-languages.md) provides a separate opt-in for future CLI and TUI sessions.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-S local startup choices and lazy use of installed Rust and Python in CLI and TUI |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1400 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1400 review](https://github.com/wjhuang88/talos/pull/1400#issuecomment-7811006272) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1400#issuecomment-7812191622) cover the claim at `1b382c1a`. The implementation requires its own security and API review and maintainer decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1400 review](https://github.com/wjhuang88/talos/pull/1400#issuecomment-7811006272) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1400#issuecomment-7812191622) cover the claim at `1b382c1a`. [#1402](https://github.com/wjhuang88/talos/pull/1402) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1402#issuecomment-7815400226), [native checks](https://github.com/wjhuang88/talos/actions/runs/50118384042) and [five Kit builds](https://github.com/wjhuang88/talos/actions/runs/50118384022). The [maintainer decision](https://github.com/wjhuang88/talos/commit/08d64ff0bf2eccaf629e10ed114affa4a3266038) covers `57619837`. |
+| Implementation PR | #1402 |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify restart, first use, revocation, version changes and recovery with both signed languages. |
 
@@ -48,4 +50,4 @@ Talos owns verification and runtime composition. [Plugin #4](https://github.com/
 
 ## Implementation review on 2026-12-18
 
-The [I392 rehearsal](../../iterations/I392-saved-languages.md#local-rehearsal-on-2026-12-18) covers the default private store, per-language approvals, restart and lazy use in all five CLI and TUI paths. Inspect [saved choices](../../reference/LOCAL-BUNDLES.md#remember-an-installed-language) and [recovery](../../reference/OFFLINE-BUNDLES.md#recover-a-language-choice) before migrating. No migration happens during inspection or startup. The approved record changes old-reader compatibility even after forget. Keep the claim until native CI, independent review and the merged implementation can be verified.
+The [I392 rehearsal](../../iterations/I392-saved-languages.md#local-rehearsal-on-2026-12-18) covers the default private store, per-language approvals, restart and lazy use in all five CLI and TUI paths. Inspect [saved choices](../../reference/LOCAL-BUNDLES.md#remember-an-installed-language) and [recovery](../../reference/OFFLINE-BUNDLES.md#recover-a-language-choice) before migrating. No migration happens during inspection or startup. The approved record changes old-reader compatibility even after forget. This scope completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400. See the [validation and limitations](../../iterations/I392-saved-languages.md#acceptance-on-2026-12-18).

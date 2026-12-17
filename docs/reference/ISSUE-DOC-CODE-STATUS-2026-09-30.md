@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-S / #1189 saved language selection
 
-[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) is in Review under [I392](../iterations/I392-saved-languages.md) and claim #1400 at `1b382c1a` for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
+[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) under [I392](../iterations/I392-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
 
 ## Open Issue Matrix
 
