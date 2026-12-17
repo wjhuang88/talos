@@ -164,6 +164,10 @@ or `verify` to also probe each guest in the bounded WASM runtime. The
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
 candidates from source and use a fresh test store. The Kit still awaits publication.
 
+For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)
+in a source build. It checks the file and every declared tool offline, without installing or
+running them. The report leaves the publisher unverified.
+
 In the TUI, enter [`/language rust` or `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)
 to see the current provider and local package in a private panel. This build has no approved
 publisher, so the panel stays offline. Press Esc to return. Talos uses Rust libraries and

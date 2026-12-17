@@ -252,6 +252,10 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 当前构建的官方发布者名单为空，这个面板只做本地检查。Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
 使用 Python 语言包无需安装 Python 解释器。
 
+要[离线检查原生包](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)，可在源码构建中运行
+`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`。
+把目标改成该包预期的平台。命令核对包内程序、工具和服务的格式及摘要，不安装、不运行，也不验证发布者身份。
+
 源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。

@@ -17,6 +17,14 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Clone, Subcommand)]
 pub(crate) enum BundleCommand {
+    /// Check a native TBND for an expected target offline. Never installs or runs it.
+    InspectNative {
+        /// Expected target triple of the archive, independent of this machine.
+        #[arg(long)]
+        target: String,
+        /// Explicit path to a regular .tbnd file.
+        file: PathBuf,
+    },
     /// List managed Bundles using local evidence only. No session is attached.
     List {
         /// Absolute private directory. Defaults to ~/.talos/bundles.
@@ -181,7 +189,8 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
     let token = cancellation.clone();
     let cancellable = matches!(
         command,
-        BundleCommand::Download(_)
+        BundleCommand::InspectNative { .. }
+            | BundleCommand::Download(_)
             | BundleCommand::List { .. }
             | BundleCommand::Policy { .. }
             | BundleCommand::Uninstall { .. }
@@ -204,6 +213,13 @@ pub(crate) async fn run(command: BundleCommand) -> Result<()> {
 fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
+        BundleCommand::InspectNative { target, file } => {
+            let report = talos_plugin::archive::inspect_native(file, target, || {
+                cancellation.is_cancelled()
+            })?;
+            std::io::Write::write_all(&mut std::io::stdout().lock(), report.as_bytes())?;
+            return Ok(());
+        }
         BundleCommand::Session { language, root } => {
             let preview = signed::session::preview(&store_path(root)?, *language, limits, || {
                 cancellation.is_cancelled()

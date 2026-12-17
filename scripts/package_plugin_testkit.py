@@ -149,7 +149,42 @@ def qualify_directories(program, root):
     check_directory(program, root, provider(2))
 
 
-def qualify(executable, version):
+def qualify_native(program, root, target):
+    # Use this exact candidate as inert file data on each native runner.
+    image = program.read_bytes()
+    digest = hashlib.sha256(image).hexdigest()
+    entry = "plugins/probe/helper" + (".exe" if target.endswith("-windows-msvc") else "")
+    manifest = (
+        f'schema_version=4\n[bundle]\nid="kit-probe"\nversion="1.0.0"\n'
+        f'host_protocol_min=1\nhost_protocol_max=1\ntarget="{target}"\n'
+        f'[[components]]\nid="probe"\ncapability="test.probe"\ncapability_version="1.0.0"\n'
+        f'carrier="helper"\nabi=1\ntarget="{target}"\nentry="{entry}"\n'
+        f'size={len(image)}\ndigest="sha256:{digest}"\n'
+    ).encode()
+    frame = zstd.compress(image, level=3)
+    data = struct.pack("<4sIII", b"TBND", 1, len(manifest), len(frame)) + manifest + frame
+    expected = [
+        f"static-only publisher=unverified kit-probe 1.0.0 {target} sha256:{hashlib.sha256(data).hexdigest()}",
+        f"component probe test.probe 1.0.0 ABI 1 {entry} {len(image)} sha256:{digest}",
+    ]
+    alternate = "aarch64-apple-darwin" if target != "aarch64-apple-darwin" else "x86_64-apple-darwin"
+    with tempfile.TemporaryDirectory(dir=root) as directory:
+        archive = Path(directory) / "probe.tbnd"
+        archive.write_bytes(data)
+        for assertion in (target, alternate):
+            result = subprocess.run([program, "inspect-native", "--target", assertion, archive],
+                                    cwd=directory, capture_output=True, text=True, timeout=60)
+            if list(archive.parent.iterdir()) != [archive] or archive.read_bytes() != data:
+                raise ValueError("native inspection changed the input directory")
+            if assertion == target:
+                result.check_returncode()
+                if result.stderr or result.stdout.splitlines() != expected:
+                    raise ValueError(f"unexpected native inspection report for {target}")
+            elif result.returncode != 1 or result.stdout or "target" not in result.stderr:
+                raise ValueError("expected native target mismatch")
+
+
+def qualify(executable, version, target):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         program = Path(shutil.copy2(executable, root / executable.name))
@@ -158,6 +193,7 @@ def qualify(executable, version):
             raise ValueError(f"unexpected executable version: {reported!r}")
         qualify_directories(program, root)
         qualify_archive(program, root)
+        qualify_native(program, root, target)
 
 
 def main():
@@ -171,13 +207,13 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     name = f"talos-plugin-testkit-{args.target}{args.executable.suffix}"
     binary = Path(shutil.copy2(args.executable, args.output / name))
-    qualify(binary, args.version)
+    qualify(binary, args.version, args.target)
     with binary.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     record = dict(file=name, version=args.version, source_commit=args.commit,
                   target=args.target, bytes=binary.stat().st_size, sha256=digest,
-                  bundle_schemas={"directory": 1, "tbnd": 1, "manifest": 3}, language_abi=[1, 2],
-                  commands=["validate", "test", "verify"])
+                  bundle_schemas={"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
+                  language_abi=[1, 2], commands=["validate", "test", "verify", "inspect-native"])
     (args.output / f"{name}.json").write_text(
         json.dumps(record, indent=2) + "\n", encoding="utf-8"
     )

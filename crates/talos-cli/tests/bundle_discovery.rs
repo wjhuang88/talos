@@ -239,3 +239,29 @@ fn session_preview_needs_no_config_and_choices_are_invocation_only() -> anyhow::
     assert_eq!(fs::read_dir(&project)?.count(), 0);
     Ok(())
 }
+
+#[test]
+fn native_inspection_rejects_bad_input_before_model_or_store_setup() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let home = tmp.path();
+    fs::create_dir(home.join(".talos"))?;
+    fs::write(home.join(".talos/config.toml"), b"invalid = [")?;
+    let file = home.join("native.tbnd");
+    fs::write(&file, b"truncated")?;
+    let output = talos(home, home)
+        .args([
+            "bundle",
+            "inspect-native",
+            "--target",
+            "x86_64-unknown-linux-gnu",
+        ])
+        .arg(&file)
+        .env("PATH", "")
+        .output()?;
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8(output.stderr)?.contains("missing TBND header"));
+    assert_eq!(fs::read_dir(home.join(".talos"))?.count(), 1);
+    assert_eq!(fs::read(&file)?, b"truncated");
+    Ok(())
+}

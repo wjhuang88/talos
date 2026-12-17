@@ -1,6 +1,6 @@
 # ADR-136 Static inspection of native TBND archives
 
-Status: Proposed for [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only on the reviewed merge of [#1382](https://github.com/wjhuang88/talos/pull/1382).
+Status: Accepted for [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at [332d34a3](https://github.com/wjhuang88/talos/pull/1382).
 
 ## Scope
 
@@ -22,7 +22,7 @@ Use the existing ID, version, protocol, SHA-256 and path rules in [ADR-116](116-
 
 A capability is a UTF-8 string of up to 128 ASCII bytes consisting of one or more dot-separated IDs. Reserve the `language` namespace for existing language contracts. Apply the Bundle version grammar to `capability_version`. The service lifetime is a declaration for a future host-managed session. The CLI lifetime is a single authorized request. Keep the [carrier](072-capability-provider-bundle-boundary.md) separate from domain support, registration, permission, supervision and activation. Inspection grants none of these. Mixed WASM and native components, scripts and dynamically loaded plugin libraries require further review.
 
-Require a single exact target across caller, Bundle, every component and every resource. Share the [existing eight triples](../../crates/talos-plugin/src/signed/target.rs) with selection. Exclude `portable`, aliases and inferred defaults. Each component entry is `plugins/<component>/helper`. Each resource entry is `plugins/<component>/bin/<resource>`. Append `.exe` on Windows only. Require nonempty executable bytes. Count components, resources and assets together. Check every size, digest and file/directory conflict before reporting success. Apply the existing 1 MiB manifest, 128 MiB file, 255 payload entries, 64 MiB per entry, 256 MiB expansion including the manifest and 8 MiB window ceilings. Sort all payload paths together in ascending ASCII order. Never follow a path from the archive on disk.
+Require a single exact target across caller, Bundle, every component and every resource. Share the [existing eight triples](../../crates/talos-plugin/src/archive.rs) with selection. Exclude `portable`, aliases and inferred defaults. Each component entry is `plugins/<component>/helper`. Each resource entry is `plugins/<component>/bin/<resource>`. Append `.exe` on Windows only. Require nonempty executable bytes. Count components, resources and assets together. Check every size, digest and file/directory conflict before reporting success. Apply the existing 1 MiB manifest, 128 MiB file, 255 payload entries, 64 MiB per entry, 256 MiB expansion including the manifest and 8 MiB window ceilings. Sort all payload paths together in ascending ASCII order. Never follow a path from the archive on disk.
 
 ## How far a static check goes
 

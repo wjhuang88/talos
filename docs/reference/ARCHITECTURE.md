@@ -705,6 +705,13 @@ admission and execution path against those bytes. The reader does not confer pub
 extract files, register components or run code. Directory installation and explicit activation
 retain their existing behavior.
 
+For [ADR-136](../decisions/136-native-tbnd-inspection.md), the CLI and Kit call
+`talos_plugin::archive::inspect_native` on an explicit file and expected target. It shares the
+TBND v1 framing, payload checks, limits and target list. A separate closed schema 4 describes
+native helpers and their resources. The Rust `object` reader checks executable headers and load
+tables in memory. Only the complete static report leaves this path. Signed admission continues
+to require a portable target and schema 3. The inspection target cannot change host selection.
+
 The CLI enables `talos-plugin/signed-bundles` for [offline administration](OFFLINE-BUNDLES.md)
 before model setup. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) restricts
 the transport-free TUF verifier to a closed Ed25519 profile. Talos authenticates the operator's

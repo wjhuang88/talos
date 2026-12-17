@@ -12,6 +12,19 @@ Use an absolute, operator-controlled directory for `STORE`. The default is `~/.t
 
 In a running TUI, use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) for a private view of one language. It follows the session's store and checks the active provider independently of the installed selection. This build has an empty publisher list. Use `/plugins` for the full inventory.
 
+## Inspect a native file
+
+Use a source build and a regular local file in a directory you control. Keep the file and directory stable while checking. Choose the expected target from the build record, even when inspecting a different platform. For example, to check a Windows x64 package from Linux, run
+
+```sh
+talos bundle inspect-native --target x86_64-pc-windows-msvc demo.tbnd
+talos-plugin-testkit inspect-native --target x86_64-pc-windows-msvc demo.tbnd
+```
+
+Either command works independently. Both print the same report for the same bytes. The first line starts with `static-only publisher=unverified` and gives the Bundle ID, version, target and SHA-256 of the whole file. Compare these with the expected build. Each remaining line identifies a component, one of its resources or an inert asset and ends with the path, byte count and SHA-256. The service lifetime describes a future session. Nothing starts during inspection.
+
+The commands reject a different target, final symlink, wrong suffix, inconsistent executable header or damaged payload. A failure returns nonzero without a success report. Check the build and [manifest](../decisions/136-native-tbnd-inspection.md#manifest) before retrying. Use the [Kit guide](../../crates/talos-plugin-testkit/README.md#inspect-a-native-archive) for the target list and limits. Static checks cannot establish publisher trust or runtime compatibility. Native packages cannot be installed with the language installer. Inspection bypasses the store and works offline before model setup.
+
 ## Read the report
 
 `list` prints JSON for managed sources only. It includes Rust and Python even when absent, plus any other local IDs and operator exclusions. A combined test package keeps its own ID. The TUI adds current session observations to `/plugins` alongside the existing loaded package and MCP sections. Open **Settings** in [Desktop live mode](../../crates/talos-desktop/README.md) to check the default managed store. Choose **Refresh** after changing it. The [SDK](RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) requires an explicit feature and root.

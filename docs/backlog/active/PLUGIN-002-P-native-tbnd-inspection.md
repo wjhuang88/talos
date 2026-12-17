@@ -1,8 +1,8 @@
 # PLUGIN-002-P Inspect a native TBND without running it
 
-Status: In Progress on merge of #1382
+Status: Review
 
-[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) needs a shared static contract before independent authors can check a native helper and its tools. [I387](../../iterations/I387-native-tbnd-inspection.md) proposes two read-only commands under [ADR-136](../../decisions/136-native-tbnd-inspection.md). Assignment and activation take effect together only when the reviewed [#1382](https://github.com/wjhuang88/talos/pull/1382) reaches main.
+[PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) needs a shared static contract before independent authors can check a native helper and its tools. [I387](../../iterations/I387-native-tbnd-inspection.md) covers two read-only commands under [ADR-136](../../decisions/136-native-tbnd-inspection.md). The assignment took effect with [#1382](https://github.com/wjhuang88/talos/pull/1382).
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: In Progress on merge of #1382
 | Source Issue | #1189 |
 | Governance Claim PR | #1382 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1382](https://github.com/wjhuang88/talos/pull/1382) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation needs its own review and decision. |
+| Authorization Evidence | [#1382 review](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792468898) and [maintainer authorization](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792633521) cover the claim at 332d34a3. The implementation needs independent security and API review and a separate decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Check the same archives in both tools and preserve portable, signed and runtime boundaries. |
@@ -47,3 +47,9 @@ Keep installation target selection and signing, installation, discovery, rollbac
 ## Required Reads
 
 Read [ADR-136](../../decisions/136-native-tbnd-inspection.md), [ADR-118](../../decisions/118-tbnd.md), [ADR-117](../../decisions/117-signed-offline-bundle-installation.md), the [native proposal](../../proposals/PLUGIN-002-native-bundle-targets.md), [resource contract](../../proposals/PLUGIN-002-official-delivery-contract.md#bundled-cli-tools-and-managed-services), [host trust boundary](HOST-TRUST-001-external-native-program-trust.md) and [I387 validation and documentation](../../iterations/I387-native-tbnd-inspection.md#validation-and-documentation). Keep the [independent language producer](https://github.com/wjhuang88/talos-plugins/issues/4), [Browser backend](https://github.com/wjhuang88/talos-plugins/issues/9) and [Computer workspace](https://github.com/wjhuang88/talos-plugins/issues/10) with their existing owners.
+
+## Candidate checks on 2026-12-17
+
+The [assignment](https://github.com/wjhuang88/talos/pull/1382) reached main at `332d34a3ce3eff4d8534cf11f513f0619a44fca9`. The [CLI](../../../crates/talos-cli/src/bundle.rs) and [Kit](../../../crates/talos-plugin-testkit/src/main.rs) now share the [schema 4 inspector](../../../crates/talos-plugin/src/archive/native.rs). Their process tests failed on the old commands and passed on this candidate. See [I387 evidence](../../iterations/I387-native-tbnd-inspection.md#local-validation-on-2026-12-17) and [operator steps](../../reference/LOCAL-BUNDLES.md#inspect-a-native-file).
+
+The [Kit release job](../../../scripts/package_plugin_testkit.py) checks each new executable against its own bytes and rejects a different target. Check all five downloads, CI and independent review against the implementation commit before acceptance. Preserve the plugin release pin at `null` pending consumer coordination and a real release. Keep #1189 open.

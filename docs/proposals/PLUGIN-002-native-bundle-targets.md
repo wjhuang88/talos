@@ -2,7 +2,7 @@
 
 Proposal for [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) under [#1189](https://github.com/wjhuang88/talos/issues/1189). This records an option for review. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) and [ADR-118](../decisions/118-tbnd.md) still allow only portable language archives for signed installation. Native packaging, admission and launch need decisions and effective claims before implementation.
 
-[ADR-136](../decisions/136-native-tbnd-inspection.md) proposes the static subset for [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382). An explicit target assertion lets authors inspect foreign builds. Keep the running host's selection independent at installation.
+[ADR-136](../decisions/136-native-tbnd-inspection.md) defines the static subset for [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382). An explicit target assertion lets authors inspect foreign builds. Keep the running host's selection independent at installation.
 
 ## One request across platforms
 

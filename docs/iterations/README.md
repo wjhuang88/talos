@@ -1,6 +1,6 @@
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Pause before the twenty-first identical consecutive call.
 
-[I387](I387-native-tbnd-inspection.md) / [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) / #1189 becomes Active on merge of #1382. Inspect a native helper and its resources in Talos and the standalone Kit.
+[I387](I387-native-tbnd-inspection.md) / [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) / #1189 is in Review under #1382. Inspect a native helper and its resources in Talos and the standalone Kit.
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 

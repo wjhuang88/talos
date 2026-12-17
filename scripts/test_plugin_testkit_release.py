@@ -170,8 +170,8 @@ class TestKitRelease(unittest.TestCase):
                 record = dict(file=binary.name, target=target, version="1.2.3",
                               source_commit="a" * 40, bytes=binary.stat().st_size,
                               sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-                              bundle_schemas={"directory": 1, "tbnd": 1, "manifest": 3}, language_abi=[1, 2],
-                              commands=["validate", "test", "verify"])
+                              bundle_schemas={"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
+                              language_abi=[1, 2], commands=["validate", "test", "verify", "inspect-native"])
                 metadata.write_text(json.dumps(record))
                 pairs.append((binary, metadata, record))
 
@@ -213,16 +213,19 @@ class TestKitRelease(unittest.TestCase):
                 binary.write_bytes(payload)
                 for field, value in dict(sha256="0" * 64, target="unknown", language_abi=[2],
                                          bundle_schemas={"directory": 1},
-                                         commands=["validate", "test"],
+                                         commands=["validate", "test", "verify"],
                                          source_commit="b" * 40, bytes=0, version="1.2.4").items():
                     metadata.write_text(json.dumps({**record, field: value}))
                     with self.subTest(asset=binary.name, field=field), self.assertRaises(ValueError):
                         verify(*args)
                 for formats in ({"directory": 1, "portable_zip": 2},
-                                {"directory": True, "tbnd": 1, "manifest": 3},
-                                {"directory": 1, "tbnd": True, "manifest": 3},
-                                {"directory": 1, "tbnd": 1, "manifest": 2},
-                                {"directory": 1, "tbnd": 3, "manifest": 1}):
+                                {"directory": 1, "tbnd": 1, "manifest": 3},
+                                dict(record["bundle_schemas"], native_manifest=3),
+                                dict(record["bundle_schemas"], native_manifest=4.0),
+                                dict(record["bundle_schemas"], directory=True),
+                                dict(record["bundle_schemas"], tbnd=True),
+                                dict(record["bundle_schemas"], manifest=2),
+                                dict(record["bundle_schemas"], tbnd=3, manifest=1)):
                     metadata.write_text(json.dumps({**record, "bundle_schemas": formats}))
                     with self.subTest(formats=formats), self.assertRaises(ValueError):
                         verify(*args)
