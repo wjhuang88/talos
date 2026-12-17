@@ -174,7 +174,9 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
-[PLUGIN-002-S](PLUGIN-002-S-saved-languages.md) / [I392](../../iterations/I392-saved-languages.md) is in Review under claim #1400 at `1b382c1a` for a separate operator choice in later CLI and TUI sessions under [ADR-140](../../decisions/140-saved-languages.md). Keep installation inactive and initialize an approved language only on its first matching operation. SDK and Desktop activation still require their own integration and evidence.
+[PLUGIN-002-T](PLUGIN-002-T-sdk-languages.md) / [I393](../../iterations/I393-sdk-languages.md) enters In Progress on merge of #1403. [ADR-141](../../decisions/141-sdk-languages.md) covers explicit SDK use of installed language packages for one session. Keep CLI and TUI saved choices separate. Desktop remains open.
+
+[PLUGIN-002-S](PLUGIN-002-S-saved-languages.md) / [I392](../../iterations/I392-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for a separate operator choice in later CLI and TUI sessions under [ADR-140](../../decisions/140-saved-languages.md). Keep installation inactive and initialize an approved language only on its first matching operation. SDK and Desktop activation still require their own integration and evidence.
 
 [PLUGIN-002-N](PLUGIN-002-N-language-mirror.md) / [I380](../../iterations/I380-language-mirror.md) covers one operator-approved alternate source for a single language download. [ADR-129](../../decisions/129-language-mirror.md) and the assignment took effect in [#1345](https://github.com/wjhuang88/talos/pull/1345). The [acceptance](PLUGIN-002-N-language-mirror.md#acceptance-on-2026-12-15) records [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982`. The parent retains official endpoint configuration, production trust and [mainland field acceptance](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback). The plugin repository owns publication and checks for identical signed files on each site.
 

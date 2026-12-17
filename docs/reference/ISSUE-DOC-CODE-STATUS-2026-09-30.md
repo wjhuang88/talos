@@ -26,9 +26,13 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-T / #1189 embedded language selection
+
+[PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) enters In Progress under [I393](../iterations/I393-sdk-languages.md) on merge of #1403. Session approval remains separate from CLI saved choices.
+
 ## PLUGIN-002-S / #1189 saved language selection
 
-[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) is in Review under [I392](../iterations/I392-saved-languages.md) and claim #1400 at `1b382c1a` for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
+[PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) under [I392](../iterations/I392-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for a separate decision to use one installed language in later CLI and TUI sessions. The parent remains In Progress.
 
 ## Open Issue Matrix
 
