@@ -9,7 +9,7 @@ fn request_timeout_is_clamped_without_rebuilding_client() {
         }))
         .expect("input");
         let request = tool
-            .build_request(&tool.client, &input)
+            .build_request(tool.client.as_ref().expect("client"), &input)
             .expect("builder")
             .build()
             .expect("request");
@@ -38,19 +38,28 @@ async fn timeout_override_preserves_disabled_redirects() {
     // public execute path's intentional loopback SSRF rejection.
     tool.client = reqwest::Client::builder()
         .no_proxy()
-        .redirect(reqwest::redirect::Policy::limited(0))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
-        .expect("client");
+        .ok();
     let input = serde_json::from_value(serde_json::json!({
         "url": format!("http://{address}/"), "timeout_secs": 2
     }))
     .expect("input");
-    let error = tool
-        .build_request(&tool.client, &input)
-        .expect("request")
-        .send()
-        .await
-        .expect_err("zero redirect budget must reject the redirect");
-    assert!(error.is_redirect());
+    let client = tool.client.as_ref().expect("client");
+    let request = tool
+        .build_request(client, &input)
+        .expect("builder")
+        .build()
+        .expect("request");
+    let result = crate::http_redirect::send(
+        client,
+        request,
+        tool.redirect_limit,
+        Duration::from_secs(2),
+        None,
+        true,
+    )
+    .await;
+    assert!(matches!(result, Err("HTTP redirect limit reached")));
     server.await.expect("server");
 }

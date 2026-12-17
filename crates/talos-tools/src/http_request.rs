@@ -201,7 +201,7 @@ pub(crate) fn extract_links(html: &str, base_url: &str) -> Vec<String> {
 /// Server-Side Request Forgery (SSRF). Response bodies are capped at
 /// `max_body_bytes` to avoid memory exhaustion.
 pub struct HttpRequestTool {
-    client: reqwest::Client,
+    client: Option<reqwest::Client>,
     max_body_bytes: usize,
     redirect_limit: usize,
 }
@@ -219,11 +219,7 @@ impl HttpRequestTool {
 
     /// Create a new [`HttpRequestTool`] with explicit configuration.
     pub fn with_config(max_body_bytes: usize, redirect_limit: usize) -> Self {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::limited(redirect_limit))
-            .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
-            .build()
-            .expect("reqwest Client builder should never fail with default config");
+        let client = crate::http_redirect::client();
 
         Self {
             client,
@@ -365,6 +361,7 @@ impl AgentTool for HttpRequestTool {
     fn invocation_review_configuration(&self) -> Option<Value> {
         Some(serde_json::json!({
             "backend": "reqwest",
+            "http_302": "requires fresh human approval before every next request",
             "redirect_limit": self.redirect_limit,
             "maximum_body_bytes": self.max_body_bytes,
             "default_timeout_secs": DEFAULT_TIMEOUT_SECS,
@@ -419,6 +416,25 @@ impl AgentTool for HttpRequestTool {
     }
 
     async fn execute(&self, input: Value) -> ToolResult {
+        self.run(input, None).await
+    }
+
+    async fn execute_with_http_redirects(
+        &self,
+        input: Value,
+        _authorizations: &[talos_core::tool::ToolExecutionAuthorization],
+        gate: &dyn talos_core::tool::ToolHttpRedirectGate,
+    ) -> talos_core::tool::ToolExecutionOutput {
+        talos_core::tool::ToolExecutionOutput::from_result(self.run(input, Some(gate)).await)
+    }
+}
+
+impl HttpRequestTool {
+    async fn run(
+        &self,
+        input: Value,
+        gate: Option<&dyn talos_core::tool::ToolHttpRedirectGate>,
+    ) -> ToolResult {
         let parsed: HttpRequestInput = match serde_json::from_value(input) {
             Ok(v) => v,
             Err(e) => {
@@ -456,21 +472,35 @@ impl AgentTool for HttpRequestTool {
             return ToolResult::error(format!("SSRF guard blocked request to {host}: {e}"));
         }
 
-        // Build and send request.
-        let request = match self.build_request(&self.client, &parsed) {
-            Ok(req) => req,
-            Err(e) => {
-                return ToolResult::error(format!("failed to build request: {e}"));
-            }
+        let Some(client) = &self.client else {
+            return ToolResult::error("HTTP client unavailable");
         };
-
-        let response = match request.send().await {
+        let timeout = Duration::from_secs(
+            parsed
+                .timeout_secs
+                .unwrap_or(DEFAULT_TIMEOUT_SECS)
+                .clamp(1, 60),
+        );
+        let builder = match self.build_request(client, &parsed) {
+            Ok(req) => req,
+            Err(e) => return ToolResult::error(format!("failed to build request: {e}")),
+        };
+        let Ok(request) = builder.build() else {
+            return ToolResult::error("failed to build request");
+        };
+        let response = match crate::http_redirect::send(
+            client,
+            request,
+            self.redirect_limit,
+            timeout,
+            gate,
+            false,
+        )
+        .await
+        {
             Ok(resp) => resp,
             Err(e) => {
-                return ToolResult::error(format!(
-                    "{}",
-                    HttpRequestError::RequestFailed(e.to_string())
-                ));
+                return ToolResult::error(HttpRequestError::RequestFailed(e.into()).to_string());
             }
         };
 
@@ -480,9 +510,7 @@ impl AgentTool for HttpRequestTool {
         // Stop consuming once the output cap is exceeded; never collect the full body.
         let (body_bytes, truncated) = match read_bounded_body(response, self.max_body_bytes).await {
             Ok(body) => body,
-            Err(e) => {
-                return ToolResult::error(format!("failed to read response body: {e}"));
-            }
+            Err(_) => return ToolResult::error("failed to read response body"),
         };
 
         let body_display = if truncated {
@@ -496,6 +524,9 @@ impl AgentTool for HttpRequestTool {
         output.push_str(&format!("Status: {}\n", status));
         output.push_str("Headers:\n");
         for (name, value) in response_headers.iter() {
+            if name == reqwest::header::LOCATION {
+                continue;
+            }
             output.push_str(&format!(
                 "  {}: {}\n",
                 name,

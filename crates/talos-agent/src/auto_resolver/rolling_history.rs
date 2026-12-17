@@ -363,6 +363,18 @@ pub(super) struct ObservedFallback {
 
 #[async_trait::async_trait]
 impl crate::permission_pipeline::ApprovalResolver for ObservedFallback {
+    async fn resolve_http_redirect(
+        &self,
+        request: crate::permission_pipeline::PermissionApprovalRequest,
+        remaining: std::time::Duration,
+    ) -> Result<
+        crate::permission_pipeline::ApprovalObservation,
+        crate::permission_pipeline::ApprovalResolverError,
+    > {
+        // Preserve the actual human reply without adding a redirect to Auto history.
+        self.inner.resolve_http_redirect(request, remaining).await
+    }
+
     async fn resolve(
         &self,
         request: crate::permission_pipeline::PermissionApprovalRequest,

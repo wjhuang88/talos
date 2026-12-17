@@ -504,6 +504,19 @@ that account's provider. The review_sink callback receives decisions before
 final admission, correlated by permission-session ID and SHA-256 digest of the
 product tool call ID. Host approvals may reflect application callback policy.
 
+### HTTP 302 decisions in shared tools
+
+When using built-in `fetch_url`, `http_request` or `save_url`, the interactive host must
+implement `ApprovalHandler::request_scoped_approval_observed` to confirm each HTTP 302.
+Display the one-use preview, including the `redirect` field. It identifies both origins,
+the method change, body disposition and file effect. Paths, queries and header values
+stay private. Correlate each response to its own live request and return
+`ApprovalObservation::observed_human` only after a fresh action by that user.
+An earlier answer, a model, a legacy handler or a callback without human attribution
+cannot approve the next hop. Headless execution stops. Even `AlwaysApprove` covers only
+this redirect and installs no grant. File writes still require their own authority.
+See [ADR-139](../decisions/139-tool-redirect-confirmation.md) for transport limits.
+
 ### Scoped approval and runtime lifetime
 
 `RuntimeBuilder` defaults to `PermissionMode::Headless`. Interactive embedding applications
@@ -526,7 +539,7 @@ remain source-compatible.
 
 - `ApprovalChoice::ApproveOnce` produces non-stored authority consumed at one official adapter
   admission.
-- `ApprovalChoice::AlwaysApprove` installs a first-class in-memory Session grant. It is separate
+- For a reusable scope, `ApprovalChoice::AlwaysApprove` installs a first-class in-memory Session grant. It is separate
   from `PermissionRule`, is never serialized, and belongs only to the `RuntimeHandle` built by that
   `RuntimeBuilder::build()` call.
 - A new runtime, including one built around the same durable transcript, starts with an unrelated

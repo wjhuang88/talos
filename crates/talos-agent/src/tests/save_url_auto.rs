@@ -94,6 +94,7 @@ impl ApprovalResolver for ManualApproval {
 struct SaveModel {
     inner: MockModel,
     allow: bool,
+    plain: bool,
     results: Arc<AtomicUsize>,
 }
 #[async_trait]
@@ -104,7 +105,12 @@ impl LanguageModel for SaveModel {
                 if result.tool_use_id == "http" {
                     self.results.fetch_add(1, Ordering::SeqCst);
                     assert_eq!(!result.is_error, self.allow, "{}", result.content);
-                    if self.allow {
+                    if self.allow && self.plain {
+                        assert!(
+                            result.content.contains("saved 7 bytes")
+                                && !result.content.contains("recovery_id")
+                        );
+                    } else if self.allow {
                         assert!(
                             result.content.contains("recovery_id: "),
                             "{}",
@@ -119,13 +125,13 @@ impl LanguageModel for SaveModel {
 }
 
 async fn child(scenario: String, tool: String) {
-    let allow = matches!(
-        scenario.as_str(),
-        "allow" | "manual_external" | "manual_replacement"
-    );
+    let plain = scenario.starts_with("plain_");
+    let allow = matches!(scenario.as_str(), "allow" | "plain_ok" | "plain_create");
     let results = Arc::new(AtomicUsize::new(0));
     let root = tempfile::tempdir().expect("workspace");
-    std::fs::write(root.path().join("file.txt"), "original").expect("original");
+    if scenario != "plain_create" {
+        std::fs::write(root.path().join("file.txt"), "original").expect("original");
+    }
     let mut registry = ToolRegistry::new();
     if !matches!(scenario.as_str(), "external" | "manual_external") {
         registry
@@ -157,7 +163,21 @@ async fn child(scenario: String, tool: String) {
             },
         ));
     }
-    let expected_calls = if matches!(
+    if plain {
+        engine = PermissionEngine::empty();
+        engine.set_workspace_root(root.path().to_owned());
+        for nature in [ToolNature::Network, ToolNature::Write] {
+            engine.add_rule(talos_permission::PermissionRule::new_nature(
+                nature,
+                None,
+                None,
+                PermissionDecision::Allow,
+            ));
+        }
+    }
+    let expected_calls = if plain {
+        0
+    } else if matches!(
         scenario.as_str(),
         "allow" | "write_error" | "write_stale" | "write_uncertain" | "changed"
     ) {
@@ -177,6 +197,7 @@ async fn child(scenario: String, tool: String) {
     let state = Arc::new(talos_permission::PermissionSessionState::new(engine));
     let calls = Arc::new(AtomicUsize::new(0));
     let reached = Arc::new(AtomicUsize::new(0));
+    let prompts = Arc::new(AtomicUsize::new(0));
     let resolver = AutoPermissionResolver::new(
         Arc::new(Assessor {
             scenario: scenario.clone(),
@@ -188,7 +209,12 @@ async fn child(scenario: String, tool: String) {
         if scenario.starts_with("manual_") {
             Arc::new(ManualApproval) as Arc<dyn ApprovalResolver>
         } else {
-            Arc::new(AutoDenyFallback) as Arc<dyn ApprovalResolver>
+            Arc::new(super::ordinary_http_auto::RedirectAnswer {
+                replace: Some(root.path().join("file.txt")),
+                scenario: scenario.clone(),
+                prompts: prompts.clone(),
+                state: state.clone(),
+            }) as Arc<dyn ApprovalResolver>
         },
         ManagedWorkspaceLease::for_permission_session(root.path(), state.clone()).expect("lease"),
         std::time::Duration::from_secs(2),
@@ -200,7 +226,7 @@ async fn child(scenario: String, tool: String) {
                 call: ToolCall {
                     id: "http".into(),
                     name: tool.clone(),
-                    input: serde_json::json!({"url":URL,"destination":"file.txt","retain_backup":scenario != "no_backup"}),
+                    input: serde_json::json!({"url":URL,"destination":"file.txt","retain_backup":!plain && scenario != "no_backup"}),
                 },
                 provenance: Default::default(),
                 summary_fields: vec![],
@@ -216,6 +242,7 @@ async fn child(scenario: String, tool: String) {
         Arc::new(SaveModel {
             inner: model,
             allow,
+            plain,
             results: results.clone(),
         }),
         registry,
@@ -239,11 +266,34 @@ async fn child(scenario: String, tool: String) {
     assert_eq!(calls.load(Ordering::SeqCst), expected_calls);
     assert_eq!(reached.load(Ordering::SeqCst), expected_calls);
     assert_eq!(results.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        prompts.load(Ordering::SeqCst),
+        usize::from(
+            plain
+                || matches!(
+                    scenario.as_str(),
+                    "prepared_replace"
+                        | "allow"
+                        | "changed"
+                        | "write_uncertain"
+                        | "write_error"
+                        | "write_stale"
+                        | "binary"
+                        | "deny_first"
+                )
+        )
+    );
     assert_eq!(state.grant_count().expect("grants"), 0);
     assert_eq!(
         std::fs::read_to_string(root.path().join("file.txt")).expect("result"),
         if allow {
             "fixture"
+        } else if scenario.ends_with("_replace") {
+            assert_eq!(
+                std::fs::read_to_string(root.path().join("file.original")).expect("unchanged"),
+                "original"
+            );
+            "new file"
         } else if scenario == "changed" {
             "concurrent"
         } else {
@@ -290,6 +340,12 @@ async fn real_save_auto_controls_download_and_recoverable_write() {
     for tool in ["save_url"] {
         for scenario in [
             "allow",
+            "deny_first",
+            "plain_ok",
+            "plain_deny",
+            "plain_create",
+            "plain_replace",
+            "prepared_replace",
             "uncertain",
             "error",
             "stale",
@@ -376,9 +432,9 @@ async fn real_save_auto_controls_download_and_recoverable_write() {
                     | "write_error"
                     | "write_stale"
                     | "changed"
-                    | "manual_external"
-                    | "manual_replacement"
                     | "binary"
+                    | "plain_ok"
+                    | "plain_create"
             ) {
                 tokio::time::timeout(std::time::Duration::from_secs(5), server)
                     .await
@@ -388,7 +444,19 @@ async fn real_save_auto_controls_download_and_recoverable_write() {
             } else {
                 server.abort();
                 let _ = server.await;
-                assert_eq!(connections.load(Ordering::SeqCst), 0, "{scenario}");
+                assert_eq!(
+                    connections.load(Ordering::SeqCst),
+                    usize::from(matches!(
+                        scenario,
+                        "manual_external"
+                            | "manual_replacement"
+                            | "deny_first"
+                            | "plain_deny"
+                            | "plain_replace"
+                            | "prepared_replace"
+                    )),
+                    "{scenario}"
+                );
                 assert!(
                     tokio::time::timeout(std::time::Duration::from_millis(50), listener.accept())
                         .await

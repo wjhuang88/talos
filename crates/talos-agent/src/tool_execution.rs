@@ -958,6 +958,28 @@ impl Agent {
             }
         }
 
+        // Capture the permission epoch before the original admission. Only an
+        // admitted, registered native tool can borrow this invocation's gate.
+        let redirect_gate = self.permission_pipeline.as_deref().and_then(|pipeline| {
+            if !matches!(
+                call.name.as_str(),
+                "fetch_url" | "http_request" | "save_url"
+            ) || !registry.is_builtin_instance(&call.name)
+                || tool.provenance() != ToolProvenance::Native
+            {
+                return None;
+            }
+            Some(crate::permission_pipeline::HttpRedirectGate {
+                pipeline,
+                snapshot: pipeline.state().state_snapshot().ok()?,
+                workspace: &self.workspace_root,
+                call: &call,
+                hooks: &self.hook_registry,
+                context: hook_ctx,
+                budget: self.permission_deadline,
+            })
+        });
+
         let mut prepared_output = None;
         let mut prepared_reserved = false;
         let mut stage_history = talos_core::tool::PreparedStageHistory::default();
@@ -1320,7 +1342,16 @@ impl Agent {
             // Keep mutation reports isolated from any enclosing observer.
             let (stage, _) = talos_core::tool::observe_file_mutation(tokio::time::timeout_at(
                 deadline_at,
-                operation.execute_stage(Box::new(admission)),
+                async {
+                    match redirect_gate.as_ref() {
+                        Some(gate) => {
+                            operation
+                                .execute_stage_with_http_redirects(Box::new(admission), gate)
+                                .await
+                        }
+                        None => operation.execute_stage(Box::new(admission)).await,
+                    }
+                },
             ))
             .await;
             let stage = match stage {
@@ -1391,12 +1422,16 @@ impl Agent {
                     )
                     .await
                 }
-                None => match authorizations.as_deref() {
-                    Some(grants) => {
+                None => match (authorizations.as_deref(), redirect_gate.as_ref()) {
+                    (Some(grants), Some(gate)) => {
+                        tool.execute_with_http_redirects(normalized_input, grants, gate)
+                            .await
+                    }
+                    (Some(grants), None) => {
                         tool.execute_authorized_with_output(normalized_input, grants)
                             .await
                     }
-                    None => tool.execute_with_output(normalized_input).await,
+                    (None, _) => tool.execute_with_output(normalized_input).await,
                 },
             }
         };
