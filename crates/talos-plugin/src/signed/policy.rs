@@ -2,7 +2,7 @@
 
 mod edit;
 pub use edit::{Preview, Request, apply, preview};
-pub(super) use edit::{plan, publish};
+pub(super) use edit::{plan, publish, publish_with, reserve};
 
 use super::{
     Error, Guard, Result, discovery::Exclusion, download::Language, local, valid_store_id,
@@ -58,7 +58,6 @@ impl Revisions {
     }
 }
 
-#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 impl Policy {
     pub(super) fn revision(&self, language: Language) -> u32 {
         *self.revisions.unwrap_or_default().counter(language)

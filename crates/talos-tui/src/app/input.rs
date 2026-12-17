@@ -153,6 +153,9 @@ impl Tui {
     pub(super) fn dispatch_panel_action(&mut self, action: PanelAction) {
         match action {
             PanelAction::SendMessage(msg) => {
+                if self.language.start(&msg) {
+                    return;
+                }
                 if let Some(ref tx) = self.user_input_tx {
                     let _ = tx.send(UserInput::Message(msg));
                 }
@@ -352,6 +355,11 @@ impl Tui {
     }
 
     pub(super) fn handle_input_event(&mut self, event: &Event) -> bool {
+        if self.language.active() {
+            self.repeat_key = None;
+            self.language.input(event);
+            return false;
+        }
         if !matches!(event, Event::Key(_)) {
             self.repeat_key = None;
         }
@@ -600,6 +608,12 @@ impl Tui {
                         self.state.ctrl_c_state = CtrlCState::Idle;
                         let registry = talos_conversation::command_registry();
                         self.state.open_slash_menu(registry);
+                        if self.language.handler.is_some() {
+                            self.state
+                                .slash_menu
+                                .items
+                                .push(crate::language::menu_item());
+                        }
                     }
                     KeyCode::Char(c) => {
                         self.state.ctrl_c_state = CtrlCState::Idle;
@@ -639,6 +653,10 @@ impl Tui {
                         if key.modifiers.contains(event::KeyModifiers::SHIFT) {
                             self.state.input_append_char('\n');
                         } else {
+                            if self.language.start(&self.state.input_buffer) {
+                                self.state.input_clear();
+                                return false;
+                            }
                             let sent = submit_input_message(
                                 &mut self.state,
                                 &mut self.stream_render,

@@ -2395,6 +2395,160 @@ fn entry_point_up_down_history_navigation() {
     assert!(tui.state.draft_input.is_empty());
 }
 
+#[test]
+fn language_menu_stays_local_and_requires_a_language() {
+    let mut plain = crate::app::Tui::for_test(TuiState::new(), None);
+    plain.handle_input_event(&key_press(KeyCode::Char('/')));
+    assert!(
+        !plain
+            .state
+            .slash_menu
+            .items
+            .iter()
+            .any(|i| i.label == "/language")
+    );
+    let (tx, mut chat) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    tui.set_language_handler(|language, retry| {
+        assert_eq!(language, "python");
+        assert!(!retry);
+        crate::language::Request {
+            pages: mpsc::unbounded_channel().1,
+            current: Box::new(|| true),
+            cancel: Box::new(|| {}),
+        }
+    });
+    for c in "/language".chars() {
+        tui.handle_input_event(&key_press(KeyCode::Char(c)));
+    }
+    tui.handle_input_event(&key_press(KeyCode::Tab));
+    assert_eq!(tui.state.input_buffer, "/language ");
+    assert!(!tui.language.active());
+    for c in "python".chars() {
+        tui.handle_input_event(&key_press(KeyCode::Char(c)));
+    }
+    tui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(tui.language.active());
+    assert!(tui.state.input_buffer.is_empty());
+    tui.handle_input_event(&key_press(KeyCode::Esc));
+    assert!(!tui.language.active());
+    assert!(tui.state.input_history.is_empty());
+    assert!(chat.try_recv().is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupted_language_input_cannot_answer_an_approval_or_enter_chat() {
+    use crate::language::{Choice, Page, Request};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    use talos_conversation::UiOutput;
+    use tokio::sync::oneshot;
+
+    for approval in [true, false] {
+        let (user, mut chat) = mpsc::unbounded_channel();
+        let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(user));
+        tui.terminal
+            .set_test_size(ratatui::layout::Size::new(96, 24));
+        let mut frames = tui.terminal.observe_test_frames();
+        let (output, rx) = mpsc::unbounded_channel();
+        tui.ui_output_rx = Some(rx);
+        let (keys, mut input) = mpsc::unbounded_channel();
+        let events = futures::stream::poll_fn(move |cx| input.poll_recv(cx));
+        let live = Arc::new(AtomicBool::new(true));
+        let current = live.clone();
+        let (reply, answer) = oneshot::channel();
+        let mut reply = Some(reply);
+        tui.set_language_handler(move |_, _| {
+            let (tx, pages) = mpsc::unbounded_channel();
+            tx.send(Page {
+                text: "Private choice".into(),
+                choices: vec![Choice::Review],
+                reply: reply.take(),
+            })
+            .expect("offer");
+            let current = current.clone();
+            Request {
+                pages,
+                current: Box::new(move || current.load(Ordering::SeqCst)),
+                cancel: Box::new(|| {}),
+            }
+        });
+        assert!(tui.language.start("/language rust"));
+        let driver = async move {
+            while !frames
+                .recv()
+                .await
+                .expect("page")
+                .contains("Private choice")
+            {}
+            keys.send(Ok(key_press(KeyCode::Char('5'))))
+                .expect("first digit");
+            while !frames
+                .recv()
+                .await
+                .expect("partial digit")
+                .contains("Enter  5")
+            {}
+            let (response, mut decision) = oneshot::channel();
+            if approval {
+                output
+                    .send(UiOutput::ToolApprovalRequest {
+                        tool_name: "pending-tool".into(),
+                        arguments: serde_json::json!({}),
+                        summary_fields: vec![],
+                        presentation: None,
+                        preview: None,
+                        response,
+                    })
+                    .expect("approval");
+            } else {
+                live.store(false, Ordering::SeqCst);
+            }
+            assert!(answer.await.is_err());
+            let interruption = frames.recv().await.expect("interruption");
+            // Each key arrives in a new batch after the previous draw.
+            for code in [KeyCode::Char('1'), KeyCode::Char('2'), KeyCode::Enter] {
+                keys.send(Ok(key_press(code))).expect("remaining input");
+                frames.recv().await.expect("redraw");
+                if approval {
+                    assert_eq!(
+                        decision.try_recv(),
+                        Err(oneshot::error::TryRecvError::Empty)
+                    );
+                }
+            }
+            assert!(
+                interruption.contains("Language request interrupted"),
+                "{interruption}"
+            );
+            assert!(!interruption.contains("Private choice"));
+            keys.send(Ok(key_press(KeyCode::Esc))).expect("dismiss");
+            let next = frames.recv().await.expect("return");
+            assert!(!next.contains("Language request interrupted"));
+            if approval {
+                assert!(next.contains("pending-tool"), "{next}");
+                keys.send(Ok(key_press(KeyCode::Char('3')))).expect("deny");
+                assert_eq!(
+                    decision.await.expect("fresh approval input"),
+                    ApprovalChoice::Deny
+                );
+            }
+            output.send(UiOutput::Exit).expect("exit");
+        };
+        let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(tui.run_with_events(events), driver)
+        })
+        .await
+        .expect("loop should make progress");
+        result.expect("loop");
+        assert!(chat.try_recv().is_err());
+        assert!(tui.state.input_buffer.is_empty());
+        assert!(tui.state.input_history.is_empty());
+    }
+}
+
 /// Entry-point test: slash menu open intercepts Up/Down — history untouched.
 #[test]
 fn entry_point_slash_menu_open_does_not_trigger_history() {

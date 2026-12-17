@@ -41,6 +41,12 @@ and a `languages` array sorted by canonical ID. The text report shows each ID af
 `language.` prefix and uses `-` for empty aliases and absent download IDs. Custom providers can
 declare other canonical IDs. This list neither selects a provider nor requests an installation.
 
+Use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
+the actual session assignment with local installation evidence. A provider under a different
+ID still owns the language after a failed call. A stopped provider requires a new session.
+With no assignment, the panel reports built-in support. This build offers no online retrieval
+in the panel. An installed package still needs a separate session choice.
+
 ## Installed languages
 
 For source builds, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)

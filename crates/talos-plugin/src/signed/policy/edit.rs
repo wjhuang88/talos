@@ -156,20 +156,18 @@ pub fn apply(
 // Uninstall must own the writer name even when the prior choice was removed.
 // The decision is final at rename (or the locked no-change comparison).
 pub(in crate::signed) fn publish(plan: &Plan<'_>, guard: &Guard<'_>) -> Result<()> {
+    publish_with(plan, guard, || Ok(()))
+}
+
+pub(in crate::signed) fn publish_with<G>(
+    plan: &Plan<'_>,
+    guard: &Guard<'_>,
+    enter: impl FnOnce() -> Result<G>,
+) -> Result<()> {
     guard.check()?;
     let root = plan.preview.destination;
     let path = root.join(PENDING);
-    let file = local::private_options()
-        .create_new(true)
-        .open(&path)
-        .map_err(|error| {
-            if error.kind() == ErrorKind::AlreadyExists {
-                Error::PolicyPending
-            } else {
-                error.into()
-            }
-        })?;
-    let mut pending = Pending(Some(&path));
+    let (file, mut pending) = reserve(&path)?;
     let recheck = || {
         guard.check()?;
         if read(root, guard)?.as_deref().map(digest) != plan.preview.prior_sha256 {
@@ -191,14 +189,31 @@ pub(in crate::signed) fn publish(plan: &Plan<'_>, guard: &Guard<'_>) -> Result<(
         return Err(Error::Integrity);
     }
     recheck()?;
+    let _permit = enter()?;
     fs::rename(&path, root.join(NAME))?;
     // The pending name is free for the next writer immediately after rename.
     pending.0 = None;
     Ok(())
 }
 
+// The installer reserves the same writer name only at selection publication.
+// Dropping its reservation never replaces the committed policy.
+pub(in crate::signed) fn reserve(path: &Path) -> Result<(fs::File, Pending<'_>)> {
+    let file = local::private_options()
+        .create_new(true)
+        .open(path)
+        .map_err(|error| {
+            if error.kind() == ErrorKind::AlreadyExists {
+                Error::PolicyPending
+            } else {
+                error.into()
+            }
+        })?;
+    Ok((file, Pending(Some(path))))
+}
+
 // Only constructed after successful exclusive creation. Preserve pre-existing files.
-struct Pending<'a>(Option<&'a Path>);
+pub(in crate::signed) struct Pending<'a>(Option<&'a Path>);
 
 impl Drop for Pending<'_> {
     fn drop(&mut self) {

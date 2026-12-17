@@ -1,6 +1,6 @@
 [I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 is in Review under #1376. Pause before the twenty-first identical consecutive call.
 
-[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 becomes Active on merge of #1369. Inspect one TUI language route and verify consent for an inactive installation without external tools.
+[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 is in Review under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
 [I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 completed in #1373 (`93b45517`). Follow large file reads and inspect retained command diagnostics within the current turn.
 
@@ -10,7 +10,7 @@
 
 [I380](I380-language-mirror.md) / [PLUGIN-002-N](../backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate source for an explicit language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345) and [ADR-129](../decisions/129-language-mirror.md).
 
-[I384](I384-windows-console-visibility.md) / [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) / #1363 is in Review under #1367. Non-interactive launch changes await native and desktop verification.
+[I384](I384-windows-console-visibility.md) / [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) / #1363 is Complete via #1368. Local Windows verification passed.
 
 [I379](I379-windows-child-environment.md) / [TOOL-029](../backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 

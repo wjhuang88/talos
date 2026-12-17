@@ -387,7 +387,7 @@ fn cache_changes_after_the_last_inspection_require_new_consent() -> Test {
                 } else {
                     fs::rename(&saved, &file)?;
                 }
-                commit_plan(&req, &mut repo, guard, plan, &base)
+                commit_plan(&req, &mut repo, guard, plan, &base, None, || Ok(()))
             },
         );
         assert!(matches!(result, Err(Error::Consent)), "{result:?}");

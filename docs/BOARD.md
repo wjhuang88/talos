@@ -1,6 +1,6 @@
 [I386](iterations/I386-repeated-tool-calls.md) / [AGENT-006](backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 is in Review under #1376. Allow twenty consecutive identical calls. A different request restarts the count.
 
-[TOOL-030](backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. In Review under #1367. Desktop evidence pending. [Required reads](backlog/active/TOOL-030-windows-console-visibility.md#required-reads).
+[TOOL-030](backlog/active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](backlog/active/TOOL-030-windows-console-visibility.md#required-reads).
 
 [I380](iterations/I380-language-mirror.md) / [PLUGIN-002-N](backlog/active/PLUGIN-002-N-language-mirror.md) / #1189 covers one approved alternate for an explicit language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). Regional publication and mainland network trials remain open.
 
@@ -36,7 +36,7 @@
 
 [PLUGIN-002-G](backlog/active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installed packages remain inactive.
 
-[Interactive language demand](backlog/active/PLUGIN-002-H-interactive-language-demand.md) / [I385](iterations/I385-language-request.md) / #1189 enters In Progress on merge of [#1369](https://github.com/wjhuang88/talos/pull/1369). Inspect one TUI language locally and require separate review and installation choices. The publisher table is empty. [First setup](backlog/active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed with an empty starter set.
+[Interactive language demand](backlog/active/PLUGIN-002-H-interactive-language-demand.md) / [I385](iterations/I385-language-request.md) / #1189 is in Review under claim [#1369](https://github.com/wjhuang88/talos/pull/1369). Inspect one TUI language locally and require separate review and installation choices. The publisher table is empty. [First setup](backlog/active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed with an empty starter set.
 
 [PLUGIN-002-J](backlog/active/PLUGIN-002-J-bundle-policy.md) / [I373](iterations/I373-bundle-policy.md) completed in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189 for an explicit change to one local exclusion. No change to installed files, trust or live providers.
 

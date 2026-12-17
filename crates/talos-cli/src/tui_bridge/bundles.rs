@@ -342,6 +342,7 @@ mod tests {
         attach_session_plugins(
             &command,
             SessionPlugins {
+                retired: Default::default(),
                 languages: None,
                 sources: Arc::from([Source::Explicit {
                     directory: base.clone(),

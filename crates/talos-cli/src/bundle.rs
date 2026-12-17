@@ -1,5 +1,6 @@
 //! Explicit Bundle administration before configuration or model startup.
 
+pub(crate) mod interactive;
 mod transport;
 
 use anyhow::{Context, Result};
@@ -372,6 +373,41 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
     Ok(())
 }
 
+// Share cancellation, deadline and alternate-site budgets with the private TUI.
+fn requests<'a>(
+    client: &'a mut transport::Client,
+    base: &'a str,
+    paired: bool,
+    cancellation: &'a CancellationToken,
+    deadline: tokio::time::Instant,
+) -> impl FnMut(&str, &str, usize) -> Result<Option<Vec<u8>>, signed::Error> + 'a {
+    let handle = tokio::runtime::Handle::current();
+    move |site, path, limit| {
+        handle.block_on(async {
+            let now = tokio::time::Instant::now();
+            if now >= deadline {
+                return Err(signed::Error::Cancelled);
+            }
+            // Reserve half the remaining time for replay and the second route.
+            let cut = if paired && site == base {
+                now + (deadline - now) / 2
+            } else {
+                deadline
+            };
+            let response = tokio::time::timeout_at(cut, client.fetch(site, path, limit));
+            tokio::select! {
+                biased;
+                _ = cancellation.cancelled() => Err(signed::Error::Cancelled),
+                result = response => match result {
+                    Ok(value) => value,
+                    Err(_) if tokio::time::Instant::now() < deadline => Err(signed::Error::Unavailable),
+                    Err(_) => Err(signed::Error::Cancelled),
+                },
+            }
+        })
+    }
+}
+
 impl Download {
     // Runs only on a blocking worker. No workspace configuration or model
     // state can override this explicit source, destination or initial pin.
@@ -403,32 +439,13 @@ impl Download {
             pin: &self.root_sha256,
         };
         let cancelled = || cancellation.is_cancelled() || tokio::time::Instant::now() >= deadline;
-        let handle = tokio::runtime::Handle::current();
-        let mut fetch = |site: &str, path: &str, limit: usize| {
-            handle.block_on(async {
-                let now = tokio::time::Instant::now();
-                if now >= deadline {
-                    return Err(signed::Error::Cancelled);
-                }
-                // Reserve half the remaining time for replay and the second
-                // route. The outer deadline and user cancellation take priority.
-                let cut = if alternate.is_some() && site == base {
-                    now + (deadline - now) / 2
-                } else {
-                    deadline
-                };
-                let response = tokio::time::timeout_at(cut, client.fetch(site, path, limit));
-                tokio::select! {
-                    biased;
-                    _ = cancellation.cancelled() => Err(signed::Error::Cancelled),
-                    result = response => match result {
-                        Ok(value) => value,
-                        Err(_) if tokio::time::Instant::now() < deadline => Err(signed::Error::Unavailable),
-                        Err(_) => Err(signed::Error::Cancelled),
-                    },
-                }
-            })
-        };
+        let mut fetch = requests(
+            &mut client,
+            &base,
+            alternate.is_some(),
+            &cancellation,
+            deadline,
+        );
         if let Some(site) = alternate.as_deref() {
             let report = if let Some(approval) = &self.approve {
                 let delivery =

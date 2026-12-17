@@ -10,29 +10,30 @@ use std::path::Path;
 
 // No production publisher has been admitted. Only a reviewed change to the
 // host distribution can add a record. No repository or store supplies one.
-const REVIEWED: &[Record] = &[];
+pub(super) const REVIEWED: &[Record] = &[];
 
-struct Record {
-    publisher: &'static str,
-    initial_root_sha256: String,
-    release: Release,
+#[derive(Clone)]
+pub(super) struct Record {
+    pub(super) sites: &'static [&'static str],
+    pub(super) publisher: &'static str,
+    pub(super) initial_root_sha256: String,
+    pub(super) release: Release,
 }
 
-#[cfg_attr(test, derive(Clone))]
-#[derive(PartialEq, Serialize)]
-struct Release {
-    language: Language,
-    bundle_id: &'static str,
-    component_id: String,
-    version: String,
-    capability: String,
-    capability_version: &'static str,
-    carrier: &'static str,
-    abi: u32,
-    target: String,
-    archive_bytes: usize,
-    archive_sha256: String,
-    module_sha256: String,
+#[derive(Clone, PartialEq, Serialize)]
+pub(super) struct Release {
+    pub(super) language: Language,
+    pub(super) bundle_id: &'static str,
+    pub(super) component_id: String,
+    pub(super) version: String,
+    pub(super) capability: String,
+    pub(super) capability_version: &'static str,
+    pub(super) carrier: &'static str,
+    pub(super) abi: u32,
+    pub(super) target: String,
+    pub(super) archive_bytes: usize,
+    pub(super) archive_sha256: String,
+    pub(super) module_sha256: String,
 }
 
 #[derive(Serialize)]
@@ -56,8 +57,7 @@ pub struct Report {
     comparison: Comparison,
 }
 
-fn compare(records: &[Record], initial: &str, release: &Release) -> Result<Comparison> {
-    let mut result = Comparison::NoRecord;
+pub(super) fn validate(records: &[Record]) -> Result<()> {
     for (i, record) in records.iter().enumerate() {
         let id = record.release.bundle_id;
         if !discovery::is_display_label(record.publisher)
@@ -69,7 +69,15 @@ fn compare(records: &[Record], initial: &str, release: &Release) -> Result<Compa
         {
             return Err(Error::Ambiguous);
         }
-        if id == release.bundle_id {
+    }
+    Ok(())
+}
+
+fn compare(records: &[Record], initial: &str, release: &Release) -> Result<Comparison> {
+    validate(records)?;
+    let mut result = Comparison::NoRecord;
+    for record in records {
+        if record.release.bundle_id == release.bundle_id {
             result = if record.initial_root_sha256 != initial {
                 Comparison::DifferentRoot
             } else if record.release != *release {
@@ -114,6 +122,7 @@ pub(super) fn with_test_records(
         .iter()
         .map(|&(pin, report)| Record {
             publisher: "test-author",
+            sites: &[],
             initial_root_sha256: pin.to_owned(),
             release: report.release.clone(),
         })

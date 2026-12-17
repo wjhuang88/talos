@@ -247,6 +247,11 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 语言插件只分发 [TBND v1](docs/decisions/118-tbnd.md) 文件。旧 ZIP 候选需从源码重新打包，另用空目录演练。
 [独立测试工具](crates/talos-plugin-testkit/README.md) 仍可检查显式开发目录。
 
+在交互界面输入 [`/language rust` 或 `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)，
+可以在私密面板里查看当前会话使用的语言提供者和本地安装状态。按 Esc 返回。
+当前构建的官方发布者名单为空，这个面板只做本地检查。Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
+使用 Python 语言包无需安装 Python 解释器。
+
 源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。

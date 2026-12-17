@@ -1,8 +1,8 @@
 # I385 Request one language from the TUI
 
-Status: Active on merge of #1369
+Status: Review
 
-[PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) lets a user inspect the current Rust or Python route, then review and install one eligible package. [ADR-133](../decisions/133-language-request.md), assignment and activation take effect together only on the reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369) into main. Start implementation from that merge or later.
+[PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) lets a user inspect the current Rust or Python route, then review and install one eligible package. [ADR-133](../decisions/133-language-request.md), assignment and activation took effect together on the reviewed merge of [#1369](https://github.com/wjhuang88/talos/pull/1369) into main. Start implementation from that merge or later.
 
 ## Collaboration Claim
 
@@ -16,8 +16,8 @@ Status: Active on merge of #1369
 | Source Issue | #1189 |
 | Governance Claim PR | #1369 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) requires independent security and API review, applicable checks and a separate maintainer decision for the reviewed commit. Implementation requires its own review and decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1369](https://github.com/wjhuang88/talos/pull/1369) merged at [d69235b5](https://github.com/wjhuang88/talos/commit/d69235b56f81fd04c1abcc73e91a2d27860c3cc1) after [technical review](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761145212) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1369#issuecomment-7761889824). Implementation requires separate security and API review and a maintainer decision. |
+| Implementation PR | #1372 |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify the local decision, private choices, request limits, revocation, cancellation and inactive installation. Leave production entries, first setup and session use with their respective owners. |
 
@@ -36,3 +36,15 @@ Select H as a [new outcome](../sop/CHANGE-CONTROL.md) after [#1358](https://gith
 Use pinned formatting, strict Clippy, locked plugin, TUI and CLI tests, reduced features, [MSVC test checks](../sop/LOCAL-DEV.md), both governance validators and `./scripts/release_preflight.sh`. Require applicable native CI, Kit downloads, independent security and API review and a separate maintainer decision. Record commits, real inputs, commands, results and residuals before closure.
 
 Update the [English](../../README.md) and [Chinese](../../README.zh-CN.md) guides, [download instructions](../reference/LANGUAGE-DOWNLOAD.md), [local choices](../reference/LOCAL-BUNDLES.md), [language guide](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md), architecture, owners and indexes. On regression withdraw the interactive path, keep existing manual commands and preserve installed files, policy and trust history.
+
+## Candidate verification on 2026-12-16
+
+The implementation began at `d69235b56f81fd04c1abcc73e91a2d27860c3cc1`, the merge of #1369. The branch incorporated `1a709d50` for [#1370](https://github.com/wjhuang88/talos/pull/1370) and `41755820` for [#1368](https://github.com/wjhuang88/talos/pull/1368) before submission. [The private panel](../../crates/talos-tui/src/language.rs) and [CLI host](../../crates/talos-cli/src/bundle/interactive.rs) use [signed demand](../../crates/talos-plugin/src/signed/demand.rs). The normal build has no approved publisher. [The task log](../backlog/active/PLUGIN-002-H-interactive-language-demand.md#candidate-verification) records the two builds and fixture boundaries.
+
+The signed-only library ran 139 tests. With `signed-bundles,wasm,code-intelligence`, the ten demand tests also passed. They check ordered retrieval, language and module identity, new or withdrawn offers, expiry, rollback, first-writer contention, a missing explicit directory, interrupted state, revocation after clear, independent edits and the final publication order. CLI tests cover the same generation on a different sender, retirement before replacement, cancellation on either side of the final guard, shutdown, missing context and a provider under another name. A failed WASM call can leave that provider bound. Stopping the owner withdraws service and retains the assignment. Neither case offers a substitute.
+
+Review of `8c7eba1f` reproduced a tool approval consuming a trailing digit after the language prompt closed. The [event loop test](../../crates/talos-tui/src/app/app_tests.rs) now delivers each digit and Enter on separate frames during approval and session changes. The request is cancelled immediately. The interruption consumes input until Esc and leaves the pending approval, chat and history untouched.
+
+The three affected packages passed 1,553 tests with `cargo test --locked -p talos-plugin -p talos-tui -p talos-cli`. Strict Clippy with `--all-targets` and `cargo xwin check --locked -p talos-plugin -p talos-tui -p talos-cli --tests --target x86_64-pc-windows-msvc` passed. Both governance validators passed with two existing warnings about unrelated Search claims.
+
+Keep this candidate in Review until the implementation commit, workspace checks, native CI, five Kit downloads, independent security and API review and maintainer decision are recorded. Keep #1189 open for actual publisher qualification and the independent release and migration work.

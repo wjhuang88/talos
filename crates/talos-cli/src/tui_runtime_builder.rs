@@ -343,6 +343,7 @@ impl TuiRuntimeBuilder {
             runtime_config,
             runtime_skills,
             plugins: SessionPlugins {
+                retired: Default::default(),
                 languages,
                 sources: discovery_sources,
                 loaded: loaded_plugin_packages

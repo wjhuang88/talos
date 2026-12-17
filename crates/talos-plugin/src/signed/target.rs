@@ -47,7 +47,7 @@ fn platform(os: &str, arch: &str, abi: &str) -> Option<&'static str> {
         .map(|p| p.3)
 }
 
-fn host() -> Option<&'static str> {
+pub(super) fn host() -> Option<&'static str> {
     let abi = if cfg!(target_env = "gnu") {
         "gnu"
     } else if cfg!(target_env = "musl") {
