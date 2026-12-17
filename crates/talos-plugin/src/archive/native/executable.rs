@@ -178,7 +178,12 @@ fn windows(data: &[u8], arm: bool) -> Option<()> {
     };
     let kind = h.file_header.characteristics.get(LE);
     let address = h.optional_header.address_of_entry_point.get(LE);
+    // Firmware, drivers and boot applications also use PE32+.
     if h.file_header.machine.get(LE) != cpu
+        || !matches!(
+            h.optional_header.subsystem.get(LE),
+            pe::IMAGE_SUBSYSTEM_WINDOWS_GUI | pe::IMAGE_SUBSYSTEM_WINDOWS_CUI
+        )
         || kind & pe::IMAGE_FILE_EXECUTABLE_IMAGE == 0
         || kind & (pe::IMAGE_FILE_DLL | pe::IMAGE_FILE_32BIT_MACHINE) != 0
         || address == 0

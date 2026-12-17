@@ -168,6 +168,17 @@ fn all_platforms_roles_and_component_scoped_resources() {
 }
 
 #[test]
+fn windows_user_programs_exclude_firmware_and_drivers() {
+    for &p in PLATFORMS.iter().filter(|p| p.0 == "windows") {
+        let mut data = image(p);
+        for subsystem in [0u16, 1, 2, 3, 8, 9, 10, 11, 12, 13, 16, 258] {
+            data[220..222].copy_from_slice(&subsystem.to_le_bytes());
+            assert_eq!(executable::matches(&data, p), matches!(subsystem, 2 | 3));
+        }
+    }
+}
+
+#[test]
 fn malformed_headers_libraries_and_inconsistent_interpreters() {
     for &p in PLATFORMS {
         let mut data = image(p);

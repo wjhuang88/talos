@@ -49,7 +49,7 @@ Use the [schema 4 manifest](../../docs/decisions/136-native-tbnd-inspection.md#m
 | Thin Mach-O 64 | `x86_64-apple-darwin`, `aarch64-apple-darwin` |
 | PE32+ | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` |
 
-The reader checks a little-endian header, CPU and file-backed executable entry. ELF position-independent executables need an interpreter or a PIE flag. An explicit GNU or musl interpreter must agree with the declaration. Thin Mach-O requires `LC_MAIN`. PE images must be executables and may not be DLLs. The checks do not establish the actual libc or toolchain, OS version, dependencies, signatures, ABI behavior or device compatibility. Record native build and device evidence separately. The publisher remains unverified.
+The reader checks a little-endian header, CPU and file-backed executable entry. ELF position-independent executables need an interpreter or a PIE flag. An explicit GNU or musl interpreter must agree with the declaration. Thin Mach-O requires `LC_MAIN`. PE images must be Windows GUI or console applications. DLLs, drivers and EFI applications are rejected. The checks do not establish the actual libc or toolchain, OS version, dependencies, signatures, ABI behavior or device compatibility. Record native build and device evidence separately. The publisher remains unverified.
 
 ## Release binaries
 
