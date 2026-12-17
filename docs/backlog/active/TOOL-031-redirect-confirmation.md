@@ -18,7 +18,7 @@ Parent Epic: None
 | Work Slice | TOOL-031 require fresh user confirmation for each HTTP 302 in ordinary network tools |
 | Claimed At | Not applicable |
 | Source Issue | #1389 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
@@ -42,6 +42,8 @@ The host owns the decision. A URL, model response, initial tool approval or perm
 | A direct success or a system-owned official download | No tool redirect prompt. [Official Bundle delivery](PLUGIN-002-official-bundle-delivery.md) owns its GitHub route independently. |
 
 ## Decisions and verification
+
+[I391](../../iterations/I391-confirm-http-redirect.md) and [ADR-139](../../decisions/139-tool-redirect-confirmation.md) propose the permission contract and validation. The draft carries no implementation authority.
 
 Before activation, define how each interactive client obtains and correlates the decision, how automation reports a required decision, how method changes and other redirect codes interact, and how to preserve the public tool API. Keep provider authentication, search transports, browser navigation, third-party integrations and system requests with their own owners. Require independent permission, security and API review.
 
