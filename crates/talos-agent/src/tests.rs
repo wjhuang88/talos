@@ -3239,25 +3239,31 @@ async fn test_doom_loop_detection() {
         ],
     ];
 
+    let log = Arc::new(Mutex::new(Vec::new()));
     let mut registry = ToolRegistry::new();
     registry.register(Arc::new(TimedMockTool {
         tool_name: "echo".into(),
         read_only: true,
         delay_ms: 0,
         result: ToolExecutionResult::success("same"),
-        execution_log: Arc::new(Mutex::new(Vec::new())),
+        execution_log: log.clone(),
     }));
 
     let agent = Agent::new(Arc::new(MockModel::new(responses)), registry);
     let result = agent.run("Loop".into()).await;
+    assert_eq!(
+        log.lock().await.len(),
+        2,
+        "one start and one end for the same ID"
+    );
     assert!(
         result.is_ok(),
         "doom loop should return Ok with messages, not Err"
     );
     let text = result.expect("operation should succeed");
     assert!(
-        text.contains("repeated") || text.contains("paused"),
-        "final text should mention repeat pattern: got {text}"
+        text.contains("repeated an already completed call ID"),
+        "the replay guard must explain the pause: got {text}"
     );
 }
 

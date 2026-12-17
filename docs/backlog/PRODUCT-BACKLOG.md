@@ -1,4 +1,4 @@
-[AGENT-006](active/AGENT-006-repeated-tool-calls.md) / [I386](../iterations/I386-repeated-tool-calls.md) / #1375 enters In Progress on merge of #1376. Allow twenty consecutive identical calls. A different request restarts the count. [Required reads](active/AGENT-006-repeated-tool-calls.md#required-reads).
+[AGENT-006](active/AGENT-006-repeated-tool-calls.md) / [I386](../iterations/I386-repeated-tool-calls.md) / #1375 is in Review under #1376. Allow twenty consecutive identical calls. A different request restarts the count. [Required reads](active/AGENT-006-repeated-tool-calls.md#required-reads).
 
 [TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](../iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
 
@@ -30,9 +30,11 @@
 
 [PLUGIN-002-F](active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
+[PLUGIN-002-P](active/PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../iterations/I387-native-tbnd-inspection.md) / #1189 enters In Progress on merge of #1382. Compare one native TBND with Talos and the standalone Kit. [Required reads](active/PLUGIN-002-P-native-tbnd-inspection.md#required-reads).
+
 [PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installation and activation remain separate.
 
-[PLUGIN-002-H](active/PLUGIN-002-H-interactive-language-demand.md) / [I385](../iterations/I385-language-request.md) under #1189 is in Review under claim #1369. The TUI checks one language locally. Isolated publishers exercise consent and inactive installation. [PLUGIN-002-I](active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed. Reserve first setup for a separately approved non-language set, currently empty. See [H required reads](active/PLUGIN-002-H-interactive-language-demand.md#required-reads) and [I required reads](active/PLUGIN-002-I-official-starter-installation.md#required-reads).
+[PLUGIN-002-H](active/PLUGIN-002-H-interactive-language-demand.md) / [I385](../iterations/I385-language-request.md) under #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The TUI checks one language locally. Isolated publishers exercise consent and inactive installation. [PLUGIN-002-I](active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed. Reserve first setup for a separately approved non-language set, currently empty. See [H required reads](active/PLUGIN-002-H-interactive-language-demand.md#required-reads) and [I required reads](active/PLUGIN-002-I-official-starter-installation.md#required-reads).
 
 [PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) completed [I373](../iterations/I373-bundle-policy.md) in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
 
@@ -63,7 +65,7 @@
 
 ## SEARCH-001-D2-T5 / I364 / #1287
 
-[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Claimed / Active only upon #1288 merge. No live traffic or supplier admission.
+[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Complete / Closed upon closeout merge (#1293). No live traffic or supplier admission.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 

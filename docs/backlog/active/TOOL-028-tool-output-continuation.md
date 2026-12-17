@@ -1,6 +1,6 @@
 # TOOL-028 可续读的工具输出与截断提示
 
-Status: Complete
+**Status**: Complete
 
 Completion Commit: 93b45517d00a74b5879aadddaf763f2ab2a082dd
 

@@ -1,6 +1,8 @@
-[I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 becomes Active on merge of #1376. Pause before the twenty-first identical consecutive call.
+[I386](I386-repeated-tool-calls.md) / [AGENT-006](../backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 is in Review under #1376. Pause before the twenty-first identical consecutive call.
 
-[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 is in Review under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
+[I387](I387-native-tbnd-inspection.md) / [PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) / #1189 becomes Active on merge of #1382. Inspect a native helper and its resources in Talos and the standalone Kit.
+
+[I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
 [I383](I383-tool-output-continuation.md) / [TOOL-028](../backlog/active/TOOL-028-tool-output-continuation.md) / #1338 completed in #1373 (`93b45517`). Follow large file reads and inspect retained command diagnostics within the current turn.
 
@@ -16,7 +18,7 @@
 
 [I378](I378-turn-tool-count.md) / [AGENT-004](../backlog/active/AGENT-004-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). Verified long turns, interruption and repeated calls.
 
-[I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Claimed / Active only upon #1288 merge. Offline only.
+[I364 hosted MCP contracts](I364-search-mcp-contracts.md) — SEARCH-001-D2-T5 / #1287 under #848. Complete / Closed upon closeout merge (#1293). Offline only.
 
 [I357 managed desktop host](I357-computer-host.md) — COMPUTER-001-C complete; implementation merged in #1218.
 

@@ -224,6 +224,6 @@ impl ToolFailures {
     }
 }
 
-fn input_digest(call: &ToolCall) -> [u8; 32] {
+pub(super) fn input_digest(call: &ToolCall) -> [u8; 32] {
     Sha256::digest(call.input.to_string()).into()
 }

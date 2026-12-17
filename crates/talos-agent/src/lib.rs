@@ -75,7 +75,7 @@ pub mod permission_pipeline;
 mod persistence_snapshot;
 mod private_replay;
 pub mod prompt;
-mod protection_progress;
+mod repetition;
 mod request_plan;
 mod scheduler;
 pub mod session;
@@ -172,10 +172,6 @@ pub(crate) struct SteeringBoundaryAcknowledgement {
 /// Maximum number of concurrent read-only tool executions.
 const MAX_CONCURRENT_READ_ONLY: usize = 10;
 
-/// Threshold for doom loop detection — same tool+args this many times triggers
-/// an early stop.
-const DOOM_LOOP_THRESHOLD: u32 = 3;
-
 fn should_compress_shell_output(tool_name: &str) -> bool {
     matches!(tool_name, "bash" | "powershell")
 }
@@ -247,7 +243,7 @@ pub enum AgentError {
     },
 
     /// A potential doom loop was detected — the same tool was called with
-    /// identical arguments multiple times in a single turn.
+    /// identical arguments consecutively in a single turn.
     #[error("doom loop detected: {0}")]
     DoomLoopDetected(String),
 
@@ -532,8 +528,9 @@ impl Agent {
     ///
     /// If the model emits tool calls during the turn, they are executed and
     /// results are fed back until the model produces a final text response.
-    /// There is no cumulative tool count limit. The repeated-call guard can
-    /// pause the turn and return an explanation. Completed results stay in history.
+    /// There is no cumulative tool count limit. After 20 consecutive successes
+    /// with the same tool and arguments, the next identical call pauses the turn.
+    /// A different request restarts the count. Completed results stay in history.
     pub async fn run(&self, user_message: String) -> AgentResult<String> {
         let (result, _) = self.run_inner(user_message, vec![], None, None).await;
         result
@@ -925,7 +922,6 @@ impl Agent {
             ),
         );
         let run = command_output::OUTPUTS.scope(Default::default(), run);
-        let run = protection_progress::FILE_CHANGED.scope(std::cell::Cell::new(false), run);
         if let Some(execution) = checkpoint_execution {
             checkpoint_tools::EXECUTION.scope(execution, run).await
         } else {
@@ -954,9 +950,7 @@ impl Agent {
             checkpoint_observer,
             private_replays,
         } = prepared;
-        // Track the latest successful ID as well as the repeat count so
-        // replaying an already completed call cannot clear this protection.
-        let mut doom_tracker: HashMap<(String, String), (u32, String)> = HashMap::new();
+        let mut repeats = repetition::Repetition::default();
         let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
         let mut pending_images = Vec::new();
@@ -1790,26 +1784,16 @@ impl Agent {
             };
 
             failures.plan(&effective_tool_calls, &original_tool_names);
-            // Only completed mutations from a preceding batch count. A proposed
-            // same-batch edit is not evidence that validation has new input.
-            if protection_progress::take() {
-                doom_tracker.retain(|(name, _), _| {
-                    !protection_progress::is_command(name) || !self.tools.is_builtin_instance(name)
-                });
-            }
+            let mut proposed = repeats.clone();
+            let mut repeat_keys = Vec::with_capacity(effective_tool_calls.len());
             for call in &effective_tool_calls {
                 if failures.skipped(call).is_some() {
+                    repeat_keys.push(None);
                     continue;
                 }
-                let key = (call.name.clone(), call.input.to_string());
-                if doom_tracker
-                    .get(&key)
-                    .is_some_and(|(count, _)| *count + 1 >= DOOM_LOOP_THRESHOLD)
-                {
-                    let signature = format!(
-                        "tool '{}' called {} times with identical arguments",
-                        call.name, DOOM_LOOP_THRESHOLD
-                    );
+                let original = original_calls.get(&call.id).map(|(_, args)| args);
+                let key = repetition::Key::new(call, original);
+                if let Some(signature) = proposed.preview(&key, &call.id) {
                     let _ = self
                         .run_hook(
                             &hook_ctx,
@@ -1827,6 +1811,7 @@ impl Agent {
                         TurnStatus::DoomLoopDetected,
                     );
                 }
+                repeat_keys.push(Some(key));
             }
 
             let cleaned_turn_text = talos_core::message::strip_tool_syntax(&turn_text);
@@ -2046,23 +2031,13 @@ impl Agent {
                 results
             };
 
-            for (call, outcome) in effective_tool_calls.iter().zip(&tool_results) {
-                if failures.skipped(call).is_some() {
-                    continue;
-                }
-                let key = (call.name.clone(), call.input.to_string());
-                if outcome.is_error {
-                    if let Some((count, id)) = doom_tracker.get_mut(&key)
-                        && *id == call.id
-                    {
-                        *count += 1;
-                        continue;
-                    }
-                    doom_tracker.remove(&key);
-                } else {
-                    let (count, id) = doom_tracker.entry(key).or_default();
-                    *count += 1;
-                    id.clone_from(&call.id);
+            for ((call, outcome), key) in effective_tool_calls
+                .iter()
+                .zip(&tool_results)
+                .zip(repeat_keys)
+            {
+                if let Some(key) = key {
+                    repeats.record(key, &call.id, outcome.is_error);
                 }
             }
             self.apply_tool_continuations(
@@ -2297,14 +2272,8 @@ impl Agent {
             if let Ok(execution) = checkpoint_tools::EXECUTION.try_with(Clone::clone)
                 && let Some((receipt, applied)) = execution.terminal().await
             {
-                // Applied checkpoints consume discovery snapshots. Rediscovery is
-                // new state progress; unrelated repeated tool calls remain counted.
                 if applied && self.tools.is_builtin_instance("history_search") {
-                    doom_tracker.retain(|(name, input), _| {
-                        name != "history_search"
-                            || !serde_json::from_str::<serde_json::Value>(input)
-                                .is_ok_and(|value| value["mode"] == "discover")
-                    });
+                    repeats.checkpoint_applied();
                 }
                 pending_checkpoint_receipt = Some(receipt);
             }

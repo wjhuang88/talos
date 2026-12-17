@@ -1,6 +1,6 @@
 # AGENT-006 Count consecutive identical tool calls
 
-**Status**: In Progress on merge of #1376
+**Status**: Review
 
 A user running repeated checks wants to allow twenty successive calls. Another tool or different arguments should start a new count, even when the agent later returns to a previous request. [I386](../../iterations/I386-repeated-tool-calls.md) tracks the shared agent behavior.
 
@@ -18,7 +18,7 @@ A user running repeated checks wants to allow twenty successive calls. Another t
 | Source Issue | #1375 |
 | Governance Claim PR | #1376 |
 | Authorization Mode | Independent review |
-| Authorization Evidence | The maintainer authorized the claim subject to independent review, validation and final checks on [#1376](https://github.com/wjhuang88/talos/pull/1376). Effective only after merge. Separate implementation approval required. |
+| Authorization Evidence | [Claim #1376](https://github.com/wjhuang88/talos/pull/1376) took effect at [c5b31b51](https://github.com/wjhuang88/talos/commit/c5b31b5101ff8a17b0f082b52f335d36a9f27170) after [independent review](https://github.com/wjhuang88/talos/pull/1376#issuecomment-7772531030) and the [maintainer decision](https://github.com/wjhuang88/talos/pull/1376#issuecomment-7772540400). Separate implementation approval required. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-16 |
 | Handoff / Release Condition | Verify the boundary, interleaving, replay, failure recovery and durable history on main. |
@@ -39,3 +39,9 @@ Apply [ADR-135](../../decisions/135-consecutive-tool-calls.md) to the shared loo
 ## Required Reads
 
 Read [ADR-128](../../decisions/128-turn-tool-count.md), [ADR-130](../../decisions/130-tool-failure-feedback.md), the [turn loop](../../../crates/talos-agent/src/lib.rs), [dispatch](../../../crates/talos-agent/src/tool_execution.rs), [ledger](../../../crates/talos-agent/src/execution_ledger.rs), [suppression](../../../crates/talos-agent/src/tool_failures.rs), [guard tests](../../../crates/talos-agent/src/tests/protection_stop.rs) and [testing procedure](../../sop/TESTING.md).
+
+## Implementation candidate
+
+The [guard](../../../crates/talos-agent/src/repetition.rs) tracks the current run in request order. It checks a proposed batch before execution and updates the count from the ordered results. A changed request ends the old run, even if the new operation fails. Suppressed duplicates do not contribute. A refused replay of the last successful ID preserves the run. Repeated delivery of that ID can pause separately.
+
+The [verification record](../../iterations/I386-repeated-tool-calls.md#candidate-verification) covers both sides of the limit and changes of arguments and tools. Review remains open for workspace validation, independent review, CI and a maintainer decision.

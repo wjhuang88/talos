@@ -19,7 +19,7 @@ async fn long_turn_and_repeat_stop_reach_session_and_durable_replay() {
         let root = tempfile::tempdir().expect("root");
         let durable =
             talos_session::DurableSession::open_or_create(root.path(), "guard").expect("session");
-        let mut responses: Vec<_> = (0..if distinct { 55 } else { 3 }).map(|i| vec![
+        let mut responses: Vec<_> = (0..if distinct { 55 } else { 21 }).map(|i| vec![
             AgentEvent::TurnStart,
             AgentEvent::ToolCall { call: talos_core::message::ToolCall {
                 id: format!("guard_{i}"), name: "echo".into(),
@@ -96,7 +96,7 @@ async fn long_turn_and_repeat_stop_reach_session_and_durable_replay() {
                 _ => None,
             })
             .collect();
-        assert_eq!(results.len(), if distinct { 55 } else { 2 });
+        assert_eq!(results.len(), if distinct { 55 } else { 20 });
         for (i, result) in results.iter().enumerate() {
             assert_eq!(result.tool_use_id, format!("guard_{i}"));
             assert!(!result.is_error);
