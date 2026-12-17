@@ -37,6 +37,20 @@ A structurally valid module can implement a different language. The dynamic prob
 
 For an independently signed file, follow the [publisher and operator instructions](../../docs/reference/OFFLINE-BUNDLES.md#independent-publishers). Use the Kit for conformance and the host CLI for the signature chain. The [single-language download command](../../docs/reference/LANGUAGE-DOWNLOAD.md) belongs to the host. The Kit never contacts that repository.
 
+## Inspect a native archive
+
+Use `talos-plugin-testkit inspect-native --target aarch64-apple-darwin demo.tbnd` for a macOS arm64 build. Use [the same target in Talos](../../docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file) to compare reports. Files must be regular local inputs with the lowercase suffix. Keep the parent directory under your control. The Kit neither extracts nor executes native files. Existing `validate`, `test` and `verify` commands accept language inputs only.
+
+Use the [schema 4 manifest](../../docs/decisions/136-native-tbnd-inspection.md#manifest) inside the same TBND v1 envelope. Set one exact target throughout. A helper at `plugins/demo/helper` may declare `plugins/demo/bin/query` as a CLI with request lifetime and `plugins/demo/bin/worker` as a service with session lifetime. Append `.exe` to all three on Windows. Each resource ID belongs to one component. Sort all paths together when assembling payload bytes. Include declared assets such as licenses in the same ordering and budgets.
+
+| Format | Accepted target assertions |
+|---|---|
+| ELF64 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` |
+| Thin Mach-O 64 | `x86_64-apple-darwin`, `aarch64-apple-darwin` |
+| PE32+ | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` |
+
+The reader checks a little-endian header, CPU and file-backed executable entry. ELF position-independent executables need an interpreter or a PIE flag. An explicit GNU or musl interpreter must agree with the declaration. Thin Mach-O requires `LC_MAIN`. PE images must be Windows GUI or console applications. DLLs, drivers and EFI applications are rejected. The checks do not establish the actual libc or toolchain, OS version, dependencies, signatures, ABI behavior or device compatibility. Record native build and device evidence separately. The publisher remains unverified.
+
 ## Release binaries
 
 The standalone Kit runs without Python, Node.js, a shell or an external archive tool. Python in the build workflow prepares and checks release files. For Windows x64 the workflow links the Visual C++ runtime statically so authors can use the executable without installing the Visual C++ Redistributable. For a local build set `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS` to `-C target-feature=+crt-static` for the [Windows Kit build step](../../.github/workflows/plugin-testkit.yml).
@@ -55,4 +69,6 @@ printf '%s  %s\n' "$EXPECTED_SHA256" "$binary" | sha256sum --check - &&
   "./$binary" verify path/to/bundle
 ```
 
-On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. Check the JSON record for `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3}` and `language_abi` equal to `[1, 2]`. Directory-only and ZIP candidates cannot qualify a TBND file. The published v0.11.7 release predates the standalone Kit.
+On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. Require `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`, `language_abi` equal to `[1, 2]` and `commands` equal to `["validate", "test", "verify", "inspect-native"]`. The published v0.11.7 release predates the standalone Kit.
+
+Before upload, [qualification](../../scripts/package_plugin_testkit.py) exercises the language cases and wraps a copy of each target's own Kit as inert helper bytes. The Kit must report the exact digest and reject a different target. Run `python3 scripts/test_plugin_testkit_release.py` with Python 3.14 on the build machine and [verify all five pairs](../../scripts/verify_plugin_testkit_release.py) against the reviewed source commit and version. Coordinate the strict consumer in the plugin repository before publishing or setting a release pin.

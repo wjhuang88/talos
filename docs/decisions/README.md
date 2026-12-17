@@ -30,7 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [136: Static native TBND inspection](136-native-tbnd-inspection.md) | Proposed | #1189 [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382) covers helper, CLI and service checks without installation or execution. |
+| [136: Static native TBND inspection](136-native-tbnd-inspection.md) | Accepted | #1189 [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382) covers helper, CLI and service checks without installation or execution. |
 | [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Accepted | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
 | [134: Windows command console allocation](134-windows-command-console.md) | Proposed | #1363 [I384](../iterations/I384-windows-console-visibility.md) covers non-interactive commands in a host without a console. |
 | [133: Interactive language request](133-language-request.md) | Accepted | #1189 [I385](../iterations/I385-language-request.md) under [#1369](https://github.com/wjhuang88/talos/pull/1369) covers local route inspection and a separate choice for one inactive install. |

@@ -61,11 +61,6 @@ pub(super) fn read(
     frame: &[u8],
     check: &dyn Fn() -> Result<()>,
 ) -> Result<BTreeMap<String, Vec<u8>>> {
-    if manifest.components.len() + manifest.assets.len() > MAX_FILES {
-        return Err(ArchiveError::invalid("more than 255 TBND entries".into()));
-    }
-    let mut entries = BTreeMap::new();
-    let mut total = 0;
     let components = manifest
         .components
         .iter()
@@ -74,8 +69,22 @@ pub(super) fn read(
         .assets
         .iter()
         .map(|a| (&a.entry, a.size, &a.digest));
-    for (name, size, digest) in components.chain(assets) {
+    read_entries(components.chain(assets), manifest_len, frame, check)
+}
+
+pub(super) fn read_entries<'a>(
+    declarations: impl Iterator<Item = (&'a String, usize, &'a String)>,
+    manifest_len: usize,
+    frame: &[u8],
+    check: &dyn Fn() -> Result<()>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
+    let mut entries = BTreeMap::new();
+    let mut total = 0;
+    for (name, size, digest) in declarations {
         check()?;
+        if entries.len() >= MAX_FILES {
+            return Err(ArchiveError::invalid("more than 255 TBND entries".into()));
+        }
         if !safe_path(name)
             || matches!(
                 name.rsplit('/').next(),

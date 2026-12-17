@@ -10,7 +10,7 @@ rust-version.workspace = true
 
 [features]
 signed-bundles = ["archive", "dep:tuffet", "dep:jiff", "dep:ed25519-dalek", "dep:hex"]
-archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd"]
+archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd", "dep:object"]
 wasm = ["dep:wasmtime"]
 code-intelligence = ["talos-text/code-intelligence"]
 
@@ -25,6 +25,7 @@ talos-text = { version = "0.11.7", path = "../talos-text", features = ["wasm-pro
 async-trait = "0.1.92"
 futures-util = "0.3.34"
 jsonschema = { version = "0.58.6", default-features = false, optional = true }
+object = { version = "0.39.1", default-features = false, features = ["read_core", "elf", "macho", "pe", "unaligned"], optional = true }
 schemars = { version = "1.2.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"

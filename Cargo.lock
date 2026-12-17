@@ -10489,6 +10489,7 @@ dependencies = [
  "hex",
  "jiff",
  "jsonschema",
+ "object 0.39.1",
  "proptest",
  "ruzstd",
  "schemars 1.2.2",

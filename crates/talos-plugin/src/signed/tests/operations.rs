@@ -235,6 +235,32 @@ fn failed_tbnd_preserves_withdrawal_and_forbids_replay() -> Test {
 }
 
 #[test]
+fn valid_native_archive_cannot_enter_the_signed_language_store() -> Test {
+    let Some(triple) = super::super::target::host() else {
+        return Ok(());
+    };
+    let mut repo = Repo::new()?;
+    let native = crate::archive::native_fixture(triple, ID, V2);
+    repo.targets = json!({});
+    let file = repo.add(V2, triple, &native)?;
+    repo.chain(1, 1, 1)?;
+    crate::archive::inspect_native(&file, triple, || false)?;
+    assert!(matches!(
+        repo.inspect(Action::Install(V2)),
+        Err(Error::Unsupported)
+    ));
+    repo.targets = json!({});
+    repo.add(V2, "portable", &native)?;
+    repo.chain(1, 1, 1)?;
+    assert!(matches!(
+        repo.inspect(Action::Install(V2)),
+        Err(Error::Archive)
+    ));
+    assert!(!repo.root.exists());
+    Ok(())
+}
+
+#[test]
 fn mismatched_manifest_bad_carrier_and_corrupt_prior_version() -> Test {
     let mut repo = Repo::new()?;
     repo.add(V1, "portable", &archive(V2)?)?;

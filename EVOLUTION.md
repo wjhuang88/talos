@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-17 - Check the Windows subsystem of PE applications
+
+- Trigger: I387 reviewed a native archive containing a PE32+ image.
+- Symptom: Both inspectors accepted an EFI boot application as a Windows user program.
+- Root cause: Firmware and Windows applications can have matching CPU, file flags and executable entry points.
+- Fix: Require a Windows GUI or console subsystem in addition to the PE header checks.
+- Prevention: Check both supported CPUs with application, driver, boot and firmware subsystem values.
+- Promoted to rule/check: `windows_user_programs_exclude_firmware_and_drivers`.
+
 ## 2026-12-16 - Test consecutive calls with an intervening request
 
 - Trigger: A user asked for the count to restart after another tool or a change of arguments.
@@ -359,6 +368,8 @@ repeating known mistakes.
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Check the Windows subsystem of PE applications](#2026-12-17---check-the-windows-subsystem-of-pe-applications) (I387).
 
 - [Test consecutive calls with an intervening request](#2026-12-16---test-consecutive-calls-with-an-intervening-request) (I386).
 

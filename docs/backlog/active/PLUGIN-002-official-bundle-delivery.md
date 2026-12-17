@@ -116,7 +116,7 @@ A plugin may carry multiple self-contained CLI tools and managed services with d
 
 The [native target proposal](../../proposals/PLUGIN-002-native-bundle-targets.md) records current selection limits and the remaining decisions for self-contained tools, services and cross-platform rollback. Native installation and supervision remain open.
 
-[PLUGIN-002-P](PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../../iterations/I387-native-tbnd-inspection.md) proposes [ADR-136](../../decisions/136-native-tbnd-inspection.md) and [claim #1382](https://github.com/wjhuang88/talos/pull/1382) for static inspection by Talos and the Kit. Keep language validation and signed admission unchanged. The plugin repository owns the producer and release consumer. A successful inspection grants no trust or execution authority.
+[PLUGIN-002-P](PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../../iterations/I387-native-tbnd-inspection.md) is in Review under [ADR-136](../../decisions/136-native-tbnd-inspection.md) and [claim #1382](https://github.com/wjhuang88/talos/pull/1382) for static inspection by Talos and the Kit. Keep language validation and signed admission unchanged. The plugin repository owns the producer and release consumer. A successful inspection grants no trust or execution authority.
 
 ## Stage 0 Test Kit and language extraction baseline
 

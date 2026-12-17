@@ -1,8 +1,8 @@
 # I387 Inspect a native TBND with Talos and the standalone Kit
 
-Status: Active on merge of #1382
+Status: Review
 
-[PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) proposes offline inspection of one native archive without extraction or execution. The proposed assignment and [ADR-136](../decisions/136-native-tbnd-inspection.md) require a reviewed governance merge before implementation.
+[PLUGIN-002-P](../backlog/active/PLUGIN-002-P-native-tbnd-inspection.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers offline inspection of one native archive without extraction or execution. The assignment and [ADR-136](../decisions/136-native-tbnd-inspection.md) took effect with [#1382](https://github.com/wjhuang88/talos/pull/1382).
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1382
 | Source Issue | #1189 |
 | Governance Claim PR | #1382 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1382](https://github.com/wjhuang88/talos/pull/1382) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation needs its own review and decision. |
+| Authorization Evidence | [#1382 review](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792468898) and [maintainer authorization](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792633521) cover the claim at 332d34a3. The implementation needs independent security and API review and a separate decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Check the same archives in both tools and preserve portable, signed and runtime boundaries. |
@@ -39,3 +39,13 @@ An author can run `talos-plugin-testkit inspect-native --target TRIPLE FILE.tbnd
 4. Update the [Kit guide](../../crates/talos-plugin-testkit/README.md), [local Bundle guide](../reference/LOCAL-BUNDLES.md), English and Chinese READMEs, [architecture](../reference/ARCHITECTURE.md#plugin-system), qualification instructions, owners and indexes. Record the new consumer contract with the plugin maintainer before any release.
 
 If compatibility, bounds or execution isolation regress, withdraw the inspection path and its record changes. Do not change installed state. [The delivery owner](../backlog/active/PLUGIN-002-official-bundle-delivery.md) retains production publication, platform qualification, activation, execution, lifecycle and final cutover.
+
+## Local validation on 2026-12-17
+
+The first review of [#1384](https://github.com/wjhuang88/talos/pull/1384) found that the PE checks accepted an EFI application. Both commands reproduced that result with a systemd boot image used as inert data. Requiring a Windows GUI or console subsystem fixed it. The revised candidate passed the same isolation checks, 57 archive-only tests, 155 signed tests, 841 affected-crate tests, strict Clippy and the Windows MSVC test build. Repeat the five platform jobs on the corrected revision.
+
+Start point [332d34a3](https://github.com/wjhuang88/talos/commit/332d34a3ce3eff4d8534cf11f513f0619a44fca9) contains the reviewed claim. On Linux x86_64 with Rust 1.99.0, the archive-only and signed feature runs passed 56 and 154 tests. The minimal build, affected-crate Clippy with warnings denied, MSVC `cargo xwin check --locked --tests` and seven Kit qualification tests passed. A signed fixture rejected both native admission and a native file relabeled portable without creating a store.
+
+In a private Linux mount and network namespace with an empty home and PATH, both [commands](../reference/LOCAL-BUNDLES.md#inspect-a-native-file) returned identical reports. A local fixture reused one Linux GNU [Computer helper](https://github.com/wjhuang88/talos-plugins/tree/7a2bd277229ae7e69a054e6024a6811cd134199d/computer) as inert data in all three executable slots. Computer tree `f7206bee328dd912ed0d09058fe603136f035cff` matched the checkout at `ff300beb`. Each entry was 1,334,304 bytes with SHA-256 `7c42d947ba20e7cf7feb666e312c42b33a975d963fdabbbf0fe219e1f3b734e0`. The test archive SHA-256 was `59ac5e7c109038f1317ab094ec5058727cce9df02487ee495593c1406945f5b0`. No process or service behavior is inferred.
+
+The five [earlier Kit binaries](https://github.com/wjhuang88/talos/actions/runs/49843254742) supplied additional ELF, Mach-O and PE data. Both commands agreed on these five files and rejected target, OS, CPU, interpreter, resource, lifetime and digest mismatches. The earlier Linux Kit and current portable commands refused native input. Both [language directories and all four portable files](https://github.com/wjhuang88/talos-plugins/actions/runs/49943123585) passed ordinary Kit verification and failed native inspection. No store or extracted files appeared. The five new Kit jobs, downloaded records and independent review remain acceptance gates.

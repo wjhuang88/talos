@@ -5,7 +5,7 @@ use super::{
     profile::{Envelope, Hashes, Role},
     valid_hash,
 };
-use crate::archive::{MAX_ARCHIVE_BYTES, PortableArchive, valid_version};
+use crate::archive::{MAX_ARCHIVE_BYTES, PLATFORMS, PortableArchive, valid_version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -26,19 +26,6 @@ pub(super) struct Identity {
     pub(super) version: String,
     pub(super) target: String,
 }
-
-// Keep the allowlist tied to build facts. Never infer the ABI from a file
-// name or a program found on PATH.
-const PLATFORMS: &[(&str, &str, &str, &str)] = &[
-    ("linux", "x86_64", "gnu", "x86_64-unknown-linux-gnu"),
-    ("linux", "aarch64", "gnu", "aarch64-unknown-linux-gnu"),
-    ("linux", "x86_64", "musl", "x86_64-unknown-linux-musl"),
-    ("linux", "aarch64", "musl", "aarch64-unknown-linux-musl"),
-    ("macos", "x86_64", "", "x86_64-apple-darwin"),
-    ("macos", "aarch64", "", "aarch64-apple-darwin"),
-    ("windows", "x86_64", "msvc", "x86_64-pc-windows-msvc"),
-    ("windows", "aarch64", "msvc", "aarch64-pc-windows-msvc"),
-];
 
 fn platform(os: &str, arch: &str, abi: &str) -> Option<&'static str> {
     PLATFORMS
