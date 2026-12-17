@@ -289,7 +289,19 @@ macro_rules! impl_read_only_tool {
                 $summary
             }
             async fn execute(&self, input: Value) -> ToolResult {
-                $execute(self, input).await
+                // A selected provider can verify a signed installation and compile
+                // WASM here. Keep single-threaded hosts responsive to shutdown.
+                let (Some(provider), Ok(runtime)) =
+                    (&self.provider, tokio::runtime::Handle::try_current())
+                else {
+                    return $execute(self, input);
+                };
+                let tool = Self::with_provider(self.workspace_root.clone(), provider.clone());
+                let result = runtime.spawn_blocking(move || $execute(&tool, input)).await;
+                match result {
+                    Ok(value) if provider.is_active() => value,
+                    _ => ToolResult::error("provider unavailable"),
+                }
             }
         }
     };
@@ -331,7 +343,7 @@ impl_read_only_tool!(
     &["file"]
 );
 
-async fn execute_find_symbol(tool: &FindSymbolTool, input: Value) -> ToolResult {
+fn execute_find_symbol(tool: &FindSymbolTool, input: Value) -> ToolResult {
     let params: FindSymbolInput = match serde_json::from_value(input) {
         Ok(p) => p,
         Err(e) => return ToolResult::error(format!("invalid input: {e}")),
@@ -350,7 +362,7 @@ async fn execute_find_symbol(tool: &FindSymbolTool, input: Value) -> ToolResult 
     }
 }
 
-async fn execute_find_references(tool: &FindReferencesTool, input: Value) -> ToolResult {
+fn execute_find_references(tool: &FindReferencesTool, input: Value) -> ToolResult {
     let params: FindReferencesInput = match serde_json::from_value(input) {
         Ok(p) => p,
         Err(e) => return ToolResult::error(format!("invalid input: {e}")),
@@ -363,7 +375,7 @@ async fn execute_find_references(tool: &FindReferencesTool, input: Value) -> Too
     }
 }
 
-async fn execute_list_symbols(tool: &ListSymbolsTool, input: Value) -> ToolResult {
+fn execute_list_symbols(tool: &ListSymbolsTool, input: Value) -> ToolResult {
     let params: ListSymbolsInput = match serde_json::from_value(input) {
         Ok(p) => p,
         Err(e) => return ToolResult::error(format!("invalid input: {e}")),
@@ -379,7 +391,7 @@ async fn execute_list_symbols(tool: &ListSymbolsTool, input: Value) -> ToolResul
     }
 }
 
-async fn execute_list_imports(tool: &ListImportsTool, input: Value) -> ToolResult {
+fn execute_list_imports(tool: &ListImportsTool, input: Value) -> ToolResult {
     let params: ListImportsInput = match serde_json::from_value(input) {
         Ok(p) => p,
         Err(e) => return ToolResult::error(format!("invalid input: {e}")),

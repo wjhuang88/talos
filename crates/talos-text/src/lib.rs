@@ -1,7 +1,11 @@
 //! UI-neutral text and language contracts.
 
 mod languages;
+#[cfg(feature = "code-intelligence")]
+mod routes;
 pub use languages::{BuiltinSupport, KNOWN_LANGUAGES, LanguageInfo, language_for_extension};
+#[cfg(feature = "code-intelligence")]
+pub use routes::LanguageRoutes;
 
 /// Shared streaming Markdown semantics without renderer or parser dependencies.
 pub mod stream;

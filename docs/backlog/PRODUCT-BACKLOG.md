@@ -10,7 +10,7 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[PLUGIN-002-T](active/PLUGIN-002-T-sdk-languages.md) / [I393](../iterations/I393-sdk-languages.md) enters In Progress on merge of #1403 for one approved installed language set in the SDK under #1189. [Required reads](active/PLUGIN-002-T-sdk-languages.md#required-reads).
+[PLUGIN-002-T](active/PLUGIN-002-T-sdk-languages.md) / [I393](../iterations/I393-sdk-languages.md) is in Review under claim #1403 for one approved installed language set in the SDK under #1189. [Required reads](active/PLUGIN-002-T-sdk-languages.md#required-reads).
 
 [PLUGIN-002-S](active/PLUGIN-002-S-saved-languages.md) / [I392](../iterations/I392-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` for #1189 under claim #1400 for offline startup selection and lazy language use in CLI and TUI. [Required reads](active/PLUGIN-002-S-saved-languages.md#required-reads).
 

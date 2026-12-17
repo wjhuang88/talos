@@ -1,6 +1,6 @@
 # ADR-141 Use installed languages in one embedded runtime
 
-Status: Proposed for [I393](../iterations/I393-sdk-languages.md) and [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only on the reviewed merge of [#1403](https://github.com/wjhuang88/talos/pull/1403).
+Status: Accepted for [I393](../iterations/I393-sdk-languages.md) and [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at `91600147` on the reviewed merge of [#1403](https://github.com/wjhuang88/talos/pull/1403).
 
 ## Operator and host boundaries
 

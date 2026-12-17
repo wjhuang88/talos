@@ -31,6 +31,74 @@ root and session, and discard late results. Read `issues` before interpreting th
 `Row`, `Kind`, `Evidence`, `Exclusion` and `Issue` values. The report has no execution
 authority. The SDK does not fetch packages.
 
+### Installed languages in one runtime
+
+In a source build, enable `managed-languages` on the single `talos-runtime` dependency.
+This includes inspection, shared tool composition and the language provider. Normal
+builders keep their existing behavior. The host chooses an [absolute private store](LOCAL-BUNDLES.md),
+checks a trusted clock and verifies the initial publisher pin through an independent channel.
+It must show the application, workspace, session, `Preview::details()` and `Preview::digest()`
+privately. Matching source can reach the selected WASM guest on permitted symbol queries.
+Keep paths, approval digests and publisher records out of logs, history and model inputs.
+
+The following host requests both languages. To request one, iterate just that language.
+The callback must obtain a fresh decision from the operator. A digest binds inputs only.
+A decline here returns `None`. The application can separately offer ordinary startup.
+
+```rust
+use std::{path::PathBuf, sync::Arc};
+use talos_runtime::{LanguageModel, RuntimeBuilder, RuntimeHandle, RuntimeResult};
+use talos_runtime::managed_languages::{CancellationToken, Language, Preview, preview};
+
+async fn start(
+    model: Arc<dyn LanguageModel>,
+    workspace: PathBuf,
+    store: PathBuf,
+    stop: CancellationToken,
+    mut confirm_privately: impl FnMut(&Preview) -> bool,
+) -> RuntimeResult<Option<RuntimeHandle>> {
+    let mut approved = Vec::new();
+    for language in [Language::Rust, Language::Python] {
+        let review = preview(store.clone(), language, stop.clone()).await?;
+        if !confirm_privately(&review) {
+            return Ok(None);
+        }
+        approved.push(review.approve());
+    }
+    let runtime = RuntimeBuilder::new()
+        .provider(model)
+        .workspace_root(workspace)
+        .coding_preset()
+        .build_with_languages(store, approved, stop)
+        .await?;
+    Ok(Some(runtime))
+}
+```
+
+Use `shared_tools()` after setting the workspace, or choose `coding_preset()`. Both add
+the normal shared tools, with existing permissions. `find_symbol`, `find_references`,
+`list_symbols` and `list_imports` must all be built-ins after applying registration order.
+An overriding caller tool, name collision, missing tool or workspace change after
+`shared_tools()` rejects binding. No permission decision follows from language consent.
+
+`build_with_languages` consumes one or two distinct decisions. It revalidates the whole
+batch offline on a worker. On `RuntimeError::LanguageAdmission`, check `AdmissionError`,
+[inspect locally](#local-bundle-discovery) and request new choices. Dropping the future
+or cancelling before publication abandons the build. A blocking read can finish later.
+The SDK neither reads CLI saved choices as authority nor persists approvals.
+
+`RuntimeHandle::managed_languages()` reports the selected package, component, pinned
+version, language, carrier, managed origin and observed initialization and retirement.
+It never runs the guest. A later local change is enforced at the next operation.
+An upgrade leaves existing versions pinned. A failed probe or retired assignment stays
+unavailable. Other languages keep their own routes. Offline checks cannot observe a
+withdrawal until local evidence changes.
+
+Shutdown, including `finish_current`, seals language calls immediately. Use the shutdown
+report to check bounded cleanup. A worker that exceeds the deadline can still hold a
+version lease until it exits. Check [uninstall guidance](LOCAL-BUNDLES.md#uninstall-one-bundle)
+before removing files. A new runtime always requires new consent.
+
 ### Desktop executor domain contract
 
 A host can implement the async public trait `talos_core::computer::ComputerExecutor` and pass a reference to a caller expecting `&dyn ComputerExecutor`. Parse original bytes with `ComputerRequest::parse` before dispatch. The request and response vocabulary is in [ADR-111](../decisions/111-computer-executor-domain-contract.md). Default runtime composition advertises no desktop tool. Native desktop access needs a separately admitted host and backend.

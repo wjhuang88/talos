@@ -197,6 +197,7 @@ impl Binding {
         registry: Arc<Mutex<CapabilityRegistry>>,
         candidate: Candidate,
         loaded: Option<LoadedLanguageProvider>,
+        saved: bool,
     ) -> Result<Self> {
         let language = candidate.preview.language;
         let version = candidate.preview.version.clone();
@@ -204,9 +205,8 @@ impl Binding {
             PluginLifecycle::managed_language(registry, language, &version)
                 .map_err(|_| Error::Conflict)?,
         );
-        let saved = loaded.is_none();
         let usage = Arc::new(provider::Usage::default());
-        if !saved {
+        if loaded.is_some() {
             usage.initialized.store(true, Ordering::Release);
         }
         let (context, authority) = provider::context(loaded, &owner, candidate, usage.clone())?;
@@ -293,6 +293,33 @@ pub fn bind(
     limits: ResolutionLimits,
     cancelled: impl Fn() -> bool,
 ) -> Result<Vec<Binding>> {
+    bind_reviewed(root, choices, sources, registry, limits, cancelled, true)
+}
+
+/// Pin one or two explicitly approved session choices without running any WASM.
+/// Use the same private preview and host inventory as [`bind`] on a blocking worker.
+/// The first matching operation performs the ABI probe under live authority.
+/// The caller must own the session decision. Saved CLI choices are never consulted.
+pub fn bind_deferred(
+    root: &Path,
+    choices: &[(Language, &str)],
+    sources: &[Source],
+    registry: CapabilityRegistry,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Vec<Binding>> {
+    bind_reviewed(root, choices, sources, registry, limits, cancelled, false)
+}
+
+fn bind_reviewed(
+    root: &Path,
+    choices: &[(Language, &str)],
+    sources: &[Source],
+    registry: CapabilityRegistry,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+    probe: bool,
+) -> Result<Vec<Binding>> {
     bounded(limits, cancelled, |guard| {
         if !(1..=2).contains(&choices.len()) || choices.iter().any(|(_, token)| !valid_hash(token))
         {
@@ -320,10 +347,20 @@ pub fn bind(
             }
         }
         let registry = Arc::new(Mutex::new(registry));
-        let runtime = Arc::new(WasmRuntime::new(100_000, 250).map_err(|_| Error::Guest)?);
+        let runtime = if probe {
+            Some(Arc::new(
+                WasmRuntime::new(100_000, 250).map_err(|_| Error::Guest)?,
+            ))
+        } else {
+            None
+        };
         let mut bindings = Vec::new();
         for candidate in std::mem::take(&mut batch.candidates) {
             guard.check()?;
+            let Some(runtime) = &runtime else {
+                bindings.push(Binding::admit(registry.clone(), candidate, None, false)?);
+                continue;
+            };
             let module = WasmModule::from_bytes(runtime.clone(), &candidate.bytes)
                 .map_err(|_| Error::Guest)?;
             let provider = WasmLanguageProvider::new(Default::default());
@@ -336,7 +373,12 @@ pub fn bind(
                 provider,
                 module,
             };
-            bindings.push(Binding::admit(registry.clone(), candidate, Some(loaded))?);
+            bindings.push(Binding::admit(
+                registry.clone(),
+                candidate,
+                Some(loaded),
+                false,
+            )?);
         }
         batch.check(root, guard)?;
         Ok(bindings)

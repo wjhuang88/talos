@@ -784,6 +784,17 @@ session observations separate. The CLI owns `bundle list` and local TUI scheduli
 schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
 host's private root. No discovery result enters model context, session persistence or activation.
 
+[ADR-141](../decisions/141-sdk-languages.md) adds [one-session SDK admission](RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)
+behind `talos-runtime/managed-languages`. The host presents private evidence and supplies
+one consumed choice per language. The builder checks the final registry after preset
+composition. Only existing built-in symbol registrations can receive `talos_text::LanguageRoutes`,
+also used by the CLI. The signed store verifier pins a complete batch on a worker.
+A matching permitted operation initializes the guest and rechecks local authority.
+Under Tokio, provider-backed symbol tools run on blocking workers. Shutdown retires
+language routes even during a graceful turn, discards late results and bounds the wait
+for retained tool contexts. Observations and control handles keep no version lease after
+the last operation. The embedding application owns the consent UI and session identity.
+
 [ADR-131](../decisions/131-installed-publisher.md) adds [offline publisher inspection](LOCAL-BUNDLES.md#check-the-publisher-offline)
 in `talos_plugin::signed::publisher`. It shares the locked inventory and single-language profile
 with session admission. It rechecks the selected receipt and TBND, inventory, policy and expiry

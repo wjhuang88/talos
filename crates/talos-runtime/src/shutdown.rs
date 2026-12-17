@@ -249,6 +249,10 @@ pub(crate) type RuntimeFinalizerFuture =
 
 pub(crate) trait RuntimeFinalizer: Send + Sync {
     fn seal_admission(&self) {}
+    // Some authorities must retire even when the host lets the turn drain.
+    fn seal_during_grace(&self) -> bool {
+        false
+    }
     fn identifier(&self) -> ShutdownFinalizerId;
     fn order(&self) -> u16;
     fn cap(&self) -> Duration;
@@ -517,10 +521,13 @@ impl ShutdownCoordinator {
                     *state = CoordinatorState::Closing(plan);
                 }
                 self.changed.notify_waiters();
-                if matches!(options.active_turn_policy, ActiveTurnPolicy::Interrupt) {
-                    for entry in &self.finalizers.entries {
+                let interrupt = matches!(options.active_turn_policy, ActiveTurnPolicy::Interrupt);
+                for entry in &self.finalizers.entries {
+                    if interrupt || entry.seal_during_grace() {
                         entry.seal_admission();
                     }
+                }
+                if interrupt {
                     self.admission.interrupt_active();
                 }
                 let coordinator = self.clone();

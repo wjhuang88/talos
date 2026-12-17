@@ -238,6 +238,11 @@ Use `--no-saved-languages` to skip both choices for one invocation. Any `--plugi
 `--use-language` also overrides all saved choices. Preview and approve `talos bundle forget rust`
 to withdraw future use. Disable the package to stop calls in existing sessions.
 
+For an embedded application, enable the optional [`managed-languages` SDK feature](docs/reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)
+in a source build. Obtain a fresh decision for each language in this runtime. The SDK verifies
+the private store offline and initializes each guest on its first permitted symbol query.
+CLI and TUI saved choices apply only to those clients.
+
 ## Current Release Boundary
 
 `v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps

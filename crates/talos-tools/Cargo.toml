@@ -57,7 +57,7 @@ network = [
     "tokio/time",
 ]
 image = ["file-read", "dep:image"]
-code-intelligence = ["talos-text/code-intelligence"]
+code-intelligence = ["talos-text/code-intelligence", "tokio/rt"]
 coding = [
     "project-management",
     "file-read",

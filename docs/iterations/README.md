@@ -12,7 +12,7 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
-[I393](I393-sdk-languages.md) / [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) becomes Active on merge of #1403 for SDK language selection in #1189. See [inventory](I393-sdk-languages.md#inventory-and-dependencies).
+[I393](I393-sdk-languages.md) / [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) is in Review under claim #1403 for SDK language selection in #1189. See [inventory](I393-sdk-languages.md#inventory-and-dependencies).
 
 [I392](I392-saved-languages.md) / [PLUGIN-002-S](../backlog/active/PLUGIN-002-S-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for saved language use under #1189. See [inventory and dependencies](I392-saved-languages.md#inventory-and-dependencies).
 

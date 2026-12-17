@@ -312,6 +312,10 @@ Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--m
 本次跳过所有已保存选择可加 `--no-saved-languages`。指定 `--plugin` 或 `--use-language` 也会跳过全部已保存选择。
 预览并确认 `talos bundle forget rust` 可取消后续使用。要阻止已打开的会话继续调用，请禁用该包。
 
+嵌入式应用可以从源码启用 [SDK 的 `managed-languages` 功能](docs/reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)。
+每次创建运行时都需要用户单独确认要使用的语言包。SDK 离线核验私有目录，在首次获准查询该语言的符号时初始化插件。
+CLI 和 TUI 保存的选择仅对这两个客户端生效。
+
 ## 开发
 
 ### 从源码构建

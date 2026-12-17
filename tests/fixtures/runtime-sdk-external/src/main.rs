@@ -370,8 +370,45 @@ fn verify_local_discovery() -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "managed-languages")]
+async fn check_language_opt_in() -> Result<()> {
+    use talos_runtime::managed_languages::{AdmissionError, CancellationToken, Language, preview};
+    let private = tempfile::tempdir()?;
+    let store = private.path().canonicalize()?.join("absent");
+    let token = CancellationToken::new();
+    let runtime = RuntimeBuilder::new()
+        .provider(provider("unused"))
+        .coding_preset()
+        .build_async()
+        .await?;
+    assert!(runtime.managed_languages().is_empty());
+    runtime.shutdown().await?;
+    let rejected = RuntimeBuilder::new()
+        .provider(provider("unused"))
+        .shared_tools()
+        .build_with_languages(store.clone(), Vec::new(), token.clone())
+        .await;
+    assert!(matches!(
+        rejected,
+        Err(RuntimeError::LanguageAdmission(AdmissionError::Choice))
+    ));
+    assert!(matches!(
+        preview(store.clone(), Language::Rust, token.clone()).await,
+        Err(RuntimeError::LanguageAdmission(AdmissionError::Store))
+    ));
+    token.cancel();
+    assert!(matches!(
+        preview(store.clone(), Language::Python, token).await,
+        Err(RuntimeError::StartupCancelled)
+    ));
+    assert!(!store.exists());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    #[cfg(feature = "managed-languages")]
+    check_language_opt_in().await?;
     #[cfg(feature = "bundle-discovery")]
     verify_local_discovery()?;
     tokio::time::timeout(Duration::from_secs(30), run()).await??;
