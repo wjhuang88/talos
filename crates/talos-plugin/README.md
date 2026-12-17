@@ -9,6 +9,12 @@ not load, activate, register capabilities or grant permissions. The existing exp
 `talos-plugin.toml`; root language packages supply that activation descriptor alongside the
 versioned `manifest.toml`, with matching identity and artifact.
 
+With `signed-bundles`, use `signed::native::{preview, verify, apply}` for
+[offline storage of native TBND files](../../docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle).
+The running host determines the target. Review the full preview and obtain explicit approval
+before calling `apply`. Installation leaves the archive intact and inactive. The existing
+`signed::{preview, verify, apply}` entry points continue to require portable packages.
+
 Language guests accept caller-supplied source only. ABI v2 adds a checked guest-owned allocation;
 ABI v1 remains supported. Language execution has a fresh store per request, no host imports,
 64 MiB memory / 16,384 table-element ceilings, a 500 ms deadline and 2 billion fuel by default.

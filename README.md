@@ -168,6 +168,11 @@ For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-l
 in a source build. It checks the file and every declared tool offline, without installing or
 running them. The report leaves the publisher unverified.
 
+For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
+add `--native` to `bundle verify`, `install` or `rollback`. Talos picks the exact OS, CPU and ABI
+of the running build. An approved install saves the intact archive without extracting or
+starting programs. Use a separate private store for each target.
+
 In the TUI, enter [`/language rust` or `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)
 to see the current provider and local package in a private panel. This build has no approved
 publisher, so the panel stays offline. Press Esc to return. Talos uses Rust libraries and

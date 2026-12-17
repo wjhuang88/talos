@@ -467,6 +467,13 @@ fn expired_local_chain_retires_an_already_serving_binding() -> Test {
 #[test]
 fn language_choices_do_not_share_consent_source_or_revocation() -> Test {
     let r = installed()?;
+    // A verified helper in the same store participates in inventory but can
+    // neither become a language candidate nor prevent distinct language use.
+    if let Some(host) = target::host() {
+        let mut helper = native_tests::repository(host)?;
+        helper.root.clone_from(&r.root);
+        native_tests::apply_native(&helper, Action::Install(V1))?;
+    }
     let mut other = Repo::new()?;
     let python = Language::Python;
     other.targets = json!({});
