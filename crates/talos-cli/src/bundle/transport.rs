@@ -4,8 +4,11 @@ use std::{
     net::{IpAddr, SocketAddr, ToSocketAddrs},
     time::Duration,
 };
-use talos_plugin::signed::Error;
+use talos_plugin::signed::{Error, download::Language};
 use tokio::sync::oneshot;
+
+mod github;
+pub(super) use github::github_base;
 
 // Two inspections on apply. Each reads up to 64 roots, probes one more,
 // then reads timestamp, snapshot and targets. At most one payload follows.
@@ -18,6 +21,8 @@ const MAX_ADDRESSES: usize = 16;
 #[derive(Default)]
 pub(super) struct Client {
     connection: Option<(Url, reqwest::Client)>,
+    release: Option<String>,
+    assets: Option<reqwest::Client>,
     alternate: Option<String>,
     switched: bool,
     requests: usize,
@@ -29,11 +34,34 @@ pub(super) struct Client {
 }
 
 impl Client {
+    pub(super) fn configure(
+        &mut self,
+        (primary, alternate): (&str, Option<&str>),
+        language: Language,
+        version: &str,
+    ) -> Result<(), Error> {
+        if let Some(site) = alternate {
+            return self.allow_mirror(primary, site);
+        }
+        if Self::endpoint(primary)?.domain() == Some("github.com") {
+            // The signed planner checks the exact numeric version before any GET.
+            let expected = github_base(language, version);
+            if primary != expected {
+                return Err(Error::Endpoint);
+            }
+            self.release = Some(expected);
+        }
+        Ok(())
+    }
+
     pub(super) fn allow_mirror(&mut self, primary: &str, alternate: &str) -> Result<(), Error> {
         // Both bases must round-trip through the transport's URL parser
         // before either one is resolved, even if we never switch.
-        Self::endpoint(primary)?;
-        Self::endpoint(alternate)?;
+        for base in [primary, alternate] {
+            if Self::endpoint(base)?.domain() == Some("github.com") {
+                return Err(Error::Endpoint);
+            }
+        }
         self.alternate = Some(alternate.to_owned());
         Ok(())
     }
@@ -70,7 +98,12 @@ impl Client {
             .no_deflate()
             .connect_timeout(Duration::from_secs(5));
         #[cfg(test)]
-        if let Some((addr, ca)) = &self.fixture {
+        if let Some(primary) = &self.fixture {
+            let (addr, ca) = if base == github::ASSETS && self.release.is_some() {
+                self.alternate_fixture.as_ref().ok_or(Error::Transport)?
+            } else {
+                primary
+            };
             let http = builder
                 .resolve(host, *addr)
                 .tls_certs_only([ca.clone()])
@@ -93,6 +126,10 @@ impl Client {
         limit: usize,
     ) -> Result<Option<Vec<u8>>, Error> {
         let paired = self.alternate.is_some();
+        let github = self.release.is_some();
+        if github && (paired || self.release.as_deref() != Some(base)) {
+            return Err(Error::Endpoint);
+        }
         let maximum = if paired {
             MIRROR_REQUESTS
         } else {
@@ -132,18 +169,29 @@ impl Client {
             self.connection = Some(self.connect(base).await?);
         }
         let (origin, http) = self.connection.as_ref().ok_or(Error::Transport)?;
+        let path = if github { name } else { path };
         let url = origin.join(path).map_err(|_| Error::Endpoint)?;
         if origin.as_str() != base || url.as_str() != format!("{base}{path}") {
             return Err(Error::Endpoint);
         }
-        let mut response = http
-            .get(url)
-            .header(header::ACCEPT_ENCODING, "identity")
-            .send()
-            .await
-            .map_err(|error| classify(error, paired))?;
+        let mut response = get(http, url, paired).await?;
+        // Only the initial repository can report the end of the root chain.
         let missing =
             response.status() == StatusCode::NOT_FOUND && metadata && name.ends_with(".root.json");
+        if github && response.status() == StatusCode::FOUND {
+            let destination = github::destination(response.headers())?;
+            drop(response);
+            if self.assets.is_none() {
+                self.assets = Some(self.connect(github::ASSETS).await?.1);
+            }
+            // One extra GET at most per logical request, under the original deadline.
+            response = get(
+                self.assets.as_ref().ok_or(Error::Transport)?,
+                destination,
+                false,
+            )
+            .await?;
+        }
         let unavailable = paired
             && matches!(
                 response.status(),
@@ -157,9 +205,19 @@ impl Client {
         {
             return Err(Error::Response);
         }
-        // A gateway status is retryable only with unambiguous framing.
+        if github {
+            let mut lengths = response.headers().get_all(header::CONTENT_LENGTH).iter();
+            if let Some(length) = lengths.next()
+                && (lengths.next().is_some() || !length.as_bytes().iter().all(u8::is_ascii_digit))
+            {
+                return Err(Error::Response);
+            }
+        }
+        // Require unambiguous framing for release assets and mirror failover.
         // The HTTP parser also accepts close-delimited transfer codings.
-        if paired && let Some(coding) = response.headers().get(header::TRANSFER_ENCODING) {
+        if (paired || github)
+            && let Some(coding) = response.headers().get(header::TRANSFER_ENCODING)
+        {
             let headers = response.headers();
             if !coding.as_bytes().eq_ignore_ascii_case(b"chunked")
                 || headers.get_all(header::TRANSFER_ENCODING).iter().count() != 1
@@ -171,7 +229,7 @@ impl Client {
         if response.content_length().is_some_and(|n| n > cap as u64) {
             return Err(Error::Limit);
         }
-        if paired
+        if (paired || github)
             && !metadata
             && !unavailable
             && response.content_length().is_some_and(|n| n != cap as u64)
@@ -182,7 +240,7 @@ impl Client {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| classify(error, paired))?
+            .map_err(|error| classify(error.without_url(), paired))?
         {
             if chunk.len() > cap - data.len() {
                 return Err(Error::Limit);
@@ -199,6 +257,14 @@ impl Client {
         }
         Ok((!missing).then_some(data))
     }
+}
+
+async fn get(http: &reqwest::Client, url: Url, paired: bool) -> Result<reqwest::Response, Error> {
+    http.get(url)
+        .header(header::ACCEPT_ENCODING, "identity")
+        .send()
+        .await
+        .map_err(|error| classify(error.without_url(), paired))
 }
 
 fn classify(error: reqwest::Error, paired: bool) -> Error {

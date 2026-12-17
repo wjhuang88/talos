@@ -13,6 +13,7 @@ use std::{
 use talos_plugin::{ResolutionLimits, signed};
 use tokio_util::sync::CancellationToken;
 
+mod github;
 mod mirror;
 mod repository;
 mod server;
@@ -130,6 +131,7 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
         }
     }
     mirror::qualify(&repos, &all).await?;
+    github::qualify(&repos).await?;
     let server = Server::new(move |path| response(&all, path)).await?;
     for order in [[0, 1], [1, 0]] {
         let temp = tempfile::tempdir()?;

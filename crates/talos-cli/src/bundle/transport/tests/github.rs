@@ -1,0 +1,430 @@
+use super::*;
+
+const BASE_PATH: &str =
+    "/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/";
+
+#[tokio::test]
+async fn github_uses_exact_flat_names() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = private_root(&tmp)?;
+    let files = repository::create("rust", [V1, V2]);
+    let pin = hash(&files["metadata/1.root.json"]);
+    let mut req = args("rust", &pin, &root, V1)?;
+    req.source = "github".to_owned();
+    let server = Server::at("github.com", move |path| {
+        let flat = path.strip_prefix(BASE_PATH).unwrap_or_default();
+        response(&files, &format!("metadata/{flat}"))
+    })
+    .await?;
+    let offer = invoke(&req, &server).await?.expect("read-only offer");
+    assert_eq!(
+        offer["preview"]["source"],
+        format!("https://github.com{BASE_PATH}")
+    );
+    assert!(!root.exists());
+    assert_eq!(
+        server
+            .take()
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect::<Vec<_>>(),
+        [
+            "1.root.json",
+            "2.root.json",
+            "timestamp.json",
+            "1.snapshot.json",
+            "1.targets.json"
+        ]
+        .map(|name| format!("{BASE_PATH}{name}"))
+    );
+    Ok(())
+}
+
+const CDN: &str = "release-assets.githubusercontent.com";
+const ASSET: &str =
+    "/github-production-release-asset/1492908369/f394efc2-36b7-4ac7-9201-267bdb5aa174";
+const PRIVATE: &str = "sig=fixture-only%2Fprivate%3D";
+
+fn redirect(location: &str) -> Vec<u8> {
+    format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
+}
+
+fn pair(repo: &Server, cdn: &Server) -> Client {
+    let mut client = repo.client();
+    client.alternate_fixture = Some((cdn.address, cdn.ca.clone()));
+    client
+}
+
+async fn request(req: &Download, repo: &Server, cdn: &Server) -> Result<Option<Value>> {
+    let client = pair(repo, cdn);
+    let req = req.clone();
+    tokio::task::spawn_blocking(move || {
+        req.retrieve(
+            ResolutionLimits::default(),
+            CancellationToken::new(),
+            client,
+        )
+    })
+    .await?
+}
+
+// Reuse the same signed inputs as ordinary HTTPS, including real CI downloads.
+pub(super) async fn qualify(repos: &[(Files, String, [&str; 2]); 2]) -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = private_root(&tmp)?;
+    for (lang, (files, pin, versions)) in ["rust", "python"].into_iter().zip(repos) {
+        let id = format!("talos-language-{lang}");
+        let flat: Files = files
+            .iter()
+            .map(|(key, data)| {
+                let name = key.split_once('/').expect("repository file").1;
+                (format!("{ASSET}?{PRIVATE}&name={name}"), data.clone())
+            })
+            .collect();
+        let cdn = Server::at(CDN, move |p| response(&flat, p)).await?;
+        for version in *versions {
+            let prefix =
+                format!("/wjhuang88/talos-plugins/releases/download/bundle-{id}-v{version}/");
+            let base = format!("https://github.com{prefix}");
+            let expected = prefix.clone();
+            let repo = Server::at("github.com", move |p| {
+                let name = p.strip_prefix(&expected).expect("exact tag");
+                if name == "2.root.json" {
+                    return response(&Files::new(), p);
+                }
+                redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}&name={name}"))
+            })
+            .await?;
+            let mut req = args(lang, pin, &root, version)?;
+            req.source = "github".into();
+            let before = snapshot(&root)?;
+            let offer = request(&req, &repo, &cdn).await?.expect("preview");
+            assert_eq!(snapshot(&root)?, before);
+            assert_eq!(offer["preview"]["source"], base);
+            assert!(!offer.to_string().contains(PRIVATE));
+            let logical = offer["preview"]["download"]["file"]
+                .as_str()
+                .expect("target");
+            let data = &files[logical];
+            let name = logical.strip_prefix("targets/").expect("target path");
+            assert_eq!(name, format!("{}.{id}-{version}-portable.tbnd", hash(data)));
+            let roles = [
+                "1.root.json",
+                "2.root.json",
+                "timestamp.json",
+                "1.snapshot.json",
+                "1.targets.json",
+            ];
+            let check_requests = |rounds: usize, payload: bool| {
+                let mut names = roles.repeat(rounds);
+                if payload {
+                    names.push(name);
+                }
+                let paths = |s: &Server| s.take().into_iter().map(|x| x.0).collect::<Vec<_>>();
+                assert_eq!(
+                    paths(&repo),
+                    names
+                        .iter()
+                        .map(|f| format!("{prefix}{f}"))
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(
+                    paths(&cdn),
+                    names
+                        .iter()
+                        .filter(|f| **f != "2.root.json")
+                        .map(|f| format!("{ASSET}?{PRIVATE}&name={f}"))
+                        .collect::<Vec<_>>()
+                );
+            };
+            check_requests(1, false);
+            req.source = base.clone();
+            req.approve = Some(hash(&repository::canonical(offer["preview"].clone())));
+            assert_eq!(req.approve.as_deref(), offer["approval_sha256"].as_str());
+            assert!(request(&req, &repo, &cdn).await?.is_none());
+            check_requests(2, true);
+            let dir = root.join(&id);
+            assert_eq!(
+                fs::read(dir.join("versions").join(version).join("bundle.tbnd"))?,
+                *data
+            );
+            let selection: Value = serde_json::from_slice(&fs::read(dir.join("selection.json"))?)?;
+            assert_eq!(selection["current"]["https_source"], base);
+            assert_eq!(
+                selection["current"]["release"]["hashes"]["sha256"],
+                hash(data)
+            );
+            assert_discovery(&root, &id, version)?;
+            for path in snapshot(&root)?.keys() {
+                let bytes = fs::read(path)?;
+                assert!(
+                    !bytes
+                        .windows(PRIVATE.len())
+                        .any(|w| w == PRIVATE.as_bytes())
+                );
+            }
+            req.approve = None;
+            let warm = request(&req, &repo, &cdn).await?.expect("warm");
+            req.approve = Some(warm["approval_sha256"].as_str().expect("approval").into());
+            assert!(request(&req, &repo, &cdn).await?.is_none());
+            check_requests(3, false);
+            eprintln!(
+                "GitHub {id} {version} SHA-256 {}. Cold 5+4, approved 11+9, warm 15+12",
+                hash(data)
+            );
+        }
+    }
+    Ok(())
+}
+
+fn release_client(first: &Server, second: &Server) -> Result<(Client, String)> {
+    let mut client = pair(first, second);
+    let base = format!("https://github.com{BASE_PATH}");
+    client.configure((&base, None), Language::Rust, V1)?;
+    Ok((client, base))
+}
+
+#[tokio::test]
+async fn malformed_release_or_mirror_fails_before_contact() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = private_root(&tmp)?;
+    let server = Server::at("github.com", |_| server::ok(b"x")).await?;
+    let url = format!("https://github.com{BASE_PATH}");
+    let mut req = args("rust", &"1".repeat(64), &root, V1)?;
+    for bad in [
+        url.replace("rust", "python"),
+        url.replace(V1, V2),
+        url.replace("wjhuang88", "other"),
+        url.replace("talos-plugins", "talos"),
+        url.replace("download/", "latest/download/"),
+        format!("{url}metadata/"),
+        format!("{url}?q=x"),
+        "https://github.com/".into(),
+    ] {
+        req.source = bad;
+        assert!(invoke(&req, &server).await.is_err());
+    }
+    for (source, mirror) in [("github", BASE), (url.as_str(), BASE), (BASE, url.as_str())] {
+        req.source = source.into();
+        req.mirror = Some(mirror.into());
+        assert!(invoke(&req, &server).await.is_err());
+    }
+    req.mirror = None;
+    req.source = "github".into();
+    for version in [
+        "0.03.0",
+        "latest",
+        "..",
+        "0.3.0/other",
+        "18446744073709551616.1.1",
+    ] {
+        req.version = version.into();
+        assert!(invoke(&req, &server).await.is_err());
+    }
+    assert!(server.take().is_empty());
+    assert!(!root.exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn only_one_exact_release_hop_with_no_other_origin_contact() -> Result<()> {
+    let good = format!("https://{CDN}{ASSET}?{PRIVATE}");
+    let other = Server::at(CDN, |_| server::ok(b"xx")).await?;
+    for bad in [
+        good.replace("https:", "http:"),
+        good.replace(CDN, "127.0.0.1"),
+        good.replace(CDN, &format!("user@{CDN}")),
+        good.replace(CDN, &format!("{CDN}:443")),
+        good.replace(CDN, &format!("{CDN}.example.org")),
+        good.replace("1492908369", "1234"),
+        good.replace("/1492908369/", "/foo/../1492908369/"),
+        good.replace("/1492908369/", "/%2e%2e/1492908369/"),
+        format!("{good}#fragment"),
+        format!("{good}%"),
+        format!("{good}%Z0"),
+        format!("{good}%A"),
+        format!("{good}\r\nLocation: {good}"),
+        format!("{good}\r\nContent-Encoding: identity"),
+        format!("{good}\r\nContent-Length: 1"),
+        format!("{good}{}", "a".repeat(4096)),
+        format!("https://{CDN}{ASSET}"),
+        format!("{ASSET}?{PRIVATE}"),
+    ] {
+        let repo = Server::at("github.com", move |_| redirect(&bad)).await?;
+        let (mut client, base) = release_client(&repo, &other)?;
+        let error = client
+            .fetch(&base, "metadata/1.root.json", 1024)
+            .await
+            .expect_err("unexpected redirect");
+        assert!(!format!("{error:?} {error}").contains(PRIVATE));
+        assert_eq!(repo.take().len(), 1);
+        assert!(other.take().is_empty());
+        assert!(client.assets.is_none());
+    }
+    let repo = Server::at("github.com", move |_| redirect(&good)).await?;
+    for reply in [
+        redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}")),
+        response(&Files::new(), "/missing"),
+        server::ok(&[0; 17]),
+        b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        b"HTTP/1.1 206 Partial Content\r\nContent-Length: 1\r\n\r\na".to_vec(),
+        b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\na".to_vec(),
+        b"HTTP/1.1 200 OK\r\nContent-Length: 1, 1\r\n\r\na".to_vec(),
+        b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n0\r\n\r\n".to_vec(),
+        b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\na".to_vec(),
+    ] {
+        let cdn = Server::at(CDN, move |_| reply.clone()).await?;
+        let (mut client, base) = release_client(&repo, &cdn)?;
+        let failure = client
+            .fetch(&base, "metadata/2.root.json", 16)
+            .await
+            .expect_err("asset failure");
+        assert!(!format!("{failure:?} {failure}").contains(PRIVATE));
+        assert_eq!(repo.take().len(), 1);
+        assert_eq!(cdn.take().len(), 1);
+    }
+    let bad_cert = Server::at("untrusted.example.org", |_| server::ok(b"x")).await?;
+    let (mut client, base) = release_client(&repo, &bad_cert)?;
+    assert!(matches!(
+        client.fetch(&base, "metadata/1.root.json", 10).await,
+        Err(Error::Transport)
+    ));
+    assert!(bad_cert.take().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn failed_release_upgrade_preserves_installed_bytes_and_consent() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = private_root(&tmp)?;
+    let files = repository::create("rust", [V1, V2]);
+    let pin = hash(&files["metadata/1.root.json"]);
+    let mut req = args("rust", &"0".repeat(64), &root, V1)?;
+    req.source = "github".into();
+    let mut changed = files
+        .iter()
+        .find(|(k, _)| k.ends_with("-0.3.1-portable.tbnd"))
+        .expect("upgrade")
+        .1
+        .clone();
+    changed[0] ^= 1;
+    let cdn = Server::at(CDN, move |_| server::ok(&changed)).await?;
+    let repo = Server::at("github.com", move |path| {
+        let name = path.rsplit('/').next().expect("flat name");
+        if name.ends_with("-0.3.1-portable.tbnd") {
+            return redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}"));
+        }
+        let kind = if name.ends_with(".tbnd") {
+            "targets"
+        } else {
+            "metadata"
+        };
+        response(&files, &format!("{kind}/{name}"))
+    })
+    .await?;
+    let err = request(&req, &repo, &cdn)
+        .await
+        .expect_err("wrong initial pin");
+    assert!(matches!(err.downcast_ref::<Error>(), Some(Error::Pin)));
+    assert!(!root.exists());
+    req.root_sha256 = pin;
+    let offer = request(&req, &repo, &cdn).await?.expect("original");
+    req.approve = Some(offer["approval_sha256"].as_str().expect("approval").into());
+    assert!(request(&req, &repo, &cdn).await?.is_none());
+    let before = snapshot(&root)?;
+    req.version = V2.into();
+    let stale = request(&req, &repo, &cdn).await.expect_err("old approval");
+    assert!(matches!(
+        stale.downcast_ref::<Error>(),
+        Some(Error::Consent)
+    ));
+    assert!(cdn.take().is_empty());
+    req.approve = None;
+    let upgrade = request(&req, &repo, &cdn).await?.expect("upgrade");
+    req.approve = Some(
+        upgrade["approval_sha256"]
+            .as_str()
+            .expect("approval")
+            .into(),
+    );
+    let err = request(&req, &repo, &cdn).await.expect_err("changed bytes");
+    assert!(matches!(
+        err.downcast_ref::<Error>(),
+        Some(Error::Integrity)
+    ));
+    assert!(!format!("{err:?}").contains(PRIVATE));
+    assert_eq!(cdn.take().len(), 1);
+    assert_eq!(snapshot(&root)?, before);
+    assert_discovery(&root, "talos-language-rust", V1)
+}
+
+#[tokio::test]
+async fn release_hop_shares_budget_and_cannot_restart_the_deadline() -> Result<()> {
+    let repo = Server::at("github.com", |_| {
+        redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}"))
+    })
+    .await?;
+    let cdn = Server::at(CDN, |_| server::ok(b"xx")).await?;
+    let (mut client, base) = release_client(&repo, &cdn)?;
+    client.metadata = MAX_METADATA - 2;
+    client.requests = MAX_REQUESTS - 1;
+    let path = "metadata/1.root.json";
+    assert_eq!(
+        client.fetch(&base, path, 16).await?.as_deref(),
+        Some(b"xx".as_slice())
+    );
+    assert_eq!(client.metadata, MAX_METADATA);
+    assert!(matches!(
+        client.fetch(&base, path, 16).await,
+        Err(Error::Limit)
+    ));
+    assert_eq!(repo.take().len(), 1);
+    assert_eq!(cdn.take().len(), 1);
+
+    let cdn = Server::at(CDN, |_| Vec::new()).await?;
+    let (mut client, base) = release_client(&repo, &cdn)?;
+    let task = tokio::task::spawn_blocking(move || {
+        let cancellation = CancellationToken::new();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
+        let mut fetch = crate::bundle::requests(&mut client, &base, false, &cancellation, deadline);
+        fetch(&base, path, 16)
+    });
+    let result = tokio::time::timeout(Duration::from_secs(5), task).await??;
+    assert!(matches!(result, Err(Error::Cancelled)));
+    assert_eq!(repo.take().len(), 1);
+    assert_eq!(cdn.take().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn cancellation_at_release_asset_never_writes() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = private_root(&tmp)?;
+    let repo = Server::at("github.com", |_| {
+        redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}"))
+    })
+    .await?;
+    let cdn = Server::at(CDN, |_| Vec::new()).await?;
+    let client = pair(&repo, &cdn);
+    let mut req = args("rust", &"1".repeat(64), &root, V1)?;
+    req.source = "github".into();
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    let task = tokio::task::spawn_blocking(move || {
+        req.retrieve(ResolutionLimits::default(), stop, client)
+    });
+    cdn.wait_for("GET /github-production-release-asset/")
+        .await?;
+    cancel.cancel();
+    let err = tokio::time::timeout(Duration::from_secs(5), task)
+        .await??
+        .expect_err("cancelled");
+    assert!(matches!(
+        err.downcast_ref::<Error>(),
+        Some(Error::Cancelled)
+    ));
+    assert_eq!(repo.take().len(), 1);
+    assert_eq!(cdn.take().len(), 1);
+    assert!(!root.exists());
+    Ok(())
+}

@@ -1,6 +1,6 @@
 # PLUGIN-002-R Retrieve signed Bundle files from GitHub Releases
 
-Status: In Progress on merge of #1391
+Status: Review
 
 [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md) uses [GitHub Releases](https://github.com/wjhuang88/talos-plugins/issues/80) for initial official publication and downloads. The host owns reliable transport and the [future initial setup](PLUGIN-002-I-official-starter-installation.md). Platform selection and mainland coverage move to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
 
@@ -16,7 +16,7 @@ Status: In Progress on merge of #1391
 | Source Issue | #1189 |
 | Governance Claim PR | #1391 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1391](https://github.com/wjhuang88/talos/pull/1391) requires independent security and API review, applicable checks and a separate maintainer decision. The implementation requires its own review and decision. |
+| Authorization Evidence | [#1391 review](https://github.com/wjhuang88/talos/pull/1391#issuecomment-7801330406) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1391#issuecomment-7801445573) cover the claim at 95f4be80. The implementation requires independent security and API review and a separate decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Verify direct and redirected GitHub assets under an independent pin, preserve direct HTTPS and isolate tool permissions. |
@@ -34,6 +34,10 @@ An operator can run `talos bundle download rust --source github --version X.Y.Z 
 | An unexpected redirect, malformed route, second redirect, private address, failed TLS or transport limit | Preview or apply | Reject before contacting a disallowed destination. Never disclose temporary URLs. Keep one shared deadline and bounded traffic. |
 | A wrong pin, expired or changed release, incompatible target, withdrawal, cancellation or interrupted transfer | Retry or upgrade | Preserve validated trust, prior selections and policy. Require fresh review for changed inputs. Never grant activation. |
 | An ordinary source, alternate site, empty starter set or model tool | Existing behavior runs | Preserve direct HTTPS and mirror restrictions. No startup request or new tool permission. |
+
+## Review
+
+The [I389 rehearsal](../../iterations/I389-github-releases.md#local-rehearsal-on-2026-12-17) used signed Rust and Python inputs from [plugin main](https://github.com/wjhuang88/talos-plugins/actions/runs/50021615929). The command accepts `github` or the matching release base. The private panel can use the same route for a reviewed offer. The shipping publisher table is empty. Keep [official publication](https://github.com/wjhuang88/talos-plugins/issues/80), production pins and [first setup](PLUGIN-002-I-official-starter-installation.md) separate.
 
 ## Required Reads
 

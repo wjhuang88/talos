@@ -741,6 +741,15 @@ Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The s
 [Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
 No ordinary startup, SDK, model or workspace input can initiate this command.
 
+[ADR-138](../decisions/138-github-bundle-delivery.md) maps the requested language and version
+to one [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases). The CLI translates host-derived
+names into flat attachment names. The private TUI can use the same transport with an approved
+record via `signed::demand::Offer::version`. The shipping table remains empty.
+Only this repository and tag may return one validated 302 to GitHub's release asset service.
+Each origin has its own TLS client and frozen addresses. Both share the original deadline.
+The verifier sees the stable base throughout. The temporary URL never enters consent or storage.
+Ordinary HTTPS directories, mirrors and tool requests retain their own policies.
+
 [ADR-129](../decisions/129-language-mirror.md) extends this command with one optional alternate.
 The CLI owns address resolution, TLS and shared time, byte and request limits.
 The `signed::download::mirror` API binds both addresses in order, cached availability and

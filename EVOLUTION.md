@@ -5,6 +5,10 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-17 - Validate the raw GitHub asset destination
+
+The I389 TLS fixture reached the asset server with an incomplete percent escape. A URL can round-trip through the URL parser while keeping a malformed query. Check each percent escape before the second GET without decoding or recording the signed query. The [redirect test](crates/talos-cli/src/bundle/transport/tests/github.rs) requires zero asset requests for all three malformed cases.
+
 ## 2026-12-17 - Check retained versions after interrupted installation
 
 - Trigger: I388 cancelled a first install after publishing the version directory.

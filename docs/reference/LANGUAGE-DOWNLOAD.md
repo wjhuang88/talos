@@ -2,7 +2,7 @@
 
 A source build of Talos can retrieve one signed, portable language package over HTTPS before you set up a model. You choose the language and review the exact offer. Installation never enables a plugin, runs a guest, changes a permission or selects a language for a session. Normal startup, help and the SDK do not download these files.
 
-The published v0.11.7 binary predates this command. This candidate has no built-in production root or official download endpoint. The [independent producer](https://github.com/wjhuang88/talos-plugins/blob/3ea1bc614da455b9dce06159c68f9f0a60c232d5/README.md#generate-a-signed-test-repository) creates short-lived signed test repositories. Its CI artifact wrapper is for manual extraction. A release page, a redirect or a URL for a single file cannot serve as a repository base.
+The published v0.11.7 binary predates this command. The source build knows the [GitHub Releases route](#use-github-releases). There is no official plugin release or built-in production root yet. The [independent producer](https://github.com/wjhuang88/talos-plugins/blob/eb4fb6ded5af5d6703c4ce65edb475b02d6fb2a0/README.md#generate-a-signed-test-repository) creates short-lived signed test repositories. Its CI artifact wrapper is for manual extraction. A release page or a URL for a single file cannot serve as a repository base.
 
 Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and conflicts after restart. Run `talos bundle list` without model setup or a network connection.
 
@@ -53,6 +53,26 @@ An approved command retrieves fresh metadata twice and compares both offers with
 
 A non-null `blocked` means the requested selection cannot be made. You may explicitly accept the verified trust changes alone. The command then returns an error and never requests the file. A withdrawal can invalidate an existing selection even if a subsequent file transfer fails. Use offline status to inspect the result.
 
+## Use GitHub Releases
+
+Once the [plugin repository](https://github.com/wjhuang88/talos-plugins/releases) publishes the selected package, set `VERSION` to its exact three-part version. Obtain `PIN` independently for this language. Use the same private `STORE` and review procedure as above.
+
+```bash
+args=(rust --version "$VERSION" --source github --root-sha256 "$PIN" --root "$STORE")
+"$TALOS" bundle download "${args[@]}"
+```
+
+Check that the preview names `https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v<VERSION>/` with the exact version substituted. You may supply that base directly. For Python, use `python`, its own pin and version, and expect `bundle-talos-language-python-v<VERSION>`. Neither a moving `latest` alias nor a mirror is accepted. The repository address grants no publisher trust.
+
+After reviewing the complete preview, set `APPROVAL` to its digest and repeat the command.
+
+```bash
+"$TALOS" bundle download "${args[@]}" --approve "$APPROVAL"
+"$TALOS" bundle status talos-language-rust --root "$STORE"
+```
+
+Talos requests [flat attachments](https://github.com/wjhuang88/talos-plugins/blob/eb4fb6ded5af5d6703c4ce65edb475b02d6fb2a0/docs/decisions/008-github-releases.md) by name. It handles one validated HTTP 302 per file to `release-assets.githubusercontent.com` automatically. The temporary URL stays out of the preview and receipt. Only GitHub itself can report a missing next root. If the route changes, stop and use [signed offline installation](OFFLINE-BUNDLES.md) with the matching repository. Keep the original pin and trust history.
+
 ## Choose an alternate
 
 For a direct regional download, set `BASE` to that repository and use the single-source commands above. To allow one switch during an outage, set `ALTERNATE` to a second HTTPS directory serving the same signed repository for the same language. For example, use a mainland site as `BASE` and a global copy as `ALTERNATE`, or reverse them. The CLI always starts with `--source`. Both addresses must be distinct after adding the trailing slash. Each site must meet the [hosting requirements](#serving-files).
@@ -80,6 +100,8 @@ Only a temporary DNS failure, refused connection, network timeout with time left
 Use a direct HTTPS directory on the default port with a lowercase public DNS hostname and a simple path of ASCII letters, numbers, dots, hyphens and underscores separated by single slashes. The CLI supplies a trailing slash if missing. No user information, explicit port, IP literal, query, fragment, percent escapes, dot segments or redirects are allowed. Publish the [signed repository layout](../decisions/117-signed-offline-bundle-installation.md#signed-repository-profile) using [TBND target names and custom schema 2](../decisions/118-tbnd.md#signed-identity-and-migration). Preserve numbered roots. Return a complete 404 for the absent next root and complete 200 responses for required files. Disable content encoding. An HTML fallback for a missing root fails verification.
 
 The command checks public addresses and TLS hostnames, uses no ambient proxy or credentials and sends only the requested repository paths. It does not send local paths, source text, project names or model credentials. DNS and connection setup each have a five-second limit within one 30-second cooperative deadline per invocation. A blocked local filesystem call can take longer. The client permits up to 64 historical roots including the first, 32 new roots per inspection, 1 MiB per metadata response, 16 MiB of metadata in total and 137 requests for one site including both checks and the single target. With an alternate, both sites share the same deadline and metadata budget, including bytes read before a timeout. Each primary request has at most half the remaining time. Replaying one inspection and restarting the file raises the request ceiling to 206. Each of at most two file attempts is bounded by the signed size of at most 128 MiB. Changing either site requires a new preview and the same initial pin. Use [offline installation](OFFLINE-BUNDLES.md) if direct access is unavailable.
+
+For GitHub Releases, the 137 logical requests can each add one asset GET, for at most 274 GETs. Both origins share the same 30 seconds and byte limits. Each has independent public address and certificate checks. The GitHub route has no failover.
 
 ## Compatibility and recovery
 

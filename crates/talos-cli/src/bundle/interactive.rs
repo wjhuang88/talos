@@ -252,14 +252,17 @@ impl Dialog {
             }
         }
         let limits = ResolutionLimits::default();
+        let version = offer.version().to_owned();
         let mut client = Client::default();
-        let fetch = session.transport(&mut client, offer.sites(), limits)?;
+        let fetch =
+            session.transport(&mut client, offer.sites(), self.language, &version, limits)?;
         let review = offer.review(limits, cancelled, fetch)?;
         if self.ask(review.details().to_owned(), vec![Choice::Install])? != Choice::Install {
             return Err(Error::Consent);
         }
         let mut client = Client::default();
-        let fetch = session.transport(&mut client, review.sites(), limits)?;
+        let fetch =
+            session.transport(&mut client, review.sites(), self.language, &version, limits)?;
         let source = review.install(limits, cancelled, fetch, || session.permit())?;
         Ok(format!(
             "Installed {} inactive from {source}\nPreview use separately with talos bundle session {name} in the same store.",
@@ -273,12 +276,12 @@ impl Session {
         &'a self,
         client: &'a mut Client,
         sites: (&'static str, Option<&'static str>),
+        language: Language,
+        version: &str,
         limits: ResolutionLimits,
     ) -> Result<impl FnMut(&str, &str, usize) -> Response + 'a> {
         let deadline = tokio::time::Instant::now() + limits.timeout;
-        if let Some(other) = sites.1 {
-            client.allow_mirror(sites.0, other)?;
-        }
+        client.configure(sites, language, version)?;
         Ok(requests(
             client,
             sites.0,

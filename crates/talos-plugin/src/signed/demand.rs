@@ -149,6 +149,11 @@ pub(super) fn inspect_with(
 }
 
 impl Offer {
+    /// Exact version selected by the reviewed host record for this offer.
+    pub fn version(&self) -> &str {
+        &self.record.release.version
+    }
+
     /// Publisher label from the host distribution.
     pub fn publisher(&self) -> &'static str {
         self.record.publisher
