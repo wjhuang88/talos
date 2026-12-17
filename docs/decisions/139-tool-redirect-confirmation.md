@@ -1,6 +1,6 @@
 # ADR-139 Confirm a tool's next HTTP 302 destination
 
-Status: Draft for [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) / [I391](../iterations/I391-confirm-http-redirect.md) under [#1389](https://github.com/wjhuang88/talos/issues/1389).
+Status: Proposed in [#1398](https://github.com/wjhuang88/talos/pull/1398) for [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) / [I391](../iterations/I391-confirm-http-redirect.md) under [#1389](https://github.com/wjhuang88/talos/issues/1389). Effective only on the reviewed governance merge.
 
 ## Decision
 

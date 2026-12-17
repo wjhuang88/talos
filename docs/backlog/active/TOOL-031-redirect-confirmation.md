@@ -1,6 +1,6 @@
 # TOOL-031 Confirm a tool's HTTP 302 before the next request
 
-Status: Refinement / Unclaimed
+Status: In Progress on merge of #1398
 
 Source: [#1389](https://github.com/wjhuang88/talos/issues/1389)
 
@@ -12,15 +12,15 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-031 require fresh user confirmation for each HTTP 302 in ordinary network tools |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-17 |
 | Source Issue | #1389 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1398 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1398](https://github.com/wjhuang88/talos/pull/1398) requires independent technical, permission, security and API review, applicable checks and a separate maintainer decision. The implementation needs its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Demonstrate zero requests to the next destination until the user confirms that hop. |
@@ -43,7 +43,7 @@ The host owns the decision. A URL, model response, initial tool approval or perm
 
 ## Decisions and verification
 
-[I391](../../iterations/I391-confirm-http-redirect.md) and [ADR-139](../../decisions/139-tool-redirect-confirmation.md) propose the permission contract and validation. The draft carries no implementation authority.
+[I391](../../iterations/I391-confirm-http-redirect.md) and [ADR-139](../../decisions/139-tool-redirect-confirmation.md) define the permission contract and validation. Claim and activation take effect only upon the reviewed merge of #1398.
 
 Before activation, define how each interactive client obtains and correlates the decision, how automation reports a required decision, how method changes and other redirect codes interact, and how to preserve the public tool API. Keep provider authentication, search transports, browser navigation, third-party integrations and system requests with their own owners. Require independent permission, security and API review.
 
