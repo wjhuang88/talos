@@ -1,6 +1,6 @@
 # ADR-135 Count consecutive identical tool calls
 
-Status: Proposed
+Status: Accepted with [#1376](https://github.com/wjhuang88/talos/pull/1376) at `c5b31b51`.
 
 ## Decision
 

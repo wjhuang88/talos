@@ -30,7 +30,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Proposed | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
+| [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Accepted | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
 | [134: Windows command console allocation](134-windows-command-console.md) | Proposed | #1363 [I384](../iterations/I384-windows-console-visibility.md) covers non-interactive commands in a host without a console. |
 | [133: Interactive language request](133-language-request.md) | Accepted | #1189 [I385](../iterations/I385-language-request.md) under [#1369](https://github.com/wjhuang88/talos/pull/1369) covers local route inspection and a separate choice for one inactive install. |
 | [132: Bounded tool results and continuation](132-tool-output-continuation.md) | Accepted | #1338 [I383](../iterations/I383-tool-output-continuation.md) under [#1366](https://github.com/wjhuang88/talos/pull/1366) covers file pages and command diagnostics. |
