@@ -16,7 +16,7 @@ repeating known mistakes.
 
 ## 2026-12-17 - Test MCP negotiation during SDK upgrades
 
-In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the requested version still let the HTTP client send `notifications/initialized` for an unsupported reply. Limit the versions the service accepts before acknowledging the peer. Assert the method sequence and keep malformed HTTP body excerpts out of diagnostics, as in `http_initialization_rejects_bad_replies_before_acknowledgement`.
+In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the requested version still let the HTTP client send `notifications/initialized` for an unsupported reply. Validate every HTTP handshake before returning the reply to the SDK worker. A handler alone misses 404 recovery. A returned error alone misses the worker logs. Capture both the wire sequence and actual logs, as in the [HTTP recovery tests](crates/talos-mcp/src/client/transport/http_handshake_tests.rs).
 
 ## 2026-12-17 - Check the Windows subsystem of PE applications
 

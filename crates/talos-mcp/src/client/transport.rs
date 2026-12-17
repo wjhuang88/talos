@@ -6,8 +6,7 @@ use std::sync::Arc;
 
 use futures_util::StreamExt;
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
-use rmcp::model::{ClientConfig, ClientResult, ProtocolVersion, ServerNotification, ServerRequest};
-use rmcp::service::{NotificationContext, RequestContext, RoleClient, Service};
+use rmcp::model::ClientConfig;
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -45,37 +44,9 @@ pub struct RpcResponse {
     pub error: Option<RpcErrorBody>,
 }
 
-type ClientService = rmcp::service::RunningService<RoleClient, HandshakeClient>;
+mod http;
 
-// ClientConfig advertises one version but its default Service accepts every SDK version.
-// Limit negotiation before rmcp acknowledges the peer with notifications/initialized.
-struct HandshakeClient(ClientConfig);
-
-impl Service<RoleClient> for HandshakeClient {
-    fn get_info(&self) -> ClientConfig {
-        self.0.clone()
-    }
-
-    fn supported_protocol_versions(&self) -> std::borrow::Cow<'static, [ProtocolVersion]> {
-        std::borrow::Cow::Borrowed(crate::handshake_versions())
-    }
-
-    async fn handle_request(
-        &self,
-        request: ServerRequest,
-        context: RequestContext<RoleClient>,
-    ) -> std::result::Result<ClientResult, rmcp::ErrorData> {
-        self.0.handle_request(request, context).await
-    }
-
-    async fn handle_notification(
-        &self,
-        notification: ServerNotification,
-        context: NotificationContext<RoleClient>,
-    ) -> std::result::Result<(), rmcp::ErrorData> {
-        self.0.handle_notification(notification, context).await
-    }
-}
+type ClientService = rmcp::service::RunningService<rmcp::RoleClient, ClientConfig>;
 
 type StartFuture = futures_util::future::BoxFuture<
     'static,
@@ -286,9 +257,10 @@ impl McpTransport {
                     .map_err(|e| rpc_error(&session.server, "initialize", e))?,
                 Connection::Http(client, config) => {
                     use rmcp::ServiceExt;
-                    HandshakeClient(client_info())
+                    client_info()
                         .serve(rmcp::transport::StreamableHttpClientTransport::with_client(
-                            client, config,
+                            http::Client(client),
+                            config,
                         ))
                         .await
                         .map_err(|error| initialization_error(&session.server, error))?
@@ -300,7 +272,7 @@ impl McpTransport {
 
     fn error(&self, method: &str, error: rmcp::ServiceError) -> McpError {
         let message = match error {
-            rmcp::ServiceError::TransportSend(error) => transport_failure(&error),
+            rmcp::ServiceError::TransportSend(error) => http::diagnostic(&error),
             other => other.to_string(),
         };
         rpc_error(&self.session.server, method, message)
@@ -377,42 +349,13 @@ fn rpc_error(server: &str, method: &str, error: impl std::fmt::Display) -> McpEr
 fn initialization_error(server: &str, error: rmcp::service::ClientInitializeError) -> McpError {
     use rmcp::service::ClientInitializeError;
     let message = match error {
-        ClientInitializeError::TransportError { error, .. } => transport_failure(&error),
+        ClientInitializeError::TransportError { error, .. } => http::diagnostic(&error),
         ClientInitializeError::NoCompatibleProtocolVersion { .. } => {
             "Unsupported MCP protocol version".to_owned()
         }
         _ => "Invalid MCP initialization response".to_owned(),
     };
     rpc_error(server, "initialize", message)
-}
-
-// rmcp may include a response excerpt or URL in its HTTP diagnostics.
-fn transport_failure(error: &rmcp::transport::DynamicTransportError) -> String {
-    use rmcp::transport::streamable_http_client::StreamableHttpError;
-    match error
-        .error
-        .downcast_ref::<StreamableHttpError<reqwest::Error>>()
-    {
-        Some(StreamableHttpError::HttpStatus(status)) => format!("HTTP {}", status.status),
-        Some(StreamableHttpError::AuthRequired(_)) => "HTTP 401".to_owned(),
-        Some(StreamableHttpError::InsufficientScope(_)) => "HTTP 403".to_owned(),
-        Some(StreamableHttpError::UnexpectedServerResponse(message)) => {
-            // The SDK exposes some status codes only as "HTTP <status>: <body>".
-            if let Some(status) = message
-                .strip_prefix("HTTP ")
-                .and_then(|tail| tail.get(..3))
-                .and_then(|digits| reqwest::StatusCode::from_bytes(digits.as_bytes()).ok())
-            {
-                return format!("HTTP {}", status.as_u16());
-            }
-            "Invalid MCP HTTP response".to_owned()
-        }
-        Some(StreamableHttpError::ResponseBodyTooLarge { .. }) => {
-            "MCP HTTP response too large".to_owned()
-        }
-        Some(_) => "MCP HTTP transport failed".to_owned(),
-        None => "MCP transport failed".to_owned(),
-    }
 }
 
 fn client_info() -> ClientConfig {
@@ -432,7 +375,7 @@ async fn start_compatible_service<T: rmcp::transport::Transport<rmcp::RoleClient
         ClientRequest, ErrorCode, InitializeRequest, InitializedNotification, ServerResult,
     };
     let info = client_info();
-    let service = rmcp::service::serve_directly(HandshakeClient(info.clone()), transport, None);
+    let service = rmcp::service::serve_directly(info.clone(), transport, None);
     if initialize {
         match service
             .send_request(ClientRequest::InitializeRequest(InitializeRequest::new(
@@ -868,7 +811,7 @@ mod tests {
         server.await.expect("session assertions");
     }
 
-    async fn read_http_request(socket: &mut tokio::net::TcpStream) -> String {
+    pub(super) async fn read_http_request(socket: &mut tokio::net::TcpStream) -> String {
         let mut bytes = Vec::new();
         let header_end = loop {
             let mut byte = [0_u8; 1];
@@ -913,3 +856,6 @@ mod tests {
 
 #[cfg(test)]
 mod offline_search_tests;
+
+#[cfg(test)]
+mod http_handshake_tests;
