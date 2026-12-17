@@ -811,6 +811,10 @@ MCP 请求也有超时上限。TUI 中可使用 `/mcp` 查看启动连接快照�
 配置后需要重启会话。当前已支持 stdio、传统 SSE 和 Streamable HTTP transport；
 所有 transport 仍受权限控制。
 
+源码构建仍使用 `initialize` 握手，支持协商到 `2025-11-25` 及更早的已知版本。
+仅支持 `2026-07-28` 新流程的服务需要另行适配。HTTP 响应格式异常时，Talos 返回错误类别
+或状态码，诊断中不包含异常响应正文。
+
 ## 在 Rust 中嵌入 Talos
 
 0.10.1 新增单一直接 Talos 依赖的 SDK：自定义 provider、工具、权限规则、sandbox

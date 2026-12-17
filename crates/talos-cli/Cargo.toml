@@ -51,7 +51,7 @@ uuid = { version = "1.26.0", features = ["v4"] }
 dirs = "7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-rmcp = "3.2.0"
+rmcp = "3.15.0"
 futures = "0.3.34"
 crossterm = "0.29"
 reqwest = { version = "0.13.4", features = ["json"] }
@@ -71,5 +71,5 @@ wat = "1"
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
 tokio-rustls = "0.26.4"
 # I009-S4 begin
-rmcp = { version = "3.2.0", default-features = false, features = ["client", "transport-child-process", "transport-async-rw"] }
+rmcp = { version = "3.15.0", default-features = false, features = ["client", "transport-child-process", "transport-async-rw"] }
 # I009-S4 end

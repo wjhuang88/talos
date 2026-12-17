@@ -14,6 +14,10 @@ repeating known mistakes.
 - Prevention: Interrupt between the two renames, try a different profile and retry the original target.
 - Promoted to rule/check: `interrupted_first_selection_keeps_profile_of_retained_receipt` and `removal_rejects_unselected_receipts_from_another_profile`.
 
+## 2026-12-17 - Test MCP negotiation during SDK upgrades
+
+In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the requested version still let the HTTP client send `notifications/initialized` for an unsupported reply. Validate every HTTP handshake before returning the reply to the SDK worker. A handler alone misses 404 recovery. A returned error alone misses the worker logs. Keep the SDK’s original SSE stream errors so its event limit remains terminal. Compare a normal disconnect with a limit violation. Check both the wire sequence and actual logs, as in the [HTTP recovery tests](crates/talos-mcp/src/client/transport/http_handshake_tests.rs).
+
 ## 2026-12-17 - Check the Windows subsystem of PE applications
 
 - Trigger: I387 reviewed a native archive containing a PE32+ image.

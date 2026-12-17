@@ -1,4 +1,4 @@
-[I390](iterations/I390-rmcp-upgrade.md) becomes Active on merge of #1395 for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
+[I390](iterations/I390-rmcp-upgrade.md) is in Review under claim #1395 at `4b76b328` for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
 
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
