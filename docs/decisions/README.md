@@ -28,10 +28,11 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 ## Current Decision Gates
 
+[ADR-139](139-tool-redirect-confirmation.md) is proposed for [I391](../iterations/I391-confirm-http-redirect.md) under #1389. Each HTTP 302 in the three ordinary tools requires a new user decision before the next request. System-managed downloads retain their own policy.
+
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
 | [138: GitHub Release assets](138-github-bundle-delivery.md) | Proposed | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |
-| [139: Tool HTTP 302 confirmation](139-tool-redirect-confirmation.md) | Proposed | #1389 [I391](../iterations/I391-confirm-http-redirect.md) requires a new user decision before each 302 follow-up request in the three ordinary tools. |
 | [137: Signed offline native Bundles](137-native-offline.md) | Accepted | #1189 [I388](../iterations/I388-native-offline.md) under #1387 for automatic host matching, inactive storage and rollback. No native execution. |
 | [136: Static native TBND inspection](136-native-tbnd-inspection.md) | Accepted | #1189 [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382) covers helper, CLI and service checks without installation or execution. |
 | [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Accepted | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
