@@ -1,3 +1,5 @@
+[I390](iterations/I390-rmcp-upgrade.md) becomes Active on merge of #1395 for the standalone rmcp 3.15.0 upgrade. Preserve the hosted search model boundary and verify CLI, MCP and both external fixtures.
+
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
 [TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is in Refinement and unclaimed for fresh user confirmation of tool HTTP 302 redirects. Official package delivery stays separate.
