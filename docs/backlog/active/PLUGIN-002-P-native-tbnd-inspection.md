@@ -1,6 +1,8 @@
 # PLUGIN-002-P Inspect a native TBND without running it
 
-Status: Review
+Status: Complete
+
+Completion Commit: 8a523ac37c43bce7b44f83b414efb01f2f4ce2f7
 
 [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md#bundled-executable-resources) needs a shared static contract before independent authors can check a native helper and its tools. [I387](../../iterations/I387-native-tbnd-inspection.md) covers two read-only commands under [ADR-136](../../decisions/136-native-tbnd-inspection.md). The assignment took effect with [#1382](https://github.com/wjhuang88/talos/pull/1382).
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-P static native TBND inspection in the host and standalone Kit |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1382 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1382 review](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792468898) and [maintainer authorization](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792633521) cover the claim at 332d34a3. The implementation needs independent security and API review and a separate decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1382 review](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792468898) and [maintainer authorization](https://github.com/wjhuang88/talos/pull/1382#issuecomment-7792633521) cover the claim at 332d34a3. [#1384](https://github.com/wjhuang88/talos/pull/1384) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1384#issuecomment-7795051637), [native CI](https://github.com/wjhuang88/talos/actions/runs/49974894122) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/49974894120). The separate [maintainer decision](https://github.com/wjhuang88/talos/pull/1384#issuecomment-7796098610) covered `986fa070`. |
+| Implementation PR | #1384 |
 | Last Updated | 2026-12-17 |
 | Handoff / Release Condition | Check the same archives in both tools and preserve portable, signed and runtime boundaries. |
 
@@ -52,4 +54,10 @@ Read [ADR-136](../../decisions/136-native-tbnd-inspection.md), [ADR-118](../../d
 
 The [assignment](https://github.com/wjhuang88/talos/pull/1382) reached main at `332d34a3ce3eff4d8534cf11f513f0619a44fca9`. The [CLI](../../../crates/talos-cli/src/bundle.rs) and [Kit](../../../crates/talos-plugin-testkit/src/main.rs) now share the [schema 4 inspector](../../../crates/talos-plugin/src/archive/native.rs). Their process tests failed on the old commands and passed on this candidate. See [I387 evidence](../../iterations/I387-native-tbnd-inspection.md#local-validation-on-2026-12-17) and [operator steps](../../reference/LOCAL-BUNDLES.md#inspect-a-native-file).
 
-The [Kit release job](../../../scripts/package_plugin_testkit.py) checks each new executable against its own bytes and rejects a different target. Check all five downloads, CI and independent review against the implementation commit before acceptance. Preserve the plugin release pin at `null` pending consumer coordination and a real release. Keep #1189 open.
+The [Kit release job](../../../scripts/package_plugin_testkit.py) checks each new executable against its own bytes and rejects a different target. The acceptance below covers the corrected candidate.
+
+## Acceptance on 2026-12-17
+
+[#1384](https://github.com/wjhuang88/talos/pull/1384) merged [986fa070](https://github.com/wjhuang88/talos/commit/986fa0705bb1e0eb3ede31fc63028ba314099e66) at [8a523ac3](https://github.com/wjhuang88/talos/commit/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7). The [combined main checks](https://github.com/wjhuang88/talos/actions/runs/49983163607) passed. The [iteration record](../../iterations/I387-native-tbnd-inspection.md#acceptance-on-2026-12-17) covers the five downloads, both commands, the corrected Windows header check and the portable regression checks. The static report identifies the publisher as unverified. Neither command extracts or starts the payload.
+
+The [plugin consumer](https://github.com/wjhuang88/talos-plugins/blob/ef585e6ea84dd29bc0e1c20f405c09ef4694f234/scripts/check_testkit_release.py) now checks the schema 4 field and the additional command after [plugin #76](https://github.com/wjhuang88/talos-plugins/pull/76). The [handoff](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7795758373) used a candidate Kit. [B](PLUGIN-002-B-testkit-distribution.md) still needs a published Kit. Native packaging belongs to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) for Computer. Keep #1189 open for verified selection, installation, recovery and process supervision.
