@@ -1,6 +1,8 @@
 # TOOL-031 Confirm a tool's HTTP 302 before the next request
 
-Status: Review
+Status: Complete
+
+Completion Commit: 79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e
 
 Source: [#1389](https://github.com/wjhuang88/talos/issues/1389)
 
@@ -12,7 +14,7 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-031 require fresh user confirmation for each HTTP 302 in ordinary network tools |
@@ -20,10 +22,10 @@ Parent Epic: None
 | Source Issue | #1389 |
 | Governance Claim PR | #1398 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [Claim review](https://github.com/wjhuang88/talos/pull/1398#issuecomment-7804222488) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1398#issuecomment-7812135286) cover #1398 at `cbfc0796`. The implementation requires independent permission, security and API review and a separate maintainer decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Claim review](https://github.com/wjhuang88/talos/pull/1398#issuecomment-7804222488) and [maintainer decision](https://github.com/wjhuang88/talos/pull/1398#issuecomment-7812135286) cover #1398 at `cbfc0796`. [#1404](https://github.com/wjhuang88/talos/pull/1404) passed [independent permission, security and API review](https://github.com/wjhuang88/talos/pull/1404#issuecomment-7817112592), [native CI](https://github.com/wjhuang88/talos/actions/runs/50130779884) and [five Kit builds](https://github.com/wjhuang88/talos/actions/runs/50130779857). The [maintainer decision](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e) covers the verified merge. |
+| Implementation PR | #1404 |
 | Last Updated | 2026-12-18 |
-| Handoff / Release Condition | Demonstrate zero requests to the next destination until the user confirms that hop. |
+| Handoff / Release Condition | Merged and verified under #1404. Continue to require a separate human decision at every HTTP 302. |
 
 ## Requirement
 
@@ -52,3 +54,7 @@ Use controlled HTTP fixtures and count requests at both destinations, including 
 ## Required Reads
 
 Read [collaboration](../../sop/AGENT-COLLABORATION.md), [permission triage](../../decisions/069-model-first-permission-triage.md), [ordinary HTTP tests](../../../crates/talos-agent/src/tests/ordinary_http_auto.rs), [save tests](../../../crates/talos-agent/src/tests/save_url_auto.rs) and the [fetch](../../../crates/talos-tools/src/fetch_url.rs), [request](../../../crates/talos-tools/src/http_request.rs) and [save](../../../crates/talos-tools/src/save_url.rs) implementations. Use a separate effective implementation claim.
+
+## Acceptance on 2026-12-18
+
+[I391 verification](../../iterations/I391-confirm-http-redirect.md#acceptance-on-2026-12-18) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e) covers fresh approval or refusal on each HTTP 302, denial without an interactive route, both save paths, private input handling and the separate system download policy. The user can decline an unexpected origin before the next request.
