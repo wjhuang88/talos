@@ -1,6 +1,6 @@
 # PLUGIN-002-V Refresh the signed index of an installed language
 
-Status: Intake / Unclaimed
+Status: In Progress on merge of #1417
 
 The [official delivery owner](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) under [#1189](https://github.com/wjhuang88/talos/issues/1189) needs a way for an operator to receive a renewal or withdrawal when the installed package has no corresponding upgrade. The [publisher's offline experiment](https://github.com/wjhuang88/talos-plugins/blob/12cf990164737da4ea01908e2768f3ae07cac30f/docs/tasks/github-releases.md#renewable-asset-acceptance-on-2026-12-18) found that approving an unavailable version can advance trust while returning an installation error.
 
@@ -8,13 +8,13 @@ The [official delivery owner](PLUGIN-002-official-bundle-delivery.md#official-in
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-V explicit metadata refresh for one installed language from GitHub Releases |
 | Claimed At | 2026-12-18 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1417 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Require independent technical, security and API review of the final commit, both validators, applicable CI and a separate maintainer decision for each PR. |
 | Implementation PR | Not started |
@@ -41,4 +41,4 @@ Use `talos-plugin` for trust and consent and `talos-cli` for transport and prese
 
 ## Required Reads
 
-Read [signed installation](../../decisions/117-signed-offline-bundle-installation.md), [language download](../../decisions/119-language-download.md), [GitHub assets](../../decisions/138-github-bundle-delivery.md), [local policy](../../decisions/124-bundle-policy.md), [revocation](../../decisions/127-managed-language-revocation.md), [the existing tests](../../../crates/talos-plugin/src/signed/tests/download_tests.rs) and [offline recovery](../../reference/OFFLINE-BUNDLES.md).
+Read [I395](../../iterations/I395-bundle-refresh.md), [the refresh decision](../../decisions/144-bundle-refresh.md), [signed installation](../../decisions/117-signed-offline-bundle-installation.md), [language download](../../decisions/119-language-download.md), [GitHub assets](../../decisions/138-github-bundle-delivery.md), [local policy](../../decisions/124-bundle-policy.md), [revocation](../../decisions/127-managed-language-revocation.md), [the existing tests](../../../crates/talos-plugin/src/signed/tests/download_tests.rs) and [offline recovery](../../reference/OFFLINE-BUNDLES.md).
