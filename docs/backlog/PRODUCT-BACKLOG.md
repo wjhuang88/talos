@@ -60,7 +60,7 @@
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
-[PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) is in Review under claim #1284. The workflow is in #1285. Binary publication and pinned consumer CI remain open.
+[PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) is Complete at `bd9248f79`. [v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes five verified Kit binaries. [Plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50249060028) passed with the pinned Linux Kit. #1189 remains open.
 
 [Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Complete in I355 (#1211) (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, continues after delivery of the stage 0 specification in #1276 and release of that documentation claim; independent functional work may proceed after its own gates. I355 selects A only.
 
