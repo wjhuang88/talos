@@ -1,6 +1,8 @@
 # I394 Choose installed Rust and Python for one Desktop task
 
-Status: Review
+Status: Complete
+
+Completion Commit: 98a4322b9f1365ab241d16b24b508369a9e83abd
 
 [PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) connects live Desktop tasks to the embedded SDK. [ADR-142](../decisions/142-desktop-languages.md) and the claim take effect only on the reviewed governance merge.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-U explicit language selection and consent for a new or resumed live Desktop task |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1407 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1407](https://github.com/wjhuang88/talos/pull/1407) took effect at [664dc8fe](https://github.com/wjhuang88/talos/commit/664dc8fe079a1280051eb475da945a03808e806d). The implementation needs independent UI, security and API review, applicable CI and a separate maintainer decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1407](https://github.com/wjhuang88/talos/pull/1407) took effect at [664dc8fe](https://github.com/wjhuang88/talos/commit/664dc8fe079a1280051eb475da945a03808e806d). [#1409](https://github.com/wjhuang88/talos/pull/1409) passed [independent UI, security and API review](https://github.com/wjhuang88/talos/pull/1409#issuecomment-7826506524) and all [12 checks](https://github.com/wjhuang88/talos/actions/runs/50198371378). The [maintainer decision](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd) records the reviewed commit and tree. |
+| Implementation PR | #1409 |
 | Last Updated | 2026-12-18 |
-| Handoff / Release Condition | Verify both live entry points, signed guests, permission denial, local recovery and shutdown. |
+| Handoff / Release Condition | Accepted both live entry points in [#1409](https://github.com/wjhuang88/talos/pull/1409). Keep #1189 open for release and migration. |
 
 ## Inventory and dependencies
 
@@ -48,3 +50,9 @@ Used the 20 checked files from [plugin main](https://github.com/wjhuang88/talos-
 - With an absent package, holding Enter on Send originally triggered a later ordinary submission under X11. Moving focus before review kept both Enter and Space at zero model requests. A held approval advanced to only the next package. Checked keyboard scrolling and cancellation. Changing the policy during restore left the transcript area empty. Choosing again sent only the new message.
 - The X11 checkbox also changed repeatedly on keydown. Delegating its keyboard click to GPUI kept a held key from changing the selection before release.
 - Ran locked Desktop feature tests, strict Clippy and the MSVC test cross-check with the pinned toolchain. The cross-check uses the pinned GPUI crate directory as an extra include root for the resource compiler. This evidence covers isolated Linux operation and compilation. Native CI, independent review and merge confirmation remain separate. No manual device, production signer or release acceptance is claimed.
+
+## Acceptance on 2026-12-18
+
+The reviewed commit `121693ff` in [#1409](https://github.com/wjhuang88/talos/pull/1409) merged at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd). The tree and both parents matched. All [12 checks](https://github.com/wjhuang88/talos/actions/runs/50198371378) passed. Local preflight passed 6,224 tests with one existing ignore. The explicit Desktop build passed 128 tests, strict Clippy and the MSVC test cross-check.
+
+Eleven isolated Linux window exercises covered the [cases above](#local-verification-on-2026-12-18), including held keys and failed restoration. The [producer run](https://github.com/wjhuang88/talos-plugins/actions/runs/50141232770) supplied the signed test inputs. The model ran on loopback. This host work leaves the producer, published Test Kit, first setup and Computer device acceptance with their existing owners.
