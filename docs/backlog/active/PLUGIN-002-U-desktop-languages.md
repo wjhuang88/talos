@@ -1,6 +1,6 @@
 # PLUGIN-002-U Use installed languages in a Desktop task
 
-Status: In Progress on merge of #1407
+Status: Review
 
 A Desktop user can explicitly select installed Rust and Python packages when starting or resuming one live task. Scope belongs to [#1189](https://github.com/wjhuang88/talos/issues/1189) under [stage 3](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership), [I394](../../iterations/I394-desktop-languages.md) and [ADR-142](../../decisions/142-desktop-languages.md).
 
@@ -16,7 +16,7 @@ A Desktop user can explicitly select installed Rust and Python packages when sta
 | Source Issue | #1189 |
 | Governance Claim PR | #1407 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | #1407 requires independent UI, security and API review, applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
+| Authorization Evidence | [#1407](https://github.com/wjhuang88/talos/pull/1407) took effect at [664dc8fe](https://github.com/wjhuang88/talos/commit/664dc8fe079a1280051eb475da945a03808e806d). The implementation needs independent UI, security and API review, applicable CI and a separate maintainer decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify both live entry points, signed guests, permission denial, local recovery and shutdown. |
@@ -34,3 +34,7 @@ A Desktop user can explicitly select installed Rust and Python packages when sta
 ## Required reads
 
 Follow [Desktop scheduling](../../decisions/059-desktop-renderer-host-motion-boundary.md), [local discovery](../../decisions/120-local-bundle-discovery.md), [signed session use](../../decisions/125-managed-language-session.md), [revocation](../../decisions/127-managed-language-revocation.md), [saved choices](../../decisions/140-saved-languages.md), [SDK admission](../../decisions/141-sdk-languages.md), [the SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime), [the live host](../../../crates/talos-desktop/README.md) and [I394 validation](../../iterations/I394-desktop-languages.md#validation-and-recovery). The producer provides the same packages through [plugin issue 4](https://github.com/wjhuang88/talos-plugins/issues/4).
+
+## Candidate on 2026-12-18
+
+The [live application](../../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task) presents a private review before new and resumed tasks use the SDK. The [local verification record](../../iterations/I394-desktop-languages.md#local-verification-on-2026-12-18) includes the two entry points, denial, local invalidation, upgrade and version protection. Keep this story in Review through independent UI, security and API review, native checks and merge verification. Retain release, production trust, native programs and first setup under their existing owners.

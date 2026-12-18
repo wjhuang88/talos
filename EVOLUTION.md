@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-18 - Move focus when a private decision replaces Send
+
+- Trigger: A user held Enter on Send with an unavailable language selected.
+- Symptom: After the private review failed, a repeated press submitted the retained draft with the default tools.
+- Root cause: The pinned GPUI X11 backend delivers repeated presses with `is_held` clear. The original button could regain focus.
+- Fix: Move focus to the window before review and between decisions. Leave the checkbox click to GPUI on key release. Suppress default activation for handled keys.
+- Prevention: Exercise a held key in a real window. Check the request count during failure and verify the next deliberate submission.
+- Promoted to rule/check: [I394 live verification](docs/iterations/I394-desktop-languages.md#local-verification-on-2026-12-18).
+
 ## 2026-12-17 - Validate the raw GitHub asset destination
 
 The I389 TLS fixture reached the asset server with an incomplete percent escape. A URL can round-trip through the URL parser while keeping a malformed query. Check each percent escape before the second GET without decoding or recording the signed query. The [redirect test](crates/talos-cli/src/bundle/transport/tests/github.rs) requires zero asset requests for all three malformed cases.
@@ -385,6 +394,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Move focus when a private decision replaces Send](#2026-12-18---move-focus-when-a-private-decision-replaces-send) (I394).
 
 - [Check retained versions after interrupted installation](#2026-12-17---check-retained-versions-after-interrupted-installation) (I388).
 

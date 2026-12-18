@@ -243,6 +243,11 @@ in a source build. Obtain a fresh decision for each language in this runtime. Th
 the private store offline and initializes each guest on its first permitted symbol query.
 CLI and TUI saved choices apply only to those clients.
 
+In [Desktop live mode](crates/talos-desktop/README.md#choose-installed-languages-for-a-task),
+select installed Rust or Python packages before the first **Send** or before **Resume**.
+Verify each publisher fingerprint and approve each package for that task. Tool permissions
+still apply. The first permitted symbol query initializes the matching guest.
+
 ## Current Release Boundary
 
 `v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps

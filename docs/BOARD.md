@@ -14,7 +14,7 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[I394](iterations/I394-desktop-languages.md) / [PLUGIN-002-U](backlog/active/PLUGIN-002-U-desktop-languages.md) becomes Active on merge of #1407 under #1189. Desktop will review each selected language when starting or resuming a live task.
+[I394](iterations/I394-desktop-languages.md) / [PLUGIN-002-U](backlog/active/PLUGIN-002-U-desktop-languages.md) is in Review after claim #1407 under #1189. Desktop asks for each selected language when starting or resuming a live task.
 
 [I393](iterations/I393-sdk-languages.md) / [PLUGIN-002-T](backlog/active/PLUGIN-002-T-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime. [SDK acceptance](iterations/I393-sdk-languages.md#acceptance-on-2026-12-18).
 

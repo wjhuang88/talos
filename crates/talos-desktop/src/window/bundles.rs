@@ -17,9 +17,7 @@ struct Request {
 impl Request {
     fn current(live: &LiveTask) -> Self {
         Self {
-            root: dirs::home_dir()
-                .filter(|dir| dir.is_absolute())
-                .map(|dir| dir.join(".talos").join("bundles")),
+            root: crate::runtime_host::languages::store(),
             host: live.host_generation,
             session: live.session_external_id.clone(),
         }
