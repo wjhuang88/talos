@@ -12,6 +12,8 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
+[PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](I395-bundle-refresh.md) under #1189 takes effect on merge of [#1417](https://github.com/wjhuang88/talos/pull/1417). Review a renewal or withdrawal for one installed language before updating its signed metadata. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+
 [I394](I394-desktop-languages.md) / [PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) is **Complete** under #1189 in [#1409](https://github.com/wjhuang88/talos/pull/1409) at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd). [Acceptance](I394-desktop-languages.md#acceptance-on-2026-12-18).
 
 [I393](I393-sdk-languages.md) / [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime. [Verification](I393-sdk-languages.md#acceptance-on-2026-12-18).

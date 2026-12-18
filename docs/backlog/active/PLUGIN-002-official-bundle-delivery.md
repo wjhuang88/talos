@@ -174,6 +174,8 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
+[PLUGIN-002-V](PLUGIN-002-V-refresh.md) / [I395](../../iterations/I395-bundle-refresh.md) under #1189 takes effect on merge of [#1417](https://github.com/wjhuang88/talos/pull/1417). Review a renewal or withdrawal for one installed language before updating its signed metadata. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+
 [PLUGIN-002-U](PLUGIN-002-U-desktop-languages.md) / [I394](../../iterations/I394-desktop-languages.md) is **Complete** under #1189 in [#1409](https://github.com/wjhuang88/talos/pull/1409) at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd). [ADR-142](../../decisions/142-desktop-languages.md) requires fresh approval for each selected language in a new or resumed Desktop task.
 
 [PLUGIN-002-T](PLUGIN-002-T-sdk-languages.md) / [I393](../../iterations/I393-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime. [ADR-141](../../decisions/141-sdk-languages.md) keeps CLI saved choices separate from SDK consent.

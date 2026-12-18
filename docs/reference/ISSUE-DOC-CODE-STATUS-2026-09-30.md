@@ -26,6 +26,10 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-V / #1189 Signed metadata refresh
+
+[PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) under #1189 takes effect on merge of [#1417](https://github.com/wjhuang88/talos/pull/1417). Review a renewal or withdrawal for one installed language before updating its signed metadata. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+
 ## PLUGIN-002-U / #1189 Desktop language selection
 
 [PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) is **Complete** under #1189 in [#1409](https://github.com/wjhuang88/talos/pull/1409) at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd). [I394](../iterations/I394-desktop-languages.md#acceptance-on-2026-12-18) covers new and resumed Desktop tasks.
