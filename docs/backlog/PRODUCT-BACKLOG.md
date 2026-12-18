@@ -10,7 +10,7 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[PLUGIN-002-X](active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) under #1189 becomes active on merge of [#1421](https://github.com/wjhuang88/talos/pull/1421). Talos and the Kit will check recorded helper exchanges offline. Live execution remains separate.
+[PLUGIN-002-X](active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) is **Complete** under #1189 in [#1422](https://github.com/wjhuang88/talos/pull/1422) at [`4b02f1c3`](https://github.com/wjhuang88/talos/commit/4b02f1c30ac539d966f4655cb0101b28300cb747). Talos and the Kit check recorded helper exchanges offline. Live transport and recovery remain open.
 
 [PLUGIN-002-W](active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) is **Complete** under #1189 in [#1420](https://github.com/wjhuang88/talos/pull/1420) at [`4862e234`](https://github.com/wjhuang88/talos/commit/4862e234e67c4d01938b4e3e43d5fabf6cf12089). A CLI download can select an exact GitHub snapshot and language version separately.
 

@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-X / #1189 Helper protocol recordings
 
-[PLUGIN-002-X](../backlog/active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) under #1189 becomes active on merge of [#1421](https://github.com/wjhuang88/talos/pull/1421). Talos and the Kit will check recorded helper exchanges offline. Live execution remains separate.
+[PLUGIN-002-X](../backlog/active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) is **Complete** under #1189 in [#1422](https://github.com/wjhuang88/talos/pull/1422) at [`4b02f1c3`](https://github.com/wjhuang88/talos/commit/4b02f1c30ac539d966f4655cb0101b28300cb747). Talos and the Kit check recorded helper exchanges offline. Live transport and recovery remain open.
 
 ## PLUGIN-002-W / #1189 GitHub snapshot selection
 

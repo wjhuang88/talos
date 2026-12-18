@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [146: Check recorded helper exchanges](146-helper-protocol.md) | Proposed in #1421 | #1189 [I397](../iterations/I397-helper-protocol.md) checks offline messages with the host and Kit. |
+| [146: Check recorded helper exchanges](146-helper-protocol.md) | Accepted in #1421 | #1189 [I397](../iterations/I397-helper-protocol.md) checks offline messages with the host and Kit. |
 | [145: Select a GitHub snapshot](145-snapshot-download.md) | Accepted in #1419 at `c06713bd` | #1189 [I396](../iterations/I396-snapshot-download.md) lets a download name an index separately from its target. |
 | [144: Signed metadata refresh](144-bundle-refresh.md) | Accepted in #1417 at `c0970429` | #1189 [I395](../iterations/I395-bundle-refresh.md) for an explicit renewal or withdrawal of an installed language. |
 | [143: Allocator neutrality](143-allocator-neutrality.md) | Accepted on reviewed #1414 merge | #1414 decision-only; host allocator choice and explicit memory ownership; no runtime or native execution authorization. |
