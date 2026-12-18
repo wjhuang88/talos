@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-Y / #1189 Reviewed TUI snapshots
 
-[PLUGIN-002-Y](../backlog/active/PLUGIN-002-Y-tui-snapshots.md) / [I398](../iterations/I398-tui-snapshots.md) under #1189 becomes active on merge of [#1424](https://github.com/wjhuang88/talos/pull/1424). The TUI will use the reviewed GitHub tag for a renewed index and check the package version separately.
+[PLUGIN-002-Y](../backlog/active/PLUGIN-002-Y-tui-snapshots.md) / [I398](../iterations/I398-tui-snapshots.md) is **Complete** under #1189 in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The TUI verifies the reviewed GitHub tag separately from the language package version. Official publisher enrollment remains open.
 
 ## PLUGIN-002-X / #1189 Helper protocol recordings
 

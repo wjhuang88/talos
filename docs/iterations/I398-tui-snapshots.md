@@ -1,6 +1,8 @@
 # I398 Use a reviewed GitHub snapshot in the TUI
 
-Status: Review
+Status: Complete
+
+Completion Commit: 413149d4f4c2dbaf3c3372256131c9ddf0b0473f
 
 [PLUGIN-002-Y](../backlog/active/PLUGIN-002-Y-tui-snapshots.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers [ADR-147](../decisions/147-tui-snapshots.md). Claim, activation and decision took effect together on merge.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-Y use the reviewed GitHub index tag independently of the approved package version in the TUI |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1424 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1424](https://github.com/wjhuang88/talos/pull/1424) established the claim and activation at `5b58ac70`. Require independent technical, security and API review, both validators, applicable CI and a separate maintainer decision before merge. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1424](https://github.com/wjhuang88/talos/pull/1424) established the claim and activation at `5b58ac70`. [#1425](https://github.com/wjhuang88/talos/pull/1425) records the independent technical, security and API review of `0c6a798c` and the maintainer decision after all 12 checks passed. |
+| Implementation PR | #1425 |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Check both languages with renewed metadata and preserve explicit consent, exact package identity and offline defaults. Leave production trust with #1189. |
 
@@ -49,3 +51,15 @@ For each language the panel showed the package ID, 0.3.0 and the URL ending in `
 | Python 0.3.0 | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` |
 
 Require workspace preflight, independent review and native CI before merge. Production custody, enrollment and live release downloads remain open under #1189.
+
+## Acceptance on 2026-12-19
+
+The [implementation](https://github.com/wjhuang88/talos/commit/0c6a798cb19e76bcf9adcdd3ad470190056f2c0a) merged in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The merge tree matched `c7d570ebb1b25553f69c1d68c8150f81b9b14b75`. [CI](https://github.com/wjhuang88/talos/actions/runs/50343623739) passed all 12 applicable checks. Both governance checks passed with two existing Search warnings. The first workspace preflight was stopped while concurrent links saturated local storage. `CARGO_BUILD_JOBS=2 ./scripts/release_preflight.sh` passed 6,243 tests on the pinned toolchain.
+
+The review confirmed both interactive steps compare the full GitHub address and the signed package stays bound to the approved identity. The host publisher table remains empty. Both language exercises used isolated test publishers. [Plugin #117](https://github.com/wjhuang88/talos-plugins/pull/117) records signed withdrawal before repair when no prior version is eligible. Official enrollment and acceptance of published downloads remain with #1189.
+
+The [first Windows job](https://github.com/wjhuang88/talos/actions/runs/50343623739/job/155304760244) timed out waiting five seconds for the Git daemon in `prepared_push_transfers_objects_with_explicit_sideband_disabled`. The same case passed later in the workspace test step. The [targeted rerun](https://github.com/wjhuang88/talos/actions/runs/50343623739/job/155336468522) passed that step on the unchanged commit. The separate [claim merge CI](https://github.com/wjhuang88/talos/actions/runs/50336240376) timed out in four Desktop tests on both attempts. The implementation PR passed its Windows Desktop job.
+
+The [plugin main build](https://github.com/wjhuang88/talos-plugins/actions/runs/50341758515) at [bcc03261](https://github.com/wjhuang88/talos-plugins/commit/bcc0326133971c2f126c2158b9a3a1a568796708) supplied 20 verified files. The build record had SHA-256 `fd236183fdcda6bc43a635b424760bbf8ffbba5c7f2ef440f5509f2cbad138df`. The candidate passed the GitHub snapshot, direct and mirror cases with both disposable roots on isolated HTTPS endpoints.
+
+The Linux CLI (SHA-256 `6373e072d355c519c83352b16f6e5a5b37dcb665b8f3b252aef9ed1af27e6a2a`) used a private store, an empty PATH and a loopback model. Both installed 0.3.0 guests handled alternating symbol requests in the same session in print, pipe, inline and RPC modes after explicit selection and again after saving both choices. Neither guest ran on an inactive installation or with `--no-saved-languages`. The observed requests, outputs and logs contained no approval digests or private paths.

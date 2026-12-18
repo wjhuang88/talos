@@ -1,6 +1,6 @@
 # ADR-147 Use the reviewed GitHub snapshot for interactive language requests
 
-Status: Proposed in [#1424](https://github.com/wjhuang88/talos/pull/1424) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective on merge for [I398](../iterations/I398-tui-snapshots.md).
+Status: Accepted for [I398](../iterations/I398-tui-snapshots.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) in [#1424](https://github.com/wjhuang88/talos/pull/1424) at `5b58ac70`.
 
 ## Context
 
