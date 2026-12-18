@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [144: Signed metadata refresh](144-bundle-refresh.md) | Effective on reviewed #1417 merge | #1189 [I395](../iterations/I395-bundle-refresh.md) for an explicit renewal or withdrawal of an installed language. |
+| [144: Signed metadata refresh](144-bundle-refresh.md) | Accepted in #1417 at `c0970429` | #1189 [I395](../iterations/I395-bundle-refresh.md) for an explicit renewal or withdrawal of an installed language. |
 | [143: Allocator neutrality](143-allocator-neutrality.md) | Accepted on reviewed #1414 merge | #1414 decision-only; host allocator choice and explicit memory ownership; no runtime or native execution authorization. |
 | [138: GitHub Release assets](138-github-bundle-delivery.md) | Accepted | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |
 | [137: Signed offline native Bundles](137-native-offline.md) | Accepted | #1189 [I388](../iterations/I388-native-offline.md) under #1387 for automatic host matching, inactive storage and rollback. No native execution. |

@@ -191,6 +191,11 @@ use `--source github` with the exact version and independent root fingerprint. T
 one verified asset redirect automatically. Omit `--mirror` on this route.
 No official package or production root is available yet. Startup does not fetch language packages.
 
+In a source build, run `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
+to [review a renewal or withdrawal](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)
+for an installed language. Choose the release containing the signed index. Review the effect on
+saved choices before approving. The command fetches only metadata.
+
 The preview supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
 fingerprint separately and review the exact operation before approving a change. Installed bundles

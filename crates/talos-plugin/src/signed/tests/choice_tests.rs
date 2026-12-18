@@ -469,3 +469,39 @@ fn saved_languages_are_independent_even_after_one_guest_fails() -> Test {
     assert!(!fresh.bindings[0].is_initialized());
     Ok(())
 }
+
+#[test]
+fn refreshing_a_saved_choice_retires_live_use_without_editing_either_language() -> Test {
+    let mut r = installed()?;
+    install_python(&r)?;
+    change(&r, Prepare)?;
+    change(&r, Remember)?;
+    let current = fs::read(selection(&r))?;
+    let python = r.root.join(Language::Python.id());
+    let other = || -> Test<_> {
+        Ok((
+            fs::read(python.join("trust.json"))?,
+            fs::read(python.join("selection.json"))?,
+        ))
+    };
+    let original = other()?;
+    let owner = bind(&r, &review(&r)?)?;
+    let handle = owner.context();
+    let targets = std::mem::replace(&mut r.targets, json!({}));
+    r.chain(2, 2, 2)?;
+    let withdrawal = r.review_refresh()?.approval_digest()?;
+    assert_eq!(dispatch(&handle).as_deref(), Some(V1));
+    r.update_trust(&withdrawal)?;
+    assert!(dispatch(&handle).is_none());
+    assert!(!owner.is_active());
+    assert!(review(&r).is_err());
+    assert_eq!(current, fs::read(selection(&r))?);
+    r.targets = targets;
+    r.chain(3, 3, 3)?;
+    r.update_trust(&r.review_refresh()?.approval_digest()?)?;
+    assert_eq!(current, fs::read(selection(&r))?);
+    assert!(review(&r).is_ok());
+    assert!(dispatch(&handle).is_none());
+    assert_eq!(original, other()?);
+    Ok(())
+}

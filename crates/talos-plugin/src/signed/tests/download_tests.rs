@@ -11,6 +11,9 @@ mod demand_tests;
 #[path = "publisher_tests.rs"]
 mod publisher_tests;
 
+#[path = "refresh_tests.rs"]
+mod refresh_tests;
+
 #[path = "mirror_tests.rs"]
 mod mirror_tests;
 

@@ -73,6 +73,8 @@ After reviewing the complete preview, set `APPROVAL` to its digest and repeat th
 
 Talos requests [flat attachments](https://github.com/wjhuang88/talos-plugins/blob/eb4fb6ded5af5d6703c4ce65edb475b02d6fb2a0/docs/decisions/008-github-releases.md) by name. It handles one validated HTTP 302 per file to `release-assets.githubusercontent.com` automatically. The temporary URL stays out of the preview and receipt. Only GitHub itself can report a missing next root. If the route changes, stop and use [signed offline installation](OFFLINE-BUNDLES.md) with the matching repository. Keep the original pin and trust history.
 
+For a renewal or withdrawal of an installed language, [refresh its signed index](OFFLINE-BUNDLES.md#refresh-an-installed-language) from the exact GitHub Release. This requires its own approval.
+
 ## Choose an alternate
 
 For a direct regional download, set `BASE` to that repository and use the single-source commands above. To allow one switch during an outage, set `ALTERNATE` to a second HTTPS directory serving the same signed repository for the same language. For example, use a mainland site as `BASE` and a global copy as `ALTERNATE`, or reverse them. The CLI always starts with `--source`. Both addresses must be distinct after adding the trailing slash. Each site must meet the [hosting requirements](#serving-files).

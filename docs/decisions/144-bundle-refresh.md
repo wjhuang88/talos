@@ -1,6 +1,6 @@
 # ADR-144 Explicit signed metadata refresh
 
-Status: Proposed for [PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective on reviewed merge of [#1417](https://github.com/wjhuang88/talos/pull/1417).
+Status: Accepted for [PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at [`c0970429`](https://github.com/wjhuang88/talos/commit/c0970429b75ba0769b7d6ec63660859e47275100) through [#1417](https://github.com/wjhuang88/talos/pull/1417).
 
 ## Why an operator needs this
 

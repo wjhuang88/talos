@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-V / #1189 Signed metadata refresh
 
-[PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) under #1189 takes effect on merge of [#1417](https://github.com/wjhuang88/talos/pull/1417). Review a renewal or withdrawal for one installed language before updating its signed metadata. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+[PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) under #1189 is in Review after [#1417](https://github.com/wjhuang88/talos/pull/1417). The CLI previews a renewal or withdrawal for one installed language. Approval updates its signed metadata. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
 
 ## PLUGIN-002-U / #1189 Desktop language selection
 
