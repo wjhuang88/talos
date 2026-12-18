@@ -1,6 +1,6 @@
 # I394 Choose installed Rust and Python for one Desktop task
 
-Status: Active on merge of #1407
+Status: Review
 
 [PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) connects live Desktop tasks to the embedded SDK. [ADR-142](../decisions/142-desktop-languages.md) and the claim take effect only on the reviewed governance merge.
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1407
 | Source Issue | #1189 |
 | Governance Claim PR | #1407 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | #1407 requires independent UI, security and API review, applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
+| Authorization Evidence | [#1407](https://github.com/wjhuang88/talos/pull/1407) took effect at [664dc8fe](https://github.com/wjhuang88/talos/commit/664dc8fe079a1280051eb475da945a03808e806d). The implementation needs independent UI, security and API review, applicable CI and a separate maintainer decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify both live entry points, signed guests, permission denial, local recovery and shutdown. |
@@ -36,3 +36,14 @@ In the live Desktop binary, select a language set for a new task or choose packa
 1. Check the actual live window in isolated profiles with both locales and a narrow layout. Exercise real producer packages in both orders with a local model fixture. Compare harmless known function names, a denied call and a built-in language. Inspect model inputs, durable history and diagnostics for private review data. Verify shutdown and lease release. Keep platform CI, local live-window evidence, manual device acceptance and production evidence distinct.
 2. Update the [Desktop guide](../../crates/talos-desktop/README.md), both top-level READMEs, [local package guide](../reference/LOCAL-BUNDLES.md), [architecture](../reference/ARCHITECTURE.md) and [SDK contract](../reference/RUNTIME-SDK-CONTRACT.md). Run pinned formatting, locked default and Desktop feature tests, strict Clippy and relevant MSVC test compilation per [local development](../sop/LOCAL-DEV.md), workspace preflight and both governance validators. Require independent UI, API and security review, applicable native CI, Test Kit verification where triggered, and a distinct maintainer decision.
 3. On a problem stop the affected session. Preserve workspaces, installed versions and receipts. Offer repair and a new deliberate choice. Withhold the feature if binding to the correct host or discarding a late decision cannot be demonstrated.
+
+## Local verification on 2026-12-18
+
+Started from the effective #1407 merge at `664dc8fe`. The [live window](../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task) keeps the initial prompt until its own host reports successful admission. One private reply channel per SDK preview expires after five minutes. Host interruption discards the pending batch. An in-flight blocking read may finish later.
+
+Used the 20 checked files from [plugin main](https://github.com/wjhuang88/talos-plugins/actions/runs/50141232770) and disposable trust only. Exercised the live Linux binary on a private X11 display with software rendering, isolated networking, an empty application PATH, separate profiles and a loopback model. No sibling checkout or interpreter is required by the application.
+
+- Saw the English and Chinese UI including the 640 × 480 layout. Checked both language orders, a resumed task without a model call on restore, 0.3.0 first use, two function names and the Go built-in. A denied out-of-workspace symbol query left both guests waiting for first use. Later permitted queries initialized them. Checked model requests, workspace history and process output for private evidence.
+- Declining the second package withheld the first submission. Changing Rust policy during review invalidated the batch. After admission, upgrading Rust to 0.3.1 retained the 0.3.0 lease. Disabling Rust and clearing the exclusion retired its route on the next query. Python and Go still worked. Switching released the previous leases and a new approval pinned 0.3.1. Closing released that lease.
+- With an absent package, holding Enter on Send originally triggered a later ordinary submission under X11. Moving focus before review kept both Enter and Space at zero model requests. A held approval advanced to only the next package. Checked keyboard scrolling and cancellation. Changing the policy during restore left the transcript area empty. Choosing again sent only the new message.
+- Ran locked Desktop feature tests, strict Clippy and the MSVC test cross-check with the pinned toolchain. The cross-check uses the pinned GPUI crate directory as an extra include root for the resource compiler. This evidence covers isolated Linux operation and compilation. Native CI, independent review and merge confirmation remain separate. No manual device, production signer or release acceptance is claimed.

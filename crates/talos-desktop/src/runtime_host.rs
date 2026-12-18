@@ -4,6 +4,7 @@
 //! authoritative session events to the presentation layer. It deliberately
 //! does not create tools, permissions, storage, or a second execution engine.
 
+pub(crate) mod languages;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
 };
+use talos_runtime::managed_languages::{CancellationToken, Language};
 
 use async_trait::async_trait;
 use talos_runtime::{
@@ -200,6 +202,8 @@ pub(crate) enum WorkProjectionState {
 /// Presentation-safe projection of an authoritative Runtime event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RuntimeOutput {
+    /// Local language review and lifecycle, excluded from logs and history.
+    Language(languages::Update),
     /// Configuration projection notice; does not alter authoritative history.
     ConfigurationNotice(String),
     /// A tool call was requested; this does not imply successful execution.
@@ -1016,12 +1020,14 @@ impl RuntimeHost {
         workspace_root: impl Into<PathBuf>,
         external_id: impl Into<String>,
         computer: Option<SessionComputerTool>,
+        choices: Vec<Language>,
     ) -> Result<Self, String> {
         Self::configured_with_identity(
             workspace_root.into(),
             Some(external_id.into()),
             false,
             computer,
+            choices,
         )
     }
 
@@ -1030,12 +1036,14 @@ impl RuntimeHost {
         workspace_root: impl Into<PathBuf>,
         external_id: impl Into<String>,
         computer: Option<SessionComputerTool>,
+        choices: Vec<Language>,
     ) -> Result<Self, String> {
         Self::configured_with_identity(
             workspace_root.into(),
             Some(external_id.into()),
             true,
             computer,
+            choices,
         )
     }
 
@@ -1044,10 +1052,11 @@ impl RuntimeHost {
         external_id: Option<String>,
         existing_only: bool,
         computer: Option<SessionComputerTool>,
+        choices: Vec<Language>,
     ) -> Result<Self, String> {
         let session_root = workspace_root.join(".talos").join("desktop-sessions");
         let external_id = external_id.unwrap_or_else(|| workspace_external_id(&workspace_root));
-        Self::start_with(
+        Self::start_with_evaluation_observed(
             || {
                 let config = talos_config::Config::load().map_err(|error| error.to_string())?;
                 let (provider, diagnostic) = crate::provider::configured_provider(&config)?;
@@ -1069,9 +1078,14 @@ impl RuntimeHost {
                     DurableOpenMode::Create
                 },
             }),
+            None,
+            choices,
+            #[cfg(test)]
+            None,
         )
     }
 
+    #[cfg(test)]
     fn start_with(
         provider: impl FnOnce() -> Result<(Arc<dyn LanguageModel>, u32, bool, Option<String>), String>
         + Send
@@ -1082,6 +1096,7 @@ impl RuntimeHost {
         Self::start_with_evaluation(provider, workspace_root, durable_identity, None)
     }
 
+    #[cfg(test)]
     fn start_with_evaluation(
         provider: impl FnOnce() -> Result<(Arc<dyn LanguageModel>, u32, bool, Option<String>), String>
         + Send
@@ -1095,7 +1110,7 @@ impl RuntimeHost {
             workspace_root,
             durable_identity,
             evaluation_harness,
-            #[cfg(test)]
+            Vec::new(),
             None,
         )
     }
@@ -1107,6 +1122,7 @@ impl RuntimeHost {
         workspace_root: impl Into<PathBuf>,
         durable_identity: Option<DurableBinding>,
         evaluation_harness: Option<EvaluationHarness>,
+        choices: Vec<Language>,
         #[cfg(test)] observer: Option<Arc<dyn talos_plugin::HookHandler>>,
     ) -> Result<Self, String> {
         // This test observer must not replace a durable session's artifact hooks.
@@ -1129,6 +1145,22 @@ impl RuntimeHost {
                 let terminal = match executor {
                     Ok(executor) => {
                         let terminal = executor.block_on(async move {
+                            // Do not create an empty durable task on a declined review.
+                            let batch = if choices.is_empty() {
+                                None
+                            } else {
+                                tokio::select! {
+                                    biased;
+                                    _ = outputs.closed() => return RuntimeOutput::Stopped,
+                                    _ = command_rx.recv() => return RuntimeOutput::Stopped,
+                                    batch = languages::review(choices, &workspace_root, durable_identity.as_ref(), &outputs) => {
+                                        if batch.is_none() {
+                                            return languages::reject(&outputs);
+                                        }
+                                        batch
+                                    }
+                                }
+                            };
                             let (provider, context_limit, auto_enabled, diagnostic) =
                                 match provider() {
                                     Ok(provider) => provider,
@@ -1179,36 +1211,22 @@ impl RuntimeHost {
                                 Ok(session) => session,
                                 Err(error) => return RuntimeOutput::Error(error),
                             };
-                            if let Some(session) = &durable_session {
-                                match session.transcript(None, 200) {
-                                    Ok(entries) if !entries.is_empty() => {
-                                        let restored = entries
-                                            .into_iter()
-                                            .map(|entry| {
-                                                format!("{}: {}", entry.role, entry.content)
-                                            })
-                                            .collect::<Vec<_>>();
-                                        if outputs
-                                            .send(RuntimeOutput::HistoryRestored {
-                                                entries: restored,
-                                            })
-                                            .await
-                                            .is_err()
-                                        {
-                                            return RuntimeOutput::Error(
-                                                "Desktop history surface closed during restore"
-                                                    .into(),
-                                            );
-                                        }
-                                    }
-                                    Ok(_) => {}
-                                    Err(error) => {
-                                        return RuntimeOutput::Error(format!(
-                                            "durable transcript restore failed: {error}"
-                                        ));
-                                    }
+                            let history = match durable_session.as_ref()
+                                .map(|session| session.transcript(None, 200))
+                                .transpose()
+                            {
+                                Ok(Some(entries)) if !entries.is_empty() => {
+                                    Some(RuntimeOutput::HistoryRestored {
+                                        entries: entries.into_iter()
+                                            .map(|entry| format!("{}: {}", entry.role, entry.content))
+                                            .collect(),
+                                    })
                                 }
-                            }
+                                Ok(_) => None,
+                                Err(error) => return RuntimeOutput::Error(format!(
+                                    "durable transcript restore failed: {error}"
+                                )),
+                            };
                             let work_source = durable_session.as_ref().and_then(|session| {
                                 durable_identity
                                     .as_ref()
@@ -1287,8 +1305,17 @@ impl RuntimeHost {
                                 Some(session) => builder.durable_session(session),
                                 None => builder,
                             };
+                            let managed = batch.is_some();
+                            let startup = async move {
+                                match batch {
+                                    Some(batch) => builder.build_with_languages(
+                                        batch.store, batch.approvals, CancellationToken::new(),
+                                    ).await,
+                                    None => builder.build_async().await,
+                                }
+                            };
                             let (built, queued) = match prepare_host_startup(
-                                builder.build_async(),
+                                startup,
                                 &mut command_rx,
                                 &outputs,
                             )
@@ -1299,6 +1326,21 @@ impl RuntimeHost {
                             };
                             match built {
                                 Ok(handle) => {
+                                    if managed && !queued.is_empty() {
+                                        return stop_host(handle).await;
+                                    }
+                                    // A failed admission must not append history on every retry.
+                                    if let Some(history) = history
+                                        && outputs.send(history).await.is_err()
+                                    {
+                                        return stop_host(handle).await;
+                                    }
+                                    // The UI holds the first message until it sees this exact host.
+                                    if managed && outputs.try_send(
+                                        RuntimeOutput::Language(languages::Update::Selected(handle.managed_languages()))
+                                    ).is_err() {
+                                        return stop_host(handle).await;
+                                    }
                                     run_host(
                                         queued,
                                         command_rx,
@@ -1313,6 +1355,7 @@ impl RuntimeHost {
                                     )
                                     .await
                                 }
+                                Err(_) if managed => languages::reject(&outputs),
                                 Err(error) => RuntimeOutput::Error(error.to_string()),
                             }
                         });
@@ -1660,6 +1703,11 @@ async fn run_host(
                     }
                 }
                 if refresh_work {
+                    let selected = handle.managed_languages();
+                    if !selected.is_empty()
+                        && pending.push(RuntimeOutput::Language(languages::Update::Selected(selected))).is_err() {
+                        return overflow_host(handle).await;
+                    }
                     let work = load_work_projection(work_source.clone()).await;
                     if pending
                         .push(RuntimeOutput::WorkProjection {

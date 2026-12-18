@@ -99,6 +99,11 @@ report to check bounded cleanup. A worker that exceeds the deadline can still ho
 version lease until it exits. Check [uninstall guidance](LOCAL-BUNDLES.md#uninstall-one-bundle)
 before removing files. A new runtime always requires new consent.
 
+The [live Desktop host](../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task)
+uses this API for a new or restored durable task. Its private review runs before the first
+submission. Each new host requires fresh choices. The SDK leaves this presentation and
+the five-minute response deadline to Desktop. Other embedders supply their own private UI.
+
 ### Desktop executor domain contract
 
 A host can implement the async public trait `talos_core::computer::ComputerExecutor` and pass a reference to a caller expecting `&dyn ComputerExecutor`. Parse original bytes with `ComputerRequest::parse` before dispatch. The request and response vocabulary is in [ADR-111](../decisions/111-computer-executor-domain-contract.md). Default runtime composition advertises no desktop tool. Native desktop access needs a separately admitted host and backend.

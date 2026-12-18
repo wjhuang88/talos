@@ -168,6 +168,7 @@ async fn exercise_auto(enabled: bool, allow: bool) {
         workspace.0.clone(),
         None,
         None,
+        Vec::new(),
         Some(observed.clone()),
     )
     .expect("host starts");

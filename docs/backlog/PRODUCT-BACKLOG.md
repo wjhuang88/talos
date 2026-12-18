@@ -10,7 +10,7 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[PLUGIN-002-U](active/PLUGIN-002-U-desktop-languages.md) / [I394](../iterations/I394-desktop-languages.md) enters In Progress on merge of #1407 for installed languages in a live Desktop task under #1189. [Required reads](active/PLUGIN-002-U-desktop-languages.md#required-reads).
+[PLUGIN-002-U](active/PLUGIN-002-U-desktop-languages.md) / [I394](../iterations/I394-desktop-languages.md) is in Review after claim #1407 for installed languages in a live Desktop task under #1189. [Required reads](active/PLUGIN-002-U-desktop-languages.md#required-reads).
 
 [PLUGIN-002-T](active/PLUGIN-002-T-sdk-languages.md) / [I393](../iterations/I393-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime. [Required reads](active/PLUGIN-002-T-sdk-languages.md#required-reads).
 

@@ -82,6 +82,15 @@ The application needs a new choice for each runtime, even if you used `bundle re
 The SDK reads local state. Use the operator commands below for changes and restart the
 application after approving a new version.
 
+## Use a package in Desktop
+
+In [live mode](../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task),
+select Rust, Python or both before sending the first message or resuming a task.
+Desktop checks the default private store and asks once per selected package. Verify the
+initial fingerprint independently. The task shows the pinned versions and the last
+observed guest state. Settings shows the current installation, which can change during
+the task. Close or switch tasks to release the pinned versions and choose again.
+
 ## Choose an installed language
 
 Use a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the single-language packages first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.

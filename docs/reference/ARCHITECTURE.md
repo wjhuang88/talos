@@ -795,6 +795,14 @@ language routes even during a graceful turn, discards late results and bounds th
 for retained tool contexts. Observations and control handles keep no version lease after
 the last operation. The embedding application owns the consent UI and session identity.
 
+[ADR-142](../decisions/142-desktop-languages.md) applies this path to new and resumed
+[Desktop tasks](../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task).
+The live host uses its Tokio executor and the default private user store. GPUI presents a
+private request per package with a single-use reply channel. The current host generation
+must return the verified batch before the window releases the initial prompt. Resuming
+restores durable conversation history with fresh choices. Settings inspection, tool
+approval and language selection have separate lifetimes.
+
 [ADR-131](../decisions/131-installed-publisher.md) adds [offline publisher inspection](LOCAL-BUNDLES.md#check-the-publisher-offline)
 in `talos_plugin::signed::publisher`. It shares the locked inventory and single-language profile
 with session admission. It rechecks the selected receipt and TBND, inventory, policy and expiry
