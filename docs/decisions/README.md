@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [143: Allocator neutrality](143-allocator-neutrality.md) | Proposed | #1414 decision-only; host allocator choice and explicit memory ownership; no runtime or native execution authorization. |
 | [138: GitHub Release assets](138-github-bundle-delivery.md) | Accepted | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |
 | [137: Signed offline native Bundles](137-native-offline.md) | Accepted | #1189 [I388](../iterations/I388-native-offline.md) under #1387 for automatic host matching, inactive storage and rollback. No native execution. |
 | [142: Installed languages in Desktop](142-desktop-languages.md) | Accepted | #1189 [I394](../iterations/I394-desktop-languages.md) for explicit per-task decisions under #1407. |
