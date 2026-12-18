@@ -338,7 +338,7 @@ jobs:
     runs-on: windows-latest
     # Desktop validation runs independently; this job retains all workspace gates.
     # Individual validation steps retain their own timeout limits.
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     env:
       TALOS_TEST_CHECKPOINT_FIXTURE: ${{ needs.classify-changes.outputs.checkpoint_fixture || 'full' }}
