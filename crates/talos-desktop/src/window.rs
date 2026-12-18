@@ -1074,7 +1074,11 @@ impl DesktopWindow {
             .on_key_down(
                 cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
                     if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                        if matches!(command, Command::SubmitLive | Command::ResumeTask(_) | Command::DecideLanguage(..) | Command::ToggleLanguage(_)) {
+                        // A checkbox uses GPUI's single click on key release.
+                        if matches!(command, Command::ToggleLanguage(_)) {
+                            return;
+                        }
+                        if matches!(command, Command::SubmitLive | Command::ResumeTask(_) | Command::DecideLanguage(..)) {
                             window.prevent_default();
                             if event.is_held {
                                 cx.stop_propagation();
