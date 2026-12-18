@@ -1,6 +1,10 @@
 # PLUGIN-002-B Standalone Test Kit binary distribution
 
-Status: Review. [Stage 1](PLUGIN-002-A-wasm-testkit.md) reached main in #1282. Claim #1284 covers the release workflow in #1285 and the remaining binary handoff.
+Status: Complete
+
+Completion Commit: bd9248f79a5dab4fd004543553781aefd23b33de
+
+[Stage 1](PLUGIN-002-A-wasm-testkit.md) reached main in #1282. Claim #1284 covered the release workflow in #1285 and the binary handoff.
 
 Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 
@@ -8,7 +12,7 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Standalone Test Kit binary build, release and consumer handoff |
@@ -17,8 +21,8 @@ Source: [PLUGIN-002 / #1189](PLUGIN-002-official-bundle-delivery.md).
 | Governance Claim PR | #1284 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer selected the official Bundle delivery scope in #1189; record exact-head governance checks and the merge decision in the claim PR |
-| Implementation PR | #1285 |
-| Last Updated | 2026-12-17 |
+| Implementation PR | #1285, #1413 |
+| Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Hand off immutable binary URLs, supported targets, host contract range and digests to the receiving repository. |
 
 ## Deliverable and acceptance
@@ -29,7 +33,45 @@ In a clean directory without a Talos checkout, use the downloaded executable to 
 
 Schema 2 archive validation, signed Bundle publication, selection of an official storage provider and production trust decisions remain with the parent delivery stages. This slice publishes the tool with its actual supported contract and records that limit in the release metadata.
 
-[I367](../../iterations/I367-tbnd.md) supersedes the pre-release ZIP input. For a new handoff require the [TBND qualification record](../../../crates/talos-plugin-testkit/README.md) on each platform. Preserve the earlier run below as historical directory-mode evidence. Publication remains deferred by the maintainer.
+[I367](../../iterations/I367-tbnd.md) supersedes the pre-release ZIP input. For a new handoff require the [TBND qualification record](../../../crates/talos-plugin-testkit/README.md) on each platform. Preserve the earlier run below as historical directory-mode evidence. The maintainer authorized preview publication under REL-0120.
+
+## Published binaries and consumer acceptance on 2026-12-18
+
+[REL-0120](../../tasks/2026-12-18-v0120-preview.md#published-preview-2-on-2026-12-18)
+published [v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2)
+from the completion commit. The [release run](https://github.com/wjhuang88/talos/actions/runs/50236132740)
+passed all five platform jobs. Each runner built the standalone executable with
+the committed lock, qualified it before upload and recorded its contract. The
+downloaded binaries and JSON files matched the build outputs byte for byte.
+Use the [author verification steps](../../../crates/talos-plugin-testkit/README.md#release-binaries)
+and compare each download against its own row. The byte count links to the original record.
+
+| Executable by target | Bytes | Executable SHA-256 |
+|---|---|---|
+| [aarch64-apple-darwin](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-aarch64-apple-darwin) | [11776528](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-aarch64-apple-darwin.json) | `dcfbaab7b4a68efab5bf9a82e2d4497526cba0655eb0f79e4ec4aa799beddf2d` |
+| [aarch64-unknown-linux-musl](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-aarch64-unknown-linux-musl) | [11868824](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-aarch64-unknown-linux-musl.json) | `f167b497e473f00a750e03e364468c0892c62b10fc7c0de84dcc7349c321db8d` |
+| [x86_64-apple-darwin](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-x86_64-apple-darwin) | [15208936](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-x86_64-apple-darwin.json) | `3849a957132a118d9bbce75ff32a71023d95639c312512b32dce7137018a49d1` |
+| [x86_64-pc-windows-msvc](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-x86_64-pc-windows-msvc.exe) | [18077184](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-x86_64-pc-windows-msvc.exe.json) | `02db78dada486fd9c1076121c5326501c5a8d1fd54646800e4fa4bb73e9e9426` |
+| [x86_64-unknown-linux-musl](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-x86_64-unknown-linux-musl) | [16538824](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.2/talos-plugin-testkit-x86_64-unknown-linux-musl.json) | `005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f` |
+
+All five support directory schema 1, TBND 1, language manifest 3 and language
+ABI 1 and 2 for `validate`, `test` and `verify`. The fourth command,
+`inspect-native`, inspects schema 4 without executing a helper.
+
+[Plugin PR #92](https://github.com/wjhuang88/talos-plugins/pull/92) pinned the
+Linux x86_64 musl record. The [first pinned main run](https://github.com/wjhuang88/talos-plugins/actions/runs/50249060028)
+passed all five jobs at `655a6e82dbb75314f4d950461f70d92b26844f8f`.
+The [receiving evidence](https://github.com/wjhuang88/talos-plugins/blob/78c4f4a0b15773f7c0d331d45f897fa5b9eadc0e/docs/tasks/language-extraction.md#published-kit-record)
+records the nine offline Kit inputs, 20 files per run and host installation and
+rollback using disposable test roots.
+
+In an isolated Linux x86_64 directory without a checkout, network or tools on
+PATH, the downloaded Kit accepted the Rust and Python development directories
+from that main run with all three language commands. Flipping one bit in the
+last byte of each copy of `provider.wasm` made all six calls exit 1 with
+`bundle artifact digest mismatch`. The original downloads stayed read-only.
+This completes the tool handoff. Signed plugin publication, production trust
+and first-run delivery remain open under [#1189](https://github.com/wjhuang88/talos/issues/1189).
 
 ## Release record checks on 2026-12-15
 
