@@ -40,7 +40,7 @@
       <header class="talos-lead">
         <h1>Install</h1>
         <p>The default installer selects the latest stable release. To try
-          <code>v0.12.0-preview.1</code>, check for your platform on
+          <code>v0.12.0-preview.2</code>, check for your platform on
           <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
           and pin the full tag as shown below. Older scripts can select previews automatically.</p>
       </header>
@@ -64,12 +64,12 @@
         </p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.1 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version</code></pre>
         </div>
         <p>For Windows x86_64 PowerShell:</p>
         <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.1'
+          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION</code></pre>

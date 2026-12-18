@@ -100,6 +100,8 @@ async fn live_worker_prevents_success_and_early_unlock() {
         command_tx,
         event_rx,
         coordinator,
+        #[cfg(feature = "managed-languages")]
+        languages: None,
         primary_drop_armed: true,
     };
     let options = ShutdownOptions::interrupt(Duration::from_secs(5)).expect("options");

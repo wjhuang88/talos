@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-18 - Keep the annotated tag during release checkout
+
+- Trigger: [Preview 1](https://github.com/wjhuang88/talos/actions/runs/50225817312) reached the release gate with a valid annotated tag on origin.
+- Symptom: The runner saw a commit where the gate expected a tag object.
+- Root cause: Checkout v4 compared the tag object ID to the event commit SHA and fetched the commit into the local tag ref.
+- Fix: Check out the event SHA with full history, resolve the tag separately and compare its commit to the push event.
+- Prevention: Rehearse tag resolution after checkout and omit failed tags from release comparisons.
+- Promoted to rule/check: [Release source verification](.github/workflows/release.yml).
+
 ## 2026-12-18 - Move focus when a private decision replaces Send
 
 - Trigger: A user held Enter on Send with an unavailable language selected.

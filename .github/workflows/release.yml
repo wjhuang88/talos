@@ -38,6 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Fetch tags intact. A tag checkout can replace the local tag object
+          # with the event commit when checkout compares their different SHAs.
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Resolve immutable release source
         id: target
@@ -46,8 +49,15 @@ jobs:
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-][A-Za-z0-9.-]+)?$ ]]
           ref="refs/tags/$RELEASE_TAG"
-          test "$(git cat-file -t "$ref")" = tag
+          if [[ "$(git cat-file -t "$ref")" != tag ]]; then
+            echo "Expected an annotated tag at $ref" >&2
+            exit 1
+          fi
           commit=$(git rev-parse "$ref^{commit}")
+          if [[ "$GITHUB_EVENT_NAME" == push && "$commit" != "$GITHUB_SHA" ]]; then
+            echo "Release tag does not match the pushed commit" >&2
+            exit 1
+          fi
           git merge-base --is-ancestor "$commit" origin/main
           kit=$(bash scripts/plugin_testkit_required.sh afc34a40f7a0827646d05b1adf00091a618f6404 "$commit")
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
@@ -312,12 +322,21 @@ jobs:
 
       - name: Build release notes
         env:
+          GH_TOKEN: ${{ github.token }}
           HAS_KIT: ${{ needs.gate.outputs.kit }}
           IS_PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           set -euo pipefail
           TAG="${RELEASE_TAG}"
-          PREVIOUS_TAG="$(git describe --abbrev=0 --match 'v*' HEAD^ || true)"
+          # Immutable failed tags have no release and must not truncate the comparison.
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')
+          PREVIOUS_TAG=""
+          while IFS= read -r previous; do
+            if grep -Fxq "$previous" <<< "$published"; then
+              PREVIOUS_TAG="$previous"
+              break
+            fi
+          done < <(git tag --merged HEAD^ --list 'v*' --sort=-creatordate)
           RELEASE_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           RAW_URL_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}"
           TAG_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/tag"
