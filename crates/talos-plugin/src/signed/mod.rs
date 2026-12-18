@@ -10,6 +10,7 @@ pub mod native;
 pub mod policy;
 mod profile;
 pub mod publisher;
+pub mod refresh;
 #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 pub mod session;
 mod store;
@@ -677,6 +678,18 @@ fn commit_plan<G>(
     next.publish(base, &bytes, &state, guard, enter)
 }
 
+fn eligibility(index: &profile::Envelope, selection: &Selection) -> &'static str {
+    let release = &selection.current.release;
+    if index
+        .select(&release.custom.version)
+        .is_ok_and(|target| target == release)
+    {
+        "eligible"
+    } else {
+        "withdrawn"
+    }
+}
+
 /// Local evidence only. An eligible selection is still inactive.
 #[derive(Serialize)]
 pub struct Status {
@@ -708,17 +721,7 @@ pub fn status(
             (Some(trust), Some(s)) => match trust.cached_index(now) {
                 Err(Error::Expired) => "expired",
                 Err(_) => "incomplete",
-                Ok(index) => {
-                    let release = &s.current.release;
-                    if index
-                        .select(&release.custom.version)
-                        .is_ok_and(|t| t == release)
-                    {
-                        "eligible"
-                    } else {
-                        "withdrawn"
-                    }
-                }
+                Ok(index) => eligibility(index, s),
             },
             _ => return Err(Error::State),
         };

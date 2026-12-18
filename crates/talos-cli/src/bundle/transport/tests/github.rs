@@ -68,6 +68,48 @@ async fn request(req: &Download, repo: &Server, cdn: &Server) -> Result<Option<V
     .await?
 }
 
+async fn refresh(
+    req: &Download,
+    release: &str,
+    approval: Option<&str>,
+    repo: &Server,
+    cdn: &Server,
+) -> Result<Value> {
+    let root = req.root.as_ref().expect("private test root");
+    let mut args = vec![
+        "talos",
+        "bundle",
+        "refresh",
+        req.language.name(),
+        "--source",
+        "github",
+        "--release",
+        release,
+        "--root",
+        root.to_str().expect("path"),
+        "--root-sha256",
+        &req.root_sha256,
+    ];
+    if let Some(digest) = approval {
+        args.extend(["--approve", digest]);
+    }
+    let Some(crate::TalosCommand::Bundle {
+        command: BundleCommand::Refresh(args),
+    }) = crate::Cli::try_parse_from(args)?.command
+    else {
+        anyhow::bail!("CLI route")
+    };
+    let client = pair(repo, cdn);
+    tokio::task::spawn_blocking(move || {
+        args.retrieve(
+            ResolutionLimits::default(),
+            CancellationToken::new(),
+            client,
+        )
+    })
+    .await?
+}
+
 // Reuse the same signed inputs as ordinary HTTPS, including real CI downloads.
 pub(super) async fn qualify(repos: &[(Files, String, [&str; 2]); 2]) -> Result<()> {
     let tmp = tempfile::tempdir()?;
@@ -168,6 +210,20 @@ pub(super) async fn qualify(repos: &[(Files, String, [&str; 2]); 2]) -> Result<(
             req.approve = Some(warm["approval_sha256"].as_str().expect("approval").into());
             assert!(request(&req, &repo, &cdn).await?.is_none());
             check_requests(3, false);
+            let installed = snapshot(&root)?;
+            let renewal = refresh(&req, version, None, &repo, &cdn).await?;
+            check_requests(1, false);
+            assert_eq!(renewal["preview"]["operation"], "refresh");
+            assert_eq!(renewal["preview"]["source"], base);
+            assert_eq!(renewal["preview"]["eligibility"], "eligible");
+            assert!(!renewal.to_string().contains(PRIVATE));
+            let digest = hash(&repository::canonical(renewal["preview"].clone()));
+            assert_eq!(renewal["approval_sha256"], digest);
+            assert_eq!(snapshot(&root)?, installed);
+            let result = refresh(&req, version, Some(&digest), &repo, &cdn).await?;
+            check_requests(2, false);
+            assert_eq!(result["refreshed"], renewal["preview"]);
+            assert_eq!(snapshot(&root)?, installed);
             eprintln!(
                 "GitHub {id} {version} SHA-256 {}. Cold 5+4, approved 11+9, warm 15+12",
                 hash(data)

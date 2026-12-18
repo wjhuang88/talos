@@ -119,6 +119,29 @@ Python is optional for this independent check. The Talos commands require no Pyt
 
 Without `--approve`, install and rollback show read-only metadata previews. They do not check candidate bytes at that stage. A non-null `blocked` field means the selection cannot be changed. Only approve such a preview to retain the listed verified trust progress. That command returns an error for the requested selection. A wrong or outdated approval fails before applying it. A consented operation takes a per-Bundle lock, checks the preview again and saves each authenticated update before validating the requested TBND file. If validation fails, the previous selection remains in place. Newer revocations and version constraints can still take effect.
 
+## Refresh an installed language
+
+Use a source build with `bundle refresh`. When a publisher renews or withdraws a language, set `RELEASE` to the exact three-part version of the [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases) that carries the signed index. Your installed version can differ. Set `PIN` to the independently authenticated initial root fingerprint used for this installation. Keep it across root rotations. Use your absolute private `STORE` or omit `--root` throughout for the default. No official language release is available yet.
+
+```bash
+talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN" --root "$STORE"
+```
+
+Substitute `python` and its own release and pin to refresh Python. The command checks the existing selection and local file first. A missing or removed package, a removal marker or a different initial pin stops the request before network access. A disabled package stays disabled. Talos retrieves only the numbered roots, timestamp, snapshot and targets metadata. It handles the validated GitHub asset redirect for each file. This first command writes nothing.
+
+Review the exact release URL, private destination, ID, initial fingerprint, prior selection and trust digest, exclusion, verified roles, signers and earliest expiry. Compare `prior_eligibility` and `eligibility`. A signed empty index or a change in the signed identity of your version means `withdrawn`. The next managed use will be denied. A renewal can make a saved choice usable again on a later launch, subject to policy. A retired session stays retired.
+
+To accept this effect, set `APPROVAL` to the reviewed refresh digest. An installation or session approval cannot authorize this operation.
+
+```bash
+talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN" --root "$STORE" --approve "$APPROVAL"
+talos bundle status talos-language-rust --root "$STORE"
+```
+
+The command verifies the offer again before and under the installation lock. Success returns the reviewed evidence in `refreshed`, including a withdrawal when no versions remain. Only trusted metadata advances. The selected and retained files, policy and saved choices stay in place. The command never runs the guest. Use `bundle list` to check local restrictions.
+
+After interruption, inspect offline status. A verified prefix can survive a failed write. Repeat the preview and review the new digest. Preserve the latest trust record even if eligibility is incomplete. Never copy an older trust file back into the store.
+
 ## Upgrade and roll back
 
 Repeat verification for the synthetic 0.2.1 candidate. After reviewing the new digest, set `UPGRADE_APPROVAL` and install. Reinstalling identical bytes preserves the prior release. Normal installation refuses a downgrade.

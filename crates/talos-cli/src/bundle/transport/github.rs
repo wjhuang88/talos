@@ -1,15 +1,8 @@
 //! GitHub Releases asset mapping for the system downloader (ADR-138).
-use super::{Error, Language, Url, header};
+use super::{Error, Url, header};
 
 pub(super) const ASSETS: &str = "https://release-assets.githubusercontent.com/";
 const REPOSITORY_PATH: &str = "github-production-release-asset/1492908369/";
-
-pub(in crate::bundle) fn github_base(language: Language, version: &str) -> String {
-    format!(
-        "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-{}-v{version}/",
-        language.id()
-    )
-}
 
 // The time-limited query must never be included in an error or receipt.
 // Check the original bytes before URL parsing can discard path segments.

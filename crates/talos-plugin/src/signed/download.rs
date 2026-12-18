@@ -57,6 +57,16 @@ impl Language {
         }
     }
 
+    /// Stable GitHub Releases asset base for an exact numeric tag (ADR-138).
+    /// This identifies a location only. Authenticate the publisher separately.
+    pub fn github_base(self, version: &str) -> Result<String> {
+        super::target::version(version)?;
+        Ok(format!(
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-{}-v{version}/",
+            self.id()
+        ))
+    }
+
     pub(super) fn for_id(id: &str) -> Result<Self> {
         Self::SUPPORTED
             .into_iter()

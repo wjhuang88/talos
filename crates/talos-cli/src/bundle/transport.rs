@@ -8,7 +8,6 @@ use talos_plugin::signed::{Error, download::Language};
 use tokio::sync::oneshot;
 
 mod github;
-pub(super) use github::github_base;
 
 // Two inspections on apply. Each reads up to 64 roots, probes one more,
 // then reads timestamp, snapshot and targets. At most one payload follows.
@@ -44,8 +43,7 @@ impl Client {
             return self.allow_mirror(primary, site);
         }
         if Self::endpoint(primary)?.domain() == Some("github.com") {
-            // The signed planner checks the exact numeric version before any GET.
-            let expected = github_base(language, version);
+            let expected = language.github_base(version)?;
             if primary != expected {
                 return Err(Error::Endpoint);
             }

@@ -67,6 +67,8 @@ pub(crate) enum BundleCommand {
     },
     /// Preview one language over HTTPS. Supply a reviewed approval to install it inactive.
     Download(Download),
+    /// Review a renewal or withdrawal for one installed language. Fetch signed metadata only.
+    Refresh(Refresh),
     /// Verify the signed metadata and entire TBND file without recording trust.
     Verify(ReleaseArgs),
     /// Preview an exact release, or install it with explicit approval.
@@ -124,6 +126,28 @@ pub(crate) struct Download {
     root: Option<PathBuf>,
     /// SHA-256 of the complete operator-reviewed download preview.
     #[arg(long)]
+    approve: Option<String>,
+}
+
+#[derive(Clone, Args)]
+pub(crate) struct Refresh {
+    /// Installed language (rust or python).
+    #[arg(value_parser = language)]
+    language: Language,
+    /// Use the exact talos-plugins GitHub Release.
+    #[arg(long, value_parser = ["github"])]
+    source: String,
+    /// Exact X.Y.Z tag containing the index. Can differ from the installed version.
+    #[arg(long)]
+    release: String,
+    /// Independently authenticated SHA-256 of the same initial root used at install.
+    #[arg(long)]
+    root_sha256: String,
+    /// Absolute private directory. Defaults to ~/.talos/bundles.
+    #[arg(long)]
+    root: Option<PathBuf>,
+    /// Save metadata after reviewing this exact refresh preview.
+    #[arg(long, value_name = "SHA256")]
     approve: Option<String>,
 }
 
@@ -375,6 +399,18 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             }
             return Ok(());
         }
+        BundleCommand::Refresh(args) => {
+            let report = args
+                .retrieve(limits, cancellation, transport::Client::default())
+                .context("refresh failed, inspect bundle status for retained trust progress")?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            if args.approve.is_none() {
+                eprintln!(
+                    "Read only. Review the signed index and its effect before repeating this refresh with --approve SHA256."
+                );
+            }
+            return Ok(());
+        }
         BundleCommand::Download(args) => {
             let result = args
                 .retrieve(limits, cancellation, transport::Client::default())
@@ -502,6 +538,43 @@ fn requests<'a>(
     }
 }
 
+impl Refresh {
+    fn retrieve(
+        &self,
+        limits: ResolutionLimits,
+        cancellation: CancellationToken,
+        mut client: transport::Client,
+    ) -> Result<serde_json::Value> {
+        use signed::refresh;
+        let deadline = tokio::time::Instant::now() + limits.timeout;
+        let root = store_path(&self.root)?;
+        if self.source != "github" {
+            return Err(signed::Error::Endpoint.into());
+        }
+        let base = self.language.github_base(&self.release)?;
+        client.configure((&base, None), self.language, &self.release)?;
+        let request = refresh::Request {
+            root: &root,
+            language: self.language,
+            release: &self.release,
+            pin: &self.root_sha256,
+        };
+        let cancelled = || cancellation.is_cancelled() || tokio::time::Instant::now() >= deadline;
+        let mut get = requests(&mut client, &base, false, &cancellation, deadline);
+        let fetch = |path: &str, limit: usize| get(&base, path, limit);
+        if let Some(approval) = &self.approve {
+            let report = refresh::apply(&request, approval, limits, cancelled, fetch)?;
+            Ok(serde_json::json!({ "refreshed": report }))
+        } else {
+            let preview = refresh::preview(&request, limits, cancelled, fetch)?;
+            Ok(serde_json::json!({
+                "preview": preview,
+                "approval_sha256": preview.approval_digest()?,
+            }))
+        }
+    }
+}
+
 impl Download {
     // Runs only on a blocking worker. No workspace configuration or model
     // state can override this explicit source, destination or initial pin.
@@ -521,7 +594,7 @@ impl Download {
             }
         };
         let base = if self.source == "github" {
-            transport::github_base(self.language, &self.version)
+            self.language.github_base(&self.version)?
         } else {
             canonical(&self.source)
         };
@@ -614,6 +687,40 @@ mod tests {
             assert!(parse(vec!["talos", "--use-language", value]).is_err());
         }
         assert!(parse(vec!["talos", "--bundle-root", "/store"]).is_err());
+    }
+
+    #[test]
+    fn refresh_requires_an_explicit_language_and_exact_github_source() {
+        let mut args = vec![
+            "talos",
+            "bundle",
+            "refresh",
+            "rust",
+            "--source",
+            "github",
+            "--release",
+            "1.0.0",
+            "--root-sha256",
+            "pin",
+        ];
+        crate::Cli::try_parse_from(&args).expect("metadata only");
+        for option in ["--mirror", "--version", "--native"] {
+            let mut extra = args.clone();
+            extra.extend([option, "unexpected"]);
+            assert!(crate::Cli::try_parse_from(extra).is_err());
+        }
+        for (i, value) in [
+            (3, "go"),
+            (5, "https://github.com/"),
+            (5, "local"),
+            (6, "--version"),
+        ] {
+            let mut extra = args.clone();
+            extra[i] = value;
+            assert!(crate::Cli::try_parse_from(extra).is_err());
+        }
+        args.drain(4..6);
+        assert!(crate::Cli::try_parse_from(args).is_err());
     }
 
     #[test]

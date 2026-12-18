@@ -273,6 +273,10 @@ Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安
 Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--mirror`。
 目前尚无正式插件包或预置生产根。普通启动不会下载语言包。
 
+源码构建可用 `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
+[查看已安装语言包的续期或撤回](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)。
+请填写签名索引所在的发布版本。刷新只下载元数据，确认前请核对它对已保存选择的影响。
+
 离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
 用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
 升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。
