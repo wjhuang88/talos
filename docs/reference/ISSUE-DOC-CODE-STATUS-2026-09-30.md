@@ -26,9 +26,13 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-X / #1189 Helper protocol recordings
+
+[PLUGIN-002-X](../backlog/active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) under #1189 becomes active on merge of [#1421](https://github.com/wjhuang88/talos/pull/1421). Talos and the Kit will check recorded helper exchanges offline. Live execution remains separate.
+
 ## PLUGIN-002-W / #1189 GitHub snapshot selection
 
-[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under #1189 is in Review under claim [#1419](https://github.com/wjhuang88/talos/pull/1419). The CLI candidate accepts a GitHub snapshot and an exact language version separately. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) is **Complete** under #1189 in [#1420](https://github.com/wjhuang88/talos/pull/1420) at [`4862e234`](https://github.com/wjhuang88/talos/commit/4862e234e67c4d01938b4e3e43d5fabf6cf12089). A CLI download can select an exact GitHub snapshot and language version separately.
 
 ## PLUGIN-002-V / #1189 Signed metadata refresh
 

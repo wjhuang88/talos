@@ -12,7 +12,9 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
-[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](I396-snapshot-download.md) under #1189 is in Review under claim [#1419](https://github.com/wjhuang88/talos/pull/1419). The CLI candidate accepts a GitHub snapshot and an exact language version separately. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+[PLUGIN-002-X](../backlog/active/PLUGIN-002-X-helper-protocol.md) / [I397](I397-helper-protocol.md) under #1189 becomes active on merge of [#1421](https://github.com/wjhuang88/talos/pull/1421). Talos and the Kit will check recorded helper exchanges offline. Live execution remains separate.
+
+[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](I396-snapshot-download.md) is **Complete** under #1189 in [#1420](https://github.com/wjhuang88/talos/pull/1420) at [`4862e234`](https://github.com/wjhuang88/talos/commit/4862e234e67c4d01938b4e3e43d5fabf6cf12089). A CLI download can select an exact GitHub snapshot and language version separately.
 
 [PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](I395-bundle-refresh.md) is **Complete** under #1189 in [#1418](https://github.com/wjhuang88/talos/pull/1418) at [`46ee39e0`](https://github.com/wjhuang88/talos/commit/46ee39e05bfc83667637bc5384504c5f4148a9ca). The CLI can apply a signed renewal or withdrawal for one installed language.
 

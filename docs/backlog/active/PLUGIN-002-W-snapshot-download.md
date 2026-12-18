@@ -1,6 +1,8 @@
 # PLUGIN-002-W Download a language from a renewed GitHub snapshot
 
-Status: Review
+Status: Complete
+
+Completion Commit: 4862e234e67c4d01938b4e3e43d5fabf6cf12089
 
 [Official delivery](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) under [#1189](https://github.com/wjhuang88/talos/issues/1189) needs a first installation after the original release metadata expires. A publisher can renew the index without changing the eligible package version. [I395](../../iterations/I395-bundle-refresh.md) requires an installed selection. Use a separate download option for this case.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-W select a signed GitHub snapshot independently of the requested language version |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1419 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1419](https://github.com/wjhuang88/talos/pull/1419) established the claim at `c06713bd`. Require independent technical, security and API review of the final commit, both validators, applicable CI and a separate maintainer decision for each PR. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1419](https://github.com/wjhuang88/talos/pull/1419) established the claim at `c06713bd`. [#1420](https://github.com/wjhuang88/talos/pull/1420) records independent technical, security and API review of `1f5b2a43` and the separate maintainer decision after all 12 checks passed. |
+| Implementation PR | #1420 |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify both languages against renewed snapshots in empty stores and preserve original download behavior. Production trust and publication remain under #1189. |
 
@@ -42,3 +44,7 @@ Read [I396](../../iterations/I396-snapshot-download.md), [ADR-138](../../decisio
 ## Candidate verification
 
 The [CLI rehearsal](../../iterations/I396-snapshot-download.md#local-rehearsal) exercised the explicit release with pinned Rust and Python artifacts. The new option selects the index only. A signed index with a different target or no targets cannot supply the requested version. The published preview still needs a matching tag or [offline installation](../../reference/OFFLINE-BUNDLES.md#verify-and-install).
+
+## Delivery evidence
+
+The [implementation](https://github.com/wjhuang88/talos/commit/1f5b2a430d04eaf57cbd77ef0caeb46be894d13f) merged in [#1420](https://github.com/wjhuang88/talos/pull/1420) at [`4862e234`](https://github.com/wjhuang88/talos/commit/4862e234e67c4d01938b4e3e43d5fabf6cf12089). [I396](../../iterations/I396-snapshot-download.md#acceptance-on-2026-12-18) records the two-language rehearsal and the installed CLI limits. Keep [#1189](https://github.com/wjhuang88/talos/issues/1189) open for released-host acceptance with [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80).
