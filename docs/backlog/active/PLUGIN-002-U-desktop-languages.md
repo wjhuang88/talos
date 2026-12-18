@@ -1,6 +1,6 @@
 # PLUGIN-002-U Use installed languages in a Desktop task
 
-Status: Ready / Unclaimed
+Status: In Progress on merge of #1407
 
 A Desktop user can explicitly select installed Rust and Python packages when starting or resuming one live task. Scope belongs to [#1189](https://github.com/wjhuang88/talos/issues/1189) under [stage 3](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership), [I394](../../iterations/I394-desktop-languages.md) and [ADR-142](../../decisions/142-desktop-languages.md).
 
@@ -8,15 +8,15 @@ A Desktop user can explicitly select installed Rust and Python packages when sta
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-U explicit language selection and consent for a new or resumed live Desktop task |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-18 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1407 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | #1407 requires independent UI, security and API review, applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify both live entry points, signed guests, permission denial, local recovery and shutdown. |

@@ -26,6 +26,10 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-U / #1189 Desktop language selection
+
+[PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) enters In Progress under [I394](../iterations/I394-desktop-languages.md) on merge of #1407. Desktop must obtain fresh decisions for new and resumed live tasks.
+
 ## PLUGIN-002-T / #1189 embedded language selection
 
 [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime.

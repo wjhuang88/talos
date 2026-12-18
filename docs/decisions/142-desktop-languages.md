@@ -1,6 +1,6 @@
 # ADR-142 Choose installed languages in a live Desktop task
 
-Status: Proposed for [PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) and [I394](../iterations/I394-desktop-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only upon the reviewed governance merge.
+Status: Proposed for [PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) and [I394](../iterations/I394-desktop-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only on the reviewed merge of [#1407](https://github.com/wjhuang88/talos/pull/1407).
 
 ## Why the task owns the decision
 
