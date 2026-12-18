@@ -1,6 +1,8 @@
 # PLUGIN-002-U Use installed languages in a Desktop task
 
-Status: Review
+Status: Complete
+
+Completion Commit: 98a4322b9f1365ab241d16b24b508369a9e83abd
 
 A Desktop user can explicitly select installed Rust and Python packages when starting or resuming one live task. Scope belongs to [#1189](https://github.com/wjhuang88/talos/issues/1189) under [stage 3](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership), [I394](../../iterations/I394-desktop-languages.md) and [ADR-142](../../decisions/142-desktop-languages.md).
 
@@ -8,7 +10,7 @@ A Desktop user can explicitly select installed Rust and Python packages when sta
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-U explicit language selection and consent for a new or resumed live Desktop task |
@@ -16,10 +18,10 @@ A Desktop user can explicitly select installed Rust and Python packages when sta
 | Source Issue | #1189 |
 | Governance Claim PR | #1407 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1407](https://github.com/wjhuang88/talos/pull/1407) took effect at [664dc8fe](https://github.com/wjhuang88/talos/commit/664dc8fe079a1280051eb475da945a03808e806d). The implementation needs independent UI, security and API review, applicable CI and a separate maintainer decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1407](https://github.com/wjhuang88/talos/pull/1407) took effect at [664dc8fe](https://github.com/wjhuang88/talos/commit/664dc8fe079a1280051eb475da945a03808e806d). [#1409](https://github.com/wjhuang88/talos/pull/1409) passed [independent UI, security and API review](https://github.com/wjhuang88/talos/pull/1409#issuecomment-7826506524) and all [12 checks](https://github.com/wjhuang88/talos/actions/runs/50198371378). The [maintainer decision](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd) records the reviewed commit and tree. |
+| Implementation PR | #1409 |
 | Last Updated | 2026-12-18 |
-| Handoff / Release Condition | Verify both live entry points, signed guests, permission denial, local recovery and shutdown. |
+| Handoff / Release Condition | Accepted both live entry points in [#1409](https://github.com/wjhuang88/talos/pull/1409). Keep #1189 open for release and migration. |
 
 ## Acceptance
 
@@ -37,4 +39,8 @@ Follow [Desktop scheduling](../../decisions/059-desktop-renderer-host-motion-bou
 
 ## Candidate on 2026-12-18
 
-The [live application](../../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task) presents a private review before new and resumed tasks use the SDK. The [local verification record](../../iterations/I394-desktop-languages.md#local-verification-on-2026-12-18) includes the two entry points, denial, local invalidation, upgrade and version protection. Keep this story in Review through independent UI, security and API review, native checks and merge verification. Retain release, production trust, native programs and first setup under their existing owners.
+The [live application](../../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task) presents a private review before new and resumed tasks use the SDK. The [local verification record](../../iterations/I394-desktop-languages.md#local-verification-on-2026-12-18) includes the two entry points, denial, local invalidation, upgrade and version protection. Retain release, production trust, native programs and first setup under their existing owners.
+
+## Acceptance on 2026-12-18
+
+Desktop can use the installed Rust and Python guests in a single new or resumed task after separate decisions. Declining either guest withholds the batch and the queued prompt. Task history carries no approval. The [iteration record](../../iterations/I394-desktop-languages.md#acceptance-on-2026-12-18) links the checks and runtime evidence for [#1409](https://github.com/wjhuang88/talos/pull/1409) at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd).

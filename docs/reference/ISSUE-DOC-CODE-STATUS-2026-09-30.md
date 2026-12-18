@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-U / #1189 Desktop language selection
 
-[PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) enters In Progress under [I394](../iterations/I394-desktop-languages.md) on merge of #1407. Desktop must obtain fresh decisions for new and resumed live tasks.
+[PLUGIN-002-U](../backlog/active/PLUGIN-002-U-desktop-languages.md) is **Complete** under #1189 in [#1409](https://github.com/wjhuang88/talos/pull/1409) at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd). [I394](../iterations/I394-desktop-languages.md#acceptance-on-2026-12-18) covers new and resumed Desktop tasks.
 
 ## PLUGIN-002-T / #1189 embedded language selection
 
