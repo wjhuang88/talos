@@ -241,8 +241,10 @@ impl Dialog {
                 actions.push(Choice::Swap);
             }
             let info = format!(
-                "{text}\nOfficial publisher {}\nFirst {site}\nAlternate {}\nReview contacts these sites for signed metadata only.\nEsc skips. Use /language {name} retry to ask again.",
+                "{text}\nOfficial publisher {}\nPackage {} {}\nFirst {site}\nAlternate {}\nReview contacts these sites for signed metadata only.\nEsc skips. Use /language {name} retry to ask again.",
                 offer.publisher(),
+                self.language.id(),
+                offer.version(),
                 mirror.unwrap_or("none")
             );
             match self.ask(info, actions)? {
@@ -296,7 +298,17 @@ impl Session {
         limits: ResolutionLimits,
     ) -> Result<impl FnMut(&str, &str, usize) -> Response + 'a> {
         let deadline = tokio::time::Instant::now() + limits.timeout;
-        client.configure(sites, language, version)?;
+        // A reviewed GitHub site can renew the index while retaining the package.
+        // configure reconstructs the full URL for this language before any request.
+        let release = match sites.0.strip_prefix("https://github.com/") {
+            Some(path) => path
+                .strip_suffix('/')
+                .and_then(|base| base.rsplit_once("-v"))
+                .map(|(_, tag)| tag)
+                .ok_or(Error::Endpoint)?,
+            None => version,
+        };
+        client.configure(sites, language, release)?;
         Ok(requests(
             client,
             sites.0,

@@ -151,3 +151,69 @@ async fn missing_session_and_unrecognized_language_are_local_reports() {
         assert!(page.choices.is_empty() && page.reply.is_none());
     }
 }
+
+#[tokio::test]
+async fn reviewed_snapshot_can_retain_an_older_package() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?.join("store");
+    let live = live(root.clone(), context());
+    for language in [Language::Rust, Language::Python] {
+        let (text, _, offer) = live.session.local(language)?;
+        assert!(text.contains("No approved official package") && offer.is_none());
+    }
+    assert!(!root.exists());
+    let configure = |language, sites| {
+        let mut client = Client::default();
+        let _fetch = live.session.transport(
+            &mut client,
+            sites,
+            language,
+            "0.3.0",
+            ResolutionLimits::default(),
+        )?;
+        Ok::<_, Error>(())
+    };
+    let rust = "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.1/";
+    let python = "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.1/";
+    let direct = "https://plugins.example.org/repository-v2/";
+    let mirror = "https://mirror.example.org/repository/";
+    configure(Language::Rust, (rust, None))?;
+    configure(
+        Language::Rust,
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/",
+            None,
+        ),
+    )?;
+    configure(Language::Python, (python, None))?;
+    configure(Language::Rust, (direct, None))?;
+    configure(Language::Python, (direct, Some(mirror)))?;
+    for sites in [
+        (python, None),
+        (rust, Some(direct)),
+        (direct, Some(rust)),
+        (
+            "https://github.com/other/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.1/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos/releases/download/bundle-talos-language-rust-v0.3.1/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.03.1/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/latest/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.1/other-v0.3.0/",
+            None,
+        ),
+    ] {
+        assert!(configure(Language::Rust, sites).is_err(), "{sites:?}");
+    }
+    Ok(())
+}
