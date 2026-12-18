@@ -89,6 +89,9 @@ backoff_max_ms = 1
 EOF
 }
 
+# Isolate CLI output assertions from debug-build tracing and host log settings.
+export RUST_LOG=error
+
 printf 'protocol\tmode\texit\n'
 case_index=0
 run_case() {
@@ -158,8 +161,8 @@ assert_not_contains "$LAST_ERR" "response truncated"
 
 run_case openai unknown 1
 assert_exact "$LAST_OUT" $'fixture partial\n'
-assert_contains "$LAST_ERR" "unsupported provider finish_reason"
-assert_contains "$LAST_ERR" "fixture_unknown_reason"
+assert_contains "$LAST_ERR" "unsupported provider finish_reason: unknown"
+assert_not_contains "$LAST_ERR" "fixture_unknown_reason"
 assert_not_contains "$LAST_ERR" "content_filter"
 assert_not_contains "$LAST_ERR" "response truncated"
 
@@ -204,8 +207,8 @@ assert_not_contains "$LAST_ERR" "response truncated"
 
 run_case anthropic unknown 1
 assert_exact "$LAST_OUT" $'fixture partial\n'
-assert_contains "$LAST_ERR" "unsupported provider stop_reason"
-assert_contains "$LAST_ERR" "fixture_unknown_reason"
+assert_contains "$LAST_ERR" "unsupported provider stop_reason: unknown"
+assert_not_contains "$LAST_ERR" "fixture_unknown_reason"
 assert_not_contains "$LAST_ERR" "pause_turn"
 assert_not_contains "$LAST_ERR" "refusal"
 assert_not_contains "$LAST_ERR" "response truncated"

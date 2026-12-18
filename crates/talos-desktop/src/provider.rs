@@ -118,6 +118,10 @@ pub(crate) fn configured_provider(
 }
 
 #[cfg(test)]
+#[path = "../../../tests/fixtures/i340_provider_wire.rs"]
+mod i340_wire;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -160,6 +164,61 @@ mod tests {
         let preview = provider.request_preview(&[]).expect("preview");
         assert!(preview["headers"].get("Authorization").is_some());
         assert!(!preview.to_string().contains("synthetic-i338-host-canary"));
+    }
+
+    #[tokio::test]
+    async fn configured_static_provider_preserves_wire_admission() {
+        use talos_config::{ProviderConfig, ProviderProtocol};
+
+        use super::i340_wire::{self, FAMILIES, Family, KEY, MODES};
+
+        for family in FAMILIES {
+            for mode in MODES {
+                let result = i340_wire::exercise(family, mode, |endpoint| async move {
+                    let mut config = Config {
+                        provider: "fixture".into(),
+                        model: "i340-fixture".into(),
+                        ..Config::default()
+                    };
+                    config.providers.insert(
+                        "fixture".into(),
+                        ProviderConfig {
+                            protocol: match family {
+                                Family::Anthropic => ProviderProtocol::AnthropicMessages,
+                                Family::Chat => ProviderProtocol::OpenAIChat,
+                                Family::Responses => ProviderProtocol::OpenAIResponses,
+                            },
+                            base_url: Some(endpoint),
+                            api_key: Some(KEY.into()),
+                            ..ProviderConfig::default()
+                        },
+                    );
+                    let (provider, _) = configured_provider(&config).expect("Desktop provider");
+                    let preview = provider.request_preview(&[]).expect("preview");
+                    assert!(!preview.to_string().contains(KEY));
+                    let mut events = provider
+                        .stream(&[Message::User {
+                            content: "I340 Desktop configured fixture".into(),
+                        }])
+                        .await
+                        .map_err(|error| error.to_string())?;
+                    let mut text = String::new();
+                    let mut ended = false;
+                    while let Some(event) = events.recv().await {
+                        match event {
+                            AgentEvent::TextDelta { delta } => text.push_str(&delta),
+                            AgentEvent::TurnEnd { .. } => ended = true,
+                            AgentEvent::Error { message } => return Err(message),
+                            _ => {}
+                        }
+                    }
+                    assert!(ended, "expected terminal stream event");
+                    Ok(text)
+                })
+                .await;
+                i340_wire::assert_outcome(mode, result);
+            }
+        }
     }
 
     #[test]

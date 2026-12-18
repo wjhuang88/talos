@@ -538,13 +538,10 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                             .await;
                         return;
                     }
-                    unknown => {
+                    _ => {
                         let _ = tx
                             .send(AgentEvent::Error {
-                                message: format!(
-                                    "unsupported provider finish_reason: {}",
-                                    bounded_terminal_reason(unknown)
-                                ),
+                                message: "unsupported provider finish_reason: unknown".into(),
                             })
                             .await;
                         return;
@@ -644,20 +641,6 @@ pub(crate) async fn parse_sse_stream_with_integrity(
         .await;
 }
 
-fn bounded_terminal_reason(reason: &str) -> String {
-    const MAX_REASON_CHARS: usize = 120;
-    let bounded = reason
-        .chars()
-        .filter(|character| !character.is_control())
-        .take(MAX_REASON_CHARS)
-        .collect::<String>();
-    if bounded.is_empty() {
-        "unknown".into()
-    } else {
-        bounded
-    }
-}
-
 fn finalized_tool_call_id(raw_id: &str, index: usize) -> String {
     if raw_id.is_empty() {
         format!("call_{index}")
@@ -703,19 +686,14 @@ fn extract_openai_usage(data: &Value) -> Option<(u32, u32, u32)> {
 
 fn extract_openai_stream_error(data: &Value) -> Option<String> {
     let error = data.get("error")?;
-    let message = error
-        .get("message")
-        .and_then(Value::as_str)
-        .or_else(|| error.as_str())
-        .unwrap_or("unknown provider stream error");
-    let kind = error.get("type").and_then(Value::as_str);
-
-    Some(match kind {
-        Some(kind) if !kind.is_empty() => {
-            format!("provider stream error ({kind}): {message}")
+    // Only locally defined labels can reach events, history and exports.
+    Some(
+        match error.get("type").and_then(Value::as_str) {
+            Some("server_error") => "provider stream error (server_error)",
+            _ => "provider stream error",
         }
-        _ => format!("provider stream error: {message}"),
-    })
+        .into(),
+    )
 }
 
 #[cfg(test)]
@@ -1330,6 +1308,19 @@ mod tests {
     }
 
     #[test]
+    fn chat_stream_error_discards_unknown_types_and_strings() {
+        for error in [
+            json!("fixture-only"),
+            json!({"type":"fixture-only","message":"fixture-only"}),
+        ] {
+            assert_eq!(
+                extract_openai_stream_error(&json!({"error":error})).as_deref(),
+                Some("provider stream error")
+            );
+        }
+    }
+
+    #[test]
     fn extract_openai_stream_error_reads_object_error() {
         let data = json!({
             "error": {
@@ -1341,7 +1332,7 @@ mod tests {
 
         assert_eq!(
             extract_openai_stream_error(&data),
-            Some("provider stream error (server_error): upstream failed".to_string())
+            Some("provider stream error (server_error)".to_string())
         );
     }
 
@@ -1428,7 +1419,7 @@ mod tests {
         assert_eq!(text, "partial");
         assert_eq!(
             error.as_deref(),
-            Some("provider stream error (server_error): gateway aborted")
+            Some("provider stream error (server_error)")
         );
         assert!(
             !saw_turn_end,
@@ -2734,7 +2725,7 @@ mod i168_terminal_outcome_tests {
         .await;
         let message = terminal_error(&events);
         assert!(message.contains("unsupported provider finish_reason"));
-        assert!(message.contains("fixture_unknown_reason"));
+        assert_eq!(message, "unsupported provider finish_reason: unknown");
         assert!(!message.contains("content_filter"));
         assert!(
             !events
