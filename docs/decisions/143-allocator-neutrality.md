@@ -1,6 +1,7 @@
 # ADR-143: Memory Allocator Neutrality and Ownership Boundary
 
-- Status: Proposed
+- Status: Accepted on reviewed #1414 merge
+- Acceptance: maintainer authorization 2026-12-18; decision content Head `3fae3e1b5f5329e1555a04948b511757b9ff4ec6`, CI #5989 (50232996654) successful, Copilot review PRR_kwDOSrj_LM8AAAABfciOcQ recommends approval with no open issues. Final status-only Head CI, review and CAS remain mandatory before merge.
 - Date: 2026-12-18
 - Decision PR: #1414
 - Related: ADR-072, ADR-079, ADR-137, #1189
