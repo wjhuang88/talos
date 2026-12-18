@@ -273,6 +273,10 @@ Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安
 Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--mirror`。
 目前尚无正式插件包或预置生产根。普通启动不会下载语言包。
 
+如果发布者只续签了索引，源码构建可在 `bundle download` 中分别指定发布版本和包版本。
+例如 `--source github --release 0.3.1 --version 0.3.0` 从 0.3.1 的签名索引中选择 0.3.0 的包。
+请通过独立渠道确认当前发布版本。已发布的 v0.12.0-preview.2 仍要求这两个版本一致。
+
 源码构建可用 `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
 [查看已安装语言包的续期或撤回](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)。
 请填写签名索引所在的发布版本。刷新只下载元数据，确认前请核对它对已保存选择的影响。

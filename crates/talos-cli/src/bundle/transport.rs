@@ -37,13 +37,13 @@ impl Client {
         &mut self,
         (primary, alternate): (&str, Option<&str>),
         language: Language,
-        version: &str,
+        release: &str,
     ) -> Result<(), Error> {
         if let Some(site) = alternate {
             return self.allow_mirror(primary, site);
         }
         if Self::endpoint(primary)?.domain() == Some("github.com") {
-            let expected = language.github_base(version)?;
+            let expected = language.github_base(release)?;
             if primary != expected {
                 return Err(Error::Endpoint);
             }

@@ -1,6 +1,6 @@
 # PLUGIN-002-W Download a language from a renewed GitHub snapshot
 
-Status: In Progress on merge of #1419
+Status: Review
 
 [Official delivery](PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) under [#1189](https://github.com/wjhuang88/talos/issues/1189) needs a first installation after the original release metadata expires. A publisher can renew the index without changing the eligible package version. [I395](../../iterations/I395-bundle-refresh.md) requires an installed selection. Use a separate download option for this case.
 
@@ -16,7 +16,7 @@ Status: In Progress on merge of #1419
 | Source Issue | #1189 |
 | Governance Claim PR | #1419 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Require independent technical, security and API review of the final commit, both validators, applicable CI and a separate maintainer decision for each PR. |
+| Authorization Evidence | [#1419](https://github.com/wjhuang88/talos/pull/1419) established the claim at `c06713bd`. Require independent technical, security and API review of the final commit, both validators, applicable CI and a separate maintainer decision for each PR. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify both languages against renewed snapshots in empty stores and preserve original download behavior. Production trust and publication remain under #1189. |
@@ -38,3 +38,7 @@ Run `talos bundle download rust --source github --release 0.3.1 --version 0.3.0 
 ## Verification and handoff
 
 Read [I396](../../iterations/I396-snapshot-download.md), [ADR-138](../../decisions/138-github-bundle-delivery.md), [ADR-119](../../decisions/119-language-download.md), [ADR-144](../../decisions/144-bundle-refresh.md), [the transport harness](../../../crates/talos-cli/src/bundle/transport/tests/github.rs) and [the operator procedure](../../reference/LANGUAGE-DOWNLOAD.md). Verify both languages in isolated stores over controlled HTTPS. Update CLI help, both READMEs and the operator reference. Keep the published host API, receipt format, trust policy, TUI configuration, first setup and automatic activation out of scope. The [plugin release owner](https://github.com/wjhuang88/talos-plugins/issues/80) owns signed public files. Real publication and removal of the old producer remain with #1189.
+
+## Candidate verification
+
+The [CLI rehearsal](../../iterations/I396-snapshot-download.md#local-rehearsal) exercised the explicit release with pinned Rust and Python artifacts. The new option selects the index only. A signed index with a different target or no targets cannot supply the requested version. The published preview still needs a matching tag or [offline installation](../../reference/OFFLINE-BUNDLES.md#verify-and-install).

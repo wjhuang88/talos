@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [145: Select a GitHub snapshot](145-snapshot-download.md) | Proposed in #1419 | #1189 [I396](../iterations/I396-snapshot-download.md) lets a download name an index separately from its target. |
+| [145: Select a GitHub snapshot](145-snapshot-download.md) | Accepted in #1419 at `c06713bd` | #1189 [I396](../iterations/I396-snapshot-download.md) lets a download name an index separately from its target. |
 | [144: Signed metadata refresh](144-bundle-refresh.md) | Accepted in #1417 at `c0970429` | #1189 [I395](../iterations/I395-bundle-refresh.md) for an explicit renewal or withdrawal of an installed language. |
 | [143: Allocator neutrality](143-allocator-neutrality.md) | Accepted on reviewed #1414 merge | #1414 decision-only; host allocator choice and explicit memory ownership; no runtime or native execution authorization. |
 | [138: GitHub Release assets](138-github-bundle-delivery.md) | Accepted | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |

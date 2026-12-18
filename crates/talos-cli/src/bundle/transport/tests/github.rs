@@ -110,33 +110,236 @@ async fn refresh(
     .await?
 }
 
+async fn release_assets(files: &Files) -> Result<Server> {
+    let flat: Files = files
+        .iter()
+        .map(|(key, data)| {
+            let name = key.split_once('/').expect("repository file").1;
+            (format!("{ASSET}?{PRIVATE}&name={name}"), data.clone())
+        })
+        .collect();
+    Server::at(CDN, move |p| response(&flat, p)).await
+}
+
+async fn release_server(prefix: &str) -> Result<Server> {
+    let expected = prefix.to_owned();
+    Server::at("github.com", move |p| {
+        let name = p.strip_prefix(&expected).expect("exact tag");
+        if name == "2.root.json" {
+            return response(&Files::new(), p);
+        }
+        redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}&name={name}"))
+    })
+    .await
+}
+
+fn check_paths(repo: &Server, cdn: &Server, prefix: &str, rounds: usize, payload: Option<&str>) {
+    let roles = [
+        "1.root.json",
+        "2.root.json",
+        "timestamp.json",
+        "1.snapshot.json",
+        "1.targets.json",
+    ];
+
+    let mut names = roles.repeat(rounds);
+    if let Some(name) = payload {
+        names.push(name);
+    }
+    let paths = |s: &Server| s.take().into_iter().map(|x| x.0).collect::<Vec<_>>();
+    assert_eq!(
+        paths(repo),
+        names
+            .iter()
+            .map(|f| format!("{prefix}{f}"))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        paths(cdn),
+        names
+            .iter()
+            .filter(|f| **f != "2.root.json")
+            .map(|f| format!("{ASSET}?{PRIVATE}&name={f}"))
+            .collect::<Vec<_>>()
+    );
+}
+
+async fn qualify_snapshot(
+    lang: &str,
+    files: &Files,
+    pin: &str,
+    [version, release]: [&str; 2],
+    cdn: &Server,
+) -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = private_root(&tmp)?;
+    let id = format!("talos-language-{lang}");
+    let cli = crate::Cli::try_parse_from([
+        "talos",
+        "bundle",
+        "download",
+        lang,
+        "--source",
+        "github",
+        "--release",
+        release,
+        "--version",
+        version,
+        "--root-sha256",
+        pin,
+        "--root",
+        root.to_str().expect("test path"),
+    ])?;
+    let Some(crate::TalosCommand::Bundle {
+        command: BundleCommand::Download(mut req),
+    }) = cli.command
+    else {
+        anyhow::bail!("download route")
+    };
+    let tag = format!("/wjhuang88/talos-plugins/releases/download/bundle-{id}-v{release}/");
+    let other = tag.replace(release, "0.3.2");
+    let stable = format!("https://github.com{tag}");
+
+    let repo = release_server(&tag).await?;
+    let alternate = release_server(&other).await?;
+    let offer = request(&req, &repo, cdn).await?.expect("preview");
+    check_paths(&repo, cdn, &tag, 1, None);
+    assert_eq!(offer["preview"]["source"], stable);
+    let logical = offer["preview"]["download"]["file"]
+        .as_str()
+        .expect("target");
+    let name = logical.strip_prefix("targets/").expect("target path");
+    let data = &files[logical];
+    assert_eq!(name, format!("{}.{id}-{version}-portable.tbnd", hash(data)));
+    assert!(!offer.to_string().contains(PRIVATE));
+    req.approve = Some(hash(&repository::canonical(offer["preview"].clone())));
+    for (changed, origin, prefix) in [
+        (
+            Download {
+                release: Some("0.3.2".into()),
+                ..req.clone()
+            },
+            &alternate,
+            &other,
+        ),
+        (
+            Download {
+                version: release.into(),
+                ..req.clone()
+            },
+            &repo,
+            &tag,
+        ),
+        (
+            Download {
+                root: Some(root.with_file_name("alternate")),
+                ..req.clone()
+            },
+            &repo,
+            &tag,
+        ),
+    ] {
+        let error = request(&changed, origin, cdn)
+            .await
+            .expect_err("stale consent");
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::Consent)
+        ));
+        check_paths(origin, cdn, prefix, 1, None);
+    }
+    assert!(!root.exists() && !root.with_file_name("alternate").exists());
+    assert!(request(&req, &repo, cdn).await?.is_none());
+    check_paths(&repo, cdn, &tag, 2, Some(name));
+    assert_discovery(&root, &id, version)?;
+    let dir = root.join(&id);
+    let stored = dir.join("versions").join(version);
+    let receipt = fs::read(stored.join("receipt.json"))?;
+    assert_eq!(
+        serde_json::from_slice::<Value>(&receipt)?["https_source"],
+        stable
+    );
+    assert_eq!(fs::read(stored.join("bundle.tbnd"))?, *data);
+
+    req.release = Some("0.3.2".into());
+    req.approve = None;
+    let warm = request(&req, &alternate, cdn).await?.expect("warm preview");
+    assert_eq!(
+        warm["preview"]["source"],
+        format!("https://github.com{other}")
+    );
+    req.approve = Some(hash(&repository::canonical(warm["preview"].clone())));
+    assert!(request(&req, &alternate, cdn).await?.is_none());
+    check_paths(&alternate, cdn, &other, 3, None);
+    // The approved selection follows the new index. The first receipt stays immutable.
+    let selection: Value = serde_json::from_slice(&fs::read(dir.join("selection.json"))?)?;
+    assert_eq!(
+        selection["current"]["https_source"],
+        warm["preview"]["source"]
+    );
+    assert_eq!(fs::read(stored.join("receipt.json"))?, receipt);
+    assert_eq!(fs::read(stored.join("bundle.tbnd"))?, *data);
+    assert_discovery(&root, &id, version)?;
+    eprintln!(
+        "GitHub {id} snapshot {release}, package {version} SHA-256 {}",
+        hash(data)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn snapshot_requires_the_exact_signed_target() -> Result<()> {
+    for lang in ["rust", "python"] {
+        for files in [repository::create(lang, [V1]), repository::create(lang, [])] {
+            let tmp = tempfile::tempdir()?;
+            let root = private_root(&tmp)?;
+            let pin = hash(&files["metadata/1.root.json"]);
+            let mut req = args(lang, &pin, &root, V2)?;
+            req.source = "github".into();
+            req.release = Some("0.3.2".into());
+            let prefix = format!(
+                "/wjhuang88/talos-plugins/releases/download/bundle-talos-language-{lang}-v0.3.2/"
+            );
+            let repo = release_server(&prefix).await?;
+            let cdn = release_assets(&files).await?;
+            let offer = request(&req, &repo, &cdn).await?.expect("blocked preview");
+            assert_eq!(offer["preview"]["blocked"], Error::Ineligible.to_string());
+            assert_eq!(offer["preview"]["proposed_selection"], Value::Null);
+            assert!(!root.exists());
+            req.approve = Some(hash(&repository::canonical(offer["preview"].clone())));
+            let error = request(&req, &repo, &cdn)
+                .await
+                .expect_err("unavailable target");
+            assert!(matches!(
+                error.downcast_ref::<Error>(),
+                Some(Error::Ineligible)
+            ));
+            check_paths(&repo, &cdn, &prefix, 3, None);
+            let dir = root.join(format!("talos-language-{lang}"));
+            assert!(dir.join("trust.json").is_file());
+            assert!(!dir.join("selection.json").exists() && !dir.join("versions").exists());
+
+            if files.keys().any(|path| path.starts_with("targets/")) {
+                qualify_snapshot(lang, &files, &pin, [V1, V2], &cdn).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
 // Reuse the same signed inputs as ordinary HTTPS, including real CI downloads.
 pub(super) async fn qualify(repos: &[(Files, String, [&str; 2]); 2]) -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = private_root(&tmp)?;
     for (lang, (files, pin, versions)) in ["rust", "python"].into_iter().zip(repos) {
         let id = format!("talos-language-{lang}");
-        let flat: Files = files
-            .iter()
-            .map(|(key, data)| {
-                let name = key.split_once('/').expect("repository file").1;
-                (format!("{ASSET}?{PRIVATE}&name={name}"), data.clone())
-            })
-            .collect();
-        let cdn = Server::at(CDN, move |p| response(&flat, p)).await?;
+        let cdn = release_assets(files).await?;
+        qualify_snapshot(lang, files, pin, *versions, &cdn).await?;
         for version in *versions {
             let prefix =
                 format!("/wjhuang88/talos-plugins/releases/download/bundle-{id}-v{version}/");
             let base = format!("https://github.com{prefix}");
-            let expected = prefix.clone();
-            let repo = Server::at("github.com", move |p| {
-                let name = p.strip_prefix(&expected).expect("exact tag");
-                if name == "2.root.json" {
-                    return response(&Files::new(), p);
-                }
-                redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}&name={name}"))
-            })
-            .await?;
+            let repo = release_server(&prefix).await?;
             let mut req = args(lang, pin, &root, version)?;
             req.source = "github".into();
             let before = snapshot(&root)?;
@@ -150,34 +353,8 @@ pub(super) async fn qualify(repos: &[(Files, String, [&str; 2]); 2]) -> Result<(
             let data = &files[logical];
             let name = logical.strip_prefix("targets/").expect("target path");
             assert_eq!(name, format!("{}.{id}-{version}-portable.tbnd", hash(data)));
-            let roles = [
-                "1.root.json",
-                "2.root.json",
-                "timestamp.json",
-                "1.snapshot.json",
-                "1.targets.json",
-            ];
-            let check_requests = |rounds: usize, payload: bool| {
-                let mut names = roles.repeat(rounds);
-                if payload {
-                    names.push(name);
-                }
-                let paths = |s: &Server| s.take().into_iter().map(|x| x.0).collect::<Vec<_>>();
-                assert_eq!(
-                    paths(&repo),
-                    names
-                        .iter()
-                        .map(|f| format!("{prefix}{f}"))
-                        .collect::<Vec<_>>()
-                );
-                assert_eq!(
-                    paths(&cdn),
-                    names
-                        .iter()
-                        .filter(|f| **f != "2.root.json")
-                        .map(|f| format!("{ASSET}?{PRIVATE}&name={f}"))
-                        .collect::<Vec<_>>()
-                );
+            let check_requests = |rounds, payload: bool| {
+                check_paths(&repo, &cdn, &prefix, rounds, payload.then_some(name))
             };
             check_requests(1, false);
             req.source = base.clone();
@@ -276,7 +453,21 @@ async fn malformed_release_or_mirror_fails_before_contact() -> Result<()> {
     ] {
         req.version = version.into();
         assert!(invoke(&req, &server).await.is_err());
+        req.release = Some(V2.into());
+        assert!(invoke(&req, &server).await.is_err());
+        req.version = V1.into();
+        req.release = Some(version.into());
+        assert!(invoke(&req, &server).await.is_err());
+        req.release = None;
     }
+    req.release = Some(V2.into());
+    for source in [BASE, url.as_str()] {
+        req.source = source.into();
+        assert!(invoke(&req, &server).await.is_err());
+    }
+    req.source = "github".into();
+    req.mirror = Some(BASE.into());
+    assert!(invoke(&req, &server).await.is_err());
     assert!(server.take().is_empty());
     assert!(!root.exists());
     Ok(())

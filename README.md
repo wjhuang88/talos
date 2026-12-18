@@ -191,6 +191,11 @@ use `--source github` with the exact version and independent root fingerprint. T
 one verified asset redirect automatically. Omit `--mirror` on this route.
 No official package or production root is available yet. Startup does not fetch language packages.
 
+If the publisher renews the index in a new release, a source build accepts
+`--source github --release 0.3.1 --version 0.3.0` on `bundle download` to install the
+exact 0.3.0 package from that 0.3.1 snapshot. Confirm the current release independently.
+In v0.12.0-preview.2 the tag version must match the package version.
+
 In a source build, run `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
 to [review a renewal or withdrawal](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)
 for an installed language. Choose the release containing the signed index. Review the effect on
