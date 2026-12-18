@@ -4,6 +4,16 @@
 
 Define the testing strategy and requirements for the Talos project.
 
+## Allocator Compatibility
+
+For allocator-related changes, test affected executable targets and a downstream SDK consumer
+with its own supported allocator. Where native module boundaries exist, test heterogeneous
+allocation domains, alignment, empty buffers, error/cancellation cleanup and module lifetime.
+For process and Wasm plugins test the existing transport or guest-memory ownership contract.
+Use native platform execution where required and memory diagnostics where supported; do not
+claim unexecuted combinations passed. No new allocator dependency or unconditional CI matrix
+is required by this documentation alone.
+
 ## Testing Layers
 
 ### Unit Tests

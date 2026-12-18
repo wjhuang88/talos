@@ -16,6 +16,17 @@ Talos follows the Pi-inspired principle of building the simplest possible core a
 3. **Abstractions emerge from implementation**: Traits are extracted when a second implementation appears, not designed upfront for hypothetical future needs.
 4. **File-based by default**: Everything human-editable stays as files (TOML, Markdown, JSONL). Databases only when queries demand it.
 
+## Allocator Neutrality and Memory Ownership
+
+Allocator selection belongs to the final executable or embedding host, not reusable
+libraries or protocol contracts. Independently linked native modules may have distinct
+allocation domains; allocation and release must remain paired, including layout and alignment.
+Native ABI contracts use caller-owned buffers or opaque handles with owner-provided release
+operations, never Rust-owned containers across an unstable ABI. Process and Wasm plugins retain
+their existing transport and guest-memory contracts (ADR-072 and ADR-079). This constraint
+applies to #1189 without authorizing native execution or changing existing plugin protocols.
+See AGENTS.md Hard Constraint 11.
+
 ## System Overview
 
 The system operates as a stateful turn loop. It processes user input by orchestrating LLM calls, tool executions, and context management. Safety is enforced at every layer, from permission checks to sandboxed execution.

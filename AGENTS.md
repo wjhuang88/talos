@@ -37,6 +37,19 @@ These are immutable facts that every change must respect:
     `./scripts/release_preflight.sh vX.Y.Z`; do not substitute an ad-hoc command set. A failed tag
     is immutable: fix the source and publish a new patch tag instead of moving or force-pushing it.
 
+11. **Allocator neutrality and ownership.** Reusable library crates (including Core, SDK and
+    provider interfaces) must not declare or force a global allocator, including through
+    dependency features. The final executable or embedding host owns that choice. Independently
+    linked modules may use different allocators; memory must be released through its originating
+    allocation domain or an explicitly compatible allocation/deallocation contract, including
+    layout and alignment. FFI and native plugin boundaries must use caller-owned buffers,
+    opaque handles with owner-provided release functions, or explicit allocator contracts;
+    never transfer Rust-owned String, Vec or Box through an unstable native ABI. Process and
+    Wasm boundaries use their defined transport/guest-memory protocols. Allocator changes must
+    preserve upstream and downstream compatibility and be validated for affected platforms,
+    ownership, error paths and module lifetime. Native dependencies, symbol interposition and
+    unsafe code remain subject to existing ADR and review requirements.
+
 ## Coding Behavior
 
 ### Accuracy Over Approval
