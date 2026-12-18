@@ -45,7 +45,7 @@ inspect, extend, and operate from their own machine. It combines a terminal UI, 
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
-This workspace targets [`v0.12.0-preview.1`](docs/releases/v0.12.0-preview.1.md).
+This workspace targets [`v0.12.0-preview.2`](docs/releases/v0.12.0-preview.2.md).
 The installers on `main` select the [latest stable release](https://github.com/wjhuang88/talos/releases/latest)
 by default. To try the preview, first check [GitHub Releases](https://github.com/wjhuang88/talos/releases)
 for your platform and use the [pinned install commands](#install). Older installer scripts
@@ -249,7 +249,7 @@ still apply. The first permitted symbol query initializes the matching guest.
 
 ## Current Release Boundary
 
-`v0.12.0-preview.1` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.12.0-preview.2` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
@@ -318,12 +318,12 @@ and set the full tag explicitly. Back up `~/.talos` and any separate bundle stor
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.1 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.1'
+$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -1636,7 +1636,7 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.1
+./scripts/release_preflight.sh v0.12.0-preview.2
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
@@ -1646,7 +1646,7 @@ The release workflow uses native Linux, macOS and Windows runners.
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.1.md) for compatibility details.
+lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.2.md) for compatibility details.
 
 ## Project Status
 

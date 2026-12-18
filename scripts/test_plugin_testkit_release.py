@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import subprocess
 import tempfile
+import textwrap
 import tomllib
 import unittest
 from unittest.mock import patch
@@ -157,6 +158,53 @@ class TestKitRelease(unittest.TestCase):
                     with patch("package_plugin_testkit.subprocess.run", side_effect=inspect):
                         with self.assertRaisesRegex(ValueError, f"{action}.*{identity}"):
                             check_archive("kit", Path(tmp), identity, providers)
+
+    def test_release_gate_preserves_the_tag_and_checks_the_push_commit(self):
+        repo = Path(__file__).resolve().parents[1]
+        workflow = (repo / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        checkout, gate = workflow.split("      - name: Resolve immutable release source\n")
+        # Checkout v4 can fetch the peeled commit into the local tag ref when
+        # given a tag push implicitly. A full-history SHA checkout preserves it.
+        inputs = checkout.split("uses: actions/checkout@v4\n")[-1]
+        self.assertIn("ref: ${{ github.sha }}", inputs)
+        self.assertIn("fetch-depth: 0", inputs)
+        script = textwrap.dedent(gate.split("run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                    cwd=tmp, text=True,
+                ).strip()
+
+            git("init", "-q")
+            git("commit", "-qm", "base", "--allow-empty")
+            base = git("rev-parse", "HEAD")
+            git("commit", "-qm", "release", "--allow-empty")
+            head = git("rev-parse", "HEAD")
+            git("update-ref", "refs/remotes/origin/main", head)
+            tag = "v1.0.0-preview.2"
+            git("tag", "-a", tag, "-m", "preview")
+            git("tag", "v1.0.0-preview.3")
+            (Path(tmp) / "scripts").mkdir()
+            source = repo / "scripts/plugin_testkit_required.sh"
+            (Path(tmp) / "scripts" / source.name).write_bytes(source.read_bytes())
+            script = re.sub(r"(plugin_testkit_required\.sh )[0-9a-f]{40}", r"\g<1>" + base, script)
+            output = Path(tmp) / "output"
+            for name, event, sha, ok in (
+                (tag, "push", head, True),
+                (tag, "push", base, False),
+                ("v1.0.0-preview.3", "push", head, False),
+                (tag, "workflow_dispatch", base, True),
+            ):
+                with self.subTest(tag=name, event=event, sha=sha):
+                    output.write_text("")
+                    result = subprocess.run(
+                        ["bash", "-ec", script], cwd=tmp, capture_output=True, text=True, timeout=10,
+                        env={**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_SHA": sha,
+                             "RELEASE_TAG": name, "GITHUB_OUTPUT": str(output)},
+                    )
+                    self.assertEqual(result.returncode == 0, ok, result.stderr)
+                    self.assertEqual(output.read_text().splitlines(), ["kit=true", f"commit={head}"] if ok else [])
 
     def test_only_older_recovery_can_skip_kit(self):
         gate = Path(__file__).resolve().with_name("plugin_testkit_required.sh")

@@ -39,7 +39,7 @@
     <main id="main" class="talos-main">
       <header class="talos-lead">
         <h1>安装</h1>
-        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.1</code> 时，请先在
+        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.2</code> 时，请先在
           <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
           确认对应平台的附件已发布，再按下方示例指定完整标签。请使用本页的新版安装器，旧脚本可能自动选中预览版。</p>
       </header>
@@ -64,12 +64,12 @@
         </p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.1 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version</code></pre>
         </div>
         <p>Windows x86_64 PowerShell：</p>
         <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.1'
+          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION</code></pre>

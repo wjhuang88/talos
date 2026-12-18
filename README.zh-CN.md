@@ -38,7 +38,7 @@ Talos 是一个 Rust 原生的本地编码 Agent，面向希望在自己机器�
 运行时的开发者。它提供终端 UI、模型提供商适配、会话历史、内置编码工具、显式权限控制、
 运行时 Skills、MCP/RPC 集成和项目治理支持，同时保持默认本地、边界清晰、可审计。
 
-当前工作区面向 [`v0.12.0-preview.1` 预览版](docs/releases/v0.12.0-preview.1.md)。
+当前工作区面向 [`v0.12.0-preview.2` 预览版](docs/releases/v0.12.0-preview.2.md)。
 `main` 上的安装器默认选择[最新稳定版](https://github.com/wjhuang88/talos/releases/latest)。
 试用预览版时，请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases)
 确认对应平台的文件已发布，再按[安装说明](#安装)指定完整标签。旧安装脚本可能会自动选中预览版。
@@ -70,7 +70,7 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ## 当前 Release 边界
 
-`v0.12.0-preview.1` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
+`v0.12.0-preview.2` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
 插件市场、浏览器自动化控制面或自主后台守护进程。
 
 本次预览版包含以下能力。
@@ -135,12 +135,12 @@ iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.1 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.1'
+$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -978,7 +978,7 @@ GitHub Release 工作流由 tag 触发：
 创建 tag 前，请运行与 CI 和 Release workflow 相同的预检：
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.1
+./scripts/release_preflight.sh v0.12.0-preview.2
 ```
 
 仓库通过 `rust-toolchain.toml` 固定 Rust/Clippy 工具链；不要使用其他工具链直接发布。
@@ -987,7 +987,7 @@ GitHub Release 工作流由 tag 触发：
 
 post-v0.2.0 加固素材集中在
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。实际可用下载以 GitHub Releases 为准。
-兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.1.md)。
+兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.2.md)。
 
 ## 项目状态
 
