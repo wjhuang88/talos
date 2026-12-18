@@ -1,6 +1,8 @@
 # PLUGIN-002-T Use two installed languages from an embedded runtime
 
-Status: Review
+Status: Complete
+
+Completion Commit: ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc
 
 An application embedding Talos can ask an operator to select Rust and Python from an explicit private store for one session. The application's existing symbol tools use the reviewed versions for matching files. This is part of [stage 3](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) under [#1189](https://github.com/wjhuang88/talos/issues/1189) and [I393](../../iterations/I393-sdk-languages.md).
 
@@ -8,7 +10,7 @@ An application embedding Talos can ask an operator to select Rust and Python fro
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-T explicit one-session admission and lazy routing of installed Rust and Python in the embedded SDK |
@@ -16,10 +18,10 @@ An application embedding Talos can ask an operator to select Rust and Python fro
 | Source Issue | #1189 |
 | Governance Claim PR | #1403 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1403](https://github.com/wjhuang88/talos/pull/1403) took effect at [91600147](https://github.com/wjhuang88/talos/commit/91600147010e5b5fcff2e5c3bfb490c99c088a5b). The implementation needs independent security and API review, applicable CI and a separate maintainer decision. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1403](https://github.com/wjhuang88/talos/pull/1403) took effect at [91600147](https://github.com/wjhuang88/talos/commit/91600147010e5b5fcff2e5c3bfb490c99c088a5b). [#1406](https://github.com/wjhuang88/talos/pull/1406) passed [independent security and API review](https://github.com/wjhuang88/talos/pull/1406#issuecomment-7819085759), [native CI](https://github.com/wjhuang88/talos/actions/runs/50144399973) and [five Kit builds](https://github.com/wjhuang88/talos/actions/runs/50144399868). The [maintainer decision](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) covers the verified merge. |
+| Implementation PR | #1406 |
 | Last Updated | 2026-12-18 |
-| Handoff / Release Condition | Verify the external SDK with both languages, actual permission handling, revocation, shutdown and lease release. |
+| Handoff / Release Condition | Both signed guests verified through the external SDK. Desktop obtains separate approval for each new task or resume. |
 
 ## Acceptance
 
@@ -39,3 +41,7 @@ Follow [ADR-141](../../decisions/141-sdk-languages.md), [host assembly](../../de
 ## Candidate evidence
 
 [Local SDK acceptance](../../iterations/I393-sdk-languages.md#local-verification-on-2026-12-18) covers real signed Rust and Python guests, normal tool permission checks, a concurrent upgrade, revocation and shutdown. [Host integration](../../reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime) requires an explicit private directory and one new choice per language. Production trust and release remain open under #1189.
+
+## Acceptance on 2026-12-18
+
+[I393 verification](../../iterations/I393-sdk-languages.md#acceptance-on-2026-12-18) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) covers the two signed packages, normal permissions, lazy use, retirement, interrupt followed by further turns, and shutdown. The application is responsible for presenting the evidence and obtaining a new decision for each language.

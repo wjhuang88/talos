@@ -14,7 +14,7 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[I393](iterations/I393-sdk-languages.md) / [PLUGIN-002-T](backlog/active/PLUGIN-002-T-sdk-languages.md) is in Review under #1189 and claim #1403. The SDK can use explicitly approved installed languages for one runtime.
+[I393](iterations/I393-sdk-languages.md) / [PLUGIN-002-T](backlog/active/PLUGIN-002-T-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime. [SDK acceptance](iterations/I393-sdk-languages.md#acceptance-on-2026-12-18).
 
 [I392](iterations/I392-saved-languages.md) / [PLUGIN-002-S](backlog/active/PLUGIN-002-S-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for saved CLI and TUI language choices under #1189. Installation alone keeps packages inactive.
 

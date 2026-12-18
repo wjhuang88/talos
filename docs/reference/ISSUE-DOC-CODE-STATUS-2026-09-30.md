@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-T / #1189 embedded language selection
 
-[PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) is in Review under [I393](../iterations/I393-sdk-languages.md) and claim #1403. Session approval remains separate from CLI saved choices.
+[PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime.
 
 ## PLUGIN-002-S / #1189 saved language selection
 
