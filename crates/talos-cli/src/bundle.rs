@@ -25,6 +25,14 @@ pub(crate) enum BundleCommand {
         /// Explicit path to a regular .tbnd file.
         file: PathBuf,
     },
+    /// Check recorded helper messages offline without starting a helper.
+    CheckProtocol {
+        /// Expected native capability, for example test.computer.
+        #[arg(long)]
+        capability: String,
+        /// Explicit path to a regular local recording.
+        file: PathBuf,
+    },
     /// List managed Bundles using local evidence only. No session is attached.
     List {
         /// Absolute private directory. Defaults to ~/.talos/bundles.
@@ -289,6 +297,13 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
     let (repo, action, approval) = match command {
         BundleCommand::InspectNative { target, file } => {
             let report = talos_plugin::archive::inspect_native(file, target, || {
+                cancellation.is_cancelled()
+            })?;
+            std::io::Write::write_all(&mut std::io::stdout().lock(), report.as_bytes())?;
+            return Ok(());
+        }
+        BundleCommand::CheckProtocol { capability, file } => {
+            let report = talos_plugin::archive::check_protocol(file, capability, || {
                 cancellation.is_cancelled()
             })?;
             std::io::Write::write_all(&mut std::io::stdout().lock(), report.as_bytes())?;

@@ -9,11 +9,13 @@ use talos_text::{LanguageId, wasm_provider::validate_abi_version};
 mod container;
 mod module;
 mod native;
+mod protocol;
 pub use native::inspect_native;
 #[cfg(feature = "signed-bundles")]
 pub(crate) use native::read_native;
 #[cfg(all(test, feature = "signed-bundles"))]
 pub(crate) use native::tests::native_fixture;
+pub use protocol::{ProtocolError, check_protocol};
 #[cfg(test)]
 pub(crate) mod tests;
 

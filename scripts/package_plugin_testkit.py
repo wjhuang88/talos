@@ -151,13 +151,15 @@ def qualify_directories(program, root):
 
 def check_native(program, root, data, args, *, expected=None, error=None):
     with tempfile.TemporaryDirectory(dir=root) as directory:
-        archive = Path(directory) / "probe.tbnd"
+        archive = Path(directory) / ("exchange.bin" if args[0] == "check-protocol" else "probe.tbnd")
         archive.write_bytes(data)
         result = subprocess.run([program, *args, archive], cwd=directory, capture_output=True, text=True, timeout=60)
         if list(archive.parent.iterdir()) != [archive] or archive.is_symlink() or archive.read_bytes() != data:
             raise ValueError(f"{args[0]} changed the native input directory")
         if error is not None:
-            if result.returncode != 1 or result.stdout or error not in result.stderr:
+            matches = (result.stderr.strip() == f"Error: {error}" if args[0] == "check-protocol"
+                       else error in result.stderr)
+            if result.returncode != 1 or result.stdout or not matches:
                 raise ValueError(f"{args[0]} did not reject {error!r} as expected: {result.stderr}")
         else:
             result.check_returncode()
@@ -215,6 +217,28 @@ def qualify_native(program, root, target):
         check_native(program, root, data, [action], error="manifest schema mismatch")
 
 
+def qualify_protocol(program, root):
+    session = "0123456789abcdef0123456789abcdef"
+
+    def message(kind, **fields):
+        body = json.dumps(dict(type=kind, session=session, **fields)).encode()
+        return struct.pack(">I", len(body)) + body
+
+    args = ["check-protocol", "--capability", "test.computer"]
+    offer = dict(major=1, minor=0, capability=args[-1])
+    start = message("hello", max_frame=4096, **offer) + message("ready", max_frame=1024, **offer)
+    pending = start + message("request", id=1, timeout_ms=100, payload="private request")
+    reply = message("result", id=1, payload="private result")
+    stop = message("stop") + message("stopped")
+    complete = (pending + reply + message("request", id=2, timeout_ms=100, payload="private request")
+                + message("error", id=2, payload='"stale_target"') + stop)
+    check_native(program, root, complete, args,
+                 expected=["offline-only protocol=1.0 requests=2 results=1 errors=1"])
+    for data in (pending, pending + message("cancel", id=1, reason="timeout") + reply + stop):
+        check_native(program, root, data, args, error="helper reply indeterminate")
+    check_native(program, root, pending + reply, args, error="invalid helper protocol recording")
+
+
 def qualify(executable, version, target):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -225,6 +249,7 @@ def qualify(executable, version, target):
         qualify_directories(program, root)
         qualify_archive(program, root)
         qualify_native(program, root, target)
+        qualify_protocol(program, root)
 
 
 def main():
@@ -244,7 +269,7 @@ def main():
     record = dict(file=name, version=args.version, source_commit=args.commit,
                   target=args.target, bytes=binary.stat().st_size, sha256=digest,
                   bundle_schemas={"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
-                  language_abi=[1, 2], commands=["validate", "test", "verify", "inspect-native"])
+                  language_abi=[1, 2], commands=["validate", "test", "verify", "inspect-native", "check-protocol"])
     (args.output / f"{name}.json").write_text(
         json.dumps(record, indent=2) + "\n", encoding="utf-8"
     )

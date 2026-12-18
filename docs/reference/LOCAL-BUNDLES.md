@@ -28,6 +28,10 @@ The commands reject a different target, final symlink, wrong suffix, inconsisten
 To keep an archive from a signed repository, follow [Store a native Bundle](OFFLINE-BUNDLES.md#store-a-native-bundle).
 Only `inspect-native` lets you specify a different target. Installation chooses the running build automatically.
 
+## Check recorded helper messages
+
+Use `talos bundle check-protocol --capability test.computer exchange.bin` with a current source build. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
+
 ## Read the report
 
 `list` prints JSON for managed sources only. It includes Rust and Python even when absent, plus any other local IDs and operator exclusions. A combined test package keeps its own ID. The TUI adds current session observations to `/plugins` alongside the existing loaded package and MCP sections. Open **Settings** in [Desktop live mode](../../crates/talos-desktop/README.md) to check the default managed store. Choose **Refresh** after changing it. The [SDK](RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) requires an explicit feature and root.

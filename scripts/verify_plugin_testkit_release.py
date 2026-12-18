@@ -58,7 +58,7 @@ def verify(directory, version, commit):
             "bytes": binary.stat().st_size,
             "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
             "language_abi": [1, 2],
-            "commands": ["validate", "test", "verify", "inspect-native"],
+            "commands": ["validate", "test", "verify", "inspect-native", "check-protocol"],
         }
         if json.dumps(record, sort_keys=True) != json.dumps(expected, sort_keys=True):
             raise ValueError(f"platform qualification record mismatch for {name}")

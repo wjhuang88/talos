@@ -256,6 +256,8 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 要[离线检查原生包](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)，可在源码构建中运行
 `talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`。
 把目标改成该包预期的平台。命令核对包内程序、工具和服务的格式及摘要，不安装、不运行，也不验证发布者身份。
+在当前源码构建中，还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
+离线检查模拟消息记录。同一版源码构建的独立 Test Kit 也支持该检查。已发布的 v0.12.0-preview.2 尚无此命令。
 
 已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
 Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
