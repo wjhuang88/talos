@@ -13,6 +13,15 @@ Use [requirement intake](REQUIREMENT-INTAKE.md), [iteration selection](START-ITE
 create a separate dependency claim database. Release/tag/publication remains separately governed
 by [release routing](RELEASE.md).
 
+## Allocator Compatibility Gate
+
+For changes affecting allocation, inspect locked dependency graphs and feature unification
+for global allocator declarations, native allocator dependencies and symbol interposition.
+Check final executable and downstream embedding compatibility, including independently linked
+modules, allocation/release ownership and platform-specific runtime libraries. Record the
+affected targets and evidence; unresolved ownership or allocator conflicts block acceptance.
+Existing Rust-first, native dependency and unsafe ADR requirements remain in force.
+
 ## 1. Capture Evidence
 
 Record the source commit, clean/dirty state, UTC observation time, pinned development toolchain,
