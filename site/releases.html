@@ -39,40 +39,26 @@
     <main id="main" class="talos-main">
       <header class="talos-lead">
         <h1>Releases</h1>
-        <p>
-          The current Talos release tag, the full release history on GitHub,
-          and the post-release update checklist that keeps this site and the
-          public READMEs in sync.
-        </p>
+        <p>The installer selects the <a href="https://github.com/wjhuang88/talos/releases/latest">latest stable release</a>
+          by default. To try a preview, specify its full tag.</p>
       </header>
 
       <section>
-        <h2>Current release</h2>
-        <p>SDK hosts can use <code>RuntimeBuilder::image_input_capability</code> to expose a registered <code>read_image</code> tool to a confirmed vision model. The host controls approval.</p>
-        <p>
-          <span class="talos-pill talos-pill--shipped">v0.11.7</span>
-          is the current published release in the stable pre-1.0
-          release line. APIs, command surfaces, and storage formats may
-          change as the product hardens, but v0.11.7 is usable for local
-          developer workflows today.
-        </p>
-        <p>
-          For install instructions see
-          <a href="install.html">Install</a>. For the historical release
-          notes, see
-          <a
-            href="https://github.com/wjhuang88/talos/releases"
-            rel="noopener"
-            >GitHub Releases</a
-          >.
-        </p>
+        <h2>v0.12.0-preview.1</h2>
+        <p>The preview lets you install and select Rust and Python packages separately.
+          Installed packages stay inactive until selected. It also includes a standalone
+          Plugin Test Kit and offline inspection of native packages. First launch downloads no plugins.</p>
+        <p>Back up your configuration, sessions and bundle store. Read the
+          <a href="https://github.com/wjhuang88/talos/blob/main/docs/releases/v0.12.0-preview.1.md">compatibility and rollback notes</a>.
+          Check <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
+          for published assets before using the <a href="install.html">preview install commands</a>.</p>
       </section>
 
       <section>
         <h2>Release tag scheme</h2>
         <p>
           Release tags drive the GitHub release workflow. The workflow builds
-          Linux, macOS, and Windows artifacts from a macOS runner.
+          artifacts on native Linux, macOS and Windows runners.
         </p>
         <table>
           <thead>
@@ -90,7 +76,7 @@
               <td>Pre-release</td>
               <td>
                 <code>v0.1.0-alpha.1</code>, <code>v0.1.0-beta.1</code>,
-                <code>v0.1.0-rc.1</code>, <code>v0.1.0-pre.1</code>,
+                <code>v0.1.0-rc.1</code>, <code>v0.12.0-preview.1</code>,
                 <code>v0.1.0-dev.1</code>
               </td>
             </tr>
@@ -108,48 +94,10 @@
       </section>
 
       <section>
-        <h2>Post-release update checklist</h2>
-        <p>
-          After the maintainer tags a new release, the public materials must
-          be updated in this order. This keeps <code>site/</code> and the
-          root <code>README.md</code> / <code>README.zh-CN.md</code> from
-          drifting apart.
-        </p>
-        <ol>
-          <li>
-            Update <code>README.md</code> and <code>README.zh-CN.md</code>:
-            the version callout, the install section, and the
-            <em>Current Release Boundary</em> block.
-          </li>
-          <li>
-            Update the version string on the
-            <a href="index.html">home page</a> hero and the
-            <em>Current release</em> section on this page.
-          </li>
-          <li>
-            Reconcile the <a href="roadmap.html">Roadmap</a>: anything that
-            landed in this release must move from
-            <span class="talos-pill talos-pill--planned">Planned</span> /
-            <span class="talos-pill talos-pill--research">Research</span>
-            into
-            <span class="talos-pill talos-pill--shipped">Shipped</span>.
-          </li>
-          <li>
-            Run the static-validation harness (task item
-            <code>D8</code>): all internal links resolve, all
-            <code>href</code> targets exist, no claim contradicts
-            <code>README.md</code>.
-          </li>
-          <li>
-            Open a PR titled
-            <code>docs(site): sync vX.Y.Z release notes</code> referencing
-            the iteration or release that produced the change.
-          </li>
-          <li>
-            After the PR merges, GitHub Pages publishes on its normal
-            schedule; no separate release action is required for the site.
-          </li>
-        </ol>
+        <h2>Verify downloads</h2>
+        <p>Compare each file’s SHA-256 with <code>checksum.sha256</code> from the same release.
+          Each Test Kit has a matching JSON record with its target, version and source commit.
+          Check crates.io separately for registry availability.</p>
       </section>
 
       <section>

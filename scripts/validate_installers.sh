@@ -120,22 +120,19 @@ echo ""
 
 # 6. Version-pinned installation and rollback documentation
 echo "6. Version selection documentation"
-if grep -Eq 'TALOS_VERSION=v[0-9]+\.[0-9]+\.[0-9]+ sh' "$readme" \
-  && grep -Eq 'TALOS_VERSION=v[0-9]+\.[0-9]+\.[0-9]+ sh' "$install_html"; then
-  log_ok "shell version selection is documented"
-else
-  log_error "shell version selection is missing from README or site/install.html"
-fi
-
-if grep -Eq "\\\$env:TALOS_VERSION = 'v[0-9]+\\.[0-9]+\\.[0-9]+'" "$readme" \
-  && grep -Eq "\\\$env:TALOS_VERSION = 'v[0-9]+\\.[0-9]+\\.[0-9]+'" "$install_html"; then
-  log_ok "PowerShell version selection is documented"
-else
-  log_error "PowerShell version selection is missing from README or site/install.html"
-fi
+version=$(sed -n '/^\[workspace.package\]/,/^\[/p' "$project_root/Cargo.toml" | sed -n 's/^version = "\([^"]*\)"/\1/p' | head -n 1 | tr -d '\r')
+test -n "$version"
+for surface in "$readme" "$project_root/README.zh-CN.md" "$install_html" "$site_dir/zh/install.html"; do
+  if grep -Fq "TALOS_VERSION=v$version sh" "$surface" &&
+     grep -Fq "\$env:TALOS_VERSION = 'v$version'" "$surface"; then
+    log_ok "both installers pin v$version in ${surface#"$project_root"/}"
+  else
+    log_error "installer instructions in ${surface#"$project_root"/} must pin v$version"
+  fi
+done
 
 if grep -q 'does not roll back configuration or session data' "$readme" \
-  && grep -q 'restore the newest release' "$install_html"; then
+  && grep -q 'restore the newest stable release' "$install_html"; then
   log_ok "rollback boundary and latest restoration are documented"
 else
   log_error "rollback boundary or latest restoration guidance is missing"

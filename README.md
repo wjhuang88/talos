@@ -1,7 +1,7 @@
 # Talos
 
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
+[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
@@ -45,12 +45,11 @@ inspect, extend, and operate from their own machine. It combines a terminal UI, 
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
-Talos has published its first stable pre-1.0 release line. The current release version in this
-workspace is `v0.11.7`. It is usable for local coding workflows, but still pre-1.0: APIs, command
-surfaces, and storage formats may change as the product hardens. This README describes shipped
-user-facing behavior; research tracks such as web control expansion beyond the read-only loopback
-dashboard, broader dotagents compatibility, plugin carriers, and advanced document ingestion are tracked separately under
-[Project Status](#project-status).
+This workspace targets [`v0.12.0-preview.1`](docs/releases/v0.12.0-preview.1.md).
+The installers on `main` select the [latest stable release](https://github.com/wjhuang88/talos/releases/latest)
+by default. To try the preview, first check [GitHub Releases](https://github.com/wjhuang88/talos/releases)
+for your platform and use the [pinned install commands](#install). Older installer scripts
+can select previews automatically. Review the [project status](#project-status) for planned work.
 
 ## Highlights
 
@@ -178,7 +177,7 @@ to see the current provider and local package in a private panel. This build has
 publisher, so the panel stays offline. Press Esc to return. Talos uses Rust libraries and
 the packaged WASM guest. You can use the Python language package without a Python interpreter.
 
-To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source build, run
+To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in the preview, run
 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
 Use `python` with its own HTTPS repository and separately authenticated root for Python.
 This first command requests signed metadata only. Review the exact offer before repeating
@@ -192,10 +191,10 @@ use `--source github` with the exact version and independent root fingerprint. T
 one verified asset redirect automatically. Omit `--mirror` on this route.
 No official package or production root is available yet. Startup does not fetch language packages.
 
-The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
+The preview supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
 fingerprint separately and review the exact operation before approving a change. Installed bundles
-are inactive by default. The v0.11.7 release predates these commands.
+are inactive by default.
 
 Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDLES.md) without
 network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
@@ -228,7 +227,7 @@ source for highlighting and symbol queries. Pass the reviewed `approval_sha256` 
 for example `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`.
 Omit either flag to leave that language at its default. These flags apply to this invocation only.
 
-Source builds also let you [remember a language](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language).
+The preview also lets you [remember a language](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language).
 Upgrade every client sharing the default store first. Older readers reject the migrated record.
 Preview `talos bundle prepare-choice rust` and repeat it with the reviewed `--approve SHA256`.
 This only migrates the record. Separately preview and approve `talos bundle remember rust`.
@@ -250,11 +249,11 @@ still apply. The first permitted symbol query initializes the matching guest.
 
 ## Current Release Boundary
 
-`v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.12.0-preview.1` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
-Currently shipped:
+Available in this preview:
 
 - TUI, inline, and print execution modes.
 - Read-only loopback dashboard in TUI mode; successful startup shows the complete local URL as a
@@ -286,13 +285,15 @@ Currently shipped:
 - MCP tools via stdio, SSE, and Streamable HTTP transports.
 - Explicit local read-only WASM packages via repeatable `--plugin DIRECTORY`; packages remain
   confined, permission-wrapped, provenance-bearing, and absent unless selected by the operator.
+- Signed `.tbnd` packages for Rust and Python with separate installation and selection.
+  Run `talos bundle list` for an offline inventory. The standalone Plugin Test Kit has its own assets.
 - Initial Rust embedding facade in the `talos-runtime` crate.
 
-Not shipped yet:
+Outside this preview:
 
 - Stable 1.0 SDK guarantees for the embedded runtime facade.
 - Remote web control, browser automation, web approvals, and web write/action routes.
-- Plugin marketplace, remote install, automatic discovery, host calls, and write-capable plugins.
+- A plugin marketplace, unattended installation, automatic activation, host calls and write-capable plugins.
 - PDF/Office document extraction beyond the current web/fetch foundations.
 - Remote or P2P session control.
 
@@ -300,40 +301,40 @@ Not shipped yet:
 
 ### Download A Release
 
-Install the latest release on macOS or Linux:
+Install the latest stable release on macOS or Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh
 ```
 
-Install the latest Windows x86_64 release from PowerShell:
+Install the latest stable Windows x86_64 release from PowerShell:
 
 ```powershell
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 ```
 
-Install or roll back to a specific release by using its complete Git tag:
+To install the preview, confirm the tag and archive on [GitHub Releases](https://github.com/wjhuang88/talos/releases)
+and set the full tag explicitly. Back up `~/.talos` and any separate bundle store first.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.7 sh
+  | TALOS_VERSION=v0.12.0-preview.1 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.7'
+$env:TALOS_VERSION = 'v0.12.0-preview.1'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-Replace `v0.11.7` with a tag listed on
-[GitHub Releases](https://github.com/wjhuang88/talos/releases). The installer overwrites the Talos
-binary in the selected install directory; it does not roll back configuration or session data.
-Because Talos is pre-1.0, back up `~/.talos` before running an older binary, or test it in an
-isolated directory by also setting `TALOS_INSTALL_DIR`. To return to the newest release, clear
-`TALOS_VERSION` and run the normal latest-install command again. A missing tag or missing platform
-archive fails the installation instead of silently falling back to another version.
+The installer replaces the executable. It does not roll back configuration or session data.
+`TALOS_INSTALL_DIR` changes only the binary location. Use a separate test store or upgrade
+all clients sharing a store before changing policy, saving a language choice or installing
+a native package. Older clients may reject the new records. Preserve trust and revocation
+history. To return to stable, clear `TALOS_VERSION` and run the default command again.
+A missing tag or platform archive stops installation.
 
 Installers live under `install/` because they are user-facing release entrypoints. Development and
 governance scripts live under `scripts/`; the old `scripts/install.*` paths are intentionally not
@@ -362,10 +363,8 @@ Windows ARM64 artifacts are not published yet.
 
 ### Cargo Install Status
 
-`talos-cli` is available on crates.io, including version `0.10.1`. Each new release
-publishes GitHub archives first, then registry crates; a GitHub tag alone does not
-confirm Cargo availability. Check `cargo info talos-cli` before pinning a new version.
-Install the latest available registry version with:
+The preview targets GitHub Releases. The command below installs the latest available
+stable registry version. Check `cargo info talos-cli` for availability.
 
 ```bash
 cargo install talos-cli --bin talos --locked
@@ -1637,17 +1636,17 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.11.7
+./scripts/release_preflight.sh v0.12.0-preview.1
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
 a different toolchain.
 
-The release workflow builds Linux, macOS, and Windows artifacts from a macOS runner.
+The release workflow uses native Linux, macOS and Windows runners.
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-is the source of truth for the published `v0.11.7` release announcement and downloads.
+lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.1.md) for compatibility details.
 
 ## Project Status
 

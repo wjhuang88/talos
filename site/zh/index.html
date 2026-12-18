@@ -38,7 +38,7 @@
 
     <main id="main" class="talos-main">
       <section class="talos-hero">
-        <p class="talos-hero__eyebrow">v0.11.7 — pre-1.0 发布线</p>
+        <p class="talos-hero__eyebrow">v0.12.0-preview.1 预览版</p>
         <h1>一个安全优先的本地编码 Agent，使用 Rust 编写。</h1>
         <p class="talos-hero__tagline">
           Talos 是一个 Rust 原生本地编码 Agent，面向希望在自己机器上审查、扩展和运行
@@ -102,16 +102,16 @@
             <h3>可扩展能力面</h3>
             <p>
               MCP stdio 工具、hooks、JSON-RPC、项目治理状态，以及显式选择的
-              本地只读 WASM 包已实现；远程插件分发和浏览器控制面仍处于研究阶段。
+              本地只读 WASM 包。Rust 和 Python 语言包支持按需安装，安装后需单独选择。
             </p>
           </article>
         </div>
       </section>
 
       <section>
-        <h2>当前发布边界</h2>
+        <h2>预览版能力范围</h2>
         <p>
-          <span class="talos-pill talos-pill--shipped">已在 v0.11.7 发布</span>
+          <span class="talos-pill talos-pill--shipped">v0.12.0-preview.1 可用</span>
           TUI、inline 与 print 执行模式；无参数的 provider/模型选择器、兼容 provider
           注册与模型发现；面向确认支持视觉输入模型的显式本地图片附件；本地 provider 配置与密钥脱敏；
           带权限门控的内置编码工具；会话存储、搜索、清理、维护、记忆固化
@@ -126,8 +126,8 @@
           <span class="talos-pill talos-pill--research">尚未发布</span>
           可嵌入运行时 facade 的稳定 1.0 SDK 保证、
           超出共享 Skills 目录发现之外的 dotagents 兼容、
-          远程 Web 控制、浏览器自动化、Web 批准和 Web 写操作/动作路由、远程插件分发、
-          自动插件发现、可写插件与插件市场、
+          远程 Web 控制、浏览器自动化、Web 批准和 Web 写操作/动作路由、无人值守安装、
+          自动激活、可写插件与插件市场、
           超出当前 web/fetch 基础能力的 PDF/Office 文档解析、以及远程或
           P2P 会话控制。完整的已发布 / 计划中 / 研究中划分请见
           <a href="roadmap.html">路线图</a>。
@@ -147,7 +147,7 @@
             <a href="safety.html">安全</a> &mdash; 查看权限策略、sandbox 边界与密钥脱敏边界。
           </li>
           <li>
-            <a href="releases.html">发布</a> &mdash; 查看当前 tag、发布后更新清单，以及 GitHub 上
+            <a href="releases.html">发布</a> &mdash; 查看预览说明、校验方法，以及 GitHub 上
             的完整发布历史链接。
           </li>
         </ul>

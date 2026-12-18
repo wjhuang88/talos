@@ -28,7 +28,7 @@ Windows 使用 Job 的逐进程 committed-memory 限制，默认值的实际强�
 权限控制。本开发变更仅能随下一个 minor 版本及 API 迁移交付，不属于 0.10 补丁承诺。
 
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
+[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
@@ -38,10 +38,11 @@ Talos 是一个 Rust 原生的本地编码 Agent，面向希望在自己机器�
 运行时的开发者。它提供终端 UI、模型提供商适配、会话历史、内置编码工具、显式权限控制、
 运行时 Skills、MCP/RPC 集成和项目治理支持，同时保持默认本地、边界清晰、可审计。
 
-Talos 已发布第一条稳定的 pre-1.0 release 线。当前工作区版本是 `v0.11.7`。它已经可以用于
-本地编码工作流，但仍然处于 1.0 之前：API、命令界面和存储格式仍可能随着产品化加固继续演进。
-本 README 只描述已经发布或当前已实现的用户可见能力；只读 loopback dashboard 之外的 Web
-控制面扩展、超出已发布 shared Skills 目录的 dotagents 兼容、更广泛的插件载体和高级文档解析等研究方向请查看[项目状态](#项目状态)。
+当前工作区面向 [`v0.12.0-preview.1` 预览版](docs/releases/v0.12.0-preview.1.md)。
+`main` 上的安装器默认选择[最新稳定版](https://github.com/wjhuang88/talos/releases/latest)。
+试用预览版时，请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases)
+确认对应平台的文件已发布，再按[安装说明](#安装)指定完整标签。旧安装脚本可能会自动选中预览版。
+后续规划见[项目状态](#项目状态)。
 
 ## 主要能力
 
@@ -69,12 +70,14 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ## 当前 Release 边界
 
-`v0.11.7` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
+`v0.12.0-preview.1` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
 插件市场、浏览器自动化控制面或自主后台守护进程。
 
-当前已发布/已实现：
+本次预览版包含以下能力。
 
 - TUI、inline 和 print 运行模式。
+- 可独立安装和选择的 Rust、Python 签名 `.tbnd` 语言包。用 `talos bundle list` 离线检查本地清单。
+  插件作者可单独下载 Plugin Test Kit。
 - TUI 模式下默认启动只读 loopback dashboard；成功后会在仅用于显示的 TUI Logo 区域给出
   完整、可复制的纯文本本地 URL。普通宽度占一行，窄宽度会完整换行而不截断；启动失败仍
   显示临时错误提示。浏览器中的 `/`、`/status`、`/history`、`/governance`、`/config` 和
@@ -102,12 +105,12 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
   已加载工具仍经过权限、来源标记和资源上限。
 - `talos-runtime` crate 中的初始 Rust 嵌入 facade。
 
-尚未发布：
+以下能力仍在规划或研究中。
 
 - 嵌入式运行时 facade 的稳定 1.0 SDK 承诺。
 - 从 dotagents shared directory 发现 `~/.agents/skills/`。
 - 远程 Web 控制、浏览器自动化、Web 批准和 Web 写操作/动作路由。
-- 插件市场、远程安装、自动发现、host call 和可写插件。
+- 插件市场、无人值守安装、自动激活、host call 和可写插件。
 - 当前 web/fetch 基础能力之外的 PDF/Office 文档解析。
 - 远程或 P2P 会话控制。
 
@@ -115,39 +118,38 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ### 下载 Release
 
-macOS 或 Linux 安装最新 release：
+macOS 或 Linux 安装最新稳定版。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh
 ```
 
-Windows x86_64 在 PowerShell 中安装最新 release：
+Windows x86_64 在 PowerShell 中安装最新稳定版。
 
 ```powershell
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 ```
 
-使用完整 Git tag 安装或回退到指定 release：
+请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases) 确认对应平台的预览版文件已发布，
+备份 `~/.talos` 和单独设置的插件存储，再使用以下命令指定完整标签。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.7 sh
+  | TALOS_VERSION=v0.12.0-preview.1 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.7'
+$env:TALOS_VERSION = 'v0.12.0-preview.1'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-请将 `v0.11.7` 替换为
-[GitHub Releases](https://github.com/wjhuang88/talos/releases) 中存在的 tag。安装器会覆盖目标
-安装目录中的 Talos 二进制文件，但不会回退配置或会话数据。Talos 仍处于 pre-1.0；运行旧版本前
-建议备份 `~/.talos`，也可以同时设置 `TALOS_INSTALL_DIR`，在隔离目录中试用旧版本。需要恢复到
-最新 release 时，清除 `TALOS_VERSION` 后重新执行默认安装命令。指定 tag 或对应平台压缩包不存在
-时，安装会明确失败，不会静默改装其他版本。
+安装器只替换可执行文件，配置、会话和插件数据不会随版本回退。`TALOS_INSTALL_DIR` 只改变程序位置。
+建议使用独立测试存储。更改策略、保存语言选择或安装原生包之前，请先升级共享存储的所有客户端。
+旧版可能拒绝新记录，请保留信任和撤销历史。清除 `TALOS_VERSION` 后再次运行默认命令即可恢复稳定版。
+标签或对应平台的文件缺失时，安装会停止。
 
 安装脚本放在 `install/`，因为它们是面向用户的 release 入口。开发和治理脚本放在
 `scripts/`；pre-1.0 安装器目录清理后，不再保留旧的 `scripts/install.*` 路径。
@@ -174,9 +176,8 @@ Windows ARM64 产物暂未发布。
 
 ### Cargo Install 状态
 
-`talos-cli` 已在 crates.io 发布，包括 `0.10.1`。每个新版本先发布 GitHub 压缩包，
-再发布 registry crates；仅有 GitHub tag 不代表 Cargo 版本已经可用。
-固定新版本前，请用 `cargo info talos-cli` 查询。安装 registry 当前可用版本：
+预览版通过 GitHub Releases 分发。以下命令安装 crates.io 当前可用的稳定版，
+可用 `cargo info talos-cli` 查询版本。
 
 ```bash
 cargo install talos-cli --bin talos --locked
@@ -274,7 +275,7 @@ Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--m
 
 离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
 用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
-升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。已发布的 v0.11.7 尚无这些命令。
+升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
 
 源码构建可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
@@ -977,16 +978,16 @@ GitHub Release 工作流由 tag 触发：
 创建 tag 前，请运行与 CI 和 Release workflow 相同的预检：
 
 ```bash
-./scripts/release_preflight.sh v0.11.7
+./scripts/release_preflight.sh v0.12.0-preview.1
 ```
 
 仓库通过 `rust-toolchain.toml` 固定 Rust/Clippy 工具链；不要使用其他工具链直接发布。
 
-Release 工作流在 macOS runner 上构建 Linux、macOS 和 Windows 产物。
+发布工作流分别在 Linux、macOS 和 Windows 上构建对应平台的文件。
 
 post-v0.2.0 加固素材集中在
-[RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。已发布的
-`v0.11.7` release 公告和下载以 GitHub Releases 为准。
+[RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。实际可用下载以 GitHub Releases 为准。
+兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.1.md)。
 
 ## 项目状态
 
