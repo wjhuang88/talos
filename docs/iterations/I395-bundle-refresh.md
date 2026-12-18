@@ -1,6 +1,8 @@
 # I395 Refresh an installed language's signed metadata
 
-Status: Review
+Status: Complete
+
+Completion Commit: 46ee39e05bfc83667637bc5384504c5f4148a9ca
 
 [PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) gives an operator an explicit way to receive renewals and withdrawals. [ADR-144](../decisions/144-bundle-refresh.md), the assignment and activation took effect together on the reviewed governance merge.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-V explicit metadata refresh for one installed language from GitHub Releases |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1417 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1417](https://github.com/wjhuang88/talos/pull/1417) established the claim at `c0970429`. Require independent technical, security and API review of the final commit, both validators, applicable CI and a separate maintainer decision for each PR. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1417](https://github.com/wjhuang88/talos/pull/1417) established the claim at `c0970429`. [#1418](https://github.com/wjhuang88/talos/pull/1418) records independent technical, security and API review of `4019cf7f` and the separate maintainer decision after all 17 checks passed. |
+| Implementation PR | #1418 |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify renewal and withdrawal using the CLI with isolated stores. Retain production trust and publication under #1189. |
 
@@ -44,3 +46,13 @@ For a separate rehearsal, the [publisher](https://github.com/wjhuang88/talos-plu
 Fresh CLI processes checked `bundle status` before and after every approval. Both sequences moved from eligible to eligible, withdrawn and eligible. File comparisons found only the corresponding trust record changed. The isolated run used an empty executable search path and no external network. The GitHub endpoints were test fixtures. Production signing, published attachments and automatic requests remain outside this change.
 
 Pinned strict Clippy on all plugin and CLI targets and `cargo xwin check --locked -p talos-plugin -p talos-cli --tests --target x86_64-pc-windows-msvc` passed. Require workspace preflight, native CI, Kit qualification and independent review before merge.
+
+## Acceptance on 2026-12-18
+
+The [implementation](https://github.com/wjhuang88/talos/commit/4019cf7f0a31cdfc4ab2134709c283fc5bfd8c56) merged in [#1418](https://github.com/wjhuang88/talos/pull/1418) at [46ee39e0](https://github.com/wjhuang88/talos/commit/46ee39e05bfc83667637bc5384504c5f4148a9ca). The resulting tree matched `a0de474d48db5f872d3c03a2cc7daabe71b90c33`. With Rust 1.99.0, `RUST_TEST_THREADS=2 ./scripts/release_preflight.sh` passed 6,230 workspace tests, five runtime SDK configurations and the external SQLite example. The existing isolated Git case runs through its parent. Both governance validators passed with the two existing Search warnings.
+
+All [12 CI checks](https://github.com/wjhuang88/talos/actions/runs/50295827203) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/50295827047) passed. The five downloaded ZIP digests and all ten files matched the candidate. The Linux x86_64 musl Kit had SHA-256 `005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f`. With the candidate CLI and no external network or PATH tools, the [plugin main downloads](https://github.com/wjhuang88/talos-plugins/actions/runs/50294732348) passed offline checks in both language orders, including wrong pins, invalid signatures, inactive installation, upgrade, cache reuse and rollback. All 20 inputs matched the build record with SHA-256 `0f3a9a6ce8eaa20210e455a1ffb231880b7b5ded2de18732b1a93cb9cafbe863`.
+
+The same CLI also exercised Rust and Python with a loopback model. Print, pipe, inline and RPC each dispatched four calls across the two real WASM modules with explicit choices and again with saved choices. A fresh profile without a choice and a run bypassing saved choices made no guest calls. The request, output and log checks found no private choice material.
+
+The refresh rehearsal used temporary keys and controlled endpoints. [I396](I396-snapshot-download.md) covers the separate case of a new installation from a renewed snapshot. Production trust and release qualification remain open under #1189.

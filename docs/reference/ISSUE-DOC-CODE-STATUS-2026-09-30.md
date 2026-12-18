@@ -26,9 +26,13 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-W / #1189 GitHub snapshot selection
+
+[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under #1189 becomes active on merge of [#1419](https://github.com/wjhuang88/talos/pull/1419). Select an exact GitHub snapshot and a package version independently for a language download. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+
 ## PLUGIN-002-V / #1189 Signed metadata refresh
 
-[PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) under #1189 is in Review after [#1417](https://github.com/wjhuang88/talos/pull/1417). The CLI previews a renewal or withdrawal for one installed language. Approval updates its signed metadata. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+[PLUGIN-002-V](../backlog/active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) is **Complete** under #1189 in [#1418](https://github.com/wjhuang88/talos/pull/1418) at [`46ee39e0`](https://github.com/wjhuang88/talos/commit/46ee39e05bfc83667637bc5384504c5f4148a9ca). The CLI can apply a signed renewal or withdrawal for one installed language.
 
 ## PLUGIN-002-U / #1189 Desktop language selection
 
