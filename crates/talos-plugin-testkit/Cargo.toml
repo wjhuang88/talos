@@ -3,14 +3,16 @@ name = "talos-plugin-testkit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 rust-version.workspace = true
 description = "Standalone contract checker for Talos development bundles"
 
 [dependencies]
 anyhow = "1"
 sha2 = "0.10"
-talos-plugin = { version = "0.11.7", path = "../talos-plugin", features = ["wasm", "archive"] }
-talos-text = { version = "0.11.7", path = "../talos-text", features = ["wasm-provider"] }
+talos-plugin = { version = "0.12.0-preview.1", path = "../talos-plugin", features = ["wasm", "archive"] }
+talos-text = { version = "0.12.0-preview.1", path = "../talos-text", features = ["wasm-provider"] }
 
 [lints]
 workspace = true

@@ -16,7 +16,8 @@ New-Item -ItemType Directory -Path $InstallDir | Out-Null
 
 $ZipPath = Join-Path $ReleaseDir 'talos-x86_64-windows.zip'
 $Archive = 'talos-x86_64-windows.zip'
-$LatestJson = '[{"tag_name":"v0.0.0"}]'
+$LatestJson = '{"tag_name":"v0.0.0","prerelease":false}'
+$ExpectedTag = 'v0.0.0'
 
 $Passed = 0
 $Failed = 0
@@ -77,7 +78,7 @@ function Invoke-RestMethod {
   if ($env:FIXTURE_OFFLINE -eq '1') {
     throw "network unreachable (fixture offline mode)"
   }
-  if ($Uri -match 'api\.github\.com') {
+  if ($Uri -eq 'https://api.github.com/repos/wjhuang88/talos/releases/latest' -and $env:TALOS_VERSION -eq 'latest') {
     return ($LatestJson | ConvertFrom-Json)
   }
   throw "unexpected URI: $Uri"
@@ -91,6 +92,9 @@ function Invoke-WebRequest {
   )
   if ($env:FIXTURE_OFFLINE -eq '1') {
     throw "network unreachable (fixture offline mode)"
+  }
+  if (-not $Uri.StartsWith("https://github.com/wjhuang88/talos/releases/download/$ExpectedTag/")) {
+    throw "unexpected download location: $Uri"
   }
   if ($Uri -match 'checksum\.sha256$') {
     $Src = Join-Path $ReleaseDir 'checksum.sha256'
@@ -186,6 +190,22 @@ Assert-Pass "B. latest version resolution works" {
   Run-Installer
   $ExePath = Join-Path $InstallDir 'talos.exe'
   if (-not (Test-Path $ExePath)) { throw "talos.exe not found at $ExePath" }
+}
+
+Assert-Pass "B1. an explicit preview pin downloads that tag" {
+  Prepare-Zip
+  Reset-Install
+  $ExpectedTag = 'v0.1.0-preview.1'
+  $env:TALOS_VERSION = $ExpectedTag
+  Run-Installer
+  if (-not (Test-Path (Join-Path $InstallDir 'talos.exe'))) { throw "missing preview binary" }
+}
+
+Assert-FailWithMessage "B2. latest rejects a preview" "unable to resolve latest release tag" {
+  Reset-Install
+  $env:TALOS_VERSION = 'latest'
+  $LatestJson = '{"tag_name":"v0.1.0-preview.1","prerelease":true}'
+  Run-Installer
 }
 
 Assert-FailWithMessage "C. offline mode causes terminating error mentioning unreachable network (no false success)" "network unreachable" {

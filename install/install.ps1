@@ -30,15 +30,13 @@ $Arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 $Target = "$Arch-windows"
 $Archive = "talos-$Target.zip"
 
-# GitHub's /releases/latest excludes prereleases, so for a prerelease-only
-# project the "latest/download" shortcut 404s. Resolve the newest release tag
-# (prereleases included) via the API instead.
+# Default to GitHub's stable release. A preview requires an explicit TALOS_VERSION.
 if ($Version -eq 'latest') {
-  $rel = @(Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases?per_page=1")
-  if (-not $rel -or -not $rel[0].tag_name) {
+  $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest"
+  if (-not $rel -or $rel.prerelease -or $rel.tag_name -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
     throw "unable to resolve latest release tag for $Repo"
   }
-  $Version = $rel[0].tag_name
+  $Version = $rel.tag_name
 }
 $Base = "https://github.com/$Repo/releases/download/$Version"
 

@@ -33,6 +33,9 @@ fi
 echo "release preflight: Talos version ${workspace_version}"
 ./scripts/validate_public_site.sh "v${workspace_version}"
 ./scripts/validate_installers.sh
+case "$(uname -s)" in
+  Darwin|Linux) bash ./scripts/test_installer_fixtures.sh ;;
+esac
 # Validate both the existing owner-document model and the collaboration claim extension.
 if [[ "$reuse_governance" == false ]]; then
   ./scripts/validate_project_governance.sh .

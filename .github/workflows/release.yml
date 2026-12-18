@@ -303,11 +303,11 @@ jobs:
       - name: Detect pre-release
         id: prerelease
         run: |
-          TAG="${RELEASE_TAG}"
-          if echo "$TAG" | grep -qE '^v[0-9]+(\.[0-9]+)*-(alpha|beta|rc|pre|dev)\.'; then
-            echo "is_prerelease=true" >> $GITHUB_OUTPUT
+          # The gate validated the tag against the workspace version.
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
           else
-            echo "is_prerelease=false" >> $GITHUB_OUTPUT
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build release notes
@@ -324,6 +324,13 @@ jobs:
           COMMIT_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/commit"
 
           format_commits() {
+            # Long release histories can exceed the release body limit.
+            local count
+            count=$(git rev-list --count "$@")
+            if (( count > 100 )); then
+              echo "See the comparison below for all $count commits."
+              return
+            fi
             git log --pretty=format:'%s%x09%h%x09%H' "$@" |
               sed -E 's/ \[model:[^]]+\]//g' |
               while IFS="$(printf '\t')" read -r subject short_hash full_hash || [ -n "$subject" ]; do
@@ -354,7 +361,7 @@ jobs:
             else
               echo "## Initial release"
               echo
-              format_commits "$TAG"
+              echo "https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}"
             fi
 
             echo
@@ -370,18 +377,15 @@ jobs:
             echo
             echo "Checksums: [\`checksum.sha256\`](${RELEASE_URL_BASE}/checksum.sha256)"
             echo
-            echo "### Install"
+            echo "### Install this exact version"
             echo
             echo '```bash'
             echo "# macOS / Linux"
-            echo "curl -fsSL ${RAW_URL_BASE}/install/install.sh | sh"
-            echo "# Install or roll back to this release"
             echo "curl -fsSL ${RAW_URL_BASE}/install/install.sh | TALOS_VERSION=${TAG} sh"
             echo '```'
             echo
             echo '```powershell'
             echo '# Windows (PowerShell)'
-            echo "irm ${RAW_URL_BASE}/install/install.ps1 | iex"
             echo "\$env:TALOS_VERSION = '${TAG}'; irm ${RAW_URL_BASE}/install/install.ps1 | iex; Remove-Item Env:TALOS_VERSION"
             echo '```'
             echo
@@ -398,5 +402,5 @@ jobs:
           PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           args=()
-          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease --latest=false); fi
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes-file RELEASE_BODY.md "${args[@]}" dist/*
