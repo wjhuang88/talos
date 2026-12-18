@@ -64,14 +64,27 @@ args=(rust --version "$VERSION" --source github --root-sha256 "$PIN" --root "$ST
 
 Check that the preview names `https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v<VERSION>/` with the exact version substituted. You may supply that base directly. For Python, use `python`, its own pin and version, and expect `bundle-talos-language-python-v<VERSION>`. Neither a moving `latest` alias nor a mirror is accepted. The repository address grants no publisher trust.
 
-After reviewing the complete preview, set `APPROVAL` to its digest and repeat the command.
+A publisher can renew the signed index in a new release while keeping an earlier package. With a source build, choose the current release separately. For example, if the 0.3.1 index still lists 0.3.0, use the following preview instead.
+
+```bash
+args=(rust --source github --release 0.3.1 --version 0.3.0 --root-sha256 "$PIN" --root "$STORE")
+"$TALOS" bundle download "${args[@]}"
+```
+
+Check that `preview.source` ends in `bundle-talos-language-rust-v0.3.1/` and `preview.download.file` names the hash-prefixed `talos-language-rust-0.3.0-portable.tbnd`. Obtain the current release and root fingerprint independently. An empty store has no history to distinguish an older, unexpired signed index from the current one. The host never chooses a replacement for a withdrawn version. A blocked preview can authorize trust progress alone.
+
+Use exact `X.Y.Z` numbers. The optional `--release` requires `--source github` without a mirror. Omitting it, specifying a GitHub URL directly or using v0.12.0-preview.2 requires the tag version to match the package version. With the preview binary you can also [install from a restored signed repository offline](OFFLINE-BUNDLES.md#verify-and-install).
+
+After reviewing the complete preview, set `APPROVAL` to its digest and repeat the command with the same arguments. Changing the release or the package version requires a new approval.
 
 ```bash
 "$TALOS" bundle download "${args[@]}" --approve "$APPROVAL"
 "$TALOS" bundle status talos-language-rust --root "$STORE"
 ```
 
-Talos requests [flat attachments](https://github.com/wjhuang88/talos-plugins/blob/eb4fb6ded5af5d6703c4ce65edb475b02d6fb2a0/docs/decisions/008-github-releases.md) by name. It handles one validated HTTP 302 per file to `release-assets.githubusercontent.com` automatically. The temporary URL stays out of the preview and receipt. Only GitHub itself can report a missing next root. If the route changes, stop and use [signed offline installation](OFFLINE-BUNDLES.md) with the matching repository. Keep the original pin and trust history.
+Talos requests [flat attachments](https://github.com/wjhuang88/talos-plugins/blob/8ed4f6087627e4bf57ad996809bb92d5a633b4d2/docs/decisions/008-github-releases.md#file-mapping) by name. It handles one validated HTTP 302 per file to `release-assets.githubusercontent.com` automatically. The temporary URL stays out of the preview and receipt. Only GitHub itself can report a missing next root. If the route changes, stop and use [signed offline installation](OFFLINE-BUNDLES.md) with the matching repository. Keep the original pin and trust history.
+
+For a single source, `selection.json` records the release approved for this selection. On a cache hit Talos verifies the existing bytes and leaves `versions/<version>/receipt.json` unchanged. That receipt records the first installation of the version. A new selection can invalidate a saved choice even when the package bytes match.
 
 For a renewal or withdrawal of an installed language, [refresh its signed index](OFFLINE-BUNDLES.md#refresh-an-installed-language) from the exact GitHub Release. This requires its own approval.
 

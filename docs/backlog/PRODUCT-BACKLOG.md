@@ -10,7 +10,7 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[PLUGIN-002-W](active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under #1189 becomes active on merge of [#1419](https://github.com/wjhuang88/talos/pull/1419). Select an exact GitHub snapshot and a package version independently for a language download. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+[PLUGIN-002-W](active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under #1189 is in Review under claim [#1419](https://github.com/wjhuang88/talos/pull/1419). The CLI candidate accepts a GitHub snapshot and an exact language version separately. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
 
 [PLUGIN-002-V](active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) is **Complete** under #1189 in [#1418](https://github.com/wjhuang88/talos/pull/1418) at [`46ee39e0`](https://github.com/wjhuang88/talos/commit/46ee39e05bfc83667637bc5384504c5f4148a9ca). The CLI can apply a signed renewal or withdrawal for one installed language.
 

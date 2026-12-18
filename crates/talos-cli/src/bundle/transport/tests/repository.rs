@@ -69,7 +69,7 @@ digest = "sha256:{}"
     wire
 }
 
-pub(super) fn create(lang: &str, versions: [&str; 2]) -> Files {
+pub(super) fn create<const N: usize>(lang: &str, versions: [&str; N]) -> Files {
     let mut root = role("root");
     root["consistent_snapshot"] = json!(true);
     let keys=["root","timestamp","snapshot","targets"].map(|name|{
@@ -92,6 +92,7 @@ pub(super) fn create(lang: &str, versions: [&str; 2]) -> Files {
     let mut files = Files::new();
     files.insert("metadata/1.root.json".into(), sign(0, root));
     let mut targets = role("targets");
+    targets["targets"] = json!({});
     let id = format!("talos-language-{lang}");
     for v in versions {
         let bytes = language_file(lang, v);

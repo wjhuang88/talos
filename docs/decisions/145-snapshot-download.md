@@ -1,6 +1,6 @@
 # ADR-145 Select an immutable GitHub snapshot for a language download
 
-Status: Proposed for [PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective on reviewed merge of [#1419](https://github.com/wjhuang88/talos/pull/1419).
+Status: Accepted for [PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at `c06713bd` on merge of [#1419](https://github.com/wjhuang88/talos/pull/1419).
 
 ## Problem
 

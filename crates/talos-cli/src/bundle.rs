@@ -115,9 +115,12 @@ pub(crate) struct Download {
     /// Optional second HTTPS base for the same signed files. Try it once on temporary outages.
     #[arg(long)]
     mirror: Option<String>,
-    /// Exact X.Y.Z release.
+    /// Exact X.Y.Z package version to install.
     #[arg(long)]
     version: String,
+    /// GitHub snapshot X.Y.Z containing the signed index. Defaults to the package version.
+    #[arg(long, value_name = "X.Y.Z")]
+    release: Option<String>,
     /// Independently authenticated SHA-256 of metadata/1.root.json.
     #[arg(long)]
     root_sha256: String,
@@ -593,13 +596,18 @@ impl Download {
                 format!("{value}/")
             }
         };
+        let release = match self.release.as_deref() {
+            Some(tag) if self.source == "github" && self.mirror.is_none() => tag,
+            Some(_) => anyhow::bail!("--release requires --source github without --mirror"),
+            None => &self.version,
+        };
         let base = if self.source == "github" {
-            self.language.github_base(&self.version)?
+            self.language.github_base(release)?
         } else {
             canonical(&self.source)
         };
         let alternate = self.mirror.as_deref().map(canonical);
-        client.configure((&base, alternate.as_deref()), self.language, &self.version)?;
+        client.configure((&base, alternate.as_deref()), self.language, release)?;
         let request = download::Request {
             root: &root,
             base: &base,

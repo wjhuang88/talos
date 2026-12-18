@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-W / #1189 GitHub snapshot selection
 
-[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under #1189 becomes active on merge of [#1419](https://github.com/wjhuang88/talos/pull/1419). Select an exact GitHub snapshot and a package version independently for a language download. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
+[PLUGIN-002-W](../backlog/active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) under #1189 is in Review under claim [#1419](https://github.com/wjhuang88/talos/pull/1419). The CLI candidate accepts a GitHub snapshot and an exact language version separately. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns publication.
 
 ## PLUGIN-002-V / #1189 Signed metadata refresh
 
