@@ -1,4 +1,4 @@
-//! Standalone language checks and offline native TBND inspection.
+//! Standalone language checks and offline native TBND and protocol inspection.
 
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
@@ -12,7 +12,7 @@ use talos_text::wasm_provider::{
     ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response, validate_spans,
 };
 
-const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_TBND\n       talos-plugin-testkit inspect-native --target TRIPLE FILE.tbnd\n       talos-plugin-testkit --version";
+const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_TBND\n       talos-plugin-testkit inspect-native --target TRIPLE FILE.tbnd\n       talos-plugin-testkit check-protocol --capability NAME FILE\n       talos-plugin-testkit --version";
 
 fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
     let path = root.join(entry);
@@ -147,7 +147,21 @@ fn probe(path: &Path, bytes: &[u8], language: String, declared: Option<u32>) -> 
     Ok(())
 }
 
-fn main() -> Result<()> {
+fn main() -> std::process::ExitCode {
+    use std::io::Write;
+    use std::process::{ExitCode, Termination};
+
+    // Keep recording diagnostics bounded even when anyhow captures a backtrace.
+    match run_kit() {
+        Err(error) if error.is::<talos_plugin::archive::ProtocolError>() => {
+            let _ = writeln!(std::io::stderr().lock(), "Error: {error}");
+            ExitCode::FAILURE
+        }
+        other => other.report(),
+    }
+}
+
+fn run_kit() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let command = args.next().context(USAGE)?;
     let execute = match command.to_str() {
@@ -159,6 +173,22 @@ fn main() -> Result<()> {
             let report = talos_plugin::archive::inspect_native(
                 Path::new(&path),
                 target.to_str().context(USAGE)?,
+                || false,
+            )?;
+            std::io::Write::write_all(&mut std::io::stdout().lock(), report.as_bytes())?;
+            return Ok(());
+        }
+        Some("check-protocol") => {
+            ensure!(
+                args.next().is_some_and(|flag| flag == "--capability"),
+                USAGE
+            );
+            let capability = args.next().context(USAGE)?;
+            let path = args.next().context(USAGE)?;
+            ensure!(args.next().is_none(), USAGE);
+            let report = talos_plugin::archive::check_protocol(
+                Path::new(&path),
+                capability.to_str().context(USAGE)?,
                 || false,
             )?;
             std::io::Write::write_all(&mut std::io::stdout().lock(), report.as_bytes())?;

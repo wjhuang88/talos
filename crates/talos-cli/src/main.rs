@@ -411,7 +411,21 @@ pub(crate) struct Cli {
 }
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> std::process::ExitCode {
+    use std::io::Write;
+    use std::process::{ExitCode, Termination};
+
+    // Keep recording diagnostics bounded even when anyhow captures a backtrace.
+    match run_cli().await {
+        Err(error) if error.is::<talos_plugin::archive::ProtocolError>() => {
+            let _ = writeln!(std::io::stderr().lock(), "Error: {error}");
+            ExitCode::FAILURE
+        }
+        other => other.report(),
+    }
+}
+
+async fn run_cli() -> Result<()> {
     let cli = Cli::parse();
     let choices = &cli.session_languages.choices;
     if choices.len() > 2 || (choices.len() == 2 && choices[0].0 == choices[1].0) {

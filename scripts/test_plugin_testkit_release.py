@@ -14,11 +14,31 @@ from unittest.mock import patch
 
 from package_plugin_testkit import (
     check_archive, check_directory, check_native, qualify_archive, qualify_directories, qualify_native,
+    qualify_protocol,
 )
 from verify_plugin_testkit_release import verify
 
 
 class TestKitRelease(unittest.TestCase):
+    def test_protocol_requires_both_counts_and_distinct_redacted_failures(self):
+        report = "offline-only protocol=1.0 requests=2 results=1 errors=1\n"
+        valid = subprocess.CompletedProcess([], 0, report, "")
+        lost = subprocess.CompletedProcess([], 1, "", "Error: helper reply indeterminate\n")
+        invalid = subprocess.CompletedProcess([], 1, "", "Error: invalid helper protocol recording\n")
+        success = [valid, lost, lost, invalid]
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, bad in (
+                (0, subprocess.CompletedProcess([], 0, report.replace("errors=1", "errors=0"), "")),
+                (1, invalid),
+                (2, valid),
+                (3, subprocess.CompletedProcess([], 1, "", invalid.stderr + "private request")),
+            ):
+                results = success.copy()
+                results[index] = bad
+                with self.subTest(index=index), patch("package_plugin_testkit.subprocess.run", side_effect=results):
+                    with self.assertRaises(ValueError):
+                        qualify_protocol("kit", Path(tmp))
+
     def test_native_qualification_rejects_a_helper_only_report(self):
         target = "x86_64-pc-windows-msvc"
 
@@ -255,7 +275,7 @@ class TestKitRelease(unittest.TestCase):
                               source_commit="a" * 40, bytes=binary.stat().st_size,
                               sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
                               bundle_schemas={"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
-                              language_abi=[1, 2], commands=["validate", "test", "verify", "inspect-native"])
+                              language_abi=[1, 2], commands=["validate", "test", "verify", "inspect-native", "check-protocol"])
                 metadata.write_text(json.dumps(record))
                 pairs.append((binary, metadata, record))
 
@@ -297,7 +317,7 @@ class TestKitRelease(unittest.TestCase):
                 binary.write_bytes(payload)
                 for field, value in dict(sha256="0" * 64, target="unknown", language_abi=[2],
                                          bundle_schemas={"directory": 1},
-                                         commands=["validate", "test", "verify"],
+                                         commands=["validate", "test", "verify", "inspect-native"],
                                          source_commit="b" * 40, bytes=0, version="1.2.4").items():
                     metadata.write_text(json.dumps({**record, field: value}))
                     with self.subTest(asset=binary.name, field=field), self.assertRaises(ValueError):

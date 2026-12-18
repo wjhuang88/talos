@@ -83,18 +83,30 @@ pub fn inspect_native(path: &Path, target: &str, cancelled: impl Fn() -> bool) -
             .iter()
             .find(|p| p.3 == target)
             .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
-        let bytes = read_local(path, &check)?;
+        if path.extension().is_none_or(|s| s != "tbnd") {
+            return Err(invalid_file());
+        }
+        let bytes = read_local(path, MAX_ARCHIVE_BYTES, invalid_file, &check)?;
         check()?;
         inspect(&bytes, platform, &check)
     }))
     .map_err(|_| ArchiveError::invalid("archive validation dependency panicked".into()))?
 }
 
-fn read_local(path: &Path, check: &dyn Fn() -> Result<()>) -> Result<Vec<u8>> {
-    let invalid = || ArchiveError::invalid("expected a regular local .tbnd file".into());
-    if path.extension().is_none_or(|s| s != "tbnd") {
-        return Err(invalid());
-    }
+fn invalid_file() -> ArchiveError {
+    ArchiveError::invalid("expected a regular local .tbnd file".into())
+}
+
+pub(super) fn valid_capability(name: &str) -> bool {
+    name.len() <= 128 && name.split('.').all(valid_id) && name.split('.').next() != Some("language")
+}
+
+pub(super) fn read_local<E>(
+    path: &Path,
+    limit: usize,
+    invalid: impl Fn() -> E,
+    check: &dyn Fn() -> std::result::Result<(), E>,
+) -> std::result::Result<Vec<u8>, E> {
     #[cfg(windows)]
     {
         use std::path::{Component, Prefix};
@@ -121,7 +133,7 @@ fn read_local(path: &Path, check: &dyn Fn() -> Result<()>) -> Result<Vec<u8>> {
             return Err(invalid());
         }
     }
-    if !info.is_file() || info.len() > MAX_ARCHIVE_BYTES as u64 {
+    if !info.is_file() || info.len() > limit as u64 {
         return Err(invalid());
     }
     let mut input = fs::File::open(path).map_err(|_| invalid())?;
@@ -134,6 +146,7 @@ fn read_local(path: &Path, check: &dyn Fn() -> Result<()>) -> Result<Vec<u8>> {
         check()?;
         input.read_exact(chunk).map_err(|_| invalid())?;
     }
+    check()?;
     if input.read(&mut [0]).map_err(|_| invalid())? != 0 {
         return Err(invalid());
     }
@@ -253,9 +266,7 @@ impl Manifest {
         for c in &self.components {
             if !valid_id(&c.id)
                 || !ids.insert(&c.id)
-                || c.capability.len() > 128
-                || !c.capability.split('.').all(valid_id)
-                || c.capability.split('.').next() == Some("language")
+                || !valid_capability(&c.capability)
                 || !capabilities.insert(&c.capability)
                 || !valid_version(&c.capability_version)
                 || c.carrier != "helper"

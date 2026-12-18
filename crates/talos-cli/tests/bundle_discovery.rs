@@ -265,3 +265,56 @@ fn native_inspection_rejects_bad_input_before_model_or_store_setup() -> anyhow::
     assert_eq!(fs::read(&file)?, b"truncated");
     Ok(())
 }
+
+#[test]
+fn helper_recording_checks_are_offline_and_do_not_echo_private_data() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let home = tmp.path();
+    fs::create_dir(home.join(".talos"))?;
+    fs::write(home.join(".talos/config.toml"), b"invalid = [")?;
+    let input = home.join("private.bin");
+    let run = || {
+        talos(home, home)
+            .args(["bundle", "check-protocol", "--capability", "test.computer"])
+            .env("RUST_LIB_BACKTRACE", "1")
+            .arg(&input)
+            .env("PATH", "")
+            .output()
+    };
+    let mut bytes = Vec::new();
+    let session = "0123456789abcdef0123456789abcdef";
+    let greeting = |kind| {
+        serde_json::json!({"session": session, "type": kind, "major": 1,
+        "minor": 0, "capability": "test.computer", "max_frame": 1024})
+    };
+    for body in [
+        greeting("hello"),
+        greeting("ready"),
+        serde_json::json!({"session": session, "type":"request", "id":1, "timeout_ms":20, "payload":"private"}),
+        serde_json::json!({"session": session, "type":"result", "id":1, "payload":"private"}),
+        serde_json::json!({"session": session, "type":"stop"}),
+        serde_json::json!({"session": session, "type":"stopped"}),
+    ] {
+        let data = serde_json::to_vec(&body)?;
+        bytes.extend(u32::try_from(data.len())?.to_be_bytes());
+        bytes.extend(data);
+        if body["type"] == "request" {
+            fs::write(&input, &bytes)?;
+            let failed = run()?;
+            assert_eq!(failed.status.code(), Some(1));
+            assert!(failed.stdout.is_empty());
+            let diagnostic = String::from_utf8(failed.stderr)?;
+            assert_eq!(diagnostic.trim(), "Error: helper reply indeterminate");
+        }
+    }
+    fs::write(&input, &bytes)?;
+    let checked = run()?;
+    assert!(checked.status.success(), "{checked:?}");
+    assert_eq!(
+        String::from_utf8(checked.stdout)?,
+        "offline-only protocol=1.0 requests=1 results=1 errors=0\n"
+    );
+    assert_eq!(fs::read_dir(home.join(".talos"))?.count(), 1);
+    assert_eq!(fs::read(input)?, bytes);
+    Ok(())
+}

@@ -161,11 +161,13 @@ directories and portable `.tbnd` files from a source build. Use `validate` for s
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
-candidates from source and use a fresh test store. The Kit still awaits publication.
+candidates from source and use a fresh test store. The [v0.12.0-preview.2 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes the standalone Kit.
 
 For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)
 in a source build. It checks the file and every declared tool offline, without installing or
 running them. The report leaves the publisher unverified.
+To check a synthetic exchange offline, use [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
+in a current source build. The standalone Kit from the same source accepts the same recording.
 
 For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
 add `--native` to `bundle verify`, `install` or `rollback`. Talos picks the exact OS, CPU and ABI
