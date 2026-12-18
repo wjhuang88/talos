@@ -97,7 +97,7 @@ pub fn bind_saved(
             }
             // Acquire the version lease before releasing the inventory locks.
             let until = candidate.trust.expiry()?;
-            match Binding::admit(registry.clone(), candidate, None) {
+            match Binding::admit(registry.clone(), candidate, None, true) {
                 Ok(binding) => {
                     expiry = expiry.min(until);
                     result.bindings.push(binding);

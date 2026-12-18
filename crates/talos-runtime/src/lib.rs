@@ -56,6 +56,8 @@ use tokio::sync::mpsc;
 #[cfg(feature = "bundle-discovery")]
 pub mod bundle_discovery;
 pub mod evaluation_artifacts;
+#[cfg(feature = "managed-languages")]
+pub mod managed_languages;
 
 /// Limits for the Runtime-owned workspace evidence snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1003,6 +1005,11 @@ pub enum RuntimeError {
     #[error("runtime startup cancelled")]
     StartupCancelled,
 
+    /// The requested installed languages could not be bound to this runtime.
+    #[cfg(feature = "managed-languages")]
+    #[error("installed language admission failed: {0}")]
+    LanguageAdmission(#[from] managed_languages::AdmissionError),
+
     /// A bounded history recovery step failed before runtime publication.
     #[error("runtime history recovery failed: {0}")]
     HistoryRecovery(#[from] talos_session::history_page::HistoryPageError),
@@ -1277,6 +1284,8 @@ pub struct RuntimeBuilder {
     skill_read_skills: Vec<Skill>,
     durable_session: Option<(DurableSession, PersistencePolicy)>,
     shutdown_finalizers: Vec<Arc<dyn RuntimeFinalizer>>,
+    #[cfg(feature = "managed-languages")]
+    shared_tools_root: Option<PathBuf>,
     #[cfg(feature = "shared-composition")]
     atomic_create_capability: Option<talos_core::tool::SharedAtomicCreateCapability>,
 }
@@ -1359,6 +1368,8 @@ impl RuntimeBuilder {
             skill_read_skills: Vec::new(),
             durable_session: None,
             shutdown_finalizers: Vec::new(),
+            #[cfg(feature = "managed-languages")]
+            shared_tools_root: None,
             #[cfg(feature = "shared-composition")]
             atomic_create_capability: None,
         }
@@ -1411,6 +1422,10 @@ impl RuntimeBuilder {
     #[cfg(feature = "shared-composition")]
     #[must_use]
     pub fn shared_tools(mut self) -> Self {
+        #[cfg(feature = "managed-languages")]
+        {
+            self.shared_tools_root = Some(self.workspace_root.clone());
+        }
         self.tools.extend(
             composition::tool_contributions_with_capability(
                 SharedToolProfile::Runtime,
@@ -1735,6 +1750,14 @@ impl RuntimeBuilder {
         if cancellation.is_cancelled() {
             return Err(RuntimeError::StartupCancelled);
         }
+        self.prepare_history(&cancellation).await?;
+        self.build_inner(Some(cancellation))
+    }
+
+    async fn prepare_history(
+        &mut self,
+        cancellation: &tokio_util::sync::CancellationToken,
+    ) -> RuntimeResult<()> {
         if let Some((session, _)) = &self.durable_session {
             let session = session.clone();
             #[cfg(test)]
@@ -1781,7 +1804,7 @@ impl RuntimeBuilder {
         if cancellation.is_cancelled() {
             return Err(RuntimeError::StartupCancelled);
         }
-        self.build_inner(Some(cancellation))
+        Ok(())
     }
 
     /// Builds and starts the runtime actor.
@@ -1798,8 +1821,20 @@ impl RuntimeBuilder {
         mut self,
         startup_cancellation: Option<tokio_util::sync::CancellationToken>,
     ) -> RuntimeResult<RuntimeHandle> {
-        let provider = self.provider.ok_or(RuntimeError::MissingProvider)?;
-        let mut tools = self.tools;
+        if self.provider.is_none() {
+            return Err(RuntimeError::MissingProvider);
+        }
+        let registry = self.prepare_registry()?;
+        self.start(
+            startup_cancellation,
+            registry,
+            #[cfg(feature = "managed-languages")]
+            None,
+        )
+    }
+
+    fn prepare_registry(&mut self) -> RuntimeResult<ToolRegistry> {
+        let mut tools = std::mem::take(&mut self.tools);
         let mut builtin_contributions = Vec::new();
         if matches!(self.preset, Some(RuntimePreset::Coding)) {
             #[cfg(feature = "shared-composition")]
@@ -1832,11 +1867,6 @@ impl RuntimeBuilder {
                 )),
             ));
         }
-        let agent_engine = Arc::new(build_permission_engine(
-            self.workspace_root.clone(),
-            &self.permission_rules,
-        ));
-        let approval_handler = self.approval_handler.clone();
         tools.extend(
             builtin_contributions
                 .into_iter()
@@ -1851,6 +1881,21 @@ impl RuntimeBuilder {
                 }));
         }
 
+        Ok(registry)
+    }
+
+    fn start(
+        mut self,
+        startup_cancellation: Option<tokio_util::sync::CancellationToken>,
+        registry: ToolRegistry,
+        #[cfg(feature = "managed-languages")] languages: Option<Arc<managed_languages::Session>>,
+    ) -> RuntimeResult<RuntimeHandle> {
+        let provider = self.provider.ok_or(RuntimeError::MissingProvider)?;
+        let agent_engine = Arc::new(build_permission_engine(
+            self.workspace_root.clone(),
+            &self.permission_rules,
+        ));
+        let approval_handler = self.approval_handler.clone();
         let fallback_handler = self.approval_handler.as_ref().map(|handler| {
             Arc::new(RuntimeSandboxFallbackHandler {
                 inner: handler.clone(),
@@ -2067,7 +2112,11 @@ impl RuntimeBuilder {
         {
             return Err(RuntimeError::StartupCancelled);
         }
+        #[cfg(feature = "managed-languages")]
+        let language_guard = languages.clone().map(managed_languages::ActorGuard);
         let actor_task = runtime.spawn(async move {
+            #[cfg(feature = "managed-languages")]
+            let _language_guard = language_guard;
             let _actor_exit_guard = actor_exit_guard;
             if let Some(entries) = recovered_entries {
                 let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
@@ -2094,6 +2143,8 @@ impl RuntimeBuilder {
         );
 
         Ok(RuntimeHandle {
+            #[cfg(feature = "managed-languages")]
+            languages,
             session_generation,
             command_tx: handle.sq_tx,
             event_rx: handle.eq_rx,
@@ -2111,6 +2162,8 @@ impl Default for RuntimeBuilder {
 
 /// Handle for interacting with a running embedded Talos runtime.
 pub struct RuntimeHandle {
+    #[cfg(feature = "managed-languages")]
+    languages: Option<Arc<managed_languages::Session>>,
     session_generation: u64,
     command_tx: mpsc::Sender<SessionOp>,
     event_rx: mpsc::UnboundedReceiver<SessionEvent>,
@@ -4329,6 +4382,8 @@ mod tests {
             None,
         );
         let runtime = RuntimeHandle {
+            #[cfg(feature = "managed-languages")]
+            languages: None,
             session_generation: 0,
             command_tx,
             event_rx,

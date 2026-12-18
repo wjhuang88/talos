@@ -72,6 +72,16 @@ The view uses the original pin across authorized rotations. It relies on a trust
 
 This check covers managed packages only. It keeps paths, origins and approval digests private. It grants no approval to download or run a guest. Recheck the same pin and release in the session preview before choosing a language.
 
+## Embedded applications
+
+Use [installed languages in one runtime](RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)
+to select Rust, Python or both in an application with its own approval UI. The host must
+supply an absolute private store and show the publisher, package, application, workspace,
+session and matching source exposure privately. Check the initial pin independently.
+The application needs a new choice for each runtime, even if you used `bundle remember`.
+The SDK reads local state. Use the operator commands below for changes and restart the
+application after approving a new version.
+
 ## Choose an installed language
 
 Use a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the single-language packages first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.

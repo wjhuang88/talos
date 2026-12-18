@@ -174,7 +174,7 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
-[PLUGIN-002-T](PLUGIN-002-T-sdk-languages.md) / [I393](../../iterations/I393-sdk-languages.md) enters In Progress on merge of #1403. [ADR-141](../../decisions/141-sdk-languages.md) covers explicit SDK use of installed language packages for one session. Keep CLI and TUI saved choices separate. Desktop remains open.
+[PLUGIN-002-T](PLUGIN-002-T-sdk-languages.md) / [I393](../../iterations/I393-sdk-languages.md) is in Review under claim #1403. [ADR-141](../../decisions/141-sdk-languages.md) covers explicit SDK use of installed language packages for one session. Keep CLI and TUI saved choices separate. Desktop remains open.
 
 [PLUGIN-002-S](PLUGIN-002-S-saved-languages.md) / [I392](../../iterations/I392-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` under claim #1400 for a separate operator choice in later CLI and TUI sessions under [ADR-140](../../decisions/140-saved-languages.md). Keep installation inactive and initialize an approved language only on its first matching operation. SDK and Desktop activation still require their own integration and evidence.
 

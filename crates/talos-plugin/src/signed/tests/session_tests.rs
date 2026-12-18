@@ -65,6 +65,49 @@ fn dispatch(context: &SharedLanguageProvider) -> Option<String> {
         .map(|s| s.name)
 }
 
+fn deferred(r: &Repo, approval: &str) -> Result<session::Binding> {
+    session::bind_deferred(
+        &r.root,
+        &[(Language::Rust, approval)],
+        &[],
+        Default::default(),
+        ResolutionLimits::default(),
+        || false,
+    )?
+    .pop()
+    .ok_or(Error::State)
+}
+
+#[test]
+fn explicit_deferred_choices_pin_without_probing_and_never_resume_after_revocation() -> Test {
+    let r = installed()?;
+    assert!(matches!(deferred(&r, &"0".repeat(64)), Err(Error::Consent)));
+    let approved = review(&r)?;
+    let owner = deferred(&r, &approved)?;
+    assert!(!owner.from_saved_choice());
+    let handle = owner.context();
+    let counts = owner.counters();
+    owner.recheck(|| false)?;
+    assert!(!owner.is_initialized());
+    assert_eq!(counts(), [0; 4]);
+    r.install_online(V2)?;
+    assert!(matches!(deferred(&r, &approved), Err(Error::Consent)));
+    for _ in 0..2 {
+        assert_eq!(dispatch(&handle).as_deref(), Some(V1));
+    }
+    assert_eq!(counts(), [1, 1, 2, 0]);
+    assert!(owner.is_initialized());
+    change_exclusion(&r, RUST_ID, Some(discovery::Exclusion::Disabled))?;
+    change_exclusion(&r, RUST_ID, None)?;
+    assert!(dispatch(&handle).is_none());
+    assert!(!owner.is_active());
+    drop(owner);
+    assert_eq!(counts(), [1, 1, 2, 0]);
+    drop(handle);
+    assert_eq!(counts(), [1, 1, 2, 1]);
+    Ok(())
+}
+
 #[test]
 fn approval_is_for_one_eligible_selection_and_pins_the_admitted_bytes() -> Test {
     let r = installed()?;
@@ -410,6 +453,15 @@ fn only_a_reviewed_batch_can_probe_the_actual_abi() -> Test {
         let approval = review(&r)?;
         assert!(matches!(bind(&r, &"a".repeat(64)), Err(Error::Consent)));
         assert!(matches!(bind(&r, &approval), Err(Error::Guest)));
+        let lazy = deferred(&r, &approval)?;
+        let counts = lazy.counters();
+        assert_eq!(counts(), [0; 4]);
+        for _ in 0..2 {
+            assert!(dispatch(&lazy.context()).is_none());
+        }
+        assert!(!lazy.is_active());
+        assert!(!lazy.is_initialized());
+        assert_eq!(counts(), [1, 1, 0, 0]);
     }
     Ok(())
 }

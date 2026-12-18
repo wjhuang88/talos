@@ -5061,6 +5061,7 @@ dependencies = [
  "tracing",
  "tuffet",
  "wasmparser 0.258.0",
+ "wasmtime",
 ]
 
 [[package]]

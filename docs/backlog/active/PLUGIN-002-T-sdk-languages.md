@@ -1,6 +1,6 @@
 # PLUGIN-002-T Use two installed languages from an embedded runtime
 
-Status: In Progress on merge of #1403
+Status: Review
 
 An application embedding Talos can ask an operator to select Rust and Python from an explicit private store for one session. The application's existing symbol tools use the reviewed versions for matching files. This is part of [stage 3](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) under [#1189](https://github.com/wjhuang88/talos/issues/1189) and [I393](../../iterations/I393-sdk-languages.md).
 
@@ -16,7 +16,7 @@ An application embedding Talos can ask an operator to select Rust and Python fro
 | Source Issue | #1189 |
 | Governance Claim PR | #1403 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | #1403 requires independent security and API review, all applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
+| Authorization Evidence | [#1403](https://github.com/wjhuang88/talos/pull/1403) took effect at [91600147](https://github.com/wjhuang88/talos/commit/91600147010e5b5fcff2e5c3bfb490c99c088a5b). The implementation needs independent security and API review, applicable CI and a separate maintainer decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify the external SDK with both languages, actual permission handling, revocation, shutdown and lease release. |
@@ -35,3 +35,7 @@ An application embedding Talos can ask an operator to select Rust and Python fro
 ## Required reads
 
 Follow [ADR-141](../../decisions/141-sdk-languages.md), [host assembly](../../decisions/104-host-composition-ownership-boundary.md), [local discovery](../../decisions/120-local-bundle-discovery.md), [explicit session use](../../decisions/125-managed-language-session.md), [revocation](../../decisions/127-managed-language-revocation.md), [saved choices](../../decisions/140-saved-languages.md), the [SDK support contract](../../reference/RUNTIME-SDK-CONTRACT.md) and [I393 validation](../../iterations/I393-sdk-languages.md#validation-and-recovery). The application supplies its own consent UI. Keep Desktop, first setup, remote withdrawal, production signing, permanent policy and distribution with their existing owners. [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) supplies independent signed candidates.
+
+## Candidate evidence
+
+[Local SDK acceptance](../../iterations/I393-sdk-languages.md#local-verification-on-2026-12-18) covers real signed Rust and Python guests, normal tool permission checks, a concurrent upgrade, revocation and shutdown. [Host integration](../../reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime) requires an explicit private directory and one new choice per language. Production trust and release remain open under #1189.

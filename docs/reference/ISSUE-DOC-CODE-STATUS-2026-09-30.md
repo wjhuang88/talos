@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-T / #1189 embedded language selection
 
-[PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) enters In Progress under [I393](../iterations/I393-sdk-languages.md) on merge of #1403. Session approval remains separate from CLI saved choices.
+[PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) is in Review under [I393](../iterations/I393-sdk-languages.md) and claim #1403. Session approval remains separate from CLI saved choices.
 
 ## PLUGIN-002-S / #1189 saved language selection
 

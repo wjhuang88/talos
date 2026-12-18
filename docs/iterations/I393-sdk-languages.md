@@ -1,6 +1,6 @@
 # I393 Use installed Rust and Python from the runtime SDK
 
-Status: Active on merge of #1403
+Status: Review
 
 [PLUGIN-002-T](../backlog/active/PLUGIN-002-T-sdk-languages.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers one embedded session under [ADR-141](../decisions/141-sdk-languages.md). The governance record and activation take effect only together on main.
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1403
 | Source Issue | #1189 |
 | Governance Claim PR | #1403 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | #1403 requires independent security and API review, all applicable checks and a separate maintainer decision. Implementation requires its own review and decision. |
+| Authorization Evidence | [#1403](https://github.com/wjhuang88/talos/pull/1403) took effect at [91600147](https://github.com/wjhuang88/talos/commit/91600147010e5b5fcff2e5c3bfb490c99c088a5b). The implementation needs independent security and API review, applicable CI and a separate maintainer decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-18 |
 | Handoff / Release Condition | Verify the external SDK with both languages, actual permission handling, revocation, shutdown and lease release. |
@@ -36,3 +36,13 @@ Build a Rust embedder that reviews a signed package in a private store, opts int
 1. Use isolated profiles and both real producer guests with their verified file records. Exercise both orders, default and disabled behavior, stale selections, tool replacement, consent failures, concurrent changes and hidden evidence. Observe per-language first use and compare with an unassigned built-in. Check shutdown through each supported path, version pinning and later removal. Never execute downloaded native helpers.
 2. Update both READMEs, [SDK contract](../reference/RUNTIME-SDK-CONTRACT.md), [local guidance](../reference/LOCAL-BUNDLES.md) and [architecture](../reference/ARCHITECTURE.md). Check an external SDK consumer and default, inspection-only and managed feature builds. Use the pinned formatter, affected locked tests, strict Clippy, MSVC test compilation following [local development](../sop/LOCAL-DEV.md), `./scripts/release_preflight.sh`, both governance validators, applicable native CI and candidate Test Kit checks. Require independent security and API review and a separate maintainer decision.
 3. On failure stop the affected session and withhold new bindings. Use [ADR-141 recovery](../decisions/141-sdk-languages.md#compatibility-and-recovery). Keep permanent SDK authorization, Desktop, first setup, publisher trust, public releases and source removal with the [parent](../backlog/active/PLUGIN-002-official-bundle-delivery.md).
+
+## Local verification on 2026-12-18
+
+The SDK now uses the signed session preview and a consumed approval per language. The operator must independently verify the publisher. The host owns the consent UI. Only the existing built-in symbol tools can use the selected routes. Default construction, explicit discovery and the CLI saved-choice boundary remain separate.
+
+A Rust consumer depending directly on only one Talos crate ran on Linux without network, an interpreter or a utility path. It checked both signed guests against the [plugin #88](https://github.com/wjhuang88/talos-plugins/pull/88) inventory of 20 files in an isolated profile. Both CLI choices were saved. Ordinary construction stayed empty. Decline, duplicate, stale and denied requests did not initialize a guest. Normal tool calls returned real Python and Rust function names in both orders, with Go on its built-in route. During upgrade one session retained 0.3.0 while another pinned 0.3.1. The occupied version blocked uninstall. A disable followed by clear retired Rust alone. Shutdown allowed removal and a new Python session. No store mutations came from the embedder. The model requests and session events omitted private approval and store evidence.
+
+On a single-thread Tokio debug build, a 100 ms timer fired after 1,725 ms during the first Python query. Moving provider-backed symbol calls to a blocking worker reduced that delay to 101 ms in the same exercise. Initial queries still took about 1.6–1.8 s. These figures describe this local run. Immediate and graceful shutdown during initialization both withheld late results and released the lease. Primary handle drop and controller shutdown also released their versions. A worker that outlives the shutdown deadline can defer removal. The shutdown report then cannot confirm completion.
+
+The external fixture and the documented consumer compiled with the optional feature. The pinned MSVC cross-check included tests. Retain independent review, native validation and Test Kit checks as merge gates.
