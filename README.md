@@ -176,8 +176,14 @@ starting programs. Use a separate private store for each target.
 
 In the TUI, enter [`/language rust` or `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)
 to see the current provider and local package in a private panel. This build has no approved
-publisher, so the panel stays offline. Press Esc to return. Talos uses Rust libraries and
-the packaged WASM guest. You can use the Python language package without a Python interpreter.
+publisher, so the panel stays offline. Press Esc to return.
+
+For an approved publisher, the panel in a source build shows both the package version
+and the exact release URL before you go online. A renewed index can still offer the same
+package. Review the signed details before you confirm installation.
+
+Talos uses Rust libraries and the packaged WASM guest. You can use the Python language
+package without a Python interpreter.
 
 To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in the preview, run
 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.

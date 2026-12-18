@@ -250,7 +250,12 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 在交互界面输入 [`/language rust` 或 `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)，
 可以在私密面板里查看当前会话使用的语言提供者和本地安装状态。按 Esc 返回。
-当前构建的官方发布者名单为空，这个面板只做本地检查。Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
+当前构建的官方发布者名单为空，这个面板只做本地检查。
+
+发布者获批后，源码构建的面板会在联网前显示包版本和确切的发布地址。索引续签后仍可提供原版本的包。
+先确认联网查看签名信息，核对后再单独确认安装。
+
+Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
 使用 Python 语言包无需安装 Python 解释器。
 
 要[离线检查原生包](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)，可在源码构建中运行
