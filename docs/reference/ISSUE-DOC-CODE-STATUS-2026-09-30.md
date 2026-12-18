@@ -26,6 +26,10 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-Y / #1189 Reviewed TUI snapshots
+
+[PLUGIN-002-Y](../backlog/active/PLUGIN-002-Y-tui-snapshots.md) / [I398](../iterations/I398-tui-snapshots.md) under #1189 becomes active on merge of [#1424](https://github.com/wjhuang88/talos/pull/1424). The TUI will use the reviewed GitHub tag for a renewed index and check the package version separately.
+
 ## PLUGIN-002-X / #1189 Helper protocol recordings
 
 [PLUGIN-002-X](../backlog/active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) is **Complete** under #1189 in [#1422](https://github.com/wjhuang88/talos/pull/1422) at [`4b02f1c3`](https://github.com/wjhuang88/talos/commit/4b02f1c30ac539d966f4655cb0101b28300cb747). Talos and the Kit check recorded helper exchanges offline. Live transport and recovery remain open.
