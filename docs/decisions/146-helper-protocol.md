@@ -1,6 +1,6 @@
 # ADR-146 Inspect recorded helper exchanges offline
 
-Status: Proposed under [#1189](https://github.com/wjhuang88/talos/issues/1189) for [I397](../iterations/I397-helper-protocol.md). Effective for offline fixtures on the merge of #1421.
+Status: Accepted under [#1189](https://github.com/wjhuang88/talos/issues/1189) for [I397](../iterations/I397-helper-protocol.md). Effective for offline fixtures since [#1421](https://github.com/wjhuang88/talos/pull/1421) at `00742f59`.
 
 ## Why
 
