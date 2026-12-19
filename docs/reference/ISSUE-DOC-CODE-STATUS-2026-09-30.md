@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-12-13 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-12-19 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -58,6 +58,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
+| [#1427](https://github.com/wjhuang88/talos/issues/1427) | Empty tool identity fields in OpenAI Chat Completions SSE | [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) | Refinement / Unclaimed | Track continuation fragments, parallel calls and conflict handling. No implementation assigned. |
 | [#1392](https://github.com/wjhuang88/talos/issues/1392) | Search provider plugin migration | [SEARCH-001-M](../backlog/active/SEARCH-001-M-provider-plugins.md) | Intake / Unclaimed | Reuse #1189 delivery. No provider admission or implementation. |
 | [#1389](https://github.com/wjhuang88/talos/issues/1389) | Confirm each tool HTTP 302 before the next request | [TOOL-031](../backlog/active/TOOL-031-redirect-confirmation.md) | **Complete** | [#1404](https://github.com/wjhuang88/talos/pull/1404) at `79dbe4e6`. [I391](../iterations/I391-confirm-http-redirect.md) verifies one fresh decision per HTTP 302. System requests have a separate policy. |
 | [#1363](https://github.com/wjhuang88/talos/issues/1363) | Windows console flashes during non-interactive GUI launches | [TOOL-030](../backlog/active/TOOL-030-windows-console-visibility.md) | Complete | I384 merged in #1368. Local Windows validation accepted. Original window owner unknown. |

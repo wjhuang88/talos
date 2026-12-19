@@ -1,5 +1,7 @@
 [I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
+[PROVIDER-009](backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is in Refinement / Unclaimed. Track empty tool IDs and names in OpenAI Chat Completions streams. No iteration assigned.
+
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
 [TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is **Complete** in [#1404](https://github.com/wjhuang88/talos/pull/1404) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e). Each ordinary tool HTTP 302 requires a fresh user decision. Official package downloads keep their own policy. [I391 verification](iterations/I391-confirm-http-redirect.md#acceptance-on-2026-12-18).
