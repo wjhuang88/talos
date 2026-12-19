@@ -1,3 +1,5 @@
+[PROVIDER-009](active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is in Refinement / Unclaimed. Preserve known IDs and names across empty Chat Completions deltas and reject ambiguous calls without replaying completed work. [Required Reads](active/PROVIDER-009-openai-sse-tool-call-identity.md#required-reads).
+
 [SEARCH-001-M](active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed for provider plugins under #624. [Required reads](active/SEARCH-001-M-provider-plugins.md#required-reads).
 
 [TOOL-031](active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is **Complete** in [#1404](https://github.com/wjhuang88/talos/pull/1404) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e). Each ordinary tool HTTP 302 requires a fresh user decision. Official package downloads keep their own policy. [I391](../iterations/I391-confirm-http-redirect.md) and [required reads](active/TOOL-031-redirect-confirmation.md#required-reads).
