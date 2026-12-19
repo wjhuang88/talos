@@ -1,8 +1,8 @@
 # I400 Keep portable upgrades within the removal inventory limit
 
-Status: Active on merge of #1432
+Status: Review
 
-[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) addresses the [65-version reproduction](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7862501353) under [#1189](https://github.com/wjhuang88/talos/issues/1189). A new portable version must fit within the existing removal inventory. The assignment and [ADR-149](../decisions/149-portable-history.md) take effect on merge.
+[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) addresses the [65-version reproduction](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7862501353) under [#1189](https://github.com/wjhuang88/talos/issues/1189). A new portable version must fit within the existing removal inventory. The assignment and [ADR-149](../decisions/149-portable-history.md) took effect in #1432.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1432
 | Source Issue | #1189 |
 | Governance Claim PR | #1432 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) proposes this claim and activation. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
+| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) established this claim and activation at `f488d71b`. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Check the last available slot, refusal of an additional version, retained choices, rollback, removal and interruption recovery with isolated stores. |
@@ -34,3 +34,9 @@ The [roadmap](../roadmap/IMPLEMENTATION-ROADMAP.md) and [required reads](../back
 3. Document the limit and safe handling of existing stores in [offline installation](../reference/OFFLINE-BUNDLES.md), [language downloads](../reference/LANGUAGE-DOWNLOAD.md) and [local management](../reference/LOCAL-BUNDLES.md). Run locked tests and Clippy, the [MSVC cross-check](../sop/LOCAL-DEV.md) including tests, both governance checks and the pinned release preflight. Require independent technical, security and API review and applicable native CI. Record the exact implementation and acceptance.
 
 Preserve stores created by older hosts. Automatic pruning, changing the inspection budget and migration of already overfull stores need separate review. On regression withdraw the guard before release and keep operator data intact.
+
+## Candidate on 2026-12-19
+
+A Linux CLI built with the [shared check](../../crates/talos-plugin/src/signed/store.rs) repeated the [65-version case](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7862501353) in a fresh private store. The test used the same Python guest, 65 synthetic versions, a temporary signing root and an empty PATH. Installs through 0.3.64 succeeded. The 0.3.65 preview returned the resource limit error with no stdout. All stored file digests matched the snapshot taken before the request. Previews of 0.3.64 reuse, rollback and uninstall succeeded without a write.
+
+The [regression cases](../../crates/talos-plugin/src/signed/tests/history_tests.rs) cover a previous selection at the last slot, competing approvals during HTTPS metadata retrieval, a retained receipt after interruption, removal and reuse, cancellation and an older overfull store. Only the winning writer adds a directory. The other request leaves the winner and pending file intact. An overfull store still needs separate recovery. The current preview release predates the check.

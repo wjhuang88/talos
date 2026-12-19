@@ -244,17 +244,22 @@ impl Record {
             Origin::Native(_) => super::target::host().ok_or(Error::Ineligible)?,
             _ => "portable",
         };
-        if let Some(record) = prior {
-            if record.last().release.custom.target != target {
-                return Err(Error::Conflict);
-            }
-            // Existing portable selections keep their original checks.
-            if target == "portable" {
-                return Ok(());
-            }
+        if prior.is_some_and(|record| record.last().release.custom.target != target) {
+            return Err(Error::Conflict);
         }
         let versions = req.root.join(req.id).join("versions");
         if !local::dir(&versions, true)? {
+            return Ok(());
+        }
+        // An established portable record already binds the target. Only a new
+        // directory can consume another slot. Keep rollback and reuse available
+        // even for an overfull store written by an older host.
+        let check_receipts = prior.is_none() || target != "portable";
+        let adding = match req.action {
+            Action::Install(v) => !local::dir(&versions.join(v), true)?,
+            Action::Rollback => false,
+        };
+        if !check_receipts && !adding {
             return Ok(());
         }
         let mut previous = prior
@@ -262,22 +267,16 @@ impl Record {
             .and_then(|s| s.previous.as_ref());
         for (i, entry) in fs::read_dir(&versions)?.enumerate() {
             guard.check()?;
-            if i >= MAX_VERSIONS {
-                return Err(Error::Limit);
-            }
-            // Do not create a native history too large for inspection or
-            // removal. Reuse of an existing version and rollback remain possible.
-            if i + 1 == MAX_VERSIONS
-                && matches!(req.source, Origin::Native(_))
-                && let Action::Install(v) = req.action
-                && !local::dir(&versions.join(v), true)?
-            {
+            if i >= MAX_VERSIONS - usize::from(adding) {
                 return Err(Error::Limit);
             }
             let entry = entry?;
             let path = entry.path();
             if !local::dir(&path, true)? {
                 return Err(Error::State);
+            }
+            if !check_receipts {
+                continue;
             }
             let retained = Receipt::read_version(
                 &path,
@@ -293,7 +292,7 @@ impl Record {
                 previous = None;
             }
         }
-        if previous.is_some() {
+        if check_receipts && previous.is_some() {
             return Err(Error::State);
         }
         Ok(())

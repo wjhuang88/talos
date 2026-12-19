@@ -1,6 +1,6 @@
 # ADR-149 Bound portable version history before installation
 
-Status: Proposed for [I400](../iterations/I400-portable-history.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Takes effect on merge of [#1432](https://github.com/wjhuang88/talos/pull/1432).
+Status: Accepted for [I400](../iterations/I400-portable-history.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) in [#1432](https://github.com/wjhuang88/talos/pull/1432) at `f488d71b`.
 
 ## Problem
 

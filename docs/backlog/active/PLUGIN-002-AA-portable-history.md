@@ -1,6 +1,6 @@
 # PLUGIN-002-AA Keep portable installations within the uninstall inventory limit
 
-Status: Active on merge of #1432
+Status: Review
 
 An operator can install 65 versions of one signed portable Bundle and then lose access to the [uninstall preview](PLUGIN-002-L-managed-bundle-uninstall.md). [Official delivery](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) under [#1189](https://github.com/wjhuang88/talos/issues/1189) owns the installer and recovery rules.
 
@@ -16,7 +16,7 @@ An operator can install 65 versions of one signed portable Bundle and then lose 
 | Source Issue | #1189 |
 | Governance Claim PR | #1432 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) proposes this claim and activation. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
+| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) established this claim and activation at `f488d71b`. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Check the last available slot, refusal of an additional version, retained choices, rollback, removal and interruption recovery with isolated stores. |
@@ -27,7 +27,7 @@ On 2026-12-19 the [published preview](https://github.com/wjhuang88/talos/release
 
 ## Acceptance
 
-[I400](../../iterations/I400-portable-history.md) and [ADR-149](../../decisions/149-portable-history.md) take effect on merge of [#1432](https://github.com/wjhuang88/talos/pull/1432).
+[I400](../../iterations/I400-portable-history.md) and [ADR-149](../../decisions/149-portable-history.md) took effect in [#1432](https://github.com/wjhuang88/talos/pull/1432).
 
 - Allow the 64th distinct version. Refuse a new 65th at preview and recheck under the writer lock. Cover offline and HTTPS installation, a removed selection, stale consent and a retained directory before the first selection. Verify the rejected request leaves persistent state unchanged.
 - Count retained directories, including receipts without payloads. Preserve ordinary checks for reinstall, explicit rollback, uninstall, refresh and unrelated IDs. Keep the native profile intact.
@@ -36,3 +36,7 @@ On 2026-12-19 the [published preview](https://github.com/wjhuang88/talos/release
 ## Required reads
 
 Read the [signed workflow](../../decisions/117-signed-offline-bundle-installation.md), [uninstall contract](../../decisions/126-managed-bundle-uninstall.md), [native storage](../../decisions/137-native-offline.md), [selection code](../../../crates/talos-plugin/src/signed/store.rs) and [operator recovery instructions](../../reference/LOCAL-BUNDLES.md). Follow the repository's collaboration and testing procedures.
+
+## Candidate on 2026-12-19
+
+The [installer](../../../crates/talos-plugin/src/signed/store.rs) checks space for a new directory at preview and under the writer lock. [I400](../../iterations/I400-portable-history.md#candidate-on-2026-12-19) records the CLI reproduction. See [offline installation](../../reference/OFFLINE-BUNDLES.md#upgrade-and-roll-back), [downloads](../../reference/LANGUAGE-DOWNLOAD.md#compatibility-and-recovery) and [full history](../../reference/LOCAL-BUNDLES.md#when-the-version-history-is-full) for the operator limits.

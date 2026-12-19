@@ -233,6 +233,12 @@ To restore a package, request an [offline install](OFFLINE-BUNDLES.md) or [HTTPS
 
 Older readers reject the schema 4 removal record. Before downgrading the host, finish recovery and reinstall each affected ID using a compatible new host, or keep the store offline. Do not edit schema versions or discard trust history.
 
+### When the version history is full
+
+Each Bundle ID has room for 64 version directories. Removing the payload retains its receipt and still uses the slot. A new version beyond the limit returns `bundle operation exceeded its resource limits`. Repeating the same approval cannot make room. Reinstalling a retained version still requires matching signed evidence and approval. An eligible rollback consumes the previous selection as usual.
+
+If an older host already created more than 64 directories, uninstall cannot inspect the whole history and will stop. Preserve the entire store, including receipts and trust records. Avoid further upgrades with older hosts. Use `bundle status` to check eligibility or [disable the ID](#record-exclusions) while waiting for recovery support. Talos has no automatic pruning or migration for this case. Separate read, expansion and time limits still apply at or below 64.
+
 ## Diagnose and recover
 
 | Evidence | Action |

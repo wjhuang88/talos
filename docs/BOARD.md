@@ -16,7 +16,7 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[PLUGIN-002-AA](backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](iterations/I400-portable-history.md) is **Active on merge** of [#1432](https://github.com/wjhuang88/talos/pull/1432) under #1189. Keep new portable versions within the 64 directories that uninstall can inspect.
+[PLUGIN-002-AA](backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](iterations/I400-portable-history.md) is in **Review** under #1189 after [#1432](https://github.com/wjhuang88/talos/pull/1432). A new portable version must fit within the 64 directories that uninstall can inspect.
 
 [PLUGIN-002-Z](backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](iterations/I399-wasm-cancellation.md) is **Complete** under #1189 in [#1431](https://github.com/wjhuang88/talos/pull/1431) at [`336ff24c`](https://github.com/wjhuang88/talos/commit/336ff24ce0bef5598b92e6215f4032054a12f2ca). The Kit can cancel one WASM language probe.
 
