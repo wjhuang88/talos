@@ -481,14 +481,18 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
 
                     let changed_id = tc.id.as_ref().is_some_and(|id| {
-                        !tool_call_ids[idx].is_empty() && id != &tool_call_ids[idx]
+                        !id.is_empty()
+                            && !tool_call_ids[idx].is_empty()
+                            && id != &tool_call_ids[idx]
                     });
                     let changed_name = tc
                         .function
                         .as_ref()
                         .and_then(|f| f.name.as_ref())
                         .is_some_and(|name| {
-                            !tool_call_names[idx].is_empty() && name != &tool_call_names[idx]
+                            !name.is_empty()
+                                && !tool_call_names[idx].is_empty()
+                                && name != &tool_call_names[idx]
                         });
                     if changed_id || changed_name {
                         let _ = tx
@@ -499,16 +503,20 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                         return;
                     }
                     if let Some(ref id) = tc.id {
-                        tool_call_ids[idx] = id.clone();
+                        if !id.is_empty() {
+                            tool_call_ids[idx] = id.clone();
+                        }
                     }
                     if let Some(ref func) = tc.function {
                         if let Some(ref name) = func.name {
-                            if tool_call_names[idx].is_empty() {
-                                let _ = tx
-                                    .send(AgentEvent::ToolCallStarted { name: name.clone() })
-                                    .await;
+                            if !name.is_empty() {
+                                if tool_call_names[idx].is_empty() {
+                                    let _ = tx
+                                        .send(AgentEvent::ToolCallStarted { name: name.clone() })
+                                        .await;
+                                }
+                                tool_call_names[idx] = name.clone();
                             }
-                            tool_call_names[idx] = name.clone();
                         }
                         if let Some(ref args) = func.arguments {
                             tool_call_args[idx].push_str(args);
