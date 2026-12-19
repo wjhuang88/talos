@@ -11,7 +11,7 @@ rust-version.workspace = true
 [features]
 signed-bundles = ["archive", "dep:tuffet", "dep:jiff", "dep:ed25519-dalek", "dep:hex"]
 archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd", "dep:object"]
-wasm = ["dep:wasmtime"]
+wasm = ["dep:wasmtime", "dep:tokio-util"]
 code-intelligence = ["talos-text/code-intelligence"]
 
 [dependencies]
@@ -32,6 +32,7 @@ serde_json = "1.0.151"
 sha2 = "0.10"
 thiserror = "2"
 tokio = { version = "1", features = ["time"] }
+tokio-util = { version = "0.7.19", optional = true }
 toml = "1.1.5"
 tracing = "0.1"
 wasmparser = { version = "0.258.0", default-features = false, features = ["std", "validate", "features", "simd"], optional = true }

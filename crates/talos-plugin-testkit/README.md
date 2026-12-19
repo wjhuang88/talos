@@ -18,6 +18,19 @@ The reader checks every entry, canonical paths, host protocol 1, language capabi
 
 `test` and `verify` run all static checks first. They then invoke each provider on the source text `42` through the production WASM runtime with bounded resources. For a TBND file the Kit probes the validated bytes and compares the reported ABI with the declared value. A valid plain-text or span response passes. No model credentials, user configuration or installed Talos application are required. The checks establish local conformance only. Publisher authentication, installation, native helpers and session composition have separate acceptance gates.
 
+## Cancel a language probe
+
+With a Kit built from this source, use `test --cancel-after-ms N PATH` on either input type. The published preview predates this option. Use ASCII decimal milliseconds from 0 through 499. Run the first example on an intact package and the second on a test guest whose `talos_language_run` loops.
+
+```sh
+talos-plugin-testkit test --cancel-after-ms 0 path/to/talos-language-rust-1.0.0-portable.tbnd
+talos-plugin-testkit test --cancel-after-ms 10 path/to/looping-bundle
+```
+
+The Kit completes static checks first, including every entry digest. Zero stops before the first guest is admitted. A positive delay starts a fresh timer for each component after compilation and ABI admission, just before its request. A fast request can finish first and produce the usual report. The timer is cooperative and does not extend the 500 ms execution limit or the fuel budget.
+
+For a cancelled request expect exit code 1, empty stdout and both the component name and `language probe cancelled` on stderr. The Kit skips subsequent components. A timeout, fuel exhaustion or process termination fails this cancellation check. Run `verify` on a healthy package afterward to check normal operation.
+
 ## Development directory checks
 
 For a schema 1 directory, compare the single output line with the expected Bundle name, version and provider digest. An intact directory can pass `validate` even if its guest reports an unsupported ABI, returns an invalid response or exceeds the execution budget. Run `test` or `verify` as well. If the digest differs, rebuild the package from the intended module before trying any of the three commands.

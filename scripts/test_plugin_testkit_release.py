@@ -77,7 +77,7 @@ class TestKitRelease(unittest.TestCase):
         with patch("package_plugin_testkit.check_directory") as check:
             qualify_directories("kit", Path("."))
         cases = [(call.args[2], call.kwargs) for call in check.call_args_list]
-        self.assertEqual(len(cases), 6)
+        self.assertEqual(len(cases), 9)
         self.assertIn(b"i32.const 1)", cases[0][0])
         self.assertEqual(cases[0][1], {})
         self.assertTrue(cases[1][1]["damaged"])
@@ -87,8 +87,34 @@ class TestKitRelease(unittest.TestCase):
         self.assertIn("provider response decode failed", cases[3][1]["errors"])
         self.assertIn(b"loop", cases[4][0])
         self.assertIn("execution timed out", cases[4][1]["errors"])
-        self.assertIn(b"talos_language_alloc", cases[5][0])
-        self.assertEqual(cases[5][1], {})
+        self.assertIn(b"i32.const 99)", cases[5][0])
+        self.assertEqual(cases[6][0], cases[4][0])
+        for index, delay in ((5, 0), (6, 10)):
+            self.assertEqual(cases[index][1], dict(cancel_after=delay, errors=("language probe cancelled",)))
+        self.assertEqual(cases[7][1], dict(cancel_after=499))
+        self.assertIn(b"talos_language_alloc", cases[8][0])
+        self.assertEqual(cases[7][0], cases[8][0])
+        self.assertEqual(cases[8][1], {})
+
+    def test_cancellation_requires_the_requested_command_and_specific_failure(self):
+        component = "release-probe: language probe"
+        error = f"{component}\nlanguage probe cancelled"
+        for code, out, err in ((1, "", error), (0, "", error), (-1, "", error), (1, "partial", error),
+                               (1, "", "language probe cancelled"), (1, "", f"{component}\nexecution timed out"),
+                               (1, "", f"{component}\nplugin fuel exhausted")):
+            with self.subTest(code=code, out=out, err=err), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.CompletedProcess([], code, out, err)
+                with patch("package_plugin_testkit.subprocess.run", return_value=result) as run:
+                    def check():
+                        check_directory("kit", Path(tmp), b"guest", cancel_after=10,
+                                        errors=("language probe cancelled",))
+
+                    if (code, out, err) == (1, "", error):
+                        check()
+                    else:
+                        with self.assertRaisesRegex(ValueError, "test --cancel-after-ms 10"):
+                            check()
+                    self.assertEqual(run.call_args.args[0][:-1], ["kit", "test", "--cancel-after-ms", "10"])
 
     def test_directory_checks_reject_duplicate_reports_and_mutated_inputs(self):
         def inspect(args, *, cwd, **kwargs):

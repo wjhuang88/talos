@@ -122,7 +122,7 @@ The [native target proposal](../../proposals/PLUGIN-002-native-bundle-targets.md
 
 ## Stage 0 Test Kit and language extraction baseline
 
-[PLUGIN-002-Z](PLUGIN-002-Z-wasm-cancellation.md) / [I399](../../iterations/I399-wasm-cancellation.md) under #1189 becomes active on merge of [#1430](https://github.com/wjhuang88/talos/pull/1430). The planned Kit check will distinguish a cancelled language probe from a timeout.
+[PLUGIN-002-Z](PLUGIN-002-Z-wasm-cancellation.md) / [I399](../../iterations/I399-wasm-cancellation.md) is in **Review** under #1189 after [#1430](https://github.com/wjhuang88/talos/pull/1430). The Kit candidate distinguishes cancellation from a timeout.
 
 [PLUGIN-002-C](PLUGIN-002-C-language-archive.md) delivered [#1291](https://github.com/wjhuang88/talos/pull/1291) (257f805c8) in [I365](../../iterations/I365-portable-language-archive.md). The [independent language producer](https://github.com/wjhuang88/talos-plugins/pull/25) packaged the original unreleased ZIP candidate. The [mainland delivery requirement](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) applies to the signed release and regional acceptance stages. The receiving [distribution record](https://github.com/wjhuang88/talos-plugins/blob/e92b146db27d7ddabef0b2c9282c55c22ab72a74/docs/releases/distribution-options.md#mainland-china-access) tracks origin selection and measurements.
 

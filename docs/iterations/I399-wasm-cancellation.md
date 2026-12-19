@@ -1,8 +1,8 @@
 # I399 Cancel a WASM language probe
 
-Status: Active on merge of #1430
+Status: Review
 
-[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers [ADR-148](../decisions/148-wasm-cancellation.md). This proposal gives plugin authors a runnable cancellation check. The assignment and decision take effect together on merge.
+[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) covers [ADR-148](../decisions/148-wasm-cancellation.md). The claim and decision took effect in #1430.
 
 ## Collaboration Claim
 
@@ -16,7 +16,7 @@ Status: Active on merge of #1430
 | Source Issue | #1189 |
 | Governance Claim PR | #1430 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1430](https://github.com/wjhuang88/talos/pull/1430) proposes the claim and activation. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
+| Authorization Evidence | [#1430](https://github.com/wjhuang88/talos/pull/1430) established the claim and activation at `63544113`. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Verify a cancelled probe, concurrent isolation, cleanup and subsequent success with the standalone Kit and production execution boundary. |
@@ -34,3 +34,11 @@ Follow the [roadmap](../roadmap/IMPLEMENTATION-ROADMAP.md) and [required reads](
 3. Run the pinned format, locked targeted tests, strict Clippy, [MSVC cross-check](../sop/LOCAL-DEV.md) including tests, both validators and `./scripts/release_preflight.sh`. Require independent security, technical and API review, native CI, downloaded artifact verification and a final merge check. Record the evidence here and in the Story.
 
 On regression withdraw the opt-in path and its qualification before publication. Preserve the existing bounded entry points. Production cancellation integration, live helper supervision and the next release stay with their respective owners under #1189.
+
+## Candidate on 2026-12-19
+
+The original Kit printed usage for the cancellation case. The new command uses a separate timer after admission and the host checks only the current request token. The runtime test waits for a real Wasmtime callback before cancellation and checks that the worker released the shared engine. A completed allocator trap keeps its identity. The public `WasmError` and existing calls retain their signatures and behavior.
+
+The locked plugin and Kit test run passed 133 tests. Strict Clippy, the MSVC cross-check including tests and 12 release script tests passed. The Kit's normal Talos dependencies remain core, permission, plugin and text. The new dependency edges reuse locked `tokio-util` 0.7.19. The SDK fixture lockfile tracks the optional WASM edge.
+
+With networking disabled, an empty PATH and a disposable home, the Linux development Kit validated, cancelled at zero and then verified four unchanged TBND files from [plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50448802505). The Rust and Python inputs each cover 0.3.0 and 0.3.1. The build record SHA-256 is `006ca970f3bb55616fff8fb0e71e1c8af320a611aacc4013edc9888a48c61e48`. Require full preflight, independent review, native CI and downloaded Kit checks before closure.
