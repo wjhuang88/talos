@@ -1,0 +1,36 @@
+# I400 Keep portable upgrades within the removal inventory limit
+
+Status: Active on merge of #1432
+
+[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) addresses the [65-version reproduction](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7862501353) under [#1189](https://github.com/wjhuang88/talos/issues/1189). A new portable version must fit within the existing removal inventory. The assignment and [ADR-149](../decisions/149-portable-history.md) take effect on merge.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PLUGIN-002-AA enforce the per-ID retained directory limit before adding a portable version |
+| Claimed At | 2026-12-19 |
+| Source Issue | #1189 |
+| Governance Claim PR | #1432 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) proposes this claim and activation. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-19 |
+| Handoff / Release Condition | Check the last available slot, refusal of an additional version, retained choices, rollback, removal and interruption recovery with isolated stores. |
+
+## Inventory and dependencies
+
+At `336ff24c` the inventory covered 391 numbered iterations. Retain paused I164 and deferred I249. Leave I277, I302 and I318 in Review for visual, Windows and keyboard evidence. Keep I324 active with the blocked Git decision. No separate Blocked header was present. Retain I334 (#1381), I340 (#1089), I359, I360, I362 and I363 with their SDK, provider, Computer and Git owners. #1429 covers a separate provider issue. I399 in Review has merged its implementation in #1431 and closes here. No other active work or open PR owns portable history.
+
+The [roadmap](../roadmap/IMPLEMENTATION-ROADMAP.md) and [required reads](../backlog/active/PLUGIN-002-AA-portable-history.md#required-reads) place the shared installer in Talos. [I375](I375-managed-bundle-uninstall.md) defines removal. [I388](I388-native-offline.md) already guards new native versions. Neither needs a lifecycle change. Check the effective assignment on main before creating the implementation branch.
+
+## Delivery and verification
+
+1. Reproduce growth beyond the 64th version using a signed fixture. Test the last slot, rejection before repository access, two competing approvals, interruption before the first selection, removal retaining receipts, explicit rollback, reuse of an existing version and independent IDs. Preserve native validation and test cancellation. Cover a local repository and the shared HTTPS path.
+2. Apply the bounded rule at preview and at the locked state check. Compare the complete isolated store before and after each rejected change. Exercise the CLI with 65 synthetic releases. A full inventory must still allow a valid uninstall preview within the other inspection budgets.
+3. Document the limit and safe handling of existing stores in [offline installation](../reference/OFFLINE-BUNDLES.md), [language downloads](../reference/LANGUAGE-DOWNLOAD.md) and [local management](../reference/LOCAL-BUNDLES.md). Run locked tests and Clippy, the [MSVC cross-check](../sop/LOCAL-DEV.md) including tests, both governance checks and the pinned release preflight. Require independent technical, security and API review and applicable native CI. Record the exact implementation and acceptance.
+
+Preserve stores created by older hosts. Automatic pruning, changing the inspection budget and migration of already overfull stores need separate review. On regression withdraw the guard before release and keep operator data intact.
