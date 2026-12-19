@@ -12,6 +12,8 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
+[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](I399-wasm-cancellation.md) under #1189 becomes active on merge of [#1430](https://github.com/wjhuang88/talos/pull/1430). The planned Kit check will distinguish a cancelled language probe from a timeout.
+
 [PLUGIN-002-Y](../backlog/active/PLUGIN-002-Y-tui-snapshots.md) / [I398](I398-tui-snapshots.md) is **Complete** under #1189 in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The TUI verifies the reviewed GitHub tag separately from the language package version. Official publisher enrollment remains open.
 
 [PLUGIN-002-X](../backlog/active/PLUGIN-002-X-helper-protocol.md) / [I397](I397-helper-protocol.md) is **Complete** under #1189 in [#1422](https://github.com/wjhuang88/talos/pull/1422) at [`4b02f1c3`](https://github.com/wjhuang88/talos/commit/4b02f1c30ac539d966f4655cb0101b28300cb747). Talos and the Kit check recorded helper exchanges offline. Live transport and recovery remain open.

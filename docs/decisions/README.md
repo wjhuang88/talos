@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [148: Interrupt one WASM language probe](148-wasm-cancellation.md) | Proposed in #1430 | #1189 [I399](../iterations/I399-wasm-cancellation.md) exercises cancellation and cleanup in the Kit. |
 | [147: Use reviewed GitHub snapshots in the TUI](147-tui-snapshots.md) | Accepted in #1424 | #1189 [I398](../iterations/I398-tui-snapshots.md) separates the tag and package version. |
 | [146: Check recorded helper exchanges](146-helper-protocol.md) | Accepted in #1421 | #1189 [I397](../iterations/I397-helper-protocol.md) checks offline messages with the host and Kit. |
 | [145: Select a GitHub snapshot](145-snapshot-download.md) | Accepted in #1419 at `c06713bd` | #1189 [I396](../iterations/I396-snapshot-download.md) lets a download name an index separately from its target. |
