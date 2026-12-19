@@ -12,7 +12,7 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[PLUGIN-002-AA](active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is **Active on merge** of [#1432](https://github.com/wjhuang88/talos/pull/1432) under #1189. Keep new portable versions within the 64 directories that uninstall can inspect. [Required reads](active/PLUGIN-002-AA-portable-history.md#required-reads).
+[PLUGIN-002-AA](active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is in **Review** under #1189 after [#1432](https://github.com/wjhuang88/talos/pull/1432). A new portable version must fit within the 64 directories that uninstall can inspect. [Required reads](active/PLUGIN-002-AA-portable-history.md#required-reads).
 
 [PLUGIN-002-Z](active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](../iterations/I399-wasm-cancellation.md) is **Complete** under #1189 in [#1431](https://github.com/wjhuang88/talos/pull/1431) at [`336ff24c`](https://github.com/wjhuang88/talos/commit/336ff24ce0bef5598b92e6215f4032054a12f2ca). The Kit can cancel one WASM language probe. [Required reads](active/PLUGIN-002-Z-wasm-cancellation.md#required-reads).
 

@@ -122,6 +122,8 @@ For GitHub Releases, the 137 logical requests can each add one asset GET, for at
 
 ## Compatibility and recovery
 
+Talos checks the selected package's [64 retained version directories](LOCAL-BUNDLES.md#when-the-version-history-is-full) before requesting repository metadata for a new installation. If another installer takes the last slot during review, the approved request stops on recheck. A full history for one language leaves the other language independent. An eligible [metadata refresh](OFFLINE-BUNDLES.md#refresh-an-installed-language) can still record a withdrawal.
+
 Use Ctrl+C to cancel. After interruption, failed admission or contention, inspect status, wait for any competing writer to finish and preview again. A failed selection preserves the previous version and any authenticated trust progress. The next approved writer can reuse a fully verified version. Keep the store intact. Never delete its trust history or replace an immutable file.
 
 Trust records stay at schema 2. Local receipts use schema 2 with an absolute `source` path. HTTPS receipts use schema 3 with a canonical `https_source` and no local source field. A selection uses schema 3 while either slot contains an HTTPS receipt. Both forms can coexist. Existing version files and receipts stay immutable. Old clients reject the new record shape. Keep a dual-reader build and use its offline commands to stop online retrieval without losing history.

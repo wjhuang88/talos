@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-AA / #1189 Portable version history
 
-[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is **Active on merge** of [#1432](https://github.com/wjhuang88/talos/pull/1432) under #1189. Keep new portable versions within the 64 directories that uninstall can inspect.
+[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is in **Review** under #1189 after [#1432](https://github.com/wjhuang88/talos/pull/1432). A new portable version must fit within the 64 directories that uninstall can inspect.
 
 ## PLUGIN-002-Z / #1189 WASM cancellation checks
 

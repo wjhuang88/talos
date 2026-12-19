@@ -144,6 +144,8 @@ After interruption, inspect offline status. A verified prefix can survive a fail
 
 ## Upgrade and roll back
 
+A Bundle ID can retain up to 64 version directories. This includes directories that contain only receipts after uninstall. Talos refuses a new 65th directory during preview and checks capacity again under the installation lock. At the limit you can still reinstall matching versions or roll back when eligible. Follow [history recovery](LOCAL-BUNDLES.md#when-the-version-history-is-full) if an older host exceeded the limit.
+
 Repeat verification for the synthetic 0.2.1 candidate. After reviewing the new digest, set `UPGRADE_APPROVAL` and install. Reinstalling identical bytes preserves the prior release. Normal installation refuses a downgrade.
 
 ```bash
