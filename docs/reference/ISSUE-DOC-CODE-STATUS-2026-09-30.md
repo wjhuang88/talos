@@ -26,9 +26,13 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-AA / #1189 Portable version history
+
+[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is **Active on merge** of [#1432](https://github.com/wjhuang88/talos/pull/1432) under #1189. Keep new portable versions within the 64 directories that uninstall can inspect.
+
 ## PLUGIN-002-Z / #1189 WASM cancellation checks
 
-[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](../iterations/I399-wasm-cancellation.md) is in **Review** under #1189 after [#1430](https://github.com/wjhuang88/talos/pull/1430). The Kit candidate distinguishes cancellation from a timeout.
+[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](../iterations/I399-wasm-cancellation.md) is **Complete** under #1189 in [#1431](https://github.com/wjhuang88/talos/pull/1431) at [`336ff24c`](https://github.com/wjhuang88/talos/commit/336ff24ce0bef5598b92e6215f4032054a12f2ca). The Kit can cancel one WASM language probe.
 
 ## PLUGIN-002-Y / #1189 Reviewed TUI snapshots
 

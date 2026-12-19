@@ -1,6 +1,6 @@
 # PLUGIN-002-AA Keep portable installations within the uninstall inventory limit
 
-Status: Refinement / Unclaimed
+Status: Active on merge of #1432
 
 An operator can install 65 versions of one signed portable Bundle and then lose access to the [uninstall preview](PLUGIN-002-L-managed-bundle-uninstall.md). [Official delivery](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) under [#1189](https://github.com/wjhuang88/talos/issues/1189) owns the installer and recovery rules.
 
@@ -8,15 +8,15 @@ An operator can install 65 versions of one signed portable Bundle and then lose 
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AA enforce the per-ID retained directory limit before adding a portable version |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-19 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1432 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) proposes this claim and activation. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Check the last available slot, refusal of an additional version, retained choices, rollback, removal and interruption recovery with isolated stores. |
@@ -26,6 +26,8 @@ An operator can install 65 versions of one signed portable Bundle and then lose 
 On 2026-12-19 the [published preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) and the Linux CLI built during [#1431](https://github.com/wjhuang88/talos/pull/1431) reproduced the same failure. Create a disposable repository using the Python guest from [plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50453461875), synthetic manifest versions 0.3.1 through 0.3.65 and one test root. Install in order with fresh approvals. At counts 63 and 64, `talos bundle uninstall talos-language-python` returned a preview. At 65 it exited 1 with `bundle operation exceeded its resource limits`. No deletion was requested.
 
 ## Acceptance
+
+[I400](../../iterations/I400-portable-history.md) and [ADR-149](../../decisions/149-portable-history.md) take effect on merge of [#1432](https://github.com/wjhuang88/talos/pull/1432).
 
 - Allow the 64th distinct version. Refuse a new 65th at preview and recheck under the writer lock. Cover offline and HTTPS installation, a removed selection, stale consent and a retained directory before the first selection. Verify the rejected request leaves persistent state unchanged.
 - Count retained directories, including receipts without payloads. Preserve ordinary checks for reinstall, explicit rollback, uninstall, refresh and unrelated IDs. Keep the native profile intact.

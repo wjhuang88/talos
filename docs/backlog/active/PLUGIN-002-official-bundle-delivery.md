@@ -122,7 +122,7 @@ The [native target proposal](../../proposals/PLUGIN-002-native-bundle-targets.md
 
 ## Stage 0 Test Kit and language extraction baseline
 
-[PLUGIN-002-Z](PLUGIN-002-Z-wasm-cancellation.md) / [I399](../../iterations/I399-wasm-cancellation.md) is in **Review** under #1189 after [#1430](https://github.com/wjhuang88/talos/pull/1430). The Kit candidate distinguishes cancellation from a timeout.
+[PLUGIN-002-Z](PLUGIN-002-Z-wasm-cancellation.md) / [I399](../../iterations/I399-wasm-cancellation.md) is **Complete** under #1189 in [#1431](https://github.com/wjhuang88/talos/pull/1431) at [`336ff24c`](https://github.com/wjhuang88/talos/commit/336ff24ce0bef5598b92e6215f4032054a12f2ca). The Kit can cancel one WASM language probe.
 
 [PLUGIN-002-C](PLUGIN-002-C-language-archive.md) delivered [#1291](https://github.com/wjhuang88/talos/pull/1291) (257f805c8) in [I365](../../iterations/I365-portable-language-archive.md). The [independent language producer](https://github.com/wjhuang88/talos-plugins/pull/25) packaged the original unreleased ZIP candidate. The [mainland delivery requirement](../../proposals/PLUGIN-002-official-delivery-contract.md#mainland-china-delivery-and-fallback) applies to the signed release and regional acceptance stages. The receiving [distribution record](https://github.com/wjhuang88/talos-plugins/blob/e92b146db27d7ddabef0b2c9282c55c22ab72a74/docs/releases/distribution-options.md#mainland-china-access) tracks origin selection and measurements.
 
@@ -175,6 +175,8 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 [Plugin #37](https://github.com/wjhuang88/talos-plugins/pull/37) now builds separate portable Rust and Python candidates. The [I368 implementation](PLUGIN-002-F-language-download.md#acceptance-on-2026-12-13) exercised both main CI files using the explicit HTTPS path. Keep the [earlier experiment](#split-package-feasibility) as feasibility evidence. Discovery, first interactive use and first-run setup remain separate. Do not add language files to the starter set.
 
 ### Remaining stage 3 ownership
+
+[PLUGIN-002-AA](PLUGIN-002-AA-portable-history.md) / [I400](../../iterations/I400-portable-history.md) is **Active on merge** of [#1432](https://github.com/wjhuang88/talos/pull/1432) under #1189. Keep new portable versions within the 64 directories that uninstall can inspect.
 
 [PLUGIN-002-Y](PLUGIN-002-Y-tui-snapshots.md) / [I398](../../iterations/I398-tui-snapshots.md) is **Complete** under #1189 in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The TUI verifies the reviewed GitHub tag separately from the language package version. Official publisher enrollment remains open.
 
