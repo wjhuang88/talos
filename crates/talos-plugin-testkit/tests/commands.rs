@@ -133,3 +133,61 @@ fn mismatched_language_entry_is_rejected_before_probe() -> Result<()> {
     assert!(String::from_utf8_lossy(&result.stderr).contains("provider entry differs"));
     Ok(())
 }
+
+#[test]
+fn cancellation_checks_static_input_before_guest_admission() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let module = wat::parse_str(r#"(module (func $init unreachable) (start $init))"#)?;
+    setup(root.path(), &module)?;
+    let cancel = || {
+        Command::new(env!("CARGO_BIN_EXE_talos-plugin-testkit"))
+            .args(["test", "--cancel-after-ms", "0"])
+            .arg(root.path())
+            .output()
+    };
+    let result = cancel()?;
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    let err = String::from_utf8(result.stderr)?;
+    assert!(
+        err.contains("fixture: language probe") && err.contains("language probe cancelled"),
+        "{err}"
+    );
+    fs::write(root.path().join("provider.wasm"), b"changed")?;
+    let bad = cancel()?;
+    assert_eq!(bad.status.code(), Some(1));
+    assert!(bad.stdout.is_empty());
+    let err = String::from_utf8(bad.stderr)?;
+    assert!(
+        err.contains("fixture: missing or mismatched artifact digest"),
+        "{err}"
+    );
+    assert!(!err.contains("cancelled"));
+    Ok(())
+}
+
+#[test]
+fn cancellation_option_rejects_invalid_invocations_before_opening_input() -> Result<()> {
+    for args in [
+        ["verify", "--cancel-after-ms", "5"],
+        ["validate", "--cancel-after-ms", "0"],
+        ["test", "--cancel-after-ms", "500"],
+        ["test", "--cancel-after-ms", "+1"],
+        ["test", "--cancel-after-ms", "-1"],
+        ["test", "--cancel-after-ms", ""],
+        ["test", "--cancel-after-ms", "18446744073709551616"],
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_talos-plugin-testkit"))
+            .args(args)
+            .arg("missing-input")
+            .output()?;
+        assert_eq!(result.status.code(), Some(1));
+        assert!(result.stdout.is_empty());
+        let err = String::from_utf8(result.stderr)?;
+        assert!(
+            err.contains("usage:") && !err.contains("missing-input"),
+            "{err}"
+        );
+    }
+    Ok(())
+}

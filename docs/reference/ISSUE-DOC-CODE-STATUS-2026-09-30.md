@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-Z / #1189 WASM cancellation checks
 
-[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](../iterations/I399-wasm-cancellation.md) under #1189 becomes active on merge of [#1430](https://github.com/wjhuang88/talos/pull/1430). The planned Kit check will distinguish a cancelled language probe from a timeout.
+[PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](../iterations/I399-wasm-cancellation.md) is in **Review** under #1189 after [#1430](https://github.com/wjhuang88/talos/pull/1430). The Kit candidate distinguishes cancellation from a timeout.
 
 ## PLUGIN-002-Y / #1189 Reviewed TUI snapshots
 

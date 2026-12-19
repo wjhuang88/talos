@@ -16,7 +16,7 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[PLUGIN-002-Z](backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](iterations/I399-wasm-cancellation.md) under #1189 becomes active on merge of [#1430](https://github.com/wjhuang88/talos/pull/1430). The planned Kit check will distinguish a cancelled language probe from a timeout.
+[PLUGIN-002-Z](backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](iterations/I399-wasm-cancellation.md) is in **Review** under #1189 after [#1430](https://github.com/wjhuang88/talos/pull/1430). The Kit candidate distinguishes cancellation from a timeout.
 
 [PLUGIN-002-Y](backlog/active/PLUGIN-002-Y-tui-snapshots.md) / [I398](iterations/I398-tui-snapshots.md) is **Complete** under #1189 in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The TUI verifies the reviewed GitHub tag separately from the language package version. Official publisher enrollment remains open.
 

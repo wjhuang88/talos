@@ -1,6 +1,6 @@
 # ADR-148 Interrupt an individual WASM language probe
 
-Status: Proposed for [I399](../iterations/I399-wasm-cancellation.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective on merge of [#1430](https://github.com/wjhuang88/talos/pull/1430).
+Status: Accepted for [I399](../iterations/I399-wasm-cancellation.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189) in [#1430](https://github.com/wjhuang88/talos/pull/1430) at `63544113`.
 
 ## Context
 

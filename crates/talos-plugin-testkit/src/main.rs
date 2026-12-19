@@ -5,14 +5,16 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 use talos_plugin::archive::{MAX_ARCHIVE_BYTES, PortableArchive};
-use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRuntime};
+use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRequestError, WasmRuntime};
 use talos_plugin::{CompatibleManifest, parse_compatible_manifest};
 use talos_text::wasm_provider::{
     ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response, validate_spans,
 };
+use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_TBND\n       talos-plugin-testkit inspect-native --target TRIPLE FILE.tbnd\n       talos-plugin-testkit check-protocol --capability NAME FILE\n       talos-plugin-testkit --version";
+const USAGE: &str = "usage: talos-plugin-testkit <validate|test|verify> BUNDLE_DIRECTORY_OR_TBND\n       talos-plugin-testkit test --cancel-after-ms 0..499 BUNDLE_DIRECTORY_OR_TBND\n       talos-plugin-testkit inspect-native --target TRIPLE FILE.tbnd\n       talos-plugin-testkit check-protocol --capability NAME FILE\n       talos-plugin-testkit --version";
 
 fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
     let path = root.join(entry);
@@ -38,7 +40,7 @@ fn read_entry(root: &Path, entry: &Path, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn check(root: &Path, execute: bool) -> Result<()> {
+fn check(root: &Path, execute: bool, cancel_after: Option<Duration>) -> Result<()> {
     let resolved = root.canonicalize()?;
     if resolved.is_file() {
         ensure!(
@@ -47,7 +49,7 @@ fn check(root: &Path, execute: bool) -> Result<()> {
                 .all(|p| p.extension().is_some_and(|s| s == "tbnd")),
             "expected a .tbnd file"
         );
-        return check_archive(&resolved, execute);
+        return check_archive(&resolved, execute, cancel_after);
     }
     let root = resolved;
     ensure!(root.is_dir(), "expected a directory or regular TBND file");
@@ -81,6 +83,7 @@ fn check(root: &Path, execute: bool) -> Result<()> {
             &bytes,
             declaration.language,
             None,
+            cancel_after,
         )
         .with_context(|| format!("{name}: language probe"))?;
     }
@@ -88,7 +91,7 @@ fn check(root: &Path, execute: bool) -> Result<()> {
     Ok(())
 }
 
-fn check_archive(path: &Path, execute: bool) -> Result<()> {
+fn check_archive(path: &Path, execute: bool, cancel_after: Option<Duration>) -> Result<()> {
     let mut bytes = Vec::new();
     std::fs::File::open(path)?
         .take(MAX_ARCHIVE_BYTES as u64 + 1)
@@ -103,6 +106,7 @@ fn check_archive(path: &Path, execute: bool) -> Result<()> {
                 c.bytes,
                 c.language.to_owned(),
                 Some(c.abi),
+                cancel_after,
             )
             .with_context(|| format!("{}: language probe", c.id))?;
         }
@@ -117,7 +121,48 @@ fn check_archive(path: &Path, execute: bool) -> Result<()> {
     Ok(())
 }
 
-fn probe(path: &Path, bytes: &[u8], language: String, declared: Option<u32>) -> Result<()> {
+fn execute_probe(
+    provider: &WasmLanguageProvider,
+    module: &WasmModule,
+    encoded: &[u8],
+    delay: Duration,
+) -> Result<Vec<u8>> {
+    let token = CancellationToken::new();
+    let trigger = token.clone();
+    std::thread::scope(|scope| {
+        let (done, completed) = std::sync::mpsc::channel();
+        let deadline = std::time::Instant::now() + delay;
+        let timer = std::thread::Builder::new()
+            .name("kit-probe-cancellation".into())
+            .spawn_scoped(scope, move || {
+                let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                if matches!(
+                    completed.recv_timeout(remaining),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                ) {
+                    trigger.cancel();
+                }
+            })
+            .context("starting cancellation timer")?;
+        let result = provider.execute_payload_with_cancellation(module, encoded, &token);
+        let _ = done.send(());
+        timer
+            .join()
+            .map_err(|_| anyhow::anyhow!("cancellation timer failed"))?;
+        Ok(result?)
+    })
+}
+
+fn probe(
+    path: &Path,
+    bytes: &[u8],
+    language: String,
+    declared: Option<u32>,
+    cancel_after: Option<Duration>,
+) -> Result<()> {
+    if cancel_after == Some(Duration::ZERO) {
+        return Err(WasmRequestError::Cancelled.into());
+    }
     let limits = WasmProviderLimits::default();
     let runtime = Arc::new(WasmRuntime::new(limits.fuel, 500)?);
     let module = WasmModule::from_artifact(runtime, path, bytes)?;
@@ -136,7 +181,10 @@ fn probe(path: &Path, bytes: &[u8], language: String, declared: Option<u32>) -> 
     let encoded = provider
         .encode_request(&request)
         .map_err(anyhow::Error::msg)?;
-    let response = provider.execute_payload(&module, &encoded)?;
+    let response = match cancel_after {
+        None => provider.execute_payload(&module, &encoded)?,
+        Some(delay) => execute_probe(&provider, &module, &encoded, delay)?,
+    };
     match decode_response(&response, limits.max_source_bytes).map_err(anyhow::Error::msg)? {
         ProviderResponse::PlainText => {}
         ProviderResponse::Spans(spans) => {
@@ -207,7 +255,22 @@ fn run_kit() -> Result<()> {
         }
         _ => bail!(USAGE),
     };
-    let root = args.next().context(USAGE)?;
+    let mut root = args.next().context(USAGE)?;
+    let mut cancel_after = None;
+    if root == "--cancel-after-ms" {
+        ensure!(command == "test", USAGE);
+        let delay = args.next().context(USAGE)?;
+        let value = delay.to_str().context(USAGE)?;
+        ensure!(value.bytes().all(|c| c.is_ascii_digit()), USAGE);
+        let ms = value
+            .parse::<u64>()
+            .ok()
+            .filter(|&n| n < 500)
+            .context(USAGE)?;
+        cancel_after = Some(Duration::from_millis(ms));
+        root = args.next().context(USAGE)?;
+    }
     ensure!(args.next().is_none(), USAGE);
-    check(Path::new(&root), execute).with_context(|| Path::new(&root).display().to_string())
+    check(Path::new(&root), execute, cancel_after)
+        .with_context(|| Path::new(&root).display().to_string())
 }

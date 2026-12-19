@@ -95,7 +95,7 @@ def qualify_archive(program, root):
                   mismatch=(f"{identity}: language probe", "wrong language"))
 
 
-def check_directory(program, root, guest, *, errors=(), damaged=False):
+def check_directory(program, root, guest, *, errors=(), damaged=False, cancel_after=None):
     digest = hashlib.sha256(guest).hexdigest()
     manifest = (
         f'schema_version=1\n[bundle]\nname="release-probe"\nversion="1.0.0"\n'
@@ -107,8 +107,12 @@ def check_directory(program, root, guest, *, errors=(), damaged=False):
         inputs = {bundle / "manifest.toml": manifest, bundle / "provider.wat": b"changed" if damaged else guest}
         for path, data in inputs.items():
             path.write_bytes(data)
-        for action in ("validate", "test", "verify"):
-            result = subprocess.run([program, action, bundle], cwd=bundle, capture_output=True,
+        commands = [("validate",), ("test",), ("verify",)] if cancel_after is None else [
+            ("test", "--cancel-after-ms", str(cancel_after))
+        ]
+        for command in commands:
+            action = " ".join(command)
+            result = subprocess.run([program, *command, bundle], cwd=bundle, capture_output=True,
                                     text=True, timeout=30)
             if set(bundle.iterdir()) != inputs.keys() or any(
                     path.is_symlink() or path.read_bytes() != data for path, data in inputs.items()):
@@ -144,8 +148,12 @@ def qualify_directories(program, root):
     check_directory(program, root, provider(99), errors=("unsupported provider ABI version",))
     check_directory(program, root, provider(2, "i64.const 0"), errors=("provider response decode failed",))
     # The runtime may reach either limit first. The outer process timeout must never count as rejection.
-    check_directory(program, root, provider(2, "(loop br 0) i64.const 0"),
-                    errors=("execution timed out", "plugin fuel exhausted"))
+    looping = provider(2, "(loop br 0) i64.const 0")
+    check_directory(program, root, looping, errors=("execution timed out", "plugin fuel exhausted"))
+    # An unsupported ABI would fail admission if the zero-delay check ran too late.
+    check_directory(program, root, provider(99), cancel_after=0, errors=("language probe cancelled",))
+    check_directory(program, root, looping, cancel_after=10, errors=("language probe cancelled",))
+    check_directory(program, root, provider(2), cancel_after=499)
     check_directory(program, root, provider(2))
 
 

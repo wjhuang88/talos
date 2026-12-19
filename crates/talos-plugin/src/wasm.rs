@@ -16,6 +16,7 @@ use talos_core::tool::{
     ToolResourceKind, ToolResult,
 };
 use thiserror::Error;
+use tokio_util::sync::CancellationToken;
 
 use crate::manifest::LanguageProviderDeclaration;
 use crate::manifest::parse_manifest;
@@ -71,6 +72,36 @@ pub enum WasmError {
     Io(String),
     #[error("plugin tool name collides with registered tool: {0}")]
     ToolCollision(String),
+}
+
+/// Outcome of a failed, explicitly cancellable language request.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum WasmRequestError {
+    /// Cancellation was observed before the request returned a result.
+    #[error("language probe cancelled")]
+    Cancelled,
+    /// The request failed an ordinary provider check or execution limit.
+    #[error(transparent)]
+    Execution(#[from] WasmError),
+}
+
+impl WasmRequestError {
+    // Callers of the original API never supply a token.
+    fn into_wasm(self) -> WasmError {
+        match self {
+            Self::Execution(error) => error,
+            Self::Cancelled => WasmError::Trap(self.to_string()),
+        }
+    }
+
+    fn from_guest(error: wasmtime::Error, timeout: Duration) -> Self {
+        if matches!(error.downcast_ref::<Self>(), Some(Self::Cancelled)) {
+            Self::Cancelled
+        } else {
+            classify_execution_error(error, timeout).into()
+        }
+    }
 }
 
 pub struct WasmRuntime {
@@ -425,13 +456,37 @@ impl WasmLanguageProvider {
         module: &WasmModule,
         request_bytes: &[u8],
     ) -> Result<Vec<u8>, WasmError> {
+        self.execute_guarded(module, request_bytes, None)
+            .map_err(WasmRequestError::into_wasm)
+    }
+
+    /// Execute one encoded language request with cooperative cancellation.
+    ///
+    /// A cancelled token prevents dispatch. During guest execution only this
+    /// invocation checks the supplied token. An expired execution deadline
+    /// takes precedence when both conditions are observed at the same check.
+    /// A finished guest failure is never replaced by a later cancellation.
+    /// This synchronous call joins its deadline worker before returning.
+    pub fn execute_payload_with_cancellation(
+        &self,
+        module: &WasmModule,
+        request_bytes: &[u8],
+        token: &CancellationToken,
+    ) -> Result<Vec<u8>, WasmRequestError> {
+        self.execute_guarded(module, request_bytes, Some(token))
+    }
+
+    fn execute_guarded(
+        &self,
+        module: &WasmModule,
+        request_bytes: &[u8],
+        cancellation: Option<&CancellationToken>,
+    ) -> Result<Vec<u8>, WasmRequestError> {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.execute_payload_inner(module, request_bytes)
+            self.execute_payload_inner(module, request_bytes, cancellation)
         }))
         .unwrap_or_else(|_| {
-            Err(WasmError::Trap(
-                "host panic during language execution".into(),
-            ))
+            Err(WasmError::Trap("host panic during language execution".into()).into())
         })
     }
 
@@ -439,7 +494,11 @@ impl WasmLanguageProvider {
         &self,
         module: &WasmModule,
         request_bytes: &[u8],
-    ) -> Result<Vec<u8>, WasmError> {
+        cancellation: Option<&CancellationToken>,
+    ) -> Result<Vec<u8>, WasmRequestError> {
+        if cancellation.is_some_and(CancellationToken::is_cancelled) {
+            return Err(WasmRequestError::Cancelled);
+        }
         // JSON escaping can expand a source byte sixfold. Bound the entire encoded envelope
         // (including language and query names), independently from the source-only limit.
         let encoded_limit = self
@@ -448,19 +507,20 @@ impl WasmLanguageProvider {
             .saturating_mul(6)
             .saturating_add(4096);
         if request_bytes.len() > encoded_limit || request_bytes.len() > i32::MAX as usize {
-            return Err(WasmError::Instantiate(
-                "encoded provider request exceeds limit".into(),
-            ));
+            return Err(
+                WasmError::Instantiate("encoded provider request exceeds limit".into()).into(),
+            );
         }
         if module.module.imports().next().is_some() {
             return Err(WasmError::Instantiate(
                 "language providers cannot import host functions".into(),
-            ));
+            )
+            .into());
         }
         let Some(wasmtime::ExternType::Func(function)) =
             module.module.get_export(WASM_LANGUAGE_RUN_EXPORT)
         else {
-            return Err(WasmError::MissingLanguageProviderExport);
+            return Err(WasmError::MissingLanguageProviderExport.into());
         };
         if function.params().len() != 2
             || !matches!(
@@ -472,10 +532,11 @@ impl WasmLanguageProvider {
                 [wasmtime::ValType::I64]
             )
         {
-            return Err(WasmError::MissingLanguageProviderExport);
+            return Err(WasmError::MissingLanguageProviderExport.into());
         }
 
-        let mut invocation = Invocation::new(module, self.limits.fuel, self.limits.timeout)?;
+        let mut invocation =
+            Invocation::new(module, self.limits.fuel, self.limits.timeout, cancellation)?;
         let memory = invocation
             .instance
             .get_memory(&mut invocation.store, "memory")
@@ -487,21 +548,21 @@ impl WasmLanguageProvider {
                 .instance
                 .get_typed_func::<i32, i32>(&mut invocation.store, WASM_LANGUAGE_ALLOC_EXPORT)
                 .map_err(|_| WasmError::MissingLanguageProviderExport)?;
-            invocation.check_deadline()?;
+            invocation.check_limits()?;
             let offset = allocate
                 .call(&mut invocation.store, request_bytes.len() as i32)
-                .map_err(|error| classify_execution_error(error, self.limits.timeout))?
+                .map_err(|error| WasmRequestError::from_guest(error, self.limits.timeout))?
                 as u32;
             if offset == 0 {
-                return Err(WasmError::Instantiate(
-                    "provider allocator returned null".into(),
-                ));
+                return Err(
+                    WasmError::Instantiate("provider allocator returned null".into()).into(),
+                );
             }
             offset
         } else {
             0
         };
-        invocation.check_deadline()?;
+        invocation.check_limits()?;
         let request_range = validate_memory_range(
             request_offset,
             request_bytes.len() as u32,
@@ -509,7 +570,7 @@ impl WasmLanguageProvider {
         )
         .map_err(|error| WasmError::Instantiate(error.into()))?;
         memory.data_mut(&mut invocation.store)[request_range].copy_from_slice(request_bytes);
-        invocation.check_deadline()?;
+        invocation.check_limits()?;
         let run = invocation
             .instance
             .get_typed_func::<(i32, i32), i64>(&mut invocation.store, WASM_LANGUAGE_RUN_EXPORT)
@@ -519,15 +580,13 @@ impl WasmLanguageProvider {
                 &mut invocation.store,
                 (request_offset as i32, request_bytes.len() as i32),
             )
-            .map_err(|error| classify_execution_error(error, self.limits.timeout))?;
-        invocation.check_deadline()?;
+            .map_err(|error| WasmRequestError::from_guest(error, self.limits.timeout))?;
+        invocation.check_limits()?;
 
         let response_offset = (packed as u64 >> 32) as u32;
         let response_len = packed as u32;
         if response_len as usize > self.limits.max_source_bytes {
-            return Err(WasmError::Instantiate(
-                "provider response exceeds limit".into(),
-            ));
+            return Err(WasmError::Instantiate("provider response exceeds limit".into()).into());
         }
         let response_range = validate_memory_range(
             response_offset,
@@ -545,7 +604,7 @@ impl WasmLanguageProvider {
             response_bytes = response.len(),
             "language provider invocation completed"
         );
-        invocation.check_deadline()?;
+        invocation.check_limits()?;
         Ok(response)
     }
 
@@ -653,7 +712,8 @@ impl WasmModule {
     fn execute_inner(&self) -> Result<i32, WasmError> {
         // Tools can share an engine with language providers. Use the same per-store deadline
         // custody so another provider's epoch tick cannot cancel an unrelated tool invocation.
-        let mut invocation = Invocation::new(self, self.runtime.fuel, self.runtime.timeout)?;
+        let mut invocation = Invocation::new(self, self.runtime.fuel, self.runtime.timeout, None)
+            .map_err(WasmRequestError::into_wasm)?;
         let func = invocation
             .instance
             .get_typed_func::<(), i32>(&mut invocation.store, "run")
@@ -668,7 +728,9 @@ impl WasmModule {
                 classify_execution_error(error, self.runtime.timeout)
             }
         })?;
-        invocation.check_deadline()?;
+        invocation
+            .check_limits()
+            .map_err(WasmRequestError::into_wasm)?;
         Ok(value)
     }
 }
@@ -763,8 +825,9 @@ fn probe_language_provider_abi(
     limits: WasmProviderLimits,
 ) -> Result<u32, WasmError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut invocation = Invocation::new(module, limits.fuel, limits.timeout)?;
-        let version = invocation.version()?;
+        let mut invocation = Invocation::new(module, limits.fuel, limits.timeout, None)
+            .map_err(WasmRequestError::into_wasm)?;
+        let version = invocation.version().map_err(WasmRequestError::into_wasm)?;
         if version == WASM_LANGUAGE_ALLOCATED_ABI_VERSION {
             validate_allocator_export(module)?;
         }

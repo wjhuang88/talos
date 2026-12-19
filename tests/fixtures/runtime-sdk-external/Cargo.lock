@@ -5057,6 +5057,7 @@ dependencies = [
  "talos-text",
  "thiserror",
  "tokio",
+ "tokio-util",
  "toml",
  "tracing",
  "tuffet",
