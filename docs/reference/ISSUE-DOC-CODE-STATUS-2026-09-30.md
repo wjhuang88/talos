@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-AA / #1189 Portable version history
 
-[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is in **Review** under #1189 after [#1432](https://github.com/wjhuang88/talos/pull/1432). A new portable version must fit within the 64 directories that uninstall can inspect.
+[PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit.
 
 ## PLUGIN-002-Z / #1189 WASM cancellation checks
 

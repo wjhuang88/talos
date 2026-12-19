@@ -1,6 +1,8 @@
 # PLUGIN-002-AA Keep portable installations within the uninstall inventory limit
 
-Status: Review
+Status: Complete
+
+Completion Commit: cee0b435ea7a59019a6cf891eca54f8017e19bd3
 
 An operator can install 65 versions of one signed portable Bundle and then lose access to the [uninstall preview](PLUGIN-002-L-managed-bundle-uninstall.md). [Official delivery](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) under [#1189](https://github.com/wjhuang88/talos/issues/1189) owns the installer and recovery rules.
 
@@ -8,7 +10,7 @@ An operator can install 65 versions of one signed portable Bundle and then lose 
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AA enforce the per-ID retained directory limit before adding a portable version |
@@ -16,8 +18,8 @@ An operator can install 65 versions of one signed portable Bundle and then lose 
 | Source Issue | #1189 |
 | Governance Claim PR | #1432 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) established this claim and activation at `f488d71b`. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) established this claim and activation at `f488d71b`. [#1433](https://github.com/wjhuang88/talos/pull/1433) records independent technical, security and API review of `ddb48300` and the maintainer decision after all 17 checks passed. |
+| Implementation PR | #1433 |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Check the last available slot, refusal of an additional version, retained choices, rollback, removal and interruption recovery with isolated stores. |
 
@@ -40,3 +42,7 @@ Read the [signed workflow](../../decisions/117-signed-offline-bundle-installatio
 ## Candidate on 2026-12-19
 
 The [installer](../../../crates/talos-plugin/src/signed/store.rs) checks space for a new directory at preview and under the writer lock. [I400](../../iterations/I400-portable-history.md#candidate-on-2026-12-19) records the CLI reproduction. See [offline installation](../../reference/OFFLINE-BUNDLES.md#upgrade-and-roll-back), [downloads](../../reference/LANGUAGE-DOWNLOAD.md#compatibility-and-recovery) and [full history](../../reference/LOCAL-BUNDLES.md#when-the-version-history-is-full) for the operator limits.
+
+## Acceptance on 2026-12-19
+
+[Implementation #1433](https://github.com/wjhuang88/talos/pull/1433) merged [`ddb48300`](https://github.com/wjhuang88/talos/commit/ddb4830024a6fac68c79b29b128fb31ec74bd135) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). [I400](../../iterations/I400-portable-history.md#acceptance-on-2026-12-19) records all 17 checks, the downloaded Kit qualification and the 65-version exercise. The guard applies to new installs in source builds. Recovery of older overfull stores remains open.
