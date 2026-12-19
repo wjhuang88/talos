@@ -176,7 +176,7 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
-[PLUGIN-002-AA](PLUGIN-002-AA-portable-history.md) / [I400](../../iterations/I400-portable-history.md) is in **Review** under #1189 after [#1432](https://github.com/wjhuang88/talos/pull/1432). A new portable version must fit within the 64 directories that uninstall can inspect.
+[PLUGIN-002-AA](PLUGIN-002-AA-portable-history.md) / [I400](../../iterations/I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit.
 
 [PLUGIN-002-Y](PLUGIN-002-Y-tui-snapshots.md) / [I398](../../iterations/I398-tui-snapshots.md) is **Complete** under #1189 in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The TUI verifies the reviewed GitHub tag separately from the language package version. Official publisher enrollment remains open.
 

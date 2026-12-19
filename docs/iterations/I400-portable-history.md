@@ -1,6 +1,8 @@
 # I400 Keep portable upgrades within the removal inventory limit
 
-Status: Review
+Status: Complete
+
+Completion Commit: cee0b435ea7a59019a6cf891eca54f8017e19bd3
 
 [PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) addresses the [65-version reproduction](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7862501353) under [#1189](https://github.com/wjhuang88/talos/issues/1189). A new portable version must fit within the existing removal inventory. The assignment and [ADR-149](../decisions/149-portable-history.md) took effect in #1432.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AA enforce the per-ID retained directory limit before adding a portable version |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1432 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) established this claim and activation at `f488d71b`. Require independent technical, security and API review, both governance validators, applicable CI and a separate maintainer decision on the reviewed change. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1432](https://github.com/wjhuang88/talos/pull/1432) established this claim and activation at `f488d71b`. [#1433](https://github.com/wjhuang88/talos/pull/1433) records independent technical, security and API review of `ddb48300` and the maintainer decision after all 17 checks passed. |
+| Implementation PR | #1433 |
 | Last Updated | 2026-12-19 |
 | Handoff / Release Condition | Check the last available slot, refusal of an additional version, retained choices, rollback, removal and interruption recovery with isolated stores. |
 
@@ -40,3 +42,11 @@ Preserve stores created by older hosts. Automatic pruning, changing the inspecti
 A Linux CLI built with the [shared check](../../crates/talos-plugin/src/signed/store.rs) repeated the [65-version case](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7862501353) in a fresh private store. The test used the same Python guest, 65 synthetic versions, a temporary signing root and an empty PATH. Installs through 0.3.64 succeeded. The 0.3.65 preview returned the resource limit error with no stdout. All stored file digests matched the snapshot taken before the request. Previews of 0.3.64 reuse, rollback and uninstall succeeded without a write.
 
 The [regression cases](../../crates/talos-plugin/src/signed/tests/history_tests.rs) cover a previous selection at the last slot, competing approvals during HTTPS metadata retrieval, a retained receipt after interruption, removal and reuse, cancellation and an older overfull store. Only the winning writer adds a directory. The other request leaves the winner and pending file intact. An overfull store still needs separate recovery. The current preview release predates the check.
+
+## Acceptance on 2026-12-19
+
+[Implementation #1433](https://github.com/wjhuang88/talos/pull/1433) merged [`ddb48300`](https://github.com/wjhuang88/talos/commit/ddb4830024a6fac68c79b29b128fb31ec74bd135) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). The reviewed tree `bc1d52d3a75f99084e5ff3478ae267ea6793cc14` matched the merge. The local locked preflight passed 6,250 tests with one existing ignored test. All 250 plugin tests passed, as did strict Clippy, the MSVC cross-check including tests and both governance validators. The independent review confirmed the last slot, the locked recheck, the existing receipt checks and the unchanged public API and file format.
+
+All 12 [workspace checks](https://github.com/wjhuang88/talos/actions/runs/50458241843) and five [standalone Kit builds](https://github.com/wjhuang88/talos/actions/runs/50458241893) passed. The five downloaded ZIP digests, executables and qualification records matched the candidate. In a network-isolated environment with an empty PATH the Linux x86_64 musl Kit with SHA-256 `69fb9e4dd74e4f7f933e01489f3aae2bce61ac0799f51ccd3d0d10124bdaa7e3` validated, cancelled and verified both versions of each language from [the plugin build](https://github.com/wjhuang88/talos-plugins/actions/runs/50454743580). All four input digests were unchanged.
+
+The published v0.12.0-preview.2 predates the guard. A store that already exceeds the limit still needs a separate recovery decision under [ADR-149](../decisions/149-portable-history.md#consequences-and-recovery). Keep the directory and its receipts intact.
