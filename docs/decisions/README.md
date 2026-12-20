@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [150: Review preview applications](150-preview-publisher-review.md) | Proposed in #1436 | #1189 [I401](../iterations/I401-preview-publisher-review.md) checks developer proofs and local admission separately from installed trust. |
+| [150: Review preview applications](150-preview-publisher-review.md) | Accepted in #1436 | #1189 [I401](../iterations/I401-preview-publisher-review.md) checks developer proofs and local admission separately from installed trust. |
 | [149: Bound portable version history](149-portable-history.md) | Accepted in #1432 | #1189 [I400](../iterations/I400-portable-history.md) preserves the removal inventory limit at install time. |
 | [148: Interrupt one WASM language probe](148-wasm-cancellation.md) | Accepted in #1430 | #1189 [I399](../iterations/I399-wasm-cancellation.md) exercises cancellation and cleanup in the Kit. |
 | [147: Use reviewed GitHub snapshots in the TUI](147-tui-snapshots.md) | Accepted in #1424 | #1189 [I398](../iterations/I398-tui-snapshots.md) separates the tag and package version. |

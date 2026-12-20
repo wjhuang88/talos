@@ -12,6 +12,7 @@ mod metadata;
 mod native_tests;
 mod operations;
 mod policy_tests;
+mod review_tests;
 mod uninstall_tests;
 
 const ID: &str = "test-languages";

@@ -10,6 +10,8 @@ pub mod native;
 pub mod policy;
 mod profile;
 pub mod publisher;
+#[cfg(any(test, feature = "publisher-review"))]
+pub mod publisher_review;
 pub mod refresh;
 #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 pub mod session;
