@@ -79,6 +79,72 @@ With the author's repository already downloaded, set `SOURCE`, `STORE` and `PIN`
 
 Use the same ID, source and root in the approval procedure below. Different IDs can coexist under independently pinned roots. One store cannot switch an initialized ID to an unrelated root. At first use the caller chooses the fingerprint. This offline candidate provides no global name reservation, official badge, registry search or implicit trust for other IDs from the same author. Verify permission and capability conflicts separately before any execution.
 
+## Review a preview publisher offline
+
+[ADR-150](../decisions/150-preview-publisher-review.md) covers two initial developer applications. This optional source tool is for the Talos maintainer. It handles public data only. A verified applicant may ask for a separate decision. A grant permits review of a preview for one ID. Installation, runtime permissions, release approval and the [empty publisher table](LOCAL-BUNDLES.md#check-the-publisher-offline) are independent.
+
+Authenticate GitHub user `wjhuang88` (6157210), repository `wjhuang88/talos-plugins` (1492908369) and the developer's authority over the exact Bundle ID before issuing a challenge. Confirm the full SHA-256 of the canonical `1.root.json` through a separate authenticated channel. Repeat these checks before granting. The developer retains all private keys, unlock values and signing history.
+
+Use one authoritative private directory for both IDs on a trusted local clock and filesystem with reliable locks. Use owner-only permissions (0700 on Unix or a private ACL on Windows). Keep the input directory separate. Use absolute physical paths without links. Keep review receipts, decisions and a copy of the current head separately under operator control. Never let the applicant choose the journal or the head.
+
+```sh
+cargo build --locked -p talos-plugin --features publisher-review --example review_language_publisher
+REVIEW="${CARGO_TARGET_DIR:-target}/debug/examples/review_language_publisher"
+ID=talos-language-rust
+# Use empty only for the very first challenge in a new private directory.
+"$REVIEW" "$DIR" empty "$ID" challenge "$INPUT/1.root.json" "$PIN"
+```
+
+Use `talos-language-python` for Python. The root must be self-signed version 1, valid for the whole 30-minute challenge and at most 16 KiB. Each of root and targets requires two of three distinct keys. Snapshot and timestamp each use one dedicated key. All eight keys must be distinct from those of the other ID.
+
+Each success prints a JSON receipt. Before the next operation set `HEAD` to the independently retained `head` from the latest successful write **across both IDs**. It hashes the exact latest numbered file, including the preceding digest. A status read preserves it. Keep the receipt private. Give the developer just the `challenge` object and `challenge_sha256`.
+
+### Developer response
+
+Independently reconstruct the challenge with these exact values. Verify the actual nonce, time, identity, purpose, ID, origin and complete root fingerprint before signing.
+
+| Field | Value |
+|---|---|
+| `purpose`, `audience` | `language-developer-preview`, `Talos` |
+| `applicant`, `repository_id` | `github:user:6157210`, integer `1492908369` |
+| `origin` | `https://github.com/wjhuang88/talos-plugins/releases/download/` |
+| `bundle_id` | The single approved application ID |
+| `initial_root_sha256`, `current_root_sha256`, `current_root_version` | The same initial file digest twice and integer `1` |
+| `nonce` | 32 random bytes in lowercase hex |
+| `issued_at`, `expires_at` | Integer UTC Unix seconds exactly 1,800 seconds apart |
+
+The message is ASCII `TALOS-PREVIEW-PUBLISHER-V1`, one LF byte, then the canonical compact challenge JSON (recursive sorted object keys, no trailing newline). Check its SHA-256 against `challenge_sha256`. Sign this exact message with at least two current targets keys. Never sign arbitrary received bytes. Encode the detached response as canonical JSON up to 4 KiB without a trailing newline. The only fields are `bundle_id`, `challenge_sha256`, `root_sha256` (complete initial file digest) and `signatures`. Each signature object contains exactly `keyid` and `sig` (64 signature bytes). Use lowercase hex for all digests and signatures. Sort the array by strictly increasing key ID. Every supplied signature must verify.
+
+### Operator decisions
+
+Use the current `HEAD` at each step. Do not run these as a batch.
+
+```sh
+"$REVIEW" "$DIR" "$HEAD" "$ID" prove "$INPUT/proof.json"
+```
+
+Check for `verified`. An invalid signature leaves the challenge pending. An expired pending challenge can be replaced with another `challenge` command using the latest head and the same original root. Maintain a single history. After 32 challenges per ID, stop for recovery review. The journal reserves space for verification, grant and revocation even at this limit.
+
+After explicit maintainer authorization, use the SHA-256 of the retained grant record as `GRANT`. Include the identity, origin, ID, initial fingerprint, predecessor, preview scope and deadline in that evidence. Set `UNTIL` to an exclusive UTC Unix second at most 30 days away and no later than root expiry.
+
+```sh
+"$REVIEW" "$DIR" "$HEAD" "$ID" grant "$UNTIL" "$GRANT"
+```
+
+Check current status before relying on a decision. Only `granted` permits further **preview review**. A successful read can also report `pending`, `verified`, `expired` or `revoked`. Verify the exact identity, pin, evidence and deadline every time.
+
+```sh
+"$REVIEW" "$DIR" "$HEAD" "$ID" status
+```
+
+With a separately approved revocation record use its digest as `REVOCATION`. This permanently closes a verified or granted application. It cannot reassign an ID, reach installed clients or withdraw published bytes.
+
+```sh
+"$REVIEW" "$DIR" "$HEAD" "$ID" revoke "$REVOCATION"
+```
+
+Each update creates one new numbered record under the writer lock. A stale head, conflicting update, unknown file, partial record or broken chain stops review. If a write or receipt is uncertain, suspend decisions. Preserve the entire directory, including `review.lock`. Compare the records and digests with independent operator evidence before recovery. Never reset the directory, trust a digest taken only from the directory or substitute an earlier copy. An operator who loses both the journal and the latest independent receipt cannot prove current authorization. Root changes, later grants and distributing revocations require further review under [#1189](https://github.com/wjhuang88/talos/issues/1189).
+
 ## Prepare a private rehearsal
 
 Build from the Talos checkout with `cargo build --locked -p talos-cli`. Run the resulting `target/debug/talos` executable. The examples use Bash. On Windows use the matching executable and absolute local drive paths. Check the system clock before starting.

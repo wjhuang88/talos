@@ -9,12 +9,15 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
+# Maintainer-only offline tool (ADR-150).
+publisher-review = ["signed-bundles", "dep:getrandom"]
 signed-bundles = ["archive", "dep:tuffet", "dep:jiff", "dep:ed25519-dalek", "dep:hex"]
 archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd", "dep:object"]
 wasm = ["dep:wasmtime", "dep:tokio-util"]
 code-intelligence = ["talos-text/code-intelligence"]
 
 [dependencies]
+getrandom = { version = "0.4", optional = true }
 ed25519-dalek = { version = "=3.0.0", optional = true }
 hex = { version = "0.4.3", optional = true }
 jiff = { version = "0.2.38", default-features = false, features = ["std"], optional = true }
@@ -59,3 +62,7 @@ required-features = ["wasm"]
 [[example]]
 name = "verify_installed_languages"
 required-features = ["wasm", "code-intelligence"]
+
+[[example]]
+name = "review_language_publisher"
+required-features = ["publisher-review"]

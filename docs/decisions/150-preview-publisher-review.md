@@ -1,6 +1,6 @@
 # ADR-150 Review the first two language preview applications offline
 
-Status: Proposed for [I401](../iterations/I401-preview-publisher-review.md) in [#1436](https://github.com/wjhuang88/talos/pull/1436) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent technical, security and API review and merge.
+Status: Accepted for [I401](../iterations/I401-preview-publisher-review.md) in [#1436](https://github.com/wjhuang88/talos/pull/1436) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective at [1490235f](https://github.com/wjhuang88/talos/commit/1490235f6005a0561873b83465cd102d92f19f99) after independent technical, security and API review.
 
 ## Authority
 

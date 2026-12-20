@@ -223,6 +223,9 @@ run `talos bundle status talos-language-rust --publisher` or use `talos-language
 This build ships with an empty publisher table. For `no_record`, verify the initial root
 fingerprint and exact package digests with the author through an independent channel.
 
+Maintainers can [review the two initial developer preview applications offline](docs/reference/OFFLINE-BUNDLES.md#review-a-preview-publisher-offline)
+with the optional Rust example. Its private decisions leave installed trust and permissions unchanged.
+
 In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
 with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
 then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a

@@ -25,7 +25,7 @@ pub(super) struct Envelope {
 #[serde(deny_unknown_fields)]
 pub(super) struct SignatureEntry {
     pub(super) keyid: String,
-    sig: String,
+    pub(super) sig: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -73,8 +73,8 @@ struct Public {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Authority {
-    keyids: Vec<String>,
-    threshold: usize,
+    pub(super) keyids: Vec<String>,
+    pub(super) threshold: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
@@ -95,7 +95,7 @@ pub(super) fn canonical<T: Serialize>(data: &T) -> Result<Vec<u8>> {
     Json::canonicalize(data).map_err(|_| Error::Profile)
 }
 
-fn fixed<const N: usize>(text: &str) -> Result<[u8; N]> {
+pub(super) fn fixed<const N: usize>(text: &str) -> Result<[u8; N]> {
     let mut out = [0; N];
     hex::decode_to_slice(text, &mut out).map_err(|_| Error::Profile)?;
     if hex::encode(out) != text {

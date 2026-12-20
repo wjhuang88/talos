@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-AB / #1189 Language preview applications
 
-[PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](../iterations/I401-preview-publisher-review.md) under #1189 becomes active on [#1436](https://github.com/wjhuang88/talos/pull/1436) merge. Verify the first two preview applications offline. Keep the installed trust table empty.
+[PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](../iterations/I401-preview-publisher-review.md) under #1189 is in Review after [#1436](https://github.com/wjhuang88/talos/pull/1436). The offline maintainer tool checks proofs and records separate preview decisions. Keep the installed trust table empty.
 
 ## PLUGIN-002-AA / #1189 Portable version history
 
