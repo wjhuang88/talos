@@ -1,0 +1,25 @@
+# ADR-150 Review the first two language preview applications offline
+
+Status: Proposed for [I401](../iterations/I401-preview-publisher-review.md) in [#1436](https://github.com/wjhuang88/talos/pull/1436) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent technical, security and API review and merge.
+
+## Authority
+
+[Two developer applications](../proposals/PLUGIN-002-official-delivery-contract.md#publisher-enrollment) need proof that the applicant controls the signing policy for one initial root. Use a Rust maintainer tool and one authoritative private offline review directory. An account name, a signed package or a root downloaded with the package cannot authenticate the applicant. A hosted service would introduce a new trust and availability boundary. Keep the operator in control of the decisions and use existing locked Rust libraries.
+
+Limit this first review to the two reserved portable language IDs and GitHub developer previews from `wjhuang88/talos-plugins`. Check the current account and repository identities independently before issuing a challenge and again before a grant. Verify the complete initial root fingerprint through an authenticated channel separate from the application. [The producer](https://github.com/wjhuang88/talos-plugins/issues/80) keeps its private keys, passphrases, recovery material and signing state. This tool only handles public data. Control of the workstation and clock is a trust assumption. A developer who also administers Talos still needs a separate recorded maintainer decision.
+
+## One-use proof
+
+Use an opt-in maintainer feature in `talos-plugin` and a source example. Reuse the [ADR-117](117-signed-offline-bundle-installation.md) parser, key checks, canonical encoding, strict Ed25519 verification and bounded file operations. Check an unexpired canonical self-signed version 1 root with the independent full-file SHA-256. Require two of three unique keys for each of root and targets and one dedicated key each for snapshot and timestamp. Reject shared key IDs between the two accepted applications. Never accept a rotated root for initial enrollment.
+
+Issue a fresh 32-byte OS random nonce. The exact message is ASCII `TALOS-PREVIEW-PUBLISHER-V1`, one LF and canonical compact JSON without a final LF. Bind purpose, audience (Talos), applicant (GitHub user 6157210), repository ID 1492908369, exact GitHub origin, Bundle ID, initial root SHA-256, current root version and SHA-256, nonce, issue time and expiration. Use UTC Unix seconds, a 30-minute lifetime, and lowercase hex for hashes, nonce, key IDs and signatures. Require a current root throughout the challenge. Use a distinct prefix so this message cannot be a TUF role body. The developer independently reconstructs and reviews the message locally before signing it. Never sign arbitrary server bytes.
+
+Accept only a canonical detached proof with distinct ascending current targets key IDs and valid signatures meeting the threshold. Reconstruct the expected message from the operator record. Compare the exact challenge digest, language and root, reject changed or foreign fields, malformed encodings, stale submissions and replay. Recheck time under a single writer lock before recording success. Invalid proofs cannot consume an application. The first valid proof reserves the ID for review. A proof by itself grants nothing.
+
+## Decision and withdrawal
+
+Use explicit, separate commands to record a preview grant or revoke it. Bind each decision to the immediately preceding record digest and the SHA-256 of the maintainer's independently retained evidence. A grant applies only to the verified applicant, exact ID, origin and initial root, for at most 30 days and never beyond the root expiry. Check the current decision in the authoritative directory before relying on it. Revocation is final for this first application. Preserve the decision history. Reject replay, competing updates, regrant and automatic replacement. An interrupted or inconsistent record must stop positive decisions. Keep private records and their latest digests under separate operator review. A copied, lost or rolled-back directory cannot establish current authorization.
+
+Use a local filesystem with private directories, regular files, advisory locking, bounded reads and exclusive writes. Treat the inputs as untrusted. On uncertain results inspect the retained record and suspend new approvals. Do not delete history to reset an ID. On regression stop using the reviewer and retain the records under #1189.
+
+[ADR-131](131-installed-publisher.md) still ships an empty table. A grant records permission to submit one ID for preview publication review. It never approves a release, changes an installed pin, activates a plugin or grants runtime permissions. Local revocation stops future authorizations in this review process. It does not reach installed clients. Signed version withdrawal, renewed rights, rotation, third-party namespaces, stable admission, authenticated revocation distribution and any online service need their own reviews.

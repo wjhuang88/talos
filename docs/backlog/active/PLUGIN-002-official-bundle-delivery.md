@@ -144,6 +144,8 @@ Fixture revision `d1df3c93` contains the [v1 payloads](../../../crates/talos-cor
 
 ## Independent publisher intake
 
+The first two applications concern the reserved Rust and Python IDs in [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80). [PLUGIN-002-AB](PLUGIN-002-AB-preview-publisher-review.md) / [I401](../../iterations/I401-preview-publisher-review.md) becomes active on [#1436](https://github.com/wjhuang88/talos/pull/1436) merge. Verify developer control offline and record separate operator decisions. Keep the installed trust table empty.
+
 On 2026-12-20 the maintainer requested developer custody for both official and third-party signing keys. For a Talos listing, the [enrollment proposal](../../proposals/PLUGIN-002-official-delivery-contract.md#publisher-enrollment) would let an author apply for the right to publish one Bundle ID using locally generated keys. Talos would verify public evidence. Keep independent offline distribution available. This is intake under [#1189](https://github.com/wjhuang88/talos/issues/1189). The application process, revocation policy and authenticated distribution of approvals still require review. No claim, trust entry or release is created here.
 
 On 2026-12-13 the maintainer requested a signing path for third-party developers and free hosting options, including a self-managed repository. The [offline author guide](../../reference/OFFLINE-BUNDLES.md#independent-publishers) covers the current contract. I367 records file interoperability only. Keep production trust and online publishing unclaimed here until the security decision and receiving ownership are established.
