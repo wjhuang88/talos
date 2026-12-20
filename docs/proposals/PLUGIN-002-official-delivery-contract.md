@@ -17,6 +17,30 @@ Use the single UTF-8 TOML manifest in the TBND header with `schema_version = 3`,
 
 A TBND file has exactly one manifest authority. Reject a second legacy root or competing talos-plugin.toml declaration before committing any files or changing the selected version. Verify the complete archive and every declared entry before making any component available. A modified entry invalidates the whole version. Once integrity passes, a platform or domain ABI mismatch may disable the affected component alone.
 
+## Publisher enrollment
+
+Proposed under [independent publisher intake](../backlog/active/PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake). The developer generates, protects, backs up and uses the signing keys locally. For official packages the Talos plugin maintainers are the developers. They follow the same custody model with separate keys for each language. Talos would grant a named publisher permission to list **one exact Bundle ID**. Developers can still [distribute independently](../reference/OFFLINE-BUNDLES.md#independent-publishers) without applying.
+
+### Proposed review
+
+1. An authenticated developer submits their stable identity, Bundle ID, authorized distribution origin and signed public root. Verify ownership of the identity and origin independently of the download. Check the root signatures and confirm the SHA-256 of the complete initial `metadata/1.root.json` through a separate authenticated channel. A key ID or the digest of the unsigned body cannot replace this fingerprint. Keep secrets, backups and private publisher state off the platform.
+2. To check possession, issue a short-lived, unpredictable, single-use challenge. The developer reconstructs a dedicated enrollment message locally and reviews its purpose, audience, applicant, ID, origin, initial fingerprint, current root version and digest, nonce and expiry. Require distinct signatures meeting the verified current targets threshold. Bind the message to the application and check every field against the pending request. Reject repeated, expired, substituted and cross-purpose proofs. Consume the challenge once, including under concurrent submissions. Specify the encoding, domain separation and recovery rules in a security decision before implementation.
+3. Review ID conflicts and reserved names. An applicant cannot grant themselves official status. Record the approved identity, exact ID, initial fingerprint, allowed origin, publisher class, validity, revision and review evidence. Serialize competing decisions for the same ID. A rejected or superseded application must never replace a prior binding or an installed trust history.
+4. Check each release separately. The plugin project supplies signed metadata, exact TBND bytes, provenance and Kit results. Talos checks the root chain, freshness, eligibility, compatibility and exact release identity. Keep publication, official recognition, installation, activation and permissions separate. No developer key can authorize another ID or a Talos trust update.
+
+### Trust changes and first delivery
+
+Start with a reviewed public application and an offline verifier. GitHub can carry review evidence. The client cannot trust a pull request, account name or download site by itself. [ADR-131](../decisions/131-installed-publisher.md) ships an empty table for two language IDs. A real official entry would require an authenticated Talos release binding the exact approved release and initial fingerprint. Third-party recognition and an independently updated registry each need their own host decision. Keep the host self-contained.
+
+| Event | Proposed handling |
+|---|---|
+| Developer rotates keys | Check consecutive roots under both quorums, keep the initial fingerprint and require fresh proof under the current policy. |
+| Key loss or suspected compromise | Suspend new listings and releases for the affected ID. Without a surviving root quorum require independent recovery review. Never silently reset an installed pin. |
+| Talos revokes listing rights | Record a newer authenticated decision and reject stale grants. Define propagation, expiry and offline behavior before shipping. A disconnected client cannot learn of a new revocation immediately. |
+| Developer withdraws a version | Accept a newer signed target list without that version. Retain trust history, local exclusions and the other packages. This does not transfer ID ownership. |
+
+Before activation test two publishers signing the same bytes, reserved IDs, insufficient or duplicate signers, replay, an altered origin or fingerprint, a simultaneous claim, rotation, suspended grants and offline recovery. Verify that signing alone grants no official label or execution rights. The [producer trial](https://github.com/wjhuang88/talos-plugins/blob/4bd3e6cf0c9352e3cf5bcddc8d704c4f7f749381/docs/tasks/github-releases.md#single-maintainer-trial) covers package signing. A single workstation holding a threshold remains suitable only for rehearsal.
+
 ## Language demand and first run
 
 Separate the installation unit from the release schedule. Give each official programming language one stable ID, its own TUF repository and trust history, one portable TBND per version and independent upgrade, withdrawal and rollback. A single reviewed source revision may produce several IDs. Never require a second language to install or update the requested one. Preserve the combined I367 test as multi-component conformance evidence. Existing combined test stores stay isolated, with no silent conversion or transferred approval.
