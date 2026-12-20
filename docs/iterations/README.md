@@ -12,6 +12,8 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
+[PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](../iterations/I401-preview-publisher-review.md) under #1189 becomes active on [#1436](https://github.com/wjhuang88/talos/pull/1436) merge. Verify the first two preview applications offline. Keep the installed trust table empty.
+
 [PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit.
 
 [PLUGIN-002-Z](../backlog/active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](I399-wasm-cancellation.md) is **Complete** under #1189 in [#1431](https://github.com/wjhuang88/talos/pull/1431) at [`336ff24c`](https://github.com/wjhuang88/talos/commit/336ff24ce0bef5598b92e6215f4032054a12f2ca). The Kit can cancel one WASM language probe.
