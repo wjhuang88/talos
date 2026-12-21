@@ -97,7 +97,7 @@ the task. Close or switch tasks to release the pinned versions and choose again.
 
 ## Choose an installed language
 
-Use a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the single-language packages first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
+Use v0.12.0-preview.2 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
 
 ```sh
 talos bundle session rust

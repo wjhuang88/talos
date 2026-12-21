@@ -1,6 +1,8 @@
 # I401 Review developer applications for the first language previews
 
-Status: Review
+Status: Complete
+
+Completion Commit: a4846cdefc5c868303d6ef8d26e0b049cd864cd7
 
 [PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) and [ADR-150](../decisions/150-preview-publisher-review.md) take effect only on #1436 merge. Deliver a runnable offline maintainer command for the two initial applications. This is release infrastructure only. The installed Talos CLI and its trust table do not consume these decisions.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AB review initial language developer preview applications and record local decisions |
@@ -16,9 +18,9 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1436 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer delegated the developer workflow and authorized verified PRs. Record independent technical, security and API review separately from the maintainer decision in [#1436](https://github.com/wjhuang88/talos/pull/1436) and the implementation PR. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-20 |
+| Authorization Evidence | [#1436](https://github.com/wjhuang88/talos/pull/1436) took effect at `1490235f`. [#1437](https://github.com/wjhuang88/talos/pull/1437) records independent technical, security and API review of `71f4db10` and the sole maintainer’s authorization to merge after all 17 checks and final review. |
+| Implementation PR | #1437 |
+| Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Verify both IDs with isolated public proofs, concurrent use, rejection, grant and revocation tests and record the operator procedure. Leave host trust empty. |
 
 ## Inventory and scope
@@ -40,3 +42,13 @@ Use the [roadmap](../roadmap/IMPLEMENTATION-ROADMAP.md) and [required reads](../
 On Linux x86_64 the opt-in package suite passed 191 tests, including seven new reviewer cases. Strict Clippy and the locked Windows MSVC cross-check included tests and examples. In two network-isolated runs with an empty executable search path, an independent external signer reconstructed both challenges. Each language order produced eight records. Wrong pins, an extra signed newline, reused proofs, stale decisions and repeat grants failed. Revoking one grant preserved the other. These used disposable keys, simulated decisions and temporary stores only.
 
 Require the workspace preflight, both governance validators, applicable native CI, independent technical, security and API review, and final merge checks. Record the implementation PR and acceptance in the closure. Keep real grants, production recognition and publication separate under #1189 and [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80).
+
+## Acceptance on 2026-12-21
+
+[Implementation #1437](https://github.com/wjhuang88/talos/pull/1437) merged [71f4db10](https://github.com/wjhuang88/talos/commit/71f4db1067420aaa94f2823736841a3c8f271188) at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The reviewed tree `59badffdafc9e33f4e769105e4a9b92e5825b545` matched the merge. The locked preflight passed 6,260 tests and both governance validators. Independent technical, security and API review covered the challenge, thresholds, expiration, locked decisions, tests and empty installed table. The sole maintainer authorized the merge separately.
+
+All 12 [workspace checks](https://github.com/wjhuang88/talos/actions/runs/50635920130) and five [Test Kit builds](https://github.com/wjhuang88/talos/actions/runs/50635920340) passed. The five downloaded archives matched the reported digests, executables, platforms and source records. Offline with an empty PATH, the Linux x86_64 musl Kit verified nine [plugin build inputs](https://github.com/wjhuang88/talos-plugins/actions/runs/50598062168) and reproduced the published Kit’s validate, test and verify outputs for both 0.3.0 candidates. [Main CI](https://github.com/wjhuang88/talos/actions/runs/50642734144) passed its six applicable jobs.
+
+Under separate maintainer decisions the operator rechecked the GitHub identities and full fingerprints for the [Rust](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7888428801) and [Python](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7888429650) applications. For each ID two distinct targets keys signed a locally reconstructed, single-use challenge. The reviewer rejected replay and reported verified before the separate grant. The operator read both grants back against the same latest independently retained journal digest. Keep that history private.
+
+The [host handoff](../backlog/active/PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) records the later deployed previews. The installed publisher table remains empty. This closes I401 only.
