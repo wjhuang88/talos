@@ -413,8 +413,8 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn reject_links_on_files_and_directory_ancestors_and_reject_sockets() -> Result {
-        use std::os::unix::{fs::symlink, net::UnixListener};
+    fn reject_links_on_files_and_directory_ancestors_and_reject_devices() -> Result {
+        use std::os::unix::fs::{FileTypeExt, symlink};
         let temp = tempfile::tempdir()?;
         let dir = temp.path().canonicalize()?;
         let child = dir.join("pair/rust");
@@ -429,9 +429,11 @@ mod tests {
         assert!(pinned(&child.join("symlink"), 3, ABC).is_err());
         fs::hard_link(&file, child.join("hardlink"))?;
         assert!(pinned(&file, 3, ABC).is_err());
-        let socket = child.join("socket");
-        let _listener = UnixListener::bind(&socket)?;
-        assert!(pinned(&socket, 0, ABC).is_err());
+        // A socket under a long TMPDIR can fail to bind before this check.
+        let device = Path::new("/dev/null");
+        assert!(fs::symlink_metadata(device)?.file_type().is_char_device());
+        let err = pinned(device, 0, ABC).expect_err("rejected before open");
+        assert_eq!(err.to_string(), "unexpected file type or length");
         Ok(())
     }
 }
