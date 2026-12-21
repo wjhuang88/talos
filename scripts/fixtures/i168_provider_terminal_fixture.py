@@ -37,30 +37,20 @@ def _openai_text(text: str, finish_reason: str | None) -> bytes:
 
 
 def _openai_tool() -> bytes:
-    return _sse(
-        None,
-        {
-            "choices": [
-                {
-                    "index": 0,
-                    "delta": {
-                        "tool_calls": [
-                            {
-                                "index": 0,
-                                "id": "call_fixture",
-                                "type": "function",
-                                "function": {
-                                    "name": "git_status",
-                                    "arguments": "{}",
-                                },
-                            }
-                        ]
-                    },
-                    "finish_reason": "tool_calls",
-                }
-            ]
-        },
-    )
+    first = {
+        "index": 0,
+        "id": "call_fixture",
+        "type": "function",
+        "function": {"name": "git_status", "arguments": "{"},
+    }
+    continuation = {"index": 0, "id": "", "function": {"name": "", "arguments": "}"}}
+    start = {"index": 0, "delta": {"tool_calls": [first]}}
+    finish = {
+        "index": 0,
+        "delta": {"tool_calls": [continuation]},
+        "finish_reason": "tool_calls",
+    }
+    return _sse(None, {"choices": [start]}) + _sse(None, {"choices": [finish]})
 
 
 def _anthropic_text(text: str) -> bytes:
@@ -106,7 +96,7 @@ def _has_tool_result(protocol: str, messages: Any) -> bool:
         if not isinstance(message, dict):
             continue
         if protocol == "openai" and message.get("role") == "tool":
-            return True
+            return message.get("tool_call_id") == "call_fixture"
         content = message.get("content")
         if isinstance(content, list) and any(
             isinstance(block, dict) and block.get("type") == "tool_result"

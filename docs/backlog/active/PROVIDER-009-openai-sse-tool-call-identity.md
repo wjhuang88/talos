@@ -1,6 +1,6 @@
 # PROVIDER-009 OpenAI Chat Completions 流中工具调用的身份与续片
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 Source: [#1427](https://github.com/wjhuang88/talos/issues/1427)
 
@@ -53,6 +53,14 @@ Parent Epic: None
 用本地 `POST /chat/completions` 模拟端点和 `LanguageModel::stream` 重放 Issue 中的 SSE，记录完整事件顺序和计数。对照缺失、空值、并行交错和真实冲突，分开检查 `finish_reason=tool_calls` 与仅有 `[DONE]` 的路径。使用计数夹具检查后续失败，不执行真实工具。用固定工具链运行 `cargo test --locked -p talos-provider`、涉及的 Agent 测试、两项治理校验和 `./scripts/release_preflight.sh`，核对原生 Windows 检查。
 
 实施时同步[协议说明](../../reference/PROVIDER-PROTOCOLS.md)和[响应终止说明](../../reference/PROVIDER-TERMINAL-OUTCOMES.md)。本文件记录实现提交、验证结果和残留问题，再同步积压清单、Board、Issue 矩阵和 #1427。
+
+## 实现与本地验证（2026-12-21）
+
+[#1439](https://github.com/wjhuang88/talos/pull/1439) 合入 `a4fe9760` 后，独立工作树中的[解析器](../../../crates/talos-provider/src/openai_sse.rs)按索引保留首个非空 ID 和名称，逐片追加参数。单调用缺失索引时沿用唯一已知索引，首次缺省按 0 处理。此后若出现第二个索引，或并行分片缺少索引，则终止该响应。每帧通过身份校验后才通知工具启动。沿用原有的合成 ID 和权限、重试策略。
+
+- [公开流接口回归](../../../crates/talos-provider/tests/openai_chat_tool_calls.rs)重放 #1427，两个终止路径都只得到一次 `read`、`call_a`、`{"p":1}` 和一次 `ToolUse` 结束。交错调用按索引完成，真实冲突与索引歧义只返回固定错误，未下发待处理调用。
+- 真实会话通过两次单次审批运行两个计数工具。后续响应遇到 ID 冲突或提前断流时，两个工具各执行一次，后续请求和持久化会话中的两个结果都与原 ID 配对。
+- [I402 验证记录](../../iterations/I402-chat-tool-identity.md#implementation-and-local-validation)包含重建的 CLI、锁定依赖的测试和 Windows 交叉检查。原生 CI、实现审查与合入证据由本任务继续跟踪。现场 12 次故障缺少原始帧，无法逐次归因。#1427 保持开放。
 
 ## Required Reads
 
