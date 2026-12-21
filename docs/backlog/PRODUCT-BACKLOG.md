@@ -12,6 +12,8 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
+[PLUGIN-002-AC](active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) under #1189 proposes offline validation of the two public language packages without plugin sources. [Required reads](active/PLUGIN-002-AC-released-language-check.md#required-reads).
+
 [PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](../iterations/I401-preview-publisher-review.md) is **Complete** under #1189 in [#1437](https://github.com/wjhuang88/talos/pull/1437) at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The two offline preview grants leave installed trust empty. #1189 remains in progress. [Required reads](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md#required-reads).
 
 [PLUGIN-002-AA](active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit. [Required reads](active/PLUGIN-002-AA-portable-history.md#required-reads).

@@ -95,6 +95,14 @@ Stage 0 delivers a reviewed job/step inventory for each component. Include local
 
 **Cutover evidence.** Link both repositories' workflow runs, matching producer/consumer digests and required-check settings. Demonstrate that a broken plugin prevents publication and that ordinary host changes can validate against pinned bundles without triggering a plugin release. Remove duplicate builds, source-path dependencies and obsolete required checks only after equivalent coverage passes. Keep installed-host and real-platform delivery gates at their published stages.
 
+### Published language handoff and host-only checks
+
+[Plugin #142](https://github.com/wjhuang88/talos-plugins/pull/142) recorded [five public checks](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172). Each native CLI target passed 18 sessions and 28 guest calls with the two signed 0.3.0 previews. Both released languages worked together in either order. The [host checks](https://github.com/wjhuang88/talos/issues/616#issuecomment-7901638102) on Linux x86_64 used Talos v0.12.0-preview.2 and a locked offline build of `7d0d89e8` exported without the entire `plugins/` tree. The six existing consumer checks passed with the original build's development directories. Their module digests matched the two public releases. With installed public archives each CLI separately passed 50 print, pipe, inline, RPC and TUI sessions including 30 zero-dispatch controls. Both passed active lease, live revocation, stale approval, uninstall and offline reinstall tests in temporary stores. Other platforms still need their own interactive evidence.
+
+The first public rollback correctly stopped for lack of a predecessor. Keep the old producer and CI through replacement and rollback acceptance. Today the six host checks take development directories from a CI build. A repeatable host check starting with just the ten public files remains to be delivered.
+
+[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) proposes a check of both signed public releases in a host checkout without guest sources.
+
 ### Map and transfer requirements
 
 Inventory open Issues, backlog Stories and requirements without Issues. For each record, identify the source ID, destination repository, receiving owner, dependencies, acceptance criteria, evidence and target cutover stage. Decide whether to retain, transfer or split the item.
