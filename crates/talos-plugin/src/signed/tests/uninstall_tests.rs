@@ -169,11 +169,9 @@ fn require_stale_consent(r: &Repo, token: &str, step: &str) {
     match remove(r, token) {
         Err(Error::Consent) => {}
         Err(Error::Io(e)) => panic!("{step}: stale approval returned I/O {:?}", e.kind()),
-        Err(Error::Busy) => panic!("{step}: stale approval returned Busy"),
-        Err(Error::Cancelled) => panic!("{step}: stale approval returned Cancelled"),
         Err(Error::Interrupted { .. }) => panic!("{step}: stale approval returned Interrupted"),
-        Err(Error::State) => panic!("{step}: stale approval returned State"),
-        Err(_) => panic!("{step}: unexpected error instead of Consent"),
+        // All other signed errors have fixed messages without paths or approvals.
+        Err(other) => panic!("{step}: expected Consent, got {other}"),
         Ok(()) => panic!("{step}: stale approval accepted"),
     }
 }
