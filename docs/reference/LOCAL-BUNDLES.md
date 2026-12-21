@@ -224,6 +224,8 @@ Check for `selection: null`, `eligibility: "removed"`, list evidence `removed`, 
 
 ### Recover an interrupted uninstall
 
+With [ADR-152](../decisions/152-signed-store-locks.md), a Unix build releases each lock when its last local owner finishes, even if a child still has a duplicate file descriptor. A retained language provider still protects its version. After a crash, a failed unlock or when using v0.12.0-preview.2, a child may need to exit before the lock clears. Always check the current state before approving another attempt.
+
 1. If the operation reports contention, close sessions and release every retained handle to this package, including old versions. Wait for competing writers to finish. A busy receipt stops removal before the policy changes. Never remove locks or receipts to force it.
 2. Preserve unexpected files. With all writers stopped, follow [policy recovery](#recover-an-interrupted-edit) for `discovery.pending`. Inspect an abandoned `ID/selection.pending` and move it outside the store for diagnosis. Keep `selection.json` in place. Never promote staging files. For an interrupted install, follow [installer recovery](OFFLINE-BUNDLES.md#interpret-status-and-recover).
 3. Inspect the current status, list and a fresh uninstall preview. The exclusion can be committed while a version is still selected. After deselection some files may remain. The interruption count covers this attempt only. Review the remaining files and the latest policy before explicitly approving a retry. Cancellation cannot undo a committed change. A later policy edit can supersede the exclusion.

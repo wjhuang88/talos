@@ -82,7 +82,7 @@ impl Receipt {
     }
 
     #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
-    pub(super) fn lease(&self, root: &Path) -> Result<fs::File> {
+    pub(super) fn lease(&self, root: &Path) -> Result<local::StoreLock> {
         let file = root
             .join(&self.release.custom.bundle_id)
             .join("versions")

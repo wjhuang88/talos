@@ -572,7 +572,7 @@ fn approved_plan<'a>(
     repository: &mut Repository<'_>,
     guard: &Guard<'_>,
     first_only: bool,
-) -> Result<(std::fs::File, Plan<'a>)> {
+) -> Result<(local::StoreLock, Plan<'a>)> {
     if !valid_hash(approval)
         || plan_with(req, repository, guard)?
             .preview

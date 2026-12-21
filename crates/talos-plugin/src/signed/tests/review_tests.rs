@@ -436,6 +436,25 @@ fn expiry_at_commit_does_not_consume_proof_and_reissue_keeps_the_root() -> Test 
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn review_status_can_resume_with_a_passive_copy_of_the_writer() -> Test {
+    let desk = Desk::new()?;
+    let challenge = desk.start("empty", RUST, &signed_root(&keys()), NOW)?;
+    let status = || desk.run(head(&challenge), RUST, Operation::Status, NOW);
+    let before = discovery_tests::capture(&desk.dir)?;
+    let expected = status()?;
+    let path = desk.dir.join("review.lock");
+    let writer = local::exclusive_lock(&path)?;
+    assert!(matches!(status(), Err(Error::Busy)));
+    assert_eq!(
+        local::lock_tests::with_passive_copy(&path, writer, status)?,
+        expected
+    );
+    assert_eq!(before, discovery_tests::capture(&desk.dir)?);
+    Ok(())
+}
+
 #[test]
 fn concurrent_proofs_have_one_winner_and_a_partial_record_stops_use() -> Test {
     let desk = Desk::new()?;

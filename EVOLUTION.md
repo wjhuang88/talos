@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-21 - Distinguish a duplicate descriptor from an active owner
+
+- Trigger: A child kept a copy of a signed store file open.
+- Symptom: The next operation saw `Busy` after the original owner finished.
+- Root cause: On Unix a duplicated descriptor shares the open file description and can prolong a file lock.
+- Fix: Let the acquiring process unlock once at the end of ownership. Preserve the lease of a retained provider.
+- Prevention: Test independent readers, copied descriptors and failed release separately. Report the error category when a stale confirmation fails unexpectedly.
+- Promoted to rule/check: [I404 Unix lock tests](crates/talos-plugin/src/signed/local/lock_tests.rs).
+
 ## 2026-12-18 - Keep the annotated tag during release checkout
 
 - Trigger: [Preview 1](https://github.com/wjhuang88/talos/actions/runs/50225817312) reached the release gate with a valid annotated tag on origin.

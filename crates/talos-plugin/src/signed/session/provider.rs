@@ -66,7 +66,7 @@ struct Provider {
     bytes: Vec<u8>,
     guest: Option<LoadedLanguageProvider>,
     usage: Arc<Usage>,
-    _lease: std::fs::File,
+    _lease: local::StoreLock,
     authority: Arc<Mutex<Authority>>,
 }
 
