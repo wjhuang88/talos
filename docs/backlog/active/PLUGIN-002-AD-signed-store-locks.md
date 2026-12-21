@@ -1,14 +1,18 @@
 # PLUGIN-002-AD Release signed store locks at the end of local ownership
 
-Status: In Progress
+Status: Paused
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189). This proposal and [I404](../../iterations/I404-signed-store-locks.md) take effect only together on main. An operator should be able to repeat a preview or uninstall after the last active user has finished, even if a child process retains a duplicate descriptor.
+
+## Pause on 2026-12-21
+
+The maintainer moved trust work to [PLUGIN-003](PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447). Release the #1444 assignment without completion. [Draft #1445](https://github.com/wjhuang88/talos/pull/1445) at `226419601fd67db66558eed594630425a8761488` retains the proposed fix, tests and Windows test scheduling change. The local preflight passed 6,275 tests. No implementation merged. Leave the original scope and validation below as history. Resume only under a fresh claim after independent review of the remaining work.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Released |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AD release signed store locks after the final local owner finishes |
@@ -17,7 +21,7 @@ Status: In Progress
 | Governance Claim PR | #1444 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized reviewed merges after verification. Require independent security, API and technical review for [#1444](https://github.com/wjhuang88/talos/pull/1444) and its implementation. Record the maintainer decision separately. |
-| Implementation PR | Not started |
+| Implementation PR | #1445 |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Prove immediate lock reuse with a passive duplicate, continued exclusion with a real owner and safe failure recovery. Keep user storage, releases and policy unchanged. |
 

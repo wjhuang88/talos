@@ -1,14 +1,18 @@
 # I404 Release signed store locks at the end of local ownership
 
-Status: Active
+Status: Paused
 
 [PLUGIN-002-AD](../backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189). Under [ADR-152](../decisions/152-signed-store-locks.md), an installer or uninstaller on Unix should be able to acquire a completed operation's lock while a passive child still holds a duplicate. This claim and activation only take effect together on main.
+
+## Pause on 2026-12-21
+
+The maintainer moved trust work to [PLUGIN-003](../backlog/active/PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447). Release the #1444 assignment without completion. [Draft #1445](https://github.com/wjhuang88/talos/pull/1445) at `226419601fd67db66558eed594630425a8761488` retains the proposed fix, tests and Windows test scheduling change. The local preflight passed 6,275 tests. No implementation merged. Leave the original scope and validation below as history. Resume only under a fresh claim after independent review of the remaining work.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Released |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AD release signed store locks after the final local owner finishes |
@@ -17,7 +21,7 @@ Status: Active
 | Governance Claim PR | #1444 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized reviewed merges after verification. Require independent security, API and technical review for [#1444](https://github.com/wjhuang88/talos/pull/1444) and its implementation. Record the maintainer decision separately. |
-| Implementation PR | Not started |
+| Implementation PR | #1445 |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Prove immediate lock reuse with a passive duplicate, continued exclusion with a real owner and safe failure recovery. Keep user storage, releases and policy unchanged. |
 

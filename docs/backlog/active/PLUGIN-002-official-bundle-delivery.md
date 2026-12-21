@@ -4,6 +4,17 @@ Status: In Progress (cross-repository delivery)
 
 Source: [GitHub Issue #1189](https://github.com/wjhuang88/talos/issues/1189)
 
+## Current migration scope
+
+On 2026-12-21 the maintainer narrowed [#1189](https://github.com/wjhuang88/talos/issues/1189) to direct GitHub Releases delivery and the transfer of existing producers. [ADR-153](../../decisions/153-direct-releases.md) and [I406](../../iterations/I406-direct-releases.md) define the current acceptance. Earlier phases, gates and results below are retained as history wherever they differ.
+
+1. From an installed Talos, request either Rust or Python, fetch just its versioned `.tbnd`, then use both together on demand after an offline restart. Verify removal, failure isolation and replacement of 0.3.0 with ordinary 0.3.2 build inputs and restoration of 0.3.0. A second public release is unnecessary.
+2. Keep the host interfaces, runtime, permissions, sandbox, lifecycle, Kit and consumer tests in Talos. After equivalent coverage and actual consumption, remove duplicate language and Computer production from Talos. The [plugin repository](https://github.com/wjhuang88/talos-plugins) owns guests, packager, Computer helper, private tests, build CI and release assets under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [#10](https://github.com/wjhuang88/talos-plugins/issues/10). Check the independent contributor handoff.
+3. Keep Browser at the existing [#9 handoff](https://github.com/wjhuang88/talos-plugins/issues/9). Future Browser implementation, live Computer qualification and host composition stay with their domain owners. These feature milestones are separate from moving the existing implementation.
+4. Defer publisher trust, keys and signatures including the existing predevelopment to [#1447](PLUGIN-003-publisher-trust.md) and [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80). Distribution platform selection, mirrors and mainland qualification stay with [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81). None blocks migration. Preserve existing signed clients, private state and public releases.
+
+## Original scope
+
 Track the proposed standalone plugin project and user-level official bundle discovery. The first requested milestone loads Rust and Python in the same session. The Epic also calls for live browser and native computer execution evidence. The issue owns the cross-repository phase plan.
 
 ## Collaboration Claim
@@ -203,7 +214,9 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
-[PLUGIN-002-AD](PLUGIN-002-AD-signed-store-locks.md) / [I404](../../iterations/I404-signed-store-locks.md) is proposed for activation in [#1444](https://github.com/wjhuang88/talos/pull/1444) under #1189. The claim takes effect only on merge. Release Unix locks when each operation ends while preserving the locks held by live sessions.
+[PLUGIN-002-AE](PLUGIN-002-AE-direct-releases.md) / [I406](../../iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover. [Required reads](PLUGIN-002-AE-direct-releases.md#required-reads).
+
+[PLUGIN-003](PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](PLUGIN-002-AD-signed-store-locks.md) / [I404](../../iterations/I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
 
 [PLUGIN-002-AA](PLUGIN-002-AA-portable-history.md) / [I400](../../iterations/I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit.
 
