@@ -1,6 +1,8 @@
 # I402 Preserve tool identity in Chat Completions streams
 
-Status: Review
+Status: Complete
+
+Completion Commit: 4bb0c800e15eac5643222c4503324d734ee3b929
 
 [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) has no parent Epic. The deliverable is a working Chat Completions turn in Talos when a gateway uses empty placeholders while streaming a tool's arguments. Claim and activation take effect together on merge to `main`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-009 preserve native Chat Completions tool identity and reject ambiguous continuations |
@@ -16,10 +18,10 @@ Status: Review
 | Source Issue | #1427 |
 | Governance Claim PR | #1439 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer authorized [#1439](https://github.com/wjhuang88/talos/pull/1439) after CI, both governance checks and a final ownership and feedback check. A separate implementation PR requires review. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized [#1439](https://github.com/wjhuang88/talos/pull/1439) and [the implementation merge](https://github.com/wjhuang88/talos/pull/1440#issuecomment-7901848586) after checking [CI](https://github.com/wjhuang88/talos/actions/runs/50719216216/attempts/3), both governance validators, ownership and feedback. No second maintainer was available. |
+| Implementation PR | #1440 |
 | Last Updated | 2026-12-21 |
-| Handoff / Release Condition | Verify event order, redacted failures, two completed results and one execution per approved tool. Keep #1427 open through implementation review. |
+| Handoff / Release Condition | #1440 merged after verification of event order, fixed diagnostics, saved results and one execution per approved tool. |
 
 ## Inventory and scope
 
@@ -48,4 +50,8 @@ On 2026-12-21, #1439 established the claim at `a4fe9760`. The implementation wor
 
 An isolated `talos --print --provider fixture --model fixture --no-context` run read a temporary file. Both terminal paths returned one result for `call_a` and printed `two-step-ok`. ID conflict, name conflict and ambiguous index each stopped after one POST with a fixed diagnostic. In six more runs, two interleaved reads at indices 7 and 0 returned the correct file contents for both IDs. Normal completion, ID conflict and EOF in the second response each took exactly two requests under both terminal paths.
 
-Keep #1427 open for CI and technical review of the implementation. The PR and Issue track the candidate commit. Record the implementation PR number and merged evidence at closeout.
+## Acceptance on 2026-12-21
+
+[#1440](https://github.com/wjhuang88/talos/pull/1440) merged as [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) with the same Git tree as `fbc326e1`. [All 12 checks](https://github.com/wjhuang88/talos/actions/runs/50719216216/attempts/3) passed. The [Windows](https://github.com/wjhuang88/talos/actions/runs/50719216216/job/156508909163) and [macOS](https://github.com/wjhuang88/talos/actions/runs/50719216216/job/156508909230) logs confirm all six stream and session tests and the indexed fragment property. The Linux sandbox and Windows Desktop tests passed on reruns of the same commit. The causes of their earlier failures remain unconfirmed.
+
+Checking the full event sequence exposed a premature start in a mixed frame that failed later in the same frame. Buffering start notifications until validation finished fixed that case. The session test separately checked the two approved operations and their persisted results. No permission or retry policy changed.

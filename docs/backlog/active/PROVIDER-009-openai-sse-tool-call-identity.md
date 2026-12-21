@@ -1,6 +1,8 @@
 # PROVIDER-009 OpenAI Chat Completions 流中工具调用的身份与续片
 
-Status: Review / Claimed
+Status: Complete
+
+Completion Commit: 4bb0c800e15eac5643222c4503324d734ee3b929
 
 Source: [#1427](https://github.com/wjhuang88/talos/issues/1427)
 
@@ -12,7 +14,7 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-009 preserve native Chat Completions tool identity and reject ambiguous continuations |
@@ -20,10 +22,10 @@ Parent Epic: None
 | Source Issue | #1427 |
 | Governance Claim PR | #1439 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer authorized [#1439](https://github.com/wjhuang88/talos/pull/1439) after CI, both governance checks and a final ownership and feedback check. A separate implementation PR requires review. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized [#1439](https://github.com/wjhuang88/talos/pull/1439) and [the implementation merge](https://github.com/wjhuang88/talos/pull/1440#issuecomment-7901848586) after checking [CI](https://github.com/wjhuang88/talos/actions/runs/50719216216/attempts/3), both governance validators, ownership and feedback. No second maintainer was available. |
+| Implementation PR | #1440 |
 | Last Updated | 2026-12-21 |
-| Handoff / Release Condition | Verify stream events, parallel calls, redacted errors and preservation of completed tool results before closure. |
+| Handoff / Release Condition | #1440 merged. Both stream endings passed CLI checks. Saved tool results survived conflicts and early EOF. |
 
 ## 用户影响与证据
 
@@ -60,7 +62,11 @@ Parent Epic: None
 
 - [公开流接口回归](../../../crates/talos-provider/tests/openai_chat_tool_calls.rs)重放 #1427，两个终止路径都只得到一次 `read`、`call_a`、`{"p":1}` 和一次 `ToolUse` 结束。交错调用按索引完成，真实冲突与索引歧义只返回固定错误，未下发待处理调用。
 - 真实会话通过两次单次审批运行两个计数工具。后续响应遇到 ID 冲突或提前断流时，两个工具各执行一次，后续请求和持久化会话中的两个结果都与原 ID 配对。
-- [I402 验证记录](../../iterations/I402-chat-tool-identity.md#implementation-and-local-validation)包含重建的 CLI、锁定依赖的测试和 Windows 交叉检查。原生 CI、实现审查与合入证据由本任务继续跟踪。现场 12 次故障缺少原始帧，无法逐次归因。#1427 保持开放。
+- [I402 验证记录](../../iterations/I402-chat-tool-identity.md#implementation-and-local-validation)包含重建的 CLI、锁定依赖的测试和 Windows 交叉检查。
+
+## 主线验收（2026-12-21）
+
+[#1440](https://github.com/wjhuang88/talos/pull/1440) 已合入 `main`，提交 [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) 与通过检查的 `fbc326e1` 文件树一致。四项验收条件均已满足。[Windows 与 macOS 的原生日志](../../iterations/I402-chat-tool-identity.md#acceptance-on-2026-12-21)均确认 6 项流与会话集成测试及 1 项属性测试通过。现场 12 次故障缺少原始帧，仍无法逐次归因。
 
 ## Required Reads
 

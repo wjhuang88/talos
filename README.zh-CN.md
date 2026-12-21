@@ -406,6 +406,9 @@ Talos 也支持在 provider 或模型级配置 `protocol = "openai-responses"`�
 模型级覆盖和公共枚举的 pre-1.0 minor 版本迁移要求见
 [协议配置与迁移说明](docs/reference/PROVIDER-PROTOCOLS.md)。
 
+`main` 分支的 [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
+会在参数续片使用空占位时保留已知的工具调用 ID 和名称。并行调用时，网关须为每个分片提供索引。
+
 模型使用不同 HTTP API 根地址时，可同时设置
 `providers.<provider>.models.<model>.base_url` 与显式 `protocol`。模型级地址优先于 provider 地址；
 支持 HTTPS 与本机 loopback HTTP。
