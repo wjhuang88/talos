@@ -1,6 +1,6 @@
 # ADR-152 Release signed store locks when their local owners finish
 
-Status: Proposed for [I404](../iterations/I404-signed-store-locks.md) and [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent review and merge of [#1444](https://github.com/wjhuang88/talos/pull/1444).
+Status: Accepted for [I404](../iterations/I404-signed-store-locks.md) in [#1444](https://github.com/wjhuang88/talos/pull/1444) at [287fde69](https://github.com/wjhuang88/talos/commit/287fde6970686a4eeb80f052f7631abde9c69bc9). Implementation paused in [draft #1445](https://github.com/wjhuang88/talos/pull/1445) under [#1447](../backlog/active/PLUGIN-003-publisher-trust.md) on 2026-12-21.
 
 ## Evidence
 
