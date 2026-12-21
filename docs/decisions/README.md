@@ -32,7 +32,8 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [152: Release signed store locks](152-signed-store-locks.md) | Proposed in #1444 | #1189 [I404](../iterations/I404-signed-store-locks.md) scopes explicit Unix unlock to the final owner in the acquiring process. |
+| [153: Direct GitHub Releases delivery](153-direct-releases.md) | Proposed for I406 | #1189 on-demand language installation and producer cutover. |
+| [152: Release signed store locks](152-signed-store-locks.md) | Accepted in #1444, implementation paused under #1447 | #1189 [I404](../iterations/I404-signed-store-locks.md) scopes explicit Unix unlock to the final owner in the acquiring process. |
 | [151: Released language checks](151-released-language-check.md) | Accepted in #1441 | #1189 [I403](../iterations/I403-released-language-check.md) checks the reviewed public files against host consumers offline. |
 | [150: Review preview applications](150-preview-publisher-review.md) | Accepted in #1436 | #1189 [I401](../iterations/I401-preview-publisher-review.md) checks developer proofs and local admission separately from installed trust. |
 | [149: Bound portable version history](149-portable-history.md) | Accepted in #1432 | #1189 [I400](../iterations/I400-portable-history.md) preserves the removal inventory limit at install time. |
