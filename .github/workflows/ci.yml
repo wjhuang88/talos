@@ -760,7 +760,8 @@ jobs:
           Remove-Item Env:RING_PREGENERATE_ASM -ErrorAction SilentlyContinue
           cargo clippy -p talos-desktop --features desktop-ui --all-targets --locked -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p talos-desktop --features desktop-ui --locked
+          # Keep the PowerShell and durable-session fixtures from competing for runner resources.
+          cargo test -p talos-desktop --features desktop-ui --locked -- --test-threads=1
           exit $LASTEXITCODE
 
   linux-desktop:

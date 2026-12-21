@@ -7,6 +7,9 @@ use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
+#[cfg(all(unix, test))]
+pub(super) mod lock_tests;
+
 fn metadata(path: &Path) -> Result<Option<Metadata>> {
     let info = match fs::symlink_metadata(path) {
         Ok(info) => info,
@@ -159,7 +162,45 @@ pub(super) fn private_options() -> OpenOptions {
     opts
 }
 
-pub(super) fn lock(root: &Path, id: &str) -> Result<File> {
+// ADR-152. One guard per successful independent open and acquisition.
+// Never hand out the descriptor or unlock a parent's inherited copy.
+pub(super) struct StoreLock {
+    _file: File,
+    #[cfg(unix)]
+    owner: u32,
+    #[cfg(all(unix, test))]
+    unlock: fn(&File) -> std::io::Result<()>,
+}
+
+impl StoreLock {
+    fn held(file: File) -> Self {
+        Self {
+            _file: file,
+            #[cfg(unix)]
+            owner: std::process::id(),
+            #[cfg(all(unix, test))]
+            unlock: File::unlock,
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for StoreLock {
+    fn drop(&mut self) {
+        if self.owner != std::process::id() {
+            return;
+        }
+        // A passive duplicate can outlive close. On failure still close our
+        // descriptor, preserving the result of any already committed change.
+        #[cfg(not(test))]
+        let unlock = File::unlock;
+        #[cfg(test)]
+        let unlock = self.unlock;
+        let _ = std::panic::catch_unwind(|| unlock(&self._file));
+    }
+}
+
+pub(super) fn lock(root: &Path, id: &str) -> Result<StoreLock> {
     mkdir(root)?;
     let base = root.join(id);
     mkdir(&base)?;
@@ -171,12 +212,12 @@ pub(super) fn lock(root: &Path, id: &str) -> Result<File> {
         .truncate(false)
         .open(path)?;
     writer.try_lock().map_err(lock_error)?;
-    Ok(writer)
+    Ok(StoreLock::held(writer))
 }
 
 // Interactive consent covered a clean absence. A directory created by
 // another installer (even an empty or abandoned one) invalidates the choice.
-pub(super) fn first_lock(root: &Path, id: &str) -> Result<File> {
+pub(super) fn first_lock(root: &Path, id: &str) -> Result<StoreLock> {
     mkdir(root)?;
     let base = root.join(id);
     #[cfg(unix)]
@@ -191,7 +232,7 @@ pub(super) fn first_lock(root: &Path, id: &str) -> Result<File> {
         .create_new(true)
         .open(base.join("install.lock"))?;
     writer.try_lock().map_err(lock_error)?;
-    Ok(writer)
+    Ok(StoreLock::held(writer))
 }
 
 fn lock_error(error: std::fs::TryLockError) -> Error {
@@ -201,7 +242,7 @@ fn lock_error(error: std::fs::TryLockError) -> Error {
     }
 }
 
-pub(super) fn shared_lock(path: &Path) -> Result<File> {
+pub(super) fn shared_lock(path: &Path) -> Result<StoreLock> {
     if !file(path)? {
         return Err(std::io::Error::from(ErrorKind::NotFound).into());
     }
@@ -210,11 +251,11 @@ pub(super) fn shared_lock(path: &Path) -> Result<File> {
         return Err(Error::Path);
     }
     lock.try_lock_shared().map_err(lock_error)?;
-    Ok(lock)
+    Ok(StoreLock::held(lock))
 }
 
 // Uninstall cannot create a missing lock or wait for a user to close a session.
-pub(super) fn exclusive_lock(path: &Path) -> Result<File> {
+pub(super) fn exclusive_lock(path: &Path) -> Result<StoreLock> {
     if !file(path)? {
         return Err(Error::State);
     }
@@ -223,7 +264,7 @@ pub(super) fn exclusive_lock(path: &Path) -> Result<File> {
         return Err(Error::Path);
     }
     lock.try_lock().map_err(lock_error)?;
-    Ok(lock)
+    Ok(StoreLock::held(lock))
 }
 
 pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u8>> {

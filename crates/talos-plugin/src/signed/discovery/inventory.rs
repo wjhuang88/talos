@@ -3,7 +3,7 @@
 use super::super::{Selection, Trust, digest, store, target::Admitted, trust};
 use super::*;
 use crate::archive::PortableArchive;
-use std::fs::{self, File};
+use std::fs;
 
 #[derive(Default, PartialEq)]
 struct Inventory {
@@ -307,7 +307,7 @@ pub(in crate::signed) fn recheck_absence(
     owned_install: bool,
     reserved: bool,
     guard: &Guard<'_>,
-) -> Result<Vec<File>> {
+) -> Result<Vec<local::StoreLock>> {
     let mut current = enumerate_with_writer(root, guard, false, reserved)?;
     let id = language.id();
     let bytes = policy::read(root, guard)?;
@@ -342,7 +342,7 @@ fn missing() -> Error {
 }
 
 pub(in crate::signed) struct View {
-    lock: Option<File>,
+    lock: Option<local::StoreLock>,
     base: PathBuf,
     id: String,
     version: String,
@@ -393,11 +393,11 @@ fn interrupted(base: &Path) -> Result<bool> {
         || local::dir(&base.join("stage"), true)?)
 }
 
-pub(in crate::signed) fn shared_lock(base: &Path) -> Result<File> {
+pub(in crate::signed) fn shared_lock(base: &Path) -> Result<local::StoreLock> {
     selection_lock(base, false)
 }
 
-pub(in crate::signed) fn selection_lock(base: &Path, writer: bool) -> Result<File> {
+pub(in crate::signed) fn selection_lock(base: &Path, writer: bool) -> Result<local::StoreLock> {
     let path = base.join("install.lock");
     if !local::dir(base, true)? || !local::file(&path)? {
         return Err(missing());

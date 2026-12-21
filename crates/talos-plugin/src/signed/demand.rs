@@ -11,7 +11,6 @@ use super::{
 use crate::ResolutionLimits;
 use std::{
     cell::Cell,
-    fs::File,
     path::{Path, PathBuf},
 };
 
@@ -181,7 +180,12 @@ impl Offer {
         }
     }
 
-    fn check(&self, owned: bool, reserved: bool, guard: &Guard<'_>) -> Result<Vec<File>> {
+    fn check(
+        &self,
+        owned: bool,
+        reserved: bool,
+        guard: &Guard<'_>,
+    ) -> Result<Vec<local::StoreLock>> {
         // Session identities are immutable, but their directories can disappear
         // or become invalid after the initial discovery.
         for path in &self.directories {

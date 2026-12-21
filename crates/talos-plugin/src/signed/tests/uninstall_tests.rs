@@ -165,6 +165,64 @@ fn remove(r: &Repo, token: &str) -> Result<()> {
     uninstall::apply(&r.root, ID, token, ResolutionLimits::default(), || false)
 }
 
+fn require_stale_consent(r: &Repo, token: &str, step: &str) {
+    match remove(r, token) {
+        Err(Error::Consent) => {}
+        Err(Error::Io(e)) => panic!("{step}: stale approval returned I/O {:?}", e.kind()),
+        Err(Error::Interrupted { .. }) => panic!("{step}: stale approval returned Interrupted"),
+        // All other signed errors have fixed messages without paths or approvals.
+        Err(other) => panic!("{step}: expected Consent, got {other}"),
+        Ok(()) => panic!("{step}: stale approval accepted"),
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_install_reader() -> Test {
+    retained_copy("install.lock", true)
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_install_writer() -> Test {
+    retained_copy("install.lock", false)
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_receipt_reader() -> Test {
+    retained_copy(&format!("versions/{V2}/receipt.json"), true)
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_receipt_writer() -> Test {
+    retained_copy(&format!("versions/{V2}/receipt.json"), false)
+}
+
+#[cfg(unix)]
+fn retained_copy(relative: &str, shared: bool) -> Test {
+    let r = two_versions()?;
+    let stale = approval(&r)?;
+    r.apply(Action::Rollback)?;
+    let current = approval(&r)?;
+    assert_ne!(stale, current);
+    let before = discovery_tests::capture(&r.root)?;
+    let path = r.base().join(relative);
+    let owner = if shared {
+        local::shared_lock(&path)?
+    } else {
+        local::exclusive_lock(&path)?
+    };
+    local::lock_tests::with_passive_copy(&path, owner, || -> Test {
+        require_stale_consent(&r, &stale, relative);
+        assert_eq!(before, discovery_tests::capture(&r.root)?);
+        remove(&r, &current)?;
+        assert_eq!(r.status()?.eligibility, "removed");
+        Ok(())
+    })
+}
+
 #[test]
 fn uninstall_cancellation_before_and_after_each_commit_preserves_recoverability() -> Test {
     let limits = ResolutionLimits::default();
@@ -186,7 +244,7 @@ fn uninstall_cancellation_before_and_after_each_commit_preserves_recoverability(
             assert!(
                 matches!(result, Err(Error::Interrupted {removed, ..}) if removed == usize::from(step == "one"))
             );
-            assert!(matches!(remove(&repo, &token), Err(Error::Consent)));
+            require_stale_consent(&repo, &token, step);
         }
         assert!(!base.join("selection.pending").exists());
         assert!(!repo.root.join("discovery.pending").exists());
