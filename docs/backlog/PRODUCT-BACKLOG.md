@@ -1,4 +1,4 @@
-[PROVIDER-009](active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is In Progress / Claimed in [I402](../iterations/I402-chat-tool-identity.md) upon merge of #1439. Preserve tool IDs and names across empty Chat Completions deltas. Reject ambiguous calls without replaying completed work. [Required Reads](active/PROVIDER-009-openai-sse-tool-call-identity.md#required-reads).
+[PROVIDER-009](active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is in Review / Claimed under [I402](../iterations/I402-chat-tool-identity.md). Local tests cover empty Chat Completions deltas, rejected conflicts and preservation of completed results. [Required Reads](active/PROVIDER-009-openai-sse-tool-call-identity.md#required-reads).
 
 [SEARCH-001-M](active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed for provider plugins under #624. [Required reads](active/SEARCH-001-M-provider-plugins.md#required-reads).
 
