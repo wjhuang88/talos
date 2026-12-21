@@ -14,6 +14,8 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
+[PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](I403-released-language-check.md) under #1189 becomes active on [#1441](https://github.com/wjhuang88/talos/pull/1441) merge for offline validation of the two public language packages without plugin sources.
+
 [PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](../iterations/I401-preview-publisher-review.md) is **Complete** under #1189 in [#1437](https://github.com/wjhuang88/talos/pull/1437) at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The two offline preview grants leave installed trust empty. #1189 remains in progress.
 
 [PLUGIN-002-AA](../backlog/active/PLUGIN-002-AA-portable-history.md) / [I400](I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit.

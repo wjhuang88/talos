@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-12-20 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-12-21 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -25,6 +25,10 @@ Registered [#1097](https://github.com/wjhuang88/talos/issues/1097) as
 the published A census from #1070 and the separate B audit scope/findings from #1092 are evidence
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
+
+## PLUGIN-002-AC / #1189 Released language checks
+
+[PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) under #1189 becomes active on [#1441](https://github.com/wjhuang88/talos/pull/1441) merge for offline validation of the two public language packages without plugin sources.
 
 ## PLUGIN-002-AB / #1189 Language preview applications
 
