@@ -18,14 +18,20 @@ Claim and activation take effect together only when the finalized governance PR 
 | Source Issue | #1392 |
 | Governance Claim PR | #1446 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer decision pending on #1446. Require exact-head CI, independent technical, API and security review, explicit approval and a final ownership and head check before merge. |
+| Authorization Evidence | [Maintainer decision for #1446](https://github.com/wjhuang88/talos/pull/1446) pending. The sole maintainer has no second merge approver. Require explicit concurrent activation and exact-head authorization separately from independent technical, API and security review. Recheck CI, feedback and ownership before merge. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-21 |
+| Last Updated | 2026-12-22 |
 | Handoff / Release Condition | Record the reviewed proposal or a reason to stop. Keep runtime and provider admission unchanged. Assign further work separately. |
 
 ## Inventory and dependencies
 
 At [287fde69](https://github.com/wjhuang88/talos/commit/287fde6970686a4eeb80f052f7631abde9c69bc9) the 396 numbered iterations retain I164 paused and I249 deferred. Retain I277, I302 and I318 in Review for manual evidence. I324 retains its blocked Git decision. Preserve active I334 for SDK integration, I340 for inference authorization, I359, I360 and I362 for Computer, I363 for legacy Git and I404 for store locks. No separate Blocked header. The three open host PRs cover SDK, inference and locks. The [plugin repository](https://github.com/wjhuang88/talos-plugins/commit/5cb96f91d93e603fd84ef476d44d6262049ab121) had no open PR. No competing Search design claim found. [#1393](https://github.com/wjhuang88/talos/pull/1393) registered the parent. Shared delivery can progress independently.
+
+## Concurrent activation decision
+
+At [f0fd1fd5](https://github.com/wjhuang88/talos/commit/f0fd1fd558a40d90edd90353f80d148c1d75c35f), [#1448](https://github.com/wjhuang88/talos/pull/1448) paused I404 under #1447 and activated I406 for direct language delivery. [#1381](https://github.com/wjhuang88/talos/pull/1381) merged and #1449 tracks I334 evidence. Recheck dispositions at merge. Keep I164 and I404 paused, I249 deferred and I277, I302 and I318 in Review.
+
+The [#1446 decision](https://github.com/wjhuang88/talos/pull/1446) must explicitly permit I405 alongside I324 (Git decision still blocked), I334, I340, I359, I360, I362, I363 and I406 while active. Until then activation is pending. I405 owns only the offline Search proposal. Read ADR-153 on main and distinguish the current language delivery path from deferred trust work. Neither grants Search execution authority.
 
 ## Work and validation
 
