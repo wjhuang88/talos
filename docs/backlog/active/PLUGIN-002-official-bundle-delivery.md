@@ -214,7 +214,7 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
-[PLUGIN-002-AE](PLUGIN-002-AE-direct-releases.md) / [I406](../../iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover. [Required reads](PLUGIN-002-AE-direct-releases.md#required-reads).
+[PLUGIN-002-AE](PLUGIN-002-AE-direct-releases.md) / [I406](../../iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover in [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](PLUGIN-002-AE-direct-releases.md#required-reads).
 
 [PLUGIN-003](PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](PLUGIN-002-AD-signed-store-locks.md) / [I404](../../iterations/I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
 

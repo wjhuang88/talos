@@ -1,6 +1,6 @@
 # PLUGIN-002-AE Direct GitHub Releases delivery and producer cutover
 
-Status: Planned
+Status: In Progress
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189). The maintainer requested a direct, usable installation path on 2026-12-21. This assignment and [I406](../../iterations/I406-direct-releases.md) take effect together only on main.
 
@@ -8,13 +8,13 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AE direct GitHub language delivery and migration of duplicate plugin producers |
 | Claimed At | 2026-12-21 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1448 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested this scope and authorized verified merges after independent Agent review. Record that decision separately from technical, API and security review. |
 | Implementation PR | Not started |

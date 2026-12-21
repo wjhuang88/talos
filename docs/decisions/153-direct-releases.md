@@ -1,6 +1,6 @@
 # ADR-153 Use GitHub Releases directly for plugin migration
 
-Status: Proposed for [I406](../iterations/I406-direct-releases.md). Effective upon independent review and merge of this claim.
+Status: Proposed for [I406](../iterations/I406-direct-releases.md). Effective upon independent review and merge of [#1448](https://github.com/wjhuang88/talos/pull/1448).
 
 ## Decision on 2026-12-21
 

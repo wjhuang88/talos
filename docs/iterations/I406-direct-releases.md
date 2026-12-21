@@ -1,6 +1,6 @@
 # I406 Install and use GitHub Release language bundles
 
-Status: Planned
+Status: Active
 
 [PLUGIN-002-AE](../backlog/active/PLUGIN-002-AE-direct-releases.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) under [ADR-153](../decisions/153-direct-releases.md). Users can add a language and use it in a fresh session without a source checkout or publisher setup. The claim and activation take effect only on main.
 
@@ -8,13 +8,13 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AE direct GitHub language delivery and migration of duplicate plugin producers |
 | Claimed At | 2026-12-21 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1448 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested this scope and authorized verified merges after independent Agent review. Record that decision separately from technical, API and security review. |
 | Implementation PR | Not started |
