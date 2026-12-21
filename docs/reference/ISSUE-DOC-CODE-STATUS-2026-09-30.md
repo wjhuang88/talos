@@ -26,9 +26,13 @@ the published A census from #1070 and the separate B audit scope/findings from #
 inputs; B findings were published in #1096. This is governance-only. The TESTING SOP and review criteria
 are unchanged until a separate effective claim and iteration selection.
 
+## PLUGIN-002-AD / #1189 Signed store locks
+
+[PLUGIN-002-AD](../backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](../iterations/I404-signed-store-locks.md) is unclaimed under #1189. The draft reserves no work. Release Unix locks when each operation ends while preserving the locks held by live sessions.
+
 ## PLUGIN-002-AC / #1189 Released language checks
 
-[PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) is in Review under #1189 after [#1441](https://github.com/wjhuang88/talos/pull/1441). Both public previews passed local host checks without the guest workspace.
+[PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) is **Complete** under #1189 in [#1443](https://github.com/wjhuang88/talos/pull/1443) at [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b). The offline host check verified both public previews without guest sources. Keep the producer and its CI until replacement and public rollback pass.
 
 ## PLUGIN-002-AB / #1189 Language preview applications
 

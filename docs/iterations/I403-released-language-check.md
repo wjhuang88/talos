@@ -1,6 +1,8 @@
 # I403 Run host acceptance from two signed language releases
 
-Status: Review
+Status: Complete
+
+Completion Commit: 321c7f78d88a162d47eea3e2b06039ec830afc2b
 
 [PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md), this claim and [ADR-151](../decisions/151-released-language-check.md) took effect in [#1441](https://github.com/wjhuang88/talos/pull/1441) at `e2da26a4`. This infrastructure iteration delivers an offline maintainer command. It makes no change to the installed product.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AC check the two published language previews against host consumers without the source producer |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1441 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer authorized merging validated PRs. Record independent technical, security and API review separately from that decision in [#1441](https://github.com/wjhuang88/talos/pull/1441) and the implementation PR. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1441](https://github.com/wjhuang88/talos/pull/1441) took effect at `e2da26a4`. [#1443](https://github.com/wjhuang88/talos/pull/1443) records independent technical, security and API review of `6b493d86` and the sole maintainer’s separate authorization after validation. |
+| Implementation PR | #1443 |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Reproduce the checks from the ten reviewed public files without plugin sources. Retain the producer and its CI until replacement and a real rollback pass. |
 
@@ -50,3 +52,19 @@ bash scripts/validate_released_languages.sh --reviewed-previews /absolute/pair
 - Six host checks passed with those same modules. The two ABI and installation examples ran for both guests. Named tests confirmed TUI segments, all four symbol tools, real permission denial and independent lifetimes. All ten files were unchanged. The home and temporary parent were empty on return.
 
 [The claim push](https://github.com/wjhuang88/talos/actions/runs/50731466705) was cancelled by a newer main revision after the [Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/50731466705/job/156547249128) timed out waiting for an Auto tool result. The same [Windows job on the next documentation-only main](https://github.com/wjhuang88/talos/actions/runs/50733011445/job/156552406709) passed. The cause remains undetermined. The candidate requires its own native validation, Kit downloads and independent review.
+
+## Acceptance on 2026-12-21
+
+[#1443](https://github.com/wjhuang88/talos/pull/1443) merged at [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b). The reviewed head [6b493d86](https://github.com/wjhuang88/talos/commit/6b493d86ba9c0d35a7ac897ecd72a570d70d00b5) produced the same tree `1a413db5b1de493637b25dd3ca0dc30b902a7c9e` as the merge. Independent technical, security and API review covered both signed inputs, guest use, deadlines, result checks and cleanup. The reviewer and author share a GitHub identity. The sole maintainer authorized validated merges separately.
+
+The final locked preflight passed 6,267 tests, five external runtime configurations and the SQLite consumer. One child fixture runs only from its isolated parent. Both governance validators passed with two unrelated Search warnings. The focused and isolated results above were repeated on the reviewed revision. Fifteen further driver controls exercised timer availability, missing or malformed clock output, expiry around each stage, timeouts and private paths with spaces and non-ASCII text. Both the disposable home and the temporary parent were empty afterwards.
+
+All 12 [CI checks](https://github.com/wjhuang88/talos/actions/runs/50739513775) and five [Kit builds](https://github.com/wjhuang88/talos/actions/runs/50739513576) passed. Each downloaded archive, binary and source record matched its target and digest. With no network and an empty PATH, the x86_64 Linux musl Kit checked nine [producer inputs](https://github.com/wjhuang88/talos-plugins/actions/runs/50598062168) and reproduced the published Kit's validate, test and verify results for both signed public archives. The other four Kit binaries passed their build jobs and download checks. Only the x86_64 Linux binary was run locally.
+
+On source exports of `bd9248f7` and `6b493d86` containing only `crates/`, `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml`, `cargo tree --offline --locked -p talos-plugin-testkit -e normal,build --prefix none --target "$TARGET"` resolved the same five Talos crates on each of the five Kit targets. They were `talos-plugin-testkit`, `talos-plugin`, `talos-text`, `talos-permission` and `talos-core`. Neither graph included the Agent, CLI, runtime, model provider or Desktop crates. This checks dependency resolution separately from the executable checks above.
+
+On Linux x86_64 we compared the released [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) CLI (SHA-256 `cf3f43247927003433ae56a7e833f5a215ca8c90757b13b73321c360759a5a5c`) with a locked offline CLI build of `6b493d86` without `plugins/` (SHA-256 `178cd4a09849e14bc14cf891596b68ca20109698e86115a691fb5ed8f08388bb`). In separate disposable profiles with an empty PATH, no external network and only a loopback model fixture, 72 real TUI `/language` observations matched across binaries in both language orders. The 24 groups limited to status checks made no model requests or guest calls and left the store unchanged. Four live sessions checked lazy initialization, attempted removal while in use and isolation of the other language through disable and clear. A new process preserved removal after reinstallation. The original selection stayed invalid. A fresh choice restored that language. These are additional host observations with separately approved test inputs. They do not establish production recognition or an automatic download.
+
+The same two clients also alternated writes to disposable copies of the installed stores. Across the two orders 134 pairs of reports matched and 44 CLI sessions produced the expected routing. Each `status` timestamp was checked against its own invocation after an initial comparison incorrectly required identical query timestamps. Both clients rejected stale session and removal decisions. This covers local records for one published version. It does not count as a public package upgrade.
+
+The [prior main](https://github.com/wjhuang88/talos/actions/runs/50733011445/job/156552406669) failed a stale uninstall approval assertion on macOS without printing the actual error. The [retry on the same revision](https://github.com/wjhuang88/talos/actions/runs/50733011445/job/156565438566) passed that test and all 12 checks passed on the second attempt. The cause remains unknown. Retain the existing guests and their CI until replacement and public rollback acceptance. Neither first preview has a public predecessor. #1189 remains in progress.
