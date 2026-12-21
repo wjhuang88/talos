@@ -17,7 +17,7 @@ Status: Review
 | Governance Claim PR | #1444 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized reviewed merges after verification. Require independent security, API and technical review for [#1444](https://github.com/wjhuang88/talos/pull/1444) and its implementation. Record the maintainer decision separately. |
-| Implementation PR | Not started |
+| Implementation PR | #1445 |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Prove immediate lock reuse with a passive duplicate, continued exclusion with a real owner and safe failure recovery. Keep user storage, releases and policy unchanged. |
 

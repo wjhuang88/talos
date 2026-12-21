@@ -17,7 +17,7 @@ Status: Review
 | Governance Claim PR | #1444 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized reviewed merges after verification. Require independent security, API and technical review for [#1444](https://github.com/wjhuang88/talos/pull/1444) and its implementation. Record the maintainer decision separately. |
-| Implementation PR | Not started |
+| Implementation PR | #1445 |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Prove immediate lock reuse with a passive duplicate, continued exclusion with a real owner and safe failure recovery. Keep user storage, releases and policy unchanged. |
 
@@ -60,3 +60,9 @@ cargo build --locked --offline -p talos-cli
 - The CLI refused removal while the SDK used the language. Disable and clear retired that choice while the peer still served queries. A stale batch failed and a fresh choice worked. After both runtimes shut down, we held the SDK process open on a pipe. The CLI rejected the stale removal without changing the store. A new preview and approval removed only the intended payload, leaving the lock and receipt identities, trust bytes and peer files intact. The SDK then exited successfully. Both Rust and Python passed as the first language.
 
 Resume with the locked workspace preflight, independent review, native CI and the five downloads. Record the implementation merge before closure. Keep #1189 open. On regression use the [recovery procedure](../reference/LOCAL-BUNDLES.md#recover-an-interrupted-uninstall).
+
+### Native validation follow-up on 2026-12-21
+
+At [2d220467](https://github.com/wjhuang88/talos/commit/2d220467527fe40fc44ff1dc9575766282d398ab) the Windows workspace passed. The Windows Desktop job ran 122 tests three times. The [first](https://github.com/wjhuang88/talos/actions/runs/50755446942/job/156623239963) and [second](https://github.com/wjhuang88/talos/actions/runs/50755446942/job/156646689857) runs timed out on transcript persistence and Auto. The [third](https://github.com/wjhuang88/talos/actions/runs/50755446942/job/156661624856) timed out on durable todo dispatch and Auto. All three Auto logs reached process start. These results show overlapping failures and do not identify the cause. The [base run](https://github.com/wjhuang88/talos/actions/runs/50745421812/job/156591620154) passed.
+
+For this job only, use the Rust [test harness option](https://doc.rust-lang.org/book/ch11-02-running-tests.html#running-tests-in-parallel-or-consecutively) `--test-threads=1` to run independent fixtures consecutively. Preserve the complete test list, concurrency within each test, deadlines, Clippy and job limits. Keep the other native jobs unchanged. Check all 122 names against the baseline before accepting the result. Keep #1445 in review if any required check fails.
