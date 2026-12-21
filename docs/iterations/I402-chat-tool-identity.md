@@ -1,6 +1,6 @@
 # I402 Preserve tool identity in Chat Completions streams
 
-Status: Planned
+Status: Active
 
 [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) has no parent Epic. The deliverable is a working Chat Completions turn in Talos when a gateway uses empty placeholders while streaming a tool's arguments. Claim and activation take effect together on merge to `main`.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PROVIDER-009 preserve native Chat Completions tool identity and reject ambiguous continuations |
+| Claimed At | 2026-12-21 |
 | Source Issue | #1427 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1439 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized [#1439](https://github.com/wjhuang88/talos/pull/1439) after CI, both governance checks and a final ownership and feedback check. A separate implementation PR requires review. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Verify event order, redacted failures, two completed results and one execution per approved tool. Keep #1427 open through implementation review. |

@@ -1,6 +1,6 @@
 # PROVIDER-009 OpenAI Chat Completions 流中工具调用的身份与续片
 
-Status: Refinement / Unclaimed
+Status: In Progress / Claimed
 
 Source: [#1427](https://github.com/wjhuang88/talos/issues/1427)
 
@@ -12,15 +12,15 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PROVIDER-009 preserve native Chat Completions tool identity and reject ambiguous continuations |
+| Claimed At | 2026-12-21 |
 | Source Issue | #1427 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1439 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized [#1439](https://github.com/wjhuang88/talos/pull/1439) after CI, both governance checks and a final ownership and feedback check. A separate implementation PR requires review. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Verify stream events, parallel calls, redacted errors and preservation of completed tool results before closure. |
@@ -37,7 +37,7 @@ Parent Epic: None
 
 主仓 `talos-provider` 负责原生 Chat Completions 流的分片归属、身份比较与写回、参数拼接和终止事件。实施前先核对只有一个调用且缺失索引时的兼容行为，并用夹具明确何时能唯一归属。保留从未提供 ID 时的既有合成规则。核对 [#1089](https://github.com/wjhuang88/talos/pull/1089) 对同一文件的变动，[PROVIDER-003-C](PROVIDER-003-C-final-request-authorization.md) 继续负责请求授权和认证重试。
 
-登记后由维护者选定 [I402](../../iterations/I402-chat-tool-identity.md)。实施前按[变更流程](../../sop/CHANGE-CONTROL.md)和[协作流程](../../sop/AGENT-COLLABORATION.md)建立有效认领。排除其他协议适配、工具执行权限和整轮重放。若确需协议恢复，先确认未执行边界和重试预算，保留已完成的结果，只允许对尚未执行的模型响应做有界恢复。
+登记后由维护者选定 [I402](../../iterations/I402-chat-tool-identity.md)。认领与启动在 [#1439](https://github.com/wjhuang88/talos/pull/1439) 合入主线时同时生效。按[变更流程](../../sop/CHANGE-CONTROL.md)和[协作流程](../../sop/AGENT-COLLABORATION.md)执行。排除其他协议适配、工具执行权限和整轮重放。若确需协议恢复，先确认未执行边界和重试预算，保留已完成的结果，只允许对尚未执行的模型响应做有界恢复。
 
 ## 验收条件
 

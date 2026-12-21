@@ -1,6 +1,6 @@
 [I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
-[PROVIDER-009](backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is in Refinement / Unclaimed. Track empty tool IDs and names in OpenAI Chat Completions streams. No iteration assigned.
+[PROVIDER-009](backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is In Progress / Claimed in [I402](iterations/I402-chat-tool-identity.md) upon merge of #1439. Preserve tool identities across empty deltas and stop ambiguous calls.
 
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
