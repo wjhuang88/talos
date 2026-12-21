@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 mod github;
 mod mirror;
 mod repository;
+pub(in crate::bundle) use repository::{language_file, language_file_with_tables};
 mod server;
 use server::{Server, response};
 
@@ -749,7 +750,7 @@ fn mirror_cli_selects_one_ordered_alternate() {
 #[test]
 fn future_language_choices_are_local_commands_without_root_overrides() -> Result<()> {
     use crate::Cli;
-    for op in ["prepare-choice", "remember", "forget"] {
+    for op in ["prepare-choice", "remember", "forget", "add", "remove"] {
         for name in ["rust", "python"] {
             let base = ["talos", "bundle", op, name];
             assert!(Cli::try_parse_from(base).is_ok());

@@ -211,6 +211,37 @@ impl PortableArchive {
             })
     }
 
+    /// Check the stricter single-guest release profile without running code.
+    /// Require one ABI 2 module with a constant version export, no start
+    /// function, bounded initial memory and both nonempty legal assets.
+    /// The caller must still check the expected ID, language and version.
+    pub fn release_guest(&self) -> Result<LanguageComponent<'_>> {
+        let mut entries = self.components();
+        let guest = entries
+            .next()
+            .ok_or_else(|| ArchiveError::invalid("missing guest".into()))?;
+        if guest.id != self.id()
+            || guest.abi != 2
+            || entries.next().is_some()
+            || !self
+                .assets()
+                .map(|(name, data)| (name, data.is_empty()))
+                .eq([
+                    ("assets/license", false),
+                    ("assets/third-party-notices.txt", false),
+                ])
+            || !matches!(
+                std::panic::catch_unwind(|| module::release_abi(guest.bytes)),
+                Ok(Ok(true))
+            )
+        {
+            return Err(ArchiveError::unsupported(
+                "incompatible release guest".into(),
+            ));
+        }
+        Ok(guest)
+    }
+
     /// Iterate over verified, inert assets such as licenses and notices.
     pub fn assets(&self) -> impl Iterator<Item = (&str, &[u8])> {
         self.assets

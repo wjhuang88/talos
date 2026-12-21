@@ -89,7 +89,8 @@ class ClassifierTests(unittest.TestCase):
     def test_allowlisted_documentation_is_reduced(self) -> None:
         self.assert_reduced(("M", "README.md"), ("A", "docs/reference/new-guide.md"))
         self.assert_reduced(("M", "docs/backlog/active/GOV-005-change-aware-ci-routing.md"))
-        self.assert_reduced(("M", "plugins/README.md"), ("M", "crates/talos-plugin/README.md"))
+        self.assert_reduced(("M", "crates/talos-plugin/README.md"))
+        self.assert_full(payload(("A", "plugins/README.md")))
 
     def test_code_dependencies_and_runtime_control_files_are_full(self) -> None:
         for path in (

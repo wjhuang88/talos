@@ -1,15 +1,11 @@
 //! Per-invocation sandbox limits and deadline custody (ADR-079).
 
 use super::{WasmError, WasmModule, WasmRequestError};
+use crate::language_limits::{MAX_MEMORY_BYTES, MAX_TABLE_ELEMENTS, MAX_TABLES};
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
-
-// These are sandbox ceilings, not additional public configuration fields. Keeping the existing
-// WasmProviderLimits shape avoids breaking callers that construct it with struct literals.
-const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_TABLE_ELEMENTS: usize = 16_384;
 
 /// Owns the timer until the store's last use; completion wakes and joins it immediately.
 struct DeadlineGuard {
@@ -93,7 +89,7 @@ impl Invocation {
             .table_elements(MAX_TABLE_ELEMENTS)
             .instances(1)
             .memories(1)
-            .tables(1)
+            .tables(MAX_TABLES)
             .trap_on_grow_failure(true)
             .build();
         let mut store = wasmtime::Store::new(engine, limits);

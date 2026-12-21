@@ -151,6 +151,22 @@ does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
 ### Check and install language bundles
 
+With a current source build, [add the language you need](docs/reference/LANGUAGE-DOWNLOAD.md).
+Each command requests one versioned 0.3.0 preview from GitHub Releases and selects it for future CLI and TUI sessions.
+
+```sh
+talos bundle add rust
+talos bundle add python
+talos bundle list
+```
+
+Restart Talos. The first matching highlight or symbol query initializes the isolated WASM guest.
+Both languages can be active together. Startup works offline. Use `--no-saved-languages` to skip them once
+or `talos bundle remove python` to remove one direct download. Existing sessions keep their own bytes.
+The guest can process matching source. This path relies on GitHub and your local profile.
+It checks the package and ABI **without verifying the publisher**. No key setup, Python or external downloader is required.
+The prebuilt v0.12.0-preview.2 predates `bundle add`.
+
 In a source build, run [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
 to see file extensions, aliases used by the text library, available grammars and recognized download IDs.
 Add `--json` for scripts. The command works offline without a project, model or configuration.
@@ -175,8 +191,10 @@ of the running build. An approved install saves the intact archive without extra
 starting programs. Use a separate private store for each target.
 
 In the TUI, enter [`/language rust` or `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)
-to see the current provider and local package in a private panel. This build has no approved
-publisher, so the panel stays offline. Press Esc to return.
+to inspect the current provider locally. With a clean default profile, press **E** to consider
+the direct release and confirm the displayed installation to download it. Esc returns without accepting.
+
+#### Existing signed commands
 
 For an approved publisher, the panel in a source build shows both the package version
 and the exact release URL before you go online. A renewed index can still offer the same
@@ -185,7 +203,7 @@ package. Review the signed details before you confirm installation.
 Talos uses Rust libraries and the packaged WASM guest. You can use the Python language
 package without a Python interpreter.
 
-To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in the preview, run
+To [download one signed language](docs/reference/LANGUAGE-DOWNLOAD.md) in the preview, run
 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
 Use `python` with its own HTTPS repository and separately authenticated root for Python.
 This first command requests signed metadata only. Review the exact offer before repeating
@@ -1256,7 +1274,7 @@ talos --plugin /path/to/plugin-package
 Repeat `--plugin` for multiple packages. `/plugins` reports the packages that successfully loaded
 and their registered capabilities. Source builds also report managed files independently of this flag.
 
-With a source build and two trusted [development directories](plugins/README.md), try
+With a source build and two trusted [development directories](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests), try
 
 ```bash
 talos --tui --plugin /path/to/rust --plugin /path/to/python

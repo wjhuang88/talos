@@ -1,5 +1,23 @@
 # Download one language on demand
 
+## Add a GitHub Release
+
+Use a current Talos source build. Run just the command for the language you want, or both for a mixed project. No model setup is necessary.
+
+```sh
+talos bundle add rust
+talos bundle add python
+talos bundle list
+```
+
+Each command downloads one portable `.tbnd` from the [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) or [Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0) 0.3.0 GitHub Release. Talos uses HTTPS, allows one bounded GitHub asset redirect, checks size, package identity, version, contents and the WASM ABI, then replaces that language's file atomically. If the transfer or check fails the previous file stays in place. No key, separate metadata, mirror, external downloader or interpreter is needed. The prebuilt v0.12.0-preview.2 only supports the earlier signed path.
+
+**No publisher verification.** Use this path only if you accept GitHub delivery and control your local profile. Another valid module could be supplied if either is compromised. There is no signed expiry, withdrawal check or automatic update on this path. A guest receives matching source for highlighting and symbol queries. The isolated module has no host imports. Tool permissions still apply. This command cannot install or run native programs.
+
+Start a new CLI or TUI session. Talos reads the selected files offline and initializes each guest on its first matching call. Use `/plugins` to inspect the session. Existing sessions keep the bytes they started with. See [offline management](LOCAL-BUNDLES.md#direct-language-downloads) for bypass, priorities, exclusions and removal.
+
+## Earlier signed downloads
+
 Talos v0.12.0-preview.2 and current source builds can retrieve one signed, portable language package over HTTPS before you set up a model. You choose the language and review the exact offer. Installation never enables a plugin, runs a guest, changes a permission or selects a language for a session. Normal startup, help and the SDK do not download these files.
 
 The [GitHub Releases route](#use-github-releases) supports the two 0.3.0 developer previews. The installed publisher list is empty. Authenticate the publisher and initial root independently and use a separate private preview store. The [producer’s CI files](https://github.com/wjhuang88/talos-plugins/blob/41d9ac7cee3fe34f26836d36205d5e02992ebac6/README.md#generate-a-signed-test-repository) use disposable roots. Never use those roots for published packages. v0.11.7 predates the download command.
@@ -8,7 +26,13 @@ Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and co
 
 ## Ask in the TUI
 
-In an interactive Talos session, select `/language` from the slash menu and enter `rust` or `python`. You can also type `/language rust` or `/language python` directly. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. **This build has no approved official publisher.** The panel stays offline. The [manual command below](#choose-the-package) remains available if you independently know the repository and root.
+In an interactive Talos session, select `/language` from the slash menu and enter `rust` or `python`. You can also type `/language rust` or `/language python` directly. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. Opening the panel stays offline.
+
+On a current source build, if the default store has no managed installation, conflict or exclusion and the language has no bound provider, the panel can offer a direct GitHub Release. With a built-in, press **E** to view the offer. Check the version, release URL and warning about publisher verification. Read the whole page and type the displayed six digits followed by Enter to install for **future sessions**. Press Esc to skip. Use `/language rust retry` or `/language python retry` to revisit a skipped offer. On a small terminal, use Page Down and Page Up. A late cancellation cannot undo a completed replacement.
+
+### Signed catalog
+
+This build has no approved publisher in the signed catalog. The [manual signed command below](#choose-the-package) remains available if you independently know the repository and root. A failed signed request never retries as a direct download.
 
 A provider under a different package name can serve the requested language. If that provider stops, inspect `/plugins` and start a new session. If the package is already installed, [review it for a new session](LOCAL-BUNDLES.md#choose-an-installed-language). A disabled, removed, damaged, expired, withdrawn or conflicting package requires local review. A missing grammar or an empty symbol result alone cannot trigger a download.
 
