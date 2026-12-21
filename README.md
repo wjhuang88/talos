@@ -197,7 +197,12 @@ Talos can switch once during a temporary outage. A verification failure stops th
 For a published [GitHub Release](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases),
 use `--source github` with the exact version and independent root fingerprint. Talos follows
 one verified asset redirect automatically. Omit `--mirror` on this route.
-No official package or production root is available yet. Startup does not fetch language packages.
+The [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) and
+[Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0)
+0.3.0 developer previews work with v0.12.0-preview.2. Use a separate private store with
+`--root "$STORE"`. Confirm the initial root independently for each language and check
+[expiration and renewal](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases).
+Startup does not fetch languages. Talos has no built-in production root.
 
 If the publisher renews the index in a new release, a source build accepts
 `--source github --release 0.3.1 --version 0.3.0` on `bundle download` to install the

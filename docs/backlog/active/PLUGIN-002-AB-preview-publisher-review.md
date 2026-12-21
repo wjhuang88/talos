@@ -1,6 +1,8 @@
 # PLUGIN-002-AB Review language preview publishers offline
 
-Status: Review
+Status: Complete
+
+Completion Commit: a4846cdefc5c868303d6ef8d26e0b049cd864cd7
 
 Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) and [#1189](https://github.com/wjhuang88/talos/issues/1189). [I401](../../iterations/I401-preview-publisher-review.md) and this claim become effective on merge of #1436. The maintainer needs a repeatable check for each developer's control of the keys before reviewing a first language preview.
 
@@ -8,7 +10,7 @@ Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#indepe
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AB review initial language developer preview applications and record local decisions |
@@ -16,9 +18,9 @@ Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#indepe
 | Source Issue | #1189 |
 | Governance Claim PR | #1436 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer delegated the developer workflow and authorized verified PRs. Record independent technical, security and API review separately from the maintainer decision in [#1436](https://github.com/wjhuang88/talos/pull/1436) and the implementation PR. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-20 |
+| Authorization Evidence | [#1436](https://github.com/wjhuang88/talos/pull/1436) took effect at `1490235f`. [#1437](https://github.com/wjhuang88/talos/pull/1437) records independent technical, security and API review of `71f4db10` and the sole maintainer’s authorization to merge after all 17 checks and final review. |
+| Implementation PR | #1437 |
+| Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Verify both IDs with isolated public proofs, concurrent use, rejection, grant and revocation tests and record the operator procedure. Leave host trust empty. |
 
 ## Scope and acceptance
@@ -40,3 +42,9 @@ Read [ADR-150](../../decisions/150-preview-publisher-review.md), [ADR-117](../..
 On Linux x86_64 the opt-in package suite passed 191 tests, including seven new reviewer cases. Strict Clippy and the locked Windows MSVC cross-check included tests and examples. In two network-isolated runs with an empty executable search path, an independent external signer reconstructed both challenges. Each language order produced eight records. Wrong pins, an extra signed newline, reused proofs, stale decisions and repeat grants failed. Revoking one grant preserved the other. These used disposable keys, simulated decisions and temporary stores only.
 
 Require the workspace preflight, both governance validators, applicable native CI, independent technical, security and API review, and final merge checks. Record the implementation PR and acceptance in the closure. Keep real grants, production recognition and publication separate under #1189 and [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80).
+
+## Acceptance on 2026-12-21
+
+[Implementation #1437](https://github.com/wjhuang88/talos/pull/1437) merged at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The [iteration evidence](../../iterations/I401-preview-publisher-review.md#acceptance-on-2026-12-21) covers local and native validation, the independently confirmed roots, both external proofs and replay rejection. This completes the offline review tool.
+
+The maintainer separately authorized a developer preview for each of the two IDs only. [The host record](PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake) tracks the scope and deadline. [Plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80) owns the release evidence. Production admission, third-party listing, subsequent grants and authenticated revocation distribution remain open under #1189.

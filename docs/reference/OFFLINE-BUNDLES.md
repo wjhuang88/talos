@@ -187,7 +187,7 @@ Without `--approve`, install and rollback show read-only metadata previews. They
 
 ## Refresh an installed language
 
-Use a source build with `bundle refresh`. When a publisher renews or withdraws a language, set `RELEASE` to the exact three-part version of the [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases) that carries the signed index. Your installed version can differ. Set `PIN` to the independently authenticated initial root fingerprint used for this installation. Keep it across root rotations. Use your absolute private `STORE` or omit `--root` throughout for the default. No official language release is available yet.
+Use a source build with `bundle refresh`. When a publisher renews or withdraws a language, set `RELEASE` to the exact three-part version of the [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases) that carries the signed index. Your installed version can differ. Set `PIN` to the independently authenticated initial root fingerprint used for this installation. Keep it across root rotations. Use your absolute private `STORE` or omit `--root` throughout for the default. The initial [0.3.0 developer previews](LANGUAGE-DOWNLOAD.md#use-github-releases) have separate pins. v0.12.0-preview.2 requires an offline snapshot for a same-version renewal or withdrawal under a different tag.
 
 ```bash
 talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN" --root "$STORE"
