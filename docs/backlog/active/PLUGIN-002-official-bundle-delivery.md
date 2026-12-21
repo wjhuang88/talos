@@ -101,7 +101,7 @@ Stage 0 delivers a reviewed job/step inventory for each component. Include local
 
 The first public rollback correctly stopped for lack of a predecessor. Keep the old producer and CI through replacement and rollback acceptance. Today the six host checks take development directories from a CI build. A repeatable host check starting with just the ten public files remains to be delivered.
 
-[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) proposes a check of both signed public releases in a host checkout without guest sources.
+[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) becomes active on [#1441](https://github.com/wjhuang88/talos/pull/1441) merge for a check of both signed public releases in a host checkout without guest sources.
 
 ### Map and transfer requirements
 

@@ -1,22 +1,22 @@
 # PLUGIN-002-AC Check published language packages in the host checkout
 
-Status: Ready
+Status: In Progress
 
-Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#migrate-ci-and-establish-independent-plugin-releases) and [#1189](https://github.com/wjhuang88/talos/issues/1189). The proposed claim and [I403](../../iterations/I403-released-language-check.md) take effect together only on the governance merge. A host maintainer needs to repeat the language checks after a CI artifact expires, using only the public release files and the Talos checkout.
+Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#migrate-ci-and-establish-independent-plugin-releases) and [#1189](https://github.com/wjhuang88/talos/issues/1189). The proposed claim and [I403](../../iterations/I403-released-language-check.md) take effect together only on merge of #1441. A host maintainer needs to repeat the language checks after a CI artifact expires, using only the public release files and the Talos checkout.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AC check the two published language previews against host consumers without the source producer |
 | Claimed At | 2026-12-21 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1441 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer authorized merging validated PRs. Record independent technical, security and API review separately from that decision in the claim and implementation PRs. |
+| Authorization Evidence | The maintainer authorized merging validated PRs. Record independent technical, security and API review separately from that decision in [#1441](https://github.com/wjhuang88/talos/pull/1441) and the implementation PR. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Reproduce the checks from the ten reviewed public files without plugin sources. Retain the producer and its CI until replacement and a real rollback pass. |

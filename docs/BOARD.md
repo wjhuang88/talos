@@ -16,7 +16,7 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[PLUGIN-002-AC](backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](iterations/I403-released-language-check.md) under #1189 proposes offline validation of the two public language packages without plugin sources.
+[PLUGIN-002-AC](backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](iterations/I403-released-language-check.md) under #1189 becomes active on [#1441](https://github.com/wjhuang88/talos/pull/1441) merge for offline validation of the two public language packages without plugin sources.
 
 [PLUGIN-002-AB](backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](iterations/I401-preview-publisher-review.md) is **Complete** under #1189 in [#1437](https://github.com/wjhuang88/talos/pull/1437) at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The two offline preview grants leave installed trust empty. #1189 remains in progress.
 
