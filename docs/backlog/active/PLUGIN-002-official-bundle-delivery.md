@@ -101,7 +101,7 @@ Stage 0 delivers a reviewed job/step inventory for each component. Include local
 
 The first public rollback correctly stopped for lack of a predecessor. Keep the old producer and CI through replacement and rollback acceptance. The [offline preview check](../../reference/OFFLINE-BUNDLES.md#repeat-host-checks-from-public-previews) can supply the same six host checks from just the ten public files. It still requires fresh operator review.
 
-[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) is in Review under #1189 after [#1441](https://github.com/wjhuang88/talos/pull/1441). Both public previews passed local host checks without the guest workspace.
+[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) is **Complete** under #1189 in [#1443](https://github.com/wjhuang88/talos/pull/1443) at [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b). The offline host check verified both public previews without guest sources. Keep the producer and its CI until replacement and public rollback pass.
 
 ### Map and transfer requirements
 
@@ -144,7 +144,11 @@ The [native target proposal](../../proposals/PLUGIN-002-native-bundle-targets.md
 
 At host revision `e9c764d81`, `cargo tree --locked -e normal -p talos-plugin --features wasm --prefix none` resolves four Talos crates: `talos-plugin`, `talos-core`, `talos-permission` and `talos-text`. This is the candidate production-library dependency for the independent Test Kit. Repeat the dependency check on the actual Test Kit binary and build it independently when adding that target. The two host examples `verify_language_guests` and `verify_installed_languages` are existing language validation consumers.
 
-Both language guests share `plugins/languages/guest/src/lib.rs`, which imports `symbol.rs` and `symbol_queries.rs` directly from the host checkout. Stage 1 must replace both imports and exercise the exported guest build with no host source tree present.
+The [I403 graph checks](../../iterations/I403-released-language-check.md#acceptance-on-2026-12-21) confirm that both the published and candidate Kit resolve the same five Talos crates for all five targets. The host keeps its two consumer examples and tests.
+
+At the original baseline, both language guests shared `plugins/languages/guest/src/lib.rs`, which imported `symbol.rs` and `symbol_queries.rs` directly from the host checkout. Stage 1 required the producer to replace both imports and exercise the exported guest build with no host source tree present.
+
+At [the two published plugin tags](https://github.com/wjhuang88/talos-plugins/tree/41d9ac7cee3fe34f26836d36205d5e02992ebac6/languages/guest/src) and the [accepted producer](https://github.com/wjhuang88/talos-plugins/tree/ef1a2b454adc4f75ae1180ba837c9941e0781192/languages/guest/src), the guest builds `symbol.rs` and `symbol_queries.rs` from its own tree. Compared with `6b493d86` the first file is identical. The second matches through all 8,702 bytes preceding its test module. Only test code differs. Keep the host’s built-in analyzer. The old [host guest](../../../plugins/languages/guest/src/lib.rs) still imports both files from the host and remains subject to the [cutover gates](#migrate-ci-and-establish-independent-plugin-releases).
 
 ## I356 domain payload compatibility
 
@@ -198,6 +202,8 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 [Plugin #37](https://github.com/wjhuang88/talos-plugins/pull/37) now builds separate portable Rust and Python candidates. The [I368 implementation](PLUGIN-002-F-language-download.md#acceptance-on-2026-12-13) exercised both main CI files using the explicit HTTPS path. Keep the [earlier experiment](#split-package-feasibility) as feasibility evidence. Discovery, first interactive use and first-run setup remain separate. Do not add language files to the starter set.
 
 ### Remaining stage 3 ownership
+
+[PLUGIN-002-AD](PLUGIN-002-AD-signed-store-locks.md) / [I404](../../iterations/I404-signed-store-locks.md) is proposed for activation in [#1444](https://github.com/wjhuang88/talos/pull/1444) under #1189. The claim takes effect only on merge. Release Unix locks when each operation ends while preserving the locks held by live sessions.
 
 [PLUGIN-002-AA](PLUGIN-002-AA-portable-history.md) / [I400](../../iterations/I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit.
 

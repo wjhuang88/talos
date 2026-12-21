@@ -16,7 +16,9 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[PLUGIN-002-AC](backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](iterations/I403-released-language-check.md) is in Review under #1189 after [#1441](https://github.com/wjhuang88/talos/pull/1441). Both public previews passed local host checks without the guest workspace.
+[PLUGIN-002-AD](backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](iterations/I404-signed-store-locks.md) is proposed for activation in [#1444](https://github.com/wjhuang88/talos/pull/1444) under #1189. The claim takes effect only on merge. Release Unix locks when each operation ends while preserving the locks held by live sessions.
+
+[PLUGIN-002-AC](backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](iterations/I403-released-language-check.md) is **Complete** under #1189 in [#1443](https://github.com/wjhuang88/talos/pull/1443) at [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b). The offline host check verified both public previews without guest sources. Keep the producer and its CI until replacement and public rollback pass.
 
 [PLUGIN-002-AB](backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](iterations/I401-preview-publisher-review.md) is **Complete** under #1189 in [#1437](https://github.com/wjhuang88/talos/pull/1437) at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The two offline preview grants leave installed trust empty. #1189 remains in progress.
 
