@@ -1,8 +1,8 @@
 # PLUGIN-002-AC Check published language packages in the host checkout
 
-Status: In Progress
+Status: Review
 
-Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#migrate-ci-and-establish-independent-plugin-releases) and [#1189](https://github.com/wjhuang88/talos/issues/1189). The proposed claim and [I403](../../iterations/I403-released-language-check.md) take effect together only on merge of #1441. A host maintainer needs to repeat the language checks after a CI artifact expires, using only the public release files and the Talos checkout.
+Technical Story under [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#migrate-ci-and-establish-independent-plugin-releases) and [#1189](https://github.com/wjhuang88/talos/issues/1189). The claim and [I403](../../iterations/I403-released-language-check.md) took effect in [#1441](https://github.com/wjhuang88/talos/pull/1441) at `e2da26a4`. A host maintainer needs to repeat the language checks after a CI artifact expires, using only the public release files and the Talos checkout.
 
 ## Collaboration Claim
 
@@ -32,3 +32,7 @@ Only host test infrastructure is in scope. Reuse locked dependencies and existin
 ## Required reads
 
 Read [ADR-151](../../decisions/151-released-language-check.md), [signed installation](../../decisions/117-signed-offline-bundle-installation.md), [TBND](../../decisions/118-tbnd.md), [managed sessions](../../decisions/125-managed-language-session.md), [preview admission](../../decisions/150-preview-publisher-review.md) and the [published records](https://github.com/wjhuang88/talos-plugins/blob/ef1a2b454adc4f75ae1180ba837c9941e0781192/docs/releases/language-0.3.0.md). Follow [I403](../../iterations/I403-released-language-check.md#verification) and the collaboration and testing procedures.
+
+## Candidate on 2026-12-21
+
+Follow the [operator steps](../../reference/OFFLINE-BUNDLES.md#repeat-host-checks-from-public-previews) each time. The [driver](../../../scripts/validate_released_languages.sh) calls a [Rust example](../../../crates/talos-plugin/examples/verify_released_languages.rs) with existing locked libraries. It checks Rust release 490553890 and Python release 490556453 against the recorded pins. Both signed installations and all six host checks passed [without guest sources](../../iterations/I403-released-language-check.md#candidate-checks-on-2026-12-21). Review of grants and withdrawals remains manual. Keep #1189 open for the real predecessor, cutover and remaining delivery gates.

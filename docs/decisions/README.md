@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [151: Released language checks](151-released-language-check.md) | Proposed in #1441 | #1189 [I403](../iterations/I403-released-language-check.md) checks the reviewed public files against host consumers offline. |
+| [151: Released language checks](151-released-language-check.md) | Accepted in #1441 | #1189 [I403](../iterations/I403-released-language-check.md) checks the reviewed public files against host consumers offline. |
 | [150: Review preview applications](150-preview-publisher-review.md) | Accepted in #1436 | #1189 [I401](../iterations/I401-preview-publisher-review.md) checks developer proofs and local admission separately from installed trust. |
 | [149: Bound portable version history](149-portable-history.md) | Accepted in #1432 | #1189 [I400](../iterations/I400-portable-history.md) preserves the removal inventory limit at install time. |
 | [148: Interrupt one WASM language probe](148-wasm-cancellation.md) | Accepted in #1430 | #1189 [I399](../iterations/I399-wasm-cancellation.md) exercises cancellation and cleanup in the Kit. |

@@ -99,9 +99,9 @@ Stage 0 delivers a reviewed job/step inventory for each component. Include local
 
 [Plugin #142](https://github.com/wjhuang88/talos-plugins/pull/142) recorded [five public checks](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172). Each native CLI target passed 18 sessions and 28 guest calls with the two signed 0.3.0 previews. Both released languages worked together in either order. The [host checks](https://github.com/wjhuang88/talos/issues/616#issuecomment-7901638102) on Linux x86_64 used Talos v0.12.0-preview.2 and a locked offline build of `7d0d89e8` exported without the entire `plugins/` tree. The six existing consumer checks passed with the original build's development directories. Their module digests matched the two public releases. With installed public archives each CLI separately passed 50 print, pipe, inline, RPC and TUI sessions including 30 zero-dispatch controls. Both passed active lease, live revocation, stale approval, uninstall and offline reinstall tests in temporary stores. Other platforms still need their own interactive evidence.
 
-The first public rollback correctly stopped for lack of a predecessor. Keep the old producer and CI through replacement and rollback acceptance. Today the six host checks take development directories from a CI build. A repeatable host check starting with just the ten public files remains to be delivered.
+The first public rollback correctly stopped for lack of a predecessor. Keep the old producer and CI through replacement and rollback acceptance. The [offline preview check](../../reference/OFFLINE-BUNDLES.md#repeat-host-checks-from-public-previews) can supply the same six host checks from just the ten public files. It still requires fresh operator review.
 
-[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) becomes active on [#1441](https://github.com/wjhuang88/talos/pull/1441) merge for a check of both signed public releases in a host checkout without guest sources.
+[PLUGIN-002-AC](PLUGIN-002-AC-released-language-check.md) / [I403](../../iterations/I403-released-language-check.md) is in Review under #1189 after [#1441](https://github.com/wjhuang88/talos/pull/1441). Both public previews passed local host checks without the guest workspace.
 
 ### Map and transfer requirements
 

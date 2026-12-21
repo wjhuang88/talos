@@ -82,6 +82,19 @@ code-validation route; changes to root plugin sources or reused talos-text modul
 The opt-in `plugin-acceptance` features require `TALOS_LANGUAGE_BUNDLE_ROOT` pointing to a directory
 containing real `rust/` and `python/` packages; missing artifacts fail instead of silently skipping.
 
+To check both signed 0.3.0 public previews after the CI downloads expire, follow the
+[offline review and setup](../docs/reference/OFFLINE-BUNDLES.md#repeat-host-checks-from-public-previews)
+first. Confirm both grants, initial roots, release files and withdrawal status every time.
+Then run the following in Talos before 2027-01-19 14:10:00 UTC.
+
+```sh
+bash scripts/validate_released_languages.sh --reviewed-previews /absolute/pair
+```
+
+This maintainer command checks both installations and managed sessions in disposable storage,
+then runs all six host checks against the verified modules. It needs no guest checkout.
+Stop on a failed or missing check. Keep the source builds and CI until the migration gates pass.
+
 To repeat all six host checks without building guest sources, use the verified development
 directories from a single [plugin build](https://github.com/wjhuang88/talos-plugins/blob/main/docs/language-ci.md).
 Check the source commit, successful delivery job, file lengths and SHA-256 values independently
