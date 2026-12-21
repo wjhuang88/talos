@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{requests, store_path, transport::Client};
+use super::{direct, requests, store_path, transport::Client};
 use crate::session_transition::{SessionPlugins, session_plugins};
 use std::{
     path::PathBuf,
@@ -27,7 +27,13 @@ type Sender = mpsc::Sender<SessionOp>;
 type Response = Result<Option<Vec<u8>>>;
 type Result<T> = std::result::Result<T, Error>;
 
+enum Offer {
+    Direct,
+    Managed(Box<demand::Offer>),
+}
+
 struct Session {
+    default_store: bool,
     route: watch::Sender<Sender>,
     origin: Sender,
     plugins: SessionPlugins,
@@ -72,7 +78,7 @@ impl Session {
         self.cancel.cancel();
     }
 
-    fn local(&self, language: Language) -> Result<(String, bool, Option<demand::Offer>)> {
+    fn local(&self, language: Language) -> Result<(String, bool, Option<Offer>)> {
         let name = language.name();
         let mut bound = false;
         let mut builtin = false;
@@ -102,6 +108,13 @@ impl Session {
                 format!(
                     "Session provider bound to {label} {} ({choice}, {state}).",
                     binding.version()
+                )
+            } else if available
+                && let Some(binding) = routes.direct.iter().find(|b| b.language == language)
+            {
+                format!(
+                    "Session provider bound to {label} {} (GitHub Release, publisher unverified). To remove for future sessions, run talos bundle remove {name}.",
+                    binding.version
                 )
             } else if available {
                 format!("Session provider bound to {label}.")
@@ -176,7 +189,10 @@ impl Session {
             _ => "Package unavailable or uncertain. Inspect /plugins and bundle status.",
         };
         text.push_str(status);
-        let offer = inspection.offer.filter(|_| !bound);
+        let offer = inspection
+            .offer
+            .filter(|_| !bound)
+            .map(|o| Offer::Managed(Box::new(o)));
         if !bound
             && report.issues.is_empty()
             && row.evidence == Evidence::Missing
@@ -184,7 +200,13 @@ impl Session {
             && !collision
             && offer.is_none()
         {
-            text.push_str("\nNo approved official package for this build. No network request.");
+            text.push_str(
+                "\nNo approved official package in the signed catalog. No network request.",
+            );
+            if self.default_store {
+                text.push_str("\nA direct GitHub Release is available separately, without publisher verification.");
+                return Ok((text, builtin, Some(Offer::Direct)));
+            }
         }
         Ok((text, builtin, offer))
     }
@@ -218,7 +240,7 @@ impl Dialog {
         let cancelled = || !session.current();
         let name = self.language.name();
         let (text, builtin, offer) = session.local(self.language)?;
-        let Some(mut offer) = offer else {
+        let Some(offer) = offer else {
             return Ok(text);
         };
         {
@@ -234,6 +256,37 @@ impl Dialog {
         if builtin && self.ask(text.clone(), vec![Choice::External])? != Choice::External {
             return Err(Error::Consent);
         }
+        let Offer::Managed(mut offer) = offer else {
+            // A separate decision, never a retry after a failed signed request.
+            let info = format!(
+                "Download {} {} from {}?\n{}\nThis replaces the direct {name} download and selects it for future sessions. The current session stays unchanged. Undo with talos bundle remove {name}.",
+                self.language.id(),
+                direct::VERSION,
+                self.language.github_base(direct::VERSION)?,
+                direct::NOTICE
+            );
+            if self.ask(info, vec![Choice::Install])? != Choice::Install {
+                return Err(Error::Consent);
+            }
+            let dir = session.root.with_file_name("release-languages");
+            return Ok(
+                match direct::add(
+                    &dir,
+                    self.language,
+                    Client::default(),
+                    &session.cancel,
+                    || Ok(session.permit()?),
+                ) {
+                    Ok(()) => format!(
+                        "Added {name} {}. Start a new session to use it.",
+                        direct::VERSION
+                    ),
+                    Err(_) => format!(
+                        "Direct {name} download stopped. No selection changed. Check talos bundle list and retry with talos bundle add {name}."
+                    ),
+                },
+            );
+        };
         loop {
             let (site, mirror) = offer.sites();
             let mut actions = vec![Choice::Review, Choice::Disable];
@@ -365,6 +418,7 @@ pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) ->
             suppressed = Arc::new(Mutex::new(Vec::new()));
         }
         let session = Arc::new(Session {
+            default_store: store.is_none(),
             route: route.clone(),
             origin,
             plugins,
@@ -388,7 +442,7 @@ pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) ->
                 let text = match result {
                     Ok(Ok(text)) => text,
                     _ => format!(
-                        "Language request stopped. Check /plugins and bundle status. Verified trust may have been saved. Use /language {} retry to inspect again.",
+                        "Language request stopped. Check /plugins and talos bundle list. Use /language {} retry to inspect again.",
                         language.name()
                     ),
                 };

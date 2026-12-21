@@ -675,3 +675,58 @@ async fn cancellation_at_release_asset_never_writes() -> Result<()> {
     assert!(!root.exists());
     Ok(())
 }
+
+#[tokio::test]
+async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses() -> Result<()> {
+    use crate::bundle::direct;
+    let tmp = tempfile::tempdir()?;
+    let dir = private_root(&tmp)?.with_file_name("release-languages");
+    fs::create_dir(&dir)?;
+    for (language, name, size) in [
+        (
+            Language::Rust,
+            "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd",
+            535_922,
+        ),
+        (
+            Language::Python,
+            "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd",
+            430_942,
+        ),
+    ] {
+        let file = dir.join(format!("{}.tbnd", language.name()));
+        let original = language_file(language.name(), V1);
+        fs::write(&file, &original)?;
+        let tag = BASE_PATH.replace("rust", language.name());
+        for data in [
+            None,
+            Some(vec![0; size - 1]),
+            Some(vec![0; size]),
+            Some(vec![0; size + 1]),
+        ] {
+            let files = data.map_or_else(Files::new, |body| {
+                Files::from([(format!("targets/{name}"), body)])
+            });
+            let repo = release_server(&tag).await?;
+            let cdn = release_assets(&files).await?;
+            let client = pair(&repo, &cdn);
+            let dest = dir.clone();
+            let result = tokio::task::spawn_blocking(move || {
+                direct::add(
+                    &dest,
+                    language,
+                    client,
+                    &CancellationToken::new(),
+                    || Ok(()),
+                )
+            })
+            .await?;
+            let err = format!("{:#}", result.expect_err("must not switch"));
+            assert!(!err.contains(PRIVATE) && !err.contains(CDN));
+            check_paths(&repo, &cdn, &tag, 0, Some(name));
+            assert_eq!(fs::read(&file)?, original);
+        }
+    }
+    assert!(!dir.with_file_name("bundles").exists());
+    Ok(())
+}

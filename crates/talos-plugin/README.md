@@ -2,11 +2,11 @@
 
 This crate owns Plugin manifests, verified offline Bundle installation, explicit lifecycle,
 capability registration and bounded WASM execution. Concrete optional language sources live in
-[root plugins](../../plugins/README.md), outside the default host dependency graph.
+[talos-plugins](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests), outside the default host dependency graph.
 
 `install_bundle(source, destination)` verifies the Bundle digest and copies the package. It does
 not load, activate, register capabilities or grant permissions. The existing explicit loader uses
-`talos-plugin.toml`; root language packages supply that activation descriptor alongside the
+`talos-plugin.toml`; development language packages supply that activation descriptor alongside the
 versioned `manifest.toml`, with matching identity and artifact.
 
 With `signed-bundles`, use `signed::native::{preview, verify, apply}` for

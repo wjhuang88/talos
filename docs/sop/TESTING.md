@@ -183,7 +183,7 @@ scripts/assess_project_scale.sh .
 ## Pull Request CI Routing
 
 Pull requests containing only `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `AGENTS.md`, Markdown
-beneath `docs/` (including SOPs), `plugins/README.md`, `crates/talos-plugin/README.md`, HTML beneath
+beneath `docs/` (including SOPs), `crates/talos-plugin/README.md`, HTML beneath
 `site/` (including `site/zh/`), workflow YAML, or the plain-text `.agent-governance/manifest.yaml` use the reduced
 documentation route. That route keeps whitespace,
 public-site, governance, Collaboration Claim, remote Issue-owner, and Windows installer checks,

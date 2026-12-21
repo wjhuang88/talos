@@ -44,10 +44,13 @@ declare other canonical IDs. This list neither selects a provider nor requests a
 Use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
 the actual session assignment with local installation evidence. A provider under a different
 ID still owns the language after a failed call. A stopped provider requires a new session.
-With no assignment, the panel reports built-in support. This build offers no online retrieval
-in the panel. An installed package still needs a separate choice.
+With no assignment, the panel reports built-in support. It can also offer a direct GitHub Release in a clean default profile.
 
 ## Installed languages
+
+For direct releases, [add Rust or Python](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. The two portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+
+### Saved signed packages
 
 Source builds can [remember an exact installation](LOCAL-BUNDLES.md#remember-an-installed-language) for later sessions in every workspace. After a separate record migration and approval, startup checks the saved package offline. The first matching request initializes it. Use `--no-saved-languages` for a one-time bypass. Any `--plugin` or `--use-language` bypasses all saved choices for that invocation.
 
@@ -90,9 +93,7 @@ Reinstall requires fresh approval, preserves the exclusion and starts without ro
 
 ## Explicit TUI language selection
 
-Build the host from source and supply [trusted development directories](../../plugins/README.md#use-both-directories).
-The [independent producer](https://github.com/wjhuang88/talos-plugins) builds each guest separately.
-The original full-checkout build remains available for compatibility testing. The commands here
+Build the host from source and supply [trusted development directories](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests) from the independent producer. The commands here
 do not contact a registry or select a managed installation.
 
 ```sh

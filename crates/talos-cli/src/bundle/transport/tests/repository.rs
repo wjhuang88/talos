@@ -12,7 +12,7 @@ fn role(name: &str) -> Value {
     json!({"_type":name,"version":1,"expires":"2099-01-01T00:00:00Z","spec_version":"1.0.36"})
 }
 
-fn language_file(lang: &str, version: &str) -> Vec<u8> {
+pub(in crate::bundle) fn language_file(lang: &str, version: &str) -> Vec<u8> {
     let body = json!({"Result":[{"name":lang,"file":"sample","kind":"fn","line":1}]}).to_string();
     let wasm = wat::parse_str(format!(
         r#"(module

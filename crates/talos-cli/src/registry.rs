@@ -748,6 +748,7 @@ pub(crate) struct LoadedPlugins {
     lifecycles: Vec<PluginLifecycle>,
     capabilities: Arc<Mutex<talos_core::CapabilityRegistry>>,
     managed: Vec<talos_plugin::signed::session::Binding>,
+    direct: Vec<crate::bundle::direct::Binding>,
     store: Option<PathBuf>,
 }
 
@@ -793,6 +794,31 @@ pub(crate) async fn prepare_plugins(
             .map_err(|_| anyhow::anyhow!("plugin registry unavailable"))?
             .clone();
         if saved {
+            use crate::bundle::direct;
+            let dir = root.with_file_name("release-languages");
+            let mut selected = Vec::new();
+            for (language, package) in direct::inventory(&dir) {
+                selected.push(language);
+                match package {
+                    Ok(package) if direct::enabled(&dir,language).is_ok() => {
+                        loaded.direct.push(direct::Binding::new(language, package));
+                    }
+                    Ok(_) => eprintln!(
+                        "Skipping direct {} package. Check local exclusions with talos bundle list.",
+                        language.name()
+                    ),
+                    Err(_) => eprintln!(
+                        "Direct {} package unavailable. Check talos bundle list or reinstall with talos bundle add {}.",
+                        language.name(), language.name()
+                    ),
+                }
+            }
+            if token.is_cancelled() {
+                anyhow::bail!("language preparation cancelled");
+            }
+            if std::fs::symlink_metadata(&root).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+                return Ok(loaded);
+            }
             match talos_plugin::signed::session::bind_saved(
                 &root,
                 &sources,
@@ -800,8 +826,10 @@ pub(crate) async fn prepare_plugins(
                 Default::default(),
                 || token.is_cancelled(),
             ) {
-                Ok(saved) => {
-                    for language in saved.unavailable {
+                Ok(mut saved) => {
+                    // A broken direct selection must not silently switch sources.
+                    saved.bindings.retain(|b| !selected.contains(&b.language()));
+                    for language in saved.unavailable.into_iter().filter(|l| !selected.contains(l)) {
                         eprintln!(
                             "Saved {} choice unavailable. Review bundle list and bundle remember.",
                             language.name()
@@ -915,7 +943,7 @@ pub(crate) fn load_explicit_plugin_tools(
 pub(crate) fn take_explicit_languages(
     loaded: &mut LoadedPlugins,
 ) -> Result<Option<Arc<crate::language_routing::SessionLanguages>>, String> {
-    if loaded.packages.is_empty() && loaded.managed.is_empty() {
+    if loaded.packages.is_empty() && loaded.managed.is_empty() && loaded.direct.is_empty() {
         return Ok(None);
     }
     let mut entries = Vec::new();
@@ -937,6 +965,14 @@ pub(crate) fn take_explicit_languages(
         entries.push((language, package, context));
         owners.push(lifecycle);
     }
+    let direct = std::mem::take(&mut loaded.direct);
+    for binding in &direct {
+        entries.push((
+            binding.language.name().into(),
+            binding.language.id().into(),
+            binding.context.clone(),
+        ));
+    }
     let managed = std::mem::take(&mut loaded.managed);
     for binding in &managed {
         let language = binding.language();
@@ -948,8 +984,11 @@ pub(crate) fn take_explicit_languages(
     }
     let routes = crate::language_routing::LanguageRoutes::new(entries)?;
     Ok(Some(Arc::new(
-        crate::language_routing::SessionLanguages::new(routes, owners)
-            .with_managed(managed, loaded.store.take()),
+        crate::language_routing::SessionLanguages::new(routes, owners).with_selections(
+            managed,
+            direct,
+            loaded.store.take(),
+        ),
     )))
 }
 

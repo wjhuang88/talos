@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 mod github;
 mod mirror;
 mod repository;
+pub(in crate::bundle) use repository::language_file;
 mod server;
 use server::{Server, response};
 

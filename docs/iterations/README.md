@@ -14,7 +14,7 @@
 
 [I385](I385-language-request.md) / [PLUGIN-002-H](../backlog/active/PLUGIN-002-H-interactive-language-demand.md) / #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The private panel inspects one TUI language route and separates online review from inactive installation.
 
-[PLUGIN-002-AE](../backlog/active/PLUGIN-002-AE-direct-releases.md) / [I406](I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover in [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](../backlog/active/PLUGIN-002-AE-direct-releases.md#required-reads).
+[PLUGIN-002-AE](../backlog/active/PLUGIN-002-AE-direct-releases.md) / [I406](I406-direct-releases.md) under #1189 is in Review for direct GitHub Release language installation and producer cutover under claim [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](../backlog/active/PLUGIN-002-AE-direct-releases.md#required-reads).
 
 [PLUGIN-003](../backlog/active/PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](../backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
 

@@ -29,4 +29,4 @@ Merged Linux evidence includes niri IPC (#1227), window-bound X11 capture (#1231
 
 ## Post-merge acceptance, 2026-12-11
 
-The niri focus-race replay reached main in `bcb125ba4` (#1263). It exercises a focus change during a target-bound GTK write. The [Linux support matrix](../../../plugins/computer/README.md) distinguishes nested compositor results from full GNOME Shell, KDE Plasma and COSMIC Wayland sessions. Those full sessions remain untested. F owns qualification before expanding advertised support.
+The niri focus-race replay reached main in `bcb125ba4` (#1263). It exercises a focus change during a target-bound GTK write. The [Linux support matrix](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md) distinguishes nested compositor results from full GNOME Shell, KDE Plasma and COSMIC Wayland sessions. Those full sessions remain untested. F owns qualification before expanding advertised support.

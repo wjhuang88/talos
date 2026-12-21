@@ -27,7 +27,7 @@ pub enum Choice {
     Disable,
     /// Confirm this exact policy change.
     ConfirmDisable,
-    /// Confirm this exact installation, with no activation.
+    /// Confirm the installation and future use described on this page.
     Install,
 }
 
@@ -181,7 +181,7 @@ impl Screen {
         } else if let Some(action) = self.confirm() {
             let label = match action {
                 Choice::Review => "Review online",
-                Choice::Install => "Install inactive",
+                Choice::Install => "Confirm install",
                 _ => "Confirm disable",
             };
             format!("{label}  Type {} + Enter  {}", self.code, self.typed)

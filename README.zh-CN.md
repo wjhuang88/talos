@@ -240,6 +240,20 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 ### 按需下载和离线安装语言插件包
 
+当前源码版支持[从 GitHub Releases 直接获取语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。按需执行一条或两条安装命令，每条只下载对应语言的 0.3.0 预览包。
+
+```sh
+talos bundle add rust
+talos bundle add python
+talos bundle list
+```
+
+重启后，CLI 和 TUI 离线检查本地文件，首次高亮或查询符号时才加载对应的 WASM 模块。两种语言可在同一会话使用。
+加 `--no-saved-languages` 可跳过本次加载。执行 `talos bundle remove python` 可移除一个直接下载的包，已有会话不受影响。
+
+直接下载依赖 GitHub 和本地用户目录。Talos 会检查文件格式和兼容性，**不验证发布者身份**。隔离的语言模块可处理匹配的源码。
+无需密钥、Python 或外部下载器。已发布的 v0.12.0-preview.2 尚无 `bundle add` 命令。
+
 源码版可用 [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
 查看文件扩展名、语言别名、当前构建可用的语法和下载命令识别的包 ID。脚本可加 `--json`。
 该命令可离线运行，无需项目、模型或配置。例如，当前构建能识别 `.yaml` 文件，但没有直接启用 YAML 语法。
@@ -250,7 +264,9 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 在交互界面输入 [`/language rust` 或 `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)，
 可以在私密面板里查看当前会话使用的语言提供者和本地安装状态。按 Esc 返回。
-当前构建的官方发布者名单为空，这个面板只做本地检查。
+默认目录没有安装或排除记录时，可按 **E** 查看直连方案，确认安装后才会联网。
+
+#### 既有签名流程与离线工具
 
 发布者获批后，源码构建的面板会在联网前显示包版本和确切的发布地址。索引续签后仍可提供原版本的包。
 先确认联网查看签名信息，核对后再单独确认安装。
@@ -801,7 +817,7 @@ talos --plugin /path/to/plugin-package
 
 多个包可重复传入 `--plugin`。`/plugins` 显示成功加载的包和已注册能力。源码版还会单独列出托管目录中的插件包，无需传入 `--plugin`。
 
-使用源码构建的 Talos 和两个可信的[语言开发包目录](plugins/README.md)，可运行以下命令
+使用源码构建的 Talos 和两个可信的[语言开发包目录](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests)，可运行以下命令
 
 ```bash
 talos --tui --plugin /path/to/rust --plugin /path/to/python

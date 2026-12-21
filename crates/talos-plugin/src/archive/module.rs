@@ -62,3 +62,65 @@ pub(super) fn check(bytes: &[u8], abi: u32) -> super::Result<()> {
     }
     Ok(())
 }
+
+// A portable module has already passed type validation with zero imports.
+// In the producer's release profile the ABI is a literal, so we can check
+// its value before replacing a file without ever starting the guest.
+pub(super) fn release_abi(bytes: &[u8]) -> wasmparser::Result<bool> {
+    use wasmparser::{Operator, Payload};
+    let mut function = 0;
+    let mut probe = None;
+    for payload in Parser::new(0).parse_all(bytes) {
+        match payload? {
+            Payload::StartSection { .. } => return Ok(false),
+            Payload::MemorySection(section) => {
+                if section.count() != 1 {
+                    return Ok(false);
+                }
+                for memory in section {
+                    if memory?.initial > 1024 {
+                        return Ok(false);
+                    }
+                }
+            }
+            Payload::ExportSection(section) => {
+                for entry in section {
+                    let entry = entry?;
+                    if entry.name == WASM_LANGUAGE_ABI_EXPORT {
+                        probe = Some(entry.index);
+                    }
+                }
+            }
+            Payload::CodeSectionEntry(body) if Some(function) == probe => {
+                let mut ops = body.get_operators_reader()?;
+                return Ok(matches!(ops.read()?, Operator::I32Const { value: 2 })
+                    && matches!(ops.read()?, Operator::End)
+                    && ops.eof());
+            }
+            Payload::CodeSectionEntry(_) => function += 1,
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+#[test]
+fn release_profile_rejects_start_dynamic_or_wrong_probe_and_oversized_memory() {
+    for (pages, start, code, expected) in [
+        (1, "", "i32.const 2", true),
+        (1, "(start 0)", "i32.const 2", false),
+        (1, "", "i32.const 1", false),
+        (1, "", "i32.const 1 i32.const 1 i32.add", false),
+        (1025, "", "i32.const 2", false),
+    ] {
+        let wasm = wat::parse_str(format!(
+            r#"(module (memory (export "memory") {pages}) (func) {start}
+            (func (export "talos_language_abi_version") (result i32) {code})
+            (func (export "talos_language_alloc") (param i32) (result i32) i32.const 0)
+            (func (export "talos_language_run") (param i32 i32) (result i64) i64.const 0))"#
+        ))
+        .expect("valid test module");
+        check(&wasm, 2).expect("structural checks");
+        assert_eq!(release_abi(&wasm).expect("release profile"), expected);
+    }
+}

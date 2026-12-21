@@ -1,6 +1,6 @@
 # I406 Install and use GitHub Release language bundles
 
-Status: Active
+Status: Review
 
 [PLUGIN-002-AE](../backlog/active/PLUGIN-002-AE-direct-releases.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) under [ADR-153](../decisions/153-direct-releases.md). Users can add a language and use it in a fresh session without a source checkout or publisher setup. The claim and activation take effect only on main.
 
@@ -18,7 +18,7 @@ Status: Active
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requested this scope and authorized verified merges after independent Agent review. Record that decision separately from technical, API and security review. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-21 |
+| Last Updated | 2026-12-22 |
 | Handoff / Release Condition | Verify direct download, offline use, recovery and equivalent producer coverage. Keep host contracts and independent product work with their owners. |
 
 ## Selection on 2026-12-21
@@ -32,3 +32,7 @@ Use Standard mode, normal CI limits and no deferred CI. Start implementation fro
 Compare the host consumer suite, plugin CI and Computer SDK fixtures before retiring producer paths. Preserve device evidence gaps in their domain owners. Run locked focused tests, formatting, strict Clippy, [Windows test cross-check](../sop/LOCAL-DEV.md), both governance validators, `./scripts/release_preflight.sh`, applicable native and Kit CI and independent technical, API and security review. Record actual results and merged evidence before closure. If coverage regresses, keep or restore the affected producer through review. Users can bypass saved languages and remove a bad selection.
 
 Update the [README](../../README.md), [local bundle guide](../reference/LOCAL-BUNDLES.md), author and CI instructions, host and receiving owners, indexes, Board and #1189. No real desktop or browser operation, new platform, production trust or new public release.
+
+## Candidate on 2026-12-22
+
+[Claim #1448](https://github.com/wjhuang88/talos/pull/1448) took effect at `f0fd1fd558a40d90edd90353f80d148c1d75c35f`. See [producer handoff and test inputs](../backlog/active/PLUGIN-002-AE-direct-releases.md#producer-handoff). The implementation offers `talos bundle add rust`, `talos bundle add python`, private TUI choices, listing, bypass and removal. Host CI consumes the two public files and keeps its existing six checks. Local checks include the MSVC test cross-check and classifier regressions. Keep this iteration in Review pending independent review, full preflight, native CI, Kit acceptance and merge.

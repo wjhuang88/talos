@@ -12,7 +12,7 @@
 
 [PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
 
-[PLUGIN-002-AE](active/PLUGIN-002-AE-direct-releases.md) / [I406](../iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover in [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](active/PLUGIN-002-AE-direct-releases.md#required-reads).
+[PLUGIN-002-AE](active/PLUGIN-002-AE-direct-releases.md) / [I406](../iterations/I406-direct-releases.md) under #1189 is in Review for direct GitHub Release language installation and producer cutover under claim [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](active/PLUGIN-002-AE-direct-releases.md#required-reads).
 
 [PLUGIN-003](active/PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](active/PLUGIN-002-AD-signed-store-locks.md) / [I404](../iterations/I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
 
