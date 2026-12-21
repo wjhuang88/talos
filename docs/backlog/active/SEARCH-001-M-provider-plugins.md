@@ -31,6 +31,8 @@ An operator can select a compatible provider delivered through [PLUGIN-002 / #11
 
 Talos retains `SearchBackend`, `SearchRouter`, selection, permission and invocation authority, response limits, diagnostics, global budgets, deadlines, cancellation and host conformance. Reuse the common Bundle, Test Kit and execution path. The [plugin repository](https://github.com/wjhuang88/talos-plugins) would own implementation protocols, parsing, discovery, provider tests and independent delivery. A receiving claim and published compatibility pins are still required. Rust traits supply no cross-process ABI.
 
+[SEARCH-001-M1](SEARCH-001-M1-search-plugin-design.md) / [I405](../../iterations/I405-search-plugin-design.md) covers offline design only under [#1392](https://github.com/wjhuang88/talos/issues/1392). The claim takes effect on merge of [#1446](https://github.com/wjhuang88/talos/pull/1446). The parent remains unclaimed.
+
 ## Proposed sequence
 
 | Candidate | Depends on | Evidence before proceeding |

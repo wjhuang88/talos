@@ -4,6 +4,8 @@
 
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
 
+[SEARCH-001-M1](backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](iterations/I405-search-plugin-design.md) covers offline design only under [#1392](https://github.com/wjhuang88/talos/issues/1392). The claim takes effect on merge of [#1446](https://github.com/wjhuang88/talos/pull/1446).
+
 [TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is **Complete** in [#1404](https://github.com/wjhuang88/talos/pull/1404) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e). Each ordinary tool HTTP 302 requires a fresh user decision. Official package downloads keep their own policy. [I391 verification](iterations/I391-confirm-http-redirect.md#acceptance-on-2026-12-18).
 
 [I386](iterations/I386-repeated-tool-calls.md) / [AGENT-006](backlog/active/AGENT-006-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count.

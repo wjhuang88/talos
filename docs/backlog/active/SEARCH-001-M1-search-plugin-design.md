@@ -2,7 +2,7 @@
 
 Architecture spike under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) in [I405](../../iterations/I405-search-plugin-design.md).
 
-Status: Ready
+Status: Active
 
 Claim and activation take effect together only when the finalized governance PR reaches main.
 
@@ -10,15 +10,15 @@ Claim and activation take effect together only when the finalized governance PR 
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M1 review the offline Search provider contract and migration options |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-21 |
 | Source Issue | #1392 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1446 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer decision pending on #1446. Require exact-head CI, independent technical, API and security review, explicit approval and a final ownership and head check before merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Record the reviewed proposal or a reason to stop. Keep runtime and provider admission unchanged. Assign further work separately. |
