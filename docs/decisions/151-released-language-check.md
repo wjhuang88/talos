@@ -1,6 +1,6 @@
 # ADR-151 Use the two published previews as offline host test inputs
 
-Status: Proposed for [I403](../iterations/I403-released-language-check.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent review and merge of [#1441](https://github.com/wjhuang88/talos/pull/1441).
+Status: Accepted for [I403](../iterations/I403-released-language-check.md) under [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective after independent review and merge of [#1441](https://github.com/wjhuang88/talos/pull/1441) at `e2da26a4`.
 
 ## Reason
 

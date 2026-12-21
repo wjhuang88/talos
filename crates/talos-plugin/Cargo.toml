@@ -66,3 +66,7 @@ required-features = ["wasm", "code-intelligence"]
 [[example]]
 name = "review_language_publisher"
 required-features = ["publisher-review"]
+
+[[example]]
+name = "verify_released_languages"
+required-features = ["signed-bundles", "wasm", "code-intelligence"]

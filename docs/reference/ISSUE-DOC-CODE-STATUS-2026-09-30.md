@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-AC / #1189 Released language checks
 
-[PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) under #1189 becomes active on [#1441](https://github.com/wjhuang88/talos/pull/1441) merge for offline validation of the two public language packages without plugin sources.
+[PLUGIN-002-AC](../backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) is in Review under #1189 after [#1441](https://github.com/wjhuang88/talos/pull/1441). Both public previews passed local host checks without the guest workspace.
 
 ## PLUGIN-002-AB / #1189 Language preview applications
 
