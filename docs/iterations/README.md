@@ -1,4 +1,4 @@
-[I402](I402-chat-tool-identity.md) / [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / #1427 is Active on merge of #1439. Preserve tool identity across Chat Completions argument fragments and stop ambiguous calls.
+[I402](I402-chat-tool-identity.md) / [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / #1427 is in Review. Chat Completions preserves tool identity across argument fragments and rejects ambiguous calls.
 
 [I390](I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 

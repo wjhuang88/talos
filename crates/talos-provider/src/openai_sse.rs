@@ -1,6 +1,6 @@
 //! OpenAI Chat Completions SSE stream parsing.
 
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use futures_util::StreamExt;
 use serde::Deserialize;
@@ -175,7 +175,7 @@ struct OpenAIDelta {
 #[derive(Debug, Clone, Deserialize)]
 struct OpenAIDeltaToolCall {
     #[serde(default)]
-    index: usize,
+    index: Option<usize>,
     #[serde(default)]
     id: Option<String>,
     #[serde(default, rename = "type")]
@@ -192,6 +192,93 @@ struct OpenAIDeltaFunction {
     name: Option<String>,
     #[serde(default)]
     arguments: Option<String>,
+}
+
+#[derive(Default)]
+struct PendingToolCall {
+    id: String,
+    name: String,
+    arguments: String,
+}
+
+#[derive(Default)]
+struct PendingToolCalls {
+    // Preserve index order without treating gaps as additional calls.
+    calls: BTreeMap<usize, PendingToolCall>,
+    // Once a fragment omits its index, this response must stay on one index.
+    implicit_index: Option<usize>,
+}
+
+impl PendingToolCalls {
+    /// Announce new names only after the whole frame passes identity checks.
+    fn push_frame(
+        &mut self,
+        deltas: Vec<OpenAIDeltaToolCall>,
+    ) -> Result<Vec<String>, &'static str> {
+        const AMBIGUOUS: &str = "missing tool call index for parallel calls";
+
+        let mut starts = Vec::new();
+        let parallel = deltas.len() > 1 || self.calls.len() > 1;
+        for delta in deltas {
+            let index = match delta.index {
+                Some(index) if self.implicit_index.is_some_and(|only| index != only) => {
+                    return Err(AMBIGUOUS);
+                }
+                Some(index) => index,
+                None if parallel => return Err(AMBIGUOUS),
+                None => {
+                    let index = self.calls.keys().next().copied().unwrap_or(0);
+                    self.implicit_index = Some(index);
+                    index
+                }
+            };
+            let call = self.calls.entry(index).or_default();
+            if let Some(name) = call.push(delta)? {
+                starts.push(name);
+            }
+        }
+        Ok(starts)
+    }
+
+    async fn emit(self, tx: &InvocationSender) -> Result<bool, ()> {
+        let mut emitted = false;
+        for (index, call) in self.calls {
+            if !call.name.is_empty() {
+                let id = finalized_tool_call_id(&call.id, index);
+                tx.native_call(id, call.name, &call.arguments).await?;
+                emitted = true;
+            }
+        }
+        Ok(emitted)
+    }
+}
+
+impl PendingToolCall {
+    fn push(&mut self, delta: OpenAIDeltaToolCall) -> Result<Option<String>, &'static str> {
+        if let Some(id) = delta.id.filter(|id| !id.is_empty()) {
+            if self.id.is_empty() {
+                self.id = id;
+            } else if self.id != id {
+                return Err("conflicting tool call identity: id");
+            }
+        }
+        let Some(function) = delta.function else {
+            return Ok(None);
+        };
+        let mut started = None;
+        if let Some(name) = function.name.filter(|name| !name.is_empty()) {
+            if self.name.is_empty() {
+                self.name = name;
+                started = Some(self.name.clone());
+            } else if self.name != name {
+                return Err("conflicting tool call identity: name");
+            }
+        }
+        if let Some(args) = function.arguments {
+            self.arguments.push_str(&args);
+        }
+        Ok(started)
+    }
 }
 
 pub(crate) async fn parse_sse_stream(
@@ -243,9 +330,7 @@ pub(crate) async fn parse_sse_stream_with_integrity(
     let mut output_tokens: u32 = 0;
     let mut reasoning_tokens: u32 = 0;
 
-    let mut tool_call_ids: Vec<String> = Vec::new();
-    let mut tool_call_names: Vec<String> = Vec::new();
-    let mut tool_call_args: Vec<String> = Vec::new();
+    let mut pending = PendingToolCalls::default();
     let mut text_accumulator = String::new();
     let mut reasoning_text = String::new();
     let mut saw_first_packet = false;
@@ -352,29 +437,10 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                         return;
                     }
                 }
-                // Emit accumulated native tool calls. Some OpenAI-compatible
-                // providers stream function name/arguments but close the stream
-                // with `[DONE]` and no `finish_reason` chunk; without this
-                // fallback the accumulated tool calls would be silently dropped
-                // after `ToolCallStarted`, leaving the UI in a stuck
-                // `ToolCallStarted -> TurnEnd` state with no `ToolCall`.
-                let has_native_tool_calls = tool_call_names.iter().any(|name| !name.is_empty());
-                for i in 0..tool_call_ids.len() {
-                    if !tool_call_names[i].is_empty() {
-                        let tool_call_id = finalized_tool_call_id(&tool_call_ids[i], i);
-                        if tx
-                            .native_call(
-                                tool_call_id,
-                                tool_call_names[i].clone(),
-                                &tool_call_args[i],
-                            )
-                            .await
-                            .is_err()
-                        {
-                            return;
-                        }
-                    }
-                }
+                // Some gateways send only `[DONE]`, without a finish_reason.
+                let Ok(has_native_tool_calls) = pending.emit(&tx).await else {
+                    return;
+                };
                 if !reasoning_text.is_empty() {
                     let _ = tx
                         .send(AgentEvent::ReasoningComplete {
@@ -433,11 +499,9 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                 reasoning_tokens = reasoning;
             }
 
-            if chunk.choices.is_empty() {
+            let Some(choice) = chunk.choices.into_iter().next() else {
                 continue;
-            }
-
-            let choice = &chunk.choices[0];
+            };
 
             if let Some(ref text) = choice.delta.content
                 && !text.is_empty()
@@ -468,51 +532,21 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     .await;
             }
 
-            // Extract tool calls
-            if let Some(ref tool_calls) = choice.delta.tool_calls {
-                for tc in tool_calls {
-                    let idx = tc.index;
-
-                    // Ensure vectors are large enough
-                    while tool_call_ids.len() <= idx {
-                        tool_call_ids.push(String::new());
-                        tool_call_names.push(String::new());
-                        tool_call_args.push(String::new());
-                    }
-
-                    let changed_id = tc.id.as_ref().is_some_and(|id| {
-                        !tool_call_ids[idx].is_empty() && id != &tool_call_ids[idx]
-                    });
-                    let changed_name = tc
-                        .function
-                        .as_ref()
-                        .and_then(|f| f.name.as_ref())
-                        .is_some_and(|name| {
-                            !tool_call_names[idx].is_empty() && name != &tool_call_names[idx]
-                        });
-                    if changed_id || changed_name {
+            if let Some(tool_calls) = choice.delta.tool_calls {
+                let starts = match pending.push_frame(tool_calls) {
+                    Ok(starts) => starts,
+                    Err(message) => {
                         let _ = tx
                             .send(AgentEvent::Error {
-                                message: "conflicting tool call identity".into(),
+                                message: message.into(),
                             })
                             .await;
                         return;
                     }
-                    if let Some(ref id) = tc.id {
-                        tool_call_ids[idx] = id.clone();
-                    }
-                    if let Some(ref func) = tc.function {
-                        if let Some(ref name) = func.name {
-                            if tool_call_names[idx].is_empty() {
-                                let _ = tx
-                                    .send(AgentEvent::ToolCallStarted { name: name.clone() })
-                                    .await;
-                            }
-                            tool_call_names[idx] = name.clone();
-                        }
-                        if let Some(ref args) = func.arguments {
-                            tool_call_args[idx].push_str(args);
-                        }
+                };
+                for name in starts {
+                    if tx.send(AgentEvent::ToolCallStarted { name }).await.is_err() {
+                        return;
                     }
                 }
             }
@@ -551,24 +585,8 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 };
 
-                // Emit accumulated tool calls. Some OpenAI-compatible providers stream
-                // function name/arguments but omit the tool call id; synthesize a stable
-                // per-response id so the following tool result can still be paired.
-                for i in 0..tool_call_ids.len() {
-                    if !tool_call_names[i].is_empty() {
-                        let tool_call_id = finalized_tool_call_id(&tool_call_ids[i], i);
-                        if tx
-                            .native_call(
-                                tool_call_id,
-                                tool_call_names[i].clone(),
-                                &tool_call_args[i],
-                            )
-                            .await
-                            .is_err()
-                        {
-                            return;
-                        }
-                    }
+                if pending.emit(&tx).await.is_err() {
+                    return;
                 }
 
                 let text_calls = if protocol != talos_core::tool::ToolProtocol::Native {
@@ -2776,6 +2794,47 @@ mod i168_terminal_outcome_tests {
                 .iter()
                 .any(|event| matches!(event, AgentEvent::Error { .. }))
         );
+    }
+}
+
+#[cfg(test)]
+mod tool_delta_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn indexed_fragments_keep_independent_identities(
+            fragments in prop::collection::vec((0usize..3, any::<bool>(), any::<bool>(), "[a-z]{0,6}"), 1..40)
+        ) {
+            let mut pending = PendingToolCalls::default();
+            let mut expected = [None::<String>, None, None];
+            let indices = [0, 7, usize::MAX];
+            for (slot, repeat_id, repeat_name, fragment) in fragments {
+                let index = indices[slot];
+                let first = expected[slot].is_none();
+                let id = format!("id_{slot}");
+                let name = format!("tool_{slot}");
+                let delta = serde_json::from_value(serde_json::json!({
+                    "index": index,
+                    "id": if first || repeat_id { &id } else { "" },
+                    "function": {
+                        "name": if first || repeat_name { &name } else { "" },
+                        "arguments": fragment,
+                    },
+                })).expect("valid delta");
+                let starts = pending.push_frame(vec![delta]).expect("compatible identity");
+                let expected_start = first.then_some(name.clone());
+                prop_assert_eq!(starts.as_slice(), expected_start.as_slice());
+                let arguments = expected[slot].get_or_insert_default();
+                arguments.push_str(&fragment);
+                let call = &pending.calls[&index];
+                prop_assert_eq!(&call.id, &id);
+                prop_assert_eq!(&call.name, &name);
+                prop_assert_eq!(&call.arguments, &*arguments);
+                prop_assert!(pending.calls.len() <= indices.len());
+            }
+        }
     }
 }
 
