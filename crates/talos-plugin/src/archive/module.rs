@@ -67,6 +67,7 @@ pub(super) fn check(bytes: &[u8], abi: u32) -> super::Result<()> {
 // In the producer's release profile the ABI is a literal, so we can check
 // its value before replacing a file without ever starting the guest.
 pub(super) fn release_abi(bytes: &[u8]) -> wasmparser::Result<bool> {
+    use crate::language_limits::{MAX_MEMORY_BYTES, MAX_TABLE_ELEMENTS, MAX_TABLES};
     use wasmparser::{Operator, Payload};
     let mut function = 0;
     let mut probe = None;
@@ -78,7 +79,17 @@ pub(super) fn release_abi(bytes: &[u8]) -> wasmparser::Result<bool> {
                     return Ok(false);
                 }
                 for memory in section {
-                    if memory?.initial > 1024 {
+                    if memory?.initial > (MAX_MEMORY_BYTES / 65536) as u64 {
+                        return Ok(false);
+                    }
+                }
+            }
+            Payload::TableSection(section) => {
+                if section.count() as usize > MAX_TABLES {
+                    return Ok(false);
+                }
+                for table in section {
+                    if table?.ty.initial > MAX_TABLE_ELEMENTS as u64 {
                         return Ok(false);
                     }
                 }
@@ -105,13 +116,21 @@ pub(super) fn release_abi(bytes: &[u8]) -> wasmparser::Result<bool> {
 }
 
 #[test]
-fn release_profile_rejects_start_dynamic_or_wrong_probe_and_oversized_memory() {
+fn release_profile_checks_start_probe_and_initial_resource_limits() {
     for (pages, start, code, expected) in [
         (1, "", "i32.const 2", true),
         (1, "(start 0)", "i32.const 2", false),
         (1, "", "i32.const 1", false),
         (1, "", "i32.const 1 i32.const 1 i32.add", false),
+        (1024, "(table 16384 funcref)", "i32.const 2", true),
         (1025, "", "i32.const 2", false),
+        (1, "(table 16385 funcref)", "i32.const 2", false),
+        (
+            1,
+            "(table 1 funcref) (table 1 funcref)",
+            "i32.const 2",
+            false,
+        ),
     ] {
         let wasm = wat::parse_str(format!(
             r#"(module (memory (export "memory") {pages}) (func) {start}

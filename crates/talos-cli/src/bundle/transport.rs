@@ -368,4 +368,4 @@ fn public(ip: IpAddr) -> bool {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-pub(super) use tests::language_file;
+pub(super) use tests::{language_file, language_file_with_tables};

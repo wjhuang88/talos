@@ -390,6 +390,18 @@ fn unavailable(text: &str) -> Request {
     }
 }
 
+// A saved choice for the other language also supplies Some(default_root).
+// Only a different profile prevents offering a direct install here.
+fn session_store(store: Option<PathBuf>, default: Option<PathBuf>) -> Option<(PathBuf, bool)> {
+    match store {
+        Some(path) => {
+            let is_default = default.as_ref() == Some(&path);
+            Some((path, is_default))
+        }
+        None => default.map(|path| (path, true)),
+    }
+}
+
 pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) -> Request + Send {
     let mut previous: Option<std::sync::Weak<Mutex<bool>>> = None;
     let mut suppressed = Arc::new(Mutex::new(Vec::new()));
@@ -406,7 +418,7 @@ pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) ->
             );
         };
         let store = plugins.languages.as_ref().and_then(|l| l.store.clone());
-        let Ok(root) = store_path(&store) else {
+        let Some((root, default_store)) = session_store(store, store_path(&None).ok()) else {
             return unavailable("No private store available. Check the user directory.");
         };
         if !previous
@@ -418,7 +430,7 @@ pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) ->
             suppressed = Arc::new(Mutex::new(Vec::new()));
         }
         let session = Arc::new(Session {
-            default_store: store.is_none(),
+            default_store,
             route: route.clone(),
             origin,
             plugins,

@@ -1,4 +1,4 @@
-use super::super::transport::language_file;
+use super::super::transport::{language_file, language_file_with_tables};
 use super::*;
 use Language::{Python, Rust};
 use talos_text::{HighlightProvider, LanguageId};
@@ -34,6 +34,8 @@ fn replacement_validates_before_switch_and_handles_cancellation() -> Result<()> 
         &language_file("python", VERSION),
         &newer,
         &wrong_abi,
+        &language_file_with_tables("rust", VERSION, "(table 16385 funcref)"),
+        &language_file_with_tables("rust", VERSION, "(table 1 funcref) (table 1 funcref)"),
         b"native",
         b"",
     ] {
@@ -94,6 +96,23 @@ fn updates_are_per_language_and_sessions_own_checked_bytes() -> Result<()> {
     remove(&dir, Rust)?;
     remove(&dir, Rust)?;
     Ok(())
+}
+
+#[test]
+fn first_use_failure_retires_the_session_binding() {
+    let guest = Binding::new(
+        Rust,
+        Package {
+            version: VERSION.into(),
+            wasm: Vec::new(),
+        },
+    );
+    let id = LanguageId::parse("rust").expect("rust");
+    assert!(guest.context.supports(&id));
+    let _ = guest.context.highlight(&id, "fn demo() {}");
+    assert!(!guest.is_initialized());
+    assert!(!guest.context.is_active());
+    assert!(!guest.context.supports(&id));
 }
 
 #[test]

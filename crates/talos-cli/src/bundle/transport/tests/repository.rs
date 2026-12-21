@@ -13,10 +13,18 @@ fn role(name: &str) -> Value {
 }
 
 pub(in crate::bundle) fn language_file(lang: &str, version: &str) -> Vec<u8> {
+    language_file_with_tables(lang, version, "")
+}
+
+pub(in crate::bundle) fn language_file_with_tables(
+    lang: &str,
+    version: &str,
+    tables: &str,
+) -> Vec<u8> {
     let body = json!({"Result":[{"name":lang,"file":"sample","kind":"fn","line":1}]}).to_string();
     let wasm = wat::parse_str(format!(
         r#"(module
-        (memory (export "memory") 1)
+        (memory (export "memory") 1) {tables}
         (data (i32.const 0) {body:?})
         (func (export "talos_language_abi_version") (result i32) i32.const 2)
         (func (export "talos_language_alloc") (param i32) (result i32) i32.const 1024)

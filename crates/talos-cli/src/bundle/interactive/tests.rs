@@ -224,7 +224,24 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?.join("bundles");
     let mut active = live(root.clone(), context());
-    active.session.default_store = true;
+    let (_, _, custom) = active.session.local(Language::Rust)?;
+    assert!(custom.is_none());
+    let default = Some(root.clone());
+    for choice in [None, Some(root.clone())] {
+        let (selected, is_default) =
+            session_store(choice, default.clone()).expect("default profile");
+        assert_eq!(selected, root);
+        active.session.default_store = is_default;
+        assert!(matches!(
+            active.session.local(Language::Rust)?.2,
+            Some(Offer::Direct)
+        ));
+    }
+    let other = root.with_file_name("custom");
+    assert_eq!(
+        session_store(Some(other.clone()), default),
+        Some((other, false))
+    );
     let (text, _, offer) = active.session.local(Language::Rust)?;
     assert!(matches!(offer, Some(Offer::Direct)));
     assert!(text.contains("without publisher verification"));

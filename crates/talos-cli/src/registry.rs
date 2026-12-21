@@ -800,7 +800,7 @@ pub(crate) async fn prepare_plugins(
             for (language, package) in direct::inventory(&dir) {
                 selected.push(language);
                 match package {
-                    Ok(package) if direct::enabled(&dir,language).is_ok() => {
+                    Ok(package) if direct::enabled(&dir, language).is_ok() => {
                         loaded.direct.push(direct::Binding::new(language, package));
                     }
                     Ok(_) => eprintln!(
@@ -816,7 +816,9 @@ pub(crate) async fn prepare_plugins(
             if token.is_cancelled() {
                 anyhow::bail!("language preparation cancelled");
             }
-            if std::fs::symlink_metadata(&root).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            if std::fs::symlink_metadata(&root)
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+            {
                 return Ok(loaded);
             }
             match talos_plugin::signed::session::bind_saved(
@@ -829,7 +831,8 @@ pub(crate) async fn prepare_plugins(
                 Ok(mut saved) => {
                     // A broken direct selection must not silently switch sources.
                     saved.bindings.retain(|b| !selected.contains(&b.language()));
-                    for language in saved.unavailable.into_iter().filter(|l| !selected.contains(l)) {
+                    for language in saved.unavailable.into_iter().filter(|l| !selected.contains(l))
+                    {
                         eprintln!(
                             "Saved {} choice unavailable. Review bundle list and bundle remember.",
                             language.name()

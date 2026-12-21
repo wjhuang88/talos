@@ -17,6 +17,14 @@ pub mod signed;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
+// Keep static release admission and the language sandbox on the same ceilings.
+#[cfg(any(feature = "wasm", feature = "archive"))]
+mod language_limits {
+    pub(super) const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
+    pub(super) const MAX_TABLE_ELEMENTS: usize = 16_384;
+    pub(super) const MAX_TABLES: usize = 1;
+}
+
 pub use builtin::LoggingHandler;
 pub use error::HookError;
 pub use event::{

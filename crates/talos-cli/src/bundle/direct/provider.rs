@@ -58,6 +58,21 @@ struct Provider {
 }
 
 impl Provider {
+    fn initialize(&self, name: &str, bytes: &[u8]) -> Result<LoadedLanguageProvider, String> {
+        let runtime = WasmRuntime::new(100_000, 250).map_err(|_| "WASM runtime unavailable")?;
+        let module =
+            WasmModule::from_bytes(Arc::new(runtime), bytes).map_err(|_| "invalid WASM guest")?;
+        let provider = WasmLanguageProvider::new(Default::default());
+        if !self.live.load(Ordering::Acquire) || provider.validated_abi(&module).ok() != Some(2) {
+            return Err("language ABI mismatch".into());
+        }
+        Ok(LoadedLanguageProvider {
+            language: name.to_owned(),
+            provider,
+            module,
+        })
+    }
+
     // SharedLanguageProvider serializes operations, contains dependency panics
     // and discards late results on retirement. Never retry a failed admission.
     fn guest(&mut self, name: &str) -> Result<&mut LoadedLanguageProvider, String> {
@@ -68,19 +83,10 @@ impl Provider {
             return Err("wrong language".into());
         }
         if let Some(bytes) = self.wasm.take() {
-            let runtime = WasmRuntime::new(100_000, 250).map_err(|_| "WASM runtime unavailable")?;
-            let module = WasmModule::from_bytes(Arc::new(runtime), &bytes)
-                .map_err(|_| "invalid WASM guest")?;
-            let provider = WasmLanguageProvider::new(Default::default());
-            if !self.live.load(Ordering::Acquire) || provider.validated_abi(&module).ok() != Some(2)
-            {
-                return Err("language ABI mismatch".into());
-            }
-            self.guest = Some(LoadedLanguageProvider {
-                language: name.to_owned(),
-                provider,
-                module,
-            });
+            let guest = self.initialize(name, &bytes).inspect_err(|_| {
+                self.live.store(false, Ordering::Release);
+            })?;
+            self.guest = Some(guest);
             self.initialized.store(true, Ordering::Release);
         }
         if !self.live.load(Ordering::Acquire) {

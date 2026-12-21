@@ -682,6 +682,13 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
     let tmp = tempfile::tempdir()?;
     let dir = private_root(&tmp)?.with_file_name("release-languages");
     fs::create_dir(&dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for part in [tmp.path(), &dir] {
+            fs::set_permissions(part, fs::Permissions::from_mode(0o700))?;
+        }
+    }
     for (language, name, size) in [
         (
             Language::Rust,
@@ -696,7 +703,9 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
     ] {
         let file = dir.join(format!("{}.tbnd", language.name()));
         let original = language_file(language.name(), V1);
-        fs::write(&file, &original)?;
+        let temp = tempfile::NamedTempFile::new_in(&dir)?;
+        fs::write(temp.path(), &original)?;
+        temp.persist(&file)?;
         let tag = BASE_PATH.replace("rust", language.name());
         for data in [
             None,
