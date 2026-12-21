@@ -140,7 +140,7 @@ both governance validators and locked workspace validation.
 | Native job | Observed results |
 |---|---|
 | [Linux](https://github.com/wjhuang88/talos/actions/runs/50771597206/job/156677017656) | Nine named SDK passes |
-| [Windows](https://github.com/wjhuang88/talos/actions/runs/50771597206/job/156677017747) | Nine SDK, ten CLI selection/actor/startup, Memory and Todo timing |
+| [Windows](https://github.com/wjhuang88/talos/actions/runs/50771597206/job/156677017747) | Nine SDK, ten CLI selection/actor/startup, Memory timing and Todo registration no-create |
 | [macOS](https://github.com/wjhuang88/talos/actions/runs/50771597206/job/156677017648) | Same named coverage as Windows, independent SDK Cargo root and five fixture passes |
 
 The locked external matrix in `scripts/validate_runtime_sdk_fixture.py` runs default,
@@ -155,8 +155,13 @@ Provider recovery evidence is bounded to the tested fault, excluding process cra
 
 - Retain CLI selection and default reconciliation. In `crates/talos-cli/src`,
   `mode_interactive.rs:237` and `mode_inline.rs:169` bind the selected persistence
-  to AppServerSession. Preserve the distinct print and runner construction sites
-  (`mode_print.rs:154`, `mode_runners.rs:217`). Moving ownership to the renderer
+  to AppServerSession. Retain canonical TUI startup in `mode_runners.rs:295–308,402–432`.
+  The default manager selects the session, its lease guards the history read, and
+  `PreparedTuiRuntime::finish` (`tui_runtime_builder.rs:81–94`) constructs and binds
+  the actor. The actor adopts that lease and SessionTransition attaches permission
+  state and approval binding. See `i334_cli_startup_binds_history_and_actor_to_selected_lease`
+  in `registry/observed_approval_tests.rs`. Keep print (`mode_print.rs:154`) and
+  unbound RPC (`mode_runners.rs:217`) distinct. Moving ownership to the renderer
   or substituting a custom directory would change startup authority.
 - Retain the opt-in SDK delegate in `crates/talos-runtime/src/lib.rs:1642`.
   Custom manager creation stays explicit. At line 2086 the actor receives durable
@@ -164,11 +169,16 @@ Provider recovery evidence is bounded to the tested fault, excluding process cra
   Check shutdown failure reporting in `shutdown.rs:666` against #1349.
 - In CLI `mode_runtime.rs:303–360`, missing Memory DB skips opening, first query
   populates the cache and Todo obtains its repository inside the prompt callback.
+  The Todo test at `mode_runtime.rs:826–854` checks registration leaves no DB,
+  then calls the manager directly. Callback timing is supported by source inspection
+  only. Executing the installed callback remains a test gap for E3a disposition.
   Exploration opens in explicit command handlers (`exploration_cli.rs:64,111`).
   Missing files alone cannot exclude transient opens. No syscall trace is claimed.
 - Inventory only for Desktop. In `crates/talos-desktop/src/runtime_host.rs:1191–1306`,
-  Create opens or creates, Existing fails on absence, bound history restores up to
-  200 entries and the unbound builder stays unbound. Preserve session Todo wiring.
+  Create opens or creates, Existing fails on absence, only the HistoryRestored
+  presentation event requests up to 200 entries. RuntimeBuilder restores the full
+  model history separately (`crates/talos-runtime/src/lib.rs:1757–1801,2061–2075`,
+  prepare_history and read_history_snapshot). Keep unbound mode unbound. Preserve session Todo wiring.
   The E2 create-or-open helper cannot replace Existing without changing behavior.
 
 Copilot reviewed the test patch only. Independent Host/API review must compare the
