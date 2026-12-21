@@ -285,8 +285,11 @@ impl ExecTool {
             Err(result) => return result,
         };
 
+        let mut content = String::new();
+        let step = append_step_output(&mut content, &step, &result, None, 0);
+        talos_sandbox::record_command_steps(vec![step]);
         ToolResult {
-            content: format_step_output(&step, &result),
+            content,
             is_error: !result.success,
             continuations: Vec::new(),
             todo_presentation: None,
@@ -306,6 +309,7 @@ impl ExecTool {
         content.push_str("mode: sequential\n");
         content.push_str(&format!("steps: {}\n", input.steps.len()));
         let mut is_error = false;
+        let mut steps = Vec::new();
 
         for (index, step) in input.steps.iter().enumerate() {
             let step_started = Instant::now();
@@ -315,7 +319,7 @@ impl ExecTool {
             };
             content.push_str(&format!("\nstep[{index}]\n"));
             content.push_str("-------\n");
-            content.push_str(&format_step_output(step, &result));
+            steps.push(append_step_output(&mut content, step, &result, None, index));
             content.push('\n');
             if !result.success {
                 is_error = true;
@@ -325,11 +329,10 @@ impl ExecTool {
                 break;
             }
         }
-        content.insert_str(
-            0,
-            &format!("duration_ms: {}\n", started.elapsed().as_millis()),
-        );
+        let duration = format!("duration_ms: {}\n", started.elapsed().as_millis());
+        prepend_duration(&mut content, &mut steps, &duration);
 
+        talos_sandbox::record_command_steps(steps);
         ToolResult {
             content,
             is_error,
@@ -357,6 +360,7 @@ impl ExecTool {
                         default_timeout,
                         max_stream_bytes,
                         timeout_cap: None,
+                        pipe_stdout: false,
                     },
                     step,
                     request_timeout_secs,
@@ -388,6 +392,7 @@ impl ExecTool {
         content.push_str("mode: parallel\n");
         content.push_str(&format!("steps: {}\n", input.steps.len()));
         let mut is_error = false;
+        let mut steps = Vec::new();
 
         for (index, result) in results.into_iter().enumerate() {
             let Some((step, result)) = result else {
@@ -399,11 +404,18 @@ impl ExecTool {
             };
             content.push_str(&format!("\nstep[{index}]\n"));
             content.push_str("-------\n");
-            content.push_str(&format_step_output(&step, &result));
+            steps.push(append_step_output(
+                &mut content,
+                &step,
+                &result,
+                None,
+                index,
+            ));
             content.push('\n');
             is_error |= !result.success;
         }
 
+        talos_sandbox::record_command_steps(steps);
         ToolResult {
             content,
             is_error,
@@ -426,6 +438,7 @@ impl ExecTool {
         content.push_str("pipe_mode: sequential\n");
         content.push_str(&format!("pipes: {}\n", input.pipes.len()));
         let mut is_error = false;
+        let mut steps = Vec::new();
 
         for (index, pipe) in input.pipes.iter().enumerate() {
             let result = match self.run_pipe(pipe, input.timeout_secs).await {
@@ -434,7 +447,7 @@ impl ExecTool {
             };
             content.push_str(&format!("\npipe[{index}]\n"));
             content.push_str("-------\n");
-            content.push_str(&format_pipe_output(pipe, &result));
+            append_pipe_output(&mut content, &mut steps, pipe, &result, index);
             content.push('\n');
             is_error |= !result.success;
             if !result.success {
@@ -444,11 +457,10 @@ impl ExecTool {
                 break;
             }
         }
-        content.insert_str(
-            0,
-            &format!("duration_ms: {}\n", started.elapsed().as_millis()),
-        );
+        let duration = format!("duration_ms: {}\n", started.elapsed().as_millis());
+        prepend_duration(&mut content, &mut steps, &duration);
 
+        talos_sandbox::record_command_steps(steps);
         ToolResult {
             content,
             is_error,
@@ -487,6 +499,7 @@ impl ExecTool {
         content.push_str("pipe_mode: parallel\n");
         content.push_str(&format!("pipes: {}\n", input.pipes.len()));
         let mut is_error = false;
+        let mut steps = Vec::new();
 
         for (index, result) in results.into_iter().enumerate() {
             let Some((pipe, result)) = result else {
@@ -498,11 +511,12 @@ impl ExecTool {
             };
             content.push_str(&format!("\npipe[{index}]\n"));
             content.push_str("-------\n");
-            content.push_str(&format_pipe_output(&pipe, &result));
+            append_pipe_output(&mut content, &mut steps, &pipe, &result, index);
             content.push('\n');
             is_error |= !result.success;
         }
 
+        talos_sandbox::record_command_steps(steps);
         ToolResult {
             content,
             is_error,
@@ -523,6 +537,7 @@ impl ExecTool {
                 default_timeout: self.timeout,
                 max_stream_bytes: self.max_stream_bytes,
                 timeout_cap: None,
+                pipe_stdout: false,
             },
             step.clone(),
             request_timeout_secs,
@@ -553,11 +568,17 @@ impl ExecTool {
         let mut previous_stdout = None;
         let mut step_results = Vec::new();
 
-        for step in &pipe.steps {
+        for (index, step) in pipe.steps.iter().enumerate() {
+            let pipe_stdout = index + 1 < pipe.steps.len();
             let result = self
-                .run_step_with_stdin(step, request_timeout_secs, previous_stdout.take())
+                .run_step_with_stdin(
+                    step,
+                    request_timeout_secs,
+                    previous_stdout.take(),
+                    pipe_stdout,
+                )
                 .await?;
-            previous_stdout = Some(result.stdout.content.clone());
+            previous_stdout = pipe_stdout.then(|| result.stdout.content.clone());
             let success = result.success;
             step_results.push(result);
             if !success {
@@ -584,12 +605,14 @@ impl ExecTool {
         step: &ExecStep,
         request_timeout_secs: Option<u64>,
         stdin_data: Option<Vec<u8>>,
+        pipe_stdout: bool,
     ) -> Result<StepExecution, ToolResult> {
         run_step_inner(
             self.workspace_root.clone(),
             StepLimits {
                 default_timeout: self.timeout,
                 max_stream_bytes: self.max_stream_bytes,
+                pipe_stdout,
                 timeout_cap: Some(
                     request_timeout_secs
                         .map(|secs| Duration::from_secs(secs.clamp(1, MAX_TIMEOUT_SECS)))
@@ -870,6 +893,7 @@ struct StepExecution {
     exit_code: Option<i32>,
     success: bool,
     marker: Option<&'static str>,
+    pipe_stdout: bool,
     stdout: BoundedOutput,
     stderr: BoundedOutput,
 }
@@ -896,8 +920,22 @@ impl BoundedOutput {
         }
     }
 
-    fn as_text(&self) -> String {
-        String::from_utf8_lossy(&self.content).to_string()
+    fn as_text(&self, prefix_only: bool) -> String {
+        if !self.truncated() {
+            return String::from_utf8_lossy(&self.content).into_owned();
+        }
+        let split = if prefix_only {
+            self.content.len()
+        } else {
+            self.content.len().div_ceil(2)
+        };
+        let (head, tail) = self.content.split_at(split);
+        format!(
+            "{}\n[{} bytes lost during capture]\n{}",
+            String::from_utf8_lossy(head),
+            self.total_bytes - self.content.len(),
+            String::from_utf8_lossy(tail)
+        )
     }
 
     fn truncated(&self) -> bool {
@@ -909,6 +947,7 @@ struct StepLimits {
     default_timeout: Duration,
     max_stream_bytes: usize,
     timeout_cap: Option<Duration>,
+    pipe_stdout: bool,
 }
 
 async fn run_step_inner(
@@ -924,6 +963,7 @@ async fn run_step_inner(
         default_timeout,
         max_stream_bytes,
         timeout_cap,
+        pipe_stdout,
     } = limits;
     let cwd = match resolve_exec_cwd(&workspace_root, step.cwd.as_deref()) {
         Ok(cwd) => cwd,
@@ -954,6 +994,7 @@ async fn run_step_inner(
                 stdin_data,
                 timeout,
                 max_stream_bytes,
+                pipe_stdout,
                 memory,
             )
             .await
@@ -968,6 +1009,7 @@ async fn run_step_inner(
             total_bytes,
         };
         Ok(StepExecution {
+            pipe_stdout,
             memory_evidence: Some(
                 "memory child evidence: Windows Job configured before resume".to_owned(),
             ),
@@ -1003,17 +1045,19 @@ async fn run_step_inner(
                 })?;
         let capture = std::sync::Arc::new(talos_sandbox::CommandCapture::default());
         let output = operation
-            .execute_captured(
+            .execute_diagnostic(
                 command.into_std(),
                 timeout,
                 max_stream_bytes,
                 stdin_data,
                 capture.clone(),
+                pipe_stdout,
             )
             .await
             .map_err(|error| ToolResult::error(error.to_string()))?;
         let timed_out = capture.timed_out.load(std::sync::atomic::Ordering::SeqCst);
         Ok(StepExecution {
+            pipe_stdout,
             memory_evidence: Some(evidence.describe()),
             cwd,
             duration_ms: started.elapsed().as_millis(),
@@ -1083,8 +1127,8 @@ async fn run_step_inner(
                 let _ = stdin.write_all(&data).await;
             })
         });
-        let stdout_task = tokio::spawn(read_bounded(stdout, max_stream_bytes));
-        let stderr_task = tokio::spawn(read_bounded(stderr, max_stream_bytes));
+        let stdout_task = tokio::spawn(read_bounded(stdout, max_stream_bytes, pipe_stdout));
+        let stderr_task = tokio::spawn(read_bounded(stderr, max_stream_bytes, false));
         #[cfg(unix)]
         let process_group = child
             .id()
@@ -1122,6 +1166,7 @@ async fn run_step_inner(
 
         let Some(status) = wait_status else {
             return Ok(StepExecution {
+                pipe_stdout,
                 memory_evidence,
                 cwd,
                 duration_ms,
@@ -1134,6 +1179,7 @@ async fn run_step_inner(
         };
         let exit_code = status.code().unwrap_or(-1);
         Ok(StepExecution {
+            pipe_stdout,
             memory_evidence,
             cwd,
             duration_ms,
@@ -1172,11 +1218,11 @@ fn scrub_and_apply_env(cmd: &mut Command, env: &BTreeMap<String, String>) {
 }
 
 #[cfg(not(any(unix, windows)))]
-async fn read_bounded<R>(mut reader: R, limit: usize) -> BoundedOutput
+async fn read_bounded<R>(mut reader: R, limit: usize, pipe_stdout: bool) -> BoundedOutput
 where
     R: tokio::io::AsyncRead + Unpin,
 {
-    let mut retained = Vec::new();
+    let mut retained = talos_sandbox::CommandStream::new(limit, pipe_stdout);
     let mut total = 0usize;
     let mut buffer = [0u8; 8192];
     loop {
@@ -1184,30 +1230,43 @@ where
             Ok(0) => break,
             Ok(n) => {
                 total += n;
-                if retained.len() < limit {
-                    let remaining = limit - retained.len();
-                    retained.extend_from_slice(&buffer[..n.min(remaining)]);
-                }
+                retained.push(&buffer[..n]);
             }
             Err(e) => {
                 let message = format!("[read error: {e}]");
                 total += message.len();
-                if retained.len() < limit {
-                    let remaining = limit - retained.len();
-                    retained.extend_from_slice(&message.as_bytes()[..message.len().min(remaining)]);
-                }
+                retained.push(message.as_bytes());
                 break;
             }
         }
     }
     BoundedOutput {
-        content: retained,
+        content: retained.into_bytes(),
         total_bytes: total,
     }
 }
 
-fn format_step_output(step: &ExecStep, result: &StepExecution) -> String {
-    let mut output = String::new();
+fn prepend_duration(
+    content: &mut String,
+    steps: &mut [talos_sandbox::CommandStep],
+    duration: &str,
+) {
+    content.insert_str(0, duration);
+    for step in steps {
+        for range in [&mut step.stdout, &mut step.stderr] {
+            range.start += duration.len();
+            range.end += duration.len();
+        }
+    }
+}
+
+fn append_step_output(
+    output: &mut String,
+    step: &ExecStep,
+    result: &StepExecution,
+    pipe: Option<usize>,
+    index: usize,
+) -> talos_sandbox::CommandStep {
     if let Some(evidence) = &result.memory_evidence {
         output.push_str(evidence);
         output.push('\n');
@@ -1232,12 +1291,16 @@ fn format_step_output(step: &ExecStep, result: &StepExecution) -> String {
     }
     if let Some(marker) = result.marker {
         output.push_str(&format!("[{marker}]\n"));
+    } else if result.exit_code.is_none() {
+        output.push_str("[no exit code]\n");
     }
     output.push_str(&format!(
         "\nstdout ({} bytes):\n",
         result.stdout.total_bytes
     ));
-    output.push_str(&result.stdout.as_text());
+    let start = output.len();
+    output.push_str(&result.stdout.as_text(result.pipe_stdout));
+    let stdout = start..output.len();
     if result.stdout.truncated() {
         output.push_str(&format!(
             "\n[stdout truncated at {} bytes]",
@@ -1248,18 +1311,42 @@ fn format_step_output(step: &ExecStep, result: &StepExecution) -> String {
         "\n\nstderr ({} bytes):\n",
         result.stderr.total_bytes
     ));
-    output.push_str(&result.stderr.as_text());
+    let start = output.len();
+    output.push_str(&result.stderr.as_text(false));
+    let stderr = start..output.len();
     if result.stderr.truncated() {
         output.push_str(&format!(
             "\n[stderr truncated at {} bytes]",
             result.stderr.content.len()
         ));
     }
-    output
+    talos_sandbox::CommandStep {
+        pipe,
+        index,
+        exit_code: result.exit_code,
+        timed_out: result.marker == Some("timeout"),
+        stdout,
+        stderr,
+        lost: [
+            result
+                .stdout
+                .total_bytes
+                .saturating_sub(result.stdout.content.len()),
+            result
+                .stderr
+                .total_bytes
+                .saturating_sub(result.stderr.content.len()),
+        ],
+    }
 }
 
-fn format_pipe_output(pipe: &PipeSpec, result: &PipeExecution) -> String {
-    let mut output = String::new();
+fn append_pipe_output(
+    output: &mut String,
+    steps: &mut Vec<talos_sandbox::CommandStep>,
+    pipe: &PipeSpec,
+    result: &PipeExecution,
+    pipe_index: usize,
+) {
     output.push_str(&format!("steps: {}\n", pipe.steps.len()));
     output.push_str(&format!("duration_ms: {}\n", result.duration_ms));
     if result.timed_out {
@@ -1268,10 +1355,15 @@ fn format_pipe_output(pipe: &PipeSpec, result: &PipeExecution) -> String {
     for (index, (step, step_result)) in pipe.steps.iter().zip(&result.steps).enumerate() {
         output.push_str(&format!("\npipe_step[{index}]\n"));
         output.push_str("------------\n");
-        output.push_str(&format_step_output(step, step_result));
+        steps.push(append_step_output(
+            output,
+            step,
+            step_result,
+            Some(pipe_index),
+            index,
+        ));
         output.push('\n');
     }
-    output
 }
 
 fn push_step_permission_profile(profile: &mut Vec<ToolPermissionFacet>, input: &Value) {
@@ -2009,6 +2101,30 @@ mod tests {
 
         assert!(!result.is_error, "{}", result.content);
         assert!(result.content.contains("[stdout truncated at 8 bytes]"));
+        assert!(
+            result
+                .content
+                .contains("abcd\n[8 bytes lost during capture]\nmnop")
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn pipe_forwards_original_prefix_and_preserves_stderr_tail() {
+        let (tool, _dir) = tool_with_temp_workspace();
+        let result = tool.with_max_stream_bytes(8).execute(serde_json::json!({
+            "pipes": [{"steps":[
+                {"command":"sh","args":["-c","printf abcdefghijklmnop; printf AAAA0123456789ZZZZ >&2"]},
+                {"command":"sh","args":["-c","test \"$(cat)\" = abcdefgh && printf pipe-ok"]}
+            ]}]
+        })).await;
+        assert!(!result.is_error, "{}", result.content);
+        assert!(result.content.contains("pipe-ok"));
+        assert!(
+            result
+                .content
+                .contains("AAAA\n[10 bytes lost during capture]\nZZZZ")
+        );
     }
 
     #[cfg(unix)]

@@ -43,6 +43,35 @@ and local eligibility. This view checks managed files only, so session use remai
 Leaving Settings or closing the window cancels the pending request. The fixture prototype
 does not inspect installed packages.
 
+## Choose installed languages for a task
+
+In **Current task**, select Rust, Python or both before the first **Send**. To reopen
+a task, first enter its original workspace. In **Recent tasks** make a fresh selection
+before choosing **Resume**. Leave both unchecked for the ordinary built-in tools.
+**New task** ends the previous idle host and starts with empty choices. The live host
+never inherits CLI or TUI preferences, earlier task decisions or Auto decisions.
+
+1. [Install the signed language packages](../../docs/reference/LOCAL-BUNDLES.md)
+   in the default private store first. Use a trusted clock. Open **Settings** to
+   check the installation. This check stays read-only.
+2. For each requested language, compare the initial root fingerprint with an independent
+   record from its publisher. Review the absolute workspace, task ID, version, source,
+   expiry, digest and complete preview. A matching digest only confirms the inputs.
+   Choose **Use Rust for this task** or **Use Python for this task** within five minutes
+   per package. Use **Page Up**, **Page Down**, **Home** and **End** to inspect the preview.
+   **Esc** cancels it. The first prompt waits for the entire selection. **Resume** only restores history.
+3. The task displays the pinned version and whether the guest is waiting for first use,
+   initialized or retired. Permitted symbol queries can pass matching source to that
+   WASM guest. Tool permissions apply separately. Other languages retain built-ins.
+   A later upgrade takes effect in a newly approved task. A retired guest stays unavailable
+   even after you clear its exclusion.
+
+**Cancel** or **Decline and stop** keeps the draft unsent. If verification fails,
+check **Settings**, repair the installation through the CLI and start again. Explicitly
+choose the packages again or leave them unchecked to use built-ins. Check local policy
+before retrying. Offline checks observe withdrawals only after local records change.
+Keep installed versions until shutdown completes. A running worker may hold a lease until it exits.
+
 ## Current behavior and limits
 
 - One in-memory conversation, one active turn, one workspace per host. Restart
@@ -129,6 +158,19 @@ On Linux a usable X11/Wayland display is required.
 对话；关闭窗口会先请求清理 Runtime。内容超过窗口时整页滚动，输出区随内容增高，
 不再嵌套纵向滚动。恢复历史前先选择原工作区，再进入“最近任务”点击“恢复”。
 审批面板显示实际 JSON 参数；会话授权不跨执行服务重启保留。
+
+在默认私有目录中[安装签名语言包](../../docs/reference/LOCAL-BUNDLES.md)后，可从“设置”检查本地记录。
+新任务首次发送前，可勾选 Rust、Python 或两者。恢复任务时，在“最近任务”中重新勾选后再点“恢复”。
+默认使用内置工具。Desktop 不沿用 CLI、TUI 或历史任务的选择。
+
+请通过独立渠道核对每个发布者的初始根指纹，再核对绝对工作区、任务、版本、来源、有效期、摘要和完整记录。
+每个包有五分钟确认时间。所有包通过核验后才发送第一条消息。恢复历史不会重放工具。
+工具权限仍需单独判断。首次获准查询相应符号时，WASM 插件可读取匹配的源码。
+任务页显示当前版本和初始化状态。升级后请新建任务并重新选择。撤销后再清除禁用记录，原任务仍无法使用该插件。
+
+可用 **Page Up**、**Page Down**、**Home** 和 **End** 浏览审核内容，按 **Esc** 取消。
+取消、拒绝或核验失败后，草稿保留，消息不会发出。可在设置中检查安装状态，通过 CLI 修复后重新选择。
+离线检查只能看到本地已更新的撤销信息。切换任务前请等待服务退出，后台操作结束后才会释放版本占用。
 
 实时会话中的工具执行和审批评估均以 Desktop 启动目录为基准解析相对工作区路径。
 

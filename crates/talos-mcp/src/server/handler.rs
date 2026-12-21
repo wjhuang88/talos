@@ -9,7 +9,8 @@ use rmcp::ErrorData as McpError;
 use rmcp::ServerHandler;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool, ToolAnnotations,
+    ListToolsResult, PaginatedRequestParams, ProtocolVersion, ServerCapabilities, ServerConfig,
+    Tool, ToolAnnotations,
 };
 use talos_core::tool::ToolRegistry;
 use talos_plugin::{HookContext, TurnId};
@@ -176,11 +177,16 @@ impl TalosMcpHandler {
 }
 
 impl ServerHandler for TalosMcpHandler {
-    fn get_info(&self) -> ServerInfo {
-        let mut info = ServerInfo::default();
+    fn get_info(&self) -> ServerConfig {
+        let mut info = ServerConfig::default();
+        info.protocol_version = crate::INITIALIZE_VERSION;
         info.capabilities = ServerCapabilities::builder().enable_tools().build();
         info.instructions = Some("Talos MCP server exposing local tools".to_string());
         info
+    }
+
+    fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
+        Cow::Borrowed(crate::handshake_versions())
     }
 
     async fn list_tools(
@@ -571,6 +577,32 @@ mod cleanup_tests {
     use talos_core::tool::{
         AgentTool, ToolCleanupError, ToolCleanupOwner, ToolCleanupReceipt, ToolResult,
     };
+
+    #[test]
+    fn server_negotiates_only_protocols_with_initialize() {
+        let handler = TalosMcpHandler::new(
+            Arc::new(ToolRegistry::new()),
+            Arc::new(McpPermissionGate::new(
+                Arc::new(talos_permission::PermissionEngine::new()),
+                Arc::new(talos_plugin::HookRegistry::new()),
+            )),
+        );
+        assert!(
+            handler
+                .supported_protocol_versions()
+                .iter()
+                .all(ProtocolVersion::has_initialize)
+        );
+        for (requested, expected) in [
+            (ProtocolVersion::V_2025_03_26, "2025-03-26"),
+            (ProtocolVersion::V_2026_07_28, "2025-11-25"),
+        ] {
+            let request = rmcp::model::ClientConfig::default().with_protocol_version(requested);
+            let result = handler.negotiate_initialize(&request).expect("version");
+            assert_eq!(result.protocol_version.as_str(), expected);
+        }
+    }
+
     #[tokio::test]
     async fn shutdown_does_not_report_success_while_a_handler_is_active() {
         let handler = TalosMcpHandler::new(

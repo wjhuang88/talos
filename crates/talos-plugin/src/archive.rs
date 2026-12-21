@@ -1,4 +1,4 @@
-//! Static, offline validation of the portable language TBND profile (ADR-118).
+//! Static, offline validation of portable and native TBND files (ADR-118, ADR-136).
 //! A validated archive carries no publisher trust or execution authority.
 
 use schemars::JsonSchema;
@@ -8,11 +8,32 @@ use talos_text::{LanguageId, wasm_provider::validate_abi_version};
 
 mod container;
 mod module;
+mod native;
+mod protocol;
+pub use native::inspect_native;
+#[cfg(feature = "signed-bundles")]
+pub(crate) use native::read_native;
+#[cfg(all(test, feature = "signed-bundles"))]
+pub(crate) use native::tests::native_fixture;
+pub use protocol::{ProtocolError, check_protocol};
 #[cfg(test)]
 pub(crate) mod tests;
 
 /// Maximum length of the complete encoded TBND file in bytes.
 pub const MAX_ARCHIVE_BYTES: usize = 128 * 1024 * 1024;
+
+// Keep the allowlist tied to build facts. Never infer the ABI from a file
+// name or a program found on PATH.
+pub(crate) const PLATFORMS: &[(&str, &str, &str, &str)] = &[
+    ("linux", "x86_64", "gnu", "x86_64-unknown-linux-gnu"),
+    ("linux", "aarch64", "gnu", "aarch64-unknown-linux-gnu"),
+    ("linux", "x86_64", "musl", "x86_64-unknown-linux-musl"),
+    ("linux", "aarch64", "musl", "aarch64-unknown-linux-musl"),
+    ("macos", "x86_64", "", "x86_64-apple-darwin"),
+    ("macos", "aarch64", "", "aarch64-apple-darwin"),
+    ("windows", "x86_64", "msvc", "x86_64-pc-windows-msvc"),
+    ("windows", "aarch64", "msvc", "aarch64-pc-windows-msvc"),
+];
 
 /// Failure to validate the container, manifest, or one of its entries.
 #[derive(Debug, thiserror::Error)]
@@ -25,6 +46,23 @@ enum Failure {
     Unsupported,
     Limit,
     Cancelled,
+}
+
+fn reserve_expansion(
+    manifest_len: usize,
+    mut sizes: impl Iterator<Item = usize>,
+    reserve: &dyn Fn(usize) -> bool,
+) -> Result<()> {
+    let expanded = sizes
+        .try_fold(manifest_len, usize::checked_add)
+        .ok_or_else(|| ArchiveError::invalid("expanded TBND size overflow".into()))?;
+    if !reserve(expanded) {
+        return Err(ArchiveError(
+            "expanded data budget exhausted".into(),
+            Failure::Limit,
+        ));
+    }
+    Ok(())
 }
 
 impl ArchiveError {
@@ -190,20 +228,12 @@ impl PortableArchive {
         let manifest = parse(text)?;
         check()?;
         // Account for the full declaration even if a later entry or frame fails.
-        let mut sizes = manifest
+        let sizes = manifest
             .components
             .iter()
             .map(|c| c.size)
             .chain(manifest.assets.iter().map(|a| a.size));
-        let expanded = sizes
-            .try_fold(text.len(), usize::checked_add)
-            .ok_or_else(|| ArchiveError::invalid("expanded TBND size overflow".into()))?;
-        if !reserve(expanded) {
-            return Err(ArchiveError(
-                "expanded data budget exhausted".into(),
-                Failure::Limit,
-            ));
-        }
+        reserve_expansion(text.len(), sizes, reserve)?;
         let mut ids = BTreeSet::new();
         let mut capabilities = BTreeSet::new();
         for c in &manifest.components {
@@ -266,12 +296,12 @@ impl PortableArchive {
     }
 }
 
-fn parse(bytes: &[u8]) -> Result<Manifest> {
+fn parse_manifest<T: serde::de::DeserializeOwned + JsonSchema>(bytes: &[u8]) -> Result<T> {
     let text = std::str::from_utf8(bytes)
         .map_err(|_| ArchiveError::invalid("manifest is not UTF-8".into()))?;
     let value: toml::Value = toml::from_str(text)
         .map_err(|_| ArchiveError::invalid("malformed or duplicate manifest declaration".into()))?;
-    let schema = serde_json::to_value(schemars::schema_for!(Manifest))
+    let schema = serde_json::to_value(schemars::schema_for!(T))
         .map_err(|_| ArchiveError::invalid("failed to encode archive schema".into()))?;
     let json = serde_json::to_value(&value)
         .map_err(|_| ArchiveError::invalid("invalid manifest value".into()))?;
@@ -283,9 +313,13 @@ fn parse(bytes: &[u8]) -> Result<Manifest> {
             error.instance_path()
         )));
     }
-    let manifest: Manifest = value
+    value
         .try_into()
-        .map_err(|_| ArchiveError::invalid("invalid archive manifest".into()))?;
+        .map_err(|_| ArchiveError::invalid("invalid archive manifest".into()))
+}
+
+fn parse(bytes: &[u8]) -> Result<Manifest> {
+    let manifest: Manifest = parse_manifest(bytes)?;
     let b = &manifest.bundle;
     if manifest.schema_version != 3 {
         return Err(ArchiveError::unsupported(

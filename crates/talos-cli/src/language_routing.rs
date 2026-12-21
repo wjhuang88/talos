@@ -1,6 +1,7 @@
 //! One selection per CLI or TUI runtime. Only a missing assignment
 //! permits a built-in. An unavailable assignment still owns its language.
 
+#[cfg(test)]
 use std::path::Path;
 use std::sync::{
     Arc,
@@ -9,11 +10,13 @@ use std::sync::{
 
 use talos_core::session::SessionOp;
 use talos_plugin::lifecycle::PluginLifecycle;
+pub(crate) use talos_text::LanguageRoutes;
+#[cfg(test)]
 use talos_text::{
-    BuiltinHighlighter, HighlightProvider, HighlightResult, LanguageId, SharedLanguageProvider,
-    SourceLocation, SymbolInfo, SymbolProvider,
+    BuiltinHighlighter, SourceLocation, SymbolInfo, SymbolProvider,
     symbol_queries::{ImportInfo, SymbolResult},
 };
+use talos_text::{HighlightProvider, HighlightResult, LanguageId, SharedLanguageProvider};
 use tokio::sync::{mpsc, watch};
 
 /// Both consumers receive the same handle. Preparation cannot admit a call.
@@ -21,6 +24,7 @@ pub(crate) struct SessionLanguages {
     pub(crate) context: SharedLanguageProvider,
     published: Arc<AtomicBool>,
     owners: Vec<PluginLifecycle>,
+    bindings: Vec<(LanguageId, String)>,
     pub(crate) managed: Vec<talos_plugin::signed::session::Binding>,
     pub(crate) store: Option<std::path::PathBuf>,
 }
@@ -28,11 +32,16 @@ pub(crate) struct SessionLanguages {
 impl SessionLanguages {
     pub(crate) fn new(routes: LanguageRoutes, owners: Vec<PluginLifecycle>) -> Self {
         let published = Arc::new(AtomicBool::new(false));
+        let bindings = routes
+            .assignments()
+            .map(|(id, name)| (id.clone(), name.to_owned()))
+            .collect();
         let context = SharedLanguageProvider::new_with_gate(Box::new(routes), published.clone());
         Self {
             context,
             published,
             owners,
+            bindings,
             managed: Vec::new(),
             store: None,
         }
@@ -46,6 +55,18 @@ impl SessionLanguages {
         self.managed = managed;
         self.store = store;
         self
+    }
+
+    /// A stopped provider still owns its route. This lookup never calls the guest.
+    pub(crate) fn bound_package(&self, name: &str) -> Option<&str> {
+        self.bindings
+            .iter()
+            .find(|(id, _)| id.as_str() == name)
+            .map(|(_, package)| package.as_str())
+    }
+
+    pub(crate) fn is_published(&self) -> bool {
+        self.published.load(Ordering::Acquire)
     }
 
     pub(crate) fn has_explicit_language(&self) -> bool {
@@ -75,6 +96,23 @@ impl SessionLanguages {
 pub(crate) struct SessionHighlighter(pub(crate) watch::Sender<mpsc::Sender<SessionOp>>);
 
 impl SessionHighlighter {
+    pub(crate) fn saved_routes(&self) -> Vec<(LanguageId, SharedLanguageProvider)> {
+        let Some(routes) = self.current().filter(|r| r.is_published()) else {
+            return Vec::new();
+        };
+        routes
+            .managed
+            .iter()
+            .filter(|binding| binding.from_saved_choice())
+            .filter_map(|binding| {
+                Some((
+                    LanguageId::parse(binding.language().name())?,
+                    binding.context(),
+                ))
+            })
+            .collect()
+    }
+
     fn current(&self) -> Option<Arc<SessionLanguages>> {
         if self.0.is_closed() {
             return None;
@@ -96,138 +134,8 @@ impl HighlightProvider for SessionHighlighter {
     }
 }
 
-pub(crate) struct LanguageRoutes {
-    explicit: Vec<(LanguageId, SharedLanguageProvider)>,
-    builtin: BuiltinHighlighter,
-}
-
-impl LanguageRoutes {
-    pub(crate) fn new(
-        entries: Vec<(String, String, SharedLanguageProvider)>,
-    ) -> Result<Self, String> {
-        Ok(Self {
-            explicit: Self::checked(entries)?,
-            builtin: BuiltinHighlighter::default(),
-        })
-    }
-
-    /// Validate declarations before a managed probe and again with actual providers.
-    pub(crate) fn checked<T>(
-        mut entries: Vec<(String, String, T)>,
-    ) -> Result<Vec<(LanguageId, T)>, String> {
-        entries.sort_by(|(a, x, _), (b, y, _)| (a, x).cmp(&(b, y)));
-        let mut explicit = Vec::with_capacity(entries.len());
-        let mut previous = None;
-        for (declared, package, provider) in entries {
-            let id = LanguageId::parse(&declared)
-                .ok_or_else(|| format!("missing language identifier in {package:?}"))?;
-            if declared != id.as_str() {
-                return Err(format!(
-                    "noncanonical language {declared:?} in {package:?}, rebuild the package with {:?}",
-                    id.as_str()
-                ));
-            }
-            if let Some((last, name)) = previous
-                && last == declared
-            {
-                return Err(format!(
-                    "duplicate explicit language {declared:?} in {name:?} and {package:?}, select only one provider"
-                ));
-            }
-            previous = Some((declared, package));
-            explicit.push((id, provider));
-        }
-        Ok(explicit)
-    }
-
-    fn selected(&self, language: &LanguageId) -> Option<&SharedLanguageProvider> {
-        self.explicit
-            .binary_search_by(|(id, _)| id.as_str().cmp(language.as_str()))
-            .ok()
-            .map(|index| &self.explicit[index].1)
-    }
-
-    fn symbols<T>(
-        &mut self,
-        language: &str,
-        operation: impl FnOnce(&mut dyn SymbolProvider) -> T,
-    ) -> Option<T> {
-        let id = LanguageId::parse(language).filter(|id| id.as_str() == language)?;
-        match self.selected(&id) {
-            Some(provider) => provider.with_symbols(operation),
-            None => Some(operation(&mut self.builtin)),
-        }
-    }
-}
-
-impl HighlightProvider for LanguageRoutes {
-    fn supports(&self, language: &LanguageId) -> bool {
-        match self.selected(language) {
-            Some(provider) => provider.supports(language),
-            None => self.builtin.supports(language),
-        }
-    }
-
-    fn highlight(&mut self, language: &LanguageId, source: &str) -> HighlightResult {
-        match self.selected(language) {
-            Some(provider) => provider.highlight(language, source),
-            None => self.builtin.highlight(language, source),
-        }
-    }
-}
-
-impl SymbolProvider for LanguageRoutes {
-    fn find_symbol(
-        &mut self,
-        language: &str,
-        source: &str,
-        root: &Path,
-        path: &Path,
-        name: &str,
-    ) -> Option<SymbolResult> {
-        self.symbols(language, |p| {
-            p.find_symbol(language, source, root, path, name)
-        })
-        .flatten()
-    }
-
-    fn find_references(
-        &mut self,
-        language: &str,
-        source: &str,
-        path: &Path,
-        name: &str,
-    ) -> Result<Vec<SourceLocation>, String> {
-        self.symbols(language, |p| {
-            p.find_references(language, source, path, name)
-        })
-        .ok_or("provider unavailable")?
-    }
-
-    fn list_symbols(
-        &mut self,
-        language: &str,
-        source: &str,
-        file: &str,
-        kind: Option<&str>,
-    ) -> Result<Vec<SymbolInfo>, String> {
-        self.symbols(language, |p| p.list_symbols(language, source, file, kind))
-            .ok_or("provider unavailable")?
-    }
-
-    fn list_imports(
-        &mut self,
-        language: &str,
-        source: &str,
-        path: &Path,
-    ) -> Result<Vec<ImportInfo>, String> {
-        self.symbols(language, |p| p.list_imports(language, source, path))
-            .ok_or("provider unavailable")?
-    }
-}
-
 #[cfg(test)]
-mod integration;
+pub(crate) mod integration;
 
 #[cfg(test)]
 mod tests {

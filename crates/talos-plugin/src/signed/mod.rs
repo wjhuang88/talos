@@ -1,11 +1,18 @@
-//! Signed Bundles (ADR-117 through ADR-120, ADR-124 and ADR-125). The application owns
+//! Signed Bundles (ADR-117 through ADR-120, ADR-124 through ADR-127, ADR-129, ADR-131 and ADR-137). The application owns
 //! transport. Only explicitly approved operations can change the private store.
 
+pub mod demand;
 pub mod discovery;
 pub mod download;
+mod installed;
 mod local;
+pub mod native;
 pub mod policy;
 mod profile;
+pub mod publisher;
+#[cfg(any(test, feature = "publisher-review"))]
+pub mod publisher_review;
+pub mod refresh;
 #[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 pub mod session;
 mod store;
@@ -13,6 +20,7 @@ mod target;
 #[cfg(test)]
 mod tests;
 mod trust;
+pub mod uninstall;
 
 use crate::ResolutionLimits;
 use jiff::Timestamp;
@@ -36,11 +44,14 @@ pub enum Error {
     /// The application could not complete the approved HTTPS request.
     #[error("bundle HTTPS request failed, check connectivity and the server certificate")]
     Transport,
+    /// Confirmed temporary unavailability of one approved HTTPS source (ADR-129).
+    #[error("bundle repository temporarily unavailable")]
+    Unavailable,
     /// The server did not supply a complete, unencoded response.
     #[error("missing or invalid bundle HTTPS response, use a direct repository endpoint")]
     Response,
-    /// An online request or resource limit was reached.
-    #[error("bundle retrieval limit exceeded, use an offline repository")]
+    /// A network, local inspection or archive budget was exhausted.
+    #[error("bundle operation exceeded its resource limits")]
     Limit,
     /// Consent was denied or inputs changed.
     #[error("explicit approval of this exact preview is required")]
@@ -48,12 +59,20 @@ pub enum Error {
     /// The complete inventory or a selected language cannot support session use.
     #[error("language unavailable, check bundle list, policy and the signed installation")]
     Session,
+    /// The installed language has no persistent generation counter yet.
+    #[error(
+        "first preview and approve bundle prepare-choice for this language, then request a separate remember preview"
+    )]
+    PrepareChoice,
+    /// A schema 6 record cannot be prepared twice.
+    #[error("already prepared for saved language choices")]
+    AlreadyPrepared,
     /// The isolated language probe failed before registration.
     #[error("installed language failed WASM admission")]
     Guest,
     /// The policy, Bundle ID or bounded root inventory is invalid.
     #[error(
-        "check the Bundle ID, private store entries and discovery.json (schema 1, up to 64 IDs and 16 KiB)"
+        "check the Bundle ID, private store entries and discovery.json (schema 1 or 2, up to 64 exclusions and 16 KiB). Preserve both revision counters"
     )]
     Policy,
     /// Another policy writer or an interrupted attempt owns the pending name.
@@ -62,8 +81,19 @@ pub enum Error {
     /// Cancellation or deadline elapsed.
     #[error("bundle operation cancelled or timed out")]
     Cancelled,
-    /// Another installer holds the lock.
-    #[error("another installer holds the bundle lock")]
+    /// The approved cleanup stopped after the exclusion decision.
+    #[error(
+        "uninstall interrupted after {removed} payloads removed. Inspect status and preview again"
+    )]
+    Interrupted {
+        /// Number of files already unlinked by this attempt.
+        removed: usize,
+        /// Cause of the interruption.
+        #[source]
+        source: Box<Error>,
+    },
+    /// Another writer or a live version lease holds the lock.
+    #[error("bundle is busy, close users of the version or wait for the writer")]
     Busy,
     /// A library panicked.
     #[error("bundle verification dependency failed")]
@@ -113,13 +143,13 @@ pub enum Error {
     #[error("release is not eligible for this host")]
     Ineligible,
     /// Unsupported carrier.
-    #[error("only portable language TBND files can be installed")]
+    #[error("unsupported TBND profile for this operation")]
     Unsupported,
     /// Failed digest or length validation.
     #[error("length or SHA-256 mismatch")]
     Integrity,
     /// Archive validation failed.
-    #[error("portable language archive validation failed")]
+    #[error("TBND archive validation failed")]
     Archive,
     /// Existing version differs.
     #[error("installed release identity is immutable")]
@@ -186,7 +216,27 @@ fn guarded<T>(
     .map_err(|_| Error::Dependency)?
 }
 
-use store::Selection;
+fn with_budget<T>(
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+    f: impl FnOnce(&Guard<'_>) -> Result<T>,
+) -> Result<T> {
+    let limits = ResolutionLimits {
+        timeout: limits.timeout.min(discovery::DEADLINE),
+    };
+    guarded(limits, cancelled, |guard| {
+        let guard = Guard {
+            budget: Some(discovery::Budget::new(
+                discovery::MAX_READ,
+                discovery::MAX_EXPANDED,
+            )),
+            ..*guard
+        };
+        f(&guard)
+    })
+}
+
+use store::{Record, Selection};
 use trust::{Progress, Proof, Trust};
 
 /// Requested change to a managed, inactive selection.
@@ -217,12 +267,14 @@ pub struct Request<'a> {
 #[serde(untagged)]
 enum Origin<'a> {
     Local(&'a Path),
+    Native(&'a Path),
     Https(&'a str),
 }
 
 struct Intent<'a> {
     root: &'a Path,
     source: Origin<'a>,
+    mirror: Option<&'a str>,
     id: &'a str,
     pin: &'a str,
     action: Action<'a>,
@@ -233,6 +285,7 @@ impl<'a> From<&Request<'a>> for Intent<'a> {
         Self {
             root: req.root,
             source: Origin::Local(req.source),
+            mirror: None,
             id: req.id,
             pin: req.pin,
             action: req.action,
@@ -242,7 +295,7 @@ impl<'a> From<&Request<'a>> for Intent<'a> {
 
 enum Repository<'a> {
     Local(&'a Path),
-    Https(&'a mut download::Fetch<'a>),
+    Https(&'a mut dyn download::Fetch),
 }
 
 /// Verifiable input to one consent decision. Inspect the full serialized value.
@@ -253,6 +306,8 @@ pub struct Preview<'a> {
     source: Origin<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     download: Option<download::Binding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mirror: Option<download::mirror::Offer<'a>>,
     destination: &'a Path,
     bundle_id: &'a str,
     initial_root_sha256: &'a str,
@@ -260,7 +315,7 @@ pub struct Preview<'a> {
     verified_chain: Vec<Proof>,
     final_root: Proof,
     earliest_expiry: String,
-    prior_selection: Option<Selection>,
+    prior_selection: Option<Record>,
     proposed_selection: Option<Selection>,
     blocked: Option<String>,
     warning: &'static str,
@@ -314,7 +369,10 @@ fn plan_with<'a>(
     guard: &Guard<'_>,
 ) -> Result<Plan<'a>> {
     validate_store(req.root, req.id)?;
-    if let Origin::Local(path) = req.source {
+    if matches!(req.source, Origin::Native(_)) && download::Language::for_id(req.id).is_ok() {
+        return Err(Error::Identity);
+    }
+    if let Origin::Local(path) | Origin::Native(path) = req.source {
         local::paths(path, req.root)?;
     }
     if !valid_hash(req.pin) {
@@ -325,14 +383,38 @@ fn plan_with<'a>(
     }
     let base = req.root.join(req.id);
     let existing = Trust::load(&base, req.id, guard)?;
-    let prior_selection = Selection::load(&base, existing.as_ref(), guard)?;
+    let prior_selection = Record::load(&base, existing.as_ref(), guard)?;
+    if let Some(trust) = &existing {
+        Record::check_history(req, prior_selection.as_ref(), trust, guard)?;
+    }
     let prior_trust_sha256 = trust_digest(existing.as_ref())?;
     let progress = Progress::inspect(repository, req.id, req.pin, existing, guard)?;
     if prior_trust_sha256.is_none() {
         progress.start.check_initial(&base, guard)?;
     }
+    let mut mirror = req.mirror.map(download::mirror::Offer::new);
     let (proposed_selection, blocked) = if progress.failure.is_none() {
-        match Selection::proposal(req, &progress.end, prior_selection.as_ref()) {
+        // A conflicting retained version can prevent installation without
+        // invalidating a signed withdrawal in the same verified index.
+        let proposal = Selection::proposal(req, &progress.end, prior_selection.as_ref()).and_then(
+            |mut next| {
+                if let Some(offer) = &mut mirror {
+                    offer.bind(
+                        &mut next,
+                        &base,
+                        &progress.end,
+                        prior_selection.as_ref(),
+                        guard,
+                    )?;
+                    if let Some(alternate) = &mut offer.selection {
+                        alternate.carry_choice(prior_selection.as_ref())?;
+                    }
+                }
+                next.carry_choice(prior_selection.as_ref())?;
+                Ok(next)
+            },
+        );
+        match proposal {
             Ok(next) => (Some(next), None),
             Err(e) => (None, Some(e)),
         }
@@ -350,12 +432,22 @@ fn plan_with<'a>(
         }
     }
     let download = match req.source {
-        Origin::Local(_) => None,
-        Origin::Https(_) => Some(download::Binding::new(req.id, proposed_selection.as_ref())?),
+        Origin::Local(_) | Origin::Native(_) => None,
+        Origin::Https(_) => Some(download::Binding::new(
+            req.id,
+            proposed_selection.as_ref(),
+            mirror.is_some(),
+        )?),
     };
     let preview = Preview {
-        schema_version: if download.is_some() { 3 } else { 2 },
+        // Even a blocked native preview must never approve portable trust progress.
+        schema_version: match req.source {
+            Origin::Native(_) => native::SCHEMA,
+            Origin::Local(_) => 2,
+            Origin::Https(_) => 3,
+        },
         download,
+        mirror,
         operation: req.action,
         source: req.source,
         destination: req.root,
@@ -371,8 +463,18 @@ fn plan_with<'a>(
             .failure
             .as_ref()
             .or(blocked.as_ref())
-            .map(ToString::to_string),
-        warning: "Approval can advance trust and persist revocations even if installation fails. No activation or grants.",
+            .map(|error| match error {
+                // This text is part of existing portable consent digests.
+                Error::Unsupported if !matches!(req.source, Origin::Native(_)) => {
+                    "only portable language TBND files can be installed".to_owned()
+                }
+                _ => error.to_string(),
+            }),
+        warning: if matches!(req.source, Origin::Native(_)) {
+            "Native archive only, stored inactive. No extraction, execution or grants. Approval can advance trust and persist revocations even if installation fails."
+        } else {
+            "Approval can advance trust and persist revocations even if installation fails. No activation or grants."
+        },
     };
     guard.check()?;
     Ok(Plan {
@@ -399,8 +501,18 @@ pub fn verify<'a>(
     limits: ResolutionLimits,
     cancelled: impl Fn() -> bool,
 ) -> Result<Preview<'a>> {
+    verify_local(&Intent::from(req), req.source, limits, cancelled)
+}
+
+fn verify_local<'a>(
+    req: &Intent<'a>,
+    source: &Path,
+    limits: ResolutionLimits,
+    cancelled: impl Fn() -> bool,
+) -> Result<Preview<'a>> {
     guarded(limits, cancelled, |guard| {
-        let plan = plan(req, guard)?;
+        let mut repo = Repository::Local(source);
+        let plan = plan_with(req, &mut repo, guard)?;
         if let Some(error) = plan.progress.failure.or(plan.blocked) {
             return Err(error);
         }
@@ -408,11 +520,7 @@ pub fn verify<'a>(
             .proposed_selection
             .as_ref()
             .ok_or(Error::Ineligible)?
-            .check(
-                &Intent::from(req),
-                &mut Repository::Local(req.source),
-                guard,
-            )?;
+            .check(req, &mut repo, None, &plan.progress.end, guard, None)?;
         guard.check()?;
         if plan.progress.end.expiry()? <= Timestamp::now() {
             return Err(Error::Expired);
@@ -452,6 +560,19 @@ fn apply_with(
     repository: &mut Repository<'_>,
     guard: &Guard<'_>,
 ) -> Result<()> {
+    let (_lock, plan) = approved_plan(req, approval, repository, guard, false)?;
+    let base = req.root.join(req.id);
+    let result = commit_plan(req, repository, guard, plan, &base, None, || Ok(()));
+    recover_after(req, &base, result)
+}
+
+fn approved_plan<'a>(
+    req: &Intent<'a>,
+    approval: &str,
+    repository: &mut Repository<'_>,
+    guard: &Guard<'_>,
+    first_only: bool,
+) -> Result<(std::fs::File, Plan<'a>)> {
     if !valid_hash(approval)
         || plan_with(req, repository, guard)?
             .preview
@@ -464,31 +585,38 @@ fn apply_with(
     let base = req.root.join(req.id);
     // A new lock would change a clean store even if the second HTTPS offer
     // differs. Never unlink a lock that another writer could already hold.
-    let lock =
-        if matches!(req.source, Origin::Https(_)) && !local::file(&base.join("install.lock"))? {
-            None
-        } else {
-            Some(local::lock(req.root, req.id)?)
-        };
+    let lock = if first_only
+        || matches!(req.source, Origin::Https(_)) && !local::file(&base.join("install.lock"))?
+    {
+        None
+    } else {
+        Some(local::lock(req.root, req.id)?)
+    };
     let plan = plan_with(req, repository, guard)?;
     if plan.preview.approval_digest()? != approval {
         return Err(Error::Consent);
     }
-    let _lock = if let Some(lock) = lock {
+    let held = if let Some(lock) = lock {
         lock
     } else {
         guard.check()?;
-        let lock = local::lock(req.root, req.id)?;
+        let lock = if first_only {
+            local::first_lock(req.root, req.id)?
+        } else {
+            local::lock(req.root, req.id)?
+        };
         // Bind the authenticated offer to the live local state while locked.
         // A competing first writer may have committed during the second fetch.
         validate_store(req.root, req.id)?;
         let trust = Trust::load(&base, req.id, guard)?;
         if trust_digest(trust.as_ref())? != plan.preview.prior_trust_sha256
-            || Selection::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
+            || Record::load(&base, trust.as_ref(), guard)? != plan.preview.prior_selection
         {
             return Err(Error::Consent);
         }
-        if trust.is_none() {
+        if let Some(trust) = &trust {
+            Record::check_history(req, plan.preview.prior_selection.as_ref(), trust, guard)?;
+        } else {
             plan.progress.start.check_initial(&base, guard)?;
         }
         lock
@@ -497,24 +625,29 @@ fn apply_with(
         // Only a validated trust record establishes ownership of staging files.
         store::recover(&base)?;
     }
-    let result = commit_plan(req, repository, guard, plan, &base);
+    Ok((held, plan))
+}
+
+fn recover_after(req: &Intent<'_>, base: &Path, result: Result<()>) -> Result<()> {
     // Recover only reserved names after the verified initial trust record
     // establishes ownership. Do this while the per-ID lock is still held.
     if result.is_err()
         && matches!(req.source, Origin::Https(_))
         && local::file(&base.join("trust.json"))?
     {
-        store::recover(&base)?;
+        store::recover(base)?;
     }
     result
 }
 
-fn commit_plan(
+fn commit_plan<G>(
     req: &Intent<'_>,
     repository: &mut Repository<'_>,
     guard: &Guard<'_>,
     plan: Plan<'_>,
     base: &Path,
+    module_sha256: Option<&str>,
+    enter: impl FnOnce() -> Result<G>,
 ) -> Result<()> {
     let state = plan
         .progress
@@ -522,14 +655,41 @@ fn commit_plan(
     if let Some(error) = plan.blocked {
         return Err(error);
     }
-    let next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
+    let mut next = plan.preview.proposed_selection.ok_or(Error::Ineligible)?;
     guard.check()?;
     if state.expiry()? <= Timestamp::now() {
         return Err(Error::Expired);
     }
-    let bytes = next.check(req, repository, guard)?;
+    let expected_cache = plan.preview.mirror.as_ref().map(|offer| offer.cached);
+    let bytes = next.check(
+        req,
+        repository,
+        expected_cache,
+        &state,
+        guard,
+        module_sha256,
+    )?;
     guard.check()?;
-    next.publish(base, &bytes, &state, guard)
+    if let Repository::Https(fetch) = repository
+        && fetch.switched()
+        && let Some(mirror) = plan.preview.mirror
+        && !mirror.cached
+    {
+        next = mirror.selection.ok_or(Error::State)?;
+    }
+    next.publish(base, &bytes, &state, guard, enter)
+}
+
+fn eligibility(index: &profile::Envelope, selection: &Selection) -> &'static str {
+    let release = &selection.current.release;
+    if index
+        .select(&release.custom.version)
+        .is_ok_and(|target| target == release)
+    {
+        "eligible"
+    } else {
+        "withdrawn"
+    }
 }
 
 /// Local evidence only. An eligible selection is still inactive.
@@ -554,24 +714,16 @@ pub fn status(
         validate_store(root, id)?;
         let base = root.join(id);
         let state = Trust::load(&base, id, guard)?;
-        let selection = Selection::load(&base, state.as_ref(), guard)?;
+        let record = Record::load(&base, state.as_ref(), guard)?;
+        let selection = record.as_ref().and_then(Record::selected);
         let now = Timestamp::now();
         let eligibility = match (&state, &selection) {
+            (_, None) if record.is_some() => "removed",
             (_, None) => "unselected",
             (Some(trust), Some(s)) => match trust.cached_index(now) {
                 Err(Error::Expired) => "expired",
                 Err(_) => "incomplete",
-                Ok(index) => {
-                    let release = &s.current.release;
-                    if index
-                        .select(&release.custom.version)
-                        .is_ok_and(|t| t == release)
-                    {
-                        "eligible"
-                    } else {
-                        "withdrawn"
-                    }
-                }
+                Ok(index) => eligibility(index, s),
             },
             _ => return Err(Error::State),
         };
@@ -581,7 +733,7 @@ pub fn status(
             as_of_utc: now.to_string(),
             initial_root_sha256: state.as_ref().map(|s| s.initial.clone()),
             trusted_root: state.as_ref().map(|s| Proof::of(&s.root)).transpose()?,
-            selection,
+            selection: selection.cloned(),
             eligibility,
         })
     })

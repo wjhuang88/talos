@@ -56,6 +56,8 @@ use tokio::sync::mpsc;
 #[cfg(feature = "bundle-discovery")]
 pub mod bundle_discovery;
 pub mod evaluation_artifacts;
+#[cfg(feature = "managed-languages")]
+pub mod managed_languages;
 
 /// Limits for the Runtime-owned workspace evidence snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1003,6 +1005,11 @@ pub enum RuntimeError {
     #[error("runtime startup cancelled")]
     StartupCancelled,
 
+    /// The requested installed languages could not be bound to this runtime.
+    #[cfg(feature = "managed-languages")]
+    #[error("installed language admission failed: {0}")]
+    LanguageAdmission(#[from] managed_languages::AdmissionError),
+
     /// A bounded history recovery step failed before runtime publication.
     #[error("runtime history recovery failed: {0}")]
     HistoryRecovery(#[from] talos_session::history_page::HistoryPageError),
@@ -1263,6 +1270,7 @@ pub struct RuntimeBuilder {
     #[cfg(test)]
     startup_capture_gate: Option<Box<dyn FnOnce() + Send>>,
     model_context_limit: u32,
+    tool_failure_threshold: std::num::NonZeroU32,
     approval_handler: Option<Arc<dyn ApprovalHandler>>,
     auto_assistance: bool,
     auto_evaluator: Option<RuntimeAutoEvaluator>,
@@ -1276,6 +1284,8 @@ pub struct RuntimeBuilder {
     skill_read_skills: Vec<Skill>,
     durable_session: Option<(DurableSession, PersistencePolicy)>,
     shutdown_finalizers: Vec<Arc<dyn RuntimeFinalizer>>,
+    #[cfg(feature = "managed-languages")]
+    shared_tools_root: Option<PathBuf>,
     #[cfg(feature = "shared-composition")]
     atomic_create_capability: Option<talos_core::tool::SharedAtomicCreateCapability>,
 }
@@ -1344,6 +1354,7 @@ impl RuntimeBuilder {
             #[cfg(test)]
             startup_capture_gate: None,
             model_context_limit: 128_000,
+            tool_failure_threshold: Agent::DEFAULT_TOOL_FAILURE_THRESHOLD,
             approval_handler: None,
             auto_assistance: false,
             auto_evaluator: None,
@@ -1357,6 +1368,8 @@ impl RuntimeBuilder {
             skill_read_skills: Vec::new(),
             durable_session: None,
             shutdown_finalizers: Vec::new(),
+            #[cfg(feature = "managed-languages")]
+            shared_tools_root: None,
             #[cfg(feature = "shared-composition")]
             atomic_create_capability: None,
         }
@@ -1409,6 +1422,10 @@ impl RuntimeBuilder {
     #[cfg(feature = "shared-composition")]
     #[must_use]
     pub fn shared_tools(mut self) -> Self {
+        #[cfg(feature = "managed-languages")]
+        {
+            self.shared_tools_root = Some(self.workspace_root.clone());
+        }
         self.tools.extend(
             composition::tool_contributions_with_capability(
                 SharedToolProfile::Runtime,
@@ -1499,6 +1516,15 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn initial_history(mut self, history: Vec<Message>) -> Self {
         self.initial_history = history;
+        self
+    }
+
+    /// Sets how many consecutive equivalent tool failures trigger guidance
+    /// in the current result. Defaults to three. The model can continue
+    /// in the same turn and receives feedback for suppressed duplicates.
+    #[must_use]
+    pub fn tool_failure_threshold(mut self, threshold: std::num::NonZeroU32) -> Self {
+        self.tool_failure_threshold = threshold;
         self
     }
 
@@ -1724,6 +1750,14 @@ impl RuntimeBuilder {
         if cancellation.is_cancelled() {
             return Err(RuntimeError::StartupCancelled);
         }
+        self.prepare_history(&cancellation).await?;
+        self.build_inner(Some(cancellation))
+    }
+
+    async fn prepare_history(
+        &mut self,
+        cancellation: &tokio_util::sync::CancellationToken,
+    ) -> RuntimeResult<()> {
         if let Some((session, _)) = &self.durable_session {
             let session = session.clone();
             #[cfg(test)]
@@ -1770,7 +1804,7 @@ impl RuntimeBuilder {
         if cancellation.is_cancelled() {
             return Err(RuntimeError::StartupCancelled);
         }
-        self.build_inner(Some(cancellation))
+        Ok(())
     }
 
     /// Builds and starts the runtime actor.
@@ -1787,8 +1821,20 @@ impl RuntimeBuilder {
         mut self,
         startup_cancellation: Option<tokio_util::sync::CancellationToken>,
     ) -> RuntimeResult<RuntimeHandle> {
-        let provider = self.provider.ok_or(RuntimeError::MissingProvider)?;
-        let mut tools = self.tools;
+        if self.provider.is_none() {
+            return Err(RuntimeError::MissingProvider);
+        }
+        let registry = self.prepare_registry()?;
+        self.start(
+            startup_cancellation,
+            registry,
+            #[cfg(feature = "managed-languages")]
+            None,
+        )
+    }
+
+    fn prepare_registry(&mut self) -> RuntimeResult<ToolRegistry> {
+        let mut tools = std::mem::take(&mut self.tools);
         let mut builtin_contributions = Vec::new();
         if matches!(self.preset, Some(RuntimePreset::Coding)) {
             #[cfg(feature = "shared-composition")]
@@ -1821,11 +1867,6 @@ impl RuntimeBuilder {
                 )),
             ));
         }
-        let agent_engine = Arc::new(build_permission_engine(
-            self.workspace_root.clone(),
-            &self.permission_rules,
-        ));
-        let approval_handler = self.approval_handler.clone();
         tools.extend(
             builtin_contributions
                 .into_iter()
@@ -1840,6 +1881,21 @@ impl RuntimeBuilder {
                 }));
         }
 
+        Ok(registry)
+    }
+
+    fn start(
+        mut self,
+        startup_cancellation: Option<tokio_util::sync::CancellationToken>,
+        registry: ToolRegistry,
+        #[cfg(feature = "managed-languages")] languages: Option<Arc<managed_languages::Session>>,
+    ) -> RuntimeResult<RuntimeHandle> {
+        let provider = self.provider.ok_or(RuntimeError::MissingProvider)?;
+        let agent_engine = Arc::new(build_permission_engine(
+            self.workspace_root.clone(),
+            &self.permission_rules,
+        ));
+        let approval_handler = self.approval_handler.clone();
         let fallback_handler = self.approval_handler.as_ref().map(|handler| {
             Arc::new(RuntimeSandboxFallbackHandler {
                 inner: handler.clone(),
@@ -1888,6 +1944,7 @@ impl RuntimeBuilder {
                 fallback_handler,
             )
         }
+        .with_tool_failure_threshold(self.tool_failure_threshold)
         .with_image_input_supported(self.image_input_capability.allows_attachment());
         agent
             .enable_model_checkpoint_tools()
@@ -2055,7 +2112,11 @@ impl RuntimeBuilder {
         {
             return Err(RuntimeError::StartupCancelled);
         }
+        #[cfg(feature = "managed-languages")]
+        let language_guard = languages.clone().map(managed_languages::ActorGuard);
         let actor_task = runtime.spawn(async move {
+            #[cfg(feature = "managed-languages")]
+            let _language_guard = language_guard;
             let _actor_exit_guard = actor_exit_guard;
             if let Some(entries) = recovered_entries {
                 let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
@@ -2070,7 +2131,7 @@ impl RuntimeBuilder {
                     );
                 }
             }
-            actor.run().await;
+            actor.run_for_shutdown().await
         });
         let coordinator = ShutdownCoordinator::new(
             admission,
@@ -2082,6 +2143,8 @@ impl RuntimeBuilder {
         );
 
         Ok(RuntimeHandle {
+            #[cfg(feature = "managed-languages")]
+            languages,
             session_generation,
             command_tx: handle.sq_tx,
             event_rx: handle.eq_rx,
@@ -2099,6 +2162,8 @@ impl Default for RuntimeBuilder {
 
 /// Handle for interacting with a running embedded Talos runtime.
 pub struct RuntimeHandle {
+    #[cfg(feature = "managed-languages")]
+    languages: Option<Arc<managed_languages::Session>>,
     session_generation: u64,
     command_tx: mpsc::Sender<SessionOp>,
     event_rx: mpsc::UnboundedReceiver<SessionEvent>,
@@ -2327,11 +2392,15 @@ impl RuntimeHandle {
     }
 
     /// Starts or joins structured bounded shutdown without consuming the handle.
+    /// A complete report confirms release of any durable Session lease. A competing
+    /// owner may acquire it immediately. An unverified release makes the report incomplete.
     pub async fn shutdown_with(&self, options: ShutdownOptions) -> RuntimeResult<ShutdownReport> {
         self.coordinator.shutdown(options).await
     }
 
     /// Shuts down the runtime actor and waits for it to finish.
+    /// Returns [`RuntimeError::ShutdownIncomplete`] if durable Session lease
+    /// release cannot be confirmed after cleanup.
     pub async fn shutdown(mut self) -> RuntimeResult<()> {
         self.primary_drop_armed = false;
         let report = self
@@ -2575,6 +2644,8 @@ pub async fn collect_until_turn_completed(
 #[cfg(test)]
 mod tests {
     mod builtin_registration;
+    #[cfg(feature = "shared-composition")]
+    mod http_redirect;
     mod network_invocation;
     mod session_todo;
     mod skill_disclosure;
@@ -3583,6 +3654,7 @@ mod tests {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push("durable");
             actor_admission.record_reconciliation(0, true);
+            None
         });
         let registry = RuntimeFinalizerRegistry::freeze(vec![test_finalizer(
             "test.finalizer",
@@ -4310,6 +4382,8 @@ mod tests {
             None,
         );
         let runtime = RuntimeHandle {
+            #[cfg(feature = "managed-languages")]
+            languages: None,
             session_generation: 0,
             command_tx,
             event_rx,
@@ -5053,6 +5127,68 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn host_failure_threshold_reaches_durable_turn_without_retrying_denied_writes() {
+        let directory = tempfile::tempdir().expect("session directory");
+        let session = SessionManager::with_dir(directory.path().to_owned())
+            .create_or_open_session("failure-threshold")
+            .expect("session");
+        let args = serde_json::json!({"message":"request"});
+        let provider = MockProvider::new()
+            .with_tool_call("record_write", args.clone())
+            .with_tool_call("record_write", args)
+            .with_response("changed course");
+        let executions = Arc::new(AtomicUsize::new(0));
+        let mut runtime = RuntimeBuilder::new()
+            .provider(Arc::new(provider))
+            .durable_session(session.clone())
+            .tool(Arc::new(RecordingWriteTool {
+                executions: executions.clone(),
+            }))
+            .tool_failure_threshold(std::num::NonZeroU32::MIN)
+            .build()
+            .expect("runtime");
+        runtime.submit("write").await.expect("submit");
+        assert!(matches!(
+            collect_until_turn_completed(&mut runtime).await,
+            Some(TurnCompletionStatus::Success { final_text, .. }) if final_text == "changed course"
+        ));
+        runtime.shutdown().await.expect("shutdown");
+        assert_eq!(executions.load(Ordering::SeqCst), 0);
+        let messages = session.read_messages().expect("history");
+        let failures: Vec<_> = messages
+            .iter()
+            .filter_map(|message| match message {
+                Message::Tool { result } if result.is_error => Some(result),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(failures.len(), 2);
+        let requested_ids: Vec<_> = messages
+            .iter()
+            .filter_map(|message| match message {
+                Message::Assistant { tool_calls, .. } => Some(tool_calls),
+                _ => None,
+            })
+            .flatten()
+            .map(|call| &call.id)
+            .collect();
+        assert_eq!(
+            failures
+                .iter()
+                .map(|result| &result.tool_use_id)
+                .collect::<Vec<_>>(),
+            requested_ids
+        );
+        assert!(
+            failures[0].content.contains("1 failure"),
+            "{}",
+            failures[0].content
+        );
+        assert!(failures[0].content.contains("Respect the denial"));
+        assert!(failures[1].content.contains("suppressed"));
+    }
+
+    #[tokio::test]
     async fn runtime_denies_ask_tools_by_default() {
         let provider = Arc::new(
             MockProvider::new()
@@ -5206,6 +5342,9 @@ mod tests {
     }
 
     #[cfg(feature = "local-storage")]
+    mod lease_release;
+
+    #[cfg(feature = "local-storage")]
     #[tokio::test]
     async fn i334_sdk_durable_shutdown_interrupts_active_turn() {
         check_durable_interrupt(false).await;
@@ -5289,6 +5428,132 @@ mod tests {
             })
             .await
             .expect("bounded startup, provider entry and shutdown");
+        }
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
+    async fn i334_sdk_provider_fault_allows_explicit_recovery() {
+        use talos_core::provider::ProviderError;
+        use talos_session::{SessionRuntimeLease, TurnTranscriptOutcome};
+
+        struct FaultThenSuccess {
+            calls: AtomicUsize,
+            recovery: MockProvider,
+        }
+
+        #[async_trait]
+        impl LanguageModel for FaultThenSuccess {
+            async fn stream(
+                &self,
+                messages: &[Message],
+            ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+                match self.calls.fetch_add(1, Ordering::SeqCst) {
+                    0 => Err(ProviderError::InvalidResponse("i334 injected fault".into())),
+                    1 => self.recovery.stream(messages).await,
+                    _ => panic!("unexpected provider retry"),
+                }
+            }
+        }
+
+        for explicit in [false, true] {
+            let home = tempfile::tempdir().expect("isolated SDK home");
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let manager = profile.custom_session_manager();
+            let selected = manager
+                .create_or_open_session("i334-fault")
+                .expect("selected");
+            let foreign = manager
+                .create_or_open_session("i334-foreign")
+                .expect("foreign");
+            foreign
+                .commit_turn(
+                    "prior",
+                    &[Message::User {
+                        content: "foreign sentinel".into(),
+                    }],
+                    &Default::default(),
+                )
+                .expect("foreign history");
+            let original = std::fs::read(foreign.file_path()).expect("original bytes");
+            let model = Arc::new(FaultThenSuccess {
+                calls: AtomicUsize::new(0),
+                recovery: MockProvider::new().with_response("recovered"),
+            });
+            let builder = RuntimeBuilder::new()
+                .workspace_root(home.path())
+                .provider(model.clone());
+            let builder = if explicit {
+                builder
+                    .durable_session_from_custom_local_profile(&profile, "i334-fault")
+                    .expect("profile binding")
+            } else {
+                builder.durable_session(selected.clone())
+            };
+            let mut turns = Vec::new();
+            tokio::time::timeout(Duration::from_secs(30), async {
+                let mut runtime = builder.build_async().await.expect("build runtime");
+                for prompt in ["fault probe", "explicit recovery"] {
+                    runtime.submit(prompt).await.expect("submit");
+                    loop {
+                        if let SessionEvent::TurnEvent {
+                            session_id, turn_id, payload: TurnEventPayload::Completed { status }, ..
+                        } = runtime.next_event().await.expect("runtime event") {
+                            assert_eq!(session_id, selected.id().to_string());
+                            if prompt == "fault probe" {
+                                assert!(matches!(status, TurnCompletionStatus::Error { message } if message.contains("i334 injected fault")));
+                            } else {
+                                assert!(matches!(status, TurnCompletionStatus::Success { final_text, .. } if final_text == "recovered"));
+                            }
+                            turns.push(turn_id);
+                            break;
+                        }
+                    }
+                    assert_eq!(model.calls.load(Ordering::SeqCst), turns.len());
+                    assert!(matches!(
+                        SessionRuntimeLease::acquire(selected.file_path()),
+                        Err(talos_session::SessionError::DurableTurn(message))
+                            if message.starts_with("Session is in use or runtime lock unavailable")
+                    ));
+                }
+                runtime.shutdown().await.expect("shutdown");
+            }).await.expect("bounded SDK fault recovery");
+            assert_ne!(turns[0], turns[1]);
+            assert_eq!(model.calls.load(Ordering::SeqCst), 2);
+            let _lease =
+                SessionRuntimeLease::acquire(selected.file_path()).expect("released lease");
+            let reopened = manager
+                .get_session_by_external_id("i334-fault")
+                .expect("lookup")
+                .expect("existing session");
+            assert_eq!(reopened.id(), selected.id());
+            assert_eq!(reopened.file_path(), selected.file_path());
+            for (turn, outcome) in turns
+                .iter()
+                .zip([TurnTranscriptOutcome::Error, TurnTranscriptOutcome::Success])
+            {
+                assert_eq!(
+                    reopened.turn_outcome(turn).expect("persisted outcome"),
+                    Some(outcome)
+                );
+            }
+            let history = reopened.read_messages().expect("history");
+            assert_eq!(
+                history
+                    .iter()
+                    .filter(
+                        |m| matches!(m, Message::User { content } if content == "explicit recovery")
+                    )
+                    .count(),
+                1
+            );
+            assert!(
+                matches!(history.last(), Some(Message::Assistant { content, .. }) if content == "recovered")
+            );
+            assert_eq!(
+                std::fs::read(foreign.file_path()).expect("foreign bytes"),
+                original
+            );
         }
     }
 

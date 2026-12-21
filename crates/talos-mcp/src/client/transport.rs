@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use futures_util::StreamExt;
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
+use rmcp::model::ClientConfig;
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -43,7 +44,9 @@ pub struct RpcResponse {
     pub error: Option<RpcErrorBody>,
 }
 
-type ClientService = rmcp::service::RunningService<rmcp::RoleClient, rmcp::model::ClientInfo>;
+mod http;
+
+type ClientService = rmcp::service::RunningService<rmcp::RoleClient, ClientConfig>;
 
 type StartFuture = futures_util::future::BoxFuture<
     'static,
@@ -256,22 +259,23 @@ impl McpTransport {
                     use rmcp::ServiceExt;
                     client_info()
                         .serve(rmcp::transport::StreamableHttpClientTransport::with_client(
-                            client, config,
+                            http::Client(client),
+                            config,
                         ))
                         .await
-                        .map_err(|error| rpc_error(&session.server, "initialize", error))?
+                        .map_err(|error| initialization_error(&session.server, error))?
                 }
             };
             Ok(result)
         })
     }
 
-    fn error(&self, method: &str, error: impl std::fmt::Display) -> McpError {
-        McpError::Rpc {
-            server: self.session.server.clone(),
-            method: method.into(),
-            message: error.to_string(),
-        }
+    fn error(&self, method: &str, error: rmcp::ServiceError) -> McpError {
+        let message = match error {
+            rmcp::ServiceError::TransportSend(error) => http::diagnostic(&error),
+            other => other.to_string(),
+        };
+        rpc_error(&self.session.server, method, message)
     }
 
     pub(super) async fn initialize(&self) -> Result<()> {
@@ -342,11 +346,24 @@ fn rpc_error(server: &str, method: &str, error: impl std::fmt::Display) -> McpEr
     }
 }
 
-fn client_info() -> rmcp::model::ClientInfo {
-    rmcp::model::ClientInfo::new(
+fn initialization_error(server: &str, error: rmcp::service::ClientInitializeError) -> McpError {
+    use rmcp::service::ClientInitializeError;
+    let message = match error {
+        ClientInitializeError::TransportError { error, .. } => http::diagnostic(&error),
+        ClientInitializeError::NoCompatibleProtocolVersion { .. } => {
+            "Unsupported MCP protocol version".to_owned()
+        }
+        _ => "Invalid MCP initialization response".to_owned(),
+    };
+    rpc_error(server, "initialize", message)
+}
+
+fn client_info() -> ClientConfig {
+    ClientConfig::new(
         Default::default(),
         rmcp::model::Implementation::new("talos", env!("CARGO_PKG_VERSION")),
     )
+    .with_protocol_version(crate::INITIALIZE_VERSION)
 }
 
 /// Stdio and legacy SSE historically admit peers that explicitly reject initialize.
@@ -366,7 +383,9 @@ async fn start_compatible_service<T: rmcp::transport::Transport<rmcp::RoleClient
             )))
             .await
         {
-            Ok(ServerResult::InitializeResult(result)) => {
+            Ok(ServerResult::InitializeResult(result))
+                if crate::handshake_versions().contains(&result.protocol_version) =>
+            {
                 service.set_peer_info(result.into());
                 service
                     .send_notification(InitializedNotification::default().into())
@@ -544,6 +563,40 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
+    async fn initialize_rejects_versions_outside_the_handshake() {
+        use tokio::io::{AsyncBufReadExt, BufReader};
+
+        for version in ["2026-07-28", "2099-01-01"] {
+            let (client, server) = tokio::io::duplex(4096);
+            let (reader, writer) = tokio::io::split(client);
+            let transport = McpTransport::from_io("fixture".into(), reader, writer);
+            let mut peer = BufReader::new(server);
+            let reply = async {
+                let mut line = String::new();
+                peer.read_line(&mut line).await.expect("initialize");
+                let request: Value = serde_json::from_str(&line).expect("request");
+                assert_eq!(request["method"], "initialize");
+                assert_eq!(request["params"]["protocolVersion"], "2025-11-25");
+                let response = serde_json::json!({
+                    "jsonrpc": "2.0", "id": request["id"],
+                    "result": {"protocolVersion":version,"capabilities":{},
+                        "serverInfo":{"name":"fixture","version":"1"}}
+                });
+                peer.get_mut()
+                    .write_all(format!("{response}\n").as_bytes())
+                    .await
+                    .expect("reply");
+            };
+            let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                tokio::join!(transport.initialize(), reply)
+            })
+            .await
+            .expect("handshake completed");
+            assert!(matches!(result, Err(McpError::Rpc { .. })));
+        }
+    }
+
+    #[tokio::test]
     async fn silent_server_times_out_and_removes_pending_request() {
         let (client, _server) = tokio::io::duplex(256);
         let (reader, writer) = tokio::io::split(client);
@@ -594,6 +647,7 @@ mod tests {
                     write_http_response(&mut socket, "application/json", "{}").await;
                     let result = match method {
                         "initialize" => {
+                            assert_eq!(msg["params"]["protocolVersion"], "2025-11-25");
                             json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}})
                         }
                         "notifications/initialized" => continue,
@@ -692,6 +746,7 @@ mod tests {
                 let method = msg["method"].as_str().expect("method");
                 let mut extra = String::new();
                 let result = if method == "initialize" {
+                    assert_eq!(msg["params"]["protocolVersion"], "2025-11-25");
                     assert_eq!(header("mcp-session-id"), None);
                     extra = format!("Mcp-Session-Id: {session}\r\n");
                     json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}})
@@ -756,7 +811,7 @@ mod tests {
         server.await.expect("session assertions");
     }
 
-    async fn read_http_request(socket: &mut tokio::net::TcpStream) -> String {
+    pub(super) async fn read_http_request(socket: &mut tokio::net::TcpStream) -> String {
         let mut bytes = Vec::new();
         let header_end = loop {
             let mut byte = [0_u8; 1];
@@ -801,3 +856,6 @@ mod tests {
 
 #[cfg(test)]
 mod offline_search_tests;
+
+#[cfg(test)]
+mod http_handshake_tests;

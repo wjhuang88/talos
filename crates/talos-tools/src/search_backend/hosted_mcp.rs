@@ -98,6 +98,8 @@ pub(super) struct PreparedHostedSearch {
     profile: Profile,
     max_results: usize,
     payloads: [Vec<u8>; 4],
+    #[cfg(test)]
+    documentary_schema: Option<Value>,
 }
 
 struct BoundedWriter {
@@ -136,6 +138,13 @@ fn request(id: i64, message: ClientRequest) -> ClientJsonRpcMessage {
 fn messages(profile: Profile, query: String) -> [ClientJsonRpcMessage; 4] {
     let mut arguments = Map::new();
     arguments.insert("query".into(), Value::String(query));
+    messages_with_arguments(profile, arguments)
+}
+
+fn messages_with_arguments(
+    profile: Profile,
+    arguments: Map<String, Value>,
+) -> [ClientJsonRpcMessage; 4] {
     [
         request(
             1,
@@ -194,7 +203,28 @@ impl PreparedHostedSearch {
             profile,
             max_results,
             payloads,
+            #[cfg(test)]
+            documentary_schema: None,
         })
+    }
+
+    // Only compiled into unit tests; no configuration or production admission path.
+    #[cfg(test)]
+    pub(super) fn with_documentary_fixture(
+        mut self,
+        arguments: Map<String, Value>,
+        schema: Value,
+    ) -> Result<Self, HostedError> {
+        let mut remaining = MAX_OUTBOUND;
+        let [init, notification, list, call] = messages_with_arguments(self.profile, arguments);
+        self.payloads = [
+            encode(&mut remaining, &init)?,
+            encode(&mut remaining, &notification)?,
+            encode(&mut remaining, &list)?,
+            encode(&mut remaining, &call)?,
+        ];
+        self.documentary_schema = Some(schema);
+        Ok(self)
     }
 
     pub(super) fn manifest(&self) -> &ToolNetworkManifest {
@@ -224,7 +254,15 @@ impl PreparedHostedSearch {
         transport.check_live()?;
 
         let response = transport.post(HostedPhase::Established, list).await?;
-        validate_tools(&decode.reply(response, 2)?, self.profile)?;
+        let tools = decode.reply(response, 2)?;
+        #[cfg(test)]
+        if let Some(schema) = &self.documentary_schema {
+            validate_tools_against(&tools, self.profile, schema)?;
+        } else {
+            validate_tools(&tools, self.profile)?;
+        }
+        #[cfg(not(test))]
+        validate_tools(&tools, self.profile)?;
         transport.check_live()?;
 
         let response = transport.post(HostedPhase::Established, call).await?;
@@ -496,6 +534,14 @@ fn pinned_schema() -> Value {
 }
 
 fn validate_tools(result: &Value, profile: Profile) -> Result<(), HostedError> {
+    validate_tools_against(result, profile, &pinned_schema())
+}
+
+fn validate_tools_against(
+    result: &Value,
+    profile: Profile,
+    schema: &Value,
+) -> Result<(), HostedError> {
     let tools = result
         .get("tools")
         .and_then(Value::as_array)
@@ -504,7 +550,7 @@ fn validate_tools(result: &Value, profile: Profile) -> Result<(), HostedError> {
         || tools.len() != 1
         || tools[0].get("name").and_then(Value::as_str) != Some(profile.tool())
         || tools[0].get("outputSchema").is_some()
-        || tools[0].get("inputSchema") != Some(&pinned_schema())
+        || tools[0].get("inputSchema") != Some(schema)
     {
         return Err(HostedError::Schema);
     }
@@ -640,6 +686,90 @@ mod tests {
     }
 
     #[test]
+    fn documentary_supplier_arguments_encode_exactly_without_admission() {
+        let query = "fixture query";
+        for (profile, name, arguments) in [
+            (
+                Profile::Parallel,
+                "web_search",
+                json!({"objective": query, "search_queries": [query]}),
+            ),
+            (
+                Profile::Exa,
+                "web_search_exa",
+                json!({"query": query, "numResults": 5}),
+            ),
+        ] {
+            let map = arguments.as_object().expect("fixture arguments").clone();
+            let outbound = messages_with_arguments(profile, map);
+            let mut remaining = MAX_OUTBOUND;
+            for message in &outbound[..3] {
+                encode(&mut remaining, message).expect("encode fixture prelude");
+            }
+            let bytes = encode(&mut remaining, &outbound[3]).expect("encode fixture call");
+            assert_eq!(
+                serde_json::from_slice::<Value>(&bytes).expect("decode fixture call"),
+                json!({"jsonrpc":"2.0","id":3,"method":"tools/call",
+                    "params":{"name":name,"arguments":arguments}})
+            );
+        }
+    }
+
+    // Documentary fixtures, not captured supplier descriptors. The existing
+    // synthetic execution contract must reject these until wire qualification.
+    #[test]
+    fn documented_supplier_argument_shapes_do_not_admit_unpinned_descriptors() {
+        let parallel = json!({
+            "type": "object",
+            "properties": {
+                "objective": {"type": "string"},
+                "search_queries": {"type": "array", "items": {"type": "string"}}
+            },
+            "required": ["objective", "search_queries"],
+            "additionalProperties": false
+        });
+        let exa = json!({
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "numResults": {"type": "number"}
+            },
+            "required": ["query"],
+            "additionalProperties": false
+        });
+        for profile in [Profile::Exa, Profile::Parallel] {
+            for schema in [&parallel, &exa] {
+                let descriptor = json!({
+                    "tools": [{"name": profile.tool(), "inputSchema": schema}]
+                });
+                assert_eq!(
+                    validate_tools(&descriptor, profile),
+                    Err(HostedError::Schema)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn documentary_terminal_payloads_are_not_pinned_mcp_results() {
+        let parallel = json!({
+            "search_id": "fixture",
+            "results": [{
+                "url": "https://example.invalid/",
+                "title": "fixture",
+                "publish_date": null,
+                "excerpts": ["fixture"]
+            }]
+        });
+        let exa = json!({
+            "content": [{"type": "text", "text": "Title: fixture"}]
+        });
+        for result in [parallel, exa] {
+            assert!(matches!(project(result, 1), Err(HostedError::Result)));
+        }
+    }
+
+    #[test]
     fn json_duplicate_keys_depth_and_cumulative_tokens_fail_closed() {
         let mut budget = DecodeBudget::new();
         assert_eq!(
@@ -726,6 +856,57 @@ mod tests {
             project(json!({"structuredContent":{"results":rows}}), 1),
             Err(HostedError::Result)
         ));
+    }
+
+    #[test]
+    fn projection_enforces_exact_field_and_row_limits() {
+        let prefix = "https://result.invalid/";
+        let row = json!({
+            "url": format!("{prefix}{}", "x".repeat(2048 - prefix.len())),
+            "title": "t".repeat(512),
+            "snippet": "s".repeat(2048)
+        });
+        let wrap = |rows: Vec<Value>| json!({"structuredContent":{"results":rows}});
+        let result = project(wrap(vec![row.clone()]), 1).expect("exact field limits");
+        assert_eq!(result[0].url.len(), 2048);
+        assert_eq!(result[0].title.len(), 512);
+        assert_eq!(result[0].snippet.as_deref().map(str::len), Some(2048));
+        for key in ["url", "title", "snippet"] {
+            let mut oversized = row.clone();
+            let value = row[key].as_str().expect("fixture field");
+            oversized[key] = json!(format!("{value}x"));
+            assert!(matches!(
+                project(wrap(vec![oversized]), 1),
+                Err(HostedError::Result)
+            ));
+        }
+        let small = json!({"url":prefix,"title":"fixture"});
+        assert_eq!(
+            project(wrap(vec![small.clone(); 20]), 20)
+                .expect("exact row limit")
+                .len(),
+            20
+        );
+        assert!(matches!(
+            project(wrap(vec![small.clone(); 21]), 1),
+            Err(HostedError::Result)
+        ));
+        assert!(matches!(
+            project(wrap(vec![]), 1),
+            Err(HostedError::NoResults)
+        ));
+        for invalid in [
+            json!({"url":prefix,"title":null}),
+            json!({"url":prefix,"title":" "}),
+            json!({"url":prefix,"title":"fixture","snippet":42}),
+            json!({"url":prefix,"title":"fixture","snippet":"bad\ntext"}),
+            json!({"url":"https://user@result.invalid/","title":"fixture"}),
+        ] {
+            assert!(matches!(
+                project(wrap(vec![small.clone(), invalid]), 1),
+                Err(HostedError::Result)
+            ));
+        }
     }
 
     #[test]

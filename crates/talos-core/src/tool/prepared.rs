@@ -153,6 +153,16 @@ pub trait PreparedNormalToolInvocation: Send {
         PreparedNormalStage::Complete(self.execute(admission).await)
     }
 
+    /// Provides the same per-invocation HTTP checks for prepared downloads.
+    /// No permission carries over to a continuation or a later write.
+    async fn execute_stage_with_http_redirects(
+        self: Box<Self>,
+        admission: Box<dyn std::any::Any + Send>,
+        _gate: &dyn super::ToolHttpRedirectGate,
+    ) -> PreparedNormalStage {
+        self.execute_stage(admission).await
+    }
+
     /// Consumes the reviewed operation after permission and final hook admission.
     /// Built-ins must downcast and consume the permission crate's exact
     /// invocation proof before any effect; an arbitrary boxed value is not

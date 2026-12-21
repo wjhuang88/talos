@@ -1,7 +1,11 @@
 //! UI-neutral text and language contracts.
 
 mod languages;
+#[cfg(feature = "code-intelligence")]
+mod routes;
 pub use languages::{BuiltinSupport, KNOWN_LANGUAGES, LanguageInfo, language_for_extension};
+#[cfg(feature = "code-intelligence")]
+pub use routes::LanguageRoutes;
 
 /// Shared streaming Markdown semantics without renderer or parser dependencies.
 pub mod stream;
@@ -57,6 +61,12 @@ impl SharedLanguageProvider {
             inner: std::sync::Arc::new(std::sync::Mutex::new(provider)),
             active,
         }
+    }
+
+    /// Read the lifecycle gate without waiting for a provider operation.
+    /// This can discard late output but never grants access to a provider.
+    pub fn is_active(&self) -> bool {
+        self.active.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Revoke access for all cloned contexts retained by consumers.

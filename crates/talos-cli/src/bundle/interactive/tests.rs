@@ -1,0 +1,219 @@
+use super::*;
+use crate::session_transition::{attach_session_plugins, register_generation_bound_sender};
+use std::sync::Barrier;
+
+fn context() -> SessionPlugins {
+    SessionPlugins {
+        retired: Default::default(),
+        languages: None,
+        sources: Arc::from([]),
+        loaded: Arc::from([]),
+    }
+}
+
+struct Live {
+    session: Session,
+    _actor: mpsc::Receiver<SessionOp>,
+    _watch: watch::Receiver<Sender>,
+}
+
+fn live(root: PathBuf, plugins: SessionPlugins) -> Live {
+    let (origin, actor) = mpsc::channel(1);
+    register_generation_bound_sender(&origin, 7);
+    attach_session_plugins(&origin, plugins.clone());
+    let (route, receiver) = watch::channel(origin.clone());
+    Live {
+        session: Session {
+            origin,
+            plugins,
+            root,
+            route,
+            cancel: CancellationToken::new(),
+        },
+        _actor: actor,
+        _watch: receiver,
+    }
+}
+
+#[test]
+fn earlier_replacement_retirement_and_shutdown_invalidate_the_choice() {
+    let (next, _actor) = mpsc::channel(1);
+    register_generation_bound_sender(&next, 7);
+    attach_session_plugins(&next, context());
+    for case in [
+        "reused generation",
+        "retired",
+        "detached",
+        "cancelled",
+        "shutdown",
+        "closed",
+    ] {
+        let active = live(PathBuf::new(), context());
+        let session = &active.session;
+        assert!(session.current());
+        match case {
+            "reused generation" => {
+                session.route.send_replace(next.clone());
+            }
+            "retired" => *session.plugins.retired.lock().expect("retirement") = true,
+            "detached" => attach_session_plugins(&session.origin, context()),
+            "cancelled" => session.stop(),
+            "shutdown" => drop(active._watch),
+            _ => drop(active._actor),
+        }
+        assert!(session.permit().is_err(), "{case}");
+    }
+}
+
+#[test]
+fn publication_keeps_the_original_sender_and_blocks_late_cancellation() {
+    for replace in [true, false] {
+        let active = live(PathBuf::new(), context());
+        let session = &active.session;
+        let (next, _actor) = mpsc::channel(1);
+        register_generation_bound_sender(&next, 7);
+        attach_session_plugins(&next, context());
+        let barrier = Barrier::new(2);
+        std::thread::scope(|scope| {
+            let guard = session.permit().expect("publication");
+            let thread = scope.spawn(|| {
+                barrier.wait();
+                if replace {
+                    session.route.send_replace(next.clone());
+                } else {
+                    session.stop();
+                }
+            });
+            barrier.wait();
+            assert!(guard.0.same_channel(&session.origin));
+            assert!(!session.cancel.is_cancelled());
+            assert!(!thread.is_finished());
+            drop(guard);
+        });
+        assert!(!session.current());
+    }
+}
+
+#[test]
+fn bound_alternate_id_survives_guest_failure_and_unbound_language_uses_builtin()
+-> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?.join("store");
+    let (routes, stop) = crate::language_routing::integration::failing_rust(tmp.path());
+    let active = live(
+        root.clone(),
+        SessionPlugins {
+            languages: Some(routes.clone()),
+            ..context()
+        },
+    );
+    let session = &active.session;
+    assert!(!session.current());
+    routes.publish();
+    let (text, builtin, offer) = session.local(Language::Rust)?;
+    assert!(text.contains("bound to other-rust"), "{text}");
+    assert!(!builtin && offer.is_none());
+    let rust = LanguageId::parse("rust").expect("rust");
+    assert!(routes.context.supports(&rust));
+    assert_eq!(
+        routes.context.highlight(&rust, "fn f() {}"),
+        talos_text::HighlightResult::PlainText
+    );
+    let (text, builtin, offer) = session.local(Language::Rust)?;
+    assert!(text.contains("bound to other-rust"), "{text}");
+    assert!(!builtin && offer.is_none());
+    stop();
+    let (text, builtin, offer) = session.local(Language::Rust)?;
+    assert!(text.contains("other-rust stopped"), "{text}");
+    assert!(!builtin && offer.is_none());
+    let (text, builtin, offer) = session.local(Language::Python)?;
+    assert!(
+        builtin && offer.is_none() && text.contains("Built-in"),
+        "{text}"
+    );
+    routes.retire();
+    assert!(!session.current());
+    assert!(!root.exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn missing_session_and_unrecognized_language_are_local_reports() {
+    let (origin, _actor) = mpsc::channel(1);
+    let (route, _watch) = watch::channel(origin);
+    let mut request = handler(route);
+    for (name, expected) in [
+        ("python", "Session information unavailable"),
+        ("rs", "Use /language rust"),
+    ] {
+        let page = request(name, false).pages.recv().await.expect("report");
+        assert!(page.text.contains(expected));
+        assert!(page.choices.is_empty() && page.reply.is_none());
+    }
+}
+
+#[tokio::test]
+async fn reviewed_snapshot_can_retain_an_older_package() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?.join("store");
+    let live = live(root.clone(), context());
+    for language in [Language::Rust, Language::Python] {
+        let (text, _, offer) = live.session.local(language)?;
+        assert!(text.contains("No approved official package") && offer.is_none());
+    }
+    assert!(!root.exists());
+    let configure = |language, sites| {
+        let mut client = Client::default();
+        let _fetch = live.session.transport(
+            &mut client,
+            sites,
+            language,
+            "0.3.0",
+            ResolutionLimits::default(),
+        )?;
+        Ok::<_, Error>(())
+    };
+    let rust = "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.1/";
+    let python = "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.1/";
+    let direct = "https://plugins.example.org/repository-v2/";
+    let mirror = "https://mirror.example.org/repository/";
+    configure(Language::Rust, (rust, None))?;
+    configure(
+        Language::Rust,
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/",
+            None,
+        ),
+    )?;
+    configure(Language::Python, (python, None))?;
+    configure(Language::Rust, (direct, None))?;
+    configure(Language::Python, (direct, Some(mirror)))?;
+    for sites in [
+        (python, None),
+        (rust, Some(direct)),
+        (direct, Some(rust)),
+        (
+            "https://github.com/other/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.1/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos/releases/download/bundle-talos-language-rust-v0.3.1/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.03.1/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/latest/",
+            None,
+        ),
+        (
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.1/other-v0.3.0/",
+            None,
+        ),
+    ] {
+        assert!(configure(Language::Rust, sites).is_err(), "{sites:?}");
+    }
+    Ok(())
+}

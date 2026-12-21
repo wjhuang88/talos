@@ -1034,3 +1034,168 @@ async fn i334_cli_actor_preserves_selected_turn_receipts() {
         settled_bytes
     );
 }
+
+#[tokio::test]
+async fn i334_cli_actor_provider_fault_allows_explicit_recovery() {
+    use talos_core::message::{AgentEvent, Message, StopReason, Usage};
+    use talos_core::provider::{LanguageModel, ProviderError, ProviderResult};
+    use talos_core::session::{
+        RuntimePolicy, SessionConfig, SessionEvent, SessionOp, TurnCompletionStatus,
+        TurnEventPayload,
+    };
+    use talos_session::SessionRuntimeLease;
+
+    struct FaultThenSuccess(std::sync::atomic::AtomicUsize);
+
+    #[async_trait]
+    impl LanguageModel for FaultThenSuccess {
+        async fn stream(&self, _: &[Message]) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            if self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                return Err(ProviderError::InvalidResponse("i334 injected fault".into()));
+            }
+            let (tx, rx) = mpsc::channel(8);
+            for event in [
+                AgentEvent::TurnStart,
+                AgentEvent::TextDelta {
+                    delta: "recovered".into(),
+                },
+                AgentEvent::TurnEnd {
+                    stop_reason: StopReason::EndTurn,
+                    usage: Usage::default(),
+                },
+            ] {
+                tx.send(event).await.expect("recovery event");
+            }
+            Ok(rx)
+        }
+    }
+
+    let root = tempfile::tempdir().expect("isolated CLI workspace");
+    let manager = SessionManager::with_dir(root.path().join("sessions"));
+    let workspace = root.path().to_string_lossy();
+    let session = manager
+        .create_session("i334", &workspace)
+        .expect("selected ordinary Session");
+    let foreign = manager
+        .create_session("i334-foreign", &workspace)
+        .expect("foreign Session");
+    foreign
+        .append(&Message::User {
+            content: "foreign sentinel".into(),
+        })
+        .expect("foreign transcript");
+    let foreign_bytes = foreign.snapshot_bytes().expect("foreign original bytes");
+    let lease = SessionRuntimeLease::acquire(&session.file_path).expect("host lease");
+    let model = Arc::new(FaultThenSuccess(std::sync::atomic::AtomicUsize::new(0)));
+    let agent = talos_agent::Agent::with_security_and_hooks(
+        model.clone(),
+        ToolRegistry::new(),
+        None,
+        None,
+        root.path().to_owned(),
+        Arc::new(talos_plugin::registry::HookRegistry::default()),
+    );
+    let (mut handle, mut actor) = talos_agent::session::AppServerSession::new(
+        agent,
+        SessionConfig {
+            runtime_policy: RuntimePolicy::interactive(),
+            workspace_root: root.path().to_owned(),
+            initial_history: vec![],
+            model_context_limit: 128_000,
+        },
+    );
+    actor.set_persistence(session.clone(), Default::default());
+    actor
+        .adopt_runtime_lease(lease)
+        .expect("adopt selected lease");
+    let selected_id = session.id.to_string();
+    let drive = async {
+        let mut turns = Vec::new();
+        for prompt in ["fault probe", "explicit recovery"] {
+            handle
+                .sq_tx
+                .send(SessionOp::Submit {
+                    message: prompt.into(),
+                })
+                .await
+                .expect("submit");
+            loop {
+                if let SessionEvent::TurnEvent {
+                    session_id,
+                    turn_id,
+                    payload: TurnEventPayload::Completed { status },
+                    ..
+                } = handle.eq_rx.recv().await.expect("actor event")
+                {
+                    assert_eq!(session_id, selected_id);
+                    if prompt == "fault probe" {
+                        assert!(matches!(
+                            status,
+                            TurnCompletionStatus::Error { message }
+                                if message.contains("i334 injected fault")
+                        ));
+                    } else {
+                        assert!(matches!(
+                            status,
+                            TurnCompletionStatus::Success { final_text, .. }
+                                if final_text == "recovered"
+                        ));
+                    }
+                    turns.push(turn_id);
+                    break;
+                }
+            }
+            assert!(SessionRuntimeLease::acquire(&session.file_path).is_err());
+            assert_eq!(
+                model.0.load(std::sync::atomic::Ordering::SeqCst),
+                turns.len()
+            );
+        }
+        handle
+            .sq_tx
+            .send(SessionOp::Shutdown)
+            .await
+            .expect("shutdown");
+        turns
+    };
+    let ((), turns) = tokio::time::timeout(Duration::from_secs(30), async {
+        tokio::join!(actor.run(), drive)
+    })
+    .await
+    .expect("bounded CLI fault recovery");
+    assert_ne!(turns[0], turns[1]);
+    let _lease = SessionRuntimeLease::acquire(&session.file_path).expect("released actor lease");
+    let reopened = manager.get_session(&session.id).expect("reopen selected");
+    assert_eq!(reopened.file_path, session.file_path);
+    let outcomes = reopened
+        .read_turn_transcript_outcomes()
+        .expect("read outcomes");
+    assert_eq!(
+        outcomes,
+        [
+            talos_session::TurnTranscriptOutcomeRecord::new(
+                turns[0].clone(),
+                talos_session::TurnTranscriptOutcome::Error,
+            ),
+            talos_session::TurnTranscriptOutcomeRecord::new(
+                turns[1].clone(),
+                talos_session::TurnTranscriptOutcome::Success,
+            ),
+        ]
+    );
+    let history = reopened.read_messages().expect("read history");
+    assert_eq!(
+        history
+            .iter()
+            .filter(|message| matches!(message, Message::User { content } if content == "explicit recovery"))
+            .count(),
+        1
+    );
+    assert!(history.iter().any(
+        |message| matches!(message, Message::Assistant { content, .. } if content == "recovered")
+    ));
+    assert_eq!(
+        foreign.snapshot_bytes().expect("foreign bytes"),
+        foreign_bytes
+    );
+}

@@ -758,7 +758,8 @@ pub(crate) async fn prepare_plugins(
     choices: &crate::bundle::SessionChoices,
 ) -> anyhow::Result<LoadedPlugins> {
     let mut loaded = load_explicit_plugin_tools(roots).map_err(anyhow::Error::msg)?;
-    if choices.choices.is_empty() {
+    let saved = choices.choices.is_empty();
+    if saved && (choices.no_saved_languages || !roots.is_empty()) {
         return Ok(loaded);
     }
     // The capability registry alone cannot catch aliases or two explicit
@@ -773,7 +774,14 @@ pub(crate) async fn prepare_plugins(
         declarations.push((language.name().into(), language.id().into(), ()));
     }
     crate::language_routing::LanguageRoutes::checked(declarations).map_err(anyhow::Error::msg)?;
-    let root = crate::bundle::store_path(&choices.bundle_root)?;
+    let root = if saved {
+        let Ok(path) = crate::bundle::store_path(&None) else {
+            return Ok(loaded);
+        };
+        path
+    } else {
+        crate::bundle::store_path(&choices.bundle_root)?
+    };
     let choices = choices.choices.clone();
     let sources = discovery_sources(registry, roots, &loaded.packages);
     let token = tokio_util::sync::CancellationToken::new();
@@ -784,6 +792,33 @@ pub(crate) async fn prepare_plugins(
             .lock()
             .map_err(|_| anyhow::anyhow!("plugin registry unavailable"))?
             .clone();
+        if saved {
+            match talos_plugin::signed::session::bind_saved(
+                &root,
+                &sources,
+                capabilities,
+                Default::default(),
+                || token.is_cancelled(),
+            ) {
+                Ok(saved) => {
+                    for language in saved.unavailable {
+                        eprintln!(
+                            "Saved {} choice unavailable. Review bundle list and bundle remember.",
+                            language.name()
+                        );
+                    }
+                    if !saved.bindings.is_empty() {
+                        loaded.managed = saved.bindings;
+                        loaded.store = Some(root);
+                    }
+                }
+                Err(_) if token.is_cancelled() => anyhow::bail!("language preparation cancelled"),
+                Err(_) => eprintln!(
+                    "Saved languages unavailable. Check the local inventory with talos bundle list."
+                ),
+            }
+            return Ok(loaded);
+        }
         let requests: Vec<_> = choices
             .iter()
             .map(|(lang, s)| (*lang, s.as_str()))

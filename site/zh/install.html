@@ -39,20 +39,18 @@
     <main id="main" class="talos-main">
       <header class="talos-lead">
         <h1>安装</h1>
-        <p>
-          请选择与你平台匹配的安装方式。对于 v0.11.7，官方安装器和
-          release 压缩包是受支持的二进制入口。也可以从 crates.io 使用 Cargo install；
-          每个新版本的 registry 发布在 GitHub release 之后进行。
-        </p>
+        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.2</code> 时，请先在
+          <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
+          确认对应平台的附件已发布，再按下方示例指定完整标签。请使用本页的新版安装器，旧脚本可能自动选中预览版。</p>
       </header>
 
       <section>
         <h2>下载 release</h2>
-        <p>在 macOS 或 Linux 上安装最新 release：</p>
+        <p>在 macOS 或 Linux 上安装最新稳定版。</p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh</code></pre>
         </div>
-        <p>在 PowerShell 中安装最新 Windows x86_64 release：</p>
+        <p>在 PowerShell 中安装最新 Windows x86_64 稳定版。</p>
         <div class="talos-codeblock">
           <pre><code>iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)</code></pre>
         </div>
@@ -66,24 +64,22 @@
         </p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.7 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version</code></pre>
         </div>
         <p>Windows x86_64 PowerShell：</p>
         <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.11.7'
+          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION</code></pre>
         </div>
         <p>
-          请将 <code>v0.11.7</code> 替换为需要的 release tag。安装器会覆盖目标
-          安装目录中的二进制文件，但不会回退配置或会话数据。Talos 仍处于
-          pre-1.0；运行旧版本前建议备份 <code>~/.talos</code>，也可以设置
-          <code>TALOS_INSTALL_DIR</code>，在隔离目录中试用旧版本。需要恢复到
-          最新 release 时，清除 <code>TALOS_VERSION</code> 后重新执行默认安装
-          命令。指定 tag 或对应平台压缩包不存在时，安装会明确失败，不会静默
-          改装其他版本。
+          试用前请备份 <code>~/.talos</code> 和独立设置的插件存储。
+          <code>TALOS_INSTALL_DIR</code> 只改变程序位置。旧客户端可能拒绝新版策略、
+          已保存的语言选择或原生包记录，请使用独立测试存储。重装不会还原配置和会话。
+          清除 <code>TALOS_VERSION</code> 后重新运行默认命令即可恢复稳定版。
+          标签或对应平台的文件缺失时，安装会停止。
         </p>
         <p>
           安装器位于仓库的 <code>install/</code> 下，因为它们是面向用户的
@@ -177,8 +173,9 @@ talos --config-set providers.anthropic.api_key_env=ANTHROPIC_API_KEY</code></pre
 
       <section>
         <h2>使用 Cargo 安装</h2>
-        <p>用 <code>cargo info talos-cli@0.11.7</code> 确认 crates.io 已提供该版本后，执行下方命令。本地编译需要 Rust 工具链和平台构建工具。仓库采用 Rust 1.99.0。</p>
-        <div class="talos-codeblock"><pre><code>cargo install talos-cli --version '=0.11.7' --bin talos --locked
+        <p>此命令安装 crates.io 当前提供的稳定版。预览版请通过 GitHub Releases 获取。
+          本地编译需要平台构建工具，仓库固定使用 Rust 1.99.0。</p>
+        <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked
 talos --version</code></pre></div>
         <p>Cargo 默认安装到 <code>~/.cargo/bin</code>，请确保该目录在 PATH 中。若启动了其他安装版本，可在 Windows 用 <code>where.exe talos</code>、Unix 用 <code>command -v talos</code> 检查。</p>
       </section>
@@ -215,9 +212,9 @@ talos --version</code></pre></div>
 
       <section>
         <h2>按需下载和离线安装语言包</h2>
-        <p>在源码构建中运行 <code>talos bundle download --help</code> 查看如何单独获取 Rust 或 Python 包。先指定 HTTPS 仓库、确切版本和独立核实的根指纹，预览签名元数据。确认后才会下载所选文件。普通启动不会下载语言包。尚未提供生产根或正式地址。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">按需下载指南</a>。</p>
-        <p>源码候选只接受签名的 <code>.tbnd</code> 文件。旧 ZIP 候选需要重新打包，并使用新的测试目录。可用命令包括 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。v0.11.7 尚无这些命令。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
-        <p>源码构建可用 <code>talos bundle list</code> 离线检查托管插件包。重启后也可在 TUI 输入 <code>/plugins</code> 或打开 Desktop 实时模式的“设置”查看。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">本地发现与排除设置</a>。</p>
+        <p>在预览版中运行 <code>talos bundle download --help</code> 查看如何单独获取 Rust 或 Python 包。先指定 HTTPS 仓库、确切版本和独立核实的根指纹，预览签名元数据。确认后才会下载所选文件。普通启动不会下载语言包。尚未提供生产根或正式地址。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">按需下载指南</a>。</p>
+        <p>离线安装只接受签名的 <code>.tbnd</code> 文件。旧 ZIP 候选需要重新打包，并使用新的测试目录。可用命令包括 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
+        <p>预览版可用 <code>talos bundle list</code> 离线检查托管插件包。重启后也可在 TUI 输入 <code>/plugins</code> 或打开 Desktop 实时模式的“设置”查看。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">本地发现与排除设置</a>。</p>
       </section>
 
       <section>

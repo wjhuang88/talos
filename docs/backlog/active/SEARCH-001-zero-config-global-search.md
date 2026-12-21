@@ -13,6 +13,8 @@
 | Selected Iteration | None — Epic parents are not executable iterations |
 | Related | TOOL-009; CAP-001 / #466; ADR-072; NET-001 / #199; WEBFETCH-001; TOOL-012/013/014 |
 
+[SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) tracks the proposed provider migration using the shared #1189 delivery path. Intake only. Existing admission decisions remain in force.
+
 ## Collaboration Claim
 
 | Field | Value |
@@ -221,7 +223,7 @@ Separately governed [D3-T4/I333](SEARCH-001-D3-T4-bing-prepared-dual-host-integr
 
 | Track | Delivered scope | Remaining decision |
 |---|---|---|
-| [Hosted MCP / #848](SEARCH-001-D2-keyless-mcp-admission.md) | [I337](SEARCH-001-D2-T3-mcp-offline-observation.md) synthetic observation and [I339](SEARCH-001-D2-T4-mcp-bounded-execution.md) bounded execution. #1039 closed through #1280. | Exa and Parallel each lack admission evidence for distributed default access, output use, live compatibility, regional reachability and independence. |
+| [Hosted MCP / #848](SEARCH-001-D2-keyless-mcp-admission.md) | I337 synthetic observation, I339 bounded execution, and I364 supplier-specific offline contracts accepted. | NO-GO for Exa and Parallel default admission; #848 closes after owner-first publication. Access/output rights, deployed compatibility, regional reachability and independence remain unverified. #624 stays open; Auto and admission gates are unchanged. |
 | [Bing / #937](SEARCH-001-D3-bing-direct-html-feasibility.md) | [I335 / #1001](SEARCH-001-D3-T5-bing-dual-runtime.md) implemented the explicit opt-in transport after I333. | #1000 tracks access and output rights. #957 retains the real-region and default activation gates. The two Bing hosts count as one provider family. |
 
 #624 remains open. These deliveries add zero admitted default providers. The historical #644 decision and E/F/G/I gates remain unchanged.

@@ -38,6 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Fetch tags intact. A tag checkout can replace the local tag object
+          # with the event commit when checkout compares their different SHAs.
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Resolve immutable release source
         id: target
@@ -46,8 +49,15 @@ jobs:
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-][A-Za-z0-9.-]+)?$ ]]
           ref="refs/tags/$RELEASE_TAG"
-          test "$(git cat-file -t "$ref")" = tag
+          if [[ "$(git cat-file -t "$ref")" != tag ]]; then
+            echo "Expected an annotated tag at $ref" >&2
+            exit 1
+          fi
           commit=$(git rev-parse "$ref^{commit}")
+          if [[ "$GITHUB_EVENT_NAME" == push && "$commit" != "$GITHUB_SHA" ]]; then
+            echo "Release tag does not match the pushed commit" >&2
+            exit 1
+          fi
           git merge-base --is-ancestor "$commit" origin/main
           kit=$(bash scripts/plugin_testkit_required.sh afc34a40f7a0827646d05b1adf00091a618f6404 "$commit")
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
@@ -303,27 +313,43 @@ jobs:
       - name: Detect pre-release
         id: prerelease
         run: |
-          TAG="${RELEASE_TAG}"
-          if echo "$TAG" | grep -qE '^v[0-9]+(\.[0-9]+)*-(alpha|beta|rc|pre|dev)\.'; then
-            echo "is_prerelease=true" >> $GITHUB_OUTPUT
+          # The gate validated the tag against the workspace version.
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
           else
-            echo "is_prerelease=false" >> $GITHUB_OUTPUT
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build release notes
         env:
+          GH_TOKEN: ${{ github.token }}
           HAS_KIT: ${{ needs.gate.outputs.kit }}
           IS_PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           set -euo pipefail
           TAG="${RELEASE_TAG}"
-          PREVIOUS_TAG="$(git describe --abbrev=0 --match 'v*' HEAD^ || true)"
+          # Immutable failed tags have no release and must not truncate the comparison.
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')
+          PREVIOUS_TAG=""
+          while IFS= read -r previous; do
+            if grep -Fxq "$previous" <<< "$published"; then
+              PREVIOUS_TAG="$previous"
+              break
+            fi
+          done < <(git tag --merged HEAD^ --list 'v*' --sort=-creatordate)
           RELEASE_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           RAW_URL_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}"
           TAG_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/tag"
           COMMIT_URL_BASE="https://github.com/${GITHUB_REPOSITORY}/commit"
 
           format_commits() {
+            # Long release histories can exceed the release body limit.
+            local count
+            count=$(git rev-list --count "$@")
+            if (( count > 100 )); then
+              echo "See the comparison below for all $count commits."
+              return
+            fi
             git log --pretty=format:'%s%x09%h%x09%H' "$@" |
               sed -E 's/ \[model:[^]]+\]//g' |
               while IFS="$(printf '\t')" read -r subject short_hash full_hash || [ -n "$subject" ]; do
@@ -354,7 +380,7 @@ jobs:
             else
               echo "## Initial release"
               echo
-              format_commits "$TAG"
+              echo "https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}"
             fi
 
             echo
@@ -370,18 +396,15 @@ jobs:
             echo
             echo "Checksums: [\`checksum.sha256\`](${RELEASE_URL_BASE}/checksum.sha256)"
             echo
-            echo "### Install"
+            echo "### Install this exact version"
             echo
             echo '```bash'
             echo "# macOS / Linux"
-            echo "curl -fsSL ${RAW_URL_BASE}/install/install.sh | sh"
-            echo "# Install or roll back to this release"
             echo "curl -fsSL ${RAW_URL_BASE}/install/install.sh | TALOS_VERSION=${TAG} sh"
             echo '```'
             echo
             echo '```powershell'
             echo '# Windows (PowerShell)'
-            echo "irm ${RAW_URL_BASE}/install/install.ps1 | iex"
             echo "\$env:TALOS_VERSION = '${TAG}'; irm ${RAW_URL_BASE}/install/install.ps1 | iex; Remove-Item Env:TALOS_VERSION"
             echo '```'
             echo
@@ -398,5 +421,5 @@ jobs:
           PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           args=()
-          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease --latest=false); fi
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes-file RELEASE_BODY.md "${args[@]}" dist/*

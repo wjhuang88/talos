@@ -9,8 +9,11 @@ use std::{fs, path::PathBuf};
 mod discovery_tests;
 mod download_tests;
 mod metadata;
+mod native_tests;
 mod operations;
 mod policy_tests;
+mod review_tests;
+mod uninstall_tests;
 
 const ID: &str = "test-languages";
 const V1: &str = "0.1.9";

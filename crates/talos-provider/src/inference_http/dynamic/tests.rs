@@ -158,9 +158,10 @@ fn request(url: Url) -> Request {
 #[test]
 fn production_destination_requires_https_and_exact_request_identity() {
     let fixture = Fixture::new();
-    let approved = Url::parse("https://example.invalid:8443/inference?wire=one").unwrap();
-    let destination =
-        Destination::new(authority(fixture.binding), Method::POST, approved.clone()).unwrap();
+    let approved =
+        Url::parse("https://example.invalid:8443/inference?wire=one").expect("approved URL");
+    let destination = Destination::new(authority(fixture.binding), Method::POST, approved.clone())
+        .expect("approved destination");
     assert!(
         destination
             .seal(&authority(fixture.binding), request(approved))
@@ -177,7 +178,7 @@ fn production_destination_requires_https_and_exact_request_identity() {
             Destination::new(
                 authority(fixture.binding),
                 Method::POST,
-                Url::parse(url).unwrap()
+                Url::parse(url).expect("parse rejected destination")
             ),
             Err(AdmissionError::Destination)
         ));
@@ -193,7 +194,7 @@ fn production_destination_requires_https_and_exact_request_identity() {
         assert!(matches!(
             destination.seal(
                 &authority(fixture.binding),
-                request(Url::parse(url).unwrap())
+                request(Url::parse(url).expect("parse mismatched request URL"))
             ),
             Err(AdmissionError::Destination)
         ));
@@ -202,7 +203,10 @@ fn production_destination_requires_https_and_exact_request_identity() {
     let other = Fixture::new();
     let mut request = request(destination.url.clone());
     assert!(matches!(
-        destination.seal(&authority(other.binding), request.try_clone().unwrap()),
+        destination.seal(
+            &authority(other.binding),
+            request.try_clone().expect("clone replayable request")
+        ),
         Err(AdmissionError::Destination)
     ));
     *request.method_mut() = Method::GET;
@@ -232,7 +236,10 @@ async fn dynamic_wire_positive_and_destination_substitution() {
         .expect(0)
         .create_async()
         .await;
-    let sender = Sender::new(Destination::fixture(fixture.binding, endpoint(&a)).unwrap()).unwrap();
+    let sender = Sender::new(
+        Destination::fixture(fixture.binding, endpoint(&a)).expect("loopback destination"),
+    )
+    .expect("build sender");
     let (_cancel, signal) = cancellation_pair();
     let result = sender
         .send(
@@ -273,8 +280,10 @@ async fn dynamic_rejections_never_send() {
             .expect(0)
             .create_async()
             .await;
-        let sender =
-            Sender::new(Destination::fixture(fixture.binding, endpoint(&a)).unwrap()).unwrap();
+        let sender = Sender::new(
+            Destination::fixture(fixture.binding, endpoint(&a)).expect("loopback destination"),
+        )
+        .expect("build sender");
         let (cancel, signal) = cancellation_pair();
         let mut expires = deadline();
         let mut req = request(endpoint(&a));
@@ -293,7 +302,7 @@ async fn dynamic_rejections_never_send() {
                 fixture
                     .resolver
                     .revoke_profile(fixture.spec.profile)
-                    .unwrap();
+                    .expect("revoke profile");
                 CredentialError::Revoked
             }
             3 => {
@@ -304,7 +313,7 @@ async fn dynamic_rejections_never_send() {
                 fixture
                     .resolver
                     .invalidate_if_current(fixture.binding, lease)
-                    .unwrap();
+                    .expect("invalidate current lease");
                 CredentialError::Stale
             }
             5 | 6 => {
@@ -383,7 +392,10 @@ async fn dynamic_redirect_does_not_forward_bearer_or_read_body() {
         .expect(1)
         .create_async()
         .await;
-    let sender = Sender::new(Destination::fixture(fixture.binding, endpoint(&a)).unwrap()).unwrap();
+    let sender = Sender::new(
+        Destination::fixture(fixture.binding, endpoint(&a)).expect("loopback destination"),
+    )
+    .expect("build sender");
     let (_cancel, signal) = cancellation_pair();
     let error = sender
         .send(
@@ -824,9 +836,11 @@ async fn independent_tenant_resource_issuer_and_exchange_substitutions_never_sen
     let mut approved = authority(fixture.binding);
     approved.exchange = endpoint(&b);
     let origin = endpoint(&a);
-    let sender =
-        Sender::new(Destination::fixture_with_authority(approved.clone(), origin.clone()).unwrap())
-            .unwrap();
+    let sender = Sender::new(
+        Destination::fixture_with_authority(approved.clone(), origin.clone())
+            .expect("enroll approved authority"),
+    )
+    .expect("build sender");
     let forbidden_a = a
         .mock("POST", mockito::Matcher::Any)
         .expect(0)
@@ -848,11 +862,12 @@ async fn independent_tenant_resource_issuer_and_exchange_substitutions_never_sen
             ..approved.clone()
         },
         Authority {
-            issuer: Url::parse("https://other-issuer.invalid").unwrap(),
+            issuer: Url::parse("https://other-issuer.invalid").expect("alternate issuer URL"),
             ..approved.clone()
         },
         Authority {
-            exchange: Url::parse("https://other-exchange.invalid/token").unwrap(),
+            exchange: Url::parse("https://other-exchange.invalid/token")
+                .expect("alternate exchange URL"),
             ..approved.clone()
         },
     ] {
@@ -917,14 +932,14 @@ async fn independent_tenant_resource_issuer_and_exchange_substitutions_never_sen
 fn production_enrollment_rejects_untrusted_acquisition_urls() {
     let fixture = Fixture::new();
     let approved = authority(fixture.binding);
-    let inference = Url::parse("https://inference.invalid/v1").unwrap();
+    let inference = Url::parse("https://inference.invalid/v1").expect("inference URL");
     for url in [
         "http://issuer.invalid",
         "http://127.0.0.1/token",
         "https://user@issuer.invalid",
         "https://exchange.invalid/token#fragment",
     ] {
-        let url = Url::parse(url).unwrap();
+        let url = Url::parse(url).expect("parse authority test URL");
         for alternate in [
             Authority {
                 issuer: url.clone(),
@@ -957,8 +972,10 @@ async fn request_route_and_forbidden_header_substitutions_never_send() {
     let mut a = mockito::Server::new_async().await;
     let mut b = mockito::Server::new_async().await;
     let origin = endpoint(&a);
-    let sender =
-        Sender::new(Destination::fixture(fixture.binding, origin.clone()).unwrap()).unwrap();
+    let sender = Sender::new(
+        Destination::fixture(fixture.binding, origin.clone()).expect("loopback destination"),
+    )
+    .expect("build sender");
     let forbidden_a = a
         .mock("POST", mockito::Matcher::Any)
         .expect(0)
@@ -1039,8 +1056,10 @@ async fn buffered_selection_rejects_payload_and_header_substitution() {
     let origin = endpoint(&server);
     let approved = request(origin.clone());
     let headers = approved.headers().clone();
-    let sender =
-        Sender::new(Destination::fixture(fixture.binding, origin.clone()).unwrap()).unwrap();
+    let sender = Sender::new(
+        Destination::fixture(fixture.binding, origin.clone()).expect("loopback destination"),
+    )
+    .expect("build sender");
     let forbidden = server
         .mock("POST", mockito::Matcher::Any)
         .expect(0)
@@ -1125,7 +1144,10 @@ async fn configured_endpoint_selection_cannot_expand_dynamic_enrollment() {
     let lease = fixture.lease().await;
     let mut a = mockito::Server::new_async().await;
     let mut b = mockito::Server::new_async().await;
-    let sender = Sender::new(Destination::fixture(fixture.binding, endpoint(&a)).unwrap()).unwrap();
+    let sender = Sender::new(
+        Destination::fixture(fixture.binding, endpoint(&a)).expect("loopback destination"),
+    )
+    .expect("build sender");
     let mut config = Config {
         provider: "fixture".into(),
         model: "fixture".into(),
@@ -1260,18 +1282,20 @@ fn catalog_route_requires_independent_path_enrollment() {
         .expect("adapter")
         .request_preview(&[])
         .expect("preview");
-    let url = Url::parse(preview["url"].as_str().expect("preview URL")).unwrap();
+    let url = Url::parse(preview["url"].as_str().expect("preview URL")).expect("parse preview URL");
     assert_eq!(url.as_str(), "https://zenmux.ai/api/anthropic/v1/messages");
 
     let fixture = Fixture::new();
     let binding = fixture.binding;
-    let original = Url::parse("https://zenmux.ai/api/v1/messages").unwrap();
-    let grant = Destination::new(authority(binding), Method::POST, original.clone()).unwrap();
+    let original = Url::parse("https://zenmux.ai/api/v1/messages").expect("original ZenMux URL");
+    let grant = Destination::new(authority(binding), Method::POST, original.clone())
+        .expect("original grant");
     assert!(grant.seal(&authority(binding), request(original)).is_ok());
     assert!(matches!(
         grant.seal(&authority(binding), request(url.clone())),
         Err(AdmissionError::Destination)
     ));
-    let enrolled = Destination::new(authority(binding), Method::POST, url.clone()).unwrap();
+    let enrolled = Destination::new(authority(binding), Method::POST, url.clone())
+        .expect("enroll preview destination");
     assert!(enrolled.seal(&authority(binding), request(url)).is_ok());
 }

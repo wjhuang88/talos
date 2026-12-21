@@ -40,6 +40,14 @@ fn admit(roots: &[PathBuf]) -> Result<Arc<SessionLanguages>, String> {
     take_explicit_languages(&mut batch)?.ok_or_else(|| "no explicit inputs".into())
 }
 
+// Keep withdrawal distinct from a single failed guest call.
+pub(crate) fn failing_rust(root: &Path) -> (Arc<SessionLanguages>, impl FnOnce()) {
+    let package = fixture(root, "other-rust", "rust", "unreachable");
+    let routes = admit(&[package]).expect("admit an alternate Rust provider");
+    let active = routes.clone();
+    (routes, move || active.owners[0].stop().expect("stop"))
+}
+
 #[test]
 fn duplicate_alias_and_failed_admission_leave_the_running_selection_untouched() {
     let root = tempfile::tempdir().expect("root");
@@ -84,6 +92,7 @@ async fn mixed_language_conflicts_are_rejected_before_inspecting_the_store() {
     let selection = crate::bundle::SessionChoices {
         bundle_root: Some(root.path().join("unavailable")),
         choices: vec![(Language::Rust, "0".repeat(64))],
+        ..Default::default()
     };
     let alias = fixture(root.path(), "alias", "rs", "i64.const 0");
     let rust = fixture(root.path(), "local", "rust", "i64.const 0");

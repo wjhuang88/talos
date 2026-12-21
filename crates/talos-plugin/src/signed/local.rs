@@ -170,11 +170,60 @@ pub(super) fn lock(root: &Path, id: &str) -> Result<File> {
         .create(true)
         .truncate(false)
         .open(path)?;
-    match writer.try_lock() {
-        Ok(()) => Ok(writer),
-        Err(std::fs::TryLockError::WouldBlock) => Err(Error::Busy),
-        Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
+    writer.try_lock().map_err(lock_error)?;
+    Ok(writer)
+}
+
+// Interactive consent covered a clean absence. A directory created by
+// another installer (even an empty or abandoned one) invalidates the choice.
+pub(super) fn first_lock(root: &Path, id: &str) -> Result<File> {
+    mkdir(root)?;
+    let base = root.join(id);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(&base)?;
     }
+    #[cfg(not(unix))]
+    fs::create_dir(&base)?;
+    let writer = private_options()
+        .read(true)
+        .create_new(true)
+        .open(base.join("install.lock"))?;
+    writer.try_lock().map_err(lock_error)?;
+    Ok(writer)
+}
+
+fn lock_error(error: std::fs::TryLockError) -> Error {
+    match error {
+        std::fs::TryLockError::WouldBlock => Error::Busy,
+        std::fs::TryLockError::Error(e) => Error::Io(e),
+    }
+}
+
+pub(super) fn shared_lock(path: &Path) -> Result<File> {
+    if !file(path)? {
+        return Err(std::io::Error::from(ErrorKind::NotFound).into());
+    }
+    let lock = File::open(path)?;
+    if !lock.metadata()?.is_file() {
+        return Err(Error::Path);
+    }
+    lock.try_lock_shared().map_err(lock_error)?;
+    Ok(lock)
+}
+
+// Uninstall cannot create a missing lock or wait for a user to close a session.
+pub(super) fn exclusive_lock(path: &Path) -> Result<File> {
+    if !file(path)? {
+        return Err(Error::State);
+    }
+    let lock = OpenOptions::new().read(true).write(true).open(path)?;
+    if !lock.metadata()?.is_file() {
+        return Err(Error::Path);
+    }
+    lock.try_lock().map_err(lock_error)?;
+    Ok(lock)
 }
 
 pub(super) fn read(path: &Path, limit: usize, guard: &Guard<'_>) -> Result<Vec<u8>> {
@@ -261,18 +310,19 @@ pub(super) fn remove_file(path: &Path) -> Result<()> {
 }
 
 // Only the lock holder may reuse these reserved staging names.
-pub(super) fn replace(
+pub(super) fn replace<G>(
     path: &Path,
     bytes: &[u8],
     guard: &Guard<'_>,
-    before_commit: impl FnOnce() -> Result<()>,
+    before_commit: impl FnOnce() -> Result<G>,
 ) -> Result<()> {
     let temp = path.with_extension("pending");
     remove_file(&temp)?;
     file(path)?;
     write(&temp, bytes, guard)?;
     guard.check()?;
-    before_commit()?;
+    // Keep any publication reservation through the atomic selection change.
+    let _permit = before_commit()?;
     fs::rename(&temp, path)?;
     Ok(())
 }

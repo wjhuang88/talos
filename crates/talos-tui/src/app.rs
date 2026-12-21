@@ -142,6 +142,7 @@ pub struct Tui {
     observed_approval_rx: Option<mpsc::UnboundedReceiver<crate::ObservedApprovalRequest>>,
     observed_approval: Option<crate::observed_approval::ObservedResponder>,
     user_input_tx: Option<mpsc::UnboundedSender<UserInput>>,
+    language: crate::language::Panel,
     /// Logical output awaiting the next application-owned transcript commit.
     pending_transcript: Vec<TranscriptBlock>,
     transcript: TranscriptStore,
@@ -234,6 +235,18 @@ impl Tui {
         Ok(tui)
     }
 
+    /// Snapshot background-only routes at the start of each live stream.
+    /// Paint plain text immediately and apply colors only to the same block.
+    /// Replaying a transcript never dispatches work to these providers.
+    pub fn set_background_highlights(
+        &mut self,
+        snapshot: impl Fn() -> Vec<(talos_text::LanguageId, talos_text::SharedLanguageProvider)>
+        + Send
+        + 'static,
+    ) {
+        self.stream_render.background_highlights(snapshot);
+    }
+
     pub fn new() -> io::Result<Self> {
         let _ = crossterm::terminal::disable_raw_mode();
 
@@ -247,6 +260,7 @@ impl Tui {
             ui_output_rx: None,
             observed_approval_rx: None,
             observed_approval: None,
+            language: Default::default(),
             user_input_tx: None,
             pending_transcript: Vec::new(),
             transcript: TranscriptStore::default(),
@@ -304,6 +318,7 @@ impl Tui {
             ui_output_rx: None,
             observed_approval_rx: None,
             observed_approval: None,
+            language: Default::default(),
             user_input_tx,
             pending_transcript: Vec::new(),
             transcript: TranscriptStore::default(),
@@ -356,6 +371,14 @@ impl Tui {
         self.observed_approval_rx = Some(rx);
     }
 
+    /// Attach the local language handler. Its channel never carries chat messages.
+    pub fn set_language_handler(
+        &mut self,
+        handler: impl FnMut(&str, bool) -> crate::language::Request + Send + 'static,
+    ) {
+        self.language.handler = Some(Box::new(handler));
+    }
+
     pub fn set_ui_output_rx(&mut self, rx: mpsc::UnboundedReceiver<UiOutput>) {
         self.ui_output_rx = Some(rx);
     }
@@ -399,6 +422,7 @@ impl Tui {
         use talos_conversation::ToolCallDisplay;
         use talos_core::tool::ToolProvenance;
 
+        self.stream_render.replaying = true;
         let mut pending_tool_names: Vec<String> = Vec::new();
 
         for message in history {
@@ -500,6 +524,7 @@ impl Tui {
                 _ => {}
             }
         }
+        self.stream_render.replaying = false;
     }
 
     pub fn toggle_skill_sidebar(&mut self) {
@@ -672,6 +697,8 @@ impl Tui {
             Observed(Option<crate::ObservedApprovalRequest>),
             Stream(Option<String>),
             ApprovalClosed,
+            Highlight(Option<crate::app_stream::HighlightUpdate>),
+            Language,
             Queued,
             Git(Option<crate::git_snapshot_worker::ScanResult>),
             GitChanged(Option<crate::git_watch::State>),
@@ -679,6 +706,18 @@ impl Tui {
         let mut output_open = true;
         loop {
             dirty |= self.retire_closed_approval();
+            if self.language.active()
+                && (self.state.should_exit
+                    || !matches!(self.state.approval_state, ApprovalState::Hidden)
+                    || self.state.slash_menu.is_open)
+            {
+                if self.state.should_exit {
+                    self.language.close();
+                } else {
+                    self.language.interrupt();
+                }
+                dirty = true;
+            }
             if dirty
                 && (self.state.should_exit
                     || stream_frame_deadline.is_none_or(|deadline| scheduling::now() >= deadline))
@@ -813,6 +852,8 @@ impl Tui {
                     }
                 } => Wake::Git(result),
                 _ = scheduling::wait_until(deadline) => Wake::Deadline,
+                _ = self.language.changed() => Wake::Language,
+                update = self.stream_render.next_highlight() => Wake::Highlight(update),
                 event = event_stream.next() => Wake::Input(event),
                 output = ui_output_rx.recv(), if output_open && !queued => Wake::Output(output),
                 request = async {
@@ -943,7 +984,12 @@ impl Tui {
                             .as_ref()
                             .map(|_| self.history_scroll.clone());
                         git_refresh_requested |= matches!(event, Event::FocusGained);
+                        let private = self.language.active();
                         let exit = self.handle_input_event(&event);
+                        if private && !self.language.active() {
+                            // Discard the rest of this private batch before returning to chat.
+                            break;
+                        }
                         if previous_scroll
                             .as_ref()
                             .is_some_and(|previous| *previous != self.history_scroll)
@@ -1036,6 +1082,16 @@ impl Tui {
                         }
                     }
                     dirty = true;
+                }
+                Wake::Highlight(update) => {
+                    if let Some(update) = update {
+                        self.commit_pending_transcript()?;
+                        dirty |= self.transcript.highlight(update);
+                    }
+                }
+                Wake::Language => {
+                    dirty = true;
+                    stream_frame_deadline = None;
                 }
                 Wake::ApprovalClosed => {
                     dirty |= self.retire_closed_approval();

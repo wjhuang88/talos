@@ -59,6 +59,23 @@ The model override wins over the provider override. To roll that model back to C
 corresponding `protocol` keys from TOML; `config unset` retains its existing provider/credential-only
 scope. The `/connect` custom-provider wizard offers all three adapters and defaults to Chat.
 
+## Chat Completions tool calls
+
+For `openai-chat`, Talos joins `function.arguments` fragments in arrival order for each
+`delta.tool_calls[].index`. The first nonempty `id` and `function.name` may arrive in separate
+fragments. Repeating either value, omitting it, or sending `null` or `""` preserves the known
+identity. The first nonempty name starts the call once. If no ID arrives, Talos uses
+`call_<index>` to pair the tool result with the call.
+
+Send an explicit index on every fragment of parallel calls, even when two calls have the same
+name. A gateway streaming a single call may omit the index or send `null`. Talos uses the sole
+known index, or 0 if the first fragment has no index. The response must then stay on that one
+index. [Conflicts and ambiguous fragments](PROVIDER-TERMINAL-OUTCOMES.md#tool-continuation-failures)
+stop the response before tool dispatch.
+
+Talos emits completed native calls in index order. Both `finish_reason=tool_calls` and a lone
+`[DONE]` finish a tool response with `ToolUse`. Receiving both signals emits each call just once.
+
 ## Responses Contract
 
 The dedicated adapter sends `POST /v1/responses` against the default OpenAI API root, or appends

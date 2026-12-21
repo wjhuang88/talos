@@ -28,9 +28,37 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 ## Current Decision Gates
 
+[ADR-139](139-tool-redirect-confirmation.md) was accepted in #1398 for [I391](../iterations/I391-confirm-http-redirect.md) under #1389. Each HTTP 302 in the three ordinary tools requires a new user decision before the next request. System-managed downloads retain their own policy.
+
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Proposed | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) requires reviewed [#1321](https://github.com/wjhuang88/talos/pull/1321) merge. |
+| [153: Direct GitHub Releases delivery](153-direct-releases.md) | Proposed for I406 | #1189 on-demand language installation and producer cutover. |
+| [152: Release signed store locks](152-signed-store-locks.md) | Accepted in #1444, implementation paused under #1447 | #1189 [I404](../iterations/I404-signed-store-locks.md) scopes explicit Unix unlock to the final owner in the acquiring process. |
+| [151: Released language checks](151-released-language-check.md) | Accepted in #1441 | #1189 [I403](../iterations/I403-released-language-check.md) checks the reviewed public files against host consumers offline. |
+| [150: Review preview applications](150-preview-publisher-review.md) | Accepted in #1436 | #1189 [I401](../iterations/I401-preview-publisher-review.md) checks developer proofs and local admission separately from installed trust. |
+| [149: Bound portable version history](149-portable-history.md) | Accepted in #1432 | #1189 [I400](../iterations/I400-portable-history.md) preserves the removal inventory limit at install time. |
+| [148: Interrupt one WASM language probe](148-wasm-cancellation.md) | Accepted in #1430 | #1189 [I399](../iterations/I399-wasm-cancellation.md) exercises cancellation and cleanup in the Kit. |
+| [147: Use reviewed GitHub snapshots in the TUI](147-tui-snapshots.md) | Accepted in #1424 | #1189 [I398](../iterations/I398-tui-snapshots.md) separates the tag and package version. |
+| [146: Check recorded helper exchanges](146-helper-protocol.md) | Accepted in #1421 | #1189 [I397](../iterations/I397-helper-protocol.md) checks offline messages with the host and Kit. |
+| [145: Select a GitHub snapshot](145-snapshot-download.md) | Accepted in #1419 at `c06713bd` | #1189 [I396](../iterations/I396-snapshot-download.md) lets a download name an index separately from its target. |
+| [144: Signed metadata refresh](144-bundle-refresh.md) | Accepted in #1417 at `c0970429` | #1189 [I395](../iterations/I395-bundle-refresh.md) for an explicit renewal or withdrawal of an installed language. |
+| [143: Allocator neutrality](143-allocator-neutrality.md) | Accepted on reviewed #1414 merge | #1414 decision-only; host allocator choice and explicit memory ownership; no runtime or native execution authorization. |
+| [138: GitHub Release assets](138-github-bundle-delivery.md) | Accepted | #1189 [I389](../iterations/I389-github-releases.md) for automatic GitHub asset retrieval and independent validation. |
+| [137: Signed offline native Bundles](137-native-offline.md) | Accepted | #1189 [I388](../iterations/I388-native-offline.md) under #1387 for automatic host matching, inactive storage and rollback. No native execution. |
+| [142: Installed languages in Desktop](142-desktop-languages.md) | Accepted | #1189 [I394](../iterations/I394-desktop-languages.md) for explicit per-task decisions under #1407. |
+| [141: Installed languages in the SDK](141-sdk-languages.md) | Accepted | #1189 [I393](../iterations/I393-sdk-languages.md) for one explicitly approved runtime under claim #1403. |
+| [140: Saved language choices](140-saved-languages.md) | Accepted | #1189 [I392](../iterations/I392-saved-languages.md) for operator-approved restart and first use in CLI and TUI. |
+| [136: Static native TBND inspection](136-native-tbnd-inspection.md) | Accepted | #1189 [I387](../iterations/I387-native-tbnd-inspection.md) under [#1382](https://github.com/wjhuang88/talos/pull/1382) covers helper, CLI and service checks without installation or execution. |
+| [135: Consecutive identical tool calls](135-consecutive-tool-calls.md) | Accepted | [I386](../iterations/I386-repeated-tool-calls.md) allows twenty identical checks and resets after an intervening call. |
+| [134: Windows command console allocation](134-windows-command-console.md) | Proposed | #1363 [I384](../iterations/I384-windows-console-visibility.md) covers non-interactive commands in a host without a console. |
+| [133: Interactive language request](133-language-request.md) | Accepted | #1189 [I385](../iterations/I385-language-request.md) under [#1369](https://github.com/wjhuang88/talos/pull/1369) covers local route inspection and a separate choice for one inactive install. |
+| [132: Bounded tool results and continuation](132-tool-output-continuation.md) | Accepted | #1338 [I383](../iterations/I383-tool-output-continuation.md) under [#1366](https://github.com/wjhuang88/talos/pull/1366) covers file pages and command diagnostics. |
+| [131: Installed language publisher](131-installed-publisher.md) | Accepted | #1189 [I382](../iterations/I382-installed-publisher.md) covers offline comparison with an empty shipping table under [#1360](https://github.com/wjhuang88/talos/pull/1360). |
+| [130: Immediate feedback on repeated tool failures](130-tool-failure-feedback.md) | Accepted | #1346 [I381](../iterations/I381-tool-failure-feedback.md) effective with #1348 at `e890466e`. |
+| [129: One approved alternate for language downloads](129-language-mirror.md) | Accepted | #1189 [I380](../iterations/I380-language-mirror.md) under [#1345](https://github.com/wjhuang88/talos/pull/1345), [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982`. |
+| [128: Remove the fixed tool count stop](128-turn-tool-count.md) | Accepted | #1336 [I378](../iterations/I378-turn-tool-count.md) effective in #1337, implemented in #1342. |
+| [127: Local revocation across language calls](127-managed-language-revocation.md) | Accepted | #1189 [I376](../iterations/I376-managed-language-revocation.md) effective with #1333 at `ae4ef683`. |
+| [126: Explicit uninstall of a signed Bundle](126-managed-bundle-uninstall.md) | Accepted | #1189 [I375](../iterations/I375-managed-bundle-uninstall.md) effective with #1321 at `5c464185`. |
 | [125: Explicit session use of installed languages](125-managed-language-session.md) | Accepted | #1189 [I374](../iterations/I374-managed-language-session.md) effective with #1318 at `b5faf6b0`. |
 | [124: Operator changes to Bundle exclusions](124-bundle-policy.md) | Accepted | #1189 explicit policy updates in [I373](../iterations/I373-bundle-policy.md) under #1316. No removal or activation. |
 | [123: Local language capabilities](123-language-capabilities.md) | Accepted | #616 local language inventory in [I372](../iterations/I372-language-capabilities.md). No provider execution or download. |

@@ -49,6 +49,8 @@ enum Reply {
 #[derive(Clone, Copy)]
 struct Fixture {
     tool: &'static str,
+    protocol_version: &'static str,
+    initialize_reply: Reply,
     list_shape: ListShape,
     list_reply: Reply,
     call_reply: Reply,
@@ -124,7 +126,7 @@ async fn spawn_fixture_with_control(
             }
             match method.as_str() {
                 "initialize" => {
-                    assert!(request["params"]["protocolVersion"].is_string());
+                    assert_eq!(request["params"]["protocolVersion"], "2025-11-25");
                 }
                 "notifications/initialized" => {
                     assert!(request.get("id").is_none());
@@ -160,7 +162,7 @@ async fn spawn_fixture_with_control(
             }
 
             let reply = match method.as_str() {
-                "initialize" => Reply::Json,
+                "initialize" => fixture.initialize_reply,
                 "tools/list" => fixture.list_reply,
                 "tools/call" => fixture.call_reply,
                 _ => unreachable!(),
@@ -170,7 +172,7 @@ async fn spawn_fixture_with_control(
             }
             let result = match method.as_str() {
                 "initialize" => serde_json::json!({
-                    "protocolVersion": "2024-11-05",
+                    "protocolVersion": fixture.protocol_version,
                     "capabilities": { "tools": {} },
                     "serverInfo": { "name": "synthetic", "version": "1" }
                 }),
@@ -183,15 +185,15 @@ async fn spawn_fixture_with_control(
             write_rpc_response(&mut socket, id, result, reply, Some(&local_redirect)).await;
         }
 
-        if matches!(fixture.list_reply, Reply::Redirect)
+        if (request_count == 1 || matches!(fixture.list_reply, Reply::Redirect))
             && let Ok(Ok((mut socket, _))) =
                 tokio::time::timeout(Duration::from_millis(100), listener.accept()).await
         {
             let (request, _) = read_fixture_request(&mut socket)
                 .await
-                .expect("read local redirect-sink request");
+                .expect("read unexpected follow-up request");
             methods.push(format!(
-                "redirect-followed:{}",
+                "unexpected:{}",
                 request["method"].as_str().unwrap_or("unknown")
             ));
         }
@@ -286,7 +288,10 @@ async fn write_rpc_response(
         id
     };
     let (content_type, body) = match reply {
-        Reply::MalformedJson => ("application/json", b"{".to_vec()),
+        Reply::MalformedJson => (
+            "application/json",
+            br#"{"synthetic private body":"#.to_vec(),
+        ),
         Reply::MalformedSse => ("text/event-stream", b"event: message\ndata: {\n\n".to_vec()),
         Reply::Partial => {
             let body = serde_json::to_vec(&serde_json::json!({
@@ -455,6 +460,8 @@ fn sanitized_result_count(result: &Value) -> Option<usize> {
 fn fixture(tool: &'static str) -> Fixture {
     Fixture {
         tool,
+        protocol_version: "2024-11-05",
+        initialize_reply: Reply::Json,
         list_shape: ListShape::Pinned,
         list_reply: Reply::Json,
         call_reply: Reply::Json,
@@ -568,6 +575,41 @@ async fn unexpected_or_drifted_tools_never_reach_the_call_path() {
 }
 
 #[tokio::test]
+async fn http_initialization_rejects_bad_replies_before_acknowledgement() {
+    for (version, reply, diagnostic) in [
+        (
+            "2026-07-28",
+            Reply::Json,
+            "Unsupported MCP protocol version",
+        ),
+        (
+            "2099-01-01",
+            Reply::Json,
+            "Unsupported MCP protocol version",
+        ),
+        (
+            "2025-11-25",
+            Reply::MalformedJson,
+            "Invalid MCP HTTP response",
+        ),
+        ("2025-11-25", Reply::Http(403), "HTTP 403"),
+    ] {
+        let mut fixture = fixture("web_search_exa");
+        fixture.protocol_version = version;
+        fixture.initialize_reply = reply;
+        let (url, server) = spawn_fixture(fixture, 1).await;
+        let error = offline_transport(url)
+            .initialize()
+            .await
+            .expect_err("rejected initialization")
+            .to_string();
+        assert_eq!(server.await.expect("fixture task"), expected_steps(1));
+        assert!(!error.contains("synthetic private body"));
+        assert!(error.contains(diagnostic), "{version} {reply:?}: {error}");
+    }
+}
+
+#[tokio::test]
 async fn malformed_responses_ids_http_errors_redirects_and_budgets_are_bounded() {
     for reply in [
         Reply::MalformedJson,
@@ -595,10 +637,11 @@ async fn malformed_responses_ids_http_errors_redirects_and_budgets_are_bounded()
             .await
             .expect_err("malformed fixture response must fail")
             .to_string();
+        assert!(!error.contains("synthetic private body"));
         let diagnostic = match reply {
-            Reply::MalformedJson | Reply::Partial | Reply::Oversized | Reply::WrongId => {
-                "timed out calling 'tools/list'".to_string()
-            }
+            Reply::MalformedJson | Reply::Oversized => "Invalid MCP HTTP response".to_string(),
+            Reply::Partial => "MCP HTTP transport failed".to_string(),
+            Reply::WrongId => "timed out calling 'tools/list'".to_string(),
             Reply::MalformedSse => "Transport closed".to_string(),
             Reply::RpcError => "synthetic RPC error".to_string(),
             Reply::Http(status) => format!("HTTP {status}"),
@@ -609,13 +652,6 @@ async fn malformed_responses_ids_http_errors_redirects_and_budgets_are_bounded()
         let methods = server.await.expect("fixture task");
         assert_eq!(methods, expected_steps(3));
         assert!(methods.len() <= 3, "failed listing must not call any tool");
-        if matches!(reply, Reply::Redirect) {
-            assert!(
-                !methods
-                    .iter()
-                    .any(|method| method.starts_with("redirect-followed:"))
-            );
-        }
     }
 }
 

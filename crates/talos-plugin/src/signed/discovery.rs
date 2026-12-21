@@ -103,6 +103,8 @@ pub enum Evidence {
     Verified,
     /// Absent from a complete inventory.
     Missing,
+    /// A durable removal record, regardless of remaining bytes or policy.
+    Removed,
     /// Lock, selection, record or trust progress incomplete.
     Incomplete,
     /// Contention or evidence changed during inspection.
@@ -189,7 +191,18 @@ pub struct Report {
 /// Perform one blocking inspection. Pass None for managed-only inspection or
 /// Some for the caller's current session registrations. Discard late results.
 pub fn inspect(root: &Path, session: Option<&[Source]>, cancelled: impl Fn() -> bool) -> Report {
-    scan(
+    inspect_with_choices(root, session, cancelled).0
+}
+
+/// Return the inventory and names with a saved record in that same snapshot.
+/// None means the inventory was inconclusive. A saved record can be stale,
+/// excluded or expired and never grants session use on its own.
+pub fn inspect_with_choices(
+    root: &Path,
+    session: Option<&[Source]>,
+    cancelled: impl Fn() -> bool,
+) -> (Report, Option<Vec<Language>>) {
+    scan_choices(
         root,
         session,
         &cancelled,
@@ -198,6 +211,7 @@ pub fn inspect(root: &Path, session: Option<&[Source]>, cancelled: impl Fn() -> 
     )
 }
 
+#[cfg(test)]
 pub(super) fn scan(
     root: &Path,
     session: Option<&[Source]>,
@@ -205,6 +219,16 @@ pub(super) fn scan(
     budget: Budget,
     timeout: Duration,
 ) -> Report {
+    scan_choices(root, session, cancelled, budget, timeout).0
+}
+
+fn scan_choices(
+    root: &Path,
+    session: Option<&[Source]>,
+    cancelled: &dyn Fn() -> bool,
+    budget: Budget,
+    timeout: Duration,
+) -> (Report, Option<Vec<Language>>) {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let guard = Guard {
             start: Instant::now(),
@@ -220,6 +244,7 @@ pub(super) fn scan(
             issues: BTreeSet::new(),
             rows: Vec::new(),
         };
+        let mut saved = Vec::new();
         if let Err(error) = inventory::collect(
             root,
             session.unwrap_or_default(),
@@ -227,8 +252,10 @@ pub(super) fn scan(
             &mut report,
             |_, _, _, _| Ok(()),
         )
-        .and_then(|_| guard.check())
-        {
+        .and_then(|(views, _)| {
+            saved.extend(views.iter().filter_map(|v| v.saved));
+            guard.check()
+        }) {
             report.issue(&error, Issue::Inventory);
         }
         report.finish();
@@ -236,12 +263,18 @@ pub(super) fn scan(
             report.issues.insert(Issue::Cancelled);
             report.finish();
         }
-        report
+        let choices = report.issues.is_empty().then_some(saved);
+        (report, choices)
     }))
-    .unwrap_or_else(|_| Report {
-        managed_only: session.is_none(),
-        issues: BTreeSet::from([Issue::Dependency]),
-        rows: vec![],
+    .unwrap_or_else(|_| {
+        (
+            Report {
+                managed_only: session.is_none(),
+                issues: BTreeSet::from([Issue::Dependency]),
+                rows: vec![],
+            },
+            None,
+        )
     })
 }
 
@@ -357,6 +390,7 @@ impl Report {
             });
             row.eligible = (complete && row.source == Kind::Managed).then_some(
                 row.evidence == Evidence::Verified
+                    && row.carrier == Some("wasm")
                     && row.exclusion.is_none()
                     && row.conflict == Some(false),
             );

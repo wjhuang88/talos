@@ -165,8 +165,8 @@ impl PluginLifecycle {
             .unwrap_or(PluginState::Stopped)
     }
 
-    // A verified, already probed in-memory guest has no legacy manifest,
-    // package directory or raw language_provider available to callers.
+    // Register the static capability only. The managed wrapper owns the ABI
+    // probe (possibly deferred), the version lease and all executable handles.
     #[cfg(all(feature = "signed-bundles", feature = "code-intelligence"))]
     pub(crate) fn managed_language(
         registry: Arc<Mutex<CapabilityRegistry>>,

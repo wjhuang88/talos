@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import stat
 
 
 TARGETS = (
@@ -13,6 +14,24 @@ TARGETS = (
     "aarch64-apple-darwin",
     "x86_64-pc-windows-msvc",
 )
+MAX_RECORD_BYTES = 64 * 1024
+
+
+def read_record(metadata):
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate field")
+        return fields
+
+    with metadata.open("rb") as stream:
+        raw = stream.read(MAX_RECORD_BYTES + 1)
+    if len(raw) > MAX_RECORD_BYTES:
+        raise ValueError(f"oversized qualification record: {metadata.name}")
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"invalid qualification record {metadata.name}: {error}") from error
 
 
 def verify(directory, version, commit):
@@ -23,7 +42,11 @@ def verify(directory, version, commit):
         binary = directory / name
         metadata = directory / f"{name}.json"
         expected_files.update((name, metadata.name))
-        record = json.loads(metadata.read_text(encoding="utf-8"))
+        for asset in (binary, metadata):
+            info = asset.lstat()
+            if not stat.S_ISREG(info.st_mode) or not info.st_size:
+                raise ValueError(f"expected a nonempty regular Test Kit file: {asset.name}")
+        record = read_record(metadata)
         with binary.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         expected = {
@@ -33,9 +56,9 @@ def verify(directory, version, commit):
             "version": version,
             "sha256": digest,
             "bytes": binary.stat().st_size,
-            "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3},
+            "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
             "language_abi": [1, 2],
-            "commands": ["validate", "test", "verify"],
+            "commands": ["validate", "test", "verify", "inspect-native", "check-protocol"],
         }
         if json.dumps(record, sort_keys=True) != json.dumps(expected, sort_keys=True):
             raise ValueError(f"platform qualification record mismatch for {name}")

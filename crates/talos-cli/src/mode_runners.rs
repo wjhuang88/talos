@@ -650,10 +650,17 @@ pub(crate) async fn run_tui_mode(
         Tui::new()
     } else {
         Tui::with_highlight_provider(Box::new(crate::language_routing::SessionHighlighter(
-            sq_tx_watch_tx,
+            sq_tx_watch_tx.clone(),
         )))
     }
     .context("failed to initialize TUI")?;
+    if cli.plugin_packages.is_empty()
+        && cli.session_languages.choices.is_empty()
+        && !cli.session_languages.no_saved_languages
+    {
+        let routes = crate::language_routing::SessionHighlighter(sq_tx_watch_tx.clone());
+        tui.set_background_highlights(move || routes.saved_routes());
+    }
     tui.hydrate_history(&visible_history);
     if !visible_history.is_empty() {
         send_stream(
@@ -668,6 +675,7 @@ pub(crate) async fn run_tui_mode(
     tui.set_ui_output_rx(ui_output_rx);
     tui.set_observed_approval_rx(observed_approval_rx);
     tui.set_user_input_tx(user_input_tx.clone());
+    tui.set_language_handler(crate::bundle::interactive::handler(sq_tx_watch_tx));
     tui.set_model_name(config.model.clone());
     tui.set_provider(config.provider.clone());
     tui.set_workspace_path(workspace_root.to_string_lossy().into_owned());

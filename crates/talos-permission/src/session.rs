@@ -235,6 +235,35 @@ impl PermissionSessionState {
         Ok((invocation, report))
     }
 
+    /// Compile a presentation-only, one-use preview for an additional human
+    /// checkpoint, including when policy already permits the operation.
+    /// No pending authority or reusable grant is created by this method.
+    pub fn try_preview_once(
+        &self,
+        request: &PermissionRequest<'_>,
+        context: &PermissionContext,
+    ) -> Result<crate::GrantPreview, GrantError> {
+        let state = self.try_lock_state()?;
+        if matches!(
+            evaluate_locked(&state, request, context)?.decision(),
+            PermissionDecision::Deny(_)
+        ) {
+            return Err(GrantError::AdmissionInvalidated);
+        }
+        Ok(compile_proposal(
+            request,
+            state.engine.workspace_root(),
+            GrantScope::Once,
+            ProposalSnapshot {
+                session_id: state.session_id.0,
+                revisions: state.revisions.as_array(),
+                mode: context.mode(),
+                interaction: context.interaction(),
+            },
+        )?
+        .preview)
+    }
+
     fn lock_state(&self) -> Result<MutexGuard<'_, State>, GrantError> {
         let mut state = self
             .state

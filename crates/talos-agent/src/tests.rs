@@ -10,6 +10,7 @@ mod sandbox_command_binding;
 mod save_url_auto;
 mod search_disposition;
 mod todo_auto;
+mod tool_failures;
 mod write_auto;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -127,7 +128,15 @@ async fn todo_observation_checks_producer_redaction_error_and_preserves_model_by
         let (tx, mut rx) = mpsc::unbounded_channel();
         let mut messages = Vec::new();
         agent
-            .observe_tool_result(&context, &call, result, &tx, &mut messages, &mut private)
+            .observe_tool_result(
+                &context,
+                &call,
+                result,
+                &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+                Some(&tx),
+                &mut messages,
+                &mut private,
+            )
             .await
             .expect("observe");
         let event = rx.try_recv().expect("result event");
@@ -1942,6 +1951,7 @@ impl talos_plugin::HookHandler for CountingHook {
         &[
             talos_plugin::HookEventKind::TurnStart,
             talos_plugin::HookEventKind::BeforeProviderCall,
+            talos_plugin::HookEventKind::OnBudgetExceeded,
             talos_plugin::HookEventKind::TurnComplete,
         ]
     }
@@ -3070,94 +3080,123 @@ async fn test_serial_write_tools() {
 }
 
 #[tokio::test]
-#[allow(deprecated)] // Agent::new is correct for unit tests
-async fn test_turn_budget_enforcement() {
-    let mut events = vec![AgentEvent::TurnStart];
-    for i in 0..51 {
-        events.push(AgentEvent::ToolCall {
-            call: ToolCall {
-                id: format!("call_{i}"),
-                name: "echo".into(),
-                input: serde_json::json!({ "message": format!("msg_{i}") }),
-            },
-            provenance: Default::default(),
-            summary_fields: vec![],
-        });
+async fn long_turn_executes_every_call_and_preserves_result_order() {
+    for batches in [&[65][..], &[49, 3, 13][..]] {
+        let mut responses = Vec::new();
+        let mut ids = Vec::new();
+        let mut expected_log = Vec::new();
+        for &size in batches {
+            let mut events = vec![AgentEvent::TurnStart];
+            for _ in 0..size {
+                let id = format!("call_{}", ids.len());
+                let input = serde_json::json!({"message": id});
+                expected_log.push(format!("start:echo:{input}"));
+                expected_log.push(format!("end:echo:{input}"));
+                ids.push(id.clone());
+                events.push(AgentEvent::ToolCall {
+                    call: ToolCall {
+                        id,
+                        name: "echo".into(),
+                        input,
+                    },
+                    provenance: Default::default(),
+                    summary_fields: vec![],
+                });
+            }
+            events.push(AgentEvent::TurnEnd {
+                stop_reason: StopReason::ToolUse,
+                usage: Usage::default(),
+            });
+            responses.push(events);
+        }
+        responses.push(text_done_events("Done"));
+        let execution_log = Arc::new(Mutex::new(Vec::new()));
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(TimedMockTool {
+            tool_name: "echo".into(),
+            read_only: true,
+            delay_ms: 0,
+            result: ToolExecutionResult::success("ok"),
+            execution_log: execution_log.clone(),
+        }));
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let mut hooks = HookRegistry::new();
+        hooks.register(Arc::new(CountingHook {
+            events: events.clone(),
+        }));
+        let agent = Agent::with_security_and_hooks(
+            Arc::new(MockModel::new(responses)),
+            registry,
+            None,
+            None,
+            PathBuf::from("."),
+            Arc::new(hooks),
+        );
+        let prepared = agent
+            .prepare_turn_start(
+                "run".into(),
+                vec![Message::User {
+                    content: "run".into(),
+                }],
+                vec![],
+                None,
+            )
+            .await
+            .expect("prepare");
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (snap_tx, mut snapshots) = mpsc::unbounded_channel();
+        let (result, messages) = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            agent.run_prepared_session_turn(prepared, tx, Some(snap_tx), None, None),
+        )
+        .await
+        .expect("long turn timed out");
+        assert_eq!(result.expect("turn"), "Done", "{batches:?}");
+        let mut actual_log = execution_log.lock().await.clone();
+        actual_log.sort();
+        expected_log.sort();
+        assert_eq!(actual_log, expected_log);
+        let hook_events = events.lock().await;
+        assert_eq!(hook_events.last(), Some(&HookEventKind::TurnComplete));
+        assert!(!hook_events.contains(&HookEventKind::OnBudgetExceeded));
+
+        let mut streamed = Vec::new();
+        let mut text = String::new();
+        while let Ok(event) = rx.try_recv() {
+            match event {
+                AgentEvent::ToolResult { result, .. } => streamed.push(result.tool_use_id),
+                AgentEvent::TextDelta { delta } => text.push_str(&delta),
+                _ => {}
+            }
+        }
+        assert_eq!(text, "Done");
+        assert_eq!(streamed, ids);
+        let mut stored = Vec::new();
+        let mut proposed = Vec::new();
+        for message in &messages {
+            match message {
+                Message::Assistant { tool_calls, .. } => {
+                    proposed.extend(tool_calls.iter().map(|c| &c.id))
+                }
+                Message::Tool { result } => {
+                    assert!(!result.is_error);
+                    assert_eq!(result.content, "ok");
+                    stored.push(&result.tool_use_id);
+                }
+                _ => {}
+            }
+        }
+        assert!(stored.iter().copied().eq(&ids));
+        assert_eq!(proposed, stored);
+        assert!(
+            matches!(messages.last(), Some(Message::Assistant {content, tool_calls, ..}) if content == "Done" && tool_calls.is_empty())
+        );
+        let mut last = None;
+        while let Ok(snapshot) = snapshots.try_recv() {
+            last = Some(snapshot);
+        }
+        assert_eq!(last.expect("final snapshot").messages, messages);
     }
-    events.push(AgentEvent::TurnEnd {
-        stop_reason: StopReason::ToolUse,
-        usage: talos_core::message::Usage::default(),
-    });
-
-    let mut registry = ToolRegistry::new();
-    registry.register(Arc::new(TimedMockTool {
-        tool_name: "echo".into(),
-        read_only: true,
-        delay_ms: 0,
-        result: ToolExecutionResult::success("ok"),
-        execution_log: Arc::new(Mutex::new(Vec::new())),
-    }));
-
-    let agent = Agent::new(Arc::new(MockModel::new(vec![events])), registry);
-    let result = agent.run("Many tools".into()).await;
-    assert!(
-        result.is_ok(),
-        "budget exceeded should return Ok with messages, not Err"
-    );
-    let text = result.expect("operation should succeed");
-    assert!(
-        text.contains("limit") || text.contains("preserved"),
-        "final text should mention tool call limit: got {text}"
-    );
-}
-
-#[tokio::test]
-#[allow(deprecated)] // Agent::new is correct for unit tests
-async fn test_turn_budget_allows_50_calls() {
-    let mut tool_events = vec![AgentEvent::TurnStart];
-    for i in 0..50 {
-        tool_events.push(AgentEvent::ToolCall {
-            call: ToolCall {
-                id: format!("call_{i}"),
-                name: "echo".into(),
-                input: serde_json::json!({ "message": format!("msg_{i}") }),
-            },
-            provenance: Default::default(),
-            summary_fields: vec![],
-        });
-    }
-    tool_events.push(AgentEvent::TurnEnd {
-        stop_reason: StopReason::ToolUse,
-        usage: talos_core::message::Usage::default(),
-    });
-
-    let text_events = vec![
-        AgentEvent::TurnStart,
-        AgentEvent::TextDelta {
-            delta: "Done".into(),
-        },
-        AgentEvent::TurnEnd {
-            stop_reason: StopReason::EndTurn,
-            usage: talos_core::message::Usage::default(),
-        },
-    ];
-
-    let mut registry = ToolRegistry::new();
-    registry.register(Arc::new(TimedMockTool {
-        tool_name: "echo".into(),
-        read_only: true,
-        delay_ms: 0,
-        result: ToolExecutionResult::success("ok"),
-        execution_log: Arc::new(Mutex::new(Vec::new())),
-    }));
-
-    let agent = Agent::new(
-        Arc::new(MockModel::new(vec![tool_events, text_events])),
-        registry,
-    );
-    let result = agent.run("50 tools".into()).await;
-    assert!(result.is_ok());
-    assert_eq!(result.expect("operation should succeed"), "Done");
 }
 
 #[tokio::test]
@@ -3200,25 +3239,31 @@ async fn test_doom_loop_detection() {
         ],
     ];
 
+    let log = Arc::new(Mutex::new(Vec::new()));
     let mut registry = ToolRegistry::new();
     registry.register(Arc::new(TimedMockTool {
         tool_name: "echo".into(),
         read_only: true,
         delay_ms: 0,
         result: ToolExecutionResult::success("same"),
-        execution_log: Arc::new(Mutex::new(Vec::new())),
+        execution_log: log.clone(),
     }));
 
     let agent = Agent::new(Arc::new(MockModel::new(responses)), registry);
     let result = agent.run("Loop".into()).await;
+    assert_eq!(
+        log.lock().await.len(),
+        2,
+        "one start and one end for the same ID"
+    );
     assert!(
         result.is_ok(),
         "doom loop should return Ok with messages, not Err"
     );
     let text = result.expect("operation should succeed");
     assert!(
-        text.contains("repeated") || text.contains("paused"),
-        "final text should mention repeat pattern: got {text}"
+        text.contains("repeated an already completed call ID"),
+        "the replay guard must explain the pause: got {text}"
     );
 }
 
@@ -5617,6 +5662,67 @@ async fn test_bash_compression_does_not_change_stable_prefix() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+#[allow(deprecated)]
+async fn bash_compression_keeps_both_large_streams_and_capture_loss() {
+    use talos_core::tool::{ToolContribution, ToolContributionSource};
+    let root = tempfile::tempdir().expect("workspace");
+    let mut registry = ToolRegistry::new();
+    registry
+        .register_builtin_contributions([ToolContribution::new(
+            ToolContributionSource::new("talos-tools:bash"),
+            Arc::new(talos_tools::BashTool::new(root.path().into())),
+        )])
+        .expect("builtin");
+    let command = "printf OUT_HEAD; head -c 1100000 /dev/zero | tr '\\000' x; printf OUT_TAIL; { printf ERR_HEAD; head -c 1100000 /dev/zero | tr '\\000' y; printf '%040d' 0 | tr 0 '\\n'; printf ERR_TAIL; } >&2";
+    let (model, captured) = CapturingMessagesModel::new(vec![
+        vec![
+            AgentEvent::TurnStart,
+            AgentEvent::ToolCall {
+                call: ToolCall {
+                    id: "compressed".into(),
+                    name: "bash".into(),
+                    input: serde_json::json!({"command":command}),
+                },
+                provenance: Default::default(),
+                summary_fields: vec![],
+            },
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::ToolUse,
+                usage: Usage::default(),
+            },
+        ],
+        text_done_events("done"),
+    ]);
+    let agent = Agent::new(Arc::new(model), registry).with_bash_compression(true);
+    agent.run("run".into()).await.expect("turn");
+    let captured = captured.lock().expect("messages");
+    let result = captured[1]
+        .iter()
+        .find_map(|m| match m {
+            Message::Tool { result } => Some(result),
+            _ => None,
+        })
+        .expect("provider result");
+    assert!(!result.is_error);
+    assert!(result.content.len() <= 4000);
+    for marker in [
+        "OUT_HEAD",
+        "OUT_TAIL",
+        "ERR_HEAD",
+        "ERR_TAIL",
+        "exit_code: 0",
+    ] {
+        assert!(result.content.contains(marker), "missing {marker}");
+    }
+    assert_eq!(
+        result.content.matches("bytes lost during capture").count(),
+        2
+    );
+    assert!(!result.content.contains("/export"));
+}
+
 #[tokio::test]
 #[allow(deprecated)]
 async fn test_bash_compression_preserves_ui_result_and_compresses_model_context() {
@@ -5679,6 +5785,7 @@ async fn test_bash_compression_preserves_ui_result_and_compresses_model_context(
         })
         .expect("second provider call should include model-facing tool result");
     assert!(model_tool_result.content.contains("first 20 lines omitted"));
+    assert!(!model_tool_result.content.contains("/export"));
     assert!(model_tool_result.content.contains("row-020"));
     assert!(model_tool_result.content.contains("row-049"));
     assert!(!model_tool_result.content.contains("row-000"));
@@ -6876,7 +6983,8 @@ async fn checkpoint_receipt_from_live_observation_rejects_tampering_and_same_nam
             &context,
             &call,
             ToolExecutionResult::success("model-visible verified output"),
-            &tx,
+            &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+            Some(&tx),
             &mut messages,
             &mut private,
         )
@@ -7115,7 +7223,8 @@ async fn output_bounds_do_not_trust_names_or_change_original_protocol_results() 
                 &context,
                 &call,
                 ToolExecutionResult::success(content.clone()),
-                &tx,
+                &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+                Some(&tx),
                 &mut messages,
                 &mut crate::transient_text::PrivateTokens::default(),
             )
@@ -7190,7 +7299,8 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
             &HookContext::new(TurnId::new(), PathBuf::from(".")),
             &call,
             ToolExecutionResult::success(content),
-            &tx,
+            &mut crate::tool_failures::ToolFailures::new(agent.tool_failure_threshold),
+            Some(&tx),
             &mut messages,
             &mut crate::transient_text::PrivateTokens::default(),
         )

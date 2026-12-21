@@ -1,5 +1,126 @@
 use super::*;
 
+// Exercise the production foreground and background adapters in an isolated
+// console-less host. Only the fixture host uses DETACHED_PROCESS (ADR-134).
+#[cfg(feature = "shell")]
+#[tokio::test]
+async fn console_visibility_in_command_hosts() {
+    use std::time::Duration;
+    use talos_core::tool::AgentTool;
+    use windows_sys::Win32::System::Console::GetConsoleWindow;
+    use windows_sys::Win32::System::Threading::DETACHED_PROCESS;
+    use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+
+    const STAGE: &str = "TALOS_I384_CONSOLE_TEST";
+    const TEST: &str =
+        "process_boundary::windows_launch_command_tests::console_visibility_in_command_hosts";
+    let executable = std::env::current_exe().expect("test executable");
+    let args = ["--exact", TEST, "--nocapture"];
+    let cwd = std::env::current_dir().expect("test workspace");
+    let exec = crate::ExecTool::new(cwd.clone());
+
+    // SAFETY: no arguments, inspect only the borrowed console window (ADR-134).
+    let console = unsafe { GetConsoleWindow() };
+    match std::env::var(STAGE).as_deref() {
+        Ok("child") => {
+            // SAFETY: a non-null borrowed window handle is queried only here.
+            assert!(console.is_null() || unsafe { IsWindowVisible(console) } == 0);
+            println!("console-child-out");
+            eprintln!("console-child-err");
+            return;
+        }
+        Ok("attached") => {
+            assert!(!console.is_null(), "attached host lost its console");
+            assert_eq!(
+                format!("{console:p}"),
+                std::env::var("TALOS_I384_PARENT").expect("parent window")
+            );
+            println!("attached-child-ok");
+            return;
+        }
+        Ok("host") => assert!(console.is_null(), "host must have no console"),
+        _ => {
+            if !console.is_null() {
+                let result = exec
+                    .execute(serde_json::json!({
+                        "command": executable, "args": args, "env": {(STAGE): "attached", "TALOS_I384_PARENT": format!("{console:p}")}
+                    }))
+                    .await;
+                assert!(
+                    !result.is_error && result.content.contains("attached-child-ok"),
+                    "{}",
+                    result.content
+                );
+            }
+            let mut host = tokio::process::Command::new(executable);
+            host.kill_on_drop(true)
+                .creation_flags(DETACHED_PROCESS)
+                .args(args)
+                .env(STAGE, "host");
+            let output = tokio::time::timeout(Duration::from_secs(60), host.output())
+                .await
+                .expect("host timeout")
+                .expect("start isolated host");
+            assert!(output.status.success(), "{output:?}");
+            assert!(String::from_utf8_lossy(&output.stdout).contains("console-host-ok"));
+            return;
+        }
+    }
+
+    let result = exec
+        .execute(serde_json::json!({
+            "command": executable, "args": args, "env": {(STAGE): "child"}
+        }))
+        .await;
+    assert!(!result.is_error, "{}", result.content);
+    assert!(result.content.contains("console-child-out"));
+    assert!(result.content.contains("console-child-err"));
+    assert!(result.content.contains("exit_code: 0"));
+
+    let shell = crate::BashTool::new(cwd.clone())
+        .execute(serde_json::json!({
+            "command": "Write-Output 'ps-out'; [Console]::Error.WriteLine('ps-err'); exit 17"
+        }))
+        .await;
+    let body = shell.content.split_once('\n').expect("command echo").1;
+    assert!(shell.is_error && body.contains("[exit 17]"), "{body}");
+    assert!(body.contains("ps-out") && body.contains("ps-err"), "{body}");
+
+    let launched = Box::new(WindowsBackgroundLauncher::new(
+        executable
+            .to_str()
+            .expect("test executable path")
+            .to_owned(),
+        args.into_iter().map(str::to_owned).collect(),
+        cwd,
+        std::collections::BTreeMap::from([(STAGE.to_owned(), "child".to_owned())]),
+    ))
+    .launch()
+    .await
+    .expect("launch background fixture");
+    let mut events = launched.events;
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let status = tokio::time::timeout(Duration::from_secs(15), async {
+        while let Some(event) = events.recv().await {
+            match event {
+                BackgroundProcessEvent::Output(chunk) => match chunk.stream {
+                    BackgroundOutputStream::Stdout => out.extend(chunk.bytes),
+                    BackgroundOutputStream::Stderr => err.extend(chunk.bytes),
+                },
+                BackgroundProcessEvent::Exited(exit) => return exit.code,
+                BackgroundProcessEvent::SupervisionFailed(error) => panic!("{error}"),
+            }
+        }
+        None
+    })
+    .await;
+    launched.control.terminate().await.expect("job cleanup");
+    assert_eq!(status.expect("background timeout"), Some(0));
+    assert!(String::from_utf8_lossy(&out).contains("console-child-out"));
+    assert!(String::from_utf8_lossy(&err).contains("console-child-err"));
+    println!("console-host-ok");
+}
+
 #[tokio::test]
 async fn no_input_child_observes_eof() {
     let launched = Box::new(WindowsBackgroundLauncher::new(

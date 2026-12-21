@@ -25,6 +25,18 @@ Talos preserves the completed tool exchange under SESSION-006. A half-streamed c
 fragment is not committed as a completed assistant fact, and the provider failure is reported
 separately rather than being described as a tool failure.
 
+For [Chat Completions](PROVIDER-PROTOCOLS.md#chat-completions-tool-calls), these diagnostics
+identify a gateway error without exposing the frame, IDs, names or arguments.
+
+| Diagnostic | What to check |
+|---|---|
+| `conflicting tool call identity: id` | A single index received two different nonempty IDs. Keep the same ID on continuations. |
+| `conflicting tool call identity: name` | A single index received two different nonempty names. Send the full name once or repeat it unchanged. |
+| `missing tool call index for parallel calls` | A fragment omitted its index in a response with multiple calls. Include an index on every parallel fragment. |
+
+These failures stop the current response without dispatching its pending calls or replaying
+the turn. Check the completed tool results before retrying a request that may have written data.
+
 ## Diagnostic evidence
 
 Interactive sessions retain one bounded terminal diagnostic per provider-response boundary. The
@@ -41,12 +53,19 @@ No paid provider credentials are needed:
 
 ```bash
 cargo build --locked -p talos-cli
-scripts/verify_i168_provider_terminal.sh target/debug/talos
+RUST_LOG=error scripts/verify_i168_provider_terminal.sh target/debug/talos
+cargo test --locked -p talos-provider --test openai_chat_tool_calls
 ```
 
-The fixture covers OpenAI-compatible and Anthropic-compatible normal completion, MaxTokens,
+The Chat Completions tests replay local HTTP streams and verify that two approved mock tools
+each run once. Their results remain in the saved session after a later identity conflict or
+an interrupted stream.
+
+The I168 CLI fixture covers OpenAI-compatible and Anthropic-compatible normal completion, MaxTokens,
 known filtered/refused/paused/deprecated reasons, a synthetic unknown reason, terminal-frame-less
 EOF, invalid UTF-8, transport failure, and a successful tool result followed by continuation EOF.
+The OpenAI case splits the arguments across two frames, sends empty ID and name placeholders
+in the second frame, and checks for the original `call_fixture` ID in the follow-up request.
 OpenAI `content_filter` is a known filtered failure and deprecated `function_call` is rejected with
 migration guidance. Anthropic `stop_sequence` is normal completion; `pause_turn` and `refusal` are
 explicit bounded non-success outcomes because Talos does not automatically resume server-tool

@@ -31,6 +31,79 @@ root and session, and discard late results. Read `issues` before interpreting th
 `Row`, `Kind`, `Evidence`, `Exclusion` and `Issue` values. The report has no execution
 authority. The SDK does not fetch packages.
 
+### Installed languages in one runtime
+
+In a source build, enable `managed-languages` on the single `talos-runtime` dependency.
+This includes inspection, shared tool composition and the language provider. Normal
+builders keep their existing behavior. The host chooses an [absolute private store](LOCAL-BUNDLES.md),
+checks a trusted clock and verifies the initial publisher pin through an independent channel.
+It must show the application, workspace, session, `Preview::details()` and `Preview::digest()`
+privately. Matching source can reach the selected WASM guest on permitted symbol queries.
+Keep paths, approval digests and publisher records out of logs, history and model inputs.
+
+The following host requests both languages. To request one, iterate just that language.
+The callback must obtain a fresh decision from the operator. A digest binds inputs only.
+A decline here returns `None`. The application can separately offer ordinary startup.
+
+```rust
+use std::{path::PathBuf, sync::Arc};
+use talos_runtime::{LanguageModel, RuntimeBuilder, RuntimeHandle, RuntimeResult};
+use talos_runtime::managed_languages::{CancellationToken, Language, Preview, preview};
+
+async fn start(
+    model: Arc<dyn LanguageModel>,
+    workspace: PathBuf,
+    store: PathBuf,
+    stop: CancellationToken,
+    mut confirm_privately: impl FnMut(&Preview) -> bool,
+) -> RuntimeResult<Option<RuntimeHandle>> {
+    let mut approved = Vec::new();
+    for language in [Language::Rust, Language::Python] {
+        let review = preview(store.clone(), language, stop.clone()).await?;
+        if !confirm_privately(&review) {
+            return Ok(None);
+        }
+        approved.push(review.approve());
+    }
+    let runtime = RuntimeBuilder::new()
+        .provider(model)
+        .workspace_root(workspace)
+        .coding_preset()
+        .build_with_languages(store, approved, stop)
+        .await?;
+    Ok(Some(runtime))
+}
+```
+
+Use `shared_tools()` after setting the workspace, or choose `coding_preset()`. Both add
+the normal shared tools, with existing permissions. `find_symbol`, `find_references`,
+`list_symbols` and `list_imports` must all be built-ins after applying registration order.
+An overriding caller tool, name collision, missing tool or workspace change after
+`shared_tools()` rejects binding. No permission decision follows from language consent.
+
+`build_with_languages` consumes one or two distinct decisions. It revalidates the whole
+batch offline on a worker. On `RuntimeError::LanguageAdmission`, check `AdmissionError`,
+[inspect locally](#local-bundle-discovery) and request new choices. Dropping the future
+or cancelling before publication abandons the build. A blocking read can finish later.
+The SDK neither reads CLI saved choices as authority nor persists approvals.
+
+`RuntimeHandle::managed_languages()` reports the selected package, component, pinned
+version, language, carrier, managed origin and observed initialization and retirement.
+It never runs the guest. A later local change is enforced at the next operation.
+An upgrade leaves existing versions pinned. A failed probe or retired assignment stays
+unavailable. Other languages keep their own routes. Offline checks cannot observe a
+withdrawal until local evidence changes.
+
+Shutdown, including `finish_current`, seals language calls immediately. Use the shutdown
+report to check bounded cleanup. A worker that exceeds the deadline can still hold a
+version lease until it exits. Check [uninstall guidance](LOCAL-BUNDLES.md#uninstall-one-bundle)
+before removing files. A new runtime always requires new consent.
+
+The [live Desktop host](../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task)
+uses this API for a new or restored durable task. Its private review runs before the first
+submission. Each new host requires fresh choices. The SDK leaves this presentation and
+the five-minute response deadline to Desktop. Other embedders supply their own private UI.
+
 ### Desktop executor domain contract
 
 A host can implement the async public trait `talos_core::computer::ComputerExecutor` and pass a reference to a caller expecting `&dyn ComputerExecutor`. Parse original bytes with `ComputerRequest::parse` before dispatch. The request and response vocabulary is in [ADR-111](../decisions/111-computer-executor-domain-contract.md). Default runtime composition advertises no desktop tool. Native desktop access needs a separately admitted host and backend.
@@ -114,6 +187,7 @@ support boundaries. See [I280 migration](I280-RUNTIME-FACADE-MIGRATION.md).
 | Type | Role | Stability |
 |---|---|---|
 | `RuntimeBuilder` | Configure and construct an embedded runtime | Pre-1.0 stable shape; method set may grow |
+| `RuntimeBuilder::tool_failure_threshold` | Positive `NonZeroU32` count for guidance on consecutive equivalent failures. Defaults to three. The model can recover in the same turn. | I381 additive API under [ADR-130](../decisions/130-tool-failure-feedback.md) |
 | `RuntimeHandle` | Interact with a running runtime (submit, events, shutdown) | Pre-1.0 stable shape; method set may grow |
 | `RuntimeShutdownHandle` | Cloneable shutdown-only controller; starts or joins one bounded plan | I216 additive API |
 | `ShutdownOptions` / `ActiveTurnPolicy` | Validated total timeout and active-turn policy | I216 additive API |
@@ -503,6 +577,19 @@ that account's provider. The review_sink callback receives decisions before
 final admission, correlated by permission-session ID and SHA-256 digest of the
 product tool call ID. Host approvals may reflect application callback policy.
 
+### HTTP 302 decisions in shared tools
+
+When using built-in `fetch_url`, `http_request` or `save_url`, the interactive host must
+implement `ApprovalHandler::request_scoped_approval_observed` to confirm each HTTP 302.
+Display the one-use preview, including the `redirect` field. It identifies both origins,
+the method change, body disposition and file effect. Paths, queries and header values
+stay private. Correlate each response to its own live request and return
+`ApprovalObservation::observed_human` only after a fresh action by that user.
+An earlier answer, a model, a legacy handler or a callback without human attribution
+cannot approve the next hop. Headless execution stops. Even `AlwaysApprove` covers only
+this redirect and installs no grant. File writes still require their own authority.
+See [ADR-139](../decisions/139-tool-redirect-confirmation.md) for transport limits.
+
 ### Scoped approval and runtime lifetime
 
 `RuntimeBuilder` defaults to `PermissionMode::Headless`. Interactive embedding applications
@@ -525,7 +612,7 @@ remain source-compatible.
 
 - `ApprovalChoice::ApproveOnce` produces non-stored authority consumed at one official adapter
   admission.
-- `ApprovalChoice::AlwaysApprove` installs a first-class in-memory Session grant. It is separate
+- For a reusable scope, `ApprovalChoice::AlwaysApprove` installs a first-class in-memory Session grant. It is separate
   from `PermissionRule`, is never serialized, and belongs only to the `RuntimeHandle` built by that
   `RuntimeBuilder::build()` call.
 - A new runtime, including one built around the same durable transcript, starts with an unrelated

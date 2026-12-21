@@ -28,7 +28,7 @@ Windows 使用 Job 的逐进程 committed-memory 限制，默认值的实际强�
 权限控制。本开发变更仅能随下一个 minor 版本及 API 迁移交付，不属于 0.10 补丁承诺。
 
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
+[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
@@ -38,10 +38,11 @@ Talos 是一个 Rust 原生的本地编码 Agent，面向希望在自己机器�
 运行时的开发者。它提供终端 UI、模型提供商适配、会话历史、内置编码工具、显式权限控制、
 运行时 Skills、MCP/RPC 集成和项目治理支持，同时保持默认本地、边界清晰、可审计。
 
-Talos 已发布第一条稳定的 pre-1.0 release 线。当前工作区版本是 `v0.11.7`。它已经可以用于
-本地编码工作流，但仍然处于 1.0 之前：API、命令界面和存储格式仍可能随着产品化加固继续演进。
-本 README 只描述已经发布或当前已实现的用户可见能力；只读 loopback dashboard 之外的 Web
-控制面扩展、超出已发布 shared Skills 目录的 dotagents 兼容、更广泛的插件载体和高级文档解析等研究方向请查看[项目状态](#项目状态)。
+当前工作区面向 [`v0.12.0-preview.2` 预览版](docs/releases/v0.12.0-preview.2.md)。
+`main` 上的安装器默认选择[最新稳定版](https://github.com/wjhuang88/talos/releases/latest)。
+试用预览版时，请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases)
+确认对应平台的文件已发布，再按[安装说明](#安装)指定完整标签。旧安装脚本可能会自动选中预览版。
+后续规划见[项目状态](#项目状态)。
 
 ## 主要能力
 
@@ -69,12 +70,14 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ## 当前 Release 边界
 
-`v0.11.7` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
+`v0.12.0-preview.2` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
 插件市场、浏览器自动化控制面或自主后台守护进程。
 
-当前已发布/已实现：
+本次预览版包含以下能力。
 
 - TUI、inline 和 print 运行模式。
+- 可独立安装和选择的 Rust、Python 签名 `.tbnd` 语言包。用 `talos bundle list` 离线检查本地清单。
+  插件作者可单独下载 Plugin Test Kit。
 - TUI 模式下默认启动只读 loopback dashboard；成功后会在仅用于显示的 TUI Logo 区域给出
   完整、可复制的纯文本本地 URL。普通宽度占一行，窄宽度会完整换行而不截断；启动失败仍
   显示临时错误提示。浏览器中的 `/`、`/status`、`/history`、`/governance`、`/config` 和
@@ -102,12 +105,12 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
   已加载工具仍经过权限、来源标记和资源上限。
 - `talos-runtime` crate 中的初始 Rust 嵌入 facade。
 
-尚未发布：
+以下能力仍在规划或研究中。
 
 - 嵌入式运行时 facade 的稳定 1.0 SDK 承诺。
 - 从 dotagents shared directory 发现 `~/.agents/skills/`。
 - 远程 Web 控制、浏览器自动化、Web 批准和 Web 写操作/动作路由。
-- 插件市场、远程安装、自动发现、host call 和可写插件。
+- 插件市场、无人值守安装、自动激活、host call 和可写插件。
 - 当前 web/fetch 基础能力之外的 PDF/Office 文档解析。
 - 远程或 P2P 会话控制。
 
@@ -115,39 +118,38 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ### 下载 Release
 
-macOS 或 Linux 安装最新 release：
+macOS 或 Linux 安装最新稳定版。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh
 ```
 
-Windows x86_64 在 PowerShell 中安装最新 release：
+Windows x86_64 在 PowerShell 中安装最新稳定版。
 
 ```powershell
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 ```
 
-使用完整 Git tag 安装或回退到指定 release：
+请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases) 确认对应平台的预览版文件已发布，
+备份 `~/.talos` 和单独设置的插件存储，再使用以下命令指定完整标签。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.7 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.7'
+$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-请将 `v0.11.7` 替换为
-[GitHub Releases](https://github.com/wjhuang88/talos/releases) 中存在的 tag。安装器会覆盖目标
-安装目录中的 Talos 二进制文件，但不会回退配置或会话数据。Talos 仍处于 pre-1.0；运行旧版本前
-建议备份 `~/.talos`，也可以同时设置 `TALOS_INSTALL_DIR`，在隔离目录中试用旧版本。需要恢复到
-最新 release 时，清除 `TALOS_VERSION` 后重新执行默认安装命令。指定 tag 或对应平台压缩包不存在
-时，安装会明确失败，不会静默改装其他版本。
+安装器只替换可执行文件，配置、会话和插件数据不会随版本回退。`TALOS_INSTALL_DIR` 只改变程序位置。
+建议使用独立测试存储。更改策略、保存语言选择或安装原生包之前，请先升级共享存储的所有客户端。
+旧版可能拒绝新记录，请保留信任和撤销历史。清除 `TALOS_VERSION` 后再次运行默认命令即可恢复稳定版。
+标签或对应平台的文件缺失时，安装会停止。
 
 安装脚本放在 `install/`，因为它们是面向用户的 release 入口。开发和治理脚本放在
 `scripts/`；pre-1.0 安装器目录清理后，不再保留旧的 `scripts/install.*` 路径。
@@ -174,9 +176,8 @@ Windows ARM64 产物暂未发布。
 
 ### Cargo Install 状态
 
-`talos-cli` 已在 crates.io 发布，包括 `0.10.1`。每个新版本先发布 GitHub 压缩包，
-再发布 registry crates；仅有 GitHub tag 不代表 Cargo 版本已经可用。
-固定新版本前，请用 `cargo info talos-cli` 查询。安装 registry 当前可用版本：
+预览版通过 GitHub Releases 分发。以下命令安装 crates.io 当前可用的稳定版，
+可用 `cargo info talos-cli` 查询版本。
 
 ```bash
 cargo install talos-cli --bin talos --locked
@@ -247,31 +248,92 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 语言插件只分发 [TBND v1](docs/decisions/118-tbnd.md) 文件。旧 ZIP 候选需从源码重新打包，另用空目录演练。
 [独立测试工具](crates/talos-plugin-testkit/README.md) 仍可检查显式开发目录。
 
+在交互界面输入 [`/language rust` 或 `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)，
+可以在私密面板里查看当前会话使用的语言提供者和本地安装状态。按 Esc 返回。
+当前构建的官方发布者名单为空，这个面板只做本地检查。
+
+发布者获批后，源码构建的面板会在联网前显示包版本和确切的发布地址。索引续签后仍可提供原版本的包。
+先确认联网查看签名信息，核对后再单独确认安装。
+
+Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
+使用 Python 语言包无需安装 Python 解释器。
+
+要[离线检查原生包](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)，可在源码构建中运行
+`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`。
+把目标改成该包预期的平台。命令核对包内程序、工具和服务的格式及摘要，不安装、不运行，也不验证发布者身份。
+在当前源码构建中，还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
+离线检查模拟消息记录。同一版源码构建的独立 Test Kit 也支持该检查。已发布的 v0.12.0-preview.2 尚无此命令。
+
+已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
+Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
+不同平台请使用不同的私有存储目录，旧版 Talos 无法读取新的原生包记录。
+
 源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。
-普通启动不会下载语言包。当前没有预置的生产根或正式下载地址。
+要优先使用大陆站点，把它填在 `--source`。也可以在预览和确认两次命令中都加上
+[`--mirror "$ALTERNATE"`](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)，核对两个地址和顺序后再确认。
+首选站临时不可用时，Talos 最多切换一次。验证失败会停止下载。
+
+官方包在 [GitHub Releases](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases) 发布后，
+可用 `--source github` 指定来源，同时提供准确版本和通过独立渠道确认的根指纹。
+Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--mirror`。
+目前尚无正式插件包或预置生产根。普通启动不会下载语言包。
+
+如果发布者只续签了索引，源码构建可在 `bundle download` 中分别指定发布版本和包版本。
+例如 `--source github --release 0.3.1 --version 0.3.0` 从 0.3.1 的签名索引中选择 0.3.0 的包。
+请通过独立渠道确认当前发布版本。已发布的 v0.12.0-preview.2 仍要求这两个版本一致。
+
+源码构建可用 `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
+[查看已安装语言包的续期或撤回](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)。
+请填写签名索引所在的发布版本。刷新只下载元数据，确认前请核对它对已保存选择的影响。
 
 离线操作支持 `talos bundle verify`、`install`、`status` 和 `rollback`。请通过独立可信渠道取得初始根指纹，
 用 `verify` 验证签名和完整的 `.tbnd` 文件，核对版本、目录和摘要后再用 `--approve` 批准本次操作。
-升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。已发布的 v0.11.7 尚无这些命令。
+升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
 
 源码构建可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
 重启后也可在 TUI 输入 `/plugins`，或打开 Desktop 实时模式的“设置”查看版本、校验结果和排除记录。
 发现插件不会自动下载、启用或授予权限。
 
+用 `talos bundle status talos-language-rust --publisher` [离线核对发布者](docs/reference/LOCAL-BUNDLES.md#check-the-publisher-offline)。
+检查 Python 时把包名换成 `talos-language-python`。当前版本的内置认可名单为空。
+看到 `no_record` 时，请通过独立可信的渠道向作者核对初始根指纹、版本、整包摘要和模块摘要。
+
 用 `talos bundle policy talos-language-rust disabled` 预览[本地排除设置](docs/reference/LOCAL-BUNDLES.md#record-exclusions)。
 核对目录、包 ID 和变更后，在原命令后加 `--approve` 和预览中的确认摘要。将 `disabled` 换成
 `removed` 可记录移除意向并保留文件，换成 `clear` 可清除这条记录。
-会话中的托管插件一旦发现排除记录就会停用，清除记录也不会让该实例重新运行。
+即使在下一次调用前清除排除记录，原来的授权也会失效。请重新运行 `talos bundle session`
+预览并确认该语言，另一种语言的授权保持有效。首次更改 Rust 或 Python 的排除设置前，
+请升级使用该目录的所有客户端。卸载时也可能触发迁移，旧客户端将拒绝整份新策略。
+
+要[卸载一个受管插件包](docs/reference/LOCAL-BUNDLES.md#uninstall-one-bundle)，请先关闭旧版 Talos，
+运行 `talos bundle uninstall talos-language-rust`。核对所有版本、文件大小和失去回退能力的影响后，
+在原命令后加 `--approve` 和本次预览的确认摘要。任一版本仍被占用时，卸载会停止。
+卸载保留信任记录、版本收据和排除设置。重装与清除排除设置需要分别确认。
 
 要[仅在本次运行中使用已安装的语言包](docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language)，
 先执行 `talos bundle session rust` 或 `talos bundle session python`。通过独立渠道核对发布者的初始根指纹，
 检查来源、版本和文件摘要。所选插件可以收到对应语言的源码，用于高亮和符号查询。
 分别将预览中的 `approval_sha256` 作为确认摘要，例如
 `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`。
-只需一种语言时省略另一项。下次启动需要重新指定。
+只需一种语言时省略另一项。显式参数只影响本次运行。
+
+源码构建还支持[记住语言包](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language)。
+请先升级共用默认目录的所有客户端，旧版本无法读取迁移后的记录。
+运行 `talos bundle prepare-choice rust`，核对预览并在同一命令后加 `--approve SHA256` 完成迁移。
+再单独预览并确认 `talos bundle remember rust`。将 `rust` 换成 `python` 可单独选择 Python。
+此后各工作区的 CLI 和 TUI 会在启动时离线核验，并在首次高亮或符号查询时把相应源码交给所选插件。
+本次跳过所有已保存选择可加 `--no-saved-languages`。指定 `--plugin` 或 `--use-language` 也会跳过全部已保存选择。
+预览并确认 `talos bundle forget rust` 可取消后续使用。要阻止已打开的会话继续调用，请禁用该包。
+
+嵌入式应用可以从源码启用 [SDK 的 `managed-languages` 功能](docs/reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)。
+每次创建运行时都需要用户单独确认要使用的语言包。SDK 离线核验私有目录，在首次获准查询该语言的符号时初始化插件。
+CLI 和 TUI 保存的选择仅对这两个客户端生效。
+
+在 [Desktop 真实模式](crates/talos-desktop/README.md#中文操作说明)中，可在首次发送或恢复任务前选择已安装的 Rust 和 Python 包。
+请独立核对发布者指纹，并逐包确认。选择仅对本次任务有效。工具权限仍需单独判断，首次获准查询相应符号时才初始化插件。
 
 ## 开发
 
@@ -343,6 +405,9 @@ Talos 也支持在 provider 或模型级配置 `protocol = "openai-responses"`�
 可用于回退，系统不会自动跨协议重试。模型选择器与目录浏览器显示生效协议及其来源。优先级、
 模型级覆盖和公共枚举的 pre-1.0 minor 版本迁移要求见
 [协议配置与迁移说明](docs/reference/PROVIDER-PROTOCOLS.md)。
+
+`main` 分支的 [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
+会在参数续片使用空占位时保留已知的工具调用 ID 和名称。并行调用时，网关须为每个分片提供索引。
 
 模型使用不同 HTTP API 根地址时，可同时设置
 `providers.<provider>.models.<model>.base_url` 与显式 `protocol`。模型级地址优先于 provider 地址；
@@ -682,7 +747,9 @@ Talos 自带一组面向编码 Agent 工作流的工具：
 - Git：`git_status`、`git_diff`、`git_log`、`git_show`、`git_branch_list`、`git_add`、`git_commit`、`git_push`、`git_pull`、`git_checkout`
 - 网络：`fetch_url`（有边界的 URL 上下文读取 — 公开页面、HTML 提取、JSON）、`http_request`（按需披露的高级 HTTP/API 检查 — 自定义方法/请求头/请求体，通过 continuation 触发）、`save_url`（下载 URL 到本地文件 — 网络+写入双重权限）、`web_search`
 - 图片读取：`read_image`（模型主动调用的图片读取工具，仅面向支持图片输入的模型；通过共享安全校验模块验证 PNG/JPEG/GIF/WebP；精确路径授权；返回安全摘要和一次性 provider continuation artifact（ADR-051）；仅当当前模型 catalog 元数据确认 `image_input = true` 时才呈现给模型）
-- Shell 兜底：Unix 使用 `bash`（通过 `sh -c`），Windows 使用 `powershell`（通过 `powershell.exe -NoProfile -NonInteractive`）；两者都经过执行权限管线
+- Shell 兜底：Unix 使用 `bash`（通过 `sh -c`），Windows 使用 `powershell`（通过 `powershell.exe -NoProfile -NonInteractive`）。两者都经过执行权限管线。
+  在 Windows 上，每次启动 `exec` 或 PowerShell 时，Talos 都会跳过继承的 `=ExitCode` 等私有项，保留 `=C:` 等盘符对应的当前目录。父进程环境保持原样，`exec` 显式传入的无效环境变量仍会被拒绝。
+  开发版在 Windows 宿主没有连接控制台时，请求系统为前台和后台命令工具省去控制台窗口。已连接的控制台和伪控制台沿用原有行为。程序仍可自行打开窗口。[桌面焦点变化待实机验证](docs/iterations/I384-windows-console-visibility.md)。
 
 `diff` 在每一行旁显示旧／新文件行号；空列表示该侧没有对应行（新增或删除）。
 `edit` 预览为删除片段标注原文件行号，为新增片段标注结果文件行号；多个锚定修改
@@ -706,6 +773,19 @@ Rust SDK 调用方参见 [I299 迁移说明](docs/reference/I299-TODO-PRESENTATI
 同时继续兼容原有字符串替换输入。snapshot handle 和行 hash 只用于当前模型协作，不进入 Hook、
 审批展示、可见历史、导出、Transcript 或 TLOG；展示和历史仍保留脱敏后的普通文件内容。
 Runtime 重建或恢复后必须重新读取文件，所有写入仍按当前权限策略重新判断。
+
+长文件按每页最多 4,000 字节返回完整行。看到 `[continue read {...}]` 时，用相同的
+路径和提示里的参数再次调用 `read`。从零开始的 `offset` 按实际返回的行数推进。
+超长单行会分段显示 UTF-8 字节范围，按 `byte_offset` 接着读。片段没有编辑锚点。
+路径或内容改变后，需要重新读取以获取新的版本标识。
+
+前台 `exec`、`bash` 和 `powershell` 的预览末尾如果给出了 `read_command_output`，
+可在同一轮内按提示的引用和字节偏移读取已保留的文本。每页都检查续读工具和原命令
+的权限，续读不会重新执行命令。每轮最多保留 8 条、共 4 MiB，包含命令信息。
+达到上限时先淘汰最早的记录，结束或取消本轮时清空。会话保留预览，省略取回的页面。
+采集时已丢弃的字节无法恢复。搜索、HTTP 和文档结果受限时，按提示缩小范围。
+每多读一页都会占用后续模型请求的上下文。开启可选的 Shell 压缩时，超过预览预算
+的结果仍展示两路输出。进程因信号终止时可能没有退出码，超时会单独标明。
 
 文件工具默认仍限制在工作区内。交互式权限组合访问工作区外路径时，Talos 会让用户选择；
 批准只绑定当前工具操作和规范化后的准确路径。拒绝、headless 模式缺少批准处理器、跨路径或
@@ -731,7 +811,7 @@ talos --print --plugin /path/to/rust --plugin /path/to/python "列出这个项�
 TUI、打印、管道输入、行内和 RPC 模式的四个符号工具按语言选择插件，TUI 的代码高亮也使用同一选择。
 两个目录的顺序可以互换。每种语言只能选一个包，其他语言继续使用内置实现。
 插件停止或调用失败时，相应的符号查询可能不可用，TUI 会保留代码原文。
-同时省略语言包目录和 `--use-language` 即可保留内置解析器的默认行为。
+要仅使用内置解析器，请省略 `--plugin` 和 `--use-language`，并加上 `--no-saved-languages`。
 详见[语言选择与恢复](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)。
 
 ## MCP 工具
@@ -769,6 +849,10 @@ MCP 请求也有超时上限。TUI 中可使用 `/mcp` 查看启动连接快照�
 配置后需要重启会话。当前已支持 stdio、传统 SSE 和 Streamable HTTP transport；
 所有 transport 仍受权限控制。
 
+源码构建仍使用 `initialize` 握手，支持协商到 `2025-11-25` 及更早的已知版本。
+仅支持 `2026-07-28` 新流程的服务需要另行适配。HTTP 响应格式异常时，Talos 返回错误类别
+或状态码，诊断中不包含异常响应正文。
+
 ## 在 Rust 中嵌入 Talos
 
 0.10.1 新增单一直接 Talos 依赖的 SDK：自定义 provider、工具、权限规则、sandbox
@@ -792,10 +876,15 @@ Rust 应用可以依赖 `talos-runtime` crate，在不链接 Talos CLI 或 TUI c
 `RuntimeHandle::shutdown()` 仍然保留，并在清理未完成时返回 `ShutdownIncomplete`，不会伪报
 成功。
 
+持久化 Session 的独占租约覆盖 Turn 终态写入和有序清理。成功关闭后可立即尝试重新打开，
+其他进程也可能先取得租约。仅收到取消终态时，租约仍然有效。如果仍有工作任务持有租约，
+或运行时无法确认解锁，`ShutdownReport::actor()` 返回
+`ShutdownActorOutcome::LeaseReleaseFailed`，`is_complete()` 为假。发生崩溃后，
+操作系统可能需要等继承的文件句柄关闭才能释放锁。
+
 在 actor 自己完成持久化协调后，关闭流程会在同一个总 deadline 内，按固定顺序且仅执行
 一次构建期冻结的 Talos 自有资源 finalizer。`ShutdownReport::finalizers()` 只包含固定标识和
-类型化结果，不支持嵌入方任意 callback 或调用方提供的报告文本。当前默认组合不安装资源
-finalizer。
+类型化结果，不支持嵌入方任意 callback 或调用方提供的报告文本。默认组合包含后台任务清理。
 
 注册的工具默认会经过权限包装。在 headless 嵌入模式下，未解决的 `Ask` 决策会被拒绝，
 除非 embedder 提供更窄的 allow-list 规则。
@@ -837,6 +926,15 @@ Success、Error 或 Cancelled 终态原子落盘；若已完成的安全工具�
 - 工具展示优先显示工具定义声明的关键参数，而不是原始 JSON。
 - 本地密钥应放在环境变量或私有配置文件中，不应进入源码。
 - Talos 不会自动提交代码。Git 提交只会在用户或工具显式请求时发生。
+
+### 网络工具的跳转确认
+
+`fetch_url`、`http_request` 和 `save_url` 每次遇到 HTTP 302 都会在请求下一个地址前暂停，
+即使地址属于同一个站点。请核对前后两个站点、请求方法和文件操作。提示会隐藏路径和查询参数。
+如果目标不符合预期，请拒绝。Auto 无法代答，在这个提示上选择“始终允许”也只批准本次跳转。
+拒绝、超时、关闭提示或没有交互通道时，Talos 会停止跳转并保留目标文件。
+默认的 `--repl` 工具清单不含这三个网络工具。
+[官方包下载](docs/decisions/138-github-bundle-delivery.md)由 Talos 按系统请求规则处理跳转。
 
 ### Auto 审核边界
 
@@ -898,16 +996,16 @@ GitHub Release 工作流由 tag 触发：
 创建 tag 前，请运行与 CI 和 Release workflow 相同的预检：
 
 ```bash
-./scripts/release_preflight.sh v0.11.7
+./scripts/release_preflight.sh v0.12.0-preview.2
 ```
 
 仓库通过 `rust-toolchain.toml` 固定 Rust/Clippy 工具链；不要使用其他工具链直接发布。
 
-Release 工作流在 macOS runner 上构建 Linux、macOS 和 Windows 产物。
+发布工作流分别在 Linux、macOS 和 Windows 上构建对应平台的文件。
 
 post-v0.2.0 加固素材集中在
-[RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。已发布的
-`v0.11.7` release 公告和下载以 GitHub Releases 为准。
+[RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。实际可用下载以 GitHub Releases 为准。
+兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.2.md)。
 
 ## 项目状态
 
@@ -963,17 +1061,27 @@ TUI 将同一后台任务连续的 `process read/status` 折叠为一条摘要�
 临时服务。这些规则也适用于自定义 identity 提示；它们是模型选择指引，不替代运行时
 权限检查，也不保证模型永远不会选错工具。
 
+### 工具连续失败时的反馈
+
+默认情况下，同一操作连续三次遇到相同错误时，模型会在第三次的结果中看到失败次数、原因和调整建议。
+再次提交相同请求时，Talos 会返回提示并跳过重复执行。模型可以在同一轮修正参数或改用其他获准的工具。
+调用成功或开始新一轮后重新计数。每次请求模型仍会消耗时间和 token，在 TUI 中可按 `Esc` 中断。
+浏览器和桌面工具如需使用原始私有参数，会保留各自的结果格式。公开的占位值无法判断请求是否相同，因此这些调用不适用这条反馈规则。
+
+嵌入式宿主可以向 `RuntimeBuilder::tool_failure_threshold` 或 `Agent::with_tool_failure_threshold`
+传入正整数（`std::num::NonZeroU32`）调整阈值。
+
 ### 执行保护与暂停说明
 
-触发重复调用保护或单轮工具调用上限时，Talos 会显示暂停原因，并保存到会话历史，
-恢复和导出后仍可查看。暂停不表示任务已经完成。
+同一轮可以继续执行超过 50 次工具调用，无需因累计次数输入“继续”。长轮次可能占用更多时间、
+内存和付费模型请求。可在交互界面按 `Esc` 请求中断。权限检查、工具超时和上下文限制仍然有效。
 
-内建 `write/edit/delete` 已成功改变文件后，下一批次可重新执行相同的内建
-`exec/bash/powershell/validate_project` 调用。读取、失败或无变化编辑、外部工具和
-命令执行本身不会刷新计数；一次修改也不会让后续重复验证无限通过。尚未执行的
-同批次编辑不算已完成进展，依赖修改结果的验证应在修改完成后提交。
-重复编辑等其他循环保护和单轮 50 次工具调用上限保持有效；文件改变也不等同于
-任务取得了语义上的进展。
+同一工具用相同参数连续成功 20 次后，Talos 会在第 21 次执行前暂停。换工具、换参数或开始新一轮都会重新计数。
+例如，连续读取文件 A 20 次，中间读一次文件 B，再读 A 就从第 1 次算起。交替调用可能让任务持续运行。
+同批被去重的请求不计次。连续失败时另按上面的失败反馈规则处理。
+
+Talos 会显示暂停原因并保存到会话历史，恢复和导出后仍可查看。暂停不表示任务已经完成。
+依赖文件改动的验证应在修改完成后提交。
 
 
 ### 后台任务完成后的行为

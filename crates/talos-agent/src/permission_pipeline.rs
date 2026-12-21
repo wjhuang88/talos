@@ -206,7 +206,8 @@ impl BuiltinInvocationReviewEvidence<'_> {
     }
 }
 
-/// Attribution of a fallback response; this is advisory evidence, never a grant.
+/// Origin of a fallback response. Each ordinary HTTP 302 requires
+/// [`ApprovalAttribution::ObservedHuman`]. Attribution alone grants no permission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ApprovalAttribution {
@@ -222,8 +223,9 @@ pub enum ApprovalAttribution {
 
 /// An approval response with independently attributed origin.
 ///
-/// Constructors for unavailable/cancelled responses always deny. Attribution does
-/// not alter permission admission, validate scope, or create reusable authority.
+/// Unavailable and cancelled responses always deny. Redirect confirmation
+/// also checks the origin of the response. Each decision still requires the
+/// ordinary policy and scope checks and creates no reusable authority.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApprovalObservation {
     choice: ApprovalChoice,
@@ -287,9 +289,22 @@ impl ApprovalObservation {
     }
 }
 
+mod http_redirect;
+pub(crate) use http_redirect::HttpRedirectGate;
+
 /// Surface adapter that resolves an already-evaluated `Ask`.
 #[async_trait]
 pub trait ApprovalResolver: Send + Sync {
+    /// Request one human response for a server-selected destination.
+    /// Unattributed legacy responses will not be accepted by the caller.
+    async fn resolve_http_redirect(
+        &self,
+        request: PermissionApprovalRequest,
+        remaining: Duration,
+    ) -> Result<ApprovalObservation, ApprovalResolverError> {
+        self.resolve_observed(request, remaining, None).await
+    }
+
     /// Resolves while retaining response attribution for advisory history.
     ///
     /// Existing adapters preserve their exact legacy call path and remain unknown

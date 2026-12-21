@@ -13,13 +13,16 @@ fn role(name: &str) -> Value {
 }
 
 fn language_file(lang: &str, version: &str) -> Vec<u8> {
-    let wasm = wat::parse_str(
+    let body = json!({"Result":[{"name":lang,"file":"sample","kind":"fn","line":1}]}).to_string();
+    let wasm = wat::parse_str(format!(
         r#"(module
         (memory (export "memory") 1)
+        (data (i32.const 0) {body:?})
         (func (export "talos_language_abi_version") (result i32) i32.const 2)
         (func (export "talos_language_alloc") (param i32) (result i32) i32.const 1024)
-        (func (export "talos_language_run") (param i32 i32) (result i64) i64.const 0))"#,
-    )
+        (func (export "talos_language_run") (param i32 i32) (result i64) i64.const {}))"#,
+        body.len()
+    ))
     .expect("fixture");
     let mut manifest = format!(
         r#"schema_version = 3
@@ -66,7 +69,7 @@ digest = "sha256:{}"
     wire
 }
 
-pub(super) fn create(lang: &str, versions: [&str; 2]) -> Files {
+pub(super) fn create<const N: usize>(lang: &str, versions: [&str; N]) -> Files {
     let mut root = role("root");
     root["consistent_snapshot"] = json!(true);
     let keys=["root","timestamp","snapshot","targets"].map(|name|{
@@ -89,6 +92,7 @@ pub(super) fn create(lang: &str, versions: [&str; 2]) -> Files {
     let mut files = Files::new();
     files.insert("metadata/1.root.json".into(), sign(0, root));
     let mut targets = role("targets");
+    targets["targets"] = json!({});
     let id = format!("talos-language-{lang}");
     for v in versions {
         let bytes = language_file(lang, v);

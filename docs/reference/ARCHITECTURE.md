@@ -16,6 +16,17 @@ Talos follows the Pi-inspired principle of building the simplest possible core a
 3. **Abstractions emerge from implementation**: Traits are extracted when a second implementation appears, not designed upfront for hypothetical future needs.
 4. **File-based by default**: Everything human-editable stays as files (TOML, Markdown, JSONL). Databases only when queries demand it.
 
+## Allocator Neutrality and Memory Ownership
+
+Allocator selection belongs to the final executable or embedding host, not reusable
+libraries or protocol contracts. Independently linked native modules may have distinct
+allocation domains; allocation and release must remain paired, including layout and alignment.
+Native ABI contracts use caller-owned buffers or opaque handles with owner-provided release
+operations, never Rust-owned containers across an unstable ABI. Process and Wasm plugins retain
+their existing transport and guest-memory contracts (ADR-072 and ADR-079). This constraint
+applies to #1189 without authorizing native execution or changing existing plugin protocols.
+See AGENTS.md Hard Constraint 11.
+
 ## System Overview
 
 The system operates as a stateful turn loop. It processes user input by orchestrating LLM calls, tool executions, and context management. Safety is enforced at every layer, from permission checks to sandboxed execution.
@@ -543,6 +554,15 @@ LLM Request -> [ Approval ] -> [ Sandbox ] -> [ Execute ] -> [ Retry ]
 3. **Execute**: The tool runs inside the sandbox.
 4. **Retry**: If the tool fails with a transient error, the pipeline can attempt a recovery or ask the LLM to fix the input.
 
+For the three built-in [ordinary HTTP tools](../decisions/139-tool-redirect-confirmation.md),
+the tool retains each prepared redirect request in memory. The agent rechecks the
+destination against the live permission session and hooks. Each 302 requires a
+fresh human decision through the host's one-use channel. Auto delegates this decision
+directly. The transport drops caller headers on an origin change and refuses unsafe
+replay. All hops share the request deadline. The save tool rechecks the original target
+and authority before writing. Recoverable writes still require a separate admission.
+System-managed GitHub package delivery follows [ADR-138](../decisions/138-github-bundle-delivery.md).
+
 Permission checks use invocation-specific profiles. A simple tool exposes one facet derived from
 `ToolNature`; a hybrid tool exposes every risk surface through `ToolPermissionFacet` plus a
 resource kind such as path, domain, command, or remote. The permission engine evaluates all facets
@@ -695,6 +715,15 @@ Retirement revokes retained handles, including tools from mixed packages. A turn
 alone leaves unrelated providers available. The legacy REPL has no symbol tools. See
 [language selection](LANGUAGE-PROVIDER-DISTRIBUTION.md) for failure and recovery behavior.
 
+[ADR-140](../decisions/140-saved-languages.md) adds a separate operator decision for future
+CLI and TUI use of installed Rust and Python packages. Each schema 6 selection binds one
+choice to the exact receipt pair, generation, trust, language revision and verified payload.
+Any explicit input or invocation opt-out skips the whole saved set. A blocking worker checks
+the inventory offline and pins eligible versions before runtime publication. Each provider
+serializes first use, checks authority before the ABI probe and source delivery, and discards
+late results. The TUI queues at most four background highlights and checks the original
+block and live provider before updating its colors. See [operator recovery](OFFLINE-BUNDLES.md#recover-a-language-choice).
+
 The optional `talos-plugin/archive` feature exposes the [ADR-118](../decisions/118-tbnd.md)
 offline reader. `PortableArchive::read` checks a TBND v1 header, one schema 3 manifest and one
 Zstandard frame in memory. The Rust decoder limits its window to 8 MiB before allocation and
@@ -704,6 +733,21 @@ reader for static validation. Its explicit dynamic checks use the existing bound
 admission and execution path against those bytes. The reader does not confer publisher trust,
 extract files, register components or run code. Directory installation and explicit activation
 retain their existing behavior.
+
+For [ADR-136](../decisions/136-native-tbnd-inspection.md), the CLI and Kit call
+`talos_plugin::archive::inspect_native` on an explicit file and expected target. It shares the
+TBND v1 framing, payload checks, limits and target list. A separate closed schema 4 describes
+native helpers and their resources. The Rust `object` reader checks executable headers and load
+tables in memory. Only the complete static report leaves this path. The inspection target
+cannot change host selection.
+
+[ADR-137](../decisions/137-native-offline.md) adds `signed::native` for the local `--native`
+profile. The shared verifier selects the running build's exact OS, CPU and ABI from the signed
+index. It checks the whole-file digest and runs the same schema 4 validator before storing an
+intact archive. Native consent, receipts and selections use schema 5. The ID keeps its target
+across upgrades, interrupted publication, rollback and removal. Discovery checks component
+conflicts and keeps helpers out of language binding. Existing portable entry points and HTTPS
+still require a schema 3 language package. No path here extracts or starts a native program.
 
 The CLI enables `talos-plugin/signed-bundles` for [offline administration](OFFLINE-BUNDLES.md)
 before model setup. [ADR-117](../decisions/117-signed-offline-bundle-installation.md) restricts
@@ -716,8 +760,8 @@ operations do no networking. Neither path activates a guest or grants any permis
 
 [ADR-119](../decisions/119-language-download.md) adds an explicit [single-language request](LANGUAGE-DOWNLOAD.md).
 Only the CLI implements HTTPS. A blocking worker drives the common trust and storage engine
-and supplies a bounded fetch callback for host-derived names. Each operation pins one checked
-public DNS answer to the TLS origin. Signed metadata precedes consent. An approved request
+and supplies a bounded fetch callback for host-derived names. Each contacted TLS origin gets its own checked
+public DNS answer. Signed metadata precedes consent. An approved request
 checks the offer twice. If the per-ID lock exists, the second check holds it. Otherwise the host
 creates the lock only after both offers match the approval, then rechecks local trust, selection
 and the initial directory contents under the lock before committing the change.
@@ -726,6 +770,24 @@ Trust stays at schema 2. HTTPS receipts and mixed selections use schema 3. The s
 [Test Kit](../../crates/talos-plugin-testkit/README.md) build omits the signing and network paths.
 No ordinary startup, SDK, model or workspace input can initiate this command.
 
+[ADR-138](../decisions/138-github-bundle-delivery.md) maps the requested language and version
+to one [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases). The CLI translates host-derived
+names into flat attachment names. The private TUI can use the same transport with an approved
+record via `signed::demand::Offer::version`. The shipping table remains empty.
+Only this repository and tag may return one validated 302 to GitHub's release asset service.
+Each origin has its own TLS client and frozen addresses. Both share the original deadline.
+The verifier sees the stable base throughout. The temporary URL never enters consent or storage.
+Ordinary HTTPS directories, mirrors and tool requests retain their own policies.
+
+[ADR-129](../decisions/129-language-mirror.md) extends this command with one optional alternate.
+The CLI owns address resolution, TLS and shared time, byte and request limits.
+The `signed::download::mirror` API binds both addresses in order, cached availability and
+possible receipts in a distinct approval domain. Its callback receives the base, relative path
+and response limit. Only `signed::Error::Unavailable` permits one switch. The library
+checks completed metadata against the alternate before continuing and verifies the
+actual supplier of a new target in the selection. Reusing a file keeps its source.
+The single-source API, approval and on-disk schemas stay compatible.
+
 [ADR-120](../decisions/120-local-bundle-discovery.md) adds [read-only discovery](LOCAL-BUNDLES.md)
 inside `talos-plugin/signed-bundles`. The inspector tries existing shared locks and reuses the
 signed store and static TBND validators. It keeps local evidence, exclusions, conflicts and actual
@@ -733,14 +795,53 @@ session observations separate. The CLI owns `bundle list` and local TUI scheduli
 schedules a separate live Settings check. Only the opt-in runtime SDK accepts an embedding
 host's private root. No discovery result enters model context, session persistence or activation.
 
+[ADR-141](../decisions/141-sdk-languages.md) adds [one-session SDK admission](RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)
+behind `talos-runtime/managed-languages`. The host presents private evidence and supplies
+one consumed choice per language. The builder checks the final registry after preset
+composition. Only existing built-in symbol registrations can receive `talos_text::LanguageRoutes`,
+also used by the CLI. The signed store verifier pins a complete batch on a worker.
+A matching permitted operation initializes the guest and rechecks local authority.
+Under Tokio, provider-backed symbol tools run on blocking workers. Shutdown retires
+language routes even during a graceful turn, discards late results and bounds the wait
+for retained tool contexts. Observations and control handles keep no version lease after
+the last operation. The embedding application owns the consent UI and session identity.
+
+[ADR-142](../decisions/142-desktop-languages.md) applies this path to new and resumed
+[Desktop tasks](../../crates/talos-desktop/README.md#choose-installed-languages-for-a-task).
+The live host uses its Tokio executor and the default private user store. GPUI presents a
+private request per package with a single-use reply channel. The current host generation
+must return the verified batch before the window releases the initial prompt. Resuming
+restores durable conversation history with fresh choices. Settings inspection, tool
+approval and language selection have separate lifetimes.
+
+[ADR-131](../decisions/131-installed-publisher.md) adds [offline publisher inspection](LOCAL-BUNDLES.md#check-the-publisher-offline)
+in `talos_plugin::signed::publisher`. It shares the locked inventory and single-language profile
+with session admission. It rechecks the selected receipt and TBND, inventory, policy and expiry
+under the same budgets. It works with `signed-bundles` alone. Only the host distribution can
+supply records for the initial root and exact release. This build ships an empty table.
+The comparison reads the trusted local history after rotation and never executes a guest.
+Session consent, current metadata and action permissions remain separate checks.
+
 [ADR-124](../decisions/124-bundle-policy.md) adds explicit [operator edits](LOCAL-BUNDLES.md#record-exclusions)
 through `talos_plugin::signed::policy` and `talos bundle policy`. The signed feature shares the
-schema 1 reader and bounded root enumeration with discovery. The caller obtains consent to
+policy reader and bounded root enumeration with discovery. The caller obtains consent to
 the exact preview. One exclusively created `discovery.pending` serializes edits across IDs.
 The editor rechecks the prior policy, syncs and verifies the new bytes, rechecks the prior
 policy again and publishes by same-directory rename. The CLI runs this before model setup.
-The runtime SDK, TUI, Desktop and installer keep read-only access to this policy. No edit
+The runtime SDK, Desktop and installer keep read-only access to this policy.
+The interactive host can confirm a disable through the same editor. No edit
 changes a trust record, selected release, grant or producer artifact.
+
+[ADR-133](../decisions/133-language-request.md) adds a [private language panel](LANGUAGE-DOWNLOAD.md#ask-in-the-tui).
+The TUI handles its own input and one-shot replies outside the conversation channel.
+The CLI resolves the sender, language binding and private store. A blocking worker uses
+`signed::demand` for bounded inventory, the immutable publisher table and separate
+metadata and installation choices. The shipping table is empty. The CLI supplies HTTPS.
+The first installation owns a new ID directory and the installation lock. At publication
+the installer reserves the policy writer name and checks the language revision and local
+inventory. It holds the session guard through the selection rename. A confirmed disable
+uses the same guard at policy rename. Session replacement and cancellation invalidate
+outstanding choices. Installation leaves the guest inactive.
 
 [ADR-125](../decisions/125-managed-language-session.md) adds [session approval](LOCAL-BUNDLES.md#choose-an-installed-language).
 With `signed-bundles`, `wasm` and `code-intelligence`, `talos_plugin::signed::session` captures
@@ -755,9 +856,34 @@ private paths, receipt, retained TBND digest and trust under a shared nonblockin
 lock. An updated trust record must authenticate the pinned target and respect the previously
 observed role versions. An unobserved intermediate root requires fresh approval. The wrapper
 releases the lock before executing WASM. Retirement withdraws the registration, rejects new
-calls and discards late results. No persistent lease, extraction or cleanup runs. The TUI
+calls and discards late results. The receipt lease lasts until the final provider reference drops. The TUI
 checks the binding during local diagnostics and displays its version separately from the disk
 selection. Neither approval material nor paths enter the model or transcript.
+
+[ADR-126](../decisions/126-managed-bundle-uninstall.md) adds [offline uninstall](LOCAL-BUNDLES.md#uninstall-one-bundle)
+through `talos_plugin::signed::uninstall` and the CLI. Binding acquires a shared lock on the
+immutable version receipt under the installation lock. Uninstall rechecks consent under the
+exclusive installation lock, then takes all receipt locks exclusively in numeric version order.
+Every lock is nonblocking. The policy writer compares the previous document and records
+removal before a schema 4 record atomically deselects the ID. Only verified TBND files in
+the approved inventory are unlinked. Active selection schemas 2 and 3 remain unchanged.
+
+Trust keeps the initial pin, latest root and history commitment. Receipts cannot cite a future
+root. The host checks the initial fingerprint for version 1 and the current fingerprint and
+authorized target signer IDs for the current root. It does not retain intermediate key sets
+for historical revalidation. The retained identity constrains reinstall. A receipt alone
+never grants selection, execution or permission. The producer and Test Kit require no access
+to the private installation store.
+
+[ADR-127](../decisions/127-managed-language-revocation.md) records independent Rust and Python
+revisions in schema 2 of `discovery.json`. An absent file or valid schema 1 policy gives both
+languages revision zero. The editor and uninstaller advance only the affected counter on an
+approved exclusion change and publish it atomically with the new policy. Revision zero keeps
+the original session preview. A nonzero revision enters the session digest and remains with
+the binding. Diagnostics and dispatch compare the current revision after waiting, including
+on first use of a prepared runtime. A mismatch retires the binding even after a clear.
+Older clients reject the whole document. Follow the [recovery guide](LOCAL-BUNDLES.md#recover-an-interrupted-edit)
+and preserve the latest counters.
 
 For TUI `/plugins`, the CLI pairs the explicit package summary and source observations with
 the current session command channel. `signed::discovery::is_display_label` checks the display

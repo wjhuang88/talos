@@ -40,9 +40,12 @@ done
 [ -n "$url" ] || exit 2
 if [ "${FIXTURE_OFFLINE:-0}" = 1 ]; then exit 7; fi
 case "$url" in
-  *api.github.com*) payload='[{"tag_name":"v0.0.0"}]' ;;
-  */checksum.sha256) payload_file="$FIXTURE_RELEASE/checksum.sha256" ;;
-  *.tar.gz) payload_file="$FIXTURE_RELEASE/${url##*/}" ;;
+  https://api.github.com/repos/wjhuang88/talos/releases/latest)
+    [ "${TALOS_VERSION:-latest}" = latest ] || exit 22
+    payload='{"tag_name":"v0.0.0","prerelease":false}'
+    if [ "${FIXTURE_PREVIEW:-0}" = 1 ]; then payload='{"tag_name":"v0.1.0-preview.1","prerelease":true}'; fi ;;
+  */releases/download/"${FIXTURE_EXPECTED:-v0.0.0}"/checksum.sha256) payload_file="$FIXTURE_RELEASE/checksum.sha256" ;;
+  */releases/download/"${FIXTURE_EXPECTED:-v0.0.0}"/*.tar.gz) payload_file="$FIXTURE_RELEASE/${url##*/}" ;;
   *) exit 22 ;;
 esac
 if [ -n "$out" ]; then
@@ -70,7 +73,7 @@ UNAME
 chmod +x "$fixture/bin/uname"
 
 run_installer() {
-  env PATH="$fixture/bin:$PATH" FIXTURE_RELEASE="$fixture/release" \
+  env PATH="$fixture/bin:$PATH" FIXTURE_RELEASE="$fixture/release" TALOS_REPO=wjhuang88/talos \
     HOME="$fixture/home" TALOS_INSTALL_DIR="$fixture/install" "$@" sh "$installer"
 }
 
@@ -98,6 +101,19 @@ rm -rf "$fixture/install"
 run_installer TALOS_VERSION=latest >/dev/null
 test -x "$fixture/install/talos" || { fail_test "case 2: binary not installed"; }
 if [ "$failed" -eq 0 ]; then pass_test; fi
+
+echo "2a. only an explicit pin downloads the preview"
+run_installer TALOS_VERSION=v0.1.0-preview.1 FIXTURE_EXPECTED=v0.1.0-preview.1 >/dev/null
+pass_test
+
+echo "2b. a preview tag returned for latest stops before download"
+if run_installer TALOS_VERSION=latest FIXTURE_PREVIEW=1 >"$fixture/preview.log" 2>&1; then
+  fail_test "case 2b: installed a preview as latest"
+elif grep -q 'unable to resolve latest release tag' "$fixture/preview.log"; then
+  pass_test
+else
+  fail_test "case 2b: unexpected failure"
+fi
 
 echo "3. checksum mismatch makes the real installer fail"
 printf '%064d  %s\n' 0 "$archive" > "$fixture/release/checksum.sha256"
@@ -139,7 +155,7 @@ echo "7. install-dir override places binary at custom path and runs --version"
 rm -rf "$fixture/install" "$fixture/custom_install"
 env PATH="$fixture/bin:$PATH" FIXTURE_RELEASE="$fixture/release" \
   HOME="$fixture/home" TALOS_INSTALL_DIR="$fixture/custom_install" \
-  sh "$installer" TALOS_VERSION=v0.0.0 >/dev/null
+  TALOS_VERSION=v0.0.0 sh "$installer" >/dev/null
 test -x "$fixture/custom_install/talos" || { fail_test "case 7: binary not at custom path"; }
 "$fixture/custom_install/talos" --version | grep -q 'talos fixture 0.0.0' || { fail_test "case 7: --version mismatch at custom path"; }
 if [ "$failed" -eq 0 ]; then pass_test; fi
@@ -151,7 +167,7 @@ before="$(ls -A "$fixture/tmpdir" 2>/dev/null || true)"
 test -z "$before" || { fail_test "case 8: tmpdir not empty before run"; }
 env PATH="$fixture/bin:$PATH" FIXTURE_RELEASE="$fixture/release" \
   HOME="$fixture/home" TALOS_INSTALL_DIR="$fixture/install" TMPDIR="$fixture/tmpdir" \
-  sh "$installer" TALOS_VERSION=v0.0.0 >/dev/null
+  TALOS_VERSION=v0.0.0 sh "$installer" >/dev/null
 leftovers="$(ls -A "$fixture/tmpdir" 2>/dev/null | grep -E '^talos' || true)"
 test -z "$leftovers" || { fail_test "case 8: leftover temp dirs: $leftovers"; }
 if [ "$failed" -eq 0 ]; then pass_test; fi

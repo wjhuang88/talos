@@ -1,7 +1,7 @@
 # Talos
 
 [![Release](https://github.com/wjhuang88/talos/actions/workflows/release.yml/badge.svg)](https://github.com/wjhuang88/talos/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos?include_prereleases)](https://github.com/wjhuang88/talos/releases)
+[![Latest Release](https://img.shields.io/github/v/release/wjhuang88/talos)](https://github.com/wjhuang88/talos/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.96%2B-orange)](https://www.rust-lang.org/)
 
@@ -45,12 +45,11 @@ inspect, extend, and operate from their own machine. It combines a terminal UI, 
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
-Talos has published its first stable pre-1.0 release line. The current release version in this
-workspace is `v0.11.7`. It is usable for local coding workflows, but still pre-1.0: APIs, command
-surfaces, and storage formats may change as the product hardens. This README describes shipped
-user-facing behavior; research tracks such as web control expansion beyond the read-only loopback
-dashboard, broader dotagents compatibility, plugin carriers, and advanced document ingestion are tracked separately under
-[Project Status](#project-status).
+This workspace targets [`v0.12.0-preview.2`](docs/releases/v0.12.0-preview.2.md).
+The installers on `main` select the [latest stable release](https://github.com/wjhuang88/talos/releases/latest)
+by default. To try the preview, first check [GitHub Releases](https://github.com/wjhuang88/talos/releases)
+for your platform and use the [pinned install commands](#install). Older installer scripts
+can select previews automatically. Review the [project status](#project-status) for planned work.
 
 ## Highlights
 
@@ -162,44 +161,125 @@ directories and portable `.tbnd` files from a source build. Use `validate` for s
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
-candidates from source and use a fresh test store. The Kit still awaits publication.
+candidates from source and use a fresh test store. The [v0.12.0-preview.2 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes the standalone Kit.
 
-To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in a source build, run
+For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)
+in a source build. It checks the file and every declared tool offline, without installing or
+running them. The report leaves the publisher unverified.
+To check a synthetic exchange offline, use [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
+in a current source build. The standalone Kit from the same source accepts the same recording.
+
+For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
+add `--native` to `bundle verify`, `install` or `rollback`. Talos picks the exact OS, CPU and ABI
+of the running build. An approved install saves the intact archive without extracting or
+starting programs. Use a separate private store for each target.
+
+In the TUI, enter [`/language rust` or `/language python`](docs/reference/LANGUAGE-DOWNLOAD.md#ask-in-the-tui)
+to see the current provider and local package in a private panel. This build has no approved
+publisher, so the panel stays offline. Press Esc to return.
+
+For an approved publisher, the panel in a source build shows both the package version
+and the exact release URL before you go online. A renewed index can still offer the same
+package. Review the signed details before you confirm installation.
+
+Talos uses Rust libraries and the packaged WASM guest. You can use the Python language
+package without a Python interpreter.
+
+To [download one language](docs/reference/LANGUAGE-DOWNLOAD.md) in the preview, run
 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`.
 Use `python` with its own HTTPS repository and separately authenticated root for Python.
 This first command requests signed metadata only. Review the exact offer before repeating
 it with `--approve`. The host retrieves only the selected file and reuses verified local bytes.
-No production root or official endpoint ships yet. Startup does not fetch language packages.
+To prefer a regional copy, put it in `--source`. You can include [one alternate](docs/reference/LANGUAGE-DOWNLOAD.md#choose-an-alternate)
+with `--mirror "$ALTERNATE"` in both commands. Check both addresses and their order before approval.
+Talos can switch once during a temporary outage. A verification failure stops the download.
 
-The source-build candidate supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
+For a published [GitHub Release](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases),
+use `--source github` with the exact version and independent root fingerprint. Talos follows
+one verified asset redirect automatically. Omit `--mirror` on this route.
+The [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) and
+[Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0)
+0.3.0 developer previews work with v0.12.0-preview.2. Use a separate private store with
+`--root "$STORE"`. Confirm the initial root independently for each language and check
+[expiration and renewal](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases).
+Startup does not fetch languages. Talos has no built-in production root.
+
+If the publisher renews the index in a new release, a source build accepts
+`--source github --release 0.3.1 --version 0.3.0` on `bundle download` to install the
+exact 0.3.0 package from that 0.3.1 snapshot. Confirm the current release independently.
+In v0.12.0-preview.2 the tag version must match the package version.
+
+In a source build, run `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
+to [review a renewal or withdrawal](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)
+for an installed language. Choose the release containing the signed index. Review the effect on
+saved choices before approving. The command fetches only metadata.
+
+The preview supports [signed offline installation](docs/reference/OFFLINE-BUNDLES.md)
 using `talos bundle verify`, `install`, `status` and `rollback`. Authenticate the initial root
 fingerprint separately and review the exact operation before approving a change. Installed bundles
-are inactive by default. The v0.11.7 release predates these commands.
+are inactive by default.
 
 Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDLES.md) without
 network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
 and exclusions after restart. Discovery cannot activate a guest or authorize installation.
 
+To [check an installed publisher offline](docs/reference/LOCAL-BUNDLES.md#check-the-publisher-offline),
+run `talos bundle status talos-language-rust --publisher` or use `talos-language-python`.
+This build ships with an empty publisher table. For `no_record`, verify the initial root
+fingerprint and exact package digests with the author through an independent channel.
+
+Maintainers can [review the two initial developer preview applications offline](docs/reference/OFFLINE-BUNDLES.md#review-a-preview-publisher-offline)
+with the optional Rust example. Its private decisions leave installed trust and permissions unchanged.
+
 In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
 with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
 then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a
-removal decision without deleting files, or `clear` to forget the exclusion. A running managed
-provider retires when it observes an exclusion. Clearing it cannot revive that instance.
+removal decision without deleting files, or `clear` to lift the exclusion. Even if you clear
+it before the next call, that language needs a fresh `bundle session` approval. The other
+language keeps its approval. Upgrade every client using this store before approving the first
+Rust or Python policy change, including one made by uninstall. Older clients reject the
+entire [updated policy](docs/reference/LOCAL-BUNDLES.md#record-exclusions).
+
+To [uninstall one managed Bundle](docs/reference/LOCAL-BUNDLES.md#uninstall-one-bundle), close
+older hosts and run `talos bundle uninstall talos-language-rust`. Review all versions, byte
+counts and loss of rollback before repeating with `--approve SHA256`. Live references block
+removal. Trust, receipts and the exclusion survive. Reinstall and clearing the exclusion
+each require separate approval.
 
 To [use an installed language in one invocation](docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language),
 run `talos bundle session rust` or `talos bundle session python`. Check the publisher's initial
 root independently and review the selected version and digests. The guest can receive matching
 source for highlighting and symbol queries. Pass the reviewed `approval_sha256` for each choice,
 for example `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`.
-Omit either flag to leave that language at its default. Nothing is enabled for the next launch.
+Omit either flag to leave that language at its default. These flags apply to this invocation only.
+
+The preview also lets you [remember a language](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language).
+Upgrade every client sharing the default store first. Older readers reject the migrated record.
+Preview `talos bundle prepare-choice rust` and repeat it with the reviewed `--approve SHA256`.
+This only migrates the record. Separately preview and approve `talos bundle remember rust`.
+Use `python` for a separate Python choice. Future CLI and TUI sessions across workspaces verify
+each choice offline and send matching source to that guest on first highlight or symbol use.
+Use `--no-saved-languages` to skip both choices for one invocation. Any `--plugin` or
+`--use-language` also overrides all saved choices. Preview and approve `talos bundle forget rust`
+to withdraw future use. Disable the package to stop calls in existing sessions.
+
+For an embedded application, enable the optional [`managed-languages` SDK feature](docs/reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime)
+in a source build. Obtain a fresh decision for each language in this runtime. The SDK verifies
+the private store offline and initializes each guest on its first permitted symbol query.
+CLI and TUI saved choices apply only to those clients.
+
+In [Desktop live mode](crates/talos-desktop/README.md#choose-installed-languages-for-a-task),
+select installed Rust or Python packages before the first **Send** or before **Resume**.
+Verify each publisher fingerprint and approve each package for that task. Tool permissions
+still apply. The first permitted symbol query initializes the matching guest.
 
 ## Current Release Boundary
 
-`v0.11.7` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.12.0-preview.2` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
-Currently shipped:
+Available in this preview:
 
 - TUI, inline, and print execution modes.
 - Read-only loopback dashboard in TUI mode; successful startup shows the complete local URL as a
@@ -231,13 +311,15 @@ Currently shipped:
 - MCP tools via stdio, SSE, and Streamable HTTP transports.
 - Explicit local read-only WASM packages via repeatable `--plugin DIRECTORY`; packages remain
   confined, permission-wrapped, provenance-bearing, and absent unless selected by the operator.
+- Signed `.tbnd` packages for Rust and Python with separate installation and selection.
+  Run `talos bundle list` for an offline inventory. The standalone Plugin Test Kit has its own assets.
 - Initial Rust embedding facade in the `talos-runtime` crate.
 
-Not shipped yet:
+Outside this preview:
 
 - Stable 1.0 SDK guarantees for the embedded runtime facade.
 - Remote web control, browser automation, web approvals, and web write/action routes.
-- Plugin marketplace, remote install, automatic discovery, host calls, and write-capable plugins.
+- A plugin marketplace, unattended installation, automatic activation, host calls and write-capable plugins.
 - PDF/Office document extraction beyond the current web/fetch foundations.
 - Remote or P2P session control.
 
@@ -245,40 +327,40 @@ Not shipped yet:
 
 ### Download A Release
 
-Install the latest release on macOS or Linux:
+Install the latest stable release on macOS or Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh
 ```
 
-Install the latest Windows x86_64 release from PowerShell:
+Install the latest stable Windows x86_64 release from PowerShell:
 
 ```powershell
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 ```
 
-Install or roll back to a specific release by using its complete Git tag:
+To install the preview, confirm the tag and archive on [GitHub Releases](https://github.com/wjhuang88/talos/releases)
+and set the full tag explicitly. Back up `~/.talos` and any separate bundle store first.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.11.7 sh
+  | TALOS_VERSION=v0.12.0-preview.2 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.11.7'
+$env:TALOS_VERSION = 'v0.12.0-preview.2'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
 ```
 
-Replace `v0.11.7` with a tag listed on
-[GitHub Releases](https://github.com/wjhuang88/talos/releases). The installer overwrites the Talos
-binary in the selected install directory; it does not roll back configuration or session data.
-Because Talos is pre-1.0, back up `~/.talos` before running an older binary, or test it in an
-isolated directory by also setting `TALOS_INSTALL_DIR`. To return to the newest release, clear
-`TALOS_VERSION` and run the normal latest-install command again. A missing tag or missing platform
-archive fails the installation instead of silently falling back to another version.
+The installer replaces the executable. It does not roll back configuration or session data.
+`TALOS_INSTALL_DIR` changes only the binary location. Use a separate test store or upgrade
+all clients sharing a store before changing policy, saving a language choice or installing
+a native package. Older clients may reject the new records. Preserve trust and revocation
+history. To return to stable, clear `TALOS_VERSION` and run the default command again.
+A missing tag or platform archive stops installation.
 
 Installers live under `install/` because they are user-facing release entrypoints. Development and
 governance scripts live under `scripts/`; the old `scripts/install.*` paths are intentionally not
@@ -307,10 +389,8 @@ Windows ARM64 artifacts are not published yet.
 
 ### Cargo Install Status
 
-`talos-cli` is available on crates.io, including version `0.10.1`. Each new release
-publishes GitHub archives first, then registry crates; a GitHub tag alone does not
-confirm Cargo availability. Check `cargo info talos-cli` before pinning a new version.
-Install the latest available registry version with:
+The preview targets GitHub Releases. The command below installs the latest available
+stable registry version. Check `cargo info talos-cli` for availability.
 
 ```bash
 cargo install talos-cli --bin talos --locked
@@ -483,10 +563,16 @@ not undo completed effects. Unknown jobs and externally replaced registrations d
 not gain this Auto route; explicit Deny and mandatory-human policy remain authoritative.
 
 Product-owned `bash`/`powershell`, `exec`, `fetch_url` and ordinary `http_request` requests can
-receive one-use Auto approval of the complete invocation and its transitive effects.
-`fetch_url` review discloses constructor and timeout-override redirect limits separately;
-its body limit truncates displayed content after buffering the complete response,
-so it is not a transfer or memory cap.
+receive one-use Auto approval for the initial invocation. Each HTTP 302 from
+`fetch_url`, `http_request` or `save_url` pauses before the next request, even on the
+same site. Review the two origins, method and file effect. The prompt hides paths and
+queries. Decline unexpected changes. Choosing **Always approve** on this prompt covers
+only this hop. Closing the prompt, timing out or having no interactive handler stops
+the redirect before the request or file write. The standard readline REPL has no HTTP tools.
+[Official package downloads](docs/decisions/138-github-bundle-delivery.md) handle their own redirects.
+
+`fetch_url` uses the configured redirect limit even with a custom timeout. Its body
+reader retains up to one extra byte to detect truncation. Transport buffers can be larger.
 Review binds the exact arguments, current intent, implementation configuration and
 starting directory identity where applicable. Commands may run other programs,
 change files and access the network; HTTP may follow redirects and inherited proxies.
@@ -531,6 +617,22 @@ Requirements:
 cargo build --locked --release -p talos-cli
 ./target/release/talos --help
 ```
+
+### Repeated tool failures
+
+By default, the third consecutive equivalent failure tells the model how many attempts
+failed, why and what to try next. An identical retry receives feedback without running the
+tool again. The model can change the arguments or choose another permitted tool in the
+same turn. Success or a new turn clears the streak. Repeated successful calls still have
+their own pause rule. Each additional model request can cost time and tokens. Press
+`Esc` in the TUI to interrupt the turn.
+
+Browser and desktop tools that require the original private arguments keep their own
+result format. Talos cannot compare those requests using their public placeholders,
+so this feedback rule skips them.
+
+Embedding hosts can pass a positive `std::num::NonZeroU32` to
+`RuntimeBuilder::tool_failure_threshold` or `Agent::with_tool_failure_threshold`.
 
 ### Embedded Durable Runtime Session
 
@@ -626,6 +728,10 @@ Chat. An explicit `openai-chat` override provides rollback, with no automatic cr
 The model picker and catalog browser show the effective protocol and its source. See
 [wire-protocol configuration and migration](docs/reference/PROVIDER-PROTOCOLS.md) for precedence,
 model overrides and the required pre-1.0 minor public-enum migration.
+
+On `main`, [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
+keeps a tool's ID and name when a later argument fragment sends empty placeholders.
+Gateways must supply an index on every fragment of parallel calls.
 
 For a model hosted at a different HTTP API root, set
 `providers.<provider>.models.<model>.base_url` alongside its explicit `protocol`.
@@ -907,9 +1013,18 @@ The composer wraps long input to the terminal width. `Shift+Enter` inserts a new
 modified-key reporting; `Ctrl+J` is the portable newline fallback for terminals or multiplexers
 that do not support the protocol.
 
-Press `Esc` during an active turn to request cancellation. `Ctrl+C` clears the
-composer locally; with an empty idle composer, press `Ctrl+C` twice to exit
-Talos. A graceful exit restores terminal input and display modes. If Talos is unavoidably hard
+A turn can continue past 50 tool calls. If the same tool succeeds 20 times in a
+row with identical arguments, Talos pauses before the 21st call. Using another
+tool or changing the arguments starts a new count. For example, after 20 reads
+of file A, reading file B lets the next read of A start at one. A new turn
+also starts fresh. Repeated failures have [separate feedback](#repeated-tool-failures).
+
+Alternating calls can keep a turn running and consume time, memory and paid
+model requests. Press `Esc` to request cancellation. Permissions, tool timeouts
+and context limits still apply.
+
+`Ctrl+C` clears the composer locally. With an empty idle composer, press `Ctrl+C`
+twice to exit Talos. A graceful exit restores terminal input and display modes. If Talos is unavoidably hard
 killed and the shell remains in a raw or mouse-reporting state, run `reset` or open a fresh terminal.
 
 If you type a message while the model is still processing, it queues automatically and is sent
@@ -1038,7 +1153,13 @@ process can still race between that check and rename.
   through `powershell.exe -NoProfile -NonInteractive` on Windows. Command tools are
   non-interactive: stdin is closed unless an `exec` pipe supplies data, and Unix children are
   detached from the TUI controlling terminal, so password prompts fail instead of reading from
-  the composer.
+  the composer. On Windows, each `exec` or PowerShell launch skips inherited private
+  entries such as `=ExitCode` and keeps drive directories such as `=C:`. Talos leaves
+  the parent environment intact and rejects malformed `exec` environment overrides.
+  In the development build, when the Windows host has no attached console, Talos
+  requests no console window for foreground and background command tools. Existing
+  consoles and pseudoconsoles keep their normal behavior. Programs can still open
+  their own windows. [Desktop focus verification is pending](docs/iterations/I384-windows-console-visibility.md).
 - Session planning: `todo_create`, `todo_update_status`, `todo_update`, `todo_delete`,
   `todo_add_dependency`, `todo_remove_dependency`, `todo_query` (session-scoped todo state)
 - Session scheduling: `delay` (schedule a one-shot delayed follow-up message; session-scoped, dies on process exit; Execute/Ask permission), `schedule` (schedule a recurring follow-up at a bounded interval 5–3600s; MissedTickBehavior::Delay, no catch-up burst; Execute/Ask permission), `list_scheduled_tasks` (read-only list of active scheduled tasks; shows task ID, kind, and timing only — does not expose message content; Read/Allow), `cancel_scheduled_task` (cancel a scheduled task by ID; Execute/Ask permission)
@@ -1054,6 +1175,23 @@ are transient model coordination data: they are omitted from hooks, approval pre
 history, exports, transcripts, and TLOG. Display/history retain ordinary sanitized file content; a
 resumed or rebuilt Runtime must read the file again, and every write still passes the current
 permission policy.
+
+For long files, `read` returns complete lines within a 4,000-byte preview. When you see
+`[continue read {...}]`, use the same path and copy the returned fields. The zero-based
+`offset` advances by the lines actually shown. A long line may take several fragments.
+Each gives a UTF-8 byte range and has no edit anchor. Follow `byte_offset` within that
+line. If the path or contents change, read again to get a fresh revision.
+
+For foreground `exec`, `bash` and `powershell`, look for `read_command_output` at the end
+of the preview. Use its reference and byte offset to inspect retained text in the same
+turn. Each page checks both the reader and the original command permissions. Reading a
+page never runs the command. The oldest entries expire first at eight results or 4 MiB
+per turn, including command details. Ending or cancelling the turn clears the cache.
+The session keeps a preview and omits retrieved pages. Bytes lost during capture are
+unavailable. Narrow searches and request smaller HTTP or document results when prompted.
+Each additional page uses context in the next model request. When optional shell
+compression is enabled, oversized results still show both streams. A missing exit code
+can mean the process ended by signal. A timeout is reported separately.
 
 For an existing-file edit, add `"retain_backup": true` to retain the original contents.
 The result returns a `recovery_id`; restore with
@@ -1129,7 +1267,7 @@ The TUI, print, piped input, inline and RPC use the same selection for their fou
 tools. The TUI also uses it for highlighting. Either order works. Choose one package per
 canonical language. Other languages keep their built-ins. If a selected provider stops or
 fails, the affected query may be unavailable and TUI code blocks may display as plain text.
-Omit both language directories and `--use-language` to keep the built-in defaults.
+For built-in defaults, omit `--plugin` and `--use-language` and add `--no-saved-languages`.
 See [examples and recovery](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
 
 An optional versioned declaration connects a package's existing WASM tools to the offline
@@ -1343,6 +1481,12 @@ prompt cache prefix remain stable. Restart the session after changing MCP config
 Streamable HTTP resumable sessions and long-lived server-to-client notification channels are not
 yet supported.
 
+For source builds, use an MCP server that supports the `initialize` handshake through
+`2025-11-25`. Earlier supported versions can still be negotiated. A peer that requires
+the `2026-07-28` lifecycle needs a separate protocol migration. If a server returns malformed
+HTTP data, Talos reports a transport failure or HTTP status without copying the body into
+the diagnostic.
+
 ## Embedding Talos In Rust
 
 Version 0.10.1 adds a single-direct-Talos-dependency SDK: custom providers,
@@ -1369,6 +1513,13 @@ shutdown fence closes, new SDK submissions return typed `RuntimeClosing` without
 existing consuming `RuntimeHandle::shutdown()` remains available and returns
 `ShutdownIncomplete` instead of reporting incomplete cleanup as success.
 
+A durable Session remains exclusive through turn finalization and ordered cleanup.
+After successful shutdown you can immediately try to reopen it. Another process may win
+that race. A cancelled turn alone does not release the Session. If a worker still holds
+the lease or the runtime cannot verify unlock, `ShutdownReport::actor()` returns
+`ShutdownActorOutcome::LeaseReleaseFailed` and `is_complete()` is false. After a crash,
+OS cleanup may wait for inherited file handles to close.
+
 When the pending journal is genuinely absent, pausing unstarted work during shutdown returns zero
 without initializing SQLite or creating its parent directories. This is an operation snapshot; later
 admission by another store instance remains durable, and Running records keep their existing state.
@@ -1376,7 +1527,7 @@ admission by another store instance remains durable, and Running records keep th
 After actor-owned durable reconciliation, shutdown runs a build-time frozen set of Talos-owned
 resource finalizers once in fixed order under the same total deadline. `ShutdownReport::finalizers()`
 contains only fixed identifiers and typed outcomes; arbitrary embedder callbacks and caller-provided
-report text are not supported. The current default composition installs no resource finalizers.
+report text are not supported. The default composition includes background job cleanup.
 
 Registered tools are permission-wrapped by default. In headless embedding, unresolved `Ask`
 decisions are denied unless the embedder supplies policy or an approval handler. `AlwaysApprove`
@@ -1515,17 +1666,17 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.11.7
+./scripts/release_preflight.sh v0.12.0-preview.2
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
 a different toolchain.
 
-The release workflow builds Linux, macOS, and Windows artifacts from a macOS runner.
+The release workflow uses native Linux, macOS and Windows runners.
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-is the source of truth for the published `v0.11.7` release announcement and downloads.
+lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.2.md) for compatibility details.
 
 ## Project Status
 

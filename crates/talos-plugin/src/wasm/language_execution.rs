@@ -1,9 +1,10 @@
 //! Per-invocation sandbox limits and deadline custody (ADR-079).
 
-use super::{WasmError, WasmModule, classify_execution_error};
+use super::{WasmError, WasmModule, WasmRequestError};
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
+use tokio_util::sync::CancellationToken;
 
 // These are sandbox ceilings, not additional public configuration fields. Keeping the existing
 // WasmProviderLimits shape avoids breaking callers that construct it with struct literals.
@@ -25,11 +26,48 @@ impl Drop for DeadlineGuard {
     }
 }
 
+#[derive(Clone)]
+struct Limits {
+    deadline: Instant,
+    timeout: Duration,
+    cancellation: Option<CancellationToken>,
+}
+
+impl Limits {
+    fn check(&self) -> Result<(), WasmRequestError> {
+        if Instant::now() >= self.deadline {
+            return Err(WasmError::Timeout {
+                timeout_ms: self.timeout.as_millis().min(u64::MAX as u128) as u64,
+            }
+            .into());
+        }
+        if self
+            .cancellation
+            .as_ref()
+            .is_some_and(CancellationToken::is_cancelled)
+        {
+            return Err(WasmRequestError::Cancelled);
+        }
+        Ok(())
+    }
+
+    fn on_epoch(&self) -> Result<wasmtime::UpdateDeadline, wasmtime::Error> {
+        match self.check() {
+            Ok(()) => Ok(wasmtime::UpdateDeadline::Continue(1)),
+            Err(WasmRequestError::Cancelled) => {
+                Err(wasmtime::Error::new(WasmRequestError::Cancelled))
+            }
+            Err(WasmRequestError::Execution(_)) => {
+                Err(wasmtime::Error::msg("provider execution deadline exceeded"))
+            }
+        }
+    }
+}
+
 pub(super) struct Invocation {
     pub(super) store: wasmtime::Store<wasmtime::StoreLimits>,
     pub(super) instance: wasmtime::Instance,
-    deadline: Instant,
-    timeout: Duration,
+    limits: Limits,
     _guard: DeadlineGuard,
 }
 
@@ -38,11 +76,13 @@ impl Invocation {
         module: &WasmModule,
         fuel: u64,
         timeout: Duration,
-    ) -> Result<Self, WasmError> {
+        cancellation: Option<&CancellationToken>,
+    ) -> Result<Self, WasmRequestError> {
         if module.module.imports().next().is_some() {
             return Err(WasmError::Instantiate(
                 "language providers cannot import host functions".into(),
-            ));
+            )
+            .into());
         }
         let deadline = Instant::now()
             .checked_add(timeout)
@@ -61,34 +101,49 @@ impl Invocation {
         store
             .set_fuel(fuel)
             .map_err(|error| WasmError::Instantiate(error.to_string()))?;
-        // Epoch counters belong to the shared engine. Another invocation's timer may tick it,
-        // but only this store's absolute deadline can time out this invocation.
-        store.epoch_deadline_callback(move |_| {
-            if Instant::now() >= deadline {
-                Err(wasmtime::Error::msg("provider execution deadline exceeded"))
-            } else {
-                Ok(wasmtime::UpdateDeadline::Continue(1))
-            }
-        });
+        // A tick affects the engine. Each store decides whether its own request should stop.
+        let limits = Limits {
+            deadline,
+            timeout,
+            cancellation: cancellation.cloned(),
+        };
+        let active = limits.clone();
+        store.epoch_deadline_callback(move |_| active.on_epoch());
         store.set_epoch_deadline(1);
+        let token = cancellation.cloned();
         let (completed, receiver) = mpsc::channel();
         let timer_engine = Arc::clone(engine);
         let worker = thread::Builder::new()
             .name("talos-wasm-deadline".into())
             .spawn(move || {
-                if matches!(
-                    receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())),
-                    Err(mpsc::RecvTimeoutError::Timeout)
-                ) {
-                    // Continue ticking until completion: another store's tick can enter this
-                    // store's callback just before its deadline. A sole final tick could then
-                    // be absorbed by Wasmtime applying Continue(1) after that callback returns.
-                    loop {
-                        timer_engine.increment_epoch();
-                        match receiver.recv_timeout(Duration::from_millis(1)) {
-                            Err(mpsc::RecvTimeoutError::Timeout) => {}
-                            _ => break,
-                        }
+                // Token-free callers sleep until completion or the original deadline.
+                // A cancellable invocation checks only its own token between waits.
+                loop {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero()
+                        || token.as_ref().is_some_and(CancellationToken::is_cancelled)
+                    {
+                        break;
+                    }
+                    let wait = if token.is_some() {
+                        remaining.min(Duration::from_millis(2))
+                    } else {
+                        remaining
+                    };
+                    if !matches!(
+                        receiver.recv_timeout(wait),
+                        Err(mpsc::RecvTimeoutError::Timeout)
+                    ) {
+                        return;
+                    }
+                }
+                // A concurrent callback can apply Continue(1) after the first tick.
+                // Keep ticking until the invocation has actually stopped.
+                loop {
+                    timer_engine.increment_epoch();
+                    match receiver.recv_timeout(Duration::from_millis(1)) {
+                        Err(mpsc::RecvTimeoutError::Timeout) => {}
+                        _ => break,
                     }
                 }
             })
@@ -98,38 +153,32 @@ impl Invocation {
             worker: Some(worker),
         };
         // The guard and all resource controls exist before a guest start function can execute.
+        limits.check()?;
         let instance = wasmtime::Instance::new(&mut store, &module.module, &[])
-            .map_err(|error| classify_execution_error(error, timeout))?;
+            .map_err(|error| WasmRequestError::from_guest(error, timeout))?;
         let invocation = Self {
             store,
             instance,
-            deadline,
-            timeout,
+            limits,
             _guard: guard,
         };
-        invocation.check_deadline()?;
+        invocation.check_limits()?;
         Ok(invocation)
     }
 
-    pub(super) fn check_deadline(&self) -> Result<(), WasmError> {
-        if Instant::now() >= self.deadline {
-            Err(WasmError::Timeout {
-                timeout_ms: self.timeout.as_millis().min(u64::MAX as u128) as u64,
-            })
-        } else {
-            Ok(())
-        }
+    pub(super) fn check_limits(&self) -> Result<(), WasmRequestError> {
+        self.limits.check()
     }
 
-    pub(super) fn version(&mut self) -> Result<u32, WasmError> {
-        self.check_deadline()?;
+    pub(super) fn version(&mut self) -> Result<u32, WasmRequestError> {
+        self.check_limits()?;
         let version = self
             .instance
             .get_typed_func::<(), i32>(&mut self.store, super::WASM_LANGUAGE_ABI_EXPORT)
             .map_err(|_| WasmError::MissingLanguageProviderExport)?
             .call(&mut self.store, ())
-            .map_err(|error| classify_execution_error(error, self.timeout))?;
-        self.check_deadline()?;
+            .map_err(|error| WasmRequestError::from_guest(error, self.limits.timeout))?;
+        self.check_limits()?;
         super::validate_abi_version(version as u32)
             .map_err(|error| WasmError::Instantiate(error.into()))?;
         Ok(version as u32)
@@ -282,7 +331,7 @@ mod tests {
     fn another_store_epoch_tick_does_not_cancel_this_invocation() {
         let guest = module(r#"(module (func (export "run") (result i32) i32.const 7))"#);
         let mut invocation =
-            Invocation::new(&guest, 1000, Duration::from_secs(30)).expect("invocation");
+            Invocation::new(&guest, 1000, Duration::from_secs(30), None).expect("invocation");
         guest.runtime.engine.increment_epoch();
         let function = invocation
             .instance
@@ -298,6 +347,107 @@ mod tests {
         let before = Instant::now();
         drop(invocation);
         assert!(before.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn cancellation_interrupts_only_the_ready_store_and_joins_its_worker() {
+        let guest = module(
+            r#"(module
+            (func (export "run") (param i32) (result i32)
+                local.get 0 if (loop br 0) end i32.const 7))"#,
+        );
+        let engine = &guest.runtime.engine;
+        let baseline = Arc::strong_count(engine);
+        let timeout = Duration::from_secs(30);
+        let token = CancellationToken::new();
+        let peer_token = CancellationToken::new();
+        let mut peer = Invocation::new(&guest, 1000, timeout, Some(&peer_token)).expect("peer");
+        let mut invocation =
+            Invocation::new(&guest, u64::MAX, timeout, Some(&token)).expect("loop");
+        let (started, ready) = mpsc::channel();
+        let (finished, result) = mpsc::channel();
+        let limits = invocation.limits.clone();
+        // Enter Wasmtime before signalling readiness. No manual tick follows cancellation.
+        let mut notify = Some(started);
+        invocation.store.epoch_deadline_callback(move |_| {
+            let decision = limits.on_epoch();
+            if let Some(entered) = notify.take() {
+                let _ = entered.send(());
+            }
+            decision
+        });
+        invocation.store.set_epoch_deadline(0);
+        let worker = thread::spawn(move || {
+            let run = invocation
+                .instance
+                .get_typed_func::<i32, i32>(&mut invocation.store, "run")
+                .expect("run");
+            let outcome = run
+                .call(&mut invocation.store, 1)
+                .map_err(|error| WasmRequestError::from_guest(error, timeout));
+            drop(invocation);
+            let _ = finished.send(outcome);
+        });
+        let guard = Duration::from_secs(5);
+        let entered = ready.recv_timeout(guard);
+        token.cancel();
+        let outcome = result.recv_timeout(guard);
+        if outcome.is_err() {
+            // Unstick a missing worker tick without letting it pass the test.
+            engine.increment_epoch();
+        }
+        worker.join().expect("worker joined");
+        assert!(entered.is_ok(), "guest was never ready");
+        assert!(
+            matches!(outcome, Ok(Err(WasmRequestError::Cancelled))),
+            "{outcome:?}"
+        );
+        assert!(!peer_token.is_cancelled());
+        let healthy = peer
+            .instance
+            .get_typed_func::<i32, i32>(&mut peer.store, "run")
+            .expect("peer run");
+        assert_eq!(healthy.call(&mut peer.store, 0).expect("survived tick"), 7);
+        drop(peer);
+        assert_eq!(
+            Arc::strong_count(engine),
+            baseline,
+            "deadline worker retained engine"
+        );
+    }
+
+    #[test]
+    fn cancellation_preserves_completed_errors_and_expired_deadlines() {
+        let token = CancellationToken::new();
+        let guest = v2(
+            r#"(func (export "talos_language_alloc") (param i32) (result i32) unreachable)"#,
+            "i64.const 0",
+        );
+        let provider = WasmLanguageProvider::new(WasmProviderLimits::default());
+        let workers = Arc::strong_count(&guest.runtime.engine);
+        let error = provider.execute_payload_with_cancellation(&guest, b"x", &token);
+        token.cancel();
+        assert!(
+            matches!(error, Err(WasmRequestError::Execution(WasmError::Trap(_)))),
+            "{error:?}"
+        );
+        assert_eq!(Arc::strong_count(&guest.runtime.engine), workers);
+        assert!(matches!(
+            provider.execute_payload_with_cancellation(&guest, b"x", &token),
+            Err(WasmRequestError::Cancelled)
+        ));
+        let expired = Limits {
+            deadline: Instant::now(),
+            timeout: Duration::from_millis(20),
+            cancellation: Some(token),
+        };
+        assert!(matches!(
+            WasmRequestError::from_guest(
+                expired.on_epoch().err().expect("expired"),
+                expired.timeout
+            ),
+            WasmRequestError::Execution(WasmError::Timeout { timeout_ms: 20 })
+        ));
     }
 
     #[test]
@@ -322,8 +472,8 @@ mod tests {
         let engine = Arc::clone(&guest.runtime.engine);
         let (completed, result) = mpsc::channel();
         let worker = thread::spawn(move || {
-            let mut invocation =
-                Invocation::new(&guest, u64::MAX, Duration::from_millis(10)).expect("invocation");
+            let mut invocation = Invocation::new(&guest, u64::MAX, Duration::from_millis(10), None)
+                .expect("invocation");
             let mut continued_once = false;
             // Force the real interleaving's effect: the callback applies Continue(1) AFTER
             // our own deadline tick, so that tick cannot satisfy the new epoch deadline.

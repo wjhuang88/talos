@@ -693,11 +693,22 @@ impl Tui {
                         });
                         return false;
                     }
-                    let lines = crate::scrollback::render_history_message(
-                        &mut self.stream_count,
-                        source,
-                        &text,
-                    );
+                    // History and ordinary block rendering keep their isolated
+                    // renderer. Only live saved routes need the worker channel.
+                    let lines = if self.stream_render.use_background() {
+                        crate::scrollback::render_message(
+                            &mut self.stream_render,
+                            &mut self.stream_count,
+                            source,
+                            &text,
+                        )
+                    } else {
+                        crate::scrollback::render_history_message(
+                            &mut self.stream_count,
+                            source,
+                            &text,
+                        )
+                    };
                     self.append_styled_lines(lines);
                 }
             },

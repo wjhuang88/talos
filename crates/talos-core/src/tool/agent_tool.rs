@@ -169,6 +169,19 @@ pub trait AgentTool: Send + Sync {
         ToolExecutionOutput::from_result(self.execute_authorized(input, authorizations).await)
     }
 
+    /// Supplies a gate borrowed from the current admitted HTTP invocation.
+    /// Only the three native HTTP tools consume this gate. Hosts without one
+    /// retain their existing entry points, which cannot follow HTTP 302.
+    async fn execute_with_http_redirects(
+        &self,
+        input: Value,
+        authorizations: &[ToolExecutionAuthorization],
+        _gate: &dyn super::ToolHttpRedirectGate,
+    ) -> ToolExecutionOutput {
+        self.execute_authorized_with_output(input, authorizations)
+            .await
+    }
+
     /// Executes the tool and returns an output that may carry a
     /// provider-neutral continuation artifact (ADR-051).
     ///

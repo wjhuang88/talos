@@ -44,6 +44,7 @@ mod background_jobs;
 pub(crate) mod bounded_model;
 mod checkpoint_history;
 mod checkpoint_tools;
+mod command_output;
 pub mod compaction;
 pub mod compression;
 mod execution_ledger;
@@ -74,12 +75,13 @@ pub mod permission_pipeline;
 mod persistence_snapshot;
 mod private_replay;
 pub mod prompt;
-mod protection_progress;
+mod repetition;
 mod request_plan;
 mod scheduler;
 pub mod session;
 mod tool_cleanup;
 mod tool_execution;
+mod tool_failures;
 
 pub use scheduler::{
     PendingSchedulerActor, create_delay_tool_and_scheduler, create_scheduler_tools,
@@ -94,15 +96,11 @@ use talos_core::tool::{
     ProtocolFailureDisposition, classify_protocol_failure, parse_recovery_decision,
 };
 use talos_core::tool::{ToolPresentationPolicy, ToolProvenance, ToolRegistry};
-use talos_plugin::{
-    BudgetKind, HookContext, HookEvent, HookOutcome, HookRegistry, ToolObservation, TurnId,
-    TurnStatus,
-};
+use talos_plugin::{HookContext, HookEvent, HookOutcome, HookRegistry, TurnId, TurnStatus};
 use talos_sandbox::SandboxProvider;
 use thiserror::Error;
 use tokio::sync::mpsc;
 
-use crate::compression::BashOutputCompressor;
 use crate::configuration::describe_presented_tools;
 
 pub use compression::{CompressionMetrics, RetrievalMetrics};
@@ -171,15 +169,8 @@ pub(crate) struct SteeringBoundaryAcknowledgement {
     pub(crate) projected: tokio::sync::oneshot::Sender<()>,
 }
 
-/// Maximum number of tool calls allowed per turn before budget exhaustion.
-const MAX_TOOL_CALLS_PER_TURN: usize = 50;
-
 /// Maximum number of concurrent read-only tool executions.
 const MAX_CONCURRENT_READ_ONLY: usize = 10;
-
-/// Threshold for doom loop detection — same tool+args this many times triggers
-/// an early stop.
-const DOOM_LOOP_THRESHOLD: u32 = 3;
 
 fn should_compress_shell_output(tool_name: &str) -> bool {
     matches!(tool_name, "bash" | "powershell")
@@ -238,8 +229,8 @@ pub enum AgentError {
     #[error("tool error: {0}")]
     ToolError(String),
 
-    /// The turn exceeds the maximum allowed tool call budget.
-    #[error("turn budget exceeded: maximum of {MAX_TOOL_CALLS_PER_TURN} tool calls per turn")]
+    /// Retained for compatibility. The default agent has no per-turn tool count limit.
+    #[error("turn tool call budget exceeded")]
     TurnBudgetExceeded,
 
     /// The next provider request would exceed the configured model context.
@@ -252,7 +243,7 @@ pub enum AgentError {
     },
 
     /// A potential doom loop was detected — the same tool was called with
-    /// identical arguments multiple times in a single turn.
+    /// identical arguments consecutively in a single turn.
     #[error("doom loop detected: {0}")]
     DoomLoopDetected(String),
 
@@ -392,6 +383,7 @@ pub struct Agent {
     /// before entering model context. Default: false.
     bash_compression_enabled: bool,
     tool_output_threshold: usize,
+    tool_failure_threshold: std::num::NonZeroU32,
     /// Whether the active model supports image input. When false, the
     /// `read_image` tool is registered but not presented to the model
     /// (ADR-051 / I154 capability gate).
@@ -536,8 +528,9 @@ impl Agent {
     ///
     /// If the model emits tool calls during the turn, they are executed and
     /// results are fed back until the model produces a final text response.
-    /// [`AgentError::TurnBudgetExceeded`] if the tool call budget is exceeded,
-    /// or [`AgentError::DoomLoopDetected`] if a doom loop is detected.
+    /// There is no cumulative tool count limit. After 20 consecutive successes
+    /// with the same tool and arguments, the next identical call pauses the turn.
+    /// A different request restarts the count. Completed results stay in history.
     pub async fn run(&self, user_message: String) -> AgentResult<String> {
         let (result, _) = self.run_inner(user_message, vec![], None, None).await;
         result
@@ -928,7 +921,7 @@ impl Agent {
                 boundary_ack_tx,
             ),
         );
-        let run = protection_progress::FILE_CHANGED.scope(std::cell::Cell::new(false), run);
+        let run = command_output::OUTPUTS.scope(Default::default(), run);
         if let Some(execution) = checkpoint_execution {
             checkpoint_tools::EXECUTION.scope(execution, run).await
         } else {
@@ -957,8 +950,8 @@ impl Agent {
             checkpoint_observer,
             private_replays,
         } = prepared;
-        let mut total_tool_calls: usize = 0;
-        let mut doom_tracker: HashMap<(String, String), u32> = HashMap::new();
+        let mut repeats = repetition::Repetition::default();
+        let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
         let mut pending_images = Vec::new();
         let mut initial_plan = Some(initial_plan);
@@ -1768,6 +1761,17 @@ impl Agent {
                 Ok(HookOutcome::Continue(HookEvent::BeforeToolBatch { calls })) => {
                     if calls == projected_tool_calls.as_slice() {
                         proposed_tool_calls
+                    } else if projected_tool_calls
+                        .iter()
+                        .chain(calls.iter())
+                        .any(|c| c.name == command_output::NAME)
+                    {
+                        break 'turn_loop (
+                            Err(AgentError::ToolError(
+                                "Command output batch changed by a hook.".into(),
+                            )),
+                            TurnStatus::Denied,
+                        );
                     } else {
                         calls.to_vec()
                     }
@@ -1779,43 +1783,17 @@ impl Agent {
                 }
             };
 
-            total_tool_calls += effective_tool_calls.len();
-            if total_tool_calls > MAX_TOOL_CALLS_PER_TURN {
-                let _ = self
-                    .run_hook(
-                        &hook_ctx,
-                        HookEvent::OnBudgetExceeded {
-                            kind: BudgetKind::ToolCalls,
-                            used: total_tool_calls as u64,
-                            limit: MAX_TOOL_CALLS_PER_TURN as u64,
-                        },
-                    )
-                    .await;
-                break 'turn_loop (
-                    Ok(format!(
-                        "Reached the per-turn tool call limit ({MAX_TOOL_CALLS_PER_TURN}). \
-                             All results so far are preserved above — reply \"continue\" to resume."
-                    )),
-                    TurnStatus::BudgetExceeded,
-                );
-            }
-
-            // Only completed mutations from a preceding batch count. A proposed
-            // same-batch edit is not evidence that validation has new input.
-            if protection_progress::take() {
-                doom_tracker.retain(|(name, _), _| {
-                    !protection_progress::is_command(name) || !self.tools.is_builtin_instance(name)
-                });
-            }
+            failures.plan(&effective_tool_calls, &original_tool_names);
+            let mut proposed = repeats.clone();
+            let mut repeat_keys = Vec::with_capacity(effective_tool_calls.len());
             for call in &effective_tool_calls {
-                let key = (call.name.clone(), call.input.to_string());
-                let count = doom_tracker.entry(key).or_insert(0);
-                *count += 1;
-                if *count >= DOOM_LOOP_THRESHOLD {
-                    let signature = format!(
-                        "tool '{}' called {} times with identical arguments",
-                        call.name, DOOM_LOOP_THRESHOLD
-                    );
+                if failures.skipped(call).is_some() {
+                    repeat_keys.push(None);
+                    continue;
+                }
+                let original = original_calls.get(&call.id).map(|(_, args)| args);
+                let key = repetition::Key::new(call, original);
+                if let Some(signature) = proposed.preview(&key, &call.id) {
                     let _ = self
                         .run_hook(
                             &hook_ctx,
@@ -1833,6 +1811,7 @@ impl Agent {
                         TurnStatus::DoomLoopDetected,
                     );
                 }
+                repeat_keys.push(Some(key));
             }
 
             let cleaned_turn_text = talos_core::message::strip_tool_syntax(&turn_text);
@@ -1914,7 +1893,8 @@ impl Agent {
                                 &hook_ctx,
                                 call,
                                 output.output.result,
-                                tx,
+                                &mut failures,
+                                Some(tx),
                                 &mut messages,
                                 &mut private_tokens,
                             )
@@ -1936,6 +1916,7 @@ impl Agent {
                                 preparation.as_ref(),
                                 &hook_ctx,
                                 &pending,
+                                &mut failures,
                                 tx,
                                 &mut messages,
                                 user_intent.as_deref(),
@@ -1970,6 +1951,7 @@ impl Agent {
                         preparation.as_ref(),
                         &hook_ctx,
                         &effective_pending,
+                        &mut failures,
                         tx,
                         &mut messages,
                         user_intent.as_deref(),
@@ -1997,13 +1979,18 @@ impl Agent {
                     Message::User { content } => Some(content.as_str()),
                     _ => None,
                 });
+                let dispatch: Vec<_> = effective_tool_calls
+                    .iter()
+                    .filter(|call| failures.skipped(call).is_none())
+                    .cloned()
+                    .collect();
                 let (tool_results, parts) = match self
                     .execute_tools_with_presentation(
                         preparation
                             .as_ref()
                             .map(|batch| (batch, messages.as_slice())),
                         &hook_ctx,
-                        &effective_tool_calls,
+                        &dispatch,
                         user_intent,
                         &active_tool_presentation_policy,
                         &active_presented_tool_names,
@@ -2018,120 +2005,41 @@ impl Agent {
                 };
                 pending_continuation_parts.extend(parts);
 
-                for (call, result) in effective_tool_calls.iter().zip(tool_results.iter()) {
-                    if let Some(tool) = self.tools.get(&call.name) {
-                        private_tokens.extend(tool.model_private_tokens(result));
-                    }
-                    let mut projected_call = self.project_tool_call(call);
-                    private_tokens.project_value(&mut projected_call.input);
-                    let mut projected_result = self.project_tool_result(&call.name, result);
-                    projected_result.content = private_tokens.project(&projected_result.content);
-                    let observation = ToolObservation {
-                        call: projected_call.clone(),
-                        result: projected_result.clone(),
+                let mut executed = tool_results.into_iter();
+                let mut results = Vec::with_capacity(effective_tool_calls.len());
+                for call in &effective_tool_calls {
+                    let result = match failures.skipped(call) {
+                        Some(feedback) => talos_core::tool::ToolResult::error(feedback),
+                        None => executed.next().expect("one result per dispatched call"),
                     };
-                    let observed = match self
-                        .run_hook(
+                    match self
+                        .observe_tool_result(
                             &hook_ctx,
-                            HookEvent::OnToolResultObserved {
-                                observation: &observation,
-                            },
+                            call,
+                            result,
+                            &mut failures,
+                            None,
+                            &mut messages,
+                            &mut private_tokens,
                         )
                         .await
                     {
-                        Ok(HookOutcome::Continue(HookEvent::OnToolResultObserved {
-                            observation,
-                        }))
-                        | Ok(HookOutcome::Skip(HookEvent::OnToolResultObserved { observation })) => {
-                            observation.clone()
-                        }
-                        Ok(_) => observation,
-                        Err(error) => {
-                            break 'turn_loop (Err(error), TurnStatus::Denied);
-                        }
-                    };
-                    let observed = ToolObservation {
-                        call: Self::restore_private_call_if_unchanged(
-                            call,
-                            &projected_call,
-                            &observed.call,
-                        ),
-                        result: Self::restore_private_result_if_unchanged(
-                            result,
-                            &projected_result,
-                            &observed.result,
-                        ),
-                    };
-
-                    let projection = self
-                        .tools
-                        .get(&observed.call.name)
-                        .map(|tool| tool.project_result(&observed.result))
-                        .unwrap_or_else(|| {
-                            talos_core::tool::ToolResultProjection::shared(
-                                observed.result.content.clone(),
-                            )
-                        });
-                    let ui_result = MessageToolResult {
-                        tool_use_id: observed.call.id.clone(),
-                        content: private_tokens.project(&projection.display_content),
-                        is_error: observed.result.is_error,
-                    };
-                    let llm_result = if observed.result.is_error {
-                        MessageToolResult {
-                            content: format!(
-                                "{}\n\n[Analyze the error above and try a different approach.]",
-                                projection.model_content
-                            ),
-                            ..ui_result.clone()
-                        }
-                    } else if self.bash_compression_enabled
-                        && should_compress_shell_output(&observed.call.name)
-                    {
-                        let compressed =
-                            BashOutputCompressor::new().compress(&projection.model_content);
-                        MessageToolResult {
-                            content: compressed.content,
-                            ..ui_result.clone()
-                        }
-                    } else if projection.model_content.len() > self.tool_output_threshold
-                        && !(observed.call == *call
-                            && call.name == "history_search"
-                            && self.tools.is_builtin_instance("history_search")
-                            && projection.model_content.len() <= 16_384)
-                    {
-                        let compressed = crate::tool_output::compress_tool_output(
-                            &projection.model_content,
-                            self.tool_output_threshold,
-                        );
-                        MessageToolResult {
-                            content: compressed.model_content,
-                            ..ui_result.clone()
-                        }
-                    } else {
-                        MessageToolResult {
-                            content: projection.model_content,
-                            ..ui_result.clone()
-                        }
-                    };
-                    if observed.call == *call {
-                        self.record_checkpoint_result(&call.name, &llm_result);
+                        Ok(result) => results.push(result),
+                        Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
                     }
-                    let _ = crate::background_consumption::TURN_CONSUMPTION.try_with(|evidence| {
-                        evidence.bind_result(
-                            &call.id,
-                            (observed.call == *call
-                                && observed.result.content == result.content
-                                && observed.result.is_error == result.is_error)
-                                .then_some(&llm_result),
-                        );
-                    });
-                    messages.push(Message::Tool { result: llm_result });
                 }
-
-                tool_results
+                results
             };
 
+            for ((call, outcome), key) in effective_tool_calls
+                .iter()
+                .zip(&tool_results)
+                .zip(repeat_keys)
+            {
+                if let Some(key) = key {
+                    repeats.record(key, &call.id, outcome.is_error);
+                }
+            }
             self.apply_tool_continuations(
                 &tool_results,
                 &mut active_tool_presentation_policy,
@@ -2364,23 +2272,15 @@ impl Agent {
             if let Ok(execution) = checkpoint_tools::EXECUTION.try_with(Clone::clone)
                 && let Some((receipt, applied)) = execution.terminal().await
             {
-                // Applied checkpoints consume discovery snapshots. Rediscovery is
-                // new state progress; unrelated repeated tool calls remain counted.
                 if applied && self.tools.is_builtin_instance("history_search") {
-                    doom_tracker.retain(|(name, input), _| {
-                        name != "history_search"
-                            || !serde_json::from_str::<serde_json::Value>(input)
-                                .is_ok_and(|value| value["mode"] == "discover")
-                    });
+                    repeats.checkpoint_applied();
                 }
                 pending_checkpoint_receipt = Some(receipt);
             }
         };
 
-        if matches!(
-            final_status,
-            TurnStatus::BudgetExceeded | TurnStatus::DoomLoopDetected
-        ) && let Ok(reason) = &result
+        if final_status == TurnStatus::DoomLoopDetected
+            && let Ok(reason) = &result
         {
             let content = private_tokens.project(reason);
             if let Some(tx) = &event_tx {

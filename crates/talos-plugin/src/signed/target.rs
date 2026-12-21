@@ -5,7 +5,7 @@ use super::{
     profile::{Envelope, Hashes, Role},
     valid_hash,
 };
-use crate::archive::{MAX_ARCHIVE_BYTES, PortableArchive, valid_version};
+use crate::archive::{MAX_ARCHIVE_BYTES, PLATFORMS, PortableArchive, valid_version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -27,19 +27,6 @@ pub(super) struct Identity {
     pub(super) target: String,
 }
 
-// Keep the allowlist tied to build facts. Never infer the ABI from a file
-// name or a program found on PATH.
-const PLATFORMS: &[(&str, &str, &str, &str)] = &[
-    ("linux", "x86_64", "gnu", "x86_64-unknown-linux-gnu"),
-    ("linux", "aarch64", "gnu", "aarch64-unknown-linux-gnu"),
-    ("linux", "x86_64", "musl", "x86_64-unknown-linux-musl"),
-    ("linux", "aarch64", "musl", "aarch64-unknown-linux-musl"),
-    ("macos", "x86_64", "", "x86_64-apple-darwin"),
-    ("macos", "aarch64", "", "aarch64-apple-darwin"),
-    ("windows", "x86_64", "msvc", "x86_64-pc-windows-msvc"),
-    ("windows", "aarch64", "msvc", "aarch64-pc-windows-msvc"),
-];
-
 fn platform(os: &str, arch: &str, abi: &str) -> Option<&'static str> {
     PLATFORMS
         .iter()
@@ -47,7 +34,7 @@ fn platform(os: &str, arch: &str, abi: &str) -> Option<&'static str> {
         .map(|p| p.3)
 }
 
-fn host() -> Option<&'static str> {
+pub(super) fn host() -> Option<&'static str> {
     let abi = if cfg!(target_env = "gnu") {
         "gnu"
     } else if cfg!(target_env = "musl") {
@@ -69,6 +56,20 @@ pub(super) fn version(text: &str) -> Result<[u64; 3]> {
         *field = num.parse().map_err(|_| Error::Identity)?;
     }
     Ok(values)
+}
+
+pub(super) enum Admitted {
+    Portable(PortableArchive),
+    Native(Vec<String>),
+}
+
+impl Admitted {
+    pub(super) fn portable(&self) -> Result<&PortableArchive> {
+        match self {
+            Self::Portable(archive) => Ok(archive),
+            Self::Native(_) => Err(Error::Unsupported),
+        }
+    }
 }
 
 impl Target {
@@ -99,6 +100,10 @@ impl Target {
         if self.custom.target != "portable" {
             return Err(Error::Unsupported);
         }
+        self.verify_digest(bytes, guard)
+    }
+
+    fn verify_digest(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<()> {
         use sha2::{Digest, Sha256};
         let mut hash = Sha256::new();
         for chunk in bytes.chunks(64 * 1024) {
@@ -109,6 +114,40 @@ impl Target {
             return Err(Error::Integrity);
         }
         Ok(())
+    }
+
+    pub(super) fn check_native_target(&self) -> Result<()> {
+        if host() != Some(self.custom.target.as_str())
+            || super::download::Language::for_id(&self.custom.bundle_id).is_ok()
+        {
+            return Err(Error::Ineligible);
+        }
+        Ok(())
+    }
+
+    // Only offline admission and receipt-validated local operations can use this.
+    // Language and network callers retain the portable-only entry point.
+    pub(super) fn admit_stored(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<Admitted> {
+        if self.custom.target == "portable" {
+            return self.admit(bytes, guard).map(Admitted::Portable);
+        }
+        self.check_native_target()?;
+        self.verify_digest(bytes, guard)?;
+        crate::archive::read_native(
+            bytes,
+            &self.custom.target,
+            &self.custom.bundle_id,
+            &self.custom.version,
+            &|| guard.check().is_err(),
+            &|size| {
+                guard
+                    .budget
+                    .as_ref()
+                    .is_none_or(|b| b.reserve_expanded(size))
+            },
+        )
+        .map(Admitted::Native)
+        .map_err(|e| e.signed(guard.budget.is_some()))
     }
 
     pub(super) fn admit(&self, bytes: &[u8], guard: &Guard<'_>) -> Result<PortableArchive> {

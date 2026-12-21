@@ -39,37 +39,25 @@
     <main id="main" class="talos-main">
       <header class="talos-lead">
         <h1>发布</h1>
-        <p>
-          Talos 当前 release tag、GitHub 上完整发布历史，以及用于保持本站与
-          公共 README 同步的发布后更新清单。
-        </p>
+        <p>安装器默认选择<a href="https://github.com/wjhuang88/talos/releases/latest">最新稳定版</a>。
+          试用预览版需要指定完整标签。</p>
       </header>
 
       <section>
-        <h2>当前发布</h2>
-        <p>嵌入式宿主可通过 <code>RuntimeBuilder::image_input_capability</code> 向确认支持图像输入的模型提供已注册的 <code>read_image</code> 工具，并决定是否批准读取。</p>
-        <p>
-          <span class="talos-pill talos-pill--shipped">v0.11.7</span>
-          是当前稳定 pre-1.0 发布线中的最新版本。
-          API、命令能力面和存储格式可能随着产品加固继续变化，但 v0.11.7
-          已可用于本地开发者工作流。
-        </p>
-        <p>
-          安装说明见
-          <a href="install.html">安装</a>。历史发布说明见
-          <a
-            href="https://github.com/wjhuang88/talos/releases"
-            rel="noopener"
-            >GitHub Releases</a
-          >。
-        </p>
+        <h2>v0.12.0-preview.2 预览版</h2>
+        <p>Rust 和 Python 语言包可以分别安装和选择。安装后默认停用。
+          本版还提供独立的 Plugin Test Kit，并支持离线检查原生包。
+          首次运行不会下载官方插件。</p>
+        <p>试用前请备份配置、会话和插件存储。请先阅读
+          <a href="https://github.com/wjhuang88/talos/blob/main/docs/releases/v0.12.0-preview.2.md">兼容性和回退说明</a>，
+          在 <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a> 确认文件已发布后，
+          按<a href="install.html">安装指南</a>选择预览版。</p>
       </section>
 
       <section>
         <h2>Release tag 方案</h2>
         <p>
-          Release tags 驱动 GitHub release workflow。该 workflow 会在 macOS runner 上
-          构建 Linux、macOS 和 Windows 产物。
+          发布标签触发 GitHub 工作流，分别在 Linux、macOS 和 Windows 上构建对应平台的文件。
         </p>
         <table>
           <thead>
@@ -87,7 +75,7 @@
               <td>预发布</td>
               <td>
                 <code>v0.1.0-alpha.1</code>, <code>v0.1.0-beta.1</code>,
-                <code>v0.1.0-rc.1</code>, <code>v0.1.0-pre.1</code>,
+                <code>v0.1.0-rc.1</code>, <code>v0.12.0-preview.2</code>,
                 <code>v0.1.0-dev.1</code>
               </td>
             </tr>
@@ -104,47 +92,10 @@
       </section>
 
       <section>
-        <h2>发布后更新清单</h2>
-        <p>
-          维护者打出新 release tag 后，公共材料必须按以下顺序更新，确保
-          <code>site/</code> 与仓库根目录
-          <code>README.md</code> / <code>README.zh-CN.md</code>
-          不发生漂移。
-        </p>
-        <ol>
-          <li>
-            更新 <code>README.md</code> 与 <code>README.zh-CN.md</code>：
-            版本提示、安装章节和
-            <em>当前发布边界</em>区块。
-          </li>
-          <li>
-            更新
-            <a href="index.html">首页</a> hero 区的版本字符串，
-            以及本页的
-            <em>当前发布</em>章节。
-          </li>
-          <li>
-            对齐 <a href="roadmap.html">路线图</a>：本次 release 已落地项必须从
-            <span class="talos-pill talos-pill--planned">计划中</span> /
-            <span class="talos-pill talos-pill--research">研究中</span>
-            移入
-            <span class="talos-pill talos-pill--shipped">已发布</span>。
-          </li>
-          <li>
-            运行静态校验 harness（任务项
-            <code>D8</code>）：所有内部链接可解析、所有
-            <code>href</code> 目标存在、且无声明与
-            <code>README.md</code> 冲突。
-          </li>
-          <li>
-            打开 PR，标题为
-            <code>docs(site): sync vX.Y.Z release notes</code>，并关联产生该变更的
-            iteration 或 release。
-          </li>
-          <li>
-            PR 合并后，GitHub Pages 按常规节奏发布；站点无需额外 release 动作。
-          </li>
-        </ol>
+        <h2>如何核对下载</h2>
+        <p>请将下载文件的 SHA-256 与同一版本的 <code>checksum.sha256</code> 比对。
+          每个 Test Kit 都附有同名 JSON，记录构建目标、版本和源码提交。
+          GitHub Releases 和 crates.io 分别发布，请单独核实可用版本。</p>
       </section>
 
       <section>

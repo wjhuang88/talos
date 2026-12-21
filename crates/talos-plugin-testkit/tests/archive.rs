@@ -4,10 +4,11 @@ use anyhow::Result;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, process::Command, sync::Arc};
 use talos_plugin::archive::PortableArchive;
-use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRuntime};
+use talos_plugin::wasm::{WasmLanguageProvider, WasmModule, WasmRequestError, WasmRuntime};
 use talos_text::wasm_provider::{
     ProviderRequest, ProviderResponse, WasmProviderLimits, decode_response,
 };
+use tokio_util::sync::CancellationToken;
 
 const HEADER: &str = r#"schema_version = 3
 [bundle]
@@ -79,15 +80,27 @@ fn tbnd(manifest: &str, files: &[(&str, &[u8])]) -> Result<Vec<u8>> {
 }
 
 fn outcome(bytes: &[u8], action: &str, success: bool) -> Result<String> {
+    invoke(bytes, &[action], success)
+}
+
+fn invoke(bytes: &[u8], args: &[&str], success: bool) -> Result<String> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("languages.tbnd");
     fs::write(&path, bytes)?;
     let result = Command::new(env!("CARGO_BIN_EXE_talos-plugin-testkit"))
         .current_dir(dir.path())
         .env("HOME", dir.path())
-        .args([action, "languages.tbnd"])
+        .args(args)
+        .arg("languages.tbnd")
         .output()?;
-    assert_eq!(result.status.success(), success, "{result:?}");
+    assert_eq!(
+        result.status.code(),
+        Some(i32::from(!success)),
+        "{result:?}"
+    );
+    if !success {
+        assert!(result.stdout.is_empty(), "{result:?}");
+    }
     assert_eq!(fs::read_dir(dir.path())?.count(), 1);
     assert_eq!(fs::read(path)?, bytes);
     Ok(String::from_utf8(if success {
@@ -235,9 +248,83 @@ fn static_validation_never_executes_and_integrity_precedes_all_probes() -> Resul
     )?;
     assert!(PortableArchive::read(&bytes).is_err());
     let failure = outcome(&bytes, "verify", false)?;
+    let early = invoke(&bytes, &["test", "--cancel-after-ms", "0"], false)?;
+    assert!(
+        early.contains("python") && early.contains("digest") && !early.contains("cancelled"),
+        "{early}"
+    );
     assert!(
         failure.contains("python") && failure.contains("digest"),
         "{failure}"
+    );
+    Ok(())
+}
+
+#[test]
+fn cancellation_stops_the_first_looping_component_and_preserves_the_archive() -> Result<()> {
+    let looping = wat::parse_str(
+        r#"(module
+        (memory (export "memory") 1)
+        (func (export "talos_language_abi_version") (result i32) i32.const 1)
+        (func (export "talos_language_run") (param i32 i32) (result i64)
+            (loop br 0) i64.const 0))"#,
+    )?;
+    let trap = module("unreachable")?;
+    let manifest = format!(
+        "{HEADER}{}{}",
+        component("rust", 1, &looping),
+        component("python", 2, &trap)
+    );
+    let bytes = tbnd(
+        &manifest,
+        &[
+            ("plugins/rust/provider.wasm", &looping),
+            ("plugins/python/provider.wasm", &trap),
+        ],
+    )?;
+    let limits = WasmProviderLimits::default();
+    let runtime = Arc::new(WasmRuntime::new(limits.fuel, 500)?);
+    let provider = WasmLanguageProvider::new(limits);
+    let archive = PortableArchive::read(&bytes)?;
+    let first = archive.components().next().expect("first component");
+    let guest = WasmModule::from_artifact(runtime.clone(), Path::new(first.entry), first.bytes)?;
+    assert_eq!(provider.validated_abi(&guest)?, 1);
+    let token = CancellationToken::new();
+    let result = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            token.cancel();
+        });
+        provider.execute_payload_with_cancellation(&guest, b"{}", &token)
+    });
+    assert!(
+        matches!(result, Err(WasmRequestError::Cancelled)),
+        "{result:?}"
+    );
+    for delay in ["0", "10"] {
+        let failure = invoke(&bytes, &["test", "--cancel-after-ms", delay], false)?;
+        assert!(
+            failure.contains("rust: language probe")
+                && failure.contains("language probe cancelled"),
+            "{failure}"
+        );
+        assert!(!failure.contains("python: language probe"), "{failure}");
+    }
+
+    let fast = module("i32.const 2")?;
+    let path = "plugins/rust/provider.wasm";
+    let guest = WasmModule::from_artifact(runtime, Path::new(path), &fast)?;
+    assert_eq!(
+        provider.execute_payload_with_cancellation(&guest, b"{}", &CancellationToken::new())?,
+        br#""PlainText""#
+    );
+    let bytes = tbnd(
+        &format!("{HEADER}{}", component("rust", 2, &fast)),
+        &[(path, &fast)],
+    )?;
+    assert_eq!(
+        invoke(&bytes, &["test", "--cancel-after-ms", "499"], true)?,
+        outcome(&bytes, "verify", true)?
     );
     Ok(())
 }

@@ -57,7 +57,7 @@ network = [
     "tokio/time",
 ]
 image = ["file-read", "dep:image"]
-code-intelligence = ["talos-text/code-intelligence"]
+code-intelligence = ["talos-text/code-intelligence", "tokio/rt"]
 coding = [
     "project-management",
     "file-read",
@@ -72,13 +72,13 @@ coding = [
 ]
 
 [dependencies]
-rmcp = { version = "=3.2.0", default-features = false, optional = true }
-talos-conversation = { version = "0.11.7", path = "../talos-conversation", optional = true }
+rmcp = { version = "=3.15.0", default-features = false, optional = true }
+talos-conversation = { version = "0.12.0-preview.2", path = "../talos-conversation", optional = true }
 tokio-util = { version = "0.7.19", features = ["rt"], optional = true }
-talos-core = { version = "0.11.7", path = "../talos-core" }
-talos-permission = { version = "0.11.7", path = "../talos-permission", optional = true }
-talos-text = { version = "0.11.7", path = "../talos-text" }
-talos-sandbox = { version = "0.11.7", path = "../talos-sandbox", optional = true }
+talos-core = { version = "0.12.0-preview.2", path = "../talos-core" }
+talos-permission = { version = "0.12.0-preview.2", path = "../talos-permission", optional = true }
+talos-text = { version = "0.12.0-preview.2", path = "../talos-text" }
+talos-sandbox = { version = "0.12.0-preview.2", path = "../talos-sandbox", optional = true }
 async-trait = "0.1.92"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
@@ -120,6 +120,7 @@ windows-sys = { version = "0.61.2", optional = true, features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_System_Console",
     "Win32_System_IO",
     "Win32_System_JobObjects",
     "Win32_System_Pipes",
@@ -129,8 +130,8 @@ windows-sys = { version = "0.61.2", optional = true, features = [
 [dev-dependencies]
 gix-attributes = { version = "=0.37.1", default-features = false }
 jsonschema = { version = "0.58.6", default-features = false }
-talos-plugin = { version = "0.11.7", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
-talos-permission = { version = "0.11.7", path = "../talos-permission" }
+talos-plugin = { version = "0.12.0-preview.2", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
+talos-permission = { version = "0.12.0-preview.2", path = "../talos-permission" }
 tempfile = "3"
 tokio = { version = "1.53.1", features = ["fs", "macros", "rt", "rt-multi-thread", "test-util"] }
 rcgen = { version = "0.14.5", default-features = false, features = ["crypto", "pem", "ring"] }
@@ -138,7 +139,7 @@ socket2 = "0.6.4"
 tokio-rustls = "0.26.4"
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_ProcessSnapshotting"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_ProcessSnapshotting", "Win32_UI_WindowsAndMessaging"] }
 
 [[test]]
 name = "installed_language_plugins"

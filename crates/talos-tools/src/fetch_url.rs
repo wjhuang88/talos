@@ -57,7 +57,7 @@ fn default_mode() -> String {
 
 /// A model-facing URL reader that converts HTTP responses into bounded context.
 pub struct FetchUrlTool {
-    client: reqwest::Client,
+    client: Option<reqwest::Client>,
     max_body_bytes: usize,
     redirect_limit: usize,
     #[cfg(test)]
@@ -72,11 +72,7 @@ impl FetchUrlTool {
 
     /// Creates a new [`FetchUrlTool`] with explicit limits.
     pub fn with_config(max_body_bytes: usize, redirect_limit: usize) -> Self {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::limited(redirect_limit))
-            .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
-            .build()
-            .expect("reqwest Client builder should never fail with default config");
+        let client = crate::http_redirect::client();
 
         Self {
             client,
@@ -91,12 +87,10 @@ impl FetchUrlTool {
     #[cfg(test)]
     pub fn for_testing(max_body_bytes: usize, redirect_limit: usize) -> Self {
         let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::limited(redirect_limit))
-            .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
+            .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
             .build()
-            .expect("reqwest Client builder should never fail with default config");
-
+            .ok();
         Self {
             client,
             max_body_bytes,
@@ -108,19 +102,7 @@ impl FetchUrlTool {
     /// Creates a [`FetchUrlTool`] that skips SSRF and does not follow redirects (test-only).
     #[cfg(test)]
     pub fn for_testing_no_redirect(max_body_bytes: usize) -> Self {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
-            .no_proxy()
-            .build()
-            .expect("reqwest Client builder should never fail with default config");
-
-        Self {
-            client,
-            max_body_bytes,
-            redirect_limit: 0,
-            skip_ssrf: true,
-        }
+        Self::for_testing(max_body_bytes, 0)
     }
 }
 
@@ -135,10 +117,11 @@ impl AgentTool for FetchUrlTool {
     fn invocation_review_configuration(&self) -> Option<Value> {
         Some(serde_json::json!({
             "backend": "reqwest",
+            "http_302": "requires fresh human approval before every next request",
             "constructor_redirect_limit": self.redirect_limit,
-            "timeout_override_redirect_limit": DEFAULT_REDIRECT_LIMIT,
+            "timeout_override_redirect_limit": self.redirect_limit,
             "maximum_display_body_bytes": self.max_body_bytes,
-            "response_buffering": "complete response buffered before display truncation; no transfer or allocation cap",
+            "response_buffering": "response reader stops at the display limit plus one byte. Transport buffers can be larger.",
             "default_timeout_secs": DEFAULT_TIMEOUT_SECS,
             "proxy": "reqwest inherited system proxy configuration",
             "destination_isolation": false,
@@ -191,6 +174,25 @@ impl AgentTool for FetchUrlTool {
     }
 
     async fn execute(&self, input: Value) -> ToolResult {
+        self.run(input, None).await
+    }
+
+    async fn execute_with_http_redirects(
+        &self,
+        input: Value,
+        _authorizations: &[talos_core::tool::ToolExecutionAuthorization],
+        gate: &dyn talos_core::tool::ToolHttpRedirectGate,
+    ) -> talos_core::tool::ToolExecutionOutput {
+        talos_core::tool::ToolExecutionOutput::from_result(self.run(input, Some(gate)).await)
+    }
+}
+
+impl FetchUrlTool {
+    async fn run(
+        &self,
+        input: Value,
+        gate: Option<&dyn talos_core::tool::ToolHttpRedirectGate>,
+    ) -> ToolResult {
         let parsed: FetchUrlInput = match serde_json::from_value(input) {
             Ok(v) => v,
             Err(e) => {
@@ -234,33 +236,45 @@ impl AgentTool for FetchUrlTool {
             return ToolResult::error(format!("SSRF guard blocked request to {host}: {e}"));
         }
 
-        let client = if let Some(secs) = parsed.timeout_secs {
-            let secs = secs.clamp(1, 60);
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::limited(DEFAULT_REDIRECT_LIMIT))
-                .timeout(Duration::from_secs(secs))
-                .build()
-                .expect("reqwest Client builder should never fail with default config")
-        } else {
-            self.client.clone()
+        let Some(client) = &self.client else {
+            return ToolResult::error("HTTP client unavailable");
         };
-
-        let response = match client.get(parsed.url.as_str()).send().await {
+        let timeout = Duration::from_secs(
+            parsed
+                .timeout_secs
+                .unwrap_or(DEFAULT_TIMEOUT_SECS)
+                .clamp(1, 60),
+        );
+        let Ok(request) = client.get(parsed_url.clone()).build() else {
+            return ToolResult::error("failed to build request");
+        };
+        #[cfg(test)]
+        let skip = self.skip_ssrf;
+        #[cfg(not(test))]
+        let skip = false;
+        let response = match crate::http_redirect::send(
+            client,
+            request,
+            self.redirect_limit,
+            timeout,
+            gate,
+            skip,
+        )
+        .await
+        {
             Ok(response) => response,
-            Err(e) => {
-                return ToolResult::error(FetchUrlError::RequestFailed(e.to_string()).to_string());
-            }
+            Err(e) => return ToolResult::error(FetchUrlError::RequestFailed(e.into()).to_string()),
         };
 
         let status = response.status();
         let response_headers = response.headers().clone();
         let final_url = response.url().clone();
-        let body_bytes = match response.bytes().await {
-            Ok(bytes) => bytes,
-            Err(e) => return ToolResult::error(format!("failed to read response body: {e}")),
-        };
+        let (body_bytes, truncated) =
+            match crate::http_request::read_bounded_body(response, self.max_body_bytes).await {
+                Ok(body) => body,
+                Err(_) => return ToolResult::error("failed to read response body"),
+            };
 
-        let truncated = body_bytes.len() > self.max_body_bytes;
         let body_display = if truncated {
             &body_bytes[..self.max_body_bytes]
         } else {
@@ -272,7 +286,7 @@ impl AgentTool for FetchUrlTool {
             .unwrap_or("");
         let size_label = if truncated {
             format!(
-                "first {} of {} bytes",
+                "first {} of at least {} bytes",
                 self.max_body_bytes,
                 body_bytes.len()
             )
@@ -280,7 +294,7 @@ impl AgentTool for FetchUrlTool {
             format!("{} bytes", body_bytes.len())
         };
 
-        let redirected = final_url.as_str() != parsed.url;
+        let redirected = final_url != parsed_url;
 
         let mut output = String::new();
         output.push_str(&format!("URL: {}\n", parsed.url));
@@ -288,7 +302,11 @@ impl AgentTool for FetchUrlTool {
         output.push_str(&format!("Content-Type: {content_type}\n"));
 
         if redirected {
-            output.push_str(&format!("[redirected: {} → {}]\n", parsed.url, final_url));
+            output.push_str(&format!(
+                "[redirected: {} → {}]\n",
+                parsed_url.origin().ascii_serialization(),
+                final_url.origin().ascii_serialization()
+            ));
         }
         if !content_type.is_empty() {
             output.push_str(&format!("[content-type: {content_type}]\n"));
@@ -351,7 +369,7 @@ impl AgentTool for FetchUrlTool {
 
         if truncated {
             output.push_str(&format!(
-                "\n\n[Response truncated at {} bytes. Total size: {} bytes]",
+                "\n\n[Response truncated at {} bytes. Received at least {} bytes. Stopped reading at the limit.] [Use a smaller resource or a server-supported page.]",
                 self.max_body_bytes,
                 body_bytes.len()
             ));
@@ -517,7 +535,29 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn redirect_diagnostics_shows_final_url() {
+    async fn fetch_stops_at_limit_without_claiming_the_total_size() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().expect("address");
+        let server = thread::spawn(move || {
+            serve_http(
+                &listener,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 9000\r\nConnection: close\r\n\r\nabcde",
+            );
+        });
+        let result = FetchUrlTool::for_testing(3, 0)
+            .execute(serde_json::json!({"url":format!("http://{address}/")}))
+            .await;
+        server.join().expect("server");
+        assert!(!result.is_error, "{}", result.content);
+        assert!(result.content.contains("abc"));
+        assert!(!result.content.contains("abcd"));
+        assert!(result.content.contains("Received at least 4 bytes"));
+        assert!(result.content.contains("server-supported page"));
+        assert!(!result.content.contains("Total size:"));
+    }
+
+    #[tokio::test]
+    async fn safe_301_diagnostic_omits_the_private_target() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind failed");
         let port = listener
             .local_addr()
@@ -525,7 +565,7 @@ mod tests {
             .port();
 
         let redirect_response = format!(
-            "HTTP/1.1 302 Found\r\n\
+            "HTTP/1.1 301 Moved Permanently\r\n\
              Location: http://127.0.0.1:{port}/final\r\n\
              Content-Type: text/html\r\n\
              Content-Length: 0\r\n\
@@ -554,6 +594,7 @@ mod tests {
         server.join().expect("operation should succeed");
 
         assert!(!result.is_error);
+        assert!(!result.content.contains("/final"));
         assert!(
             result.content.contains("[redirected:"),
             "expected redirect diagnostic, got: {}",
@@ -655,7 +696,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn continuation_emitted_for_redirect_status() {
+    async fn timeout_override_cannot_change_a_zero_redirect_limit() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind failed");
         let port = listener
             .local_addr()
@@ -677,19 +718,13 @@ mod tests {
         let tool = FetchUrlTool::for_testing_no_redirect(65536);
         let result = tool
             .execute(serde_json::json!({
-                "url": format!("http://127.0.0.1:{port}/start")
+                "url": format!("http://127.0.0.1:{port}/start"), "timeout_secs": 3,
             }))
             .await;
-
-        server.join().expect("operation should succeed");
-
-        assert!(!result.is_error);
-        assert!(result.content.contains("302"));
-        assert_eq!(result.continuations.len(), 1);
-        let cont = &result.continuations[0];
-        assert_eq!(cont.tool, "http_request");
-        assert_eq!(cont.reason, "advanced_http_required");
-        assert!(cont.is_tool_disclosure());
+        server.join().expect("server");
+        assert!(result.is_error && result.content.contains("limit"));
+        assert!(result.continuations.is_empty());
+        assert!(!result.content.contains("/final"));
     }
 
     #[tokio::test]

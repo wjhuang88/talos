@@ -1953,7 +1953,7 @@ dependencies = [
  "bstr",
  "gix-error",
  "itoa",
- "jiff",
+ "jiff 0.2.46",
 ]
 
 [[package]]
@@ -3106,14 +3106,28 @@ version = "0.2.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
 dependencies = [
- "jiff-core",
- "jiff-static",
+ "jiff-core 0.1.8",
+ "jiff-static 0.2.46",
  "jiff-tzdb-platform",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
  "windows-link",
+]
+
+[[package]]
+name = "jiff"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
+dependencies = [
+ "jiff-core 1.1.0",
+ "jiff-static 1.1.0",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
 ]
 
 [[package]]
@@ -3126,15 +3140,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff-core"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "jiff-static"
 version = "0.2.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba"
 dependencies = [
- "jiff-core",
+ "jiff-core 0.1.8",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
+dependencies = [
+ "jiff-core 1.1.0",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -3737,9 +3772,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkcs1"
@@ -4208,13 +4243,15 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.2.0"
+version = "3.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42b6914fac0be956fe704a38239c3f44a9f841d1b06a5713d2f638065593f5b5"
+checksum = "1bc956cc52c2f4e749a22e0f8f88749ced0622a9743ea897dedc1ecf182c5036"
 dependencies = [
- "chrono",
  "futures",
  "indexmap",
+ "jiff 1.1.0",
+ "libc",
+ "percent-encoding",
  "pin-project-lite",
  "serde",
  "serde_json",
@@ -4222,6 +4259,8 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "unicode-general-category",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -4537,9 +4576,9 @@ dependencies = [
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -4547,18 +4586,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4880,7 +4919,7 @@ dependencies = [
 
 [[package]]
 name = "talos-agent"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -4906,7 +4945,7 @@ dependencies = [
 
 [[package]]
 name = "talos-conversation"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "cap-std",
  "futures",
@@ -4921,7 +4960,7 @@ dependencies = [
 
 [[package]]
 name = "talos-core"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "schemars",
@@ -4934,7 +4973,7 @@ dependencies = [
 
 [[package]]
 name = "talos-evolution"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4951,7 +4990,7 @@ dependencies = [
 
 [[package]]
 name = "talos-exploration"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "chrono",
  "hex",
@@ -4967,7 +5006,7 @@ dependencies = [
 
 [[package]]
 name = "talos-memory"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "chrono",
  "hex",
@@ -4984,7 +5023,7 @@ dependencies = [
 
 [[package]]
 name = "talos-permission"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "glob",
  "schemars",
@@ -4999,14 +5038,15 @@ dependencies = [
 
 [[package]]
 name = "talos-plugin"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "ed25519-dalek",
  "futures-util",
  "hex",
- "jiff",
+ "jiff 0.2.46",
  "jsonschema",
+ "object",
  "ruzstd",
  "schemars",
  "serde",
@@ -5017,15 +5057,17 @@ dependencies = [
  "talos-text",
  "thiserror",
  "tokio",
+ "tokio-util",
  "toml",
  "tracing",
  "tuffet",
  "wasmparser 0.258.0",
+ "wasmtime",
 ]
 
 [[package]]
 name = "talos-runtime"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "cap-fs-ext",
@@ -5065,7 +5107,7 @@ dependencies = [
 
 [[package]]
 name = "talos-sandbox"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "libc",
@@ -5077,7 +5119,7 @@ dependencies = [
 
 [[package]]
 name = "talos-session"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -5097,7 +5139,7 @@ dependencies = [
 
 [[package]]
 name = "talos-skill"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "pulldown-cmark",
  "serde",
@@ -5108,7 +5150,7 @@ dependencies = [
 
 [[package]]
 name = "talos-text"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "arborium",
  "serde",
@@ -5118,7 +5160,7 @@ dependencies = [
 
 [[package]]
 name = "talos-tools"
-version = "0.11.7"
+version = "0.12.0-preview.2"
 dependencies = [
  "async-trait",
  "brotli",
@@ -5435,7 +5477,7 @@ dependencies = [
  "getrandom 0.4.3",
  "glob",
  "hex",
- "jiff",
+ "jiff 0.2.46",
  "ml-dsa",
  "p256",
  "p384",

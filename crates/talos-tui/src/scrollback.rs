@@ -2436,7 +2436,20 @@ pub(crate) fn render_history_message(
     source: MessageSource,
     content: &str,
 ) -> Vec<ScrollbackLine> {
-    let mut renderer = StreamRenderState::default();
+    render_message(
+        &mut StreamRenderState::default(),
+        stream_count,
+        source,
+        content,
+    )
+}
+
+pub(crate) fn render_message(
+    renderer: &mut StreamRenderState,
+    stream_count: &mut usize,
+    source: MessageSource,
+    content: &str,
+) -> Vec<ScrollbackLine> {
     let mut lines = stream_opening_lines(*stream_count, renderer.start(source));
     lines.extend(renderer.push_chunk(content));
     if !content.ends_with('\n') {

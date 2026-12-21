@@ -1,5 +1,12 @@
 //! Talos MCP integration crate.
 
+// Talos uses the initialize handshake. Later revisions move it to per-request metadata.
+const INITIALIZE_VERSION: rmcp::model::ProtocolVersion = rmcp::model::ProtocolVersion::V_2025_11_25;
+
+fn handshake_versions() -> &'static [rmcp::model::ProtocolVersion] {
+    rmcp::model::ProtocolVersion::known_up_to(&INITIALIZE_VERSION)
+}
+
 // I009-S3 begin
 pub mod client;
 pub mod error;

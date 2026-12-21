@@ -14,19 +14,28 @@ use tokio::sync::mpsc;
 type Receiver<T> = mpsc::Receiver<T>;
 
 #[tokio::test]
-async fn protection_stop_reaches_session_and_durable_replay() {
-    for budget in [false, true] {
+async fn long_turn_and_repeat_stop_reach_session_and_durable_replay() {
+    for distinct in [false, true] {
         let root = tempfile::tempdir().expect("root");
         let durable =
             talos_session::DurableSession::open_or_create(root.path(), "guard").expect("session");
-        let responses = (0..if budget { 51 } else { 3 }).map(|i| vec![
+        let mut responses: Vec<_> = (0..if distinct { 55 } else { 21 }).map(|i| vec![
             AgentEvent::TurnStart,
             AgentEvent::ToolCall { call: talos_core::message::ToolCall {
                 id: format!("guard_{i}"), name: "echo".into(),
-                input: serde_json::json!({"message":if budget { i.to_string() } else { "same".into() }}),
+                input: serde_json::json!({"message":if distinct { i.to_string() } else { "same".into() }}),
             }, provenance: Default::default(), summary_fields: vec![] },
             AgentEvent::TurnEnd { stop_reason: StopReason::ToolUse, usage: Default::default() },
         ]).collect();
+        responses.push(vec![
+            AgentEvent::TextDelta {
+                delta: "finished".into(),
+            },
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Default::default(),
+            },
+        ]);
         let mut registry = ToolRegistry::new();
         registry.register(Arc::new(EchoTool));
         #[allow(deprecated)]
@@ -56,8 +65,12 @@ async fn protection_stop_reaches_session_and_durable_replay() {
                 Some(TurnCompletionStatus::Success { final_text, .. }) => Some(final_text.clone()),
                 _ => None,
             })
-            .expect("bounded stop");
-        assert!(reason.contains(if budget { "limit" } else { "repeated" }));
+            .expect("successful turn");
+        if distinct {
+            assert_eq!(reason, "finished");
+        } else {
+            assert!(reason.contains("repeated"));
+        }
         let deltas = events
             .iter()
             .filter_map(|event| match progress_event(event) {
@@ -76,6 +89,18 @@ async fn protection_stop_reaches_session_and_durable_replay() {
             .expect("completion");
         assert!(live_index < completed_index);
         let messages = durable.read_messages().expect("durable replay");
+        let results: Vec<_> = messages
+            .iter()
+            .filter_map(|m| match m {
+                Message::Tool { result } => Some(result),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(results.len(), if distinct { 55 } else { 20 });
+        for (i, result) in results.iter().enumerate() {
+            assert_eq!(result.tool_use_id, format!("guard_{i}"));
+            assert!(!result.is_error);
+        }
         assert_eq!(messages.iter().filter(|m| matches!(m, Message::Assistant { content, tool_calls, .. } if content == &reason && tool_calls.is_empty())).count(), 1);
         handle
             .sq_tx
@@ -4481,6 +4506,7 @@ struct ToolCallThenErrorModel {
 
 struct ToolCallThenBlockingModel {
     call_count: Arc<std::sync::atomic::AtomicU8>,
+    batch_size: usize,
 }
 
 #[async_trait]
@@ -4488,19 +4514,22 @@ impl LanguageModel for ToolCallThenBlockingModel {
     async fn stream(&self, _messages: &[Message]) -> ProviderResult<Receiver<AgentEvent>> {
         let (tx, rx) = mpsc::channel(64);
         let count = self.call_count.clone();
+        let batch_size = self.batch_size;
         tokio::spawn(async move {
             if count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
-                let _ = tx
-                    .send(AgentEvent::ToolCall {
-                        call: talos_core::message::ToolCall {
-                            id: "call_echo_cancelled".into(),
-                            name: "echo".into(),
-                            input: serde_json::json!({"message": "cancelled"}),
-                        },
-                        provenance: talos_core::tool::ToolProvenance::Native,
-                        summary_fields: vec![],
-                    })
-                    .await;
+                for i in 0..batch_size {
+                    let _ = tx
+                        .send(AgentEvent::ToolCall {
+                            call: talos_core::message::ToolCall {
+                                id: format!("call_echo_cancelled_{i}"),
+                                name: "echo".into(),
+                                input: serde_json::json!({"message": format!("cancelled {i}")}),
+                            },
+                            provenance: talos_core::tool::ToolProvenance::Native,
+                            summary_fields: vec![],
+                        })
+                        .await;
+                }
                 let _ = tx
                     .send(AgentEvent::TurnEnd {
                         stop_reason: StopReason::ToolUse,
@@ -4508,7 +4537,7 @@ impl LanguageModel for ToolCallThenBlockingModel {
                     })
                     .await;
             } else {
-                tokio::time::sleep(Duration::from_secs(30)).await;
+                tx.closed().await;
             }
         });
         Ok(rx)
@@ -4945,6 +4974,12 @@ async fn fixture_durable_failed_turn_replays_closed_prefix_and_error_outcome() {
 
 #[tokio::test]
 async fn fixture_durable_cancelled_turn_replays_latest_closed_prefix() {
+    for calls in [1, 51] {
+        verify_cancelled_tool_batch(calls).await;
+    }
+}
+
+async fn verify_cancelled_tool_batch(calls: usize) {
     use talos_session::{PersistencePolicy, SessionManager};
 
     let temp_dir = tempfile::tempdir().expect("operation should succeed");
@@ -4955,10 +4990,12 @@ async fn fixture_durable_cancelled_turn_replays_latest_closed_prefix() {
         .expect("durable session");
     let mut registry = ToolRegistry::new();
     registry.register(std::sync::Arc::new(EchoTool));
+    let requests = Arc::new(std::sync::atomic::AtomicU8::new(0));
     #[allow(deprecated)]
     let agent = Agent::new(
         std::sync::Arc::new(ToolCallThenBlockingModel {
-            call_count: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+            batch_size: calls,
+            call_count: requests.clone(),
         }),
         registry,
     );
@@ -4981,11 +5018,24 @@ async fn fixture_durable_cancelled_turn_replays_latest_closed_prefix() {
         .expect("submit");
 
     tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
+        let mut observed = 0;
+        while observed < calls {
             let event = eq_rx.recv().await.expect("session event");
-            if matches!(progress_event(&event), Some(AgentEvent::ToolResult { .. })) {
-                break;
+            assert!(
+                completed_status(&event).is_none(),
+                "turn ended before interrupt"
+            );
+            if let Some(AgentEvent::ToolResult { result, .. }) = progress_event(&event) {
+                assert_eq!(
+                    result.tool_use_id,
+                    format!("call_echo_cancelled_{observed}")
+                );
+                observed += 1;
             }
+        }
+        // The next provider request is a closed batch boundary for persistence.
+        while requests.load(Ordering::SeqCst) < 2 {
+            tokio::task::yield_now().await;
         }
     })
     .await
@@ -5006,10 +5056,22 @@ async fn fixture_durable_cancelled_turn_replays_latest_closed_prefix() {
         .get_session_by_external_id(durable_external_id)
         .expect("lookup")
         .expect("durable session");
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
     let transcript = reopened.transcript(None, 100).expect("transcript");
+    let replay = reopened.read_messages().expect("replay");
+    let mut results = replay.iter().filter_map(|message| match message {
+        Message::Tool { result } => Some(result),
+        _ => None,
+    });
+    for i in 0..calls {
+        let result = results.next().expect("completed result");
+        assert_eq!(result.tool_use_id, format!("call_echo_cancelled_{i}"));
+        assert_eq!(result.content, format!("echo: cancelled {i}"));
+    }
+    assert!(results.next().is_none());
     assert!(
         matches!(
-            reopened.read_messages().expect("replay").last(),
+            replay.last(),
             Some(Message::Assistant { content, tool_calls, .. })
                 if content.contains("this turn was interrupted by the user")
                     && tool_calls.is_empty()
@@ -5026,10 +5088,7 @@ async fn fixture_durable_cancelled_turn_replays_latest_closed_prefix() {
             .iter()
             .all(|entry| entry.turn_id.as_deref() == Some(&turn_id))
     );
-    assert_eq!(
-        reopened.read_messages().expect("replay").len(),
-        transcript.len()
-    );
+    assert_eq!(replay.len(), transcript.len());
     assert_eq!(
         reopened
             .session()
@@ -5040,7 +5099,7 @@ async fn fixture_durable_cancelled_turn_replays_latest_closed_prefix() {
             talos_session::TurnTranscriptOutcome::Cancelled,
         )]
     );
-    assert_recovery_receipts_verify(&reopened, 1);
+    assert_recovery_receipts_verify(&reopened, calls);
 }
 
 #[cfg(unix)]
@@ -6278,6 +6337,7 @@ async fn durable_turn_receipts_bind_live_actor_history_for_success_error_and_can
             ]])),
             "error" => Arc::new(ToolCallThenErrorModel::new()),
             _ => Arc::new(ToolCallThenBlockingModel {
+                batch_size: 1,
                 call_count: Arc::new(std::sync::atomic::AtomicU8::new(0)),
             }),
         };

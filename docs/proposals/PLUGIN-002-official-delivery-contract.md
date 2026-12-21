@@ -1,5 +1,7 @@
 # Official Bundle delivery contract
 
+**Scope change on 2026-12-21.** Follow the [current migration scope](../backlog/active/PLUGIN-002-official-bundle-delivery.md#current-migration-scope) and [ADR-153](../decisions/153-direct-releases.md) for direct GitHub Release downloads. The original proposals below remain historical input. Publisher trust and signing move to [#1447](../backlog/active/PLUGIN-003-publisher-trust.md). Additional distribution platforms remain deferred under [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
+
 Status: Proposed for stage 0 review under [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md). Production trust, discovery and process execution require accepted decisions and independent security review.
 
 ## Artifact identity and compatibility
@@ -16,6 +18,30 @@ Use the single UTF-8 TOML manifest in the TBND header with `schema_version = 3`,
 | New host | Preserve explicit loading and opt-in migration with unknown fields retained or migration refused | Validate publisher, index, manifest, target, limits and all component digests before activation |
 
 A TBND file has exactly one manifest authority. Reject a second legacy root or competing talos-plugin.toml declaration before committing any files or changing the selected version. Verify the complete archive and every declared entry before making any component available. A modified entry invalidates the whole version. Once integrity passes, a platform or domain ABI mismatch may disable the affected component alone.
+
+## Publisher enrollment
+
+Proposed under [independent publisher intake](../backlog/active/PLUGIN-002-official-bundle-delivery.md#independent-publisher-intake). The developer generates, protects, backs up and uses the signing keys locally. For official packages the Talos plugin maintainers are the developers. They follow the same custody model with separate keys for each language. Talos would grant a named publisher permission to list **one exact Bundle ID**. Developers can still [distribute independently](../reference/OFFLINE-BUNDLES.md#independent-publishers) without applying.
+
+### Proposed review
+
+1. An authenticated developer submits their stable identity, Bundle ID, authorized distribution origin and signed public root. Verify ownership of the identity and origin independently of the download. Check the root signatures and confirm the SHA-256 of the complete initial `metadata/1.root.json` through a separate authenticated channel. A key ID or the digest of the unsigned body cannot replace this fingerprint. Keep secrets, backups and private publisher state off the platform.
+2. To check possession, issue a short-lived, unpredictable, single-use challenge. The developer reconstructs a dedicated enrollment message locally and reviews its purpose, audience, applicant, ID, origin, initial fingerprint, current root version and digest, nonce and expiry. Require distinct signatures meeting the verified current targets threshold. Bind the message to the application and check every field against the pending request. Reject repeated, expired, substituted and cross-purpose proofs. Consume the challenge once, including under concurrent submissions. Specify the encoding, domain separation and recovery rules in a security decision before implementation.
+3. Review ID conflicts and reserved names. An applicant cannot grant themselves official status. Record the approved identity, exact ID, initial fingerprint, allowed origin, publisher class, validity, revision and review evidence. Serialize competing decisions for the same ID. A rejected or superseded application must never replace a prior binding or an installed trust history.
+4. Check each release separately. The plugin project supplies signed metadata, exact TBND bytes, provenance and Kit results. Talos checks the root chain, freshness, eligibility, compatibility and exact release identity. Keep publication, official recognition, installation, activation and permissions separate. No developer key can authorize another ID or a Talos trust update.
+
+### Trust changes and first delivery
+
+Start with a reviewed public application and an offline verifier. GitHub can carry review evidence. The client cannot trust a pull request, account name or download site by itself. [ADR-131](../decisions/131-installed-publisher.md) ships an empty table for two language IDs. A real official entry would require an authenticated Talos release binding the exact approved release and initial fingerprint. Third-party recognition and an independently updated registry each need their own host decision. Keep the host self-contained.
+
+| Event | Proposed handling |
+|---|---|
+| Developer rotates keys | Check consecutive roots under both quorums, keep the initial fingerprint and require fresh proof under the current policy. |
+| Key loss or suspected compromise | Suspend new listings and releases for the affected ID. Without a surviving root quorum require independent recovery review. Never silently reset an installed pin. |
+| Talos revokes listing rights | Record a newer authenticated decision and reject stale grants. Define propagation, expiry and offline behavior before shipping. A disconnected client cannot learn of a new revocation immediately. |
+| Developer withdraws a version | Accept a newer signed target list without that version. Retain trust history, local exclusions and the other packages. This does not transfer ID ownership. |
+
+Before activation test two publishers signing the same bytes, reserved IDs, insufficient or duplicate signers, replay, an altered origin or fingerprint, a simultaneous claim, rotation, suspended grants and offline recovery. Verify that signing alone grants no official label or execution rights. The [producer trial](https://github.com/wjhuang88/talos-plugins/blob/4bd3e6cf0c9352e3cf5bcddc8d704c4f7f749381/docs/tasks/github-releases.md#single-maintainer-trial) covers package signing. A single workstation holding a threshold remains suitable only for rehearsal.
 
 ## Language demand and first run
 
@@ -36,6 +62,8 @@ Require separate tests for cold Rust only, Python only, both installation orders
 
 ## Mainland China delivery and fallback
 
+The initial channel for official packages and first setup is [GitHub Releases](../decisions/138-github-bundle-delivery.md). The maintainer deferred additional platform selection and the regional criteria below to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81). Retain them for subsequent qualification. Initial GitHub delivery does not establish mainland availability.
+
 Users in mainland China must be able to discover, install, upgrade and roll back official Bundles with GitHub and the global origin unavailable. The [plugin publisher](https://github.com/wjhuang88/talos-plugins/blob/main/docs/releases/distribution-options.md#mainland-china-access) replicates identical archives, signatures and verification material, checks the uploaded objects and publishes the signed index last. Retain the previous eligible release. Provider selection and network qualification remain open.
 
 Talos must be able to locate an approved regional HTTPS endpoint from local configuration or the host distribution before any network request. Keep the initial trust root independent of the mirror. Require equivalent freshness, revocation, signature and platform checks on every route. Validate every redirect against the same endpoint policy. Reachability checks must work without an account, a GitHub API request or a global signing service. Offline session startup uses local installation state.
@@ -53,6 +81,8 @@ Installation and discovery inspect metadata and bytes only. After explicit activ
 The plugin repository builds, licenses, packages and tests each target's executable bytes. Talos owns manifest semantics, target selection, verified installation, authorization, process supervision and host conformance. Acceptance requires clean machines on all advertised targets to install the archive digest selected for that target, run the matching packaged CLI and two requests against one managed service, observe bounded shutdown and verify rollback to the matching prior binaries. Exercise missing or ambiguous target variants, a modified executable, denied launch, and service readiness failure. Record both repositories' source revisions and the digests exercised. A missing target disables the dependent component with a diagnostic; a digest mismatch rejects the archive version.
 
 ## Installation and startup
+
+The [saved language choice](../decisions/140-saved-languages.md) covers only installed Rust and Python in the CLI and TUI. Installation alone leaves them inactive. [I392](../iterations/I392-saved-languages.md) verified offline selection and first use in [#1402](https://github.com/wjhuang88/talos/pull/1402). [I393](../iterations/I393-sdk-languages.md#acceptance-on-2026-12-18) verified separate consent in an embedded session through [#1406](https://github.com/wjhuang88/talos/pull/1406). [I394](../iterations/I394-desktop-languages.md#acceptance-on-2026-12-18) verified the separate Desktop choice on new and restored tasks in [#1409](https://github.com/wjhuang88/talos/pull/1409). Keep the cross-entry acceptance below open.
 
 Stage within the user installation filesystem. Enforce compressed and expanded size, file count and per-entry limits while streaming. Reject absolute or traversing names, links, special files, duplicate normalized paths, conflicting IDs and undeclared payloads. Acquire a per-bundle install lock before committing. Reinstalling identical verified bytes succeeds idempotently; reject different contents at the same identity. Publish immutable version directories before atomically replacing the activity record. Crash recovery reads the last committed selection, checks referenced bytes and cleans abandoned staging under the lock. Rollback selects the previous verified version. Exercise two concurrent installers and interruption on each side of both publication steps.
 

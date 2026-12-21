@@ -1,9 +1,12 @@
-//! Operator-owned Bundle exclusions. Editing policy never changes an installation or session.
+//! Operator-owned Bundle exclusions and local revocation history (ADR-127).
 
 mod edit;
 pub use edit::{Preview, Request, apply, preview};
+pub(super) use edit::{plan, publish, publish_with, reserve};
 
-use super::{Error, Guard, Result, discovery::Exclusion, local, valid_store_id};
+use super::{
+    Error, Guard, Result, discovery::Exclusion, download::Language, local, valid_store_id,
+};
 use schemars::JsonSchema;
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
@@ -16,11 +19,49 @@ pub(super) const PENDING: &str = "discovery.pending";
 
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Policy {
+pub(super) struct Policy {
     schema_version: u8,
     #[serde(deserialize_with = "exclusions")]
     #[schemars(with = "BTreeMap<String, Exclusion>")]
-    exclusions: BTreeMap<String, Exclusion>,
+    pub(super) exclusions: BTreeMap<String, Exclusion>,
+    #[serde(
+        default,
+        deserialize_with = "revisions",
+        skip_serializing_if = "Option::is_none"
+    )]
+    revisions: Option<Revisions>,
+}
+
+// Both exact IDs are required in schema 2. A struct also rejects duplicate keys.
+#[derive(Clone, Copy, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Revisions {
+    #[serde(rename = "talos-language-python")]
+    python: u32,
+    #[serde(rename = "talos-language-rust")]
+    rust: u32,
+}
+
+fn revisions<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> std::result::Result<Option<Revisions>, D::Error> {
+    // Missing in schema 1 is valid. Explicit null is invalid in every schema.
+    Revisions::deserialize(de).map(Some)
+}
+
+impl Revisions {
+    fn counter(&mut self, language: Language) -> &mut u32 {
+        match language {
+            Language::Rust => &mut self.rust,
+            Language::Python => &mut self.python,
+        }
+    }
+}
+
+impl Policy {
+    pub(super) fn revision(&self, language: Language) -> u32 {
+        *self.revisions.unwrap_or_default().counter(language)
+    }
 }
 
 fn exclusions<'de, D: serde::Deserializer<'de>>(
@@ -59,15 +100,22 @@ pub(super) fn read(root: &Path, guard: &Guard<'_>) -> Result<Option<Vec<u8>>> {
     Ok(None)
 }
 
-pub(super) fn parse(bytes: Option<&[u8]>) -> Result<BTreeMap<String, Exclusion>> {
+pub(super) fn parse(bytes: Option<&[u8]>) -> Result<Policy> {
     let Some(bytes) = bytes else {
-        return Ok(BTreeMap::new());
+        return Ok(Policy {
+            schema_version: 1,
+            exclusions: BTreeMap::new(),
+            revisions: None,
+        });
     };
     // Deserialize directly first. Value conversion alone would drop duplicate fields.
     let policy: Policy = serde_json::from_slice(bytes).map_err(|_| Error::Profile)?;
-    if policy.schema_version != 1 {
+    if !matches!(
+        (policy.schema_version, policy.revisions),
+        (1, None) | (2, Some(_))
+    ) {
         return Err(Error::Profile);
     }
     super::decode::<Policy>(bytes)?;
-    Ok(policy.exclusions)
+    Ok(policy)
 }

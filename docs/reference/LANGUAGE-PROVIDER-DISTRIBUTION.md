@@ -41,9 +41,17 @@ and a `languages` array sorted by canonical ID. The text report shows each ID af
 `language.` prefix and uses `-` for empty aliases and absent download IDs. Custom providers can
 declare other canonical IDs. This list neither selects a provider nor requests an installation.
 
+Use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
+the actual session assignment with local installation evidence. A provider under a different
+ID still owns the language after a failed call. A stopped provider requires a new session.
+With no assignment, the panel reports built-in support. This build offers no online retrieval
+in the panel. An installed package still needs a separate choice.
+
 ## Installed languages
 
-For source builds, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)
+Source builds can [remember an exact installation](LOCAL-BUNDLES.md#remember-an-installed-language) for later sessions in every workspace. After a separate record migration and approval, startup checks the saved package offline. The first matching request initializes it. Use `--no-saved-languages` for a one-time bypass. Any `--plugin` or `--use-language` bypasses all saved choices for that invocation.
+
+For one invocation, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)
 with `talos bundle session rust` or `talos bundle session python`. Check its initial root
 fingerprint independently. Copy only the reviewed session digest for each language you choose.
 An installation digest cannot authorize execution. Keep the preview and digests private.
@@ -67,6 +75,18 @@ If an exclusion or withdrawn release retires the binding, affected queries can r
 error or no match, and highlighting can return plain text. A mixed directory query may
 stop at an unavailable file. Query unaffected files separately. The host never sends that
 input to a replacement guest. See [local recovery](LOCAL-BUNDLES.md#choose-an-installed-language).
+
+If you disable Rust and clear it before the next request, existing Rust bindings still
+retire on their next check. Previously approved sessions cannot start with that Rust digest.
+Review `talos bundle session rust` again and start a new invocation with the new digest.
+Python keeps its approval as long as its own selection and policy stay valid. The same
+rule applies with the languages reversed and when you mark a package removed.
+Upgrade all readers before accepting the first [policy migration](LOCAL-BUNDLES.md#record-exclusions).
+
+[Uninstall](LOCAL-BUNDLES.md#uninstall-one-bundle) covers every retained version of one language.
+An old session can still hold its version after an upgrade. Close sessions using that ID and
+release retained contexts before retrying. The other installed language remains independent.
+Reinstall requires fresh approval, preserves the exclusion and starts without rollback.
 
 ## Explicit TUI language selection
 

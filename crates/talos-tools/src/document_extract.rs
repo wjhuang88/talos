@@ -501,7 +501,7 @@ impl DocumentExtractTool {
         output.push_str(&format!("Format: {}\n", format.as_str()));
         output.push_str(&format!("Encoding: {encoding}\n"));
         if truncated {
-            output.push_str("Truncated: true\n");
+            output.push_str("Truncated: true\nUse read on the original text for paged access or extract a smaller document.\n");
         }
         output.push('\n');
         output.push_str(&extracted);
@@ -760,6 +760,7 @@ mod tests {
         let output = run_extract(&path, None, Some(100));
         assert!(output.contains("truncated"));
         assert!(output.contains("1000 bytes total"));
+        assert!(output.contains("paged access"));
         std::fs::remove_file(&path).ok();
     }
 

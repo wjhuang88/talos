@@ -13,6 +13,8 @@ use std::{
 use talos_plugin::{ResolutionLimits, signed};
 use tokio_util::sync::CancellationToken;
 
+mod github;
+mod mirror;
 mod repository;
 mod server;
 use server::{Server, response};
@@ -128,6 +130,8 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
             all.insert(format!("/{lang}/{path}"), bytes.clone());
         }
     }
+    mirror::qualify(&repos, &all).await?;
+    github::qualify(&repos).await?;
     let server = Server::new(move |path| response(&all, path)).await?;
     for order in [[0, 1], [1, 0]] {
         let temp = tempfile::tempdir()?;
@@ -236,6 +240,38 @@ async fn qualify(repos: [(Files, String, [&str; 2]); 2]) -> Result<()> {
                 let old: Value = serde_json::from_slice(&fs::read(&selection)?)?;
                 assert_eq!(old["current"]["release"]["custom"]["version"], first);
                 assert_discovery(&root, &id, first)?;
+                assert!(server.take().is_empty());
+
+                // The retained receipt is not an HTTPS cache hit. An uninstall
+                // invalidates the prior offer and leaves no rollback slot.
+                let removal = signed::uninstall::preview(&root, &id, limits, || false)?;
+                let approval = removal.approval_digest()?;
+                signed::uninstall::apply(&root, &id, &approval, limits, || false)?;
+                assert!(server.take().is_empty());
+                let policy = root.join("discovery.json");
+                let excluded = fs::read(&policy)?;
+                assert!(invoke(&req, &server).await.is_err());
+                assert_eq!(server.take(), metadata);
+                req.approve = None;
+                let reinstall = invoke(&req, &server).await?.expect("reinstall");
+                assert_eq!(server.take(), metadata);
+                assert_eq!(reinstall["preview"]["prior_selection"]["schema_version"], 4);
+                req.approve = Some(hash(&repository::canonical(reinstall["preview"].clone())));
+                assert!(invoke(&req, &server).await?.is_none());
+                assert_eq!(server.take(), expected);
+                let restored: Value = serde_json::from_slice(&fs::read(&selection)?)?;
+                assert_eq!(restored["current"]["release"]["custom"]["version"], next);
+                assert_eq!(restored["previous"], Value::Null);
+                assert_eq!(fs::read(&policy)?, excluded);
+                let clear = signed::policy::Request {
+                    root: &root,
+                    id: &id,
+                    exclusion: None,
+                };
+                let consent =
+                    signed::policy::preview(&clear, limits, || false)?.approval_digest()?;
+                signed::policy::apply(&clear, &consent, limits, || false)?;
+                assert_discovery(&root, &id, next)?;
                 assert!(server.take().is_empty());
             }
             assert_eq!(snapshot(&other)?, original);
@@ -472,35 +508,12 @@ async fn timeout_during_metadata_never_writes_or_starts_a_payload() -> Result<()
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn downloaded_selections_are_offline_and_gated_by_the_runtime_publication() -> Result<()> {
-    use crate::bundle::SessionChoices;
     use crate::registry::{prepare_plugins, take_explicit_languages};
-    use signed::download::Language;
     use talos_text::{HighlightProvider, LanguageId};
 
     let temp = tempfile::tempdir()?;
     let root = private_root(&temp)?;
-    let mut approvals = SessionChoices {
-        bundle_root: Some(root.clone()),
-        ..Default::default()
-    };
-    for language in [Language::Rust, Language::Python] {
-        let lang = language.name();
-        let files = repository::create(lang, [V1, V2]);
-        let pin = hash(&files["metadata/1.root.json"]);
-        let server = Server::new(move |path| {
-            response(&files, path.trim_start_matches(&format!("/{lang}/")))
-        })
-        .await?;
-        let mut request = args(lang, &pin, &root, V1)?;
-        let offer = invoke(&request, &server).await?.expect("preview");
-        request.approve = Some(offer["approval_sha256"].as_str().expect("approval").into());
-        invoke(&request, &server).await?;
-        drop(server);
-        let preview = signed::session::preview(&root, language, Default::default(), || false)?;
-        approvals
-            .choices
-            .push((language, preview.approval_digest()?));
-    }
+    let mut approvals = installed_choices(&root).await?;
     let before = snapshot(&root)?;
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../talos-plugin/tests/fixtures")
@@ -559,5 +572,198 @@ async fn downloaded_selections_are_offline_and_gated_by_the_runtime_publication(
     assert!(!retained.supports(&python));
     assert!(retained.with_symbols(|_| ()).is_none());
     assert_eq!(before, snapshot(&root)?);
+    Ok(())
+}
+
+async fn installed_choices(root: &Path) -> Result<crate::bundle::SessionChoices> {
+    use crate::bundle::SessionChoices;
+    use signed::download::Language;
+    let mut approvals = SessionChoices {
+        bundle_root: Some(root.to_owned()),
+        ..Default::default()
+    };
+    for language in [Language::Rust, Language::Python] {
+        let lang = language.name();
+        let files = repository::create(lang, [V1, V2]);
+        let pin = hash(&files["metadata/1.root.json"]);
+        let server = Server::new(move |path| {
+            response(&files, path.trim_start_matches(&format!("/{lang}/")))
+        })
+        .await?;
+        let mut request = args(lang, &pin, root, V1)?;
+        let offer = invoke(&request, &server).await?.expect("preview");
+        request.approve = Some(offer["approval_sha256"].as_str().expect("approval").into());
+        invoke(&request, &server).await?;
+        drop(server);
+        let preview = signed::session::preview(root, language, Default::default(), || false)?;
+        approvals
+            .choices
+            .push((language, preview.approval_digest()?));
+    }
+    Ok(approvals)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tui_replacement_prepared_before_revocation_checks_again_on_dispatch() -> Result<()> {
+    use crate::session_transition::{SessionTransition, session_plugins};
+    use crate::tui_runtime_builder::TuiRuntimeBuilder;
+    use signed::{discovery::Exclusion, policy};
+    use std::sync::Arc;
+    use talos_session::SessionManager;
+    use tokio::sync::{mpsc, watch};
+
+    let temp = tempfile::tempdir()?;
+    let root = private_root(&temp)?;
+    let choices = installed_choices(&root).await?;
+    let workspace = temp.path().to_owned();
+    let manager = SessionManager::with_dir(workspace.join("sessions"));
+    let session = manager.create_session("revocation", "workspace")?;
+    let (ui, _outputs) = mpsc::unbounded_channel();
+    let handler = Arc::new(crate::registry::TuiApprovalHandler::new(
+        ui,
+        workspace.clone(),
+    ));
+    let builder = TuiRuntimeBuilder::new(
+        Arc::new(talos_plugin::HookRegistry::new()),
+        workspace,
+        manager,
+        handler,
+        vec![],
+        false,
+        true,
+    )
+    .with_session_languages(choices);
+    let config = talos_config::Config::default();
+    let original = builder.build(&config, &session, vec![]).await?;
+    let mut owner = SessionTransition::new(original.handle.sq_tx, session.clone()).expect("owner");
+    let (route_tx, route_rx) = watch::channel(owner.bind_active_sender());
+    let (session_tx, _session_rx) = watch::channel(session.clone());
+    let (bridge_tx, _bridge_rx) = mpsc::unbounded_channel();
+    let mut actor = original.actor;
+    let join = tokio::spawn(async move { actor.run().await });
+    let stop = CancellationToken::new();
+    let scheduler = original.pending_scheduler.spawn(
+        route_rx.borrow().clone(),
+        owner.active_generation(),
+        stop.clone(),
+    );
+    owner
+        .attach_active_runtime(join, stop, scheduler)
+        .expect("runtime");
+    let current = || {
+        session_plugins(&route_rx.borrow())
+            .expect("plugins")
+            .languages
+            .expect("languages")
+    };
+    let symbols = |runtime: &crate::language_routing::SessionLanguages, lang: &str| {
+        runtime
+            .context
+            .with_symbols(|p| p.list_symbols(lang, "", "sample", None))
+    };
+    let old = current();
+    assert_eq!(
+        symbols(&old, "rust").expect("active").expect("guest")[0].name,
+        "rust"
+    );
+    let replacement = builder.prepare(&config, &session).await?;
+    for exclusion in [Some(Exclusion::Disabled), None] {
+        let req = policy::Request {
+            root: &root,
+            id: "talos-language-rust",
+            exclusion,
+        };
+        let token = policy::preview(&req, Default::default(), || false)?.approval_digest()?;
+        policy::apply(&req, &token, Default::default(), || false)?;
+    }
+    let unchanged = snapshot(&root)?;
+    assert!(builder.prepare(&config, &session).await.is_err());
+    assert!(symbols(&old, "rust").expect("active").is_err());
+    assert_eq!(
+        symbols(&old, "python").expect("active").expect("guest")[0].name,
+        "python"
+    );
+
+    owner.quiesce_same_session(&session).await.expect("retire");
+    let next = replacement.finish(vec![]);
+    owner
+        .prepare(next.handle, session.clone())
+        .expect("replacement");
+    let committed = owner
+        .commit(next.actor, next.pending_scheduler)
+        .await
+        .expect("commit");
+    owner
+        .publish_commit(committed, session, &session_tx, &route_tx, &bridge_tx)
+        .await
+        .expect("publication");
+    let published = current();
+    assert!(!Arc::ptr_eq(&old, &published));
+    assert!(symbols(&old, "python").is_none());
+    assert!(symbols(&published, "rust").expect("active").is_err());
+    assert_eq!(
+        symbols(&published, "python")
+            .expect("active")
+            .expect("guest")[0]
+            .name,
+        "python"
+    );
+    for binding in &published.managed {
+        assert_eq!(binding.is_active(), binding.language().name() == "python");
+    }
+    owner.shutdown().await;
+    assert!(symbols(&published, "python").is_none());
+    assert_eq!(snapshot(&root)?, unchanged);
+    Ok(())
+}
+
+#[test]
+fn mirror_cli_selects_one_ordered_alternate() {
+    let parsed = crate::Cli::try_parse_from([
+        "talos",
+        "bundle",
+        "download",
+        "rust",
+        "--mirror",
+        "https://regional.example.org/rust/",
+        "--source",
+        "https://plugins.example.org/rust/",
+        "--version",
+        V1,
+        "--root-sha256",
+        &"ab".repeat(32),
+    ]);
+    let Some(crate::TalosCommand::Bundle {
+        command: BundleCommand::Download(req),
+    }) = parsed.expect("allow ordered pair").command
+    else {
+        panic!("download")
+    };
+    assert_eq!(req.source, "https://plugins.example.org/rust/");
+    assert_eq!(
+        req.mirror.as_deref(),
+        Some("https://regional.example.org/rust/")
+    );
+}
+
+#[test]
+fn future_language_choices_are_local_commands_without_root_overrides() -> Result<()> {
+    use crate::Cli;
+    for op in ["prepare-choice", "remember", "forget"] {
+        for name in ["rust", "python"] {
+            let base = ["talos", "bundle", op, name];
+            assert!(Cli::try_parse_from(base).is_ok());
+            assert!(Cli::try_parse_from(base.into_iter().chain(["--root", "/workspace"])).is_err());
+        }
+        for name in ["rs", "py", "Rust", "talos-language-python"] {
+            assert!(Cli::try_parse_from(["talos", "bundle", op, name]).is_err());
+        }
+    }
+    assert!(Cli::try_parse_from(["talos", "--bundle-root", "/workspace", "--tui"]).is_err());
+    assert!(
+        Cli::try_parse_from(["talos", "--no-saved-languages", "--tui"])?
+            .session_languages
+            .no_saved_languages
+    );
     Ok(())
 }

@@ -7,11 +7,24 @@ use talos_text::{
     symbol_queries::{ImportInfo, SymbolResult},
 };
 
+#[derive(Default)]
+pub(super) struct Usage {
+    pub(super) initialized: AtomicBool,
+    #[cfg(test)]
+    pub(crate) counts: [std::sync::atomic::AtomicUsize; 4],
+    #[cfg(test)]
+    pub(super) after_compile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
 pub(super) fn context(
-    guest: LoadedLanguageProvider,
+    guest: Option<LoadedLanguageProvider>,
     owner: &Arc<PluginLifecycle>,
     candidate: Candidate,
+    usage: Arc<Usage>,
 ) -> Result<(SharedLanguageProvider, Arc<Mutex<Authority>>)> {
+    // Batch still holds the shared installation lock. The independent receipt
+    // handle travels with the provider, including retired and queued contexts.
+    let lease = candidate.receipt.lease(&candidate.preview.store)?;
     let live = owner.language_gate();
     let authority = Arc::new(Mutex::new(Authority {
         root: candidate.preview.store,
@@ -20,12 +33,23 @@ pub(super) fn context(
         trusted_bytes: local::encode(&candidate.trust)?,
         expiry: candidate.trust.expiry()?,
         trust: candidate.trust,
+        language: candidate.preview.language,
+        revision: candidate.preview.policy_revision.map_or(0, u32::from),
         policy_bytes: None,
     }));
     let provider = Provider {
         owner: Arc::downgrade(owner),
         live: live.clone(),
+        language: candidate.preview.language.name(),
+        abi: candidate.preview.abi,
+        bytes: if guest.is_none() {
+            candidate.bytes
+        } else {
+            Vec::new()
+        },
+        usage,
         guest,
+        _lease: lease,
         authority: authority.clone(),
     };
     Ok((
@@ -37,7 +61,12 @@ pub(super) fn context(
 struct Provider {
     owner: Weak<PluginLifecycle>,
     live: Arc<AtomicBool>,
-    guest: LoadedLanguageProvider,
+    language: &'static str,
+    abi: u32,
+    bytes: Vec<u8>,
+    guest: Option<LoadedLanguageProvider>,
+    usage: Arc<Usage>,
+    _lease: std::fs::File,
     authority: Arc<Mutex<Authority>>,
 }
 
@@ -48,6 +77,8 @@ pub(super) struct Authority {
     trusted_bytes: Vec<u8>,
     expiry: Timestamp,
     trust: Trust,
+    language: Language,
+    revision: u32,
     policy_bytes: Option<Vec<u8>>,
 }
 
@@ -86,8 +117,10 @@ impl Authority {
             guard,
         )?);
         if selection != self.selection_digest {
-            let next = Selection::record(&base, Some(&self.trust), guard)?.ok_or(Error::State)?;
-            if digest(&local::encode(&next)?) != selection
+            let record =
+                store::Record::read_record(&base, Some(&self.trust), guard)?.ok_or(Error::State)?;
+            let next = record.selected().ok_or(Error::State)?;
+            if digest(&local::encode(next)?) != selection
                 || (next.current.release.custom == self.receipt.release.custom
                     && next.current.release != self.receipt.release)
             {
@@ -110,8 +143,12 @@ impl Authority {
             guard,
         )?;
         let policy = policy::read(&self.root, guard)?;
-        if policy != self.policy_bytes {
-            if policy::parse(policy.as_deref())?.contains_key(id) {
+        // An absent file means revision zero, even before the first cache fill.
+        if policy.is_none() || policy != self.policy_bytes {
+            let checked = policy::parse(policy.as_deref())?;
+            if checked.exclusions.contains_key(id)
+                || checked.revision(self.language) != self.revision
+            {
                 return Err(Error::Ineligible);
             }
             self.policy_bytes = policy;
@@ -150,7 +187,53 @@ impl Authority {
     }
 }
 
+#[cfg(test)]
+impl Drop for Provider {
+    fn drop(&mut self) {
+        self.usage.counts[3].fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 impl Provider {
+    // Called only under SharedLanguageProvider's per-binding lock. No
+    // authorization is held across compilation or execution of guest code.
+    fn authorize(&self, owner: &PluginLifecycle) -> Result<()> {
+        Authority::authorize(&self.authority, owner, || {
+            !self.live.load(Ordering::Acquire)
+        })?;
+        if !self.live.load(Ordering::Acquire) {
+            return Err(Error::Session);
+        }
+        Ok(())
+    }
+
+    fn initialize(&mut self, owner: &PluginLifecycle) -> Result<()> {
+        #[cfg(test)]
+        self.usage.counts[0].fetch_add(1, Ordering::Relaxed);
+        let runtime = Arc::new(WasmRuntime::new(100_000, 250).map_err(|_| Error::Guest)?);
+        let module = WasmModule::from_bytes(runtime, &self.bytes).map_err(|_| Error::Guest)?;
+        let provider = WasmLanguageProvider::new(Default::default());
+        #[cfg(test)]
+        if let Some(action) = self.usage.after_compile.lock().expect("hook").take() {
+            action();
+        }
+        self.authorize(owner)?;
+        #[cfg(test)]
+        self.usage.counts[1].fetch_add(1, Ordering::Relaxed);
+        if provider.validated_abi(&module).map_err(|_| Error::Guest)? != self.abi {
+            return Err(Error::Guest);
+        }
+        self.authorize(owner)?;
+        self.guest = Some(LoadedLanguageProvider {
+            language: self.language.to_owned(),
+            module,
+            provider,
+        });
+        self.bytes = Vec::new();
+        self.usage.initialized.store(true, Ordering::Release);
+        Ok(())
+    }
+
     // One with_symbols callback can issue many requests. Check here, inside
     // the serialized context, for each actual guest call. Never expose the
     // raw provider, even temporarily, to an application callback.
@@ -159,24 +242,39 @@ impl Provider {
         language: &str,
         f: impl FnOnce(&mut LoadedLanguageProvider) -> T,
     ) -> Option<T> {
-        if language != self.guest.language || !self.live.load(Ordering::Acquire) {
+        if language != self.language || !self.live.load(Ordering::Acquire) {
             return None;
         }
         let owner = self.owner.upgrade()?;
-        Authority::authorize(&self.authority, &owner, || false).ok()?;
-        if !self.live.load(Ordering::Acquire) {
-            return None;
+        self.authorize(&owner).ok()?;
+        let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if self.guest.is_none() {
+                self.initialize(&owner)?;
+            }
+            let guest = self.guest.as_mut().ok_or(Error::Guest)?;
+            if !self.live.load(Ordering::Acquire) {
+                return Err(Error::Session);
+            }
+            #[cfg(test)]
+            self.usage.counts[2].fetch_add(1, Ordering::Relaxed);
+            Ok(f(guest))
+        }));
+        match value {
+            Ok(Ok(output)) => {
+                self.authorize(&owner).ok()?;
+                Some(output)
+            }
+            _ => {
+                let _ = owner.stop();
+                None
+            }
         }
-        let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut self.guest)))
-            .map_err(|_| owner.stop())
-            .ok()?;
-        self.live.load(Ordering::Acquire).then_some(value)
     }
 }
 
 impl HighlightProvider for Provider {
     fn supports(&self, language: &LanguageId) -> bool {
-        self.live.load(Ordering::Acquire) && self.guest.supports(language)
+        self.live.load(Ordering::Acquire) && language.as_str() == self.language
     }
 
     fn highlight(&mut self, language: &LanguageId, source: &str) -> HighlightResult {

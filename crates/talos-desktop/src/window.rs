@@ -1,4 +1,6 @@
 mod bundles;
+mod languages;
+use talos_runtime::managed_languages::{Language, LanguageStatus};
 
 use crate::input::TextInput;
 use crate::presentation::{
@@ -29,6 +31,7 @@ enum LiveStatus {
     Finished,
     Cancelled,
     Stopped,
+    ReviewFailed,
     MissingInput,
     WorkspaceChanged,
     HostBusy,
@@ -53,6 +56,10 @@ impl LiveStatus {
             Self::Finished => ("Finished", "已完成"),
             Self::Cancelled => ("Cancelled", "已取消"),
             Self::Stopped => ("Stopped", "已停止"),
+            Self::ReviewFailed => (
+                "Package review failed or expired. Check Local bundles in Settings and choose again. No prompt was sent.",
+                "语言包核验失败或确认已过期。请在设置中检查本地包后重新选择。任务未发送。",
+            ),
             Self::MissingInput => ("Enter a task and workspace", "请填写任务和工作区"),
             Self::WorkspaceChanged => (
                 "Restart live mode to change workspace",
@@ -88,6 +95,8 @@ fn work_status_label(status: crate::runtime_host::WorkUnitStatus, locale: Locale
 
 #[derive(Default)]
 struct LiveTask {
+    pending: Option<languages::Pending>,
+    selected: Vec<LanguageStatus>,
     commands: Option<tokio::sync::mpsc::Sender<crate::runtime_host::RuntimeCommand>>,
     observer: Option<gpui::Task<()>>,
     output: String,
@@ -131,6 +140,7 @@ struct ArtifactChangePresentation {
 enum AfterHostStop {
     NewTask,
     Resume {
+        choices: Vec<Language>,
         external_id: String,
         workspace: String,
     },
@@ -147,6 +157,19 @@ enum HostSwitchRequest {
 impl LiveTask {
     fn request_cancel(&mut self) {
         if self.closing || self.status == LiveStatus::Cancelling {
+            return;
+        }
+        if self.pending.is_some() {
+            self.pending = None;
+            self.status = if self.commands.as_ref().is_some_and(|commands| {
+                commands
+                    .try_send(crate::runtime_host::RuntimeCommand::Shutdown)
+                    .is_ok()
+            }) {
+                LiveStatus::Cancelling
+            } else {
+                LiveStatus::CancelFailed
+            };
             return;
         }
         if !self.running && !matches!(self.evaluation, EvaluationPresentation::Running) {
@@ -186,13 +209,20 @@ impl LiveTask {
             return HostSwitchRequest::HostUnavailable;
         }
         self.closing = true;
+        self.pending = None;
         self.after_host_stop = Some(action);
         self.status = LiveStatus::SwitchingTask;
         HostSwitchRequest::WaitingForStop
     }
 
     fn stopped(&mut self) -> (Option<AfterHostStop>, bool) {
-        self.status = LiveStatus::Stopped;
+        self.pending = None;
+        self.selected.clear();
+        self.status = match self.status {
+            LiveStatus::ReviewFailed => LiveStatus::ReviewFailed,
+            LiveStatus::Cancelling => LiveStatus::Cancelled,
+            _ => LiveStatus::Stopped,
+        };
         self.running = false;
         let switch_action = self.after_host_stop.take();
         let should_quit = self.closing && switch_action.is_none();
@@ -211,6 +241,7 @@ impl LiveTask {
         match commands.try_send(crate::runtime_host::RuntimeCommand::Shutdown) {
             Ok(()) => {
                 self.closing = true;
+                self.pending = None;
                 self.status = LiveStatus::Closing;
             }
             Err(_) => {
@@ -323,6 +354,8 @@ impl Render for PresetDrag {
 enum Command {
     OpenLive,
     LiveLocale(Locale),
+    ToggleLanguage(Language),
+    DecideLanguage(uuid::Uuid, bool),
     SubmitLive,
     CancelLive,
     Tasks,
@@ -357,6 +390,8 @@ enum Command {
 }
 
 struct DesktopWindow {
+    choices: Vec<Language>,
+    task_listing: Option<gpui::Task<()>>,
     bundles: Option<bundles::Inspection>,
     live_form_scroll: gpui::ScrollHandle,
     host_exits: std::rc::Rc<std::cell::RefCell<Vec<crate::runtime_host::HostExit>>>,
@@ -407,6 +442,8 @@ impl DesktopWindow {
         let root_focus = cx.focus_handle();
         window.focus(&root_focus, cx);
         Self {
+            choices: Vec::new(),
+            task_listing: None,
             bundles: None,
             live_form_scroll: gpui::ScrollHandle::new(),
             host_exits: Default::default(),
@@ -485,10 +522,48 @@ impl DesktopWindow {
 
     fn execute(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         let previous_page = self.state.page;
+        if let Some(live) = &mut self.live
+            && live.pending.is_some()
+            && !matches!(command, Command::DecideLanguage(..) | Command::CancelLive)
+        {
+            if matches!(
+                command,
+                Command::Tasks | Command::Settings | Command::NewTask
+            ) {
+                live.request_cancel();
+            } else {
+                return;
+            }
+        }
         match command {
+            Command::ToggleLanguage(language) => {
+                if let Some(index) = self.choices.iter().position(|&l| l == language) {
+                    self.choices.remove(index);
+                } else {
+                    self.choices.push(language);
+                }
+            }
+            Command::DecideLanguage(id, allow) => {
+                window.focus(&self.root_focus, cx);
+                if let Some(live) = &mut self.live {
+                    live.decide(
+                        id,
+                        allow,
+                        self.workspace_input.read(cx).text(),
+                        self.goal_input.read(cx).text(),
+                    );
+                }
+            }
             Command::OpenLive => self.state.page = Page::NewTask,
             Command::LiveLocale(locale) => self.select_language(locale, window, cx),
-            Command::SubmitLive => self.submit_live(cx),
+            Command::SubmitLive => {
+                // X11 may deliver a held Enter as fresh presses. A failed
+                // admission must not leave Send focused on the retained draft.
+                if !self.choices.is_empty() {
+                    window.focus(&self.root_focus, cx);
+                }
+                self.submit_live(cx);
+            }
             Command::CancelLive => {
                 if let Some(live) = &mut self.live {
                     live.request_cancel();
@@ -537,7 +612,7 @@ impl DesktopWindow {
                     workspace
                 };
                 self.durable_task_workspace = Some(workspace.clone());
-                cx.spawn(async move |this, cx| {
+                self.task_listing = Some(cx.spawn(async move |this, cx| {
                     let result = cx
                         .background_spawn(async move {
                             crate::runtime_host::list_task_external_ids(std::path::Path::new(
@@ -552,11 +627,12 @@ impl DesktopWindow {
                         }
                         cx.notify();
                     });
-                })
-                .detach();
+                }));
             }
             Command::Evaluate => {
                 if let Some(live) = &mut self.live
+                    && !live.closing
+                    && live.status != LiveStatus::Cancelling
                     && let Some(commands) = &live.commands
                 {
                     if commands
@@ -636,6 +712,7 @@ impl DesktopWindow {
                 };
                 self.request_task_switch(
                     AfterHostStop::Resume {
+                        choices: self.choices.clone(),
                         external_id,
                         workspace,
                     },
@@ -758,11 +835,20 @@ impl DesktopWindow {
                     | Command::OpenPreview
             )
         {
+            self.choices.clear();
             self.workspace_prompt_stale = true;
             self.open_model = None;
             self.preset_open = false;
             let focus = match self.state.page {
                 Page::Fixture => self.tab_focus[0].clone(),
+                Page::NewTask
+                    if self
+                        .live
+                        .as_ref()
+                        .is_some_and(|live| live.pending.is_some()) =>
+                {
+                    self.root_focus.clone()
+                }
                 Page::NewTask => self.goal_input.read(cx).focus_handle(cx),
                 Page::PresetDetail => self.preset_fields[0].read(cx).focus_handle(cx),
                 _ => self.root_focus.clone(),
@@ -807,6 +893,7 @@ impl DesktopWindow {
                     .update(cx, |input, cx| input.set_text("", cx));
             }
             AfterHostStop::Resume {
+                choices,
                 external_id,
                 workspace,
             } => {
@@ -821,7 +908,7 @@ impl DesktopWindow {
                     ..LiveTask::default()
                 });
                 self.state.page = Page::NewTask;
-                self.start_live_host(workspace, cx);
+                self.start_live_host(workspace, choices, None, cx);
             }
         }
     }
@@ -863,7 +950,7 @@ impl DesktopWindow {
         };
         control
             .id(id)
-            .role(if matches!(command, Command::ToggleTaskOption(_)) {
+            .role(if matches!(command, Command::ToggleTaskOption(_) | Command::ToggleLanguage(_)) {
                 gpui::Role::CheckBox
             } else if matches!(command, Command::SelectPreset(_) | Command::ChooseModel(_, _) | Command::LiveLocale(_)) {
                 gpui::Role::RadioButton
@@ -887,8 +974,9 @@ impl DesktopWindow {
                 control.aria_toggled(if selected { gpui::Toggled::True } else { gpui::Toggled::False })
             })
             .aria_label(label.clone())
-            .when(matches!(command, Command::ToggleTaskOption(_)), |control| {
-                let selected = matches!(command, Command::ToggleTaskOption(index) if self.state.task_options[index]);
+            .when(matches!(command, Command::ToggleTaskOption(_) | Command::ToggleLanguage(_)), |control| {
+                let selected = matches!(command, Command::ToggleTaskOption(index) if self.state.task_options[index])
+                    || matches!(command, Command::ToggleLanguage(lang) if self.choices.contains(&lang));
                 control.aria_toggled(if selected { gpui::Toggled::True } else { gpui::Toggled::False })
                     .child(div().size(px(16.)).flex_shrink_0().border_1().rounded_sm()
                         .border_color(rgb(0x5e81ac)).flex().items_center().justify_center()
@@ -986,6 +1074,17 @@ impl DesktopWindow {
             .on_key_down(
                 cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
                     if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        // A checkbox uses GPUI's single click on key release.
+                        if matches!(command, Command::ToggleLanguage(_)) {
+                            return;
+                        }
+                        if matches!(command, Command::SubmitLive | Command::ResumeTask(_) | Command::DecideLanguage(..)) {
+                            window.prevent_default();
+                            if event.is_held {
+                                cx.stop_propagation();
+                                return;
+                            }
+                        }
                         this.execute(command, window, cx);
                         cx.stop_propagation();
                     }
@@ -1956,13 +2055,16 @@ impl Render for DesktopWindow {
 
 impl DesktopWindow {
     fn submit_live(&mut self, cx: &mut Context<Self>) {
-        use crate::runtime_host::RuntimeCommand;
         let prompt = self.goal_input.read(cx).text().to_owned();
         let workspace = self.workspace_input.read(cx).text().to_owned();
         let Some(live) = self.live.as_ref() else {
             return;
         };
-        if live.running || live.closing {
+        if live.running
+            || live.closing
+            || live.pending.is_some()
+            || live.status == LiveStatus::Cancelling
+        {
             return;
         }
         if prompt.trim().is_empty() || workspace.trim().is_empty() {
@@ -1981,35 +2083,28 @@ impl DesktopWindow {
             }
             return;
         }
-        if self
-            .live
-            .as_ref()
-            .is_some_and(|live| live.commands.is_none())
-        {
-            self.start_live_host(workspace.clone(), cx);
-        }
-        let Some(live) = &mut self.live else {
-            return;
-        };
         if live.commands.is_none() {
-            return;
+            let choices = std::mem::take(&mut self.choices);
+            if !choices.is_empty() {
+                self.start_live_host(workspace, choices, Some(prompt), cx);
+                return;
+            }
+            self.start_live_host(workspace, choices, None, cx);
         }
-        if live
-            .commands
-            .as_ref()
-            .is_some_and(|commands| commands.try_send(RuntimeCommand::Submit(prompt)).is_ok())
+        if let Some(live) = &mut self.live
+            && live.commands.is_some()
         {
-            live.running = true;
-            live.output.clear();
-            live.turn_id = None;
-            live.unavailable_tools.clear();
-            live.status = LiveStatus::Connecting;
-        } else {
-            live.status = LiveStatus::HostBusy;
+            live.send_prompt(prompt);
         }
     }
 
-    fn start_live_host(&mut self, workspace: String, cx: &mut Context<Self>) {
+    fn start_live_host(
+        &mut self,
+        workspace: String,
+        choices: Vec<Language>,
+        prompt: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         use crate::runtime_host::{RuntimeHost, RuntimeOutput, TerminalStatus};
 
         let Some(live) = &mut self.live else {
@@ -2022,10 +2117,17 @@ impl DesktopWindow {
             crate::runtime_host::new_task_external_id(std::path::Path::new(&workspace))
         });
         live.session_external_id = Some(session_id.clone());
+        self.workspace_prompt_stale = true;
+        let managed = !choices.is_empty();
         let host_result = if live.resume_existing {
-            RuntimeHost::configured_for_existing_session(workspace.clone(), session_id, None)
+            RuntimeHost::configured_for_existing_session(
+                workspace.clone(),
+                session_id,
+                None,
+                choices,
+            )
         } else {
-            RuntimeHost::configured_for_session(workspace.clone(), session_id, None)
+            RuntimeHost::configured_for_session(workspace.clone(), session_id, None, choices)
         };
         let mut host = match host_result {
             Ok(host) => host,
@@ -2034,6 +2136,13 @@ impl DesktopWindow {
                 return;
             }
         };
+        if managed {
+            live.pending = Some(languages::Pending {
+                prompt,
+                review: None,
+            });
+            self.live_form_scroll.set_offset(Default::default());
+        }
         live.commands = Some(host.command_sender());
         live.workspace = Some(workspace);
         let host_generation = uuid::Uuid::new_v4();
@@ -2055,6 +2164,12 @@ impl DesktopWindow {
                             let mut switch_action = None;
                             let mut should_quit = false;
                             match event {
+                                RuntimeOutput::Language(update) => {
+                                    if live.pending.is_some() {
+                                        this.live_form_scroll.set_offset(Default::default());
+                                    }
+                                    live.language_event(update, this.workspace_input.read(cx).text(), this.goal_input.read(cx).text());
+                                }
                                 RuntimeOutput::ConfigurationNotice(message) => {
                                     live.output.push_str(&format!("[model configuration] {message}\n"));
                                 }
@@ -2174,6 +2289,7 @@ impl DesktopWindow {
                                     };
                                 }
                                 RuntimeOutput::Error(error) => {
+                                    live.pending = None;
                                     live.pending_approval = None;
                                     live.status = LiveStatus::Error(error);
                                     live.running = false;
@@ -2202,6 +2318,9 @@ impl DesktopWindow {
                     && live.is_current_host(host_generation)
                 {
                     live.commands = None;
+                    live.pending = None;
+                    live.selected.clear();
+                    live.host_generation = None;
                     live.running = false;
                 }
                 cx.notify();
@@ -2373,6 +2492,9 @@ impl DesktopWindow {
             } else {
                 "Current task"
             }))
+            .when(live.status == LiveStatus::ReviewFailed, |view| {
+                view.child(div().text_color(rgb(0xb42318)).child(live.status.label(locale).to_owned()))
+            })
             .child(div().child(locale.text(Text::Workspace)))
             .child(self.workspace_input.clone())
             .child(self.command(
@@ -2383,6 +2505,8 @@ impl DesktopWindow {
             ))
             .child(div().child(locale.text(Text::Goal)))
             .child(self.goal_input.clone())
+            .when(live.commands.is_none(), |form| form.child(self.language_picker(cx)))
+            .when(!live.selected.is_empty(), |form| form.child(self.language_report(&live.selected)))
             .child(self.command(
                 "live-evaluate",
                 if locale == Locale::Chinese { "开始评估" } else { "Evaluate" },
@@ -2422,7 +2546,7 @@ impl DesktopWindow {
             .child(self.evaluation_view(&live.evaluation, locale))
             .child(work_view)
             .child(artifact_view)
-            .child(div().child(live.status.label(locale).to_owned()))
+            .when(live.status != LiveStatus::ReviewFailed, |view| view.child(div().child(live.status.label(locale).to_owned())))
             .when_some(live.pending_approval.as_ref(), |view, approval| {
                 view.child(div().p_3().rounded_md().bg(rgb(0xe5e9f0)).child(format!(
                     "{}: {} [{}] {}",
@@ -2503,6 +2627,15 @@ impl DesktopWindow {
             .flex_col()
             .gap_4()
             .child(div().text_xl().child(locale.text(Text::RecentTasks)))
+            .child(self.command(
+                "live-new-task",
+                locale.text(Text::NewTask),
+                Command::NewTask,
+                cx,
+            ))
+            .when(!self.durable_task_ids.is_empty(), |view| {
+                view.child(self.language_picker(cx))
+            })
             .when_some(self.durable_task_error.as_ref(), |view, error| {
                 view.child(div().text_color(rgb(0xbf616a)).child(error.clone()))
             })
@@ -2557,6 +2690,7 @@ impl DesktopWindow {
         div()
             .id("live-root")
             .role(gpui::Role::Application)
+            .on_key_down(cx.listener(Self::review_key))
             .track_focus(&self.root_focus)
             .on_action(cx.listener(|_, _: &NextFocus, window, cx| window.focus_next(cx)))
             .on_action(cx.listener(|_, _: &PreviousFocus, window, cx| window.focus_prev(cx)))
@@ -2639,7 +2773,9 @@ impl DesktopWindow {
                     .min_w_0()
                     .min_h_0()
                     .when(!compact, |body| body.h_full())
-                    .child(if self.state.page == Page::Presets {
+                    .child(if let Some(pending) = &live.pending {
+                        self.language_review(pending, cx).into_any_element()
+                    } else if self.state.page == Page::Presets {
                         settings.into_any_element()
                     } else if self.state.page == Page::Tasks {
                         tasks.into_any_element()

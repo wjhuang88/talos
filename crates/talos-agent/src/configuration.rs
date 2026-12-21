@@ -22,6 +22,19 @@ use crate::{
 };
 
 impl Agent {
+    /// Default number of consecutive equivalent failures before the model gets guidance.
+    pub const DEFAULT_TOOL_FAILURE_THRESHOLD: std::num::NonZeroU32 =
+        std::num::NonZeroU32::new(3).expect("three is positive");
+
+    /// Sends guidance in the result that reaches this threshold. Exact repeats
+    /// receive feedback without execution until the model changes course.
+    /// The streak resets on success and at the start of each turn.
+    #[must_use]
+    pub fn with_tool_failure_threshold(mut self, threshold: std::num::NonZeroU32) -> Self {
+        self.tool_failure_threshold = threshold;
+        self
+    }
+
     /// Sets the total budget for one permission decision and final hook gate.
     /// Prepared normal-tool continuations share one absolute admission deadline;
     /// admitted execution has a separate cumulative wall-clock budget.
@@ -110,6 +123,7 @@ impl Agent {
             replay_reasoning: true,
             bash_compression_enabled: false,
             tool_output_threshold: 4000,
+            tool_failure_threshold: Self::DEFAULT_TOOL_FAILURE_THRESHOLD,
             image_input_supported: false,
             request_budget_spec: RequestBudgetSpec::default(),
             checkpoint_session: Default::default(),
@@ -212,6 +226,8 @@ impl Agent {
         sandbox_fallback_policy: SandboxFallbackPolicy,
         sandbox_fallback_handler: Option<Arc<dyn SandboxFallbackHandler>>,
     ) -> Self {
+        let mut tools = tools;
+        crate::command_output::register(&mut tools);
         let tool_presentation_policy = ToolPresentationPolicy::runtime_default();
         let (descriptions, tool_definitions, presented_tool_names) =
             describe_presented_tools(&tools, &tool_presentation_policy);
@@ -272,6 +288,7 @@ impl Agent {
             replay_reasoning: true,
             bash_compression_enabled: false,
             tool_output_threshold: 4000,
+            tool_failure_threshold: Self::DEFAULT_TOOL_FAILURE_THRESHOLD,
             image_input_supported: false,
             request_budget_spec: RequestBudgetSpec::default(),
             checkpoint_session: Default::default(),
@@ -330,9 +347,9 @@ impl Agent {
 
     /// Enables or disables bash output compression for model context.
     ///
-    /// When enabled, bash tool output exceeding 30 lines is compressed to the
-    /// last 30 lines plus a truncation marker before entering model context.
-    /// The raw output is preserved on the UI event/export surface.
+    /// When enabled, keep the last 30 lines of successful shell output and
+    /// mark earlier omissions. Built-in results over the byte budget use a
+    /// preview of both streams. The UI receives the original display projection.
     ///
     /// Default: disabled (false).
     #[must_use]

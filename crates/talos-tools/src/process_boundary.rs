@@ -874,6 +874,7 @@ fn create_windows_job_with_memory(
         windows_environment(extra_env)?,
         false,
     )?;
+    command.non_interactive_tool = true;
     command.memory_bytes = Some(memory_bytes);
     create_windows_job_native(
         command,
@@ -919,6 +920,7 @@ struct WindowsLaunchCommand {
     cwd: Vec<u16>,
     environment: Vec<u16>,
     input: WindowsInput,
+    non_interactive_tool: bool,
     // None preserves non-shell consumers' existing resource contract.
     memory_bytes: Option<u64>,
 }
@@ -951,6 +953,7 @@ impl WindowsLaunchCommand {
         }
         Ok(Self {
             memory_bytes: None,
+            non_interactive_tool: false,
             executable,
             command: windows_command_line::encode(&arguments)?,
             cwd,
@@ -1083,7 +1086,7 @@ fn create_windows_job_native_checked(
     };
     use windows_sys::Win32::System::Pipes::CreatePipe;
     use windows_sys::Win32::System::Threading::{
-        CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
+        CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
         DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
         InitializeProcThreadAttributeList, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION,
         ResumeThread, STARTUPINFOEXW, UpdateProcThreadAttribute,
@@ -1256,6 +1259,15 @@ fn create_windows_job_native_checked(
         let mut info: PROCESS_INFORMATION = zeroed();
         #[cfg(test)]
         observe!("before_process");
+        let mut flags =
+            CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
+        // ADR-134. GetConsoleWindow takes no inputs. Only inspect its borrowed
+        // handle for null. Preserve attached consoles, including pseudoconsoles.
+        if command.non_interactive_tool
+            && windows_sys::Win32::System::Console::GetConsoleWindow().is_null()
+        {
+            flags |= CREATE_NO_WINDOW;
+        }
         checkpoint()?;
         if CreateProcessW(
             command.executable.as_mut_ptr(),
@@ -1263,7 +1275,7 @@ fn create_windows_job_native_checked(
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             1,
-            CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+            flags,
             command.environment.as_mut_ptr() as *mut _,
             command.cwd.as_ptr(),
             &startup as *const STARTUPINFOEXW as *const _,
@@ -1439,8 +1451,10 @@ fn create_windows_job_native_checked(
 fn windows_environment(
     extra: &std::collections::BTreeMap<String, String>,
 ) -> Result<Vec<u16>, String> {
+    // A filtered name must not hide a malformed explicit value.
+    windows_environment::validate_overrides(extra)?;
     let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
-    let entries = std::env::vars_os().chain(extra.iter().map(|(name, value)| {
+    let entries = windows_environment::inherited().chain(extra.iter().map(|(name, value)| {
         (
             std::ffi::OsString::from(name),
             std::ffi::OsString::from(value),
@@ -1635,6 +1649,14 @@ mod windows_tests {
     }
 
     #[test]
+    fn windows_background_environment_rejects_malformed_overrides() {
+        for (name, value) in [("=ExitCode", "37"), ("a=b", "x"), ("A", "a\0b")] {
+            let extra = BTreeMap::from([(name.to_owned(), value.to_owned())]);
+            assert!(windows_environment(&extra).is_err());
+        }
+    }
+
+    #[test]
     fn windows_environment_filters_dangerous_names_case_insensitively() {
         let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
         let Some(name) = dangerous.first() else {
@@ -1645,6 +1667,9 @@ mod windows_tests {
         let block =
             String::from_utf16_lossy(&windows_environment(&extra).expect("valid environment"));
         assert!(!block.contains("must-not-appear"));
+
+        extra.insert(name.to_ascii_lowercase(), "invalid\0value".to_owned());
+        assert!(windows_environment(&extra).is_err());
     }
 
     #[tokio::test]

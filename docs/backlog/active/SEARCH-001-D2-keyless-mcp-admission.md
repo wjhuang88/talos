@@ -1,6 +1,6 @@
 # SEARCH-001-D2: Hosted Keyless MCP Search Admission Triage
 
-**Status**: Complete / Closed for **I331 D2.2 source-documentary evidence only** — Exa/Parallel **BLOCKED / NOT ADMITTED**; #848 remains Open for external admission/rights/region gates
+**Status**: Complete / Closed upon owner-first closeout publication — Exa and Parallel **NO-GO / NOT ADMITTED** as default providers; historical I331 D2.2 evidence remains Complete / Closed.
 
 Completion Commit: `74caf947521bca51f7e3ff0a71509da78a237365` (accepted official-source evidence PR #981 squash merge to main; **not** this status-only closeout)
 
@@ -29,7 +29,15 @@ Completion Commit: `74caf947521bca51f7e3ff0a71509da78a237365` (accepted official
 | Authorization Evidence | I331 claim **activated** by merged PR #980 at `e290e8882e5a8be23e90f962f444d71861c6eca6` after [exact-head CI #4387](https://github.com/wjhuang88/talos/actions/runs/44255790659), [independent read-only APPROVE](https://github.com/wjhuang88/talos/pull/980#issuecomment-6971707928), and merge-time CAS. This authorizes published-source research only, not MCP acquisition or production admission. |
 | Implementation PR | [#981](https://github.com/wjhuang88/talos/pull/981), accepted source-only evidence **merged** as Completion Commit `74caf947521bca51f7e3ff0a71509da78a237365` |
 | Last Updated | 2026-11-18 |
-| Handoff / Release Condition | I331 D2.2 published its approved source-only delta (#981, Completion Commit `74caf947521bca51f7e3ff0a71509da78a237365`); claim Closed for this bounded slice upon owner-first closeout merge. **#848 remains Open** for external service/output rights, live MCP fixture and real-region evidence under separately claimed work. Exa/Parallel production remain BLOCKED; no E/F/G/I admission, Network/Auto changes or provider-count credit. |
+| Handoff / Release Condition | Publish the maintainer's documentary NO-GO decision before closing #848. I331 documentary evidence stays accepted under #981. No provider admission, runtime/Auto/Network changes, new implementation claim, or E/F/G/I activation. #624 remains open. |
+
+## Current disposition — 2026-12-17
+
+The maintainer chose a documentary NO-GO closeout for #848. **Exa: NO-GO / NOT ADMITTED. Parallel: NO-GO / NOT ADMITTED.** This is Talos's decision not to ship either hosted MCP as a default provider on the available evidence, not a supplier denial or a legal conclusion. The issue remains open until owner-first publication. Historical checkpoints below describe their original dates.
+
+- Accepted evidence: published-source review in [#981](https://github.com/wjhuang88/talos/pull/981) at `74caf947521bca51f7e3ff0a71509da78a237365`; synthetic observation in [#1015](https://github.com/wjhuang88/talos/issues/1015); bounded execution in [#1039](https://github.com/wjhuang88/talos/issues/1039); supplier-specific offline contract evidence in [#1293](https://github.com/wjhuang88/talos/pull/1293) at `937fb17aa8b9ee4d4044fc68f833469adf23d519`, with [#1330](https://github.com/wjhuang88/talos/pull/1330) closing #1287. None of these establish live admission.
+- [Exa MCP](https://exa.ai/mcp) and [Parallel MCP](https://parallel.ai/mcp) advertise rate-limited keyless use. That does not establish permission for distributed automatic default access, display or LLM-context use of results, caching/retention, attribution or query-privacy terms. Parallel documents `https://mcp.parallel.ai/mcp` for new setups; the older conceptual/fixture coverage does not establish the deployed behavior of that endpoint. Deployed wire compatibility, failure-domain independence, and genuine mainland-China and independent comparator evidence remain unverified. No vendor was contacted and no live MCP requests were sent for this closeout.
+- Keep Auto, Network authorization, existing explicit overrides, E/F/G/I gates, and historical #644 ZERO-ADMISSION unchanged. No provider-count credit. Keep the #624 epic open. If new rights evidence warrants reconsideration or a separately scoped explicit opt-in plugin is proposed, handle it in a new governed work slice; this decision does not authorize it.
 
 ## Objective
 

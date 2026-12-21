@@ -1,3 +1,53 @@
+[PROVIDER-009](active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is **Complete** in [I402](../iterations/I402-chat-tool-identity.md) at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) ([#1440](https://github.com/wjhuang88/talos/pull/1440)). Chat Completions preserves tool identities across empty deltas and rejects ambiguous calls. [Required Reads](active/PROVIDER-009-openai-sse-tool-call-identity.md#required-reads).
+
+[SEARCH-001-M](active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed for provider plugins under #624. [Required reads](active/SEARCH-001-M-provider-plugins.md#required-reads).
+
+[TOOL-031](active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is **Complete** in [#1404](https://github.com/wjhuang88/talos/pull/1404) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e). Each ordinary tool HTTP 302 requires a fresh user decision. Official package downloads keep their own policy. [I391](../iterations/I391-confirm-http-redirect.md) and [required reads](active/TOOL-031-redirect-confirmation.md#required-reads).
+
+[AGENT-006](active/AGENT-006-repeated-tool-calls.md) / [I386](../iterations/I386-repeated-tool-calls.md) / #1375 completed in #1377 (`50d8a79c`). Allow twenty consecutive identical calls. A different request restarts the count. [Required reads](active/AGENT-006-repeated-tool-calls.md#required-reads).
+
+[TOOL-030](active/TOOL-030-windows-console-visibility.md) / [#1363](https://github.com/wjhuang88/talos/issues/1363) uses [I384](../iterations/I384-windows-console-visibility.md) to verify Windows command focus in GUI hosts. Complete via #1368. Local Windows verification passed. [Required reads](active/TOOL-030-windows-console-visibility.md#required-reads).
+
+[PLUGIN-002-R](active/PLUGIN-002-R-github-releases.md) / [I389](../iterations/I389-github-releases.md) completed in [#1396](https://github.com/wjhuang88/talos/pull/1396) at `807396b4` under claim #1391 for automatic GitHub asset retrieval for #1189 under [ADR-138](../decisions/138-github-bundle-delivery.md). [Required reads](active/PLUGIN-002-R-github-releases.md#required-reads).
+
+[PLUGIN-002-N](active/PLUGIN-002-N-language-mirror.md) / [I380](../iterations/I380-language-mirror.md) / #1189 covers one operator-approved alternate for a language download. Completed with [implementation #1350](https://github.com/wjhuang88/talos/pull/1350) at `3f654982` under claim [#1345](https://github.com/wjhuang88/talos/pull/1345). [Required reads](active/PLUGIN-002-N-language-mirror.md#required-reads).
+
+[PLUGIN-002-AE](active/PLUGIN-002-AE-direct-releases.md) / [I406](../iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover in [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](active/PLUGIN-002-AE-direct-releases.md#required-reads).
+
+[PLUGIN-003](active/PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](active/PLUGIN-002-AD-signed-store-locks.md) / [I404](../iterations/I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
+
+[PLUGIN-002-AC](active/PLUGIN-002-AC-released-language-check.md) / [I403](../iterations/I403-released-language-check.md) is **Complete** under #1189 in [#1443](https://github.com/wjhuang88/talos/pull/1443) at [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b). The offline host check verified both public previews without guest sources. Keep the producer and its CI until replacement and public rollback pass. [Required reads](active/PLUGIN-002-AC-released-language-check.md#required-reads).
+
+[PLUGIN-002-AB](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md) / [I401](../iterations/I401-preview-publisher-review.md) is **Complete** under #1189 in [#1437](https://github.com/wjhuang88/talos/pull/1437) at [a4846cde](https://github.com/wjhuang88/talos/commit/a4846cdefc5c868303d6ef8d26e0b049cd864cd7). The two offline preview grants leave installed trust empty. #1189 remains in progress. [Required reads](../backlog/active/PLUGIN-002-AB-preview-publisher-review.md#required-reads).
+
+[PLUGIN-002-AA](active/PLUGIN-002-AA-portable-history.md) / [I400](../iterations/I400-portable-history.md) is **Complete** under #1189 in [#1433](https://github.com/wjhuang88/talos/pull/1433) at [`cee0b435`](https://github.com/wjhuang88/talos/commit/cee0b435ea7a59019a6cf891eca54f8017e19bd3). Talos refuses a new portable version beyond the 64-directory uninstall limit. [Required reads](active/PLUGIN-002-AA-portable-history.md#required-reads).
+
+[PLUGIN-002-Z](active/PLUGIN-002-Z-wasm-cancellation.md) / [I399](../iterations/I399-wasm-cancellation.md) is **Complete** under #1189 in [#1431](https://github.com/wjhuang88/talos/pull/1431) at [`336ff24c`](https://github.com/wjhuang88/talos/commit/336ff24ce0bef5598b92e6215f4032054a12f2ca). The Kit can cancel one WASM language probe. [Required reads](active/PLUGIN-002-Z-wasm-cancellation.md#required-reads).
+
+[PLUGIN-002-Y](active/PLUGIN-002-Y-tui-snapshots.md) / [I398](../iterations/I398-tui-snapshots.md) is **Complete** under #1189 in [#1425](https://github.com/wjhuang88/talos/pull/1425) at [`413149d4`](https://github.com/wjhuang88/talos/commit/413149d4f4c2dbaf3c3372256131c9ddf0b0473f). The TUI verifies the reviewed GitHub tag separately from the language package version. Official publisher enrollment remains open.
+
+[PLUGIN-002-X](active/PLUGIN-002-X-helper-protocol.md) / [I397](../iterations/I397-helper-protocol.md) is **Complete** under #1189 in [#1422](https://github.com/wjhuang88/talos/pull/1422) at [`4b02f1c3`](https://github.com/wjhuang88/talos/commit/4b02f1c30ac539d966f4655cb0101b28300cb747). Talos and the Kit check recorded helper exchanges offline. Live transport and recovery remain open.
+
+[PLUGIN-002-W](active/PLUGIN-002-W-snapshot-download.md) / [I396](../iterations/I396-snapshot-download.md) is **Complete** under #1189 in [#1420](https://github.com/wjhuang88/talos/pull/1420) at [`4862e234`](https://github.com/wjhuang88/talos/commit/4862e234e67c4d01938b4e3e43d5fabf6cf12089). A CLI download can select an exact GitHub snapshot and language version separately.
+
+[PLUGIN-002-V](active/PLUGIN-002-V-refresh.md) / [I395](../iterations/I395-bundle-refresh.md) is **Complete** under #1189 in [#1418](https://github.com/wjhuang88/talos/pull/1418) at [`46ee39e0`](https://github.com/wjhuang88/talos/commit/46ee39e05bfc83667637bc5384504c5f4148a9ca). The CLI can apply a signed renewal or withdrawal for one installed language.
+
+[PLUGIN-002-U](active/PLUGIN-002-U-desktop-languages.md) / [I394](../iterations/I394-desktop-languages.md) is **Complete** under #1189 in [#1409](https://github.com/wjhuang88/talos/pull/1409) at [`98a4322b`](https://github.com/wjhuang88/talos/commit/98a4322b9f1365ab241d16b24b508369a9e83abd). [Required reads](active/PLUGIN-002-U-desktop-languages.md#required-reads).
+
+[PLUGIN-002-T](active/PLUGIN-002-T-sdk-languages.md) / [I393](../iterations/I393-sdk-languages.md) is **Complete** under #1189 in [#1406](https://github.com/wjhuang88/talos/pull/1406) at [`ebd0f6bb`](https://github.com/wjhuang88/talos/commit/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc) for one explicitly approved runtime. [Required reads](active/PLUGIN-002-T-sdk-languages.md#required-reads).
+
+[PLUGIN-002-S](active/PLUGIN-002-S-saved-languages.md) / [I392](../iterations/I392-saved-languages.md) completed in [#1402](https://github.com/wjhuang88/talos/pull/1402) at `08d64ff0` for #1189 under claim #1400 for offline startup selection and lazy language use in CLI and TUI. [Required reads](active/PLUGIN-002-S-saved-languages.md#required-reads).
+
+[TOOL-029](active/TOOL-029-windows-child-environment.md) / [I379](../iterations/I379-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories. [Required reads](active/TOOL-029-windows-child-environment.md#required-reads).
+
+[AGENT-004](active/AGENT-004-turn-tool-count.md) / [I378](../iterations/I378-turn-tool-count.md) / #1336 is Complete in #1342 (`3e0e06f5`). A turn can complete more than 50 distinct calls.
+
+[TOOL-028](active/TOOL-028-tool-output-continuation.md) / [#1338](https://github.com/wjhuang88/talos/issues/1338) and [I383](../iterations/I383-tool-output-continuation.md) completed in #1373 (`93b45517`). Large file reads and authorized command pages passed native checks. [Required reads](active/TOOL-028-tool-output-continuation.md#required-reads).
+
+[PLUGIN-002-O](active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. [Required reads](active/PLUGIN-002-O-installed-publisher.md#required-reads). Completed in [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07` under claim #1360. The host table is empty.
+
+[AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
+
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
 
 [I357 managed desktop host](active/COMPUTER-001-C-host-admission.md) — COMPUTER-001-C complete; implementation merged in #1218.
@@ -14,17 +64,25 @@
 
 [PLUGIN-002-F](active/PLUGIN-002-F-language-download.md) / I368 completed [#1302](https://github.com/wjhuang88/talos/pull/1302) (1bc2de430) for operator-approved retrieval and inactive installation of one language under #1189. [First-run installation and language demand](active/PLUGIN-002-official-bundle-delivery.md#official-installation-and-language-demand) remain separate from activation and #616 routing.
 
+[PLUGIN-002-Q](active/PLUGIN-002-Q-native-offline.md) / [I388](../iterations/I388-native-offline.md) completed in [#1388](https://github.com/wjhuang88/talos/pull/1388) at `7b5bf2e8` for signed offline installation and rollback of inactive native archives under [ADR-137](../decisions/137-native-offline.md) and [#1387](https://github.com/wjhuang88/talos/pull/1387). The claim reached main at `95ebd8f5`. Keep #1189 open.
+
+[PLUGIN-002-P](active/PLUGIN-002-P-native-tbnd-inspection.md) / [I387](../iterations/I387-native-tbnd-inspection.md) completed in [#1384](https://github.com/wjhuang88/talos/pull/1384) at `8a523ac3` under claim #1382 for #1189. Compare one native TBND with Talos and the standalone Kit. [Required reads](active/PLUGIN-002-P-native-tbnd-inspection.md#required-reads).
+
 [PLUGIN-002-G](active/PLUGIN-002-G-local-discovery.md) / I369 completed [#1308](https://github.com/wjhuang88/talos/pull/1308) (bd79e39e) for read-only discovery in CLI, TUI, live Desktop and the opt-in SDK under #1189. Installation and activation remain separate.
+
+[PLUGIN-002-H](active/PLUGIN-002-H-interactive-language-demand.md) / [I385](../iterations/I385-language-request.md) under #1189 completed in [#1372](https://github.com/wjhuang88/talos/pull/1372) at `aeed7cd5` under claim #1369. The TUI checks one language locally. Isolated publishers exercise consent and inactive installation. [PLUGIN-002-I](active/PLUGIN-002-I-official-starter-installation.md) remains Intake / Unclaimed. Reserve first setup for a separately approved non-language set, currently empty. See [H required reads](active/PLUGIN-002-H-interactive-language-demand.md#required-reads) and [I required reads](active/PLUGIN-002-I-official-starter-installation.md#required-reads).
 
 [PLUGIN-002-J](active/PLUGIN-002-J-bundle-policy.md) completed [I373](../iterations/I373-bundle-policy.md) in [#1317](https://github.com/wjhuang88/talos/pull/1317) (1ae574ee) under #1189. Preview and approve a change to one local exclusion. See [ADR-124](../decisions/124-bundle-policy.md) and [Required Reads](active/PLUGIN-002-J-bundle-policy.md#required-reads).
 
 [PLUGIN-002-K](active/PLUGIN-002-K-managed-language-session.md#acceptance-on-2026-12-14) completed [I374](../iterations/I374-managed-language-session.md#acceptance-on-2026-12-14) in [#1320](https://github.com/wjhuang88/talos/pull/1320) at `a7e65467` under claim #1318 for explicit use of installed languages.
 
-[PLUGIN-002-L](active/PLUGIN-002-L-managed-bundle-uninstall.md) proposes [I375](../iterations/I375-managed-bundle-uninstall.md) under #1189 for confirmed removal of signed payloads after the final version lease. See [ADR-126](../decisions/126-managed-bundle-uninstall.md) and [Required Reads](active/PLUGIN-002-L-managed-bundle-uninstall.md#required-reads). Claim and activation require [#1321](https://github.com/wjhuang88/talos/pull/1321) merge.
+[PLUGIN-002-L](active/PLUGIN-002-L-managed-bundle-uninstall.md#acceptance-on-2026-12-15) completed [I375](../iterations/I375-managed-bundle-uninstall.md#acceptance-on-2026-12-15) in [#1323](https://github.com/wjhuang88/talos/pull/1323) at `28013c37` under #1189 for confirmed removal after the final version lease. See [ADR-126](../decisions/126-managed-bundle-uninstall.md) and [claim #1321](https://github.com/wjhuang88/talos/pull/1321).
+
+[PLUGIN-002-M](active/PLUGIN-002-M-managed-language-revocation.md) / [I376](../iterations/I376-managed-language-revocation.md) completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5` under #1189 and claim #1333. Clearing an exclusion leaves the old language approval invalid.
 
 [PLUGIN-002-A standalone WASM Test Kit](active/PLUGIN-002-A-wasm-testkit.md) completed stage 1 directory and WASM developer validation in #1282 (42e179c5).
 
-[PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) is in Review under claim #1284. The workflow is in #1285. Binary publication and pinned consumer CI remain open.
+[PLUGIN-002-B Test Kit binary distribution](active/PLUGIN-002-B-testkit-distribution.md) is Complete at `bd9248f79`. [v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes five verified Kit binaries. [Plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50249060028) passed with the pinned Linux Kit. #1189 remains open.
 
 [Owner](active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [First child A](active/COMPUTER-001-A-upstream-feasibility.md) Complete in I355 (#1211) (documentary feasibility); B–I scoped in Epic, separate effective claims required. Talos-owned domain contract/host, optional independent in-repo backend incubation; no native dependency or implementation approved. [PLUGIN-002 / #1189](active/PLUGIN-002-official-bundle-delivery.md) owns formal carrier/Bundle/migration/release, continues after delivery of the stage 0 specification in #1276 and release of that documentation claim; independent functional work may proceed after its own gates. I355 selects A only.
 
@@ -41,9 +99,13 @@
 [Owner](../tasks/openai-chat-sampling-temperature.md) / [#1046](https://github.com/wjhuang88/talos/issues/1046): OpenAI Chat Completions sampling temperature; claim #1047 merged. Implementation #1085 is in review.
 
 
+## SEARCH-001-D2 / #848 — default admission NO-GO
+
+[Owner](active/SEARCH-001-D2-keyless-mcp-admission.md): documentary closeout only. Exa and Parallel are not admitted; close #848 after owner-first publication. Accepted offline evidence remains intact. No runtime, Auto, or Network change; #624 stays open.
+
 ## SEARCH-001-D2-T5 / I364 / #1287
 
-[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Claimed / Active only upon #1288 merge. No live traffic or supplier admission.
+[Offline hosted MCP contracts](active/SEARCH-001-D2-T5-mcp-contracts.md) under #848. Complete / Closed upon closeout merge (#1293). No live traffic or supplier admission.
 
 ## SEARCH-001-D2-T4 / I339 / #1039 — bounded MCP execution
 
@@ -117,9 +179,7 @@ Complete / Closed via #1007, f4eb947c. [Story, acceptance and required reads](ac
 
 ## ARCH-035 / I334 E3a — active claim / partial accepted parity; accepted startup / selector / Memory accepted
 
-[ARCH-035-A](active/ARCH-035-A-sdk-interrupt-lease-retention.md) — Intake / Unclaimed.
-
-**I334 residual #1305 (2026-12-13):** [macOS standalone SDK interrupt lease retention](https://github.com/wjhuang88/talos/issues/1305) is Open, registered as ARCH-035-A / Intake / Unclaimed, related to existing ARCH-035 E3a claim #995 without a new active claim. [CI #5699 attempt 1](https://github.com/wjhuang88/talos/actions/runs/49103462198/attempts/1) failed immediate lease reacquisition after successful shutdown; attempts 2/3 passed 12/12, not a root-cause fix. [#1303](https://github.com/wjhuang88/talos/pull/1303) merged `ef804f0a9780f052b2346c3e2c4515694e8fc648` with explicit separate CLI evidence acceptance. No new claim, production authority, assertion relaxation or Completion Commit. I334 remains Active / Review; #897 and #1305 Open pending reviewed defect disposition.
+[I377](../iterations/I377-session-lease-release.md) / ARCH-035-A / #1305 is Complete / Closed under #1335. [#1349](https://github.com/wjhuang88/talos/pull/1349) merged as `7a2f79fd`. The [native results](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7729966787) cover both SDK interrupt paths and both bindings. I334 retains #897 under #995.
 
 
 [ARCH-035](active/ARCH-035-behavior-preserving-host-composition.md) / [I334](../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897): **effective E3a claim #995** (merged `08f2a41c`), delivery **Active / Review, Claim State Claimed**, actor @wjhuang88. Accepted partial source [#996](https://github.com/wjhuang88/talos/pull/996) `51b6e54` and [#998](https://github.com/wjhuang88/talos/pull/998) `ce6c56d` (CI #4561 8/8 and independent code APPROVE) cover canonical CLI actor/Todo callback and external `local-storage` SDK Cargo-root lock, without changing production defaults or authorities. [#1010](https://github.com/wjhuang88/talos/pull/1010) `d1b565e` accepted default/custom startup index reconciliation (CI #4641 8/8). [#1029](https://github.com/wjhuang88/talos/pull/1029) `3393ca29` accepted bounded CLI selection/identity (CI #4657 attempt 2). [#1035](https://github.com/wjhuang88/talos/pull/1035) `1158b61b` accepted bounded Memory first-query evidence (CI #4731 11/11). [#1057](https://github.com/wjhuang88/talos/pull/1057) `801e70df` accepted bounded combined default-host/nonempty interactive selection (CI #4755 11/11). SDK permission parity fixture candidate-only; CLI permission/identity fencing remains open. Permission/receipt/cancel/fault parity remains open; no E3a Completion Commit. E3b Desktop, E4 broad conformance, STORE-002 F, ServerHost separately gated; parents #897 and #670 **OPEN**.
@@ -212,6 +272,7 @@ deferred behind this cycle, not cancelled.
 |---|---|---|---|
 | 0 | Context budget recovery | I298 Complete / Closed; #691 merged as `8d4ad50e`, full preflight/CI/review/CAS passed; next-minor only, no full parent completion | [I298](../iterations/I298-context-budget-recovery.md); [ADR-087](../decisions/087-authoritative-context-budget-recovery.md) |
 | 1 | Frame-aware browser contract / #618 | WEB-007-F Complete / Closed; PR #683 merged as `06a5f6e6`; native browser/CDP/process-carrier remains downstream residual. | [WEB-007-F](active/WEB-007-F-frame-aware-contract.md); [I295](../iterations/I295-web007f-frame-aware-browser-contract.md); [ADR-086](../decisions/086-frame-aware-browser-invocation-boundary.md); WEB-007 / #452 |
+| 1 | Locked BrowserHost example / #452 | Complete / Closed. #1331 restored the external example at `e9b6d7cf` with the host contract unchanged. | [WEB-007-F1](active/WEB-007-F1-browser-host-lock.md) |
 | 1 | Desktop week 1: live Runtime host | DESKTOP-001-D4 / I282 Complete; implementation `aaa4c015`, H1/H5 recorded | [D4](active/DESKTOP-001-D4-live-runtime-host.md); [I282](../iterations/I282-live-runtime-host.md); [task](../tasks/2026-09-22-desktop-four-week-delivery.md); ADR-059 |
 | 1 | Desktop week 2: tools and approval | DESKTOP-001-D5 / I283 Complete; H2/H3 observed | [D5](active/DESKTOP-001-D5-live-tools-and-approval.md); [I283](../iterations/I283-live-tools-and-approval.md); task and existing permission contracts |
 | 1 | Desktop week 3: resume and evidence | DESKTOP-001-D6 / I284 Complete; `2845ebdf`, I287 source/privacy follow-ups and H4/H6 recorded | [D6](active/DESKTOP-001-D6-durable-task-and-evidence.md); [I284](../iterations/I284-durable-task-and-evidence.md); ADR-042/061; WORK-001 |

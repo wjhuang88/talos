@@ -66,12 +66,35 @@ jobs:
           set -euo pipefail
           if [[ "$KIT_TARGET" == *-musl ]]; then
             export "CC_${KIT_TARGET//-/_}=musl-gcc"
+          elif [[ "$KIT_TARGET" == x86_64-pc-windows-msvc ]]; then
+            export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static"
           fi
           cargo build --release --locked -p talos-plugin-testkit --target "$KIT_TARGET"
           version=$(cargo metadata --locked --no-deps --format-version 1 | python -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "talos-plugin-testkit"))')
           suffix=""
           if [[ "$RUNNER_OS" == Windows ]]; then suffix=.exe; fi
           python scripts/package_plugin_testkit.py "target/$KIT_TARGET/release/talos-plugin-testkit$suffix" "$KIT_TARGET" "$version" "$(git rev-parse HEAD)" dist
+      - name: Check standalone Windows Kit imports
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          llvm-readobj --coff-imports "dist/talos-plugin-testkit-$KIT_TARGET.exe" |
+            awk '
+              $1 == "Name:" {
+                name = tolower($0)
+                sub(/^[[:space:]]*name:[[:space:]]+/, "", name)
+                sub(/\r$/, "", name)
+                print name
+                if (name == "kernel32.dll") kernel = 1
+                else if (name != "ntdll.dll" && name != "bcryptprimitives.dll" &&
+                         name != "api-ms-win-core-synch-l1-2-0.dll") {
+                  print "Unexpected Test Kit dependency: " name > "/dev/stderr"
+                  unexpected = 1
+                }
+              }
+              END { exit (unexpected || !kernel) }
+            '
       - uses: actions/upload-artifact@v4
         with:
           name: talos-plugin-testkit-${{ matrix.target }}

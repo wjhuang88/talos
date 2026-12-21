@@ -30,18 +30,16 @@ esac
 
 archive="talos-${arch_part}-${os_part}.tar.gz"
 
-# GitHub's /releases/latest excludes prereleases, so for a prerelease-only
-# project the "latest/download" shortcut 404s. Resolve the newest release tag
-# (prereleases included) via the API instead.
+# Default to GitHub's stable release. A preview requires an explicit TALOS_VERSION.
 resolve_latest_tag() {
-  curl -fsSL "https://api.github.com/repos/${1}/releases?per_page=1" \
+  curl -fsSL "https://api.github.com/repos/${1}/releases/latest" \
     | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
     | head -n1
 }
 
 if [ "$version" = "latest" ]; then
   version="$(resolve_latest_tag "$owner_repo")"
-  if [ -z "$version" ]; then
+  if ! printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
     printf 'error: unable to resolve latest release tag for %s\n' "$owner_repo" >&2
     exit 1
   fi

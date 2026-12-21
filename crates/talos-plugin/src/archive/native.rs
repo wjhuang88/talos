@@ -1,0 +1,335 @@
+//! Static native TBND inspection (ADR-136). No installed or executable value escapes.
+
+use super::{
+    ArchiveError, Asset, Failure, MAX_ARCHIVE_BYTES, PLATFORMS, Result, container, parse_manifest,
+    valid_id, valid_version,
+};
+use schemars::JsonSchema;
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeSet, fs, io::Read, path::Path, time::Instant};
+
+mod executable;
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    schema_version: u32,
+    bundle: Bundle,
+    components: Vec<Component>,
+    #[serde(default)]
+    assets: Vec<Asset>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Bundle {
+    id: String,
+    version: String,
+    host_protocol_min: u32,
+    host_protocol_max: u32,
+    target: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Component {
+    id: String,
+    capability: String,
+    capability_version: String,
+    carrier: String,
+    abi: u32,
+    target: String,
+    entry: String,
+    size: usize,
+    digest: String,
+    #[serde(default)]
+    resources: Vec<Resource>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Resource {
+    id: String,
+    role: String,
+    lifetime: String,
+    target: String,
+    entry: String,
+    size: usize,
+    digest: String,
+}
+
+/// Return the complete static report for one local schema 4 file (ADR-136).
+///
+/// The expected triple is an assertion about this file only. A successful
+/// inspection does not authenticate a publisher or grant execution authority.
+/// Use an operator-controlled local directory and a regular file, free of
+/// concurrent changes. A final symlink is rejected.
+pub fn inspect_native(path: &Path, target: &str, cancelled: impl Fn() -> bool) -> Result<String> {
+    let start = Instant::now();
+    let limit = crate::ResolutionLimits::default().timeout;
+    let check = || {
+        if cancelled() || start.elapsed() >= limit {
+            return Err(ArchiveError(
+                "TBND validation cancelled or timed out".into(),
+                Failure::Cancelled,
+            ));
+        }
+        Ok(())
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check()?;
+        let &platform = PLATFORMS
+            .iter()
+            .find(|p| p.3 == target)
+            .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
+        if path.extension().is_none_or(|s| s != "tbnd") {
+            return Err(invalid_file());
+        }
+        let bytes = read_local(path, MAX_ARCHIVE_BYTES, invalid_file, &check)?;
+        check()?;
+        inspect(&bytes, platform, &check)
+    }))
+    .map_err(|_| ArchiveError::invalid("archive validation dependency panicked".into()))?
+}
+
+fn invalid_file() -> ArchiveError {
+    ArchiveError::invalid("expected a regular local .tbnd file".into())
+}
+
+pub(super) fn valid_capability(name: &str) -> bool {
+    name.len() <= 128 && name.split('.').all(valid_id) && name.split('.').next() != Some("language")
+}
+
+pub(super) fn read_local<E>(
+    path: &Path,
+    limit: usize,
+    invalid: impl Fn() -> E,
+    check: &dyn Fn() -> std::result::Result<(), E>,
+) -> std::result::Result<Vec<u8>, E> {
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        for part in path.components() {
+            match part {
+                Component::Prefix(p)
+                    if !matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) =>
+                {
+                    return Err(invalid());
+                }
+                Component::Normal(name) if name.as_encoded_bytes().contains(&b':') => {
+                    return Err(invalid());
+                }
+                _ => {}
+            }
+        }
+    }
+    let info = fs::symlink_metadata(path).map_err(|_| invalid())?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const REPARSE_POINT: u32 = 0x400;
+        if info.file_attributes() & REPARSE_POINT != 0 {
+            return Err(invalid());
+        }
+    }
+    if !info.is_file() || info.len() > limit as u64 {
+        return Err(invalid());
+    }
+    let mut input = fs::File::open(path).map_err(|_| invalid())?;
+    let opened = input.metadata().map_err(|_| invalid())?;
+    if !opened.is_file() || opened.len() != info.len() {
+        return Err(invalid());
+    }
+    let mut bytes = vec![0; opened.len() as usize];
+    for chunk in bytes.chunks_mut(64 * 1024) {
+        check()?;
+        input.read_exact(chunk).map_err(|_| invalid())?;
+    }
+    check()?;
+    if input.read(&mut [0]).map_err(|_| invalid())? != 0 {
+        return Err(invalid());
+    }
+    Ok(bytes)
+}
+
+type Platform = (&'static str, &'static str, &'static str, &'static str);
+
+fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> Result<String> {
+    let manifest = validate(bytes, platform, check, &|_| true)?;
+    let mut hash = Sha256::new();
+    for chunk in bytes.chunks(64 * 1024) {
+        check()?;
+        hash.update(chunk);
+    }
+    let report = manifest.report(hash);
+    check()?;
+    Ok(report)
+}
+
+// Called under the signed operation's dependency and deadline boundary.
+// Discard the executable contents before returning component identities.
+#[cfg(feature = "signed-bundles")]
+pub(crate) fn read_native(
+    bytes: &[u8],
+    target: &str,
+    id: &str,
+    version: &str,
+    cancelled: &dyn Fn() -> bool,
+    reserve: &dyn Fn(usize) -> bool,
+) -> Result<Vec<String>> {
+    let check = || {
+        if cancelled() {
+            return Err(ArchiveError(
+                "TBND validation cancelled or timed out".into(),
+                Failure::Cancelled,
+            ));
+        }
+        Ok(())
+    };
+    check()?;
+    let &platform = PLATFORMS
+        .iter()
+        .find(|p| p.3 == target)
+        .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
+    let manifest = validate(bytes, platform, &check, reserve)?;
+    if manifest.bundle.id != id || manifest.bundle.version != version {
+        return Err(ArchiveError::invalid(
+            "native release identity mismatch".into(),
+        ));
+    }
+    Ok(manifest.components.into_iter().map(|c| c.id).collect())
+}
+
+fn validate(
+    bytes: &[u8],
+    platform: Platform,
+    check: &dyn Fn() -> Result<()>,
+    reserve: &dyn Fn(usize) -> bool,
+) -> Result<Manifest> {
+    let (text, frame) = container::split(bytes)?;
+    let manifest: Manifest = parse_manifest(text)?;
+    check()?;
+    manifest.check(platform)?;
+    let entries = manifest
+        .components
+        .iter()
+        .flat_map(|c| {
+            std::iter::once((&c.entry, c.size, &c.digest))
+                .chain(c.resources.iter().map(|r| (&r.entry, r.size, &r.digest)))
+        })
+        .chain(
+            manifest
+                .assets
+                .iter()
+                .map(|a| (&a.entry, a.size, &a.digest)),
+        );
+    super::reserve_expansion(
+        text.len(),
+        entries.clone().map(|(_, size, _)| size),
+        reserve,
+    )?;
+    let files = container::read_entries(entries, text.len(), frame, check)?;
+    for (name, data) in &files {
+        check()?;
+        if name.starts_with("plugins/") && !executable::matches(data, platform) {
+            return Err(ArchiveError::invalid(format!(
+                "{name}: invalid executable or target mismatch"
+            )));
+        }
+    }
+    check()?;
+    Ok(manifest)
+}
+
+impl Manifest {
+    fn check(&self, (os, _, _, target): Platform) -> Result<()> {
+        let b = &self.bundle;
+        if self.schema_version != 4 || self.components.is_empty() {
+            return Err(ArchiveError::unsupported(
+                "expected native schema 4 with at least one component".into(),
+            ));
+        }
+        if b.target != target
+            || !valid_id(&b.id)
+            || !valid_version(&b.version)
+            || b.host_protocol_min != 1
+            || b.host_protocol_max < 1
+        {
+            return Err(ArchiveError::invalid(
+                "invalid native bundle identity, protocol or target".into(),
+            ));
+        }
+        let suffix = if os == "windows" { ".exe" } else { "" };
+        let mut ids = BTreeSet::new();
+        let mut capabilities = BTreeSet::new();
+        for c in &self.components {
+            if !valid_id(&c.id)
+                || !ids.insert(&c.id)
+                || !valid_capability(&c.capability)
+                || !capabilities.insert(&c.capability)
+                || !valid_version(&c.capability_version)
+                || c.carrier != "helper"
+                || c.abi == 0
+                || c.target != target
+                || c.size == 0
+                || c.entry != format!("plugins/{}/helper{suffix}", c.id)
+            {
+                return Err(ArchiveError::invalid(
+                    "invalid or duplicate native component".into(),
+                ));
+            }
+            let mut resources = BTreeSet::new();
+            for r in &c.resources {
+                if !valid_id(&r.id)
+                    || !resources.insert(&r.id)
+                    || !matches!(
+                        (r.role.as_str(), r.lifetime.as_str()),
+                        ("cli", "request") | ("service", "session")
+                    )
+                    || r.target != target
+                    || r.size == 0
+                    || r.entry != format!("plugins/{}/bin/{}{suffix}", c.id, r.id)
+                {
+                    return Err(ArchiveError::invalid(
+                        "invalid or duplicate native resource".into(),
+                    ));
+                }
+            }
+        }
+        if self.assets.iter().any(|a| !a.entry.starts_with("assets/")) {
+            return Err(ArchiveError::invalid("invalid asset path".into()));
+        }
+        Ok(())
+    }
+
+    fn report(self, hash: Sha256) -> String {
+        let b = self.bundle;
+        let mut report = format!(
+            "static-only publisher=unverified {} {} {} sha256:{:x}\n",
+            b.id,
+            b.version,
+            b.target,
+            hash.finalize()
+        );
+        for c in self.components {
+            report.push_str(&format!(
+                "component {} {} {} ABI {} {} {} {}\n",
+                c.id, c.capability, c.capability_version, c.abi, c.entry, c.size, c.digest
+            ));
+            for r in c.resources {
+                report.push_str(&format!(
+                    "resource {} {} {} {} {} {} {}\n",
+                    c.id, r.id, r.role, r.lifetime, r.entry, r.size, r.digest
+                ));
+            }
+        }
+        for a in self.assets {
+            report.push_str(&format!("asset {} {} {}\n", a.entry, a.size, a.digest));
+        }
+        report
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

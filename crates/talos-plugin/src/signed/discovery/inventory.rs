@@ -1,9 +1,9 @@
 //! Inspect only the selected version and authenticated local records, under shared locks.
 
-use super::super::{Selection, Trust, digest, store, trust};
+use super::super::{Selection, Trust, digest, store, target::Admitted, trust};
 use super::*;
 use crate::archive::PortableArchive;
-use std::fs::{self, File, TryLockError};
+use std::fs::{self, File};
 
 #[derive(Default, PartialEq)]
 struct Inventory {
@@ -14,6 +14,15 @@ struct Inventory {
 }
 
 fn enumerate(root: &Path, guard: &Guard<'_>, editing: bool) -> Result<Inventory> {
+    enumerate_with_writer(root, guard, editing, false)
+}
+
+fn enumerate_with_writer(
+    root: &Path,
+    guard: &Guard<'_>,
+    editing: bool,
+    reserved: bool,
+) -> Result<Inventory> {
     guard.check()?;
     local::directory(root)?;
     let mut inventory = Inventory {
@@ -32,6 +41,9 @@ fn enumerate(root: &Path, guard: &Guard<'_>, editing: bool) -> Result<Inventory>
             let name = entry?.file_name();
             if name == policy::NAME && !inventory.policy {
                 inventory.policy = true;
+                continue;
+            }
+            if reserved && name == policy::PENDING {
                 continue;
             }
             candidates += 1;
@@ -70,13 +82,26 @@ pub(in crate::signed) fn policy_input(root: &Path, guard: &Guard<'_>) -> Result<
     Ok(bytes)
 }
 
-// Keep checked bytes private to the inspector. Only the session caller retains
-// requested candidates and the returned shared locks beyond this scan.
+// Keep checked bytes private. Callers using captured candidates must
+// retain the returned locks and reject incomplete or conflicting results.
 pub(in crate::signed) fn collect(
     root: &Path,
     sources: &[Source],
     guard: &Guard<'_>,
     report: &mut Report,
+    capture: impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
+) -> Result<(Vec<View>, Option<Vec<u8>>)> {
+    collect_for(root, sources, guard, report, None, capture)
+}
+
+// Acquire the real writer lock in inventory order for an approved choice.
+// Never try to upgrade a shared lock or reopen an exclusively locked file.
+pub(in crate::signed) fn collect_for(
+    root: &Path,
+    sources: &[Source],
+    guard: &Guard<'_>,
+    report: &mut Report,
+    writer: Option<Language>,
     mut capture: impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
 ) -> Result<(Vec<View>, Option<Vec<u8>>)> {
     let inventory = match enumerate(root, guard, false) {
@@ -97,6 +122,7 @@ pub(in crate::signed) fn collect(
     let raw = policy::read(root, guard);
     let exclusions = match &raw {
         Ok(bytes) if bytes.is_some() == inventory.policy => policy::parse(bytes.as_deref())
+            .map(|policy| policy.exclusions)
             .unwrap_or_else(|_| {
                 report.issues.insert(Issue::Policy);
                 BTreeMap::new()
@@ -132,11 +158,22 @@ pub(in crate::signed) fn collect(
             report.push(row);
             continue;
         }
-        match inspect_one(root, &id, guard, &mut capture) {
+        match inspect_one(
+            root,
+            &id,
+            guard,
+            writer.is_some_and(|lang| lang.id() == id),
+            &mut capture,
+        ) {
             Ok(view) => {
-                row.version = Some(view.version.clone());
-                row.carrier = Some("wasm");
                 row.evidence = view.evidence;
+                if row.evidence == Evidence::Removed {
+                    report.push(row);
+                    selected.push(view);
+                    continue;
+                }
+                row.version = Some(view.version.clone());
+                row.carrier = view.carrier;
                 if row.evidence == Evidence::Incomplete {
                     report.issues.insert(Issue::Package);
                 }
@@ -221,14 +258,25 @@ fn diagnosis(error: &Error) -> Evidence {
     }
 }
 
-#[cfg(all(feature = "wasm", feature = "code-intelligence"))]
 pub(in crate::signed) fn recheck(
     root: &Path,
     views: &[View],
     policy_bytes: Option<&[u8]>,
     guard: &Guard<'_>,
 ) -> Result<()> {
-    let current = enumerate(root, guard, false)?;
+    recheck_publication(root, views, policy_bytes, None, guard)
+}
+
+// Only an editor holding both the per-ID lock and its policy reservation may
+// allow its own two staging files during the final comparison.
+pub(in crate::signed) fn recheck_publication(
+    root: &Path,
+    views: &[View],
+    policy_bytes: Option<&[u8]>,
+    writer: Option<Language>,
+    guard: &Guard<'_>,
+) -> Result<()> {
+    let current = enumerate_with_writer(root, guard, false, writer.is_some())?;
     if !current.present
         || current.malformed
         || current.ids.len() != views.len()
@@ -240,7 +288,7 @@ pub(in crate::signed) fn recheck(
         if !current.ids.contains(&view.id) {
             return Err(Error::Session);
         }
-        view.recheck(guard)?;
+        view.recheck_for(guard, writer.is_some_and(|lang| lang.id() == view.id))?;
     }
     if policy::read(root, guard)?.as_deref() != policy_bytes {
         return Err(Error::Session);
@@ -248,27 +296,80 @@ pub(in crate::signed) fn recheck(
     guard.check()
 }
 
+// An interactive request never upgrades an existing selection. Between
+// checks release other IDs' shared locks. At publication retain them through
+// the rename. Only a writer that owns the pending name may omit it.
+pub(in crate::signed) fn recheck_absence(
+    root: &Path,
+    language: Language,
+    revision: u32,
+    views: &[View],
+    owned_install: bool,
+    reserved: bool,
+    guard: &Guard<'_>,
+) -> Result<Vec<File>> {
+    let mut current = enumerate_with_writer(root, guard, false, reserved)?;
+    let id = language.id();
+    let bytes = policy::read(root, guard)?;
+    let policy = policy::parse(bytes.as_deref())?;
+    if current.malformed
+        || current.policy != bytes.is_some()
+        || policy.exclusions.contains_key(id)
+        || policy.revision(language) != revision
+        || current.ids.remove(id) != owned_install
+        || current.ids.len() != views.len()
+        || current.ids.len() >= MAX_CANDIDATES
+    {
+        return Err(Error::Consent);
+    }
+    let mut locks = Vec::new();
+    for view in views {
+        if !current.ids.contains(&view.id) {
+            return Err(Error::Consent);
+        }
+        locks.push(shared_lock(&view.base)?);
+        view.recheck(guard)?;
+        if view.expiry <= Timestamp::now() && view.evidence == Evidence::Verified {
+            return Err(Error::Expired);
+        }
+    }
+    guard.check()?;
+    Ok(locks)
+}
+
 fn missing() -> Error {
     std::io::Error::from(std::io::ErrorKind::NotFound).into()
 }
 
 pub(in crate::signed) struct View {
-    _lock: File,
+    lock: Option<File>,
     base: PathBuf,
     id: String,
     version: String,
     evidence: Evidence,
+    pub(in crate::signed) saved: Option<Language>,
     expiry: Timestamp,
     components: Vec<String>,
+    carrier: Option<&'static str>,
     trust: String,
     selection: String,
 }
 
 impl View {
+    pub(in crate::signed) fn release_lock(&mut self) {
+        self.lock.take();
+    }
+
     pub(in crate::signed) fn recheck(&self, guard: &Guard<'_>) -> Result<()> {
+        self.recheck_for(guard, false)
+    }
+
+    fn recheck_for(&self, guard: &Guard<'_>, staged: bool) -> Result<()> {
         if !local::dir(&self.base, true)?
             || !local::file(&self.base.join("install.lock"))?
-            || interrupted(&self.base)?
+            || local::file(&self.base.join("selection.pending"))? != staged
+            || local::file(&self.base.join("trust.pending"))?
+            || local::dir(&self.base.join("stage"), true)?
             || digest(&local::read(
                 &self.base.join("selection.json"),
                 store::RECORD_LIMIT,
@@ -293,18 +394,19 @@ fn interrupted(base: &Path) -> Result<bool> {
 }
 
 pub(in crate::signed) fn shared_lock(base: &Path) -> Result<File> {
+    selection_lock(base, false)
+}
+
+pub(in crate::signed) fn selection_lock(base: &Path, writer: bool) -> Result<File> {
     let path = base.join("install.lock");
     if !local::dir(base, true)? || !local::file(&path)? {
         return Err(missing());
     }
-    let lock = File::open(path)?;
-    if !lock.metadata()?.is_file() {
-        return Err(Error::Path);
-    }
-    lock.try_lock_shared().map_err(|error| match error {
-        TryLockError::WouldBlock => Error::Busy,
-        TryLockError::Error(e) => Error::Io(e),
-    })?;
+    let lock = if writer {
+        local::exclusive_lock(&path)?
+    } else {
+        local::shared_lock(&path)?
+    };
     if interrupted(base)? {
         return Err(missing());
     }
@@ -315,29 +417,38 @@ fn inspect_one(
     root: &Path,
     id: &str,
     guard: &Guard<'_>,
+    writer: bool,
     capture: &mut impl FnMut(&Trust, &Selection, &store::Receipt, &PortableArchive) -> Result<()>,
 ) -> Result<View> {
     let base = root.join(id);
-    let lock = shared_lock(&base)?;
+    let lock = selection_lock(&base, writer)?;
     let trust = Trust::load(&base, id, guard)?.ok_or_else(missing)?;
     guard.check()?;
     let expiry = trust.expiry()?;
     // Verify signatures even on expired evidence. This historical instant
     // is for diagnostics only. Eligibility always uses the real clock.
     let index = if trust.complete {
-        let at = if expiry <= guard.now {
-            expiry
-                .checked_sub(jiff::SignedDuration::from_secs(1))
-                .map_err(|_| Error::State)?
-        } else {
-            guard.now
-        };
-        Some(trust.cached_index(at)?)
+        Some(trust.historical_index(guard.now)?)
     } else {
         None
     };
     guard.check()?;
-    let selection = Selection::record(&base, Some(&trust), guard)?.ok_or_else(missing)?;
+    let record = store::Record::read_record(&base, Some(&trust), guard)?.ok_or_else(missing)?;
+    let Some(selection) = record.selected() else {
+        return Ok(View {
+            lock: Some(lock),
+            base,
+            id: id.to_owned(),
+            version: String::new(),
+            evidence: Evidence::Removed,
+            saved: None,
+            expiry,
+            components: Vec::new(),
+            carrier: None,
+            trust: digest(&local::encode(&trust)?),
+            selection: digest(&local::encode(&record)?),
+        });
+    };
     let release = &selection.current.release;
     let authenticated = match index.map(|i| i.select(&release.custom.version)) {
         Some(Ok(target)) if target == release => true,
@@ -347,7 +458,7 @@ fn inspect_one(
         Some(Err(error)) => return Err(error),
     };
     // Matching local receipts alone cannot establish an unsupported signed profile.
-    let (_, archive, stored) = match selection.current.checked(&base, guard) {
+    let (_, archive, stored) = match selection.current.checked(&base, &trust, guard) {
         Err(Error::Unsupported) if !authenticated => return Err(Error::Archive),
         other => other?,
     };
@@ -357,19 +468,34 @@ fn inspect_one(
         Some(_) if authenticated => Evidence::Verified,
         Some(_) => Evidence::Withdrawn,
     };
-    if evidence == Evidence::Verified {
-        capture(&trust, &selection, &stored, &archive)?;
-    }
+    let (carrier, components) = match archive {
+        Admitted::Portable(archive) => {
+            if evidence == Evidence::Verified {
+                capture(&trust, selection, &stored, &archive)?;
+            }
+            (
+                "wasm",
+                archive.components().map(|c| c.id.to_owned()).collect(),
+            )
+        }
+        Admitted::Native(ids) => ("helper", ids),
+    };
     guard.check()?;
     Ok(View {
-        _lock: lock,
+        lock: Some(lock),
         base,
         id: id.to_owned(),
-        version: archive.version().to_owned(),
+        version: release.custom.version.clone(),
         evidence,
+        saved: selection
+            .saved_choice
+            .as_ref()
+            .map(|_| Language::for_id(id))
+            .transpose()?,
         expiry,
-        components: archive.components().map(|c| c.id.to_owned()).collect(),
+        components,
+        carrier: Some(carrier),
         trust: digest(&local::encode(&trust)?),
-        selection: digest(&local::encode(&selection)?),
+        selection: digest(&local::encode(selection)?),
     })
 }

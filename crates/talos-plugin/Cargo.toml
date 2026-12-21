@@ -9,28 +9,33 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
+# Maintainer-only offline tool (ADR-150).
+publisher-review = ["signed-bundles", "dep:getrandom"]
 signed-bundles = ["archive", "dep:tuffet", "dep:jiff", "dep:ed25519-dalek", "dep:hex"]
-archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd"]
-wasm = ["dep:wasmtime"]
+archive = ["dep:jsonschema", "dep:schemars", "dep:wasmparser", "dep:ruzstd", "dep:object"]
+wasm = ["dep:wasmtime", "dep:tokio-util"]
 code-intelligence = ["talos-text/code-intelligence"]
 
 [dependencies]
+getrandom = { version = "0.4", optional = true }
 ed25519-dalek = { version = "=3.0.0", optional = true }
 hex = { version = "0.4.3", optional = true }
 jiff = { version = "0.2.38", default-features = false, features = ["std"], optional = true }
 tuffet = { version = "=0.1.0", default-features = false, features = ["rustcrypto"], optional = true }
-talos-core = { version = "0.11.7", path = "../talos-core" }
-talos-permission = { version = "0.11.7", path = "../talos-permission" }
-talos-text = { version = "0.11.7", path = "../talos-text", features = ["wasm-provider"] }
+talos-core = { version = "0.12.0-preview.2", path = "../talos-core" }
+talos-permission = { version = "0.12.0-preview.2", path = "../talos-permission" }
+talos-text = { version = "0.12.0-preview.2", path = "../talos-text", features = ["wasm-provider"] }
 async-trait = "0.1.92"
 futures-util = "0.3.34"
 jsonschema = { version = "0.58.6", default-features = false, optional = true }
+object = { version = "0.39.1", default-features = false, features = ["read_core", "elf", "macho", "pe", "unaligned"], optional = true }
 schemars = { version = "1.2.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.10"
 thiserror = "2"
 tokio = { version = "1", features = ["time"] }
+tokio-util = { version = "0.7.19", optional = true }
 toml = "1.1.5"
 tracing = "0.1"
 wasmparser = { version = "0.258.0", default-features = false, features = ["std", "validate", "features", "simd"], optional = true }
@@ -57,3 +62,11 @@ required-features = ["wasm"]
 [[example]]
 name = "verify_installed_languages"
 required-features = ["wasm", "code-intelligence"]
+
+[[example]]
+name = "review_language_publisher"
+required-features = ["publisher-review"]
+
+[[example]]
+name = "verify_released_languages"
+required-features = ["signed-bundles", "wasm", "code-intelligence"]

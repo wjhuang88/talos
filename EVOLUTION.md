@@ -5,6 +5,104 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-18 - Keep the annotated tag during release checkout
+
+- Trigger: [Preview 1](https://github.com/wjhuang88/talos/actions/runs/50225817312) reached the release gate with a valid annotated tag on origin.
+- Symptom: The runner saw a commit where the gate expected a tag object.
+- Root cause: Checkout v4 compared the tag object ID to the event commit SHA and fetched the commit into the local tag ref.
+- Fix: Check out the event SHA with full history, resolve the tag separately and compare its commit to the push event.
+- Prevention: Rehearse tag resolution after checkout and omit failed tags from release comparisons.
+- Promoted to rule/check: [Release source verification](.github/workflows/release.yml).
+
+## 2026-12-18 - Move focus when a private decision replaces Send
+
+- Trigger: A user held Enter on Send with an unavailable language selected.
+- Symptom: After the private review failed, a repeated press submitted the retained draft with the default tools.
+- Root cause: The pinned GPUI X11 backend delivers repeated presses with `is_held` clear. The original button could regain focus.
+- Fix: Move focus to the window before review and between decisions. Leave the checkbox click to GPUI on key release. Suppress default activation for handled keys.
+- Prevention: Exercise a held key in a real window. Check the request count during failure and verify the next deliberate submission.
+- Promoted to rule/check: [I394 live verification](docs/iterations/I394-desktop-languages.md#local-verification-on-2026-12-18).
+
+## 2026-12-17 - Validate the raw GitHub asset destination
+
+The I389 TLS fixture reached the asset server with an incomplete percent escape. A URL can round-trip through the URL parser while keeping a malformed query. Check each percent escape before the second GET without decoding or recording the signed query. The [redirect test](crates/talos-cli/src/bundle/transport/tests/github.rs) requires zero asset requests for all three malformed cases.
+
+## 2026-12-17 - Check retained versions after interrupted installation
+
+- Trigger: I388 cancelled a first install after publishing the version directory.
+- Symptom: A portable upgrade could take over an ID with an intact native receipt.
+- Root cause: An absent selection can coexist with an immutable version. Trust records alone do not identify the target.
+- Fix: Check retained receipts before reusing an unselected ID and check every version before removal.
+- Prevention: Interrupt between the two renames, try a different profile and retry the original target.
+- Promoted to rule/check: `interrupted_first_selection_keeps_profile_of_retained_receipt` and `removal_rejects_unselected_receipts_from_another_profile`.
+
+## 2026-12-17 - Test MCP negotiation during SDK upgrades
+
+In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the requested version still let the HTTP client send `notifications/initialized` for an unsupported reply. Validate every HTTP handshake before returning the reply to the SDK worker. A handler alone misses 404 recovery. A returned error alone misses the worker logs. Keep the SDK’s original SSE stream errors so its event limit remains terminal. Compare a normal disconnect with a limit violation. Check both the wire sequence and actual logs, as in the [HTTP recovery tests](crates/talos-mcp/src/client/transport/http_handshake_tests.rs).
+
+## 2026-12-17 - Check the Windows subsystem of PE applications
+
+- Trigger: I387 reviewed a native archive containing a PE32+ image.
+- Symptom: Both inspectors accepted an EFI boot application as a Windows user program.
+- Root cause: Firmware and Windows applications can have matching CPU, file flags and executable entry points.
+- Fix: Require a Windows GUI or console subsystem in addition to the PE header checks.
+- Prevention: Check both supported CPUs with application, driver, boot and firmware subsystem values.
+- Promoted to rule/check: `windows_user_programs_exclude_firmware_and_drivers`.
+
+## 2026-12-16 - Test consecutive calls with an intervening request
+
+- Trigger: A user asked for the count to restart after another tool or a change of arguments.
+- Symptom: A, B, A, B, A paused on the fifth request.
+- Root cause: The guard stored a count for every input seen during the turn.
+- Fix: Track the current run in request order and exclude suppressed duplicates.
+- Prevention: Exercise both sides of the limit, insert a different request and repeat the full sequence with fresh IDs.
+- Promoted to rule/check: `intervening_tool_or_argument_restarts_the_count` and `batch_order_resets_before_the_command_or_stops_before_any_writes`.
+
+## 2026-12-16 - Keep private input isolated after an interruption
+
+- Trigger: An I385 review interrupted a language confirmation with a tool approval between keystrokes.
+- Symptom: The next digit selected a tool permission. Changing sessions could also route the remaining input to chat.
+- Root cause: The panel lost ownership of input as soon as the request ended. Draining a single batch missed later key events.
+- Fix: Cancel the request and discard the preview immediately. Keep consuming input until the user dismisses the interruption with Esc.
+- Prevention: Start with a visible private prompt. Deliver the interruption and each remaining key on separate frames and check the approval, chat and history independently.
+- Promoted to rule/check: `interrupted_language_input_cannot_answer_an_approval_or_enter_chat`.
+
+## 2026-12-16 - Preserve process status through command previews
+
+- Trigger: I383 compared signal termination with timeouts and enabled optional shell compression.
+- Symptom: A missing exit code appeared as a timeout. A successful command lost one stream and suggested exporting discarded text.
+- Root cause: The preview inferred the termination reason from an optional code and compressed lines before using stream ranges.
+- Fix: Pass the observed timeout flag and use both original ranges for oversized commands. Describe only the available projection.
+- Prevention: Check the next model request for both stream markers and test timeouts separately from signals.
+- Promoted to rule/check: `command_preview_distinguishes_signal_from_timeout` and `bash_compression_keeps_both_large_streams_and_capture_loss`.
+
+## 2026-12-15 - Distinguish retries from replayed tool IDs
+
+- Trigger: I381 tested an agent retry and a durable runtime denial.
+- Symptom: A replay refusal reset the successful call counter. A separate runtime test expected two distinct IDs but received the same one twice.
+- Root cause: A retry with a fresh provider ID and a repeated delivery of one logical call have different execution histories. The current MockProvider always emits `mock_call_1`.
+- Fix: Preserve replay protection, compare persisted IDs with provider requests, and use a scripted provider with distinct IDs for actual retries.
+- Prevention: Check execution counts as well as the result IDs in the next provider request.
+- Promoted to rule/check: `test_doom_loop_detection` and `third_failure_guides_the_next_request_and_duplicates_never_stop_recovery`.
+
+## 2026-12-16 - Check release files before comparing digests
+
+- Trigger: The Test Kit release job and the plugin consumer checked the same candidate files.
+- Symptom: The host accepted an empty executable with matching metadata and links to valid files. The consumer refused them.
+- Root cause: A digest of the bytes read through a path says nothing about the type of the directory entry. An empty file also has a valid digest.
+- Fix: Inspect each executable and record with `lstat` before opening it. Require a regular file with a positive length.
+- Prevention: Test both link substitutions and an empty file with its own accurate length and digest on every supported target.
+- Promoted to rule/check: `TestKitRelease.test_verified_set_and_rejections` in `scripts/test_plugin_testkit_release.py`.
+
+## 2026-12-15 - Compare release records before JSON decoding discards information
+
+- Trigger: Talos and the independent plugin consumer checked copies of the same Test Kit records.
+- Symptom: The release verifier accepted duplicate keys and oversized records that the consumer refused.
+- Root cause: Ordinary JSON decoding retained only the last value of a repeated field. Parsed values also lost the original byte count.
+- Fix: Bound the raw read and check the field pairs of every object before comparing its decoded contents with the expected record.
+- Prevention: Check both sides of the byte limit and exercise repeated fields at the top level and inside the schema object.
+- Promoted to rule/check: `TestKitRelease.test_verified_set_and_rejections` in `scripts/test_plugin_testkit_release.py`.
+
 ## 2026-12-14 - Check the final directory component before following a trailing separator
 
 - Trigger: Independent review of the I373 Bundle policy editor tested multiple spellings of the same store.
@@ -306,6 +404,20 @@ repeating known mistakes.
 
 ## Lesson Index
 
+- [Move focus when a private decision replaces Send](#2026-12-18---move-focus-when-a-private-decision-replaces-send) (I394).
+
+- [Check retained versions after interrupted installation](#2026-12-17---check-retained-versions-after-interrupted-installation) (I388).
+
+- [Check the Windows subsystem of PE applications](#2026-12-17---check-the-windows-subsystem-of-pe-applications) (I387).
+
+- [Test consecutive calls with an intervening request](#2026-12-16---test-consecutive-calls-with-an-intervening-request) (I386).
+
+- [Keep private input isolated after an interruption](#2026-12-16---keep-private-input-isolated-after-an-interruption) (I385).
+- [Preserve process status through command previews](#2026-12-16---preserve-process-status-through-command-previews) (I383).
+
+- [Distinguish retries from replayed tool IDs](#2026-12-15---distinguish-retries-from-replayed-tool-ids) (I381).
+
+- [Check release files before comparing digests](#2026-12-16---check-release-files-before-comparing-digests) (PLUGIN-002-B).
 - [Check the final directory component before following a trailing separator](#2026-12-14---check-the-final-directory-component-before-following-a-trailing-separator) (I373).
 - [Check every route to plugin stop](#2026-12-14---check-every-route-to-plugin-stop) (I370).
 - [Observe a command route without acknowledging its delivery](#2026-12-14---observe-a-command-route-without-acknowledging-its-delivery) (I370).

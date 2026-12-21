@@ -1,4 +1,4 @@
-//! Explicit one-language retrieval (ADR-119). This module does no networking.
+//! Explicit one-language retrieval (ADR-119 and ADR-129). This module does no networking.
 //! The application must enforce the approved HTTPS origin, public address
 //! policy, deadline and response limits on every call, including root probes.
 
@@ -10,7 +10,26 @@ use serde::Serialize;
 use std::path::Path;
 
 pub(super) const MAX_HISTORY: u64 = 64;
-pub(super) type Fetch<'a> = dyn FnMut(&str, usize) -> Result<Option<Vec<u8>>> + 'a;
+pub mod mirror;
+
+pub(super) trait Fetch {
+    fn get(
+        &mut self,
+        path: &str,
+        limit: usize,
+        guard: &super::Guard<'_>,
+    ) -> Result<Option<Vec<u8>>>;
+
+    fn switched(&self) -> bool {
+        false
+    }
+}
+
+impl<F: FnMut(&str, usize) -> Result<Option<Vec<u8>>>> Fetch for F {
+    fn get(&mut self, path: &str, limit: usize, _: &super::Guard<'_>) -> Result<Option<Vec<u8>>> {
+        self(path, limit)
+    }
+}
 
 /// Independent package identities supported by this operator command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -36,6 +55,16 @@ impl Language {
             Self::Rust => "talos-language-rust",
             Self::Python => "talos-language-python",
         }
+    }
+
+    /// Stable GitHub Releases asset base for an exact numeric tag (ADR-138).
+    /// This identifies a location only. Authenticate the publisher separately.
+    pub fn github_base(self, version: &str) -> Result<String> {
+        super::target::version(version)?;
+        Ok(format!(
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-{}-v{version}/",
+            self.id()
+        ))
     }
 
     pub(super) fn for_id(id: &str) -> Result<Self> {
@@ -74,6 +103,7 @@ impl<'a> Request<'a> {
         Ok(Intent {
             root: self.root,
             source: Origin::Https(self.base),
+            mirror: None,
             id: self.language.id(),
             pin: self.pin,
             action: super::Action::Install(self.version),
@@ -144,10 +174,14 @@ pub(super) struct Binding {
 }
 
 impl Binding {
-    pub(super) fn new(id: &str, selection: Option<&Selection>) -> Result<Self> {
+    pub(super) fn new(id: &str, selection: Option<&Selection>, paired: bool) -> Result<Self> {
         let language = Language::for_id(id)?;
         Ok(Self {
-            domain: "talos.language-download.v1",
+            domain: if paired {
+                "talos.language-download.mirror.v1"
+            } else {
+                "talos.language-download.v1"
+            },
             language,
             component_id: language.id(),
             capability: format!("language.{}", language.name()),

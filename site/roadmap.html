@@ -6,7 +6,7 @@
     <title>Roadmap — Talos</title>
     <meta
       name="description"
-      content="Talos project status: what is shipped in v0.11.7, what is planned, and what remains research."
+      content="Talos project status: features in the v0.12.0-preview.2 preview, what is planned, and what remains research."
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
@@ -40,9 +40,9 @@
       <header class="talos-lead">
         <h1>Roadmap</h1>
         <p>
-          The shipped, planned, and research split for Talos. Items marked
-          <span class="talos-pill talos-pill--shipped">Shipped</span>
-          are part of v0.11.7; items marked
+          Preview features and future plans. Items marked
+          <span class="talos-pill talos-pill--shipped">Available</span>
+          are part of v0.12.0-preview.2; items marked
           <span class="talos-pill talos-pill--planned">Planned</span>
           are scoped; items marked
           <span class="talos-pill talos-pill--research">Research</span>
@@ -67,25 +67,25 @@
       </section>
 
       <section>
-        <h2>Shipped in v0.11.7</h2>
+        <h2>Available in the v0.12.0-preview.2 preview</h2>
         <p>
-          The following are part of the current published release. They are
+          These features are available in the preview. They are
           documented in detail on the
           <a href="capabilities.html">Capabilities page</a> and the
           <a href="safety.html">Safety page</a>.
         </p>
         <ul>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             A verified crates.io installation path: <code>cargo install talos-cli --bin talos --locked</code>.
-            The current published CLI is v0.11.7; source checkouts can use <code>--path</code>.
+            For the preview, pin the GitHub tag or install from source with <code>--path</code>.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             TUI, inline, and print execution modes.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Local provider configuration with masked secrets per
             <a
               href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/023-inline-api-key-boundary.md"
@@ -94,18 +94,18 @@
             >.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Built-in coding tools (files, search, code intelligence, Git,
             <code>http_request</code>, <code>web_search</code>,
             <code>bash</code>) with permission gating.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Session storage, search, cleanup, maintenance, memory
             consolidation, and exploration ingestion.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Runtime Skills from <code>.talos/skills/</code>,
             <code>~/.talos/skills/</code>, and inherited parent
             <code>.talos/skills/</code>, plus shared
@@ -113,16 +113,16 @@
             Symbolic-link traversal remains disabled by default.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             MCP tools over stdio, legacy SSE and Streamable HTTP, plus JSON-RPC infrastructure.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Read-only loopback dashboard in TUI mode with startup URL/token
             visibility.
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Initial <code>talos-runtime</code> embeddable facade
             (pre-1.0; <a
               href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/024-embeddable-runtime-api-boundary.md"
@@ -131,10 +131,10 @@
             >).
           </li>
           <li>
-            <span class="talos-pill talos-pill--shipped">Shipped</span>
+            <span class="talos-pill talos-pill--shipped">Available</span>
             Explicit local read-only WASM packages selected with
-            <code>--plugin DIRECTORY</code>, without host calls or automatic
-            discovery.
+            <code>--plugin DIRECTORY</code>. The preview also supports
+            <a href="install.html">signed language packages</a> with separate installation and selection.
           </li>
         </ul>
       </section>
@@ -210,7 +210,7 @@
           </li>
           <li>
             <span class="talos-pill talos-pill--research">Research</span>
-            Remote plugin distribution, automatic discovery, host calls,
+            Unattended installation, automatic activation, host calls,
             write-capable plugins, and a plugin marketplace. Architecture
             decisions are
             <a
@@ -251,7 +251,7 @@
       </section>
 
       <section>
-        <h2>Non-goals for v0.11.7</h2>
+        <h2>Non-goals for v0.12.0-preview.2</h2>
         <p>
           These are explicit non-goals. They are listed so users do not
           have to discover them by experiment.
@@ -263,9 +263,8 @@
             and no remote approval UI.
           </li>
           <li>
-            Talos is <strong>not</strong> a marketplace runtime. The
-            Remote plugin distribution, automatic discovery, write-capable
-            plugins, and a plugin marketplace are research only.
+            A marketplace, unattended installation, automatic activation and write-capable
+            plugins remain research topics.
           </li>
           <li>
             Talos is <strong>not</strong> a remote web control plane or
