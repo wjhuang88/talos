@@ -1,5 +1,7 @@
 # Official Bundle delivery contract
 
+**Scope change on 2026-12-21.** Follow the [current migration scope](../backlog/active/PLUGIN-002-official-bundle-delivery.md#current-migration-scope) and [ADR-153](../decisions/153-direct-releases.md) for direct GitHub Release downloads. The original proposals below remain historical input. Publisher trust and signing move to [#1447](../backlog/active/PLUGIN-003-publisher-trust.md). Additional distribution platforms remain deferred under [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
+
 Status: Proposed for stage 0 review under [PLUGIN-002](../backlog/active/PLUGIN-002-official-bundle-delivery.md). Production trust, discovery and process execution require accepted decisions and independent security review.
 
 ## Artifact identity and compatibility

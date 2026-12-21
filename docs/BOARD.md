@@ -18,7 +18,9 @@
 
 [I379](iterations/I379-windows-child-environment.md) / [TOOL-029](backlog/active/TOOL-029-windows-child-environment.md) / #1341 completed in [#1347](https://github.com/wjhuang88/talos/pull/1347) at `c74e4094`. Windows launches skip private inherited entries and preserve drive directories.
 
-[PLUGIN-002-AD](backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](iterations/I404-signed-store-locks.md) is proposed for activation in [#1444](https://github.com/wjhuang88/talos/pull/1444) under #1189. The claim takes effect only on merge. Release Unix locks when each operation ends while preserving the locks held by live sessions.
+[PLUGIN-002-AE](backlog/active/PLUGIN-002-AE-direct-releases.md) / [I406](iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover in [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](backlog/active/PLUGIN-002-AE-direct-releases.md#required-reads).
+
+[PLUGIN-003](backlog/active/PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](iterations/I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
 
 [PLUGIN-002-AC](backlog/active/PLUGIN-002-AC-released-language-check.md) / [I403](iterations/I403-released-language-check.md) is **Complete** under #1189 in [#1443](https://github.com/wjhuang88/talos/pull/1443) at [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b). The offline host check verified both public previews without guest sources. Keep the producer and its CI until replacement and public rollback pass.
 
