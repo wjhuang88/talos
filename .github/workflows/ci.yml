@@ -202,6 +202,10 @@ jobs:
           cargo clippy --locked -p talos-runtime --features local-storage --all-targets -- -D warnings
           cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source
 
+      - name: I334 named SDK final integration acceptance
+        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        run: python3 scripts/validate_i334_sdk_acceptance.py
+
       - name: Pending-store permission-denial regression
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
         shell: bash
@@ -673,6 +677,9 @@ jobs:
             }
           }
 
+      - name: I334 named SDK final integration acceptance
+        run: python scripts/validate_i334_sdk_acceptance.py
+
       - name: Diagnose concurrent SQLite WAL path spelling
         # Run after workspace tests even when they failed; retain both outcomes.
         if: ${{ !cancelled() }}
@@ -806,6 +813,9 @@ jobs:
           for test in "${tests[@]}"; do
             grep -Fx "test $test ... ok" "$RUNNER_TEMP/i377-sdk.log"
           done
+      - name: I334 named SDK final integration acceptance
+        run: python3 scripts/validate_i334_sdk_acceptance.py
+
       - name: Desktop explicit feature validation
         shell: bash
         run: |
