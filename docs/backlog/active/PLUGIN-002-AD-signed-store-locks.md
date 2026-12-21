@@ -1,6 +1,6 @@
 # PLUGIN-002-AD Release signed store locks at the end of local ownership
 
-Status: Intake / Unclaimed
+Status: In Progress
 
 [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md#remaining-stage-3-ownership) / [#1189](https://github.com/wjhuang88/talos/issues/1189). This proposal and [I404](../../iterations/I404-signed-store-locks.md) take effect only together on main. An operator should be able to repeat a preview or uninstall after the last active user has finished, even if a child process retains a duplicate descriptor.
 
@@ -8,15 +8,15 @@ Status: Intake / Unclaimed
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AD release signed store locks after the final local owner finishes |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-21 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1444 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized reviewed merges after verification. Require independent security, API and technical review for [#1444](https://github.com/wjhuang88/talos/pull/1444) and its implementation. Record the maintainer decision separately. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Prove immediate lock reuse with a passive duplicate, continued exclusion with a real owner and safe failure recovery. Keep user storage, releases and policy unchanged. |

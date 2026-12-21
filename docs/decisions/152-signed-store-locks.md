@@ -1,6 +1,6 @@
 # ADR-152 Release signed store locks when their local owners finish
 
-Status: Proposed for [I404](../iterations/I404-signed-store-locks.md) and [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent review and merge of the governance PR.
+Status: Proposed for [I404](../iterations/I404-signed-store-locks.md) and [#1189](https://github.com/wjhuang88/talos/issues/1189). Effective only after independent review and merge of [#1444](https://github.com/wjhuang88/talos/pull/1444).
 
 ## Evidence
 

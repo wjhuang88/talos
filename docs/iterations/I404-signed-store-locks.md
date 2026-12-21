@@ -1,6 +1,6 @@
 # I404 Release signed store locks at the end of local ownership
 
-Status: Planned
+Status: Active
 
 [PLUGIN-002-AD](../backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189). Under [ADR-152](../decisions/152-signed-store-locks.md), an installer or uninstaller on Unix should be able to acquire a completed operation's lock while a passive child still holds a duplicate. This claim and activation only take effect together on main.
 
@@ -8,15 +8,15 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AD release signed store locks after the final local owner finishes |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-21 |
 | Source Issue | #1189 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1444 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized reviewed merges after verification. Require independent security, API and technical review for [#1444](https://github.com/wjhuang88/talos/pull/1444) and its implementation. Record the maintainer decision separately. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-21 |
 | Handoff / Release Condition | Prove immediate lock reuse with a passive duplicate, continued exclusion with a real owner and safe failure recovery. Keep user storage, releases and policy unchanged. |
@@ -25,7 +25,7 @@ Status: Planned
 
 At [321c7f78](https://github.com/wjhuang88/talos/commit/321c7f78d88a162d47eea3e2b06039ec830afc2b) the 395 numbered iterations retain I164 paused and I249 planned and deferred. Keep I277, I302 and I318 in Review for visual, Windows and keyboard evidence. I324 remains active with its Git decision blocked. Retain I334 for SDK parity (#1381), I340 for provider authorization (#1089), I359, I360 and I362 for Computer and I363 for Git. No separate Blocked header. I403 closes here using [#1443](https://github.com/wjhuang88/talos/pull/1443) as pre-existing evidence. I402 is complete. We checked the [roadmap](../roadmap/IMPLEMENTATION-ROADMAP.md), the [handoff](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7903842027), current owners, branches and open PRs. The existing installer, lease, policy, review and removal contracts are in place. No overlapping claim covers the lifetime of these locks. Keep [LANG-004](../backlog/active/LANG-004-language-provider-composition-migration-closure.md) responsible for capture normalization.
 
-Use Standard mode and the normal local and hosted CI limits. No deferred validation tracker. Start the implementation on a fresh branch from this claim merge or later only after checking both owners. Use disposable local stores, existing tools and synthetic test inputs. Do not touch the operator's actual stores, signing material or journal. The only external writes are reviewed PR work and progress records for #1189.
+Use Standard mode and the normal local and hosted CI limits. No deferred validation tracker. Start the implementation on a fresh branch from this claim merge or later only after checking both owners. Use disposable local stores and synthetic fixtures. For end-to-end CLI checks allow only the two read-only [I403 inputs](I403-released-language-check.md#candidate-checks-on-2026-12-21) after the documented review, while both remain eligible. Do not touch the operator's actual stores, signing material or journal. The only external writes are reviewed PR work and progress records for #1189.
 
 ## Evidence before activation
 

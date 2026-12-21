@@ -28,7 +28,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 ## PLUGIN-002-AD / #1189 Signed store locks
 
-[PLUGIN-002-AD](../backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](../iterations/I404-signed-store-locks.md) is unclaimed under #1189. The draft reserves no work. Release Unix locks when each operation ends while preserving the locks held by live sessions.
+[PLUGIN-002-AD](../backlog/active/PLUGIN-002-AD-signed-store-locks.md) / [I404](../iterations/I404-signed-store-locks.md) is proposed for activation in [#1444](https://github.com/wjhuang88/talos/pull/1444) under #1189. The claim takes effect only on merge. Release Unix locks when each operation ends while preserving the locks held by live sessions.
 
 ## PLUGIN-002-AC / #1189 Released language checks
 
