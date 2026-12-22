@@ -143,12 +143,16 @@ All four child implementations are merged, ending with Bedrock #1009.
 ## I321 / STORE-002 A/B — Complete / Closed (bounded slice)
 
 [I321](I321-store-002-capability-contract-foundation.md): governance #908 and implementation #909 merged; exactly seven typed capability IDs, metadata-only registry requests and authority inventory, no functional provider binding or local storage migration. #670 OPEN for C/D/E/F.
+## I407 / ARCH-035 E3b — Desktop host parity
+
+[I407](I407-arch-035-e3b-desktop-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I407 E3b Active / Claimed under #1456 on merge only. Desktop host parity within #897. E4 remains unclaimed. No repository split.
+
 ## I334 / ARCH-035 E3a — Complete / Closed
 
 [I377](I377-session-lease-release.md) / ARCH-035-A / #1305 is Complete / Closed under #1335. [#1349](https://github.com/wjhuang88/talos/pull/1349) merged as `7a2f79fd`. The [native results](https://github.com/wjhuang88/talos/issues/1305#issuecomment-7729966787) cover both SDK interrupt paths and both bindings. I377 covered lease release only.
 
 
-[I334](I334-arch-035-e3a-cli-sdk-host-parity.md) / [ARCH-035](../backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [#897](https://github.com/wjhuang88/talos/issues/897): I334 E3a Complete / Closed under #995. CLI/TUI and embedded SDK acceptance ends at `41b8d25f` (#1452). Parent #897 remains Open / Blocked / Released. E3b Desktop and E4 require separate claims. STORE-002 F and ServerHost remain separately gated.
+[I334](I334-arch-035-e3a-cli-sdk-host-parity.md) / [ARCH-035](../backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [#897](https://github.com/wjhuang88/talos/issues/897): I334 E3a Complete / Closed under #995. CLI/TUI and embedded SDK acceptance ends at `41b8d25f` (#1452). At I334 closeout #897 was released for separate E3b and E4 claims. STORE-002 F and ServerHost remain separately gated.
 ## I330 / ARCH-035 E2 — Complete / Closed (#979 merged)
 
 [I330](I330-arch-035-e2-host-storage-selection.md) / [ARCH-035](../backlog/active/ARCH-035-behavior-preserving-host-composition.md) / #897: governance #975 effective; [implementation #979](https://github.com/wjhuang88/talos/pull/979) **MERGED**, **Completion Commit `21589346d99263c5675ad0b648df684801d2e861`**. Exact HEAD `99d6ecf303a6ebb0d54f700de6613f857360ccc3`, native [CI #4412](https://github.com/wjhuang88/talos/actions/runs/44457476055) **8/8 SUCCESS**, independent [Copilot APPROVE](https://github.com/wjhuang88/talos/pull/979#issuecomment-6999596024), [single-maintainer CAS](https://github.com/wjhuang88/talos/pull/979#issuecomment-7002828221). E2 Host-facing opt-in RuntimeBuilder durable-session binding reuses accepted #670 E profile; source-compatible defaults and storage semantics maintained. I330 bounded slice **Complete / Closed**, former parent E2 claim Released. #897 **Open / Blocked / Released** for separately gated E3/E4, #670 **OPEN** for F, ServerHost blocked. Earlier #4383 test-oracle failure is historical; validator project 0 warnings, claims PASS with 1 unrelated SEARCH warning.
