@@ -29,13 +29,14 @@ Carry forward the [I408 inventory](I408-reopen-parallel-tools.md) with I407 comp
 
 ## Deliverable and acceptance
 
-Deliver runnable offline conformance checks and a traceable result for every #897 checkbox. A user reopening a supported local session must retain its identity, history, approvals and settled results without replaying completed work. Compare the accepted source baselines with the integrated head. Record precise commands, features, test names, assertions and limitations per path. Preserve intentional differences between hosts.
+Deliver runnable offline conformance checks and a traceable result for every #897 checkbox. A user reopening a supported local session must retain its identity, history and settled results without replaying completed work. Compare the accepted source baselines with the integrated head. Record precise commands, features, test names, assertions and limitations per path. Preserve intentional differences between hosts.
 
 | Area | Required evidence |
 |---|---|
 | Ownership and API | Refresh the E0 source matrix against ADR-104 and #670. Trace contracts, domain authority, concrete adapters and host assembly. Verify the legacy durable_session API and feature-gated custom profile using the external SDK fixture. Check public signatures for vendor or transaction leakage. |
 | Host composition | Exercise CLI/TUI selection and actor binding, SDK direct, profile and unbound paths, Desktop Create, Existing and unbound modes. Preserve default startup reconciliation, lazy optional stores, session-scoped Todo, history and lease behavior. TUI remains a renderer. |
 | Identity and recovery | Verify Session, Turn and Submission IDs, duplicate submission, first terminal wins, lost acknowledgments, receipts, lock races, generation fences, restart and cancellation. Compare committed messages, tool IDs and results across reopen without new side effects. |
+| Permission lifetime | Verify ApproveOnce is consumed at one adapter admission. AlwaysApprove grants remain in memory on the originating runtime only. A new runtime around the same transcript must start with an empty grant store. Require fresh approval for a new action that needs it under unchanged policy. |
 | Negative paths | Require before/after assertions for injected failure, unsupported capability, denial, stale permission binding, cancellation, concurrency and redaction. Use synthetic sentinels and assert no sensitive output or unauthorized writes. |
 | Local compatibility | Check existing SQLite schema, SQL, FTS5 ranking, transactions, TLOG and JSONL paths, prior-format reads, migration and recovery ordering. Report native dependency trees for supported feature sets and distinguish optional APIs from compiled SQLite linkage. |
 | Replay boundary | Check [#1463](https://github.com/wjhuang88/talos/issues/1463) against I408 evidence for long arguments and subsequent parallel results. Record the tested revision and impact. Do not substitute I407 text-only history or take over the reader fix. Withhold acceptance if required replay evidence is missing or fails. |
