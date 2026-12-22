@@ -903,6 +903,13 @@ impl PermissionPipeline {
         )>,
         review_source: Option<InvocationReviewSource<'_>>,
     ) -> Result<PermissionAdmission, PermissionPipelineError> {
+        // Never route a restricted stage through ordinary Allow, model assessment
+        // or a resolver that can persist a session grant.
+        if prepared.is_some_and(|(plan, _)| plan.requires_human_once()) {
+            return Err(PermissionPipelineError::State(
+                "prepared stage requires a trusted one-use human approval channel".into(),
+            ));
+        }
         let unregistered_prepared = matches!(
             review_source,
             Some(InvocationReviewSource::UnregisteredPreparedInvocation)

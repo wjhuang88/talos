@@ -8,12 +8,29 @@ use super::{ToolExecutionOutput, ToolPermissionFacet};
 /// Clones identify the same plan; constructing a new value always creates a
 /// different identity. This is not authorization or a durable replay identifier.
 #[derive(Debug, Clone)]
-pub struct PreparedPlanIdentity(std::sync::Arc<()>);
+pub struct PreparedPlanIdentity(std::sync::Arc<ApprovalRequirement>);
+
+#[derive(Debug)]
+enum ApprovalRequirement {
+    Standard,
+    HumanOnce,
+}
 
 impl PreparedPlanIdentity {
     /// Creates an identity for one preparation.
     pub fn new() -> Self {
-        Self(std::sync::Arc::new(()))
+        Self(std::sync::Arc::new(ApprovalRequirement::Standard))
+    }
+
+    /// Creates a fresh stage that cannot use ordinary prepared admission.
+    /// This restriction conveys no authority or trusted caller identity.
+    pub fn new_human_once() -> Self {
+        Self(std::sync::Arc::new(ApprovalRequirement::HumanOnce))
+    }
+
+    /// True when this stage requires a separate trusted human decision.
+    pub fn requires_human_once(&self) -> bool {
+        matches!(*self.0, ApprovalRequirement::HumanOnce)
     }
 
     /// Tests whether both handles belong to the same preparation.
