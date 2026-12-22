@@ -18,6 +18,10 @@ use super::{
     capture_add_sources, literal_add_paths, repository_state::RepositoryState, snapshot,
 };
 
+#[path = "prepared_add/root_query.rs"]
+mod root_query;
+use root_query::{DiscoveryFailure, RootQuery};
+
 #[path = "prepared_add/command.rs"]
 mod command;
 #[path = "prepared_add/command_evidence.rs"]
@@ -1281,8 +1285,12 @@ impl AddPlan {
                 // git-var reports system/global roots in native read order.
                 // Included sources remain capture dependencies, never roots.
                 let mut ordered_roots = Vec::new();
-                for variable in ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"] {
-                    ordered_roots.extend(self.inspect_config_paths(variable).await?);
+                for query in [RootQuery::ConfigSystem, RootQuery::ConfigGlobal] {
+                    ordered_roots.extend(
+                        self.inspect_root_query(query)
+                            .await
+                            .map_err(DiscoveryFailure::refuse)?,
+                    );
                 }
                 ordered_roots.push(self.repository.common_dir.join("config"));
                 roots.extend(ordered_roots.iter().cloned());
@@ -1415,12 +1423,13 @@ impl AddPlan {
         // Git reports its compiled installation prefix and global attribute
         // fallback without reading attribute contents. Do not guess either path
         // from the executable location; their reads require the next admission.
-        for variable in ["GIT_ATTR_SYSTEM", "GIT_ATTR_GLOBAL"] {
-            let path = self
-                .inspect_attribute_path_at(&self.repository.workdir, variable)
-                .await?;
-            config.stable_auxiliary.insert(path.clone());
-            config.auxiliary.insert(path);
+        for query in [RootQuery::AttrSystem, RootQuery::AttrGlobal] {
+            let paths = self
+                .inspect_root_query(query)
+                .await
+                .map_err(DiscoveryFailure::refuse)?;
+            config.stable_auxiliary.extend(paths.iter().cloned());
+            config.auxiliary.extend(paths);
         }
         config
             .stable_auxiliary
@@ -1430,8 +1439,11 @@ impl AddPlan {
                 .stable_auxiliary
                 .extend(child.files.iter().map(|(path, _)| path.clone()));
         }
-        for variable in ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"] {
-            let paths = self.inspect_config_paths(variable).await?;
+        for query in [RootQuery::ConfigSystem, RootQuery::ConfigGlobal] {
+            let paths = self
+                .inspect_root_query(query)
+                .await
+                .map_err(DiscoveryFailure::refuse)?;
             config.stable_auxiliary.extend(paths.iter().cloned());
             config.auxiliary.extend(paths);
         }
@@ -3527,29 +3539,39 @@ impl AddPlan {
         Ok(output.stdout)
     }
 
-    async fn inspect_config_paths(&self, variable: &str) -> Result<Vec<PathBuf>, GitToolError> {
+    async fn path_query_output(
+        &self,
+        workdir: &Path,
+        variable: &str,
+    ) -> Result<std::process::Output, GitToolError> {
         let mut command = tokio::process::Command::new(&self.program);
         command
-            .current_dir(&self.repository.workdir)
+            .current_dir(workdir)
             .args(["--no-pager", "var", variable])
             .env_clear()
             .envs(&self.environment);
-        let output = self
-            .run_command_output(command, std::time::Duration::from_secs(10), 16 * 1024)
+        self.run_command_output(command, std::time::Duration::from_secs(10), 16 * 1024)
             .await
             .map_err(|error| match error {
                 GitToolError::InvalidInput(_) => error,
+                _ if matches!(variable, "GIT_ATTR_SYSTEM" | "GIT_ATTR_GLOBAL") => root_query::attribute_failure(),
                 _ => GitToolError::InvalidInput(format!(
                     "Git configuration path discovery unavailable ({variable}, runner failure); use a separately authorized invocation"
                 )),
-            })?;
+            })
+    }
+
+    async fn inspect_config_paths(&self, variable: &str) -> Result<Vec<PathBuf>, GitToolError> {
+        let output = self
+            .path_query_output(&self.repository.workdir, variable)
+            .await?;
         if !output.status.success() {
-            return Err(GitToolError::InvalidInput(format!(
-                "Git configuration path discovery unavailable ({variable}, exit code {:?}); use a separately authorized invocation",
-                output.status.code()
-            )));
+            return Err(root_query::config_failure(variable, output.status.code()));
         }
-        let output = output.stdout;
+        Self::parse_config_paths(variable, &output.stdout)
+    }
+
+    fn parse_config_paths(variable: &str, output: &[u8]) -> Result<Vec<PathBuf>, GitToolError> {
         if output.is_empty() {
             return Ok(Vec::new());
         }
@@ -3589,20 +3611,14 @@ impl AddPlan {
         workdir: &Path,
         variable: &str,
     ) -> Result<PathBuf, GitToolError> {
-        let mut command = tokio::process::Command::new(&self.program);
-        command
-            .current_dir(workdir)
-            .args(["--no-pager", "var", variable])
-            .env_clear()
-            .envs(&self.environment);
-        let output = self.run_command(command, std::time::Duration::from_secs(10), 16 * 1024)
-            .await
-            .map_err(|error| match error {
-                GitToolError::InvalidInput(_) => error,
-                _ => GitToolError::InvalidInput(
-                    "Git attribute path discovery unavailable; use a Git installation supporting GIT_ATTR_SYSTEM/GLOBAL or a separately authorized invocation".into(),
-                ),
-            })?;
+        let output = self.path_query_output(workdir, variable).await?;
+        if !output.status.success() {
+            return Err(root_query::attribute_failure());
+        }
+        Self::parse_attribute_path(&output.stdout)
+    }
+
+    fn parse_attribute_path(output: &[u8]) -> Result<PathBuf, GitToolError> {
         let path = output.strip_suffix(b"\n").ok_or_else(|| {
             GitToolError::InvalidInput(
                 "Git attribute path discovery returned an invalid path".into(),
