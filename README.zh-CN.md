@@ -318,7 +318,7 @@ Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--m
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
 
 可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
-重启后也可在 TUI 输入 `/plugins`，或打开 Desktop 实时模式的“设置”查看版本、校验结果和排除记录。
+在 TUI 输入 `/plugins` 可查看当前会话和本地清单。Desktop 实时模式的“设置”只显示托管包及其排除记录。
 发现插件不会自动下载、启用或授予权限。
 
 用 `talos bundle status talos-language-rust --publisher` [离线核对发布者](docs/reference/LOCAL-BUNDLES.md#check-the-publisher-offline)。

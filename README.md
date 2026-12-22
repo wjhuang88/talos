@@ -238,8 +238,9 @@ fingerprint separately and review the exact operation before approving a change.
 are inactive by default.
 
 Run `talos bundle list` to [inspect local selections](docs/reference/LOCAL-BUNDLES.md) without
-network access or a model. The TUI's `/plugins` and live Desktop Settings show local versions
-and exclusions after restart. Discovery cannot activate a guest or authorize installation.
+network access or a model. The TUI's `/plugins` shows the current session and local inventory.
+The Settings panel in Desktop live mode lists only managed packages and their exclusions. Discovery cannot
+activate a guest or authorize installation.
 
 To [check an installed publisher offline](docs/reference/LOCAL-BUNDLES.md#check-the-publisher-offline),
 run `talos bundle status talos-language-rust --publisher` or use `talos-language-python`.

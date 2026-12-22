@@ -222,14 +222,14 @@ cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'</code>
 
       <section>
         <h2>On-demand and offline language bundles</h2>
-        <p>Run either command or both. Each downloads one portable 0.3.0 package from GitHub Releases for future sessions. Startup downloads no language packages.</p>
+        <p>Run either <code>add</code> command or both. Each downloads one portable 0.3.0 package from GitHub Releases for future sessions. Startup downloads no language packages.</p>
         <div class="talos-codeblock"><pre><code>talos bundle add rust
 talos bundle add python
 talos bundle list</code></pre></div>
         <p>Restart Talos. The CLI and TUI check local files offline and load each WASM guest on first use. No Python interpreter is needed. Use <code>--no-saved-languages</code> to skip them once or <code>talos bundle remove python</code> to remove one direct download.</p>
         <p><strong>Direct downloads do not verify the publisher.</strong> The guest can receive matching source code. Use a private profile and keep system CA certificates available for HTTPS. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">download guide</a>.</p>
         <p>For the separate signed workflow, use <code>talos bundle download --help</code> to review the options. Offline installation accepts signed <code>.tbnd</code> files. Rebuild older ZIP candidates and use a fresh test directory. Run <code>talos bundle verify</code>, <code>install</code>, <code>status</code> and <code>rollback</code>. Authenticate the root fingerprint separately and review each approval. Installation leaves bundles inactive. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">offline installation guide</a>.</p>
-        <p>Run <code>talos bundle list</code> in the preview to inspect direct and managed packages offline. The TUI command <code>/plugins</code> and Desktop live Settings show local evidence after restart. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">discovery and exclusion guide</a>.</p>
+        <p>Run <code>talos bundle list</code> to inspect direct and managed packages offline. In the TUI, <code>/plugins</code> shows the current session. The Settings panel in Desktop live mode lists only managed packages. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">discovery and exclusion guide</a>.</p>
       </section>
 
       <section>
