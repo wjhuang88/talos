@@ -822,8 +822,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn e3a_cli_todo_registration_preserves_callback_time_local_open() {
+    #[tokio::test]
+    async fn e3a_cli_todo_registration_preserves_callback_time_local_open() {
         let home = tempfile::tempdir().expect("isolated CLI host home");
         let sessions_dir = home.path().join("sessions");
         let manager = SessionManager::with_dir(sessions_dir.clone());
@@ -834,7 +834,7 @@ mod tests {
         assert!(!todo_db.exists());
 
         let mut agent = Agent::with_security(
-            Arc::new(talos_provider::mock::MockProvider::new()),
+            Arc::new(talos_provider::mock::MockProvider::new().with_response("done")),
             talos_core::tool::ToolRegistry::new(),
             Some(Arc::new(
                 talos_permission::PermissionEngine::with_workspace_root(home.path().to_path_buf()),
@@ -848,11 +848,15 @@ mod tests {
             "registering CLI prompt callback must not open Todo SQLite"
         );
 
-        let repo = manager
-            .todo_repository()
-            .expect("explicit on-demand Todo opening");
+        // A direct repository open here would hide a missing prompt callback.
+        let reply = agent.run("continue".into()).await.expect("mock turn");
+        assert_eq!(reply, "done");
+        assert!(
+            todo_db.is_file(),
+            "the first prompt must open Todo SQLite under the selected sessions directory"
+        );
+        let repo = manager.todo_repository().expect("inspect Todo repository");
         assert_eq!(repo.db_path(), todo_db.as_path());
-        assert!(todo_db.is_file());
     }
 
     #[test]
