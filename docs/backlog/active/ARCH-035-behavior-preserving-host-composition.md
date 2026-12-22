@@ -4,10 +4,10 @@
 |---|---|
 | Story ID | ARCH-035 |
 | Source Issue | [#897](https://github.com/wjhuang88/talos/issues/897) |
-| Status | Active / Claimed — I407 E3b only, #897 Open |
+| Status | Blocked / Released — E3b Complete, #897 Open |
 | Priority | P1 — blocking architectural prerequisite for SERVER-001 / SERVER-001-C implementation |
 | Type | Architecture / Runtime Composition / Equivalence Migration |
-| Selected Iteration | [I407](../../iterations/I407-arch-035-e3b-desktop-host-parity.md) — Desktop host parity |
+| Selected Iteration | [I407](../../iterations/I407-arch-035-e3b-desktop-host-parity.md) — Complete / Closed |
 | Parent / consumer | [SERVER-001](SERVER-001-serve-connect-protocol-adapters.md) / #142; [SERVER-001-C](SERVER-001-C-standalone-server-host-composition.md) / #361 |
 | Depends On | [STORE-002](STORE-002-storage-capability-contracts.md) / #670: accepted capability/domain seam; RUNTIME-001 SDK compatibility |
 | Coordinates | SESSION-009 / #46; SESSION-011 / #612; DATA-002 / #141; SERVER-002 / #360 |
@@ -19,7 +19,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Released |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | ARCH-035 E3b only. Characterize existing Desktop RuntimeBuilder composition and verify local durable and unbound behavior with deterministic tests. |
@@ -27,14 +27,18 @@
 | Source Issue | #897 |
 | Governance Claim PR | #1456 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1456](https://github.com/wjhuang88/talos/pull/1456) proposes atomic claim and activation after #1455. Effective only upon maintainer merge to main following independent review, successful CI and CAS. |
-| Implementation PR | None |
+| Authorization Evidence | #1456 activated E3b at `e62642eb`. Single-maintainer acceptance after Copilot review and native verification is recorded in the #1462 merge commit. |
+| Implementation PR | #1458 isolation, #1459 history, #1460 cancellation and restore failure, #1462 hook isolation and tool scope |
 | Last Updated | 2026-12-22 |
-| Handoff / Release Condition | Require accepted Desktop fixtures, Host/API review and owner-first closeout. Stop for new authority, public API or migration decisions. E4 and Desktop extraction excluded. |
+| Handoff / Release Condition | E3b delivered. Release the bounded claim. E4, STORE-002 F, ServerHost and Desktop extraction remain separately gated. |
 
-## I407 Desktop scope — 2026-12-22
+## I407 Desktop acceptance — 2026-12-22
 
-I407 E3b Active / Claimed under #1456 on merge only. Desktop host parity within #897. E4 remains unclaimed. No repository split. Retain ADR-104 ownership and existing RuntimeBuilder behavior. Verify Create, Existing, unbound, history, hooks, Todo and release before deciding whether any delegation is equivalent. STORE-002 F and ServerHost remain separate. The dated I334 handoff below predates this selection.
+I407 E3b Complete / Closed under #1456 at `4de38c6a`. Parent #897 remains Open / Blocked / Released. E4 requires a separate claim. No Desktop extraction.
+
+Completion Commit: 4de38c6ac9b059f78394716db1f3193d76489952
+
+Retain Desktop RuntimeBuilder composition under ADR-104. The linked I407 record covers Create, Existing, unbound, display history, task-scoped hooks and Todo, failure and shutdown. #1462 closes the test gaps. CI #6100 passed 12/12. STORE-002 F and ServerHost remain separate. Earlier handoffs below are historical.
 
 The [I334 record](../../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) retains prior #995 authorization and implementation evidence.
 
