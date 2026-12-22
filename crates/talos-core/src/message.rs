@@ -558,19 +558,55 @@ Done."#;
     }
 }
 
-pub fn extract_tool_calls_from_text(text: &str) -> Vec<ToolCall> {
+const TOOL_BLOCK_START: &str = "```json-tool";
+
+// Decode one value before looking for the closing fence. Backticks inside
+// arguments belong to the JSON string, even when they spell another opener.
+fn parse_tool_block(inner: &str) -> Option<(serde_json::Value, &str)> {
+    let mut stream = serde_json::Deserializer::from_str(inner).into_iter::<serde_json::Value>();
+    let value = stream.next()?.ok()?;
+    let tail = inner[stream.byte_offset()..].trim_start();
+    // Preserve extraction of a complete final value without a closing fence.
+    let rest = if tail.is_empty() {
+        tail
+    } else {
+        tail.strip_prefix("```")?
+    };
+    Some((value, rest))
+}
+
+// A malformed example in assistant prose can precede real saved calls.
+// Only skip a fence outside a quoted string. An opener or an unfinished
+// string leaves the boundary ambiguous, so do not search inside it.
+fn after_malformed_tool_block(inner: &str) -> Option<&str> {
+    let (prefix, rest) = inner.split_once("```")?;
+    let mut quoted = false;
+    let mut bytes = prefix.bytes();
+    while let Some(byte) = bytes.next() {
+        match byte {
+            b'"' => quoted = !quoted,
+            b'\\' if quoted => {
+                bytes.next();
+            }
+            _ => {}
+        }
+    }
+    (!quoted && !rest.starts_with("json-tool")).then_some(rest)
+}
+
+/// Recover serialized tool calls in order, retaining their recorded IDs.
+pub fn extract_tool_calls_from_text(mut text: &str) -> Vec<ToolCall> {
     let mut calls = Vec::new();
-    let mut remaining = text;
-
-    while let Some(start) = remaining.find("```json-tool") {
-        let inner_start = start + "```json-tool".len();
-        let inner = remaining[inner_start..].trim_start();
-        let end = inner.find("```").unwrap_or(inner.len());
-        let content = inner[..end].trim();
-
-        if let Ok(obj) = serde_json::from_str::<serde_json::Value>(content)
-            && let (Some(name), Some(args)) = (obj["name"].as_str(), Some(obj["args"].clone()))
-        {
+    while let Some((_, inner)) = text.split_once(TOOL_BLOCK_START) {
+        let Some((obj, rest)) = parse_tool_block(inner.trim_start()) else {
+            let Some(rest) = after_malformed_tool_block(inner) else {
+                break;
+            };
+            text = rest;
+            continue;
+        };
+        text = rest;
+        if let Some(name) = obj["name"].as_str() {
             let id = obj["id"]
                 .as_str()
                 .filter(|s| !s.is_empty())
@@ -579,18 +615,10 @@ pub fn extract_tool_calls_from_text(text: &str) -> Vec<ToolCall> {
             calls.push(ToolCall {
                 id,
                 name: name.to_string(),
-                input: args,
+                input: obj["args"].clone(),
             });
         }
-
-        remaining = &inner[end..];
-        if end + 3 < remaining.len() {
-            remaining = &remaining[3..];
-        } else {
-            break;
-        }
     }
-
     calls
 }
 
@@ -599,15 +627,9 @@ pub fn extract_tool_calls_from_text(text: &str) -> Vec<ToolCall> {
 /// truncated blocks are excluded through EOF rather than exposing their payload.
 pub fn strip_tool_syntax(mut text: &str) -> String {
     let mut output = String::with_capacity(text.len());
-    while let Some(start) = text.find("```json-tool") {
-        output.push_str(&text[..start]);
-        let inner = &text[start + "```json-tool".len()..];
-        let mut stream = serde_json::Deserializer::from_str(inner).into_iter::<serde_json::Value>();
-        if !matches!(stream.next(), Some(Ok(_))) {
-            return output.trim().to_owned();
-        }
-        let remainder = inner[stream.byte_offset()..].trim_start();
-        let Some(rest) = remainder.strip_prefix("```") else {
+    while let Some((visible, inner)) = text.split_once(TOOL_BLOCK_START) {
+        output.push_str(visible);
+        let Some((_, rest)) = parse_tool_block(inner) else {
             return output.trim().to_owned();
         };
         text = rest;
@@ -618,7 +640,66 @@ pub fn strip_tool_syntax(mut text: &str) -> String {
 
 #[cfg(test)]
 mod tool_syntax_regressions {
-    use super::strip_tool_syntax;
+    use super::{ToolCall, extract_tool_calls_from_text, strip_tool_syntax};
+
+    #[test]
+    fn fenced_arguments_and_adjacent_blocks_preserve_order_and_visible_text() {
+        let input = serde_json::json!({
+            "parts": ["引号 \" \\ ```", "```json-tool\n{\"name\":\"nested\"}\n```"]
+        });
+        let first = serde_json::json!({"id":"a", "name":"write", "args":input});
+        let text = format!("始```json-tool\n{first}\n``````json-tool{{\"name\":\"read\"}}```终");
+        assert_eq!(
+            extract_tool_calls_from_text(&text),
+            [
+                ToolCall {
+                    id: "a".into(),
+                    name: "write".into(),
+                    input
+                },
+                ToolCall {
+                    id: "tc_1".into(),
+                    name: "read".into(),
+                    input: serde_json::Value::Null
+                },
+            ]
+        );
+        assert_eq!(strip_tool_syntax(&text), "始终");
+    }
+
+    #[test]
+    fn an_unclosed_argument_cannot_supply_a_nested_call() {
+        let nested = r#"```json-tool
+{"name":"nested","id":"wrong","args":{}}
+```"#;
+        for suffix in ["", "```\n", "escaped \\\" ```\n"] {
+            let text =
+                format!("保留```json-tool\n{{\"name\":\"unclosed\",\"args\":\"{suffix}{nested}");
+            assert!(extract_tool_calls_from_text(&text).is_empty());
+            assert_eq!(strip_tool_syntax(&text), "保留");
+        }
+    }
+
+    #[test]
+    fn complete_legacy_call_at_eof_keeps_its_id() {
+        let text = "结果```json-tool\u{3000}\n{\"id\":\"old\",\"name\":\"read\",\"args\":{}}\n";
+        let calls = extract_tool_calls_from_text(text);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].id, "old");
+        assert_eq!(strip_tool_syntax(text), "结果");
+    }
+
+    #[test]
+    fn incomplete_json_and_trailing_garbage_do_not_create_calls() {
+        for block in [
+            r#"{"name":"partial","args":"未完成"#,
+            r#"{"name":"bad"} extra```"#,
+        ] {
+            let text = format!("保留```json-tool{block}");
+            assert!(extract_tool_calls_from_text(&text).is_empty());
+            assert_eq!(strip_tool_syntax(&text), "保留");
+        }
+    }
 
     #[test]
     fn truncated_blocks_are_excluded_without_panicking() {

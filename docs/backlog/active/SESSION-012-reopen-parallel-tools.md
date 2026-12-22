@@ -1,6 +1,6 @@
 # SESSION-012 重开会话时恢复并行工具调用和结果
 
-Status: In Progress
+Status: Review
 
 Source: [#1463](https://github.com/wjhuang88/talos/issues/1463)
 
@@ -46,3 +46,9 @@ Parent Epic: None
 - [ADR-037](../../decisions/037-compact-text-session-log-format.md) 要求兼容旧会话。[ADR-042](../../decisions/042-embedded-durable-runtime-session-boundary.md) 规定持久会话边界。[ADR-058](../../decisions/058-partial-turn-durable-finalization.md) 规定中断时可保存的内容。恢复仅使用实际保存的数据。
 
 按 [I408 验证计划](../../iterations/I408-reopen-parallel-tools.md#acceptance-and-validation)执行，同步 [SDK 说明](../../reference/RUNTIME-SDK-CONTRACT.md)。实际证据和未通过项先记入本文件与 I408，再更新索引、Board 和 Issue。
+
+## 实现与验证（2026-12-22）
+
+认领 [#1464](https://github.com/wjhuang88/talos/pull/1464) 合入 `c3997276` 后，[解析器](../../../crates/talos-core/src/message.rs) 改用 JSON 解析器返回的位置定位结束围栏，直接处理其余文本。原先使用前一个块的长度与剩余文本长度比较，导致后续调用的 ID 缺失，已有配对逻辑随之过滤了对应结果。写入格式、脱敏行为与配对规则保持不变。
+
+[持久会话回归](../../../crates/talos-session/tests/reopen_parallel_tools.rs) 覆盖两种长度顺序、损坏的正文示例和三次跨页调用。两版旧文件各有 6 条可恢复消息，原来都只读出 4 条。修复后整读和分页逐项匹配全部 6 条，文件摘要不变。重建的 CLI 续聊时，模拟服务各收到一次请求，包含全部三组调用和结果。见 [I408 验证记录](../../iterations/I408-reopen-parallel-tools.md#local-verification)。保留 Review，等待实现合入及验收。

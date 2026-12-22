@@ -305,6 +305,14 @@ silently accepting different persisted state. Treat the existing committed outco
 as authoritative; do not change turn IDs and repeat effects merely to bypass this
 conflict.
 
+When you reopen a session, `DurableSession::read_messages` and a completed
+`begin_history_scan` restore parallel calls in their recorded order. Each
+saved result matches its call by ID once, even across a page boundary. Input
+length and Markdown fences inside arguments do not change the pairing.
+Unmatched and duplicate results stay out of model history. Existing records
+need no conversion or tool replay. Recovery uses only the data retained by
+the persistence policy.
+
 The single-direct-dependency promise covers custom provider/tool/approval/sandbox implementations,
 typed event consumption and runtime composition. For durable sessions it covers
 `SessionManager::with_dir`, `SessionManager::create_or_open_session`, `DurableSession`
