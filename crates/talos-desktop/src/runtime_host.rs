@@ -2646,6 +2646,31 @@ mod tests {
         assert_eq!(reopened.id(), sibling);
     }
 
+    struct I407UnboundProvider;
+
+    #[async_trait::async_trait]
+    impl LanguageModel for I407UnboundProvider {
+        async fn stream_with_tools(
+            &self,
+            messages: &[talos_runtime::Message],
+            tools: &[talos_runtime::ToolDefinition],
+        ) -> talos_runtime::ProviderResult<talos_runtime::Receiver<AgentEvent>> {
+            assert!(tools.iter().any(|tool| tool.name == "read"));
+            assert!(tools.iter().all(|tool| !tool.name.starts_with("todo_")));
+            MockProvider::new()
+                .with_response("unbound response")
+                .stream(messages)
+                .await
+        }
+
+        async fn stream(
+            &self,
+            _: &[talos_runtime::Message],
+        ) -> talos_runtime::ProviderResult<talos_runtime::Receiver<AgentEvent>> {
+            panic!("expected dispatch with the unbound host tool definitions");
+        }
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn i407_unbound_turn_leaves_workspace_task_untouched() {
         let workspace = TestWorkspace::new();
@@ -2654,7 +2679,7 @@ mod tests {
         let original = talos_session::DurableSession::open_or_create(&root, &key)
             .expect("seed workspace task")
             .id();
-        let provider = Arc::new(MockProvider::new().with_response("unbound response"));
+        let provider = Arc::new(I407UnboundProvider);
         let mut host = RuntimeHost::start_with(
             move || Ok((provider, 128_000, false, None)),
             workspace.0.clone(),
@@ -2921,6 +2946,43 @@ mod tests {
         let session_id = talos_session::DurableSession::open_or_create(&storage, &external_id)
             .expect("durable session opens")
             .id();
+        // Establish a second live host before writing in the shared workspace.
+        let sibling_key = "desktop-artifact-sibling";
+        let sibling_id = talos_session::DurableSession::open_or_create(&storage, sibling_key)
+            .expect("create sibling task")
+            .id();
+        assert_ne!(session_id, sibling_id);
+        let idle = Arc::new(MockProvider::new().with_response("ready"));
+        let mut sibling = RuntimeHost::start_with(
+            move || Ok((idle, 128_000, false, None)),
+            workspace.0.clone(),
+            Some(DurableBinding {
+                computer: None,
+                root: storage.clone(),
+                external_id: sibling_key.into(),
+                mode: DurableOpenMode::Existing,
+            }),
+        )
+        .expect("start sibling");
+        sibling
+            .try_send(RuntimeCommand::Submit("text only".into()))
+            .expect("submit sibling turn");
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                match sibling.recv().await.expect("sibling event") {
+                    RuntimeOutput::Completed { status } => {
+                        assert_eq!(status, TerminalStatus::Success);
+                        break;
+                    }
+                    RuntimeOutput::ArtifactChanged { .. } => panic!("unexpected sibling write"),
+                    RuntimeOutput::Error(error) => panic!("sibling failed: {error}"),
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("sibling ready");
+
         let provider = Arc::new(
             MockProvider::new()
                 .with_tool_call(
@@ -2990,7 +3052,22 @@ mod tests {
             "written by the shared Runtime tool"
         );
         host.try_send(RuntimeCommand::Shutdown).expect("shutdown");
-        assert_eq!(host.recv().await, Some(RuntimeOutput::Stopped));
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            assert_eq!(host.recv().await, Some(RuntimeOutput::Stopped));
+            sibling
+                .try_send(RuntimeCommand::Shutdown)
+                .expect("shutdown sibling");
+            loop {
+                match sibling.recv().await.expect("sibling shutdown event") {
+                    RuntimeOutput::Stopped => break,
+                    RuntimeOutput::ArtifactChanged { .. } => panic!("write leaked to sibling"),
+                    RuntimeOutput::Error(error) => panic!("sibling shutdown failed: {error}"),
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("both hosts stopped");
     }
 
     struct ObservedArtifactAssessor {
