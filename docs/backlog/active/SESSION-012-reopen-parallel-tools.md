@@ -1,6 +1,6 @@
 # SESSION-012 重开会话时恢复并行工具调用和结果
 
-Status: Ready
+Status: In Progress
 
 Source: [#1463](https://github.com/wjhuang88/talos/issues/1463)
 
@@ -12,13 +12,13 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SESSION-012 restore parallel calls and their recorded results when reopening a session |
 | Claimed At | 2026-12-22 |
 | Source Issue | #1463 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1464 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer selected #1463 and authorized merges after technical review, CI, both governance checks and final verification. No second maintainer is available. |
 | Implementation PR | Not started |

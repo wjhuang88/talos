@@ -1,4 +1,4 @@
-[SESSION-012](active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **Ready** for [I408](../iterations/I408-reopen-parallel-tools.md). Restore parallel calls and results on resume. [Required reads](active/SESSION-012-reopen-parallel-tools.md#required-reads).
+[SESSION-012](active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **In Progress** under #1464 in [I408](../iterations/I408-reopen-parallel-tools.md). Restore parallel calls and results on resume. [Required reads](active/SESSION-012-reopen-parallel-tools.md#required-reads).
 
 [PROVIDER-009](active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is **Complete** in [I402](../iterations/I402-chat-tool-identity.md) at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) ([#1440](https://github.com/wjhuang88/talos/pull/1440)). Chat Completions preserves tool identities across empty deltas and rejects ambiguous calls. [Required Reads](active/PROVIDER-009-openai-sse-tool-call-identity.md#required-reads).
 

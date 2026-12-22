@@ -1,6 +1,6 @@
 # I408 Restore parallel tool calls when reopening a session
 
-Status: Planned
+Status: Active
 
 [SESSION-012](../backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) has no parent Epic. A resumed Talos conversation must include every recorded call and matching result in the batch. The claim and activation take effect together on merge to `main`.
 
@@ -8,13 +8,13 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SESSION-012 restore parallel calls and their recorded results when reopening a session |
 | Claimed At | 2026-12-22 |
 | Source Issue | #1463 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1464 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer selected #1463 and authorized merges after technical review, CI, both governance checks and final verification. No second maintainer is available. |
 | Implementation PR | Not started |
