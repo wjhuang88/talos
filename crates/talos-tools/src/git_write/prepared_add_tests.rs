@@ -109,7 +109,7 @@ fn prepare_pull_fixture(
     AddPlan::prepare_pull(root, input, provenance)
 }
 
-fn fixture() -> tempfile::TempDir {
+pub(super) fn fixture() -> tempfile::TempDir {
     let root = tempfile::tempdir().expect("fixture");
     let output = std::process::Command::new("git")
         .arg("init")
@@ -133,7 +133,7 @@ fn daemon_fixture_path(path: &Path) -> String {
     }
 }
 
-fn prepare(root: &Path) -> AddPlan {
+pub(super) fn prepare(root: &Path) -> AddPlan {
     AddPlan::prepare(
         root,
         &serde_json::json!({"paths":["file"]}),
