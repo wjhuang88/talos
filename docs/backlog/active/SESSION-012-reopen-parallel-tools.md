@@ -1,6 +1,8 @@
 # SESSION-012 重开会话时恢复并行工具调用和结果
 
-Status: Review
+Status: Complete
+
+Completion Commit: 2b3e37245361d02818120a70f8d81fbd94fe1cd3
 
 Source: [#1463](https://github.com/wjhuang88/talos/issues/1463)
 
@@ -12,7 +14,7 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SESSION-012 restore parallel calls and their recorded results when reopening a session |
@@ -20,10 +22,10 @@ Parent Epic: None
 | Source Issue | #1463 |
 | Governance Claim PR | #1464 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer selected #1463 and authorized merges after technical review, CI, both governance checks and final verification. No second maintainer is available. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized verified merges under #1464. No second maintainer was available. See the [technical review and maintainer decision](https://github.com/wjhuang88/talos/pull/1468#issuecomment-7950900559), [CI](https://github.com/wjhuang88/talos/actions/runs/51057693756) and [Test Kit](https://github.com/wjhuang88/talos/actions/runs/51057693648) for #1468. |
+| Implementation PR | #1468 |
 | Last Updated | 2026-12-22 |
-| Handoff / Release Condition | Verify old sessions, both readers, result filtering and CLI resume before closing #1463. |
+| Handoff / Release Condition | Merged #1468 and verified both readers, result filtering and CLI resume on the merged commit. No release included. |
 
 ## 用户影响与范围
 
@@ -51,4 +53,6 @@ Parent Epic: None
 
 认领 [#1464](https://github.com/wjhuang88/talos/pull/1464) 合入 `c3997276` 后，[解析器](../../../crates/talos-core/src/message.rs) 改用 JSON 解析器返回的位置定位结束围栏，直接处理其余文本。原先使用前一个块的长度与剩余文本长度比较，导致后续调用的 ID 缺失，已有配对逻辑随之过滤了对应结果。写入格式、脱敏行为与配对规则保持不变。
 
-[持久会话回归](../../../crates/talos-session/tests/reopen_parallel_tools.rs) 覆盖两种长度顺序、损坏的正文示例和三次跨页调用。两版旧文件各有 6 条可恢复消息，原来都只读出 4 条。修复后整读和分页逐项匹配全部 6 条，文件摘要不变。重建的 CLI 续聊时，模拟服务各收到一次请求，包含全部三组调用和结果。见 [I408 验证记录](../../iterations/I408-reopen-parallel-tools.md#local-verification)。保留 Review，等待实现合入及验收。
+[持久会话回归](../../../crates/talos-session/tests/reopen_parallel_tools.rs) 覆盖两种长度顺序、损坏的正文示例和三次跨页调用。两版旧文件各有 6 条可恢复消息，原来都只读出 4 条。修复后整读和分页逐项匹配全部 6 条，文件摘要不变。重建的 CLI 续聊时，模拟服务各收到一次请求，包含全部三组调用和结果。见 [I408 验证记录](../../iterations/I408-reopen-parallel-tools.md#local-verification)。
+
+[#1468](https://github.com/wjhuang88/talos/pull/1468) 已合入主线 [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3)。[合并后验收](../../iterations/I408-reopen-parallel-tools.md#acceptance-on-2026-12-22)确认两种参数顺序都能还原 a、b 及各自的结果。旧会话无需转换或重新执行工具。已发布的两个预览版仍含旧读取器，本次未发版。
