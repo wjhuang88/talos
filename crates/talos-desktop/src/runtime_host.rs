@@ -4359,6 +4359,131 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn i407_cancelled_durable_host_releases_lease_on_first_attempt() {
+        use talos_session::{DurableSession, SessionRuntimeLease};
+
+        let workspace = TestWorkspace::new();
+        let root = workspace.0.join(".talos").join("desktop-sessions");
+        let key = "desktop-interrupt-lease";
+        let session = DurableSession::open_or_create(&root, key).expect("seed task");
+        session
+            .session()
+            .append(&talos_runtime::Message::User {
+                content: "prior history".into(),
+            })
+            .expect("seed transcript");
+        let provider = Arc::new(PausedProvider {
+            entered: tokio::sync::Notify::new(),
+            disconnected: Arc::new(tokio::sync::Notify::new()),
+        });
+        let configured = provider.clone();
+        let mut host = RuntimeHost::start_with(
+            move || Ok((configured, 128_000, false, None)),
+            workspace.0.clone(),
+            Some(DurableBinding {
+                computer: None,
+                root: root.clone(),
+                external_id: key.into(),
+                mode: DurableOpenMode::Existing,
+            }),
+        )
+        .expect("start durable host");
+        host.try_send(RuntimeCommand::Submit("interrupt me".into()))
+            .expect("submit");
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            provider.entered.notified().await;
+            assert!(matches!(
+                SessionRuntimeLease::acquire(session.file_path()),
+                Err(talos_session::SessionError::DurableTurn(message))
+                    if message.starts_with("Session is in use or runtime lock unavailable")
+            ));
+            host.try_send(RuntimeCommand::Interrupt).expect("interrupt");
+            loop {
+                match host.recv().await.expect("cancellation event") {
+                    RuntimeOutput::Completed { status } => {
+                        assert_eq!(status, TerminalStatus::Cancelled);
+                        break;
+                    }
+                    RuntimeOutput::Error(error) => panic!("cancel failed: {error}"),
+                    _ => {}
+                }
+            }
+            provider.disconnected.notified().await;
+            host.try_send(RuntimeCommand::Shutdown).expect("shutdown");
+            loop {
+                match host.recv().await.expect("shutdown event") {
+                    RuntimeOutput::Stopped => break,
+                    RuntimeOutput::Error(error) => panic!("shutdown failed: {error}"),
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("bounded cancellation and shutdown");
+
+        // Stopped must be sufficient. Do not drop the host or retry acquisition.
+        let _lease = SessionRuntimeLease::acquire(session.file_path()).expect("lease released");
+        let reopened = DurableSession::open_existing(&root, key)
+            .expect("reopen")
+            .expect("task still bound");
+        assert_eq!(reopened.id(), session.id());
+        let entries = reopened.transcript(None, 200).expect("read prior history");
+        assert_eq!(entries[0].content, "prior history");
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn i407_failed_transcript_restore_preserves_existing_binding() {
+        use talos_session::DurableSession;
+
+        let workspace = TestWorkspace::new();
+        let root = workspace.0.join(".talos").join("desktop-sessions");
+        let key = "desktop-restore-failure";
+        let session = DurableSession::open_or_create(&root, key).expect("seed task");
+        session
+            .session()
+            .append(&talos_runtime::Message::User {
+                content: "recoverable history".into(),
+            })
+            .expect("seed transcript");
+        let path = session.file_path();
+        let backup = path.with_extension("backup");
+        std::fs::rename(path, &backup).expect("save original transcript");
+        // Keep the bound path present but unreadable as a file on every platform.
+        std::fs::create_dir(path).expect("inject transcript read failure");
+        let provider = Arc::new(MockProvider::new().with_response("unexpected fallback"));
+        let configured = provider.clone();
+        let mut host = RuntimeHost::start_with(
+            move || Ok((configured, 128_000, false, None)),
+            workspace.0.clone(),
+            Some(DurableBinding {
+                computer: None,
+                root: root.clone(),
+                external_id: key.into(),
+                mode: DurableOpenMode::Existing,
+            }),
+        )
+        .expect("start host");
+        let event = tokio::time::timeout(std::time::Duration::from_secs(10), host.recv())
+            .await
+            .expect("bounded restore failure");
+        let Some(RuntimeOutput::Error(error)) = event else {
+            panic!("expected restore failure, got {event:?}");
+        };
+        assert!(error.starts_with("durable transcript restore failed:"));
+        assert_eq!(provider.queue_len(), 1);
+        assert!(path.is_dir());
+        std::fs::remove_dir(path).expect("remove injected fault");
+        std::fs::rename(&backup, path).expect("restore original transcript");
+        let reopened = DurableSession::open_existing(&root, key)
+            .expect("reopen")
+            .expect("original task still bound");
+        assert_eq!(reopened.id(), session.id());
+        let entries = reopened.transcript(None, 200).expect("restored history");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].content, "recoverable history");
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn interrupt_cancels_a_paused_provider_and_closes_its_stream() {
         let provider = Arc::new(PausedProvider {
             entered: tokio::sync::Notify::new(),
