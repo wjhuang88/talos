@@ -1,4 +1,4 @@
-[I408](I408-reopen-parallel-tools.md) / [SESSION-012](../backlog/active/SESSION-012-reopen-parallel-tools.md) / #1463 is **Active** under #1464 on merge. Reopen saved parallel calls and results through both history readers.
+[I408](I408-reopen-parallel-tools.md) / [SESSION-012](../backlog/active/SESSION-012-reopen-parallel-tools.md) / #1463 is in **Review** under #1464. Reopen saved parallel calls and results through both history readers.
 
 [I402](I402-chat-tool-identity.md) / [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / #1427 is **Complete** at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) ([#1440](https://github.com/wjhuang88/talos/pull/1440)). [Acceptance](I402-chat-tool-identity.md#acceptance-on-2026-12-21) covers tool identity and completed results after a failed continuation.
 

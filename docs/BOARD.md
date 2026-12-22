@@ -1,4 +1,4 @@
-[SESSION-012](backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **In Progress** under #1464 in [I408](iterations/I408-reopen-parallel-tools.md). Verify parallel tool history after reopening a session.
+[SESSION-012](backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is in **Review** under #1464 in [I408](iterations/I408-reopen-parallel-tools.md). Verify parallel tool history after reopening a session.
 
 [I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
