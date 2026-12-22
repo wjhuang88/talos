@@ -35,22 +35,9 @@ The system operates as a stateful turn loop. It processes user input by orchestr
 
 ### Optional Plugin Source Boundary (I278 / ADR-072 / ADR-079)
 
-The [independent language producer](https://github.com/wjhuang88/talos-plugins/tree/e92b146db27d7ddabef0b2c9282c55c22ab72a74)
-builds both language guests and their portable archive. The original in-tree producer remains
-for host checks through the signed-release, installed-session and rollback gates.
-`plugins/languages/rust/` and `plugins/languages/python/` compile independent WASM artifacts;
-`plugins/languages/guest/` contains their shared transport, and `plugins/package/` builds verified
-Bundle directories. See [build and packaging instructions](../../plugins/README.md).
-This nested Cargo workspace has its own lockfile and is not a member/dependency of the default
-host workspace. Its builds require the complete checkout because source-only symbol queries are
-reused from `crates/talos-text/src/`. Host loading, lifecycle and sandbox custody stay in
-`crates/talos-plugin/`; no renderer is a guest dependency.
+The [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests) owns the Rust and Python WASM sources, shared guest transport, symbol queries for the guests, packaging, locks and producer CI. It also owns the [Computer helper and platform probes](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md). BrowserHost remains a host contract. [Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9) owns the future interactive backend.
 
-Source directories, generated Bundle artifacts and installed `.talos/plugins/` packages are
-different objects. Installation copies verified files; activation and permission remain explicit.
-Original illustrative TypeScript, Browser/CDP and tool-example paths are future domain work, not
-capabilities delivered merely by establishing this layout. Existing host WAT fixtures remain
-test fixtures. I278 owns delivery and acceptance; its owner records current completion state.
+Talos owns the SDK, permission checks, sandbox, lifecycle, Test Kit and consumer tests. [ADR-153](../decisions/153-direct-releases.md) defines the explicit direct GitHub Release path. It stores a portable archive per language under the user profile and prepares CLI and TUI routes offline. A guest is initialized on first use. Existing signed commands, explicit development directories and host WAT fixtures stay separate. There is no runtime dependency on the producer checkout or its build tools.
 
 The root `Cargo.toml` is the source of truth for workspace membership.
 The tables describe each member's current responsibility. The origin column preserves the

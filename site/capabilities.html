@@ -6,7 +6,7 @@
     <title>Capabilities — Talos</title>
     <meta
       name="description"
-      content="Built-in coding tools, slash commands, runtime Skills, MCP transports, and the talos-runtime embeddable facade in the Talos v0.12.0-preview.2 preview."
+      content="Built-in coding tools, slash commands, runtime Skills, MCP transports, and the talos-runtime embeddable facade in the Talos v0.12.0-preview.3 preview."
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
@@ -40,7 +40,7 @@
       <header class="talos-lead">
         <h1>Capabilities</h1>
         <p>
-          The Talos v0.12.0-preview.2 preview includes built-in coding tools, parameterless
+          The Talos v0.12.0-preview.3 preview includes built-in coding tools, parameterless
           provider/model pickers, explicit local image attachments for confirmed
           vision-capable models, runtime Skills, MCP stdio tools, a read-only loopback
           dashboard, and the <code>talos-runtime</code> embeddable facade.
@@ -139,7 +139,8 @@
             <tr><td><code>/quit</code>, <code>/exit</code></td><td>Exit Talos</td></tr>
             <tr><td><code>/status</code></td><td>Show session info (model, token usage)</td></tr>
             <tr><td><code>/auto</code>, <code>/auto on</code>, <code>/auto off</code></td><td>Inspect or change bounded Auto assistance for this session; see <a href="docs.html#modes">Auto behavior and limits</a></td></tr>
-            <tr><td><code>/plugins</code></td><td>List explicitly loaded local plugin packages and capabilities</td></tr>
+            <tr><td><code>/plugins</code></td><td>Show loaded plugins, capabilities and local package diagnostics</td></tr>
+            <tr><td><code>/language rust</code>, <code>/language python</code></td><td>Check the current provider offline and review an available download for future sessions</td></tr>
             <tr><td><code>/mcp</code></td><td>List MCP server status and observed tool provenance</td></tr>
             <tr><td><code>/skills</code></td><td>List available runtime skills and active state</td></tr>
             <tr><td><code>/skills activate &lt;name&gt;</code></td><td>Activate one Skill body for subsequent provider requests</td></tr>

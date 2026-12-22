@@ -1,5 +1,6 @@
 //! Explicit Bundle administration before configuration or model startup.
 
+pub(crate) mod direct;
 pub(crate) mod interactive;
 mod transport;
 
@@ -17,6 +18,17 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Clone, Subcommand)]
 pub(crate) enum BundleCommand {
+    /// Download one language from GitHub Releases for future sessions. No publisher verification.
+    Add {
+        /// Select rust or python. The isolated WASM guest can process matching source.
+        #[arg(value_parser = language)]
+        language: Language,
+    },
+    /// Remove one direct download for future sessions. Signed choices are separate.
+    Remove {
+        #[arg(value_parser = language)]
+        language: Language,
+    },
     /// Check a native TBND for an expected target offline. Never installs or runs it.
     InspectNative {
         /// Expected target triple of the archive, independent of this machine.
@@ -33,7 +45,7 @@ pub(crate) enum BundleCommand {
         /// Explicit path to a regular local recording.
         file: PathBuf,
     },
-    /// List managed Bundles using local evidence only. No session is attached.
+    /// List local Bundles. The default profile also shows direct language downloads.
     List {
         /// Absolute private directory. Defaults to ~/.talos/bundles.
         #[arg(long)]
@@ -178,7 +190,7 @@ pub(crate) struct ChoiceArgs {
 
 #[derive(Clone, Default, Args)]
 pub(crate) struct SessionChoices {
-    /// Skip all saved language choices for this invocation.
+    /// Skip direct downloads and saved language choices for this invocation.
     #[arg(long)]
     pub(crate) no_saved_languages: bool,
     /// Use a reviewed installed language for this invocation. Repeat once per language.
@@ -295,6 +307,30 @@ fn edit_choice(
 fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
+        BundleCommand::Add { language } => {
+            let name = language.name();
+            eprintln!("Adding {name} {} from {}", direct::VERSION, direct::NOTICE);
+            direct::add(
+                &direct::directory()?,
+                *language,
+                transport::Client::default(),
+                &cancellation,
+                || Ok(()),
+            )?;
+            println!(
+                "Added {name} {}. Start a new session to use it. To undo, run talos bundle remove {name}.",
+                direct::VERSION
+            );
+            return Ok(());
+        }
+        BundleCommand::Remove { language } => {
+            direct::remove(&direct::directory()?, *language)?;
+            println!(
+                "No direct {} download remains. Existing sessions and signed choices are unchanged.",
+                language.name()
+            );
+            return Ok(());
+        }
         BundleCommand::InspectNative { target, file } => {
             let report = talos_plugin::archive::inspect_native(file, target, || {
                 cancellation.is_cancelled()
@@ -353,6 +389,21 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
                 });
             let mut output = serde_json::to_value(&report)?;
             output["saved_languages"] = serde_json::to_value(choices)?;
+            if root.is_none() {
+                let mut direct = Vec::new();
+                let dir = direct::directory()?;
+                for (language, package) in direct::inventory(&dir) {
+                    let version = package.ok().map(|p| p.version);
+                    direct.push(serde_json::json!({
+                        "language": language, "version": version, "valid": version.is_some(),
+                        "publisher_verified": false,
+                        "enabled": version.is_some() && direct::enabled(&dir, language).is_ok(),
+                    }));
+                }
+                if !direct.is_empty() {
+                    output["direct_languages"] = direct.into();
+                }
+            }
             println!("{}", serde_json::to_string_pretty(&output)?);
             return Ok(());
         }

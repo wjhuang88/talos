@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-22 - Compare restored history with the saved messages
+
+- Trigger: [#1463](https://github.com/wjhuang88/talos/issues/1463) reversed the sizes of two tool inputs.
+- Symptom: Both history readers agreed while losing a call and its result.
+- Root cause: The shared decoder compared an offset from the original text to the remaining suffix length.
+- Fix: Decode one JSON value, consume its closing fence and continue with the suffix.
+- Prevention: Check each reader against the saved batch and force a page break before the results.
+- Promoted to rule/check: [Session reopen tests](crates/talos-session/tests/reopen_parallel_tools.rs).
+
 ## 2026-12-18 - Keep the annotated tag during release checkout
 
 - Trigger: [Preview 1](https://github.com/wjhuang88/talos/actions/runs/50225817312) reached the release gate with a valid annotated tag on origin.
@@ -403,6 +412,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Compare restored history with the saved messages](#2026-12-22---compare-restored-history-with-the-saved-messages) (I408).
 
 - [Move focus when a private decision replaces Send](#2026-12-18---move-focus-when-a-private-decision-replaces-send) (I394).
 
@@ -1908,6 +1919,13 @@ visible; distinguish passed assertions from independently emitted evidence.
   the code-side SDK consumer. Keep the original failed attempt distinct from passing source evidence.
 - Prevention: Share immutable registry/download caches, rather than build outputs across worktrees.
 - Promoted to rule/check: none; recorded in the I306 build/validation invocation contract.
+
+2026-12-22 follow-up for I406. Even in one worktree, rebuilding while a test uses
+`std::env::current_exe()` to launch a child can replace its executable. On Linux the old
+process then sees a path ending in ` (deleted)` and the child launch fails with ENOENT.
+A minimal replacement reproduced this. The four interruption and lock tests passed
+from an unchanged executable and again in full preflight. Serialize rebuilds with
+self-spawning tests or give concurrent checks separate target directories.
 
 ## 2026-10-26 - End HTTP readers at semantic stream terminals
 

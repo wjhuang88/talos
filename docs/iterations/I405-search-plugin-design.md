@@ -33,6 +33,8 @@ At [f0fd1fd5](https://github.com/wjhuang88/talos/commit/f0fd1fd558a40d90edd90353
 
 The [#1446 decision](https://github.com/wjhuang88/talos/pull/1446) for 7d509e32 explicitly permitted I405 alongside I324 (Git decision still blocked), I334, I340, I359, I360, I362, I363 and I406 while active. A revised head requires renewed consent. Activation takes effect only on merge. I405 owns only the offline Search proposal. Read ADR-153 on main and distinguish the current language delivery path from deferred trust work. Neither grants Search execution authority.
 
+At [712a06b8](https://github.com/wjhuang88/talos/commit/712a06b8f64660c9715e10647582b993f19e6e14), I334, I406, I407 and I408 have closed. I409 owns cross-host acceptance. Renew approval for offline I405 alongside I324 (decision blocked), I340, I359, I360, I362, I363 and I409 while active. Keep I404 paused. The direct language delivery completed in #1453 does not establish Search provider compatibility. No open PR other than this claim owns M1.
+
 ## Work and validation
 
 After activation, verify the inventory, map the existing code, then complete the [acceptance matrix](../backlog/active/SEARCH-001-M1-search-plugin-design.md#scope-and-acceptance) in a separate proposal PR. Check each source link at its pinned revision and replay the request examples on paper against the cited authority checks. Distinguish expected behavior from measured results. Run both governance validators, remote issue reconciliation and exact-head CI. Obtain independent review before recommending any next slice.
