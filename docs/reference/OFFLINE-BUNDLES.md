@@ -1,6 +1,6 @@
 # Install a signed Bundle offline
 
-This source-build candidate accepts an [ADR-117](../decisions/117-signed-offline-bundle-installation.md) repository containing [portable language files](../decisions/118-tbnd.md) or, with `--native`, [platform-specific helpers](#store-a-native-bundle). Talos v0.11.7 predates these commands. No production trust root is distributed. Installation leaves the TBND file inactive. It grants no permission and runs no guest, helper or model. Existing explicit directory loading is unchanged.
+Talos v0.12.0-preview.3 accepts an [ADR-117](../decisions/117-signed-offline-bundle-installation.md) repository containing [portable language files](../decisions/118-tbnd.md) or, with `--native`, [platform-specific helpers](#store-a-native-bundle). Talos v0.11.7 predates these commands. No production trust root is distributed. Installation leaves the TBND file inactive. It grants no permission and runs no guest, helper or model. Existing explicit directory loading is unchanged.
 
 For a single Rust or Python repository over HTTPS, see [Download one language](LANGUAGE-DOWNLOAD.md). These offline commands never need network access. The combined repository below remains a historical rehearsal. Use the actual language ID, pin, repository and package version for a split candidate.
 
@@ -143,7 +143,7 @@ With a separately approved revocation record use its digest as `REVOCATION`. Thi
 "$REVIEW" "$DIR" "$HEAD" "$ID" revoke "$REVOCATION"
 ```
 
-Each update creates one new numbered record under the writer lock. A stale head, conflicting update, unknown file, partial record or broken chain stops review. If a write or receipt is uncertain, suspend decisions. Preserve the entire directory, including `review.lock`. Compare the records and digests with independent operator evidence before recovery. Never reset the directory, trust a digest taken only from the directory or substitute an earlier copy. An operator who loses both the journal and the latest independent receipt cannot prove current authorization. Root changes, later grants and distributing revocations require further review under [#1189](https://github.com/wjhuang88/talos/issues/1189).
+Each update creates one new numbered record under the writer lock. A stale head, conflicting update, unknown file, partial record or broken chain stops review. If a write or receipt is uncertain, suspend decisions. Preserve the entire directory, including `review.lock`. Compare the records and digests with independent operator evidence before recovery. Never reset the directory, trust a digest taken only from the directory or substitute an earlier copy. An operator who loses both the journal and the latest independent receipt cannot prove current authorization. Root changes, later grants and distributing revocations remain deferred under [#1447](https://github.com/wjhuang88/talos/issues/1447).
 
 ## Repeat host checks from public previews
 
@@ -159,7 +159,7 @@ bash scripts/validate_released_languages.sh --reviewed-previews /absolute/pair
 
 The flag confirms the preceding operator review for this invocation. The test uses the [pinned inputs](../../crates/talos-plugin/examples/verify_released_languages.rs) for Rust and Python 0.3.0. It checks both signatures and TBND identities before installing either in a private disposable store. Installation leaves both inactive. Separate test choices exercise deferred symbol queries, revocation and independent stop. The [six host checks](../../scripts/validate_language_consumers.sh) then use transient schema 1 directories made from the same verified modules and fixed test descriptors. Only the signed TBND files are distributed.
 
-Require a zero exit and the final six-check confirmation. Keep approval values and local paths out of reports. A missing result, timeout or failed check stops acceptance. Use a fresh private run after correcting the cause. After an interrupted run check the temporary parent for an abandoned `talos-released.*` directory and verify ownership before cleaning it. Stop before **2027-01-19 14:10:00 UTC**, even though the original metadata lasts another 19 seconds. Replacing a pin, release or deadline requires [fresh review](../decisions/151-released-language-check.md). Preserve the source producer and CI until real upgrade and rollback, equivalent replacement coverage and the cutover decision.
+Require a zero exit and the final six-check confirmation. Keep approval values and local paths out of reports. A missing result, timeout or failed check stops acceptance. Use a fresh private run after correcting the cause. After an interrupted run check the temporary parent for an abandoned `talos-released.*` directory and verify ownership before cleaning it. Stop before **2027-01-19 14:10:00 UTC**, even though the original metadata lasts another 19 seconds. Replacing a pin, release or deadline requires [fresh review](../decisions/151-released-language-check.md). The [plugin repository](https://github.com/wjhuang88/talos-plugins) owns the producer and CI after the [direct download migration](../decisions/153-direct-releases.md).
 
 ## Prepare a private rehearsal
 
@@ -203,7 +203,7 @@ Without `--approve`, install and rollback show read-only metadata previews. They
 
 ## Refresh an installed language
 
-Use a source build with `bundle refresh`. When a publisher renews or withdraws a language, set `RELEASE` to the exact three-part version of the [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases) that carries the signed index. Your installed version can differ. Set `PIN` to the independently authenticated initial root fingerprint used for this installation. Keep it across root rotations. Use your absolute private `STORE` or omit `--root` throughout for the default. The initial [0.3.0 developer previews](LANGUAGE-DOWNLOAD.md#use-github-releases) have separate pins. v0.12.0-preview.2 requires an offline snapshot for a same-version renewal or withdrawal under a different tag.
+Use `bundle refresh` in v0.12.0-preview.3. When a publisher renews or withdraws a language, set `RELEASE` to the exact three-part version of the [GitHub Release](LANGUAGE-DOWNLOAD.md#use-github-releases) that carries the signed index. Your installed version can differ. Set `PIN` to the independently authenticated initial root fingerprint used for this installation. Keep it across root rotations. Use your absolute private `STORE` or omit `--root` throughout for the default. The initial [0.3.0 developer previews](LANGUAGE-DOWNLOAD.md#use-github-releases) have separate pins. v0.12.0-preview.2 requires an offline snapshot for a same-version renewal or withdrawal under a different tag.
 
 ```bash
 talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN" --root "$STORE"

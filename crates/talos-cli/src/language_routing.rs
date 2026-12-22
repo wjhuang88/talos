@@ -26,6 +26,7 @@ pub(crate) struct SessionLanguages {
     owners: Vec<PluginLifecycle>,
     bindings: Vec<(LanguageId, String)>,
     pub(crate) managed: Vec<talos_plugin::signed::session::Binding>,
+    pub(crate) direct: Vec<crate::bundle::direct::Binding>,
     pub(crate) store: Option<std::path::PathBuf>,
 }
 
@@ -43,16 +44,19 @@ impl SessionLanguages {
             owners,
             bindings,
             managed: Vec::new(),
+            direct: Vec::new(),
             store: None,
         }
     }
 
-    pub(crate) fn with_managed(
+    pub(crate) fn with_selections(
         mut self,
         managed: Vec<talos_plugin::signed::session::Binding>,
+        direct: Vec<crate::bundle::direct::Binding>,
         store: Option<std::path::PathBuf>,
     ) -> Self {
         self.managed = managed;
+        self.direct = direct;
         self.store = store;
         self
     }
@@ -70,7 +74,7 @@ impl SessionLanguages {
     }
 
     pub(crate) fn has_explicit_language(&self) -> bool {
-        !self.owners.is_empty() || !self.managed.is_empty()
+        !self.bindings.is_empty()
     }
 
     pub(crate) fn publish(&self) {
@@ -79,6 +83,9 @@ impl SessionLanguages {
 
     pub(crate) fn retire(&self) {
         self.context.deactivate();
+        for binding in &self.direct {
+            binding.context.deactivate();
+        }
         for binding in &self.managed {
             binding.stop();
         }
@@ -110,6 +117,12 @@ impl SessionHighlighter {
                     binding.context(),
                 ))
             })
+            .chain(routes.direct.iter().filter_map(|binding| {
+                Some((
+                    LanguageId::parse(binding.language.name())?,
+                    binding.context.clone(),
+                ))
+            }))
             .collect()
     }
 

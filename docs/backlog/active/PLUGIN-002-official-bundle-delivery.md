@@ -1,6 +1,8 @@
 # PLUGIN-002 Official plugin bundle delivery
 
-Status: In Progress (cross-repository delivery)
+Status: Complete
+
+Completion Commit: 56b45f39cbb36f14336d3860eb6c740c4685838a
 
 Source: [GitHub Issue #1189](https://github.com/wjhuang88/talos/issues/1189)
 
@@ -12,6 +14,10 @@ On 2026-12-21 the maintainer narrowed [#1189](https://github.com/wjhuang88/talos
 2. Keep the host interfaces, runtime, permissions, sandbox, lifecycle, Kit and consumer tests in Talos. After equivalent coverage and actual consumption, remove duplicate language and Computer production from Talos. The [plugin repository](https://github.com/wjhuang88/talos-plugins) owns guests, packager, Computer helper, private tests, build CI and release assets under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [#10](https://github.com/wjhuang88/talos-plugins/issues/10). Check the independent contributor handoff.
 3. Keep Browser at the existing [#9 handoff](https://github.com/wjhuang88/talos-plugins/issues/9). Future Browser implementation, live Computer qualification and host composition stay with their domain owners. These feature milestones are separate from moving the existing implementation.
 4. Defer publisher trust, keys and signatures including the existing predevelopment to [#1447](PLUGIN-003-publisher-trust.md) and [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80). Distribution platform selection, mirrors and mainland qualification stay with [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81). None blocks migration. Preserve existing signed clients, private state and public releases.
+
+The [I406 implementation](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) merged in [#1451](https://github.com/wjhuang88/talos/pull/1451) at [`56b45f39`](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a). It replaces host guest production with consumption of the two public 0.3.0 files and moves Computer source and probe maintenance to the receiving workspace. See the [current commands](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release) and [recovery guide](../../reference/LOCAL-BUNDLES.md#direct-language-downloads).
+
+The [receiving record](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/migration.md) merged in [plugin #147](https://github.com/wjhuang88/talos-plugins/pull/147) at [`021ba1aa`](https://github.com/wjhuang88/talos-plugins/commit/021ba1aa7484e1e8bf8fc57d961826c3e8bde054). The [single-language workflow](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/README.md#build-and-check-one-language) and [Computer simulator](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/README.md#build-the-computer-helper) run without a Talos checkout. The migration closes on the revised scope above. The separate [first-setup intake](PLUGIN-002-I-official-starter-installation.md) still has an empty non-language starter set. No automatic download occurs. Languages stay on demand. The original Stage 0 claim remains Released. The I406 assignment under #1448 is Closed. Earlier requests below to keep this migration open or retain the old producers are historical.
 
 ## Original scope
 
@@ -68,7 +74,7 @@ Stage 0 documentary work becomes effective upon #1271 merge. Production stages r
 Apply the incubation guidance above to existing code. At [41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins) the repositories have different starting points for the two native plugins.
 
 - [Browser](WEB-007-optional-managed-browser-tool-core.md) has a host interface, conformance examples and a separate read-only connector. Hand off the interactive requirements to [talos-plugins #9](https://github.com/wjhuang88/talos-plugins/issues/9) now. That repository selects and builds the backend in its own future iteration. There is no official executor subtree to export. Talos keeps the interface, frame and origin checks, permissions, cancellation and integrated acceptance. Stage 5 still needs a real authorized operation through the installed package.
-- [Computer](COMPUTER-001-managed-computer-use.md) has an existing [helper](../../../plugins/computer/README.md). [talos-plugins #10](https://github.com/wjhuang88/talos-plugins/issues/10) receives its platform code, private tests, probes, producer CI and release packaging after assignment. Talos keeps the SDK, wire contract, permission checks, supervision, recovery and [installed acceptance](COMPUTER-001-G-product-composition.md). Retain the helper and producer checks here until the migration gates above pass.
+- [Computer](COMPUTER-001-managed-computer-use.md) has an existing [helper](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md). [talos-plugins #10](https://github.com/wjhuang88/talos-plugins/issues/10) receives its platform code, private tests, probes, producer CI and release packaging after assignment. Talos keeps the SDK, wire contract, permission checks, supervision, recovery and [installed acceptance](COMPUTER-001-G-product-composition.md). Retain the helper and producer checks here until the migration gates above pass.
 
 Both receiving issues remain open. On 2026-12-17 [plugin #74](https://github.com/wjhuang88/talos-plugins/pull/74) received the 53 Computer files at `ca68be18`. [Three platform jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/49849515119) and the [SDK fixture](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7778703916) passed. [Plugin #75](https://github.com/wjhuang88/talos-plugins/pull/75) released only that assignment. Keep the original Computer helper and its Talos CI until installed equivalence and rollback are verified. Talos retains Browser interfaces and acceptance. The plugin repository will develop the Browser executor separately.
 
@@ -159,7 +165,7 @@ The [I403 graph checks](../../iterations/I403-released-language-check.md#accepta
 
 At the original baseline, both language guests shared `plugins/languages/guest/src/lib.rs`, which imported `symbol.rs` and `symbol_queries.rs` directly from the host checkout. Stage 1 required the producer to replace both imports and exercise the exported guest build with no host source tree present.
 
-At [the two published plugin tags](https://github.com/wjhuang88/talos-plugins/tree/41d9ac7cee3fe34f26836d36205d5e02992ebac6/languages/guest/src) and the [accepted producer](https://github.com/wjhuang88/talos-plugins/tree/ef1a2b454adc4f75ae1180ba837c9941e0781192/languages/guest/src), the guest builds `symbol.rs` and `symbol_queries.rs` from its own tree. Compared with `6b493d86` the first file is identical. The second matches through all 8,702 bytes preceding its test module. Only test code differs. Keep the host’s built-in analyzer. The old [host guest](../../../plugins/languages/guest/src/lib.rs) still imports both files from the host and remains subject to the [cutover gates](#migrate-ci-and-establish-independent-plugin-releases).
+At [the two published plugin tags](https://github.com/wjhuang88/talos-plugins/tree/41d9ac7cee3fe34f26836d36205d5e02992ebac6/languages/guest/src) and the [accepted producer](https://github.com/wjhuang88/talos-plugins/tree/ef1a2b454adc4f75ae1180ba837c9941e0781192/languages/guest/src), the guest builds `symbol.rs` and `symbol_queries.rs` from its own tree. Compared with `6b493d86` the first file is identical. The second matches through all 8,702 bytes preceding its test module. Only test code differs. Keep the host’s built-in analyzer. The old [host guest](https://github.com/wjhuang88/talos/blob/f0fd1fd558a40d90edd90353f80d148c1d75c35f/plugins/languages/guest/src/lib.rs) still imports both files from the host and remains subject to the [cutover gates](#migrate-ci-and-establish-independent-plugin-releases).
 
 ## I356 domain payload compatibility
 
@@ -214,7 +220,7 @@ On 2026-12-13 the maintainer requested an automatic first-run installation of of
 
 ### Remaining stage 3 ownership
 
-[PLUGIN-002-AE](PLUGIN-002-AE-direct-releases.md) / [I406](../../iterations/I406-direct-releases.md) under #1189 proposes direct GitHub Release language installation and producer cutover in [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](PLUGIN-002-AE-direct-releases.md#required-reads).
+[PLUGIN-002-AE](PLUGIN-002-AE-direct-releases.md) / [I406](../../iterations/I406-direct-releases.md) under #1189 is in Review for direct GitHub Release language installation and producer cutover under claim [#1448](https://github.com/wjhuang88/talos/pull/1448). [Required reads](PLUGIN-002-AE-direct-releases.md#required-reads).
 
 [PLUGIN-003](PLUGIN-003-publisher-trust.md) / [#1447](https://github.com/wjhuang88/talos/issues/1447) is Deferred / Unclaimed. [PLUGIN-002-AD](PLUGIN-002-AD-signed-store-locks.md) / [I404](../../iterations/I404-signed-store-locks.md) is paused. Claim #1444 is released with [#1445](https://github.com/wjhuang88/talos/pull/1445) retained as a draft. [Additional channels](https://github.com/wjhuang88/talos-plugins/issues/81) remain deferred.
 

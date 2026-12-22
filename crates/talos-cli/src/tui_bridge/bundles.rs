@@ -118,6 +118,21 @@ impl Inspection {
         if let Some(languages) = crate::session_transition::session_plugins(&self.sender)
             .and_then(|plugins| plugins.languages)
         {
+            for binding in &languages.direct {
+                let state = if !binding.context.is_active() {
+                    "retired"
+                } else if binding.is_initialized() {
+                    "initialized"
+                } else {
+                    "waiting for first use"
+                };
+                let _ = writeln!(
+                    session,
+                    "[System] Session {} {} {state} (direct GitHub Release, publisher unverified)",
+                    binding.language.id(),
+                    binding.version
+                );
+            }
             for binding in &languages.managed {
                 let id = binding.language().id();
                 let version = binding.version();

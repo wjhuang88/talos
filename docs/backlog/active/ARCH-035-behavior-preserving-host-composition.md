@@ -4,10 +4,10 @@
 |---|---|
 | Story ID | ARCH-035 |
 | Source Issue | [#897](https://github.com/wjhuang88/talos/issues/897) |
-| Status | Active / Claimed — I334 E3a delivery in Review; #995 effective, #996/#998 partial source merged; E3b/E4 unclaimed, #897 Open |
+| Status | Active / Claimed — I409 E4, #897 Open |
 | Priority | P1 — blocking architectural prerequisite for SERVER-001 / SERVER-001-C implementation |
 | Type | Architecture / Runtime Composition / Equivalence Migration |
-| Selected Iteration | [I334](../../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) — E3a effective claim #995, partial implementation #996/#998/#1010/#1029/#1035 accepted; I330 E2 and I320 E0/E1 Complete / Closed |
+| Selected Iteration | [I409](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) — cross-host acceptance |
 | Parent / consumer | [SERVER-001](SERVER-001-serve-connect-protocol-adapters.md) / #142; [SERVER-001-C](SERVER-001-C-standalone-server-host-composition.md) / #361 |
 | Depends On | [STORE-002](STORE-002-storage-capability-contracts.md) / #670: accepted capability/domain seam; RUNTIME-001 SDK compatibility |
 | Coordinates | SESSION-009 / #46; SESSION-011 / #612; DATA-002 / #141; SERVER-002 / #360 |
@@ -21,16 +21,30 @@
 |---|---|
 | Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
-| Executing Agent | ChatGPT / GPT-6 |
-| Work Slice | ARCH-035 E3a only: deterministic CLI/TUI canonical AppServerSession and embedded SDK RuntimeBuilder local host-composition parity and justified no-op/direct-delegate decisions; preserve startup reconciliation, existing Session identity/path, lazy Memory/Todo/Exploration opens, typed errors, permission/settlement/cancellation and source-compatible feature-on/off SDK. Inventory Desktop Create/Existing/unbound read-only, no Desktop migration. Excludes E3b, E4, STORE-002 F, ServerHost, providers/SQL/schema/default behavior and protected authority changes. |
-| Claimed At | 2026-11-20 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | ARCH-035 E4 only. Cross-host conformance tests, dependency audit, public contract documentation and acceptance evidence for #897. |
+| Claimed At | 2026-12-22 |
 | Source Issue | #897 |
-| Governance Claim PR | #995 |
+| Governance Claim PR | #1466 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | I320 E0/E1/ADR-104 #936 accepted; STORE-002 E #956 Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`; E2 #979 Completion Commit `21589346d99263c5675ad0b648df684801d2e861` with native CI #4412 8/8 and independent API/SDK review; I330 owner-first #987 merged `9f07fc6b8975939a4b54ddd40ba688fb9efa9f22` with docs CI #4455, independent review and CAS. #995 is governance-only: no E3a code/acceptance. Claim/activation require exact-head docs CI, both validators, independent Host/API/non-overlap review, single-maintainer authorization and merge-time CAS. |
-| Implementation PR | E3a partial #996 (merged `51b6e54`) and #998 (merged `ce6c56d`); #1010 merged `d1b565e` startup reconciliation; #1029 merged `3393ca29` selector evidence; #1035 merged `1158b61b` Memory first-query evidence; #1057 merged `801e70df` default-host/interactive evidence; #1061 merged `1febce83` SDK permission evidence; #1082 merged `7503314e` CLI actor permission/rebind evidence |
-| Last Updated | 2026-11-30 |
-| Handoff / Release Condition | I334 E3a remains Active / Review until default startup and permission/fault/cancel/receipt parity are validated with exact-head CI and independent review; E3b Desktop, E4, STORE-002 F, ServerHost and #897 closure separately gated. |
+| Authorization Evidence | [#1466](https://github.com/wjhuang88/talos/pull/1466) proposes atomic activation after #1465. Effective only on main after independent review, CI, CAS and the maintainer’s merge decision. |
+| Implementation PR | None |
+| Last Updated | 2026-12-22 |
+| Handoff / Release Condition | Require all #897 gates, independent API and security review, native exact-head evidence and owner-first closeout. Keep unresolved cases open. No Server work or Desktop extraction. |
+
+## I409 E4 scope — 2026-12-22
+
+I409 E4 Active / Claimed under #1466 on merge only. Cross-host acceptance for #897. Keep #897 open until verified closeout. The [I409 plan](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) governs final verification. STORE-002 A–F closed under #1207. Historical references to pending #670 work are superseded. Preserve #1463 ownership under I408. No production migration, Server activation or Desktop split.
+
+## I407 Desktop acceptance — 2026-12-22
+
+I407 E3b Complete / Closed under #1456 at `4de38c6a`. At E3b handoff #897 was released for a separate E4 claim. No Desktop extraction.
+
+I407 Completion Commit: 4de38c6ac9b059f78394716db1f3193d76489952
+
+Retain Desktop RuntimeBuilder composition under ADR-104. The linked I407 record covers Create, Existing, unbound, display history, task-scoped hooks and Todo, failure and shutdown. #1462 closes the test gaps. CI #6100 passed 12/12. STORE-002 F and ServerHost remain separate. Earlier handoffs below are historical.
+
+The [I334 record](../../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) retains prior #995 authorization and implementation evidence.
 
 ## Requirement and value
 
@@ -213,3 +227,27 @@ Current reviewed inventory baseline: `c74e40946442a1bab416aeb9acd2d0b15a43af7c`.
 | Desktop Create/Existing/unbound | Existing source inventory | Refresh inventory only; E3b separately claimed |
 
 Final gate: inspect current sources and test selection, verify exact-head locked workspace and external fixture, native named CLI/SDK tests, both validators and independent Host/API review. Explicitly resolve any remaining bounded E3a gap before assigning a pre-existing Completion Commit. No new production changes, scope transfer, gate waiver or completion in this evidence-only batch. Shared mirror reconciliation remains a separate owner-first closeout step. E3b/E4/STORE-002 F/ServerHost and parent #897 remain open.
+
+## I334 E3a closeout — 2026-12-22
+
+Completion Commit: 41b8d25f5408f9d7166505935de935d597870bc7
+
+I334 E3a Complete / Closed under #995. CLI/TUI and embedded SDK acceptance ends at `41b8d25f` (#1452). Parent #897 remains Open / Blocked / Released. E3b Desktop and E4 require separate claims. STORE-002 F and ServerHost remain separately gated.
+
+This decision supersedes earlier partial and pending assessments. Retain existing
+host composition under ADR-104. CLI/TUI selection and lease adoption, SDK binding
+and history semantics, permission fencing, cancellation, restart receipts and
+bounded provider recovery are covered by the evidence above. I377 supplies the
+lease-release prerequisite. No process-crash guarantee or production API change.
+
+[Host review and evidence](https://github.com/wjhuang88/talos/pull/1449) clarified
+canonical TUI startup and SDK history. The maintainer [confirmed the CLI log evidence](https://github.com/wjhuang88/talos/pull/1449#issuecomment-7919646757).
+[#1452](https://github.com/wjhuang88/talos/pull/1452) addressed the remaining Todo
+timing gap with an offline first prompt through Agent.run and a database check
+before direct repository access. Copilot reviewed that test separately.
+[CI #6079](https://github.com/wjhuang88/talos/actions/runs/50939413442) passed 12/12
+on `b2766d138c5dcd3858b61cb79124fd8e95396293`. Both
+[Windows](https://github.com/wjhuang88/talos/actions/runs/50939413442/job/157253556139)
+and [macOS](https://github.com/wjhuang88/talos/actions/runs/50939413442/job/157253556101)
+passed ten CLI actor/selection/startup tests, nine named SDK checks and
+`e3a_cli_todo_registration_preserves_callback_time_local_open`.

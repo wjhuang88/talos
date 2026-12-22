@@ -61,7 +61,7 @@ The first child combines the router and TUI integration into one runnable result
 | LANG-004-E | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
 | LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
 
-Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [receiving repository](https://github.com/wjhuang88/talos-plugins/issues/4) retains guest builds, packaging, signing and distribution evidence. The final #1189 milestone requires an installed, authorized session with the released bytes. No development directory experiment satisfies that gate.
+Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [receiving repository](https://github.com/wjhuang88/talos-plugins/issues/4) retains guest builds, packaging, signing and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).
 
 ## Explicit TUI progress on 2026-12-14
 

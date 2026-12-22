@@ -152,21 +152,6 @@ jobs:
           fi
           git diff --check "${base_sha}...HEAD"
 
-      - name: Compile changed macOS computer qualification probes
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          directory=plugins/computer/qualification/macos
-          sources=$(mktemp "$RUNNER_TEMP/swift-probes.XXXXXX")
-          trap 'rm -f "$sources"' EXIT
-          git diff --name-only -z --diff-filter=ACMRT "$BASE_SHA...HEAD" -- "$directory/*.swift" > "$sources"
-          while IFS= read -r -d '' source; do
-            swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
-          done < "$sources"
-
       - name: Reduced documentation validation
         if: needs.classify-changes.result == 'success' && needs.classify-changes.outputs.full_validation == 'false'
         shell: bash
@@ -257,21 +242,10 @@ jobs:
           # Leave room for the native workspace and Desktop build caches.
           cache-targets: false
           key: registry-only
-      - name: Optional language Plugin acceptance
-        # The registry-only cache leaves native and Wasm compilation on the runner.
+      - name: Install GitHub Release languages and verify the host consumers
         timeout-minutes: 35
         shell: bash
-        run: |
-          set -euo pipefail
-          rustup target add wasm32-unknown-unknown
-          rustup component add llvm-tools-preview
-          if ! brew list --versions llvm >/dev/null 2>&1; then
-            brew install llvm
-          fi
-          wasm_llvm_prefix=$(brew --prefix llvm)
-          export CC_wasm32_unknown_unknown="$wasm_llvm_prefix/bin/clang"
-          export AR_wasm32_unknown_unknown="$wasm_llvm_prefix/bin/llvm-ar"
-          bash scripts/validate_language_plugins.sh
+        run: bash scripts/validate_language_plugins.sh
 
   macos-desktop:
     name: macOS Desktop explicit feature

@@ -92,6 +92,22 @@ fn exclusions<'de, D: serde::Deserializer<'de>>(
     deserializer.deserialize_map(Unique)
 }
 
+/// Read just the operator's exclusion for a language, including when no managed
+/// package is installed. Never inspect publisher records or change the store.
+/// An unreadable, invalid or pending policy cannot establish that use is allowed.
+pub fn language_exclusion(
+    root: &Path,
+    language: Language,
+    cancelled: impl Fn() -> bool,
+) -> Result<Option<Exclusion>> {
+    super::guarded(Default::default(), cancelled, |guard| {
+        let bytes = super::discovery::policy_input(root, guard)?;
+        let policy = parse(bytes.as_deref())?;
+        guard.check()?;
+        Ok(policy.exclusions.get(language.id()).copied())
+    })
+}
+
 pub(super) fn read(root: &Path, guard: &Guard<'_>) -> Result<Option<Vec<u8>>> {
     let path = root.join(NAME);
     if local::file(&path)? {

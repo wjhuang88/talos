@@ -5225,6 +5225,108 @@ mod tests {
 
     #[cfg(feature = "local-storage")]
     #[tokio::test]
+    async fn i409_reopen_preserves_results_without_restoring_grants() {
+        for first_profile in [false, true] {
+            for reusable in [false, true] {
+                let home = tempfile::tempdir().expect("isolated home");
+                let workspace = tempfile::tempdir().expect("isolated workspace");
+                let profile =
+                    crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+                let manager = profile.custom_session_manager();
+                let key = "i409-grants";
+                let session = manager.create_or_open_session(key).expect("seed session");
+                let executions = Arc::new(AtomicUsize::new(0));
+                let args = serde_json::json!({"message": "same action"});
+                for resumed in [false, true] {
+                    let records = Arc::new(StdMutex::new(Vec::new()));
+                    let choice = if resumed {
+                        ApprovalChoice::Deny
+                    } else if reusable {
+                        ApprovalChoice::AlwaysApprove
+                    } else {
+                        ApprovalChoice::ApproveOnce
+                    };
+                    let mut provider = MockProvider::new()
+                        .with_tool_call("record_write", args.clone())
+                        .with_response("settled");
+                    if !resumed {
+                        provider = provider
+                            .with_tool_call("record_write", args.clone())
+                            .with_response("settled");
+                    }
+                    let handler = RecordingApprovalHandler::new(choice, records.clone());
+                    let builder = RuntimeBuilder::new()
+                        .workspace_root(workspace.path())
+                        .provider(Arc::new(provider))
+                        .approval_handler(Arc::new(handler))
+                        .tool(Arc::new(RecordingWriteTool {
+                            executions: executions.clone(),
+                        }));
+                    // Cross the binding boundary in both directions on the same transcript.
+                    let builder = if first_profile != resumed {
+                        builder
+                            .durable_session_from_custom_local_profile(&profile, key)
+                            .expect("profile binding")
+                    } else {
+                        let direct = manager.create_or_open_session(key).expect("direct binding");
+                        assert_eq!(direct.id(), session.id());
+                        builder.durable_session(direct)
+                    };
+                    let mut runtime = builder.build_async().await.expect("build runtime");
+                    let prompts: &[&str] = if resumed {
+                        &["new request"]
+                    } else {
+                        &["first request", "second request"]
+                    };
+                    tokio::time::timeout(Duration::from_secs(30), async {
+                        for &prompt in prompts {
+                            runtime.submit(prompt).await.expect("submit");
+                            let status = collect_until_turn_completed(&mut runtime)
+                                .await
+                                .expect("turn completion");
+                            assert!(matches!(
+                                status,
+                                TurnCompletionStatus::Success { final_text, .. }
+                                    if final_text == "settled"
+                            ));
+                        }
+                        runtime.shutdown().await.expect("shutdown");
+                    })
+                    .await
+                    .expect("bounded turns and shutdown");
+
+                    let records = records.lock().expect("approval records");
+                    assert_eq!(records.len(), if reusable || resumed { 1 } else { 2 });
+                    for record in records.iter() {
+                        assert_eq!(record.tool_name, "record_write");
+                        assert_eq!(record.arguments, args);
+                    }
+                    assert_eq!(executions.load(Ordering::SeqCst), 2);
+                    let history = session.read_messages().expect("original transcript");
+                    let results: Vec<_> = history
+                        .iter()
+                        .filter_map(|message| match message {
+                            Message::Tool { result } => Some(result),
+                            _ => None,
+                        })
+                        .collect();
+                    assert_eq!(results.len(), if resumed { 3 } else { 2 });
+                    for result in &results[..2] {
+                        assert!(!result.is_error);
+                        assert_eq!(result.content, "recorded: same action");
+                    }
+                    if resumed {
+                        assert!(results[2].is_error);
+                        let denied = &results[2].content;
+                        assert!(denied.contains("Permission denied: approval denied"));
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
     async fn i334_durable_sdk_binding_preserves_permission_decisions() {
         for explicit in [false, true] {
             for approval in [

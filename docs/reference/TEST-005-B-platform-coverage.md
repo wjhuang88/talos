@@ -19,7 +19,7 @@ toolchain for its native validation jobs.
 | Linux Desktop explicit feature | Installs native display/font libraries and Bubblewrap; runs `cargo test -p talos-sandbox --features bwrap_installed --locked`, then Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; this is not a Linux workspace-wide build or test lane. |
 | macOS Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Windows Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
-| macOS language plugins | `scripts/validate_language_plugins.sh` builds Rust and Python guests for `wasm32-unknown-unknown`, tests the plugin workspace, verifies guests with `talos-plugin` features `wasm` and `wasm,code-intelligence`, and runs installed-plugin tests for TUI, tools, and CLI with `plugin-acceptance`. | Full validation path; omitted for reduced documentation validation. |
+| macOS language plugins | `scripts/validate_language_plugins.sh` downloads both pinned GitHub Release language packages with the built CLI into a disposable profile, checks direct CLI and TUI use, verifies guests with `talos-plugin` features `wasm` and `wasm,code-intelligence`, and runs installed-plugin tests for TUI, tools, and CLI with `plugin-acceptance`. | Full validation path; omitted for reduced documentation validation. |
 
 The `Format + Check + Clippy + Test` and `Windows Rust workspace` jobs are result gates, not
 additional native execution lanes: they run on Ubuntu and require the applicable macOS or Windows

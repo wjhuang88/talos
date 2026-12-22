@@ -1,6 +1,6 @@
 # Manage local Bundles offline
 
-Use a source build before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
+Use Talos v0.12.0-preview.3 before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
 
 ```sh
 talos bundle list
@@ -12,9 +12,19 @@ Use an absolute, operator-controlled directory for `STORE`. The default is `~/.t
 
 In a running TUI, use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) for a private view of one language. It follows the session's store and checks the active provider independently of the installed selection. This build has an empty publisher list. Use `/plugins` for the full inventory.
 
+## Direct language downloads
+
+After [adding a language](LANGUAGE-DOWNLOAD.md#add-a-github-release), `talos bundle list` includes a separate `direct_languages` array when direct files are present or unreadable. Inspect the language, version, `valid` (static checks), `enabled` (valid and clear of local exclusions) and `publisher_verified` (always false). This does not prove a successful guest call. The managed rows, `status` and any explicit `list --root` describe the separate signed store.
+
+Talos stores whole files as `~/.talos/release-languages/rust.tbnd` and `python.tbnd`. Keep the profile private and free of links. Only one writer per language can replace or remove a file at a time. A remaining lock file is normal. No startup operation downloads a replacement.
+
+- Use `--no-saved-languages` for one invocation. Any explicit `--plugin` or `--use-language` also bypasses all direct and saved selections.
+- Otherwise a direct selection takes precedence over a saved signed choice of that language. A broken direct file reports an error and suppresses that signed choice. Reinstall with `talos bundle add rust` or `talos bundle add python`. Existing operator exclusions block installation and new sessions. Resolve unclear policy before retrying.
+- To stop using a direct file, close affected sessions and run `talos bundle remove rust` or `talos bundle remove python`. This leaves the other language and the signed store intact. A previously saved signed choice may resume on the next startup. Clearing an exclusion can also make an existing direct file usable again. Remove it first if that is unwanted.
+
 ## Inspect a native file
 
-Use a source build and a regular local file in a directory you control. Keep the file and directory stable while checking. Choose the expected target from the build record, even when inspecting a different platform. For example, to check a Windows x64 package from Linux, run
+Use a regular local file in a directory you control. Keep the file and directory stable while checking. Choose the expected target from the build record, even when inspecting a different platform. For example, to check a Windows x64 package from Linux, run
 
 ```sh
 talos bundle inspect-native --target x86_64-pc-windows-msvc demo.tbnd
@@ -30,11 +40,11 @@ Only `inspect-native` lets you specify a different target. Installation chooses 
 
 ## Check recorded helper messages
 
-Use `talos bundle check-protocol --capability test.computer exchange.bin` with a current source build. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
+Use `talos bundle check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.3. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
 
 ## Read the report
 
-`list` prints JSON for managed sources only. It includes Rust and Python even when absent, plus any other local IDs and operator exclusions. A combined test package keeps its own ID. The TUI adds current session observations to `/plugins` alongside the existing loaded package and MCP sections. Open **Settings** in [Desktop live mode](../../crates/talos-desktop/README.md) to check the default managed store. Choose **Refresh** after changing it. The [SDK](RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) requires an explicit feature and root.
+The following fields describe the managed inventory in `list`. It includes Rust and Python even when absent, plus any other local IDs and operator exclusions. A combined test package keeps its own ID. The TUI adds current session observations to `/plugins` alongside the existing loaded package and MCP sections. Open **Settings** in [Desktop live mode](../../crates/talos-desktop/README.md) to check the default managed store. Choose **Refresh** after changing it. The [SDK](RUNTIME-SDK-CONTRACT.md#local-bundle-discovery) requires an explicit feature and root.
 
 | Field | Interpretation |
 |---|---|
@@ -97,7 +107,7 @@ the task. Close or switch tasks to release the pinned versions and choose again.
 
 ## Choose an installed language
 
-Use v0.12.0-preview.2 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
+Use v0.12.0-preview.3 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
 
 ```sh
 talos bundle session rust
