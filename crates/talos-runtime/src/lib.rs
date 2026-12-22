@@ -5225,6 +5225,133 @@ mod tests {
 
     #[cfg(feature = "local-storage")]
     #[tokio::test]
+    async fn i409_reopen_restores_parallel_results_before_fresh_approval() {
+        struct ReplayProbe {
+            requests: mpsc::UnboundedSender<Vec<Message>>,
+            provider: MockProvider,
+        }
+
+        #[async_trait]
+        impl LanguageModel for ReplayProbe {
+            async fn stream(
+                &self,
+                messages: &[Message],
+            ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+                self.requests.send(messages.to_vec()).expect("capture");
+                self.provider.stream(messages).await
+            }
+        }
+
+        let call = |id: &str, text: &str| ToolCall {
+            id: id.into(),
+            name: "record_write".into(),
+            input: serde_json::json!({"message": text}),
+        };
+        let result = |id: &str, content: &str, is_error| Message::Tool {
+            result: MessageToolResult {
+                tool_use_id: id.into(),
+                content: content.into(),
+                is_error,
+            },
+        };
+        let batch = [
+            Message::User {
+                content: "previous batch".into(),
+            },
+            Message::Assistant {
+                content: String::new(),
+                reasoning: None,
+                tool_calls: vec![call("long", &"x".repeat(160)), call("short", "y")],
+            },
+            result("short", "prior failure", true),
+            result("long", "prior success", false),
+        ];
+
+        for explicit in [false, true] {
+            let home = tempfile::tempdir().expect("isolated home");
+            let workspace = tempfile::tempdir().expect("isolated workspace");
+            let profile = crate::local_storage::LocalStorageProfile::under_home_dir(home.path());
+            let manager = profile.custom_session_manager();
+            let key = "i409-parallel";
+            let seed = manager.create_or_open_session(key).expect("seed session");
+            let id = seed.id();
+            seed.commit_turn("prior", &batch, &Default::default())
+                .expect("persist parallel results");
+            drop(seed);
+
+            let (requests, mut inputs) = mpsc::unbounded_channel();
+            let args = serde_json::json!({"message": "fresh write"});
+            let probe = ReplayProbe {
+                requests,
+                provider: MockProvider::new()
+                    .with_tool_call("record_write", args.clone())
+                    .with_response("settled"),
+            };
+            let records = Arc::new(StdMutex::new(Vec::new()));
+            let handler = RecordingApprovalHandler::new(ApprovalChoice::Deny, records.clone());
+            let executions = Arc::new(AtomicUsize::new(0));
+            let builder = RuntimeBuilder::new()
+                .workspace_root(workspace.path())
+                .provider(Arc::new(probe))
+                .tool(Arc::new(RecordingWriteTool {
+                    executions: executions.clone(),
+                }))
+                .approval_handler(Arc::new(handler));
+            let builder = if explicit {
+                builder
+                    .durable_session_from_custom_local_profile(&profile, key)
+                    .expect("profile binding")
+            } else {
+                let session = manager
+                    .get_session_by_external_id(key)
+                    .expect("read binding")
+                    .expect("existing task");
+                builder.durable_session(session)
+            };
+            tokio::time::timeout(Duration::from_secs(30), async {
+                let mut runtime = builder.build_async().await.expect("reopen runtime");
+                runtime.submit("next action").await.expect("submit");
+                let status = collect_until_turn_completed(&mut runtime)
+                    .await
+                    .expect("turn completion");
+                assert!(matches!(
+                    status,
+                    TurnCompletionStatus::Success { final_text, .. } if final_text == "settled"
+                ));
+                runtime.shutdown().await.expect("shutdown");
+            })
+            .await
+            .expect("bounded resume");
+
+            let first = inputs.try_recv().expect("first provider request");
+            assert!(first.windows(batch.len()).any(|window| window == batch));
+            assert_eq!(executions.load(Ordering::SeqCst), 0);
+            let records = records.lock().expect("approval records");
+            assert_eq!(records.len(), 1);
+            assert_eq!(records[0].tool_name, "record_write");
+            assert_eq!(records[0].arguments, args);
+            let reopened = manager
+                .get_session_by_external_id(key)
+                .expect("read binding")
+                .expect("task retained");
+            assert_eq!(reopened.id(), id);
+            let history = reopened.read_messages().expect("durable messages");
+            assert!(history.starts_with(&batch));
+            let results: Vec<_> = history
+                .iter()
+                .filter_map(|message| match message {
+                    Message::Tool { result } => Some(result),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(results.len(), 3);
+            assert!(results[2].is_error);
+            assert!(results[2].content.contains("Permission denied"));
+        }
+    }
+
+    #[cfg(feature = "local-storage")]
+    #[tokio::test]
     async fn i409_reopen_preserves_results_without_restoring_grants() {
         for first_profile in [false, true] {
             for reusable in [false, true] {
