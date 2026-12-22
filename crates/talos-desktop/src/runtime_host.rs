@@ -2699,6 +2699,104 @@ mod tests {
         assert!(reopened.read_messages().expect("read history").is_empty());
     }
 
+    struct I407HistoryProbe {
+        requests: mpsc::UnboundedSender<Vec<String>>,
+    }
+
+    #[async_trait::async_trait]
+    impl LanguageModel for I407HistoryProbe {
+        async fn stream(
+            &self,
+            messages: &[talos_runtime::Message],
+        ) -> talos_runtime::ProviderResult<talos_runtime::Receiver<AgentEvent>> {
+            let prompts = messages
+                .iter()
+                .filter_map(|message| match message {
+                    talos_runtime::Message::User { content } => Some(content.clone()),
+                    _ => None,
+                })
+                .collect();
+            self.requests.send(prompts).expect("record model input");
+            MockProvider::new()
+                .with_response("resumed")
+                .stream(messages)
+                .await
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn i407_restore_caps_display_but_preserves_model_history() {
+        let workspace = TestWorkspace::new();
+        let root = workspace.0.join(".talos").join("desktop-sessions");
+        let key = "desktop-long-history";
+        let history: Vec<_> = (0..202).map(|i| format!("history-{i:03}")).collect();
+        let session = talos_session::DurableSession::open_or_create(&root, key)
+            .expect("create durable history fixture");
+        for content in &history {
+            session
+                .session()
+                .append(&talos_runtime::Message::User {
+                    content: content.clone(),
+                })
+                .expect("seed user message");
+        }
+        drop(session);
+
+        let (requests, mut inputs) = mpsc::unbounded_channel();
+        let provider = Arc::new(I407HistoryProbe { requests });
+        let mut host = RuntimeHost::start_with(
+            move || Ok((provider, 128_000, false, None)),
+            workspace.0.clone(),
+            Some(DurableBinding {
+                computer: None,
+                root,
+                external_id: key.into(),
+                mode: DurableOpenMode::Existing,
+            }),
+        )
+        .expect("start existing task");
+
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            let first = host.recv().await.expect("restore event");
+            let RuntimeOutput::HistoryRestored { entries } = first else {
+                panic!("expected history, got {first:?}");
+            };
+            let display: Vec<_> = history
+                .iter()
+                .take(200)
+                .map(|content| format!("user: {content}"))
+                .collect();
+            assert_eq!(entries, display);
+
+            host.try_send(RuntimeCommand::Submit("continue task".into()))
+                .expect("submit");
+            loop {
+                match host.recv().await.expect("turn event") {
+                    RuntimeOutput::Completed { status } => {
+                        assert_eq!(status, TerminalStatus::Success);
+                        break;
+                    }
+                    RuntimeOutput::Error(error) => panic!("turn failed: {error}"),
+                    RuntimeOutput::HistoryRestored { .. } => panic!("duplicate restore"),
+                    _ => {}
+                }
+            }
+            let mut expected = history;
+            expected.push("continue task".into());
+            assert_eq!(inputs.try_recv().expect("model request"), expected);
+            host.try_send(RuntimeCommand::Shutdown).expect("shutdown");
+            loop {
+                match host.recv().await.expect("shutdown event") {
+                    RuntimeOutput::Stopped => break,
+                    RuntimeOutput::Error(error) => panic!("shutdown failed: {error}"),
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .expect("bounded restore, turn and shutdown");
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn configured_host_persists_transcript_to_workspace_session() {
         let workspace = TestWorkspace::new();
