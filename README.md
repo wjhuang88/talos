@@ -45,7 +45,7 @@ inspect, extend, and operate from their own machine. It combines a terminal UI, 
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
-This workspace targets [`v0.12.0-preview.2`](docs/releases/v0.12.0-preview.2.md).
+This workspace targets [`v0.12.0-preview.3`](docs/releases/v0.12.0-preview.3.md).
 The installers on `main` select the [latest stable release](https://github.com/wjhuang88/talos/releases/latest)
 by default. To try the preview, first check [GitHub Releases](https://github.com/wjhuang88/talos/releases)
 for your platform and use the [pinned install commands](#install). Older installer scripts
@@ -151,8 +151,8 @@ does not itself perform dynamic LanguageProvider loading or Bundle installation.
 
 ### Check and install language bundles
 
-With a current source build, [add the language you need](docs/reference/LANGUAGE-DOWNLOAD.md).
-Each command requests one versioned 0.3.0 preview from GitHub Releases and selects it for future CLI and TUI sessions.
+In this preview, [add the language you need](docs/reference/LANGUAGE-DOWNLOAD.md).
+Each `add` command requests one versioned 0.3.0 preview from GitHub Releases and selects it for future CLI and TUI sessions.
 
 ```sh
 talos bundle add rust
@@ -165,25 +165,25 @@ Both languages can be active together. Startup works offline. Use `--no-saved-la
 or `talos bundle remove python` to remove one direct download. Existing sessions keep their own bytes.
 The guest can process matching source. This path relies on GitHub and your local profile.
 It checks the package and ABI **without verifying the publisher**. No key setup, Python or external downloader is required.
-The prebuilt v0.12.0-preview.2 predates `bundle add`.
+Preview 2 lacks `bundle add`. Normal startup downloads no language packages.
 
-In a source build, run [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
+Run [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
 to see file extensions, aliases used by the text library, available grammars and recognized download IDs.
 Add `--json` for scripts. The command works offline without a project, model or configuration.
 For example, the current build recognizes `.yaml` files but has no direct YAML grammar.
 
 The [standalone Plugin Test Kit](crates/talos-plugin-testkit/README.md) checks explicit language
-directories and portable `.tbnd` files from a source build. Use `validate` for static integrity checks
+directories and portable `.tbnd` files. Use `validate` for static integrity checks
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
-candidates from source and use a fresh test store. The [v0.12.0-preview.2 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes the standalone Kit.
+candidates from source and use a fresh test store. The [v0.12.0-preview.3 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.3) includes the standalone Kit.
 
 For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)
-in a source build. It checks the file and every declared tool offline, without installing or
+in the preview. It checks the file and every declared tool offline, without installing or
 running them. The report leaves the publisher unverified.
 To check a synthetic exchange offline, use [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
-in a current source build. The standalone Kit from the same source accepts the same recording.
+in this preview. The standalone Kit accepts the same recording.
 
 For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
 add `--native` to `bundle verify`, `install` or `rollback`. Talos picks the exact OS, CPU and ABI
@@ -196,7 +196,7 @@ the direct release and confirm the displayed installation to download it. Esc re
 
 #### Existing signed commands
 
-For an approved publisher, the panel in a source build shows both the package version
+For an approved publisher, the panel shows both the package version
 and the exact release URL before you go online. A renewed index can still offer the same
 package. Review the signed details before you confirm installation.
 
@@ -217,17 +217,17 @@ use `--source github` with the exact version and independent root fingerprint. T
 one verified asset redirect automatically. Omit `--mirror` on this route.
 The [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) and
 [Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0)
-0.3.0 developer previews work with v0.12.0-preview.2. Use a separate private store with
+0.3.0 developer previews also support signed downloads. Use a separate private store with
 `--root "$STORE"`. Confirm the initial root independently for each language and check
 [expiration and renewal](docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases).
 Startup does not fetch languages. Talos has no built-in production root.
 
-If the publisher renews the index in a new release, a source build accepts
+If the publisher renews the index in a new release, this preview accepts
 `--source github --release 0.3.1 --version 0.3.0` on `bundle download` to install the
 exact 0.3.0 package from that 0.3.1 snapshot. Confirm the current release independently.
-In v0.12.0-preview.2 the tag version must match the package version.
+Preview 2 requires the tag and package versions to match.
 
-In a source build, run `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
+Run `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
 to [review a renewal or withdrawal](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)
 for an installed language. Choose the release containing the signed index. Review the effect on
 saved choices before approving. The command fetches only metadata.
@@ -249,7 +249,7 @@ fingerprint and exact package digests with the author through an independent cha
 Maintainers can [review the two initial developer preview applications offline](docs/reference/OFFLINE-BUNDLES.md#review-a-preview-publisher-offline)
 with the optional Rust example. Its private decisions leave installed trust and permissions unchanged.
 
-In a source build, preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
+Preview a [local exclusion](docs/reference/LOCAL-BUNDLES.md#record-exclusions)
 with `talos bundle policy talos-language-rust disabled`. Review the destination, ID and change,
 then repeat with `--approve SHA256` using the displayed digest. Use `removed` to remember a
 removal decision without deleting files, or `clear` to lift the exclusion. Even if you clear
@@ -293,7 +293,7 @@ still apply. The first permitted symbol query initializes the matching guest.
 
 ## Current Release Boundary
 
-`v0.12.0-preview.2` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.12.0-preview.3` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
@@ -329,7 +329,8 @@ Available in this preview:
 - MCP tools via stdio, SSE, and Streamable HTTP transports.
 - Explicit local read-only WASM packages via repeatable `--plugin DIRECTORY`; packages remain
   confined, permission-wrapped, provenance-bearing, and absent unless selected by the operator.
-- Signed `.tbnd` packages for Rust and Python with separate installation and selection.
+- On-demand Rust and Python packages from GitHub Releases. `talos bundle add` selects a language
+  for future sessions without verifying its publisher. Signed installations still require separate selection.
   Run `talos bundle list` for an offline inventory. The standalone Plugin Test Kit has its own assets.
 - Initial Rust embedding facade in the `talos-runtime` crate.
 
@@ -362,12 +363,12 @@ and set the full tag explicitly. Back up `~/.talos` and any separate bundle stor
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.2 sh
+  | TALOS_VERSION=v0.12.0-preview.3 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.2'
+$env:TALOS_VERSION = 'v0.12.0-preview.3'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -407,14 +408,21 @@ Windows ARM64 artifacts are not published yet.
 
 ### Cargo Install Status
 
-The preview targets GitHub Releases. The command below installs the latest available
-stable registry version. Check `cargo info talos-cli` for availability.
+Cargo installs the latest stable version by default.
 
 ```bash
 cargo install talos-cli --bin talos --locked
 ```
 
-For a local source checkout:
+To try this preview after it appears on [crates.io](https://crates.io/crates/talos-cli), pin the exact version.
+The standalone Kit is optional.
+
+```bash
+cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.3'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'
+```
+
+To install from a local checkout, run the following command.
 
 ```bash
 cargo install --path crates/talos-cli --bin talos --locked
@@ -747,7 +755,7 @@ The model picker and catalog browser show the effective protocol and its source.
 [wire-protocol configuration and migration](docs/reference/PROVIDER-PROTOCOLS.md) for precedence,
 model overrides and the required pre-1.0 minor public-enum migration.
 
-On `main`, [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
+In this preview, [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
 keeps a tool's ID and name when a later argument fragment sends empty placeholders.
 Gateways must supply an index on every fragment of parallel calls.
 
@@ -1272,7 +1280,7 @@ talos --plugin /path/to/plugin-package
 ```
 
 Repeat `--plugin` for multiple packages. `/plugins` reports the packages that successfully loaded
-and their registered capabilities. Source builds also report managed files independently of this flag.
+and their registered capabilities. The preview also reports managed files independently of this flag.
 
 With a source build and two trusted [development directories](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests), try
 
@@ -1350,7 +1358,7 @@ mode.
 | `/status` | Show session info (model, token usage) |
 | `/compact` | Unreleased TUI/inline: compact model context without rewriting original history; active turns defer until a complete tool-batch boundary or turn completion |
 | `/auto`, `/auto on`, `/auto off` | Show or change bounded auto-assistance for this session only |
-| `/plugins` | Show loaded plugins, registered capabilities and local Bundle diagnostics in source builds |
+| `/plugins` | Show loaded plugins, registered capabilities and local Bundle diagnostics |
 | `/mcp` | Show MCP server status and observed tool provenance |
 | `/skills` | List available runtime skills and active state |
 | `/skills activate <name>` | Activate one Skill body for subsequent provider requests |
@@ -1684,7 +1692,7 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.2
+./scripts/release_preflight.sh v0.12.0-preview.3
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
@@ -1694,7 +1702,7 @@ The release workflow uses native Linux, macOS and Windows runners.
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.2.md) for compatibility details.
+lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.3.md) for compatibility details.
 
 ## Project Status
 

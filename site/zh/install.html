@@ -39,7 +39,7 @@
     <main id="main" class="talos-main">
       <header class="talos-lead">
         <h1>安装</h1>
-        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.2</code> 时，请先在
+        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.3</code> 时，请先在
           <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
           确认对应平台的附件已发布，再按下方示例指定完整标签。请使用本页的新版安装器，旧脚本可能自动选中预览版。</p>
       </header>
@@ -64,12 +64,12 @@
         </p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.2 sh
+  | TALOS_VERSION=v0.12.0-preview.3 sh
 ~/.talos/bin/talos --version</code></pre>
         </div>
         <p>Windows x86_64 PowerShell：</p>
         <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.2'
+          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.3'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION</code></pre>
@@ -173,10 +173,13 @@ talos --config-set providers.anthropic.api_key_env=ANTHROPIC_API_KEY</code></pre
 
       <section>
         <h2>使用 Cargo 安装</h2>
-        <p>此命令安装 crates.io 当前提供的稳定版。预览版请通过 GitHub Releases 获取。
+        <p>此命令安装 crates.io 当前提供的稳定版。
           本地编译需要平台构建工具，仓库固定使用 Rust 1.99.0。</p>
         <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked
 talos --version</code></pre></div>
+        <p>试用预览版时，请先在 <a href="https://crates.io/crates/talos-cli">crates.io</a> 确认版本已发布。第二条命令用于安装可选的独立测试工具。</p>
+        <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.3'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'</code></pre></div>
         <p>Cargo 默认安装到 <code>~/.cargo/bin</code>，请确保该目录在 PATH 中。若启动了其他安装版本，可在 Windows 用 <code>where.exe talos</code>、Unix 用 <code>command -v talos</code> 检查。</p>
       </section>
       <section>
@@ -212,9 +215,14 @@ talos --version</code></pre></div>
 
       <section>
         <h2>按需下载和离线安装语言包</h2>
-        <p>在预览版中运行 <code>talos bundle download --help</code> 查看如何单独获取 Rust 或 Python 包。先指定 HTTPS 仓库、确切版本和独立核实的根指纹，预览签名元数据。确认后才会下载所选文件。普通启动不会下载语言包。尚未提供生产根或正式地址。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">按需下载指南</a>。</p>
-        <p>离线安装只接受签名的 <code>.tbnd</code> 文件。旧 ZIP 候选需要重新打包，并使用新的测试目录。可用命令包括 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
-        <p>预览版可用 <code>talos bundle list</code> 离线检查托管插件包。重启后也可在 TUI 输入 <code>/plugins</code> 或打开 Desktop 实时模式的“设置”查看。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">本地发现与排除设置</a>。</p>
+        <p>按需执行一条或两条安装命令。每条只从 GitHub Releases 下载对应语言的 0.3.0 便携包，供后续会话使用。普通启动不会下载语言包。</p>
+        <div class="talos-codeblock"><pre><code>talos bundle add rust
+talos bundle add python
+talos bundle list</code></pre></div>
+        <p>重启后，CLI 和 TUI 离线检查本地文件，首次使用时才加载对应的 WASM 模块。无需 Python 解释器。加 <code>--no-saved-languages</code> 可跳过本次加载，用 <code>talos bundle remove python</code> 移除一个直接下载的包。</p>
+        <p><strong>直接下载不验证发布者身份。</strong>语言模块能收到匹配的源码。请使用私有目录，并保留 HTTPS 所需的系统 CA 证书。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">按需下载指南</a>。</p>
+        <p>如需使用独立的签名流程，可运行 <code>talos bundle download --help</code> 查看选项。离线安装只接受签名的 <code>.tbnd</code> 文件。旧 ZIP 候选需要重新打包，并使用新的测试目录。可用命令包括 <code>talos bundle verify</code>、<code>install</code>、<code>status</code> 和 <code>rollback</code>。先通过独立可信渠道核实根指纹，再核对并批准本次操作。安装不会激活插件。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">离线安装与恢复指南</a>。</p>
+        <p>预览版可用 <code>talos bundle list</code> 离线检查直接下载的包与托管包。重启后也可在 TUI 输入 <code>/plugins</code> 或打开 Desktop 实时模式的“设置”查看。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">本地发现与排除设置</a>。</p>
       </section>
 
       <section>
