@@ -1,6 +1,6 @@
 # Check recorded helper messages offline
 
-This command is available in current source builds of Talos and the [Plugin Test Kit](../../crates/talos-plugin-testkit/README.md). The published v0.12.0-preview.2 binaries predate it. Either program can check the file on its own. Use synthetic data and a private, stable directory on a trusted local filesystem. The checker reads one regular file, rejects a final symlink or special file, and uses a cooperative 30-second deadline. Individual filesystem calls can block.
+Talos and the [Plugin Test Kit](../../crates/talos-plugin-testkit/README.md) include this command in v0.12.0-preview.3. The v0.12.0-preview.2 binaries predate it. Either program can check the file on its own. Use synthetic data and a private, stable directory on a trusted local filesystem. The checker reads one regular file, rejects a final symlink or special file, and uses a cooperative 30-second deadline. Individual filesystem calls can block.
 
 Create a small example with the Rust standard library. Save the following as `example.rs` in an empty directory. Only the example generator needs a compiler.
 

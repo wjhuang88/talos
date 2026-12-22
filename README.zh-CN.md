@@ -38,7 +38,7 @@ Talos 是一个 Rust 原生的本地编码 Agent，面向希望在自己机器�
 运行时的开发者。它提供终端 UI、模型提供商适配、会话历史、内置编码工具、显式权限控制、
 运行时 Skills、MCP/RPC 集成和项目治理支持，同时保持默认本地、边界清晰、可审计。
 
-当前工作区面向 [`v0.12.0-preview.2` 预览版](docs/releases/v0.12.0-preview.2.md)。
+当前工作区面向 [`v0.12.0-preview.3` 预览版](docs/releases/v0.12.0-preview.3.md)。
 `main` 上的安装器默认选择[最新稳定版](https://github.com/wjhuang88/talos/releases/latest)。
 试用预览版时，请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases)
 确认对应平台的文件已发布，再按[安装说明](#安装)指定完整标签。旧安装脚本可能会自动选中预览版。
@@ -70,13 +70,14 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ## 当前 Release 边界
 
-`v0.12.0-preview.2` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
+`v0.12.0-preview.3` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
 插件市场、浏览器自动化控制面或自主后台守护进程。
 
 本次预览版包含以下能力。
 
 - TUI、inline 和 print 运行模式。
-- 可独立安装和选择的 Rust、Python 签名 `.tbnd` 语言包。用 `talos bundle list` 离线检查本地清单。
+- 用 `talos bundle add` 从 GitHub Releases 按需安装 Rust 或 Python，并为后续会话选择该语言包。
+  这种方式不验证发布者。签名安装仍需另行选择。用 `talos bundle list` 离线检查本地清单。
   插件作者可单独下载 Plugin Test Kit。
 - TUI 模式下默认启动只读 loopback dashboard；成功后会在仅用于显示的 TUI Logo 区域给出
   完整、可复制的纯文本本地 URL。普通宽度占一行，窄宽度会完整换行而不截断；启动失败仍
@@ -135,12 +136,12 @@ iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.2 sh
+  | TALOS_VERSION=v0.12.0-preview.3 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.2'
+$env:TALOS_VERSION = 'v0.12.0-preview.3'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -176,14 +177,21 @@ Windows ARM64 产物暂未发布。
 
 ### Cargo Install 状态
 
-预览版通过 GitHub Releases 分发。以下命令安装 crates.io 当前可用的稳定版，
-可用 `cargo info talos-cli` 查询版本。
+Cargo 默认安装 crates.io 当前提供的稳定版。
 
 ```bash
 cargo install talos-cli --bin talos --locked
 ```
 
-本地源码 checkout 可使用：
+试用预览版时，请先在 [crates.io](https://crates.io/crates/talos-cli) 确认版本已发布，再指定完整版本号。
+第二条命令用于安装可选的独立测试工具。
+
+```bash
+cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.3'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'
+```
+
+要从本地源码安装，请运行以下命令。
 
 ```bash
 cargo install --path crates/talos-cli --bin talos --locked
@@ -240,7 +248,7 @@ talos config unset providers.my-gateway.api_key --confirm     # 仅清除 API ke
 
 ### 按需下载和离线安装语言插件包
 
-当前源码版支持[从 GitHub Releases 直接获取语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。按需执行一条或两条安装命令，每条只下载对应语言的 0.3.0 预览包。
+本预览版支持[从 GitHub Releases 直接获取语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。按需执行一条或两条安装命令，每条只下载对应语言的 0.3.0 预览包。
 
 ```sh
 talos bundle add rust
@@ -252,9 +260,9 @@ talos bundle list
 加 `--no-saved-languages` 可跳过本次加载。执行 `talos bundle remove python` 可移除一个直接下载的包，已有会话不受影响。
 
 直接下载依赖 GitHub 和本地用户目录。Talos 会检查文件格式和兼容性，**不验证发布者身份**。隔离的语言模块可处理匹配的源码。
-无需密钥、Python 或外部下载器。已发布的 v0.12.0-preview.2 尚无 `bundle add` 命令。
+无需密钥、Python 或外部下载器。预览版 2 尚无 `bundle add` 命令。普通启动不会下载语言包。
 
-源码版可用 [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
+可用 [`talos diagnostics languages`](docs/reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#inspect-this-build)
 查看文件扩展名、语言别名、当前构建可用的语法和下载命令识别的包 ID。脚本可加 `--json`。
 该命令可离线运行，无需项目、模型或配置。例如，当前构建能识别 `.yaml` 文件，但没有直接启用 YAML 语法。
 查看已安装的包请用 `talos bundle list`。
@@ -268,23 +276,23 @@ talos bundle list
 
 #### 既有签名流程与离线工具
 
-发布者获批后，源码构建的面板会在联网前显示包版本和确切的发布地址。索引续签后仍可提供原版本的包。
+发布者获批后，语言面板会在联网前显示包版本和确切的发布地址。索引续签后仍可提供原版本的包。
 先确认联网查看签名信息，核对后再单独确认安装。
 
 Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
 使用 Python 语言包无需安装 Python 解释器。
 
-要[离线检查原生包](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)，可在源码构建中运行
+要[离线检查原生包](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)，可在本预览版中运行
 `talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`。
 把目标改成该包预期的平台。命令核对包内程序、工具和服务的格式及摘要，不安装、不运行，也不验证发布者身份。
-在当前源码构建中，还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
-离线检查模拟消息记录。同一版源码构建的独立 Test Kit 也支持该检查。已发布的 v0.12.0-preview.2 尚无此命令。
+还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
+离线检查模拟消息记录。本版独立 Test Kit 也支持该检查。
 
 已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
 Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
 不同平台请使用不同的私有存储目录，旧版 Talos 无法读取新的原生包记录。
 
-源码构建可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
+可用 `talos bundle download rust --version 0.3.0 --source "$BASE" --root-sha256 "$PIN"`
 [按需获取单个语言包](docs/reference/LANGUAGE-DOWNLOAD.md)。Python 使用 `python` 和自己的 HTTPS 仓库、根指纹。
 第一次调用只取签名元数据。核对完整预览后，用相同参数加 `--approve` 和确认摘要，仅安装所选语言，已有合格文件会复用。
 要优先使用大陆站点，把它填在 `--source`。也可以在预览和确认两次命令中都加上
@@ -296,11 +304,11 @@ Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安
 Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--mirror`。
 目前尚无正式插件包或预置生产根。普通启动不会下载语言包。
 
-如果发布者只续签了索引，源码构建可在 `bundle download` 中分别指定发布版本和包版本。
+如果发布者只续签了索引，本预览版可在 `bundle download` 中分别指定发布版本和包版本。
 例如 `--source github --release 0.3.1 --version 0.3.0` 从 0.3.1 的签名索引中选择 0.3.0 的包。
-请通过独立渠道确认当前发布版本。已发布的 v0.12.0-preview.2 仍要求这两个版本一致。
+请通过独立渠道确认当前发布版本。预览版 2 要求这两个版本一致。
 
-源码构建可用 `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
+可用 `talos bundle refresh rust --source github --release "$RELEASE" --root-sha256 "$PIN"`
 [查看已安装语言包的续期或撤回](docs/reference/OFFLINE-BUNDLES.md#refresh-an-installed-language)。
 请填写签名索引所在的发布版本。刷新只下载元数据，确认前请核对它对已保存选择的影响。
 
@@ -309,8 +317,8 @@ Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--m
 升级会保留上一版，显式回退会重新验签。安装不会激活插件或授予权限。
 详见[离线安装与恢复指南](docs/reference/OFFLINE-BUNDLES.md)。
 
-源码构建可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
-重启后也可在 TUI 输入 `/plugins`，或打开 Desktop 实时模式的“设置”查看版本、校验结果和排除记录。
+可用 `talos bundle list` [离线查看已安装的插件包](docs/reference/LOCAL-BUNDLES.md)，无需配置模型。
+在 TUI 输入 `/plugins` 可查看当前会话和本地清单。Desktop 实时模式的“设置”只显示托管包及其排除记录。
 发现插件不会自动下载、启用或授予权限。
 
 用 `talos bundle status talos-language-rust --publisher` [离线核对发布者](docs/reference/LOCAL-BUNDLES.md#check-the-publisher-offline)。
@@ -336,7 +344,7 @@ Talos 会自动处理一次经过校验的附件跳转。此方式不支持 `--m
 `talos --tui --use-language rust="$RUST_SHA" --use-language python="$PYTHON_SHA"`。
 只需一种语言时省略另一项。显式参数只影响本次运行。
 
-源码构建还支持[记住语言包](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language)。
+本预览版还支持[记住语言包](docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language)。
 请先升级共用默认目录的所有客户端，旧版本无法读取迁移后的记录。
 运行 `talos bundle prepare-choice rust`，核对预览并在同一命令后加 `--approve SHA256` 完成迁移。
 再单独预览并确认 `talos bundle remember rust`。将 `rust` 换成 `python` 可单独选择 Python。
@@ -422,7 +430,7 @@ Talos 也支持在 provider 或模型级配置 `protocol = "openai-responses"`�
 模型级覆盖和公共枚举的 pre-1.0 minor 版本迁移要求见
 [协议配置与迁移说明](docs/reference/PROVIDER-PROTOCOLS.md)。
 
-`main` 分支的 [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
+本预览版的 [Chat Completions](docs/reference/PROVIDER-PROTOCOLS.md#chat-completions-tool-calls)
 会在参数续片使用空占位时保留已知的工具调用 ID 和名称。并行调用时，网关须为每个分片提供索引。
 
 模型使用不同 HTTP API 根地址时，可同时设置
@@ -660,7 +668,7 @@ TUI 中可用的斜杠命令：
 | `/quit`、`/exit` | 退出 Talos |
 | `/status` | 显示会话信息（模型、token 用量） |
 | `/compact` | 未发布，TUI/inline：压缩模型上下文，保留原始历史；在完整工具批次边界或回合结束后执行 |
-| `/plugins` | 显示已加载的本地插件包及其注册能力，源码版另显示本地插件包诊断 |
+| `/plugins` | 显示已加载的插件包、注册能力和本地诊断信息 |
 | `/mcp` | 显示 MCP 服务状态和已观察到的工具来源 |
 | `/skills` | 列出运行时可用技能和当前激活状态 |
 | `/skills activate <name>` | 激活一个 Skill 主体，加入后续模型请求上下文 |
@@ -815,7 +823,7 @@ TUI 中的批准结果会保留对应工具名；临时 `Calling tools...` 兼�
 talos --plugin /path/to/plugin-package
 ```
 
-多个包可重复传入 `--plugin`。`/plugins` 显示成功加载的包和已注册能力。源码版还会单独列出托管目录中的插件包，无需传入 `--plugin`。
+多个包可重复传入 `--plugin`。`/plugins` 显示成功加载的包和已注册能力。本版还会单独列出托管目录中的插件包，无需传入 `--plugin`。
 
 使用源码构建的 Talos 和两个可信的[语言开发包目录](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests)，可运行以下命令
 
@@ -1012,7 +1020,7 @@ GitHub Release 工作流由 tag 触发：
 创建 tag 前，请运行与 CI 和 Release workflow 相同的预检：
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.2
+./scripts/release_preflight.sh v0.12.0-preview.3
 ```
 
 仓库通过 `rust-toolchain.toml` 固定 Rust/Clippy 工具链；不要使用其他工具链直接发布。
@@ -1021,7 +1029,7 @@ GitHub Release 工作流由 tag 触发：
 
 post-v0.2.0 加固素材集中在
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。实际可用下载以 GitHub Releases 为准。
-兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.2.md)。
+兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.3.md)。
 
 ## 项目状态
 

@@ -6,7 +6,7 @@
     <title>能力 — Talos</title>
     <meta
       name="description"
-      content="Talos v0.12.0-preview.2 预览版提供的内置编码工具、斜杠命令、运行时 Skills、MCP 传输，以及 talos-runtime 可嵌入 facade。"
+      content="Talos v0.12.0-preview.3 预览版提供的内置编码工具、斜杠命令、运行时 Skills、MCP 传输，以及 talos-runtime 可嵌入 facade。"
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
@@ -40,7 +40,7 @@
       <header class="talos-lead">
         <h1>能力</h1>
         <p>
-          Talos v0.12.0-preview.2 预览版提供内置编码工具、无参数 provider/模型选择器、
+          Talos v0.12.0-preview.3 预览版提供内置编码工具、无参数 provider/模型选择器、
           面向确认支持视觉输入模型的显式本地图片附件、运行时 Skills、MCP stdio 工具、只读 loopback dashboard，以及
           <code>talos-runtime</code> 可嵌入 facade。
         </p>
@@ -135,7 +135,8 @@
             <tr><td><code>/quit</code>, <code>/exit</code></td><td>退出 Talos</td></tr>
             <tr><td><code>/status</code></td><td>显示会话信息（模型、token 用量）</td></tr>
             <tr><td><code>/auto</code>、<code>/auto on</code>、<code>/auto off</code></td><td>查看或修改当前会话的有界 Auto 辅助；见<a href="docs.html#modes">行为与限制</a></td></tr>
-            <tr><td><code>/plugins</code></td><td>列出显式加载的本地插件包与能力</td></tr>
+            <tr><td><code>/plugins</code></td><td>列出已加载的插件、能力和本地包诊断信息</td></tr>
+            <tr><td><code>/language rust</code>、<code>/language python</code></td><td>离线查看当前语言提供者，有可用下载时可确认安装供后续会话使用</td></tr>
             <tr><td><code>/mcp</code></td><td>列出 MCP server 状态与已观察到的工具来源</td></tr>
             <tr><td><code>/skills</code></td><td>列出可用运行时 skills 及激活状态</td></tr>
             <tr><td><code>/skills activate &lt;name&gt;</code></td><td>激活一个 Skill 主体，用于后续 provider 请求</td></tr>

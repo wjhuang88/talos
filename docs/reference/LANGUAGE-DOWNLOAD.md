@@ -2,7 +2,7 @@
 
 ## Add a GitHub Release
 
-Use a current Talos source build. Run just the command for the language you want, or both for a mixed project. No model setup is necessary.
+Use [Talos v0.12.0-preview.3](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.3) or a current source build. Run just the command for the language you want, or both for a mixed project. No model setup is necessary.
 
 ```sh
 talos bundle add rust
@@ -18,7 +18,7 @@ Start a new CLI or TUI session. Talos reads the selected files offline and initi
 
 ## Earlier signed downloads
 
-Talos v0.12.0-preview.2 and current source builds can retrieve one signed, portable language package over HTTPS before you set up a model. You choose the language and review the exact offer. Installation never enables a plugin, runs a guest, changes a permission or selects a language for a session. Normal startup, help and the SDK do not download these files.
+Both v0.12.0-preview.2 and v0.12.0-preview.3 can retrieve one signed, portable language package over HTTPS before you set up a model. You choose the language and review the exact offer. Installation never enables a plugin, runs a guest, changes a permission or selects a language for a session. Normal startup, help and the SDK do not download these files.
 
 The [GitHub Releases route](#use-github-releases) supports the two 0.3.0 developer previews. The installed publisher list is empty. Authenticate the publisher and initial root independently and use a separate private preview store. The [producer’s CI files](https://github.com/wjhuang88/talos-plugins/blob/41d9ac7cee3fe34f26836d36205d5e02992ebac6/README.md#generate-a-signed-test-repository) use disposable roots. Never use those roots for published packages. v0.11.7 predates the download command.
 
@@ -28,7 +28,7 @@ Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and co
 
 In an interactive Talos session, select `/language` from the slash menu and enter `rust` or `python`. You can also type `/language rust` or `/language python` directly. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. Opening the panel stays offline.
 
-On a current source build, if the default store has no managed installation, conflict or exclusion and the language has no bound provider, the panel can offer a direct GitHub Release. With a built-in, press **E** to view the offer. Check the version, release URL and warning about publisher verification. Read the whole page and type the displayed six digits followed by Enter to install for **future sessions**. Press Esc to skip. Use `/language rust retry` or `/language python retry` to revisit a skipped offer. On a small terminal, use Page Down and Page Up. A late cancellation cannot undo a completed replacement.
+In v0.12.0-preview.3, if the default store has no managed installation, conflict or exclusion and the language has no bound provider, the panel can offer a direct GitHub Release. With a built-in, press **E** to view the offer. Check the version, release URL and warning about publisher verification. Read the whole page and type the displayed six digits followed by Enter to install for **future sessions**. Press Esc to skip. Use `/language rust retry` or `/language python retry` to revisit a skipped offer. On a small terminal, use Page Down and Page Up. A late cancellation cannot undo a completed replacement.
 
 ### Signed catalog
 
@@ -43,7 +43,7 @@ The following choices require an approved record in the host and a clean absence
 3. Check the signed version, portable ABI, publisher, sites, destination, new trust, expiry, cache status, size and hashes. A new code confirms installation. The result identifies the supplying site. The package stays inactive. The panel rejects pasted approvals. If the session changes, the terminal loses focus or a tool needs approval, the panel cancels the request and discards the preview. Press Esc to dismiss the interruption. Until then, typing cannot answer a tool prompt or enter chat.
 4. Esc cancels pending work. A completed installation remains on disk. Check `talos bundle status` for the ID after an interruption. Authenticated trust can survive a failed transfer. Use the manual procedure below to resume from that state with a fresh preview.
 
-In a source build, the GitHub address in the panel can end in `-v0.3.1/` while the package line says `0.3.0`. For example, the publisher may have renewed the index in release 0.3.1. Only the exact 0.3.0 package in the approved record can be installed. The panel checks the same release again when you confirm. It stops if the package is missing or withdrawn and never searches other tags. A GitHub source has no alternate. The [manual command](#use-github-releases) requires an explicit `--release` for different versions.
+In v0.12.0-preview.3, the GitHub address in the panel can end in `-v0.3.1/` while the package line says `0.3.0`. For example, the publisher may have renewed the index in release 0.3.1. Only the exact 0.3.0 package in the approved record can be installed. The panel checks the same release again when you confirm. It stops if the package is missing or withdrawn and never searches other tags. A GitHub source has no alternate. The [manual command](#use-github-releases) requires an explicit `--release` for different versions.
 
 The host uses Rust libraries for transport, verification and installation. No Python interpreter, Node.js, shell command or external unpacker is required. Keep the operating system's CA certificates available for HTTPS. On Linux, v0.12.0-preview.2 can also fail during model client startup without those certificates, even with a loopback provider. Ordinary startup, highlighting, symbol searches, `/plugins` and noninteractive runs never ask for these choices.
 
@@ -58,7 +58,7 @@ Each language has its own signed repository, initial root and version history. O
 
 ## Preview and approve
 
-Use the [prebuilt CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) or build with `cargo build --locked -p talos-cli`. These Bash examples use a private test directory. Set `BASE` to the direct HTTPS base of the Rust repository, `PIN` to its independently authenticated root fingerprint and `STORE` to an absolute private local path. The default without `--root` is `~/.talos/bundles`. Follow the [private store requirements](OFFLINE-BUNDLES.md#prepare-a-private-rehearsal).
+Use the [prebuilt CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.3) or build with `cargo build --locked -p talos-cli`. These Bash examples use a private test directory. Set `BASE` to the direct HTTPS base of the Rust repository, `PIN` to its independently authenticated root fingerprint and `STORE` to an absolute private local path. The default without `--root` is `~/.talos/bundles`. Follow the [private store requirements](OFFLINE-BUNDLES.md#prepare-a-private-rehearsal).
 
 ```bash
 TALOS=./target/debug/talos
@@ -97,7 +97,7 @@ args=(rust --version "$VERSION" --source github --root-sha256 "$PIN" --root "$ST
 
 Check that the preview names `https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v<VERSION>/` with the exact version substituted. You may supply that base directly. For Python, use `python`, its own pin and version, and expect `bundle-talos-language-python-v<VERSION>`. Neither a moving `latest` alias nor a mirror is accepted. The repository address grants no publisher trust. After reviewing the offer, follow the [approval steps](#preview-and-approve) with the same arguments.
 
-A publisher can renew the signed index in a new release while keeping an earlier package. With a source build, choose the current release separately. For example, if the 0.3.1 index still lists 0.3.0, use the following preview instead.
+A publisher can renew the signed index in a new release while keeping an earlier package. With v0.12.0-preview.3, choose the current release separately. For example, if the 0.3.1 index still lists 0.3.0, use the following preview instead.
 
 ```bash
 args=(rust --source github --release 0.3.1 --version 0.3.0 --root-sha256 "$PIN" --root "$STORE")
@@ -106,7 +106,7 @@ args=(rust --source github --release 0.3.1 --version 0.3.0 --root-sha256 "$PIN" 
 
 Check that `preview.source` ends in `bundle-talos-language-rust-v0.3.1/` and `preview.download.file` names the hash-prefixed `talos-language-rust-0.3.0-portable.tbnd`. Obtain the current release and root fingerprint independently. An empty store has no history to distinguish an older, unexpired signed index from the current one. The host never chooses a replacement for a withdrawn version. A blocked preview can authorize trust progress alone.
 
-Use exact `X.Y.Z` numbers. The optional `--release` requires `--source github` without a mirror. Omitting it, specifying a GitHub URL directly or using v0.12.0-preview.2 requires the tag version to match the package version. With the preview binary you can also [install from a restored signed repository offline](OFFLINE-BUNDLES.md#verify-and-install).
+Use exact `X.Y.Z` numbers. The optional `--release` requires `--source github` without a mirror. Omitting it, specifying a GitHub URL directly or using v0.12.0-preview.2 requires the tag version to match the package version. With either preview you can also [install from a restored signed repository offline](OFFLINE-BUNDLES.md#verify-and-install).
 
 After reviewing the complete preview, set `APPROVAL` to its digest and repeat the command with the same arguments. Changing the release or the package version requires a new approval.
 

@@ -15,7 +15,7 @@ separately distributed asset and must not be counted as a default parser footpri
 
 ## Inspect this build
 
-Use a source build to check local support before choosing a package.
+Use Talos v0.12.0-preview.3 to check local support before choosing a package.
 
 ```sh
 talos diagnostics languages
@@ -52,7 +52,7 @@ For direct releases, [add Rust or Python](LANGUAGE-DOWNLOAD.md#add-a-github-rele
 
 ### Saved signed packages
 
-Source builds can [remember an exact installation](LOCAL-BUNDLES.md#remember-an-installed-language) for later sessions in every workspace. After a separate record migration and approval, startup checks the saved package offline. The first matching request initializes it. Use `--no-saved-languages` for a one-time bypass. Any `--plugin` or `--use-language` bypasses all saved choices for that invocation.
+The preview can [remember an exact installation](LOCAL-BUNDLES.md#remember-an-installed-language) for later sessions in every workspace. After a separate record migration and approval, startup checks the saved package offline. The first matching request initializes it. Use `--no-saved-languages` for a one-time bypass. Any `--plugin` or `--use-language` bypasses all saved choices for that invocation.
 
 For one invocation, [review each signed selection](LOCAL-BUNDLES.md#choose-an-installed-language)
 with `talos bundle session rust` or `talos bundle session python`. Check its initial root
