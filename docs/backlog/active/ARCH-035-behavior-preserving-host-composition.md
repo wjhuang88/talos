@@ -4,10 +4,10 @@
 |---|---|
 | Story ID | ARCH-035 |
 | Source Issue | [#897](https://github.com/wjhuang88/talos/issues/897) |
-| Status | Blocked / Released — #897 Open, E3b and E4 unclaimed |
+| Status | Active / Claimed — I407 E3b only, #897 Open |
 | Priority | P1 — blocking architectural prerequisite for SERVER-001 / SERVER-001-C implementation |
 | Type | Architecture / Runtime Composition / Equivalence Migration |
-| Selected Iteration | [I334](../../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) — Complete / Closed, no active successor |
+| Selected Iteration | [I407](../../iterations/I407-arch-035-e3b-desktop-host-parity.md) — Desktop host parity |
 | Parent / consumer | [SERVER-001](SERVER-001-serve-connect-protocol-adapters.md) / #142; [SERVER-001-C](SERVER-001-C-standalone-server-host-composition.md) / #361 |
 | Depends On | [STORE-002](STORE-002-storage-capability-contracts.md) / #670: accepted capability/domain seam; RUNTIME-001 SDK compatibility |
 | Coordinates | SESSION-009 / #46; SESSION-011 / #612; DATA-002 / #141; SERVER-002 / #360 |
@@ -19,18 +19,24 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Released |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
-| Executing Agent | ChatGPT / GPT-6 |
-| Work Slice | ARCH-035 E3a only: deterministic CLI/TUI canonical AppServerSession and embedded SDK RuntimeBuilder local host-composition parity and justified no-op/direct-delegate decisions; preserve startup reconciliation, existing Session identity/path, lazy Memory/Todo/Exploration opens, typed errors, permission/settlement/cancellation and source-compatible feature-on/off SDK. Inventory Desktop Create/Existing/unbound read-only, no Desktop migration. Excludes E3b, E4, STORE-002 F, ServerHost, providers/SQL/schema/default behavior and protected authority changes. |
-| Claimed At | 2026-11-20 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | ARCH-035 E3b only. Characterize existing Desktop RuntimeBuilder composition and verify local durable and unbound behavior with deterministic tests. |
+| Claimed At | 2026-12-22 |
 | Source Issue | #897 |
-| Governance Claim PR | #995 |
+| Governance Claim PR | #1456 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | I320 E0/E1/ADR-104 #936 accepted; STORE-002 E #956 Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`; E2 #979 Completion Commit `21589346d99263c5675ad0b648df684801d2e861` with native CI #4412 8/8 and independent API/SDK review; I330 owner-first #987 merged `9f07fc6b8975939a4b54ddd40ba688fb9efa9f22` with docs CI #4455, independent review and CAS. #995 is governance-only: no E3a code/acceptance. Claim/activation require exact-head docs CI, both validators, independent Host/API/non-overlap review, single-maintainer authorization and merge-time CAS. |
-| Implementation PR | E3a partial #996 (merged `51b6e54`) and #998 (merged `ce6c56d`); #1010 merged `d1b565e` startup reconciliation; #1029 merged `3393ca29` selector evidence; #1035 merged `1158b61b` Memory first-query evidence; #1057 merged `801e70df` default-host/interactive evidence; #1061 merged `1febce83` SDK permission evidence; #1082 merged `7503314e` CLI actor permission/rebind evidence; #1381 SDK integration and #1452 Todo timing (see acceptance record below) |
+| Authorization Evidence | [#1456](https://github.com/wjhuang88/talos/pull/1456) proposes atomic claim and activation after #1455. Effective only upon maintainer merge to main following independent review, successful CI and CAS. |
+| Implementation PR | None |
 | Last Updated | 2026-12-22 |
-| Handoff / Release Condition | I334 E3a Complete / Closed under #995. CLI/TUI and embedded SDK acceptance ends at `41b8d25f` (#1452). Parent #897 remains Open / Blocked / Released. E3b Desktop and E4 require separate claims. STORE-002 F and ServerHost remain separately gated. |
+| Handoff / Release Condition | Require accepted Desktop fixtures, Host/API review and owner-first closeout. Stop for new authority, public API or migration decisions. E4 and Desktop extraction excluded. |
+
+## I407 Desktop scope — 2026-12-22
+
+I407 E3b Active / Claimed under #1456 on merge only. Desktop host parity within #897. E4 remains unclaimed. No repository split. Retain ADR-104 ownership and existing RuntimeBuilder behavior. Verify Create, Existing, unbound, history, hooks, Todo and release before deciding whether any delegation is equivalent. STORE-002 F and ServerHost remain separate. The dated I334 handoff below predates this selection.
+
+The [I334 record](../../iterations/I334-arch-035-e3a-cli-sdk-host-parity.md) retains prior #995 authorization and implementation evidence.
 
 ## Requirement and value
 
