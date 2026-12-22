@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Require actual passing I334 SDK tests, not merely a successful Cargo exit."""
+"""Require actual passing I334/I409 SDK tests, not merely a successful Cargo exit."""
 import subprocess
 import sys
 
 TESTS = (
+    "tests::i409_reopen_preserves_results_without_restoring_grants",
     "tests::i334_sdk_local_profile_preserves_selected_turn_receipts",
     "tests::i334_durable_sdk_binding_preserves_permission_decisions",
     "tests::i334_sdk_durable_shutdown_interrupts_active_turn",
@@ -29,9 +30,9 @@ def main():
     lines = result.stdout.splitlines()
     missing = [name for name in TESTS if lines.count(f"test {name} ... ok") != 1]
     if missing:
-        print(f"Missing unique passing I334 tests: {missing}", file=sys.stderr)
+        print(f"Missing unique passing I334/I409 tests: {missing}", file=sys.stderr)
         return 1
-    print(f"I334 named SDK acceptance: {len(TESTS)}/{len(TESTS)} passed")
+    print(f"I334/I409 named SDK acceptance: {len(TESTS)}/{len(TESTS)} passed")
     return 0
 
 
