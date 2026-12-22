@@ -1909,6 +1909,13 @@ visible; distinguish passed assertions from independently emitted evidence.
 - Prevention: Share immutable registry/download caches, rather than build outputs across worktrees.
 - Promoted to rule/check: none; recorded in the I306 build/validation invocation contract.
 
+2026-12-22 follow-up for I406. Even in one worktree, rebuilding while a test uses
+`std::env::current_exe()` to launch a child can replace its executable. On Linux the old
+process then sees a path ending in ` (deleted)` and the child launch fails with ENOENT.
+A minimal replacement reproduced this. The four interruption and lock tests passed
+from an unchanged executable and again in full preflight. Serialize rebuilds with
+self-spawning tests or give concurrent checks separate target directories.
+
 ## 2026-10-26 - End HTTP readers at semantic stream terminals
 
 - Trigger: I306 Responses stream lifecycle audit after green cross-platform CI.

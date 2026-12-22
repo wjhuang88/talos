@@ -1,6 +1,8 @@
 # PLUGIN-002 Official plugin bundle delivery
 
-Status: In Progress (cross-repository delivery)
+Status: Complete
+
+Completion Commit: 56b45f39cbb36f14336d3860eb6c740c4685838a
 
 Source: [GitHub Issue #1189](https://github.com/wjhuang88/talos/issues/1189)
 
@@ -13,7 +15,9 @@ On 2026-12-21 the maintainer narrowed [#1189](https://github.com/wjhuang88/talos
 3. Keep Browser at the existing [#9 handoff](https://github.com/wjhuang88/talos-plugins/issues/9). Future Browser implementation, live Computer qualification and host composition stay with their domain owners. These feature milestones are separate from moving the existing implementation.
 4. Defer publisher trust, keys and signatures including the existing predevelopment to [#1447](PLUGIN-003-publisher-trust.md) and [plugin #80](https://github.com/wjhuang88/talos-plugins/issues/80). Distribution platform selection, mirrors and mainland qualification stay with [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81). None blocks migration. Preserve existing signed clients, private state and public releases.
 
-The [I406 implementation](PLUGIN-002-AE-direct-releases.md#producer-handoff) is in Review. It replaces host guest production with consumption of the two public 0.3.0 files and moves Computer source and probe maintenance to the receiving workspace. See the [current commands](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release) and [recovery guide](../../reference/LOCAL-BUNDLES.md#direct-language-downloads).
+The [I406 implementation](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) merged in [#1451](https://github.com/wjhuang88/talos/pull/1451) at [`56b45f39`](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a). It replaces host guest production with consumption of the two public 0.3.0 files and moves Computer source and probe maintenance to the receiving workspace. See the [current commands](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release) and [recovery guide](../../reference/LOCAL-BUNDLES.md#direct-language-downloads).
+
+The [receiving record](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/migration.md) merged in [plugin #147](https://github.com/wjhuang88/talos-plugins/pull/147) at [`021ba1aa`](https://github.com/wjhuang88/talos-plugins/commit/021ba1aa7484e1e8bf8fc57d961826c3e8bde054). The [single-language workflow](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/README.md#build-and-check-one-language) and [Computer simulator](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/README.md#build-the-computer-helper) run without a Talos checkout. The migration closes on the revised scope above. The separate [first-setup intake](PLUGIN-002-I-official-starter-installation.md) still has an empty non-language starter set. No automatic download occurs. Languages stay on demand. The original Stage 0 claim remains Released. The I406 assignment under #1448 is Closed. Earlier requests below to keep this migration open or retain the old producers are historical.
 
 ## Original scope
 

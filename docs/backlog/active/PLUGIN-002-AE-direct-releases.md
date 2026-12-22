@@ -1,14 +1,16 @@
 # PLUGIN-002-AE Direct GitHub Releases delivery and producer cutover
 
-Status: Review
+Status: Complete
 
-[PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189). The maintainer requested a direct, usable installation path on 2026-12-21. This assignment and [I406](../../iterations/I406-direct-releases.md) take effect together only on main.
+Completion Commit: 56b45f39cbb36f14336d3860eb6c740c4685838a
+
+[PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189). The maintainer requested a direct, usable installation path on 2026-12-21. This assignment and [I406](../../iterations/I406-direct-releases.md) took effect together on main at `f0fd1fd5`.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PLUGIN-002-AE direct GitHub language delivery and migration of duplicate plugin producers |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1189 |
 | Governance Claim PR | #1448 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer requested this scope and authorized verified merges after independent Agent review. Record that decision separately from technical, API and security review. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1448](https://github.com/wjhuang88/talos/pull/1448) took effect at `f0fd1fd5`. [#1451](https://github.com/wjhuang88/talos/pull/1451) at [`56b45f39`](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a) records independent Agent technical, security and API approval of `d38e388d` and the sole maintainer’s separate decision authorizing verified merges. |
+| Implementation PR | #1451 |
 | Last Updated | 2026-12-22 |
 | Handoff / Release Condition | Verify direct download, offline use, recovery and equivalent producer coverage. Keep host contracts and independent product work with their owners. |
 
@@ -52,3 +54,11 @@ The ordinary 0.3.2 files from [#145](https://github.com/wjhuang88/talos-plugins/
 Run `bash scripts/validate_language_plugins.sh` on Linux or macOS. To repeat the migration exercise set `TALOS_DIRECT_TEST_SUCCESSOR` to the absolute path of the unpacked 0.3.2 development bundle directory. The test uses the same checked replacement and read functions with the successor version in its disposable profile. Production only selects the two public 0.3.0 assets. Replacing one language at a time and restoring both original files passed five mixed-version states, including real symbols, TUI highlighting, lazy initialization and retirement. The six existing host consumer checks passed before and after removing the duplicate producer, including permission denial. No production root, new key or service was used. Revert the host change through review if coverage fails.
 
 Review found two edge cases. A default store recorded for an existing choice must still allow a separate direct offer for the other language. A module exceeding the sandbox’s table count or initial element limit must fail before replacement. The regression cases also check that a guest which cannot initialize is retired.
+
+## Acceptance on 2026-12-22
+
+[#1451](https://github.com/wjhuang88/talos/pull/1451) at [`56b45f39`](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a) transferred the producer after [CI](https://github.com/wjhuang88/talos/actions/runs/50849459935) and [all five Kit builds](https://github.com/wjhuang88/talos/actions/runs/50849461060) passed on `d38e388dc870e6a8da02fc50f4aa789281a3a8ce`. The [macOS consumer job](https://github.com/wjhuang88/talos/actions/runs/50849459935/job/156944801261) fetched both public 0.3.0 packages directly from GitHub Releases. [Main CI](https://github.com/wjhuang88/talos/actions/runs/50859571562) passed on the merged implementation. All five downloaded executables matched their target, commit and record. In an isolated Linux x86_64 profile with no network or PATH, the new Kit passed validate, test and verify on the two public files, the two ordinary 0.3.2 files and their development directories. The other four downloads were checked statically here.
+
+The final Linux candidate passed the 44 CLI sessions, 13 isolated sessions and terminal checks described above, including bypass, failure and removal. Simultaneous first installs into an empty home with umask 002 kept private permissions. An active Rust writer excluded competing writers while Python could be removed. There was no signed store. Six host consumer checks, the five replacement states, Computer SDK fixture, MSVC cross-check, strict Clippy and full preflight passed with 6,275 passing workspace tests, zero failures, one existing parent-invoked fixture and both external consumers. Two unrelated Search claim warnings were unchanged.
+
+The [standalone language handoff](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/language-extraction.md#current-language-handoff) and [Computer transfer](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/computer-extraction.md#producer-transfer-on-2026-12-22) landed in [plugin #147](https://github.com/wjhuang88/talos-plugins/pull/147) at [`021ba1aa`](https://github.com/wjhuang88/talos-plugins/commit/021ba1aa7484e1e8bf8fc57d961826c3e8bde054). [Plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50939165008) retained both ordinary package bytes. In a network-isolated export at `90697170` without a Talos checkout, the single-language test suites passed 5 Rust and 6 Python cases. Both independent builds reproduced the same 0.3.2 files and passed the published Linux Kit checks. The current [CLI guide](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release) applies to builds containing #1451. No new release, keys, publisher admission, external service or live device qualification.
