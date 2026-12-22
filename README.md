@@ -45,7 +45,11 @@ inspect, extend, and operate from their own machine. It combines a terminal UI, 
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
-This workspace targets [`v0.12.0-preview.3`](docs/releases/v0.12.0-preview.3.md).
+This workspace targets [`v0.12.0-preview.4`](docs/releases/v0.12.0-preview.4.md).
+Reopening a session now restores saved parallel tool calls and their results even
+when the first input is long or contains Markdown fences. Existing histories
+need no conversion or tool replay.
+
 The installers on `main` select the [latest stable release](https://github.com/wjhuang88/talos/releases/latest)
 by default. To try the preview, first check [GitHub Releases](https://github.com/wjhuang88/talos/releases)
 for your platform and use the [pinned install commands](#install). Older installer scripts
@@ -177,7 +181,7 @@ directories and portable `.tbnd` files. Use `validate` for static integrity chec
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
-candidates from source and use a fresh test store. The [v0.12.0-preview.3 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.3) includes the standalone Kit.
+candidates from source and use a fresh test store. The [v0.12.0-preview.4 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.4) includes the standalone Kit.
 
 For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)
 in the preview. It checks the file and every declared tool offline, without installing or
@@ -294,7 +298,7 @@ still apply. The first permitted symbol query initializes the matching guest.
 
 ## Current Release Boundary
 
-`v0.12.0-preview.3` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.12.0-preview.4` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
@@ -364,12 +368,12 @@ and set the full tag explicitly. Back up `~/.talos` and any separate bundle stor
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.3 sh
+  | TALOS_VERSION=v0.12.0-preview.4 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.3'
+$env:TALOS_VERSION = 'v0.12.0-preview.4'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -419,8 +423,8 @@ To try this preview after it appears on [crates.io](https://crates.io/crates/tal
 The standalone Kit is optional.
 
 ```bash
-cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.3'
-cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'
+cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.4'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.4'
 ```
 
 To install from a local checkout, run the following command.
@@ -1693,7 +1697,7 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.3
+./scripts/release_preflight.sh v0.12.0-preview.4
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
@@ -1703,7 +1707,7 @@ The release workflow uses native Linux, macOS and Windows runners.
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.3.md) for compatibility details.
+lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.4.md) for compatibility details.
 
 ## Project Status
 
