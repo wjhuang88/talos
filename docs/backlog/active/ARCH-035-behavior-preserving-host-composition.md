@@ -4,10 +4,10 @@
 |---|---|
 | Story ID | ARCH-035 |
 | Source Issue | [#897](https://github.com/wjhuang88/talos/issues/897) |
-| Status | Blocked / Released — E3b Complete, #897 Open |
+| Status | Active / Claimed — I409 E4, #897 Open |
 | Priority | P1 — blocking architectural prerequisite for SERVER-001 / SERVER-001-C implementation |
 | Type | Architecture / Runtime Composition / Equivalence Migration |
-| Selected Iteration | [I407](../../iterations/I407-arch-035-e3b-desktop-host-parity.md) — Complete / Closed |
+| Selected Iteration | [I409](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) — cross-host acceptance |
 | Parent / consumer | [SERVER-001](SERVER-001-serve-connect-protocol-adapters.md) / #142; [SERVER-001-C](SERVER-001-C-standalone-server-host-composition.md) / #361 |
 | Depends On | [STORE-002](STORE-002-storage-capability-contracts.md) / #670: accepted capability/domain seam; RUNTIME-001 SDK compatibility |
 | Coordinates | SESSION-009 / #46; SESSION-011 / #612; DATA-002 / #141; SERVER-002 / #360 |
@@ -19,24 +19,28 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Released |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
-| Work Slice | ARCH-035 E3b only. Characterize existing Desktop RuntimeBuilder composition and verify local durable and unbound behavior with deterministic tests. |
+| Work Slice | ARCH-035 E4 only. Cross-host conformance tests, dependency audit, public contract documentation and acceptance evidence for #897. |
 | Claimed At | 2026-12-22 |
 | Source Issue | #897 |
-| Governance Claim PR | #1456 |
+| Governance Claim PR | #1466 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | #1456 activated E3b at `e62642eb`. Single-maintainer acceptance after Copilot review and native verification is recorded in the #1462 merge commit. |
-| Implementation PR | #1458 isolation, #1459 history, #1460 cancellation and restore failure, #1462 hook isolation and tool scope |
+| Authorization Evidence | [#1466](https://github.com/wjhuang88/talos/pull/1466) proposes atomic activation after #1465. Effective only on main after independent review, CI, CAS and the maintainer’s merge decision. |
+| Implementation PR | None |
 | Last Updated | 2026-12-22 |
-| Handoff / Release Condition | E3b delivered. Release the bounded claim. E4, STORE-002 F, ServerHost and Desktop extraction remain separately gated. |
+| Handoff / Release Condition | Require all #897 gates, independent API and security review, native exact-head evidence and owner-first closeout. Keep unresolved cases open. No Server work or Desktop extraction. |
+
+## I409 E4 scope — 2026-12-22
+
+I409 E4 Active / Claimed under #1466 on merge only. Cross-host acceptance for #897. Keep #897 open until verified closeout. The [I409 plan](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) governs final verification. STORE-002 A–F closed under #1207. Historical references to pending #670 work are superseded. Preserve #1463 ownership under I408. No production migration, Server activation or Desktop split.
 
 ## I407 Desktop acceptance — 2026-12-22
 
-I407 E3b Complete / Closed under #1456 at `4de38c6a`. Parent #897 remains Open / Blocked / Released. E4 requires a separate claim. No Desktop extraction.
+I407 E3b Complete / Closed under #1456 at `4de38c6a`. At E3b handoff #897 was released for a separate E4 claim. No Desktop extraction.
 
-Completion Commit: 4de38c6ac9b059f78394716db1f3193d76489952
+I407 Completion Commit: 4de38c6ac9b059f78394716db1f3193d76489952
 
 Retain Desktop RuntimeBuilder composition under ADR-104. The linked I407 record covers Create, Existing, unbound, display history, task-scoped hooks and Todo, failure and shutdown. #1462 closes the test gaps. CI #6100 passed 12/12. STORE-002 F and ServerHost remain separate. Earlier handoffs below are historical.
 

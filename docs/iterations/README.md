@@ -145,9 +145,13 @@ All four child implementations are merged, ending with Bedrock #1009.
 ## I321 / STORE-002 A/B — Complete / Closed (bounded slice)
 
 [I321](I321-store-002-capability-contract-foundation.md): governance #908 and implementation #909 merged; exactly seven typed capability IDs, metadata-only registry requests and authority inventory, no functional provider binding or local storage migration. #670 OPEN for C/D/E/F.
+## I409 / ARCH-035 E4 — cross-host acceptance
+
+[I409](I409-arch-035-e4-cross-host-acceptance.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I409 E4 Active / Claimed under #1466 on merge only. Cross-host acceptance for #897. Keep #897 open until verified closeout.
+
 ## I407 / ARCH-035 E3b — Complete / Closed
 
-[I407](I407-arch-035-e3b-desktop-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I407 E3b Complete / Closed under #1456 at `4de38c6a`. Parent #897 remains Open / Blocked / Released. E4 requires a separate claim. No Desktop extraction.
+[I407](I407-arch-035-e3b-desktop-host-parity.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I407 E3b Complete / Closed under #1456 at `4de38c6a`. At E3b handoff #897 was released for a separate E4 claim. No Desktop extraction.
 
 ## I334 / ARCH-035 E3a — Complete / Closed
 
