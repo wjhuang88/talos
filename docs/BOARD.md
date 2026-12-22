@@ -1,4 +1,4 @@
-[SESSION-012](backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is in **Review** under #1464 in [I408](iterations/I408-reopen-parallel-tools.md). Verify parallel tool history after reopening a session.
+[SESSION-012](backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **Complete** in [I408](iterations/I408-reopen-parallel-tools.md). [#1468](https://github.com/wjhuang88/talos/pull/1468) merged at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3). Reopened sessions retain recorded calls and results without replay.
 
 [I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
 
