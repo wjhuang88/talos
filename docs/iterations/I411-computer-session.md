@@ -1,6 +1,8 @@
 # I411 Managed Computer sessions
 
-Status: Review
+Status: Complete
+
+Completion Commit: 0d67b7ae99e1594670087718ac096201abc9e12f
 
 [COMPUTER-001-H](../backlog/active/COMPUTER-001-H-managed-session.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192) and [ADR-155](../decisions/155-computer-session.md) took effect together in #1481 at `7010991939d240502520fe2e41e338ac260e476c`.
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I411 local Computer TBND, supervised v1 session, explicit host approval, recovery and cross-repository acceptance |
@@ -16,8 +18,8 @@ Status: Review
 | Source Issue | #1192 |
 | Governance Claim PR | #1481 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer authorized independently reviewed, verified merges and the revised #1192 scope. Record independent Agent technical, security and API review separately from the decision under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [#1481](https://github.com/wjhuang88/talos/pull/1481) took effect at `70109919`. [Independent technical, security and API approval](https://github.com/wjhuang88/talos/pull/1483#issuecomment-7982637793) covered `5c928235`. The [sole maintainer decision](https://github.com/wjhuang88/talos/pull/1483#issuecomment-7983982993) authorized the verified merge. The maintainer assigned further device qualification and publication to plugin #10. |
+| Implementation PR | #1483 |
 | Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Reproduce authorized semantic input and no replay on an isolated Linux desktop. Record separate platform, release and recovery evidence. |
 
@@ -44,3 +46,13 @@ The [host claim](https://github.com/wjhuang88/talos/pull/1481) and [producer cla
 - Repeat the producer's `verify-session.sh` with this CLI, the tested local archive, trusted digest and embedding example. Check that logs contain all seven passing groups. Rebuild with the pinned toolchain if source changes. Repeat the two governance checks, complete preflight, MSVC test cross-check, native CI, applicable Kit checks and independent reviews before closure. Retain pending state on failure. The plugin owner retains release and the other two device checks.
 
 The isolated `computer-helper` suite initially rejected the changed native inventory. An independent protected review compared the Linux feature gates and the shell-only memory description with the base. The acquisition, transfer, release, unsafe and Windows audit bodies are unchanged. Recalculation agreed on entries 0 and 5 (`4291a4acc3e6b46d` and `f780897f2c787c92`). Only those expected values changed. Preserve mutation and CRLF coverage and repeat the review against the final commit.
+
+## Acceptance on 2026-12-23
+
+[PR #1483](https://github.com/wjhuang88/talos/pull/1483) merged `5c928235975ec9deaa95fdfe7eb92a60c5162ee8` onto `7010991939d240502520fe2e41e338ac260e476c` at [`0d67b7ae`](https://github.com/wjhuang88/talos/commit/0d67b7ae99e1594670087718ac096201abc9e12f). The [independent Agent review](https://github.com/wjhuang88/talos/pull/1483#issuecomment-7982637793) covered process ownership, the seven native inventory entries, grants, API compatibility and lost receipts. The [sole maintainer decision](https://github.com/wjhuang88/talos/pull/1483#issuecomment-7983982993) authorized this verified merge separately. We checked both parents and the resulting tree. The [producer](https://github.com/wjhuang88/talos-plugins/pull/149) merged `62965e06a1fe59ea1ff5f8b69afd9450840d65eb` at [`6f1875ad`](https://github.com/wjhuang88/talos-plugins/commit/6f1875ad31f5ba5f1175eac65e18d8d593e7c2d7). The v1 fixture trees still match.
+
+- Both governance validators, formatting, strict Clippy and `./scripts/release_preflight.sh` passed. The locked workspace run reported 6,297 top-level passes and three isolated child passes with no failures. The existing Git sentinel runs its own ignored child. The separate `computer-helper` suite passed 32 tests. The original policy, contract, provider and SDK checks passed 10, 5, 3 and 1 tests respectively. The four changed crates passed `cargo xwin check --locked --target x86_64-pc-windows-msvc --tests`.
+- [Native CI](https://github.com/wjhuang88/talos/actions/runs/51268483858) and [five Kit jobs](https://github.com/wjhuang88/talos/actions/runs/51268483696) passed. All five downloads matched their archive digests and exact executable records. Of these downloads, only the x86_64 Linux musl Kit ran here, with SHA-256 `4615f9365e13993efc9f9c36f1e6cc1e72727509fc50005ead90efdf5d6f9c5e`. It reproduced both live package inspection reports offline. The simulator stayed inactive across installation, upgrade and rollback. No downloaded helper ran.
+- We installed the CLI in a new temporary root with `cargo install --path crates/talos-cli --locked --offline --debug --root "$prefix" --bin talos`. SHA-256 was `244c20e3e786d65c81d9da1c9cf5e79f3363b4c0c31f627f5d83c320599b10bb`. Two runs from a clean producer export and a separate installed CLI run passed all seven groups above. A second build using the [Rust-only instructions](https://github.com/wjhuang88/talos-plugins/blob/6f1875ad31f5ba5f1175eac65e18d8d593e7c2d7/computer/README.md#use-a-local-linux-session) produced TBND `2fc0acde627bbf8677ca141ef2d936b4fd1e9000aa5ea9b20fd5e916266d24f5` and passed the same seven groups. The builds used different path remapping. Each had its own digest. We repeated all seven checks after merge. Python is confined to development checks.
+- Two standalone Rust 2024 consumers compiled offline from their own locked manifests. A caller using only the `computer-helper` feature on `talos-tools` rejected a different digest, a second selection, expired and cancelled calls. It honored a denial from an existing synchronous resolver. Shutdown left no pending effect. A second caller linked the plugin crate with `atspi` and ran the embedded GTK case in the seven-group test.
+- A separate check with no terminal confirmed that diagnostics left Computer unavailable by default and redirected recovery failed without creating session state. All device evidence here is limited to the local GNU x86_64 GTK session. Stop using the optional entry point if the platform, package or profile cannot be trusted. Preserve a pending marker and [reconcile](../reference/COMPUTER.md#recover-after-interruption) before starting over. The [receiving owner](https://github.com/wjhuang88/talos-plugins/issues/10) retains release and additional device qualification. [#1267](https://github.com/wjhuang88/talos/issues/1267) remains deferred.

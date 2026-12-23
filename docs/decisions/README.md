@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [155: Managed Computer session](155-computer-session.md) | On reviewed merge of #1481 | [I411](../iterations/I411-computer-session.md) restricts live helper execution to explicit operator selection and exact grants. |
+| [155: Managed Computer session](155-computer-session.md) | Accepted in #1481 | [I411](../iterations/I411-computer-session.md) restricts live helper execution to explicit operator selection and exact grants. |
 | [154: Inline image drops](154-inline-image-drops.md) | Accepted in #1480 | [I410](../iterations/I410-inline-attachment-markers.md) binds an explicit path paste to a validated inline image. |
 | [153: Direct GitHub Releases delivery](153-direct-releases.md) | Accepted | #1189 on-demand language installation and producer cutover. |
 | [152: Release signed store locks](152-signed-store-locks.md) | Accepted in #1444, implementation paused under #1447 | #1189 [I404](../iterations/I404-signed-store-locks.md) scopes explicit Unix unlock to the final owner in the acquiring process. |

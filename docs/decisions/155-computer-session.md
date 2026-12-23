@@ -1,6 +1,6 @@
 # ADR-155 Run a selected Computer backend on demand
 
-Status: Accepted on reviewed merge of [#1481](https://github.com/wjhuang88/talos/pull/1481) for [I411](../iterations/I411-computer-session.md).
+Status: Accepted in [#1481](https://github.com/wjhuang88/talos/pull/1481) for [I411](../iterations/I411-computer-session.md). The [Linux implementation](https://github.com/wjhuang88/talos/pull/1483) passed [installed host acceptance](../iterations/I411-computer-session.md#acceptance-on-2026-12-23).
 
 ## Composition and scope
 
