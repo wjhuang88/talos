@@ -1,6 +1,8 @@
 # I412 Computer in ordinary TUI chat
 
-Status: Review
+Status: Complete
+
+Completion Commit: 78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e
 
 [COMPUTER-002](../backlog/active/COMPUTER-002-tui-session.md) · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [ADR-156](../decisions/156-tui-computer.md)
 
@@ -8,7 +10,7 @@ Status: Review
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I412 opt-in Computer in ordinary TUI chat, exact GitHub asset and cache, application selection, one-use grants and lifecycle |
@@ -16,12 +18,12 @@ Status: Review
 | Source Issue | #1486 |
 | Governance Claim PR | #1488 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested ordinary TUI integration and authorized verified merges. Require independent technical, security and API review, exact candidate checks and a separate recorded decision under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, security and API reviews](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7996764835) approved `653b6351`. The [sole maintainer decision](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7998219982) authorized the verified merge under the shared account. |
+| Implementation PR | #1490 |
 | Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Verify the installed TUI and recovery on isolated Linux. Keep publication and additional devices with the producer. |
 
-The [claim and activation](https://github.com/wjhuang88/talos/pull/1488) took effect on main at `06e2b1ca0af94d88f7daad27addc3783e5683afc`. The implementation number will be recorded at closeout.
+The [claim and activation](https://github.com/wjhuang88/talos/pull/1488) took effect on main at `06e2b1ca0af94d88f7daad27addc3783e5683afc`. [#1490](https://github.com/wjhuang88/talos/pull/1490) merged at [`78570d5a`](https://github.com/wjhuang88/talos/commit/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e).
 
 ## Selection on 2026-12-23
 
@@ -49,3 +51,16 @@ Use a disposable Linux x86_64 GNU terminal, a fresh HOME and a private bus. Keep
 6. The separate `cargo test --locked -p talos-tools --features computer-helper` run passed 100 tests. This includes explicit release of the profile lock with a duplicate descriptor and three outcomes after a successful helper receipt. Only an authorized, durably settled write keeps the binding. Revocation or failed settlement must end it and preserve the marker. The Agent tests also checked that a later disclosure of unrelated tools cannot change the Computer selection for a turn.
 
 This execution modifies the host only. The producer retains ownership of native implementation, packaging and additional device qualification. The Linux release workflow for Talos uses musl. Only a matching GNU build consumes this public asset.
+
+## Verified merge
+
+[#1490](https://github.com/wjhuang88/talos/pull/1490) merged `653b6351bb9cea3295ae1291eb7799377870dcda` onto `06e2b1ca0af94d88f7daad27addc3783e5683afc` at [`78570d5a`](https://github.com/wjhuang88/talos/commit/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e). We verified both parents and the merge tree. The [two independent reviews](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7996764835) checked the process boundary, authorization, privacy, recovery and SDK compatibility. The [maintainer decision](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7998219982) is separate.
+
+- The [installed host checks](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7997006891) included live acquisition, offline interaction, a real two-minute expiry with a late Enter, terminal resize, focus loss, bracketed paste, target exit and CLI profile exclusion. No refused operation wrote to the application. An 11,115-byte replacement occupied three pages at 140 × 34 cells. Early approval was unavailable. All bytes matched the final GTK value with one bus write and no echoed value. The separate musl TUI reported no matching release and declined an explicit GNU archive. Chat continued without Computer.
+- Both validators and `./scripts/release_preflight.sh` passed. The locked workspace reported 6,329 top-level passes and three child passes, with no failures. The existing Git sentinel invokes its own ignored child. The MSVC test cross-check covered Core, Tools, Agent, CLI and TUI. With default features off, Tools checked with only `computer`, all 21 host tests passed with only `computer-helper` and Agent checked separately.
+- [Native CI](https://github.com/wjhuang88/talos/actions/runs/51358645113) passed on the unchanged commit. We [synchronized #1486](https://github.com/wjhuang88/talos/issues/1486#issuecomment-7996694482) after the first attempt. The [Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/51358645113/job/158676412978) then exceeded the existing time limits for Auto, task cancellation and Todo. The [base job](https://github.com/wjhuang88/talos/actions/runs/51323460414/job/158554624576) had also timed out on the first two. The same three tests passed on Linux and macOS. The [Windows rerun](https://github.com/wjhuang88/talos/actions/runs/51358645113/job/158701153892) passed all 127 tests with the original time limits. The timing cause is unconfirmed.
+- The [five Test Kit jobs](https://github.com/wjhuang88/talos/actions/runs/51358645217) passed. All five archives matched their recorded digests and every binary matched the target, commit, size, version and digest in its qualification record. Of the five downloads, only the x86_64 Linux musl Kit (`4615f9365e13993efc9f9c36f1e6cc1e72727509fc50005ead90efdf5d6f9c5e`) ran here. Offline inspection of the GNU archive reproduced the installed host report. The downloaded native helper was never executed.
+
+A second temporary install from the verified merge matched the first executable byte for byte. Public retrieval, offline interaction in the three protocols and all seven standalone and embedding groups passed again.
+
+This closes the host work for [#1486](https://github.com/wjhuang88/talos/issues/1486). No Talos version was published. Additional platform qualification and package publication stay with the producer.

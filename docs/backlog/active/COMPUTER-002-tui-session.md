@@ -1,6 +1,8 @@
 # COMPUTER-002 Use Computer in a normal TUI conversation
 
-Status: Review
+Status: Complete
+
+Completion Commit: 78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e
 
 Product Story · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](../../iterations/I412-tui-computer.md) · No parent
 
@@ -8,7 +10,7 @@ Product Story · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I41
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I412 opt-in Computer in ordinary TUI chat, exact GitHub asset and cache, application selection, one-use grants and lifecycle |
@@ -16,12 +18,12 @@ Product Story · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I41
 | Source Issue | #1486 |
 | Governance Claim PR | #1488 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested ordinary TUI integration and authorized verified merges. Require independent technical, security and API review, exact candidate checks and a separate recorded decision under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, security and API reviews](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7996764835) approved `653b6351`. The [sole maintainer decision](https://github.com/wjhuang88/talos/pull/1490#issuecomment-7998219982) authorized the verified merge under the shared account. |
+| Implementation PR | #1490 |
 | Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Verify the installed TUI and recovery on isolated Linux. Keep publication and additional devices with the producer. |
 
-The [claim and activation](https://github.com/wjhuang88/talos/pull/1488) took effect on main at `06e2b1ca0af94d88f7daad27addc3783e5683afc`. The implementation number will be recorded at closeout.
+The [claim and activation](https://github.com/wjhuang88/talos/pull/1488) took effect on main at `06e2b1ca0af94d88f7daad27addc3783e5683afc`. [#1490](https://github.com/wjhuang88/talos/pull/1490) merged at [`78570d5a`](https://github.com/wjhuang88/talos/commit/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e).
 
 ## Goal and ownership
 
@@ -43,4 +45,4 @@ An operator can use the Linux backend from [#1192](https://github.com/wjhuang88/
 
 The ordinary [TUI procedure](../../reference/COMPUTER.md#use-computer-in-chat) uses the public GNU x86_64 release or a trusted local build. The first download and the choice of native code are separate decisions. The Actor reserves a redaction route while off. No desktop executor is attached or offered to the model until confirmation. A turn pins only a weak reference. Changing the target cannot redirect an earlier request. The standalone CLI and explicit embedding path remain available.
 
-The [I412 evidence](../../iterations/I412-tui-computer.md#linux-acceptance) covers the public download, independent rebuild, application selection, model requests, dispatch counts and recovery. Keep this Story open through candidate validation, independent review and verified merge. The producer handles other devices. A new Talos release is separate.
+The [I412 evidence](../../iterations/I412-tui-computer.md#linux-acceptance) covers the public download, independent rebuild, application selection, model requests, dispatch counts and recovery. See the [verified merge and validation](../../iterations/I412-tui-computer.md#verified-merge). The delivered host scope is the ordinary TUI on Linux x86_64 GNU. The producer handles other devices. A new Talos release is separate.
