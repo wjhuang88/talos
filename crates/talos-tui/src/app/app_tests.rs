@@ -6888,6 +6888,20 @@ fn inline_images_delete_cancel_and_rejection_cannot_reappear() {
 }
 
 #[test]
+fn inline_images_refuse_a_network_drop_without_inserting_or_requesting_any_path() {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    tui.state.input_paste("keep");
+    tui.handle_input_event(&Event::Paste(r"local.png /\server\image.png".into()));
+    assert_eq!(tui.state.input_buffer, "keep");
+    assert!(!tui.state.has_images());
+    assert!(rx.try_recv().is_err());
+    let tip = tui.state.tip.as_ref().expect("visible refusal");
+    assert!(tip.text.contains("Invalid local image path"));
+    assert!(!tip.text.contains("server"));
+}
+
+#[test]
 fn inline_images_do_not_capture_prose_commands_credentials_or_approvals() {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));

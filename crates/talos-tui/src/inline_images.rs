@@ -59,15 +59,28 @@ pub(crate) fn classify(text: &str) -> Paste {
             };
             path
         } else {
-            if word.contains("://")
-                || (!quoted
-                    && (word.starts_with(['$', '~'])
-                        || word.contains(['|', '<', '>', '*', '?', '$', '\u{60}'])))
-            {
-                return Paste::Text;
-            }
             word
         };
+        // On Windows the whole of //server/image.png can be a UNC prefix,
+        // with no file name or extension. Check the spelling on every OS.
+        if let Some(suffix) = path
+            .strip_prefix(['/', '\\'])
+            .and_then(|s| s.strip_prefix(['/', '\\']))
+        {
+            if !suffix.contains(['/', '\\', '.']) {
+                return Paste::Text; // Preserve bare // and simple comments.
+            }
+            error = Some(INVALID);
+            continue;
+        }
+        if !uri
+            && (path.contains("://")
+                || (!quoted
+                    && (path.starts_with(['$', '~'])
+                        || path.contains(['|', '<', '>', '*', '?', '$', '\u{60}']))))
+        {
+            return Paste::Text;
+        }
         let file = Path::new(&path);
         let ext = file
             .extension()
@@ -89,10 +102,9 @@ pub(crate) fn classify(text: &str) -> Paste {
             }
             return Paste::Text;
         }
-        if path.starts_with(['/', '\\']) && path[1..].starts_with(['/', '\\'])
-            || path.chars().any(char::is_control)
-        {
+        if path.chars().any(char::is_control) {
             error = Some(INVALID);
+            continue;
         }
         if paths.len() == MAX_SUBMISSION_IMAGE_COUNT {
             error = Some("Image attachment count limit exceeded.");
@@ -179,6 +191,29 @@ mod tests {
             classify(r#""\\server\share\报价$5.png""#),
             Paste::Error(_)
         ));
+    }
+
+    #[test]
+    fn inline_images_reject_network_paths_before_platform_extension_lookup() {
+        for path in [
+            r"/\network\image.png",
+            r"\/network/image.png",
+            r"\\network\image.png",
+            "//network/image.png",
+            r"\\network\share",
+            r"\\network\share$\image.png",
+            r"\\?\UNC\network\share\image.png",
+            r#""\\network\shared image.png""#,
+            "file:////network/image.png",
+        ] {
+            for paste in [path.to_owned(), format!("local.png {path}")] {
+                assert!(matches!(classify(&paste), Paste::Error(INVALID)), "{paste}");
+            }
+            assert!(matches!(classify(&format!("see {path}")), Paste::Text));
+        }
+        for comment in ["//", "//note", "// example.png"] {
+            assert!(matches!(classify(comment), Paste::Text));
+        }
     }
 
     #[test]

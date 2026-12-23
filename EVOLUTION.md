@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-23 - Reject network drops before checking image extensions
+
+- Trigger: The [Windows workspace run](https://github.com/wjhuang88/talos/actions/runs/51262061971/attempts/1) for #1277 rejected the parser test for a mixed-separator path.
+- Symptom: The input fell through to ordinary text and could enter the prompt.
+- Root cause: [Rust 1.99 on Windows](https://github.com/rust-lang/rust/blob/1.99.0/library/std/src/sys/path/windows_prefix.rs) parses both leading separators and the server and share as a UNC prefix. An image-like share name has no separate file name for `Path::extension`.
+- Fix: Check the two leading separators and the network path spelling before asking the platform for a file extension.
+- Prevention: Exercise both slash directions, quoted names, a local and remote pair and ordinary comments. Verify that the editor emits a refusal without inserting a path or requesting a file.
+- Promoted to rule/check: [Path recognition](crates/talos-tui/src/inline_images.rs) and [composer tests](crates/talos-tui/src/app/app_tests.rs).
+
 ## 2026-12-23 - Test the next message after a failed attachment
 
 - Trigger: During [#1277](https://github.com/wjhuang88/talos/issues/1277) review, the original session command queue was full.

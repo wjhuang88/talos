@@ -1348,7 +1348,10 @@ any previously attached clipboard or `/attach` images. Those follow the draft.
 
 Use an absolute path, a path relative to the Talos workspace, or a local
 `file:///` URI. Quote paths containing spaces or escape the spaces with a
-backslash. Several paths may share a paste. Talos recognizes the terminal's
+backslash. You can paste several paths at once. If one is a network share
+path such as `//server/image.png`, Talos rejects the whole batch.
+
+Talos recognizes the terminal's
 bracketed paste event. If dropping a file only types characters, use
 `/attach <path>`. Typing a path, pasting prose containing a path and typing
 `[Image #1]` all produce ordinary text. Commands and credential fields do
