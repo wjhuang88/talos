@@ -1549,6 +1549,79 @@ mod tests {
         }
     }
 
+    struct I363Resolver(AtomicUsize);
+
+    #[async_trait]
+    impl ApprovalResolver for I363Resolver {
+        async fn resolve(
+            &self,
+            _request: PermissionApprovalRequest,
+            _remaining: Duration,
+        ) -> Result<ApprovalChoice, ApprovalResolverError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(ApprovalChoice::AlwaysApprove)
+        }
+    }
+
+    #[tokio::test]
+    async fn i363_human_once_refuses_before_resolution_or_grant_persistence() {
+        use talos_core::tool::PreparedPlanIdentity;
+
+        let root = tempfile::tempdir().expect("tempdir");
+        let target = root.path().join("target.txt");
+        std::fs::write(&target, b"test").expect("fixture");
+        let input = serde_json::json!({"path": target});
+        for (tool_name, nature, expected) in
+            [("read", ToolNature::Read, 0), ("write", ToolNature::Write, 1)]
+        {
+            let state = Arc::new(PermissionSessionState::new(
+                PermissionEngine::with_workspace_root(root.path().to_path_buf()),
+            ));
+            let resolver = Arc::new(I363Resolver(AtomicUsize::new(0)));
+            let pipeline = PermissionPipeline::new(
+                state.clone(),
+                PermissionContext::new(
+                    PermissionMode::Interactive,
+                    InteractionCapability::Available,
+                ),
+                Some(resolver.clone()),
+            );
+            let profile = [ToolPermissionFacet::with_resource(
+                nature,
+                target.display().to_string(),
+                ToolResourceKind::Path,
+            )];
+            let request = || PermissionAuthorizationRequest {
+                tool_name,
+                provenance: ToolProvenance::Native,
+                profile: &profile,
+                input: &input,
+                presentation_input: input.clone(),
+                summary_fields: Vec::new(),
+                deadline: Duration::from_secs(1),
+            };
+            let restricted = PreparedPlanIdentity::new_human_once();
+            assert!(matches!(
+                pipeline
+                    .authorize_prepared_plan(request(), None, &restricted)
+                    .await,
+                Err(PermissionPipelineError::State(reason))
+                    if reason == "prepared stage requires a trusted one-use human approval channel"
+            ));
+            assert_eq!(resolver.0.load(Ordering::SeqCst), 0);
+            assert_eq!(state.grant_count().expect("grant count"), 0);
+
+            // Same request and state, changing only the plan requirement.
+            let ordinary = PreparedPlanIdentity::new();
+            pipeline
+                .authorize_prepared_plan(request(), None, &ordinary)
+                .await
+                .expect("ordinary admission");
+            assert_eq!(resolver.0.load(Ordering::SeqCst), expected);
+            assert_eq!(state.grant_count().expect("grant count"), expected);
+        }
+    }
+
     #[tokio::test]
     async fn session_approval_is_admitted_once_and_reused() {
         let root = tempfile::tempdir().expect("tempdir");
