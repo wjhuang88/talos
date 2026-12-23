@@ -1,6 +1,6 @@
 # COMPUTER-001: Managed Computer Use
 
-Status: Intake / Unclaimed
+Status: Active through child claims
 
 **Type**: Epic (Architecture / API / Security / Product)
 **Source**: [GitHub Issue #1192](https://github.com/wjhuang88/talos/issues/1192)
@@ -22,9 +22,17 @@ Status: Intake / Unclaimed
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-06 |
-| Handoff / Release Condition | Refine and select the first bounded child; no implementation until effective claim and decisions |
+| Last Updated | 2026-12-23 |
+| Handoff / Release Condition | Aggregate only. Execution belongs to the individual child claims. Close against the current acceptance below. |
 
+
+## Current acceptance on 2026-12-23
+
+The maintainer selected a working host path with isolated Linux acceptance. [I406](../../iterations/I406-direct-releases.md) closed #1189 with source transfer and direct language downloads. Earlier stage dependencies below are historical. Preserve all original criteria and receipts for handoff.
+
+- A–D delivered the study, v1, admission and simulator. [E](COMPUTER-001-E-cua-backend.md) and [F](COMPUTER-001-F-linux-backend.md) retain the standalone results and platform limits. [G](COMPUTER-001-G-product-composition.md) supplied the explicit product and SDK entry points. Final host composition needs a real package and observed recovery.
+- [H](COMPUTER-001-H-managed-session.md) / [I411](../../iterations/I411-computer-session.md) under #1481 takes over the missing live Computer carrier and Linux consumption. Use [ADR-155](../../decisions/155-computer-session.md). Require a reusable Rust session, actual isolated Linux execution with fresh targets and per-call consent, durable uncertainty and no replay. Keep the default runtime inactive.
+- I now requires producer and consumer evidence for the same local package, a fresh isolated host run, working recovery, documented limitations and a recorded handoff. The maintainer assigned the formal GitHub release, its rollback, and new macOS and Windows device qualification to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Do not count those rows as verified here. [#1267](https://github.com/wjhuang88/talos/issues/1267) retains Windows logoff. [#1447](PLUGIN-003-publisher-trust.md) retains publisher work.
 
 ## Implementation handoff
 
@@ -32,7 +40,7 @@ The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ow
 
 Use the [receiving workspace](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/computer/README.md) for the implementation. The earlier incubation path and projected #1189 stage numbers below describe the original plan. Source transfer does not qualify the carrier, native execution or product release. Keep the contract, permissions and integration gates here. Publisher trust and keys are deferred to [#1447](PLUGIN-003-publisher-trust.md).
 
-## Goal and boundaries
+## Original goal and boundaries
 
 Provide a Talos-owned, optional `computer` tool for authorized desktop observation and interaction on Windows, macOS and Linux; align with BrowserHost without importing backend-specific types. Maintain host functionality here and the extracted implementation in talos-plugins under the revised #1189 scope. SDK explicit host-supplied executors remain first-class after migration. Default runtime does not build or launch native desktop helpers, request OS permissions or disclose an unavailable tool.
 
