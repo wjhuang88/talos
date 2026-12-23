@@ -54,6 +54,8 @@
 
 [AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
 
+[WORKSPACE-001](active/WORKSPACE-001.md) / #1487 — Intake / Unclaimed.
+
 [DESKTOP-EXTRACT-001](active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
 
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / [#1277](https://github.com/wjhuang88/talos/issues/1277) is **Complete** in [I410](../iterations/I410-inline-attachment-markers.md). [#1482](https://github.com/wjhuang88/talos/pull/1482) merged at [`2a11183f`](https://github.com/wjhuang88/talos/commit/2a11183fa318713ff6ca6fc4070b706466d29750). Dropped local images can be edited and sent in place.
