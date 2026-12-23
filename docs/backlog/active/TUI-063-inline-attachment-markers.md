@@ -1,6 +1,6 @@
 # TUI-063 Inline attachment markers in the composer and transcript
 
-Status: Ready / Unclaimed
+Status: In Progress
 
 Type: Product Story
 
@@ -36,21 +36,27 @@ Related: [MODEL-009 image input](MODEL-009-multimodal-image-input.md) owns multi
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Inline dropped attachment markers in the TUI composer and transcript |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | TUI-063 insert and edit dropped local images in the TUI and retain their order through submission and transcript display |
+| Claimed At | 2026-12-23 |
 | Source Issue | #1277 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1480 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer selected #1277 and authorized verified merges. No second account is available. Record independent technical, security and API review separately from the maintainer decision, check CI and verify the head again before merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-23 |
-| Handoff / Release Condition | Select an implementation slice through normal iteration intake. |
+| Handoff / Release Condition | Verify the five Issue criteria with a real TUI, provider fixture and reopened history. Keep in Review until evidence and a merged implementation commit exist. |
 
 ## 实施范围
 
 维护者于 2026-12-23 确认，正常聊天输入框收到一整次独立图片路径粘贴时按拖入处理。终端的括号粘贴事件只提供文本，无法判断来源。直接校验，无需再按 Tab。手打路径、混合正文、命令参数、凭据、向导和审批输入不触发此操作。保留模型能力、目录外授权和内容校验。
 
 现有附件协议支持 PNG、JPEG、GIF、WebP。上面的 File 示例说明类型区分，不扩大模型或文件读取能力。对明确拖入的非图片文件给出提示。排除通用文件上传、原生剪贴板采集改造、桌面端、插件仓和发版。
+
+## Required Reads
+
+- [I410](../../iterations/I410-inline-attachment-markers.md) 记录依赖、验收与回退。认领和激活在 [#1480](https://github.com/wjhuang88/talos/pull/1480) 合入主线后同时生效。
+- [ADR-154](../../decisions/154-inline-image-drops.md) 规定拖放识别、授权与输入事件兼容性。[MODEL-009](MODEL-009-multimodal-image-input.md) 的图片校验和模型能力检查仍是前提。
+- [终端输入](../../../crates/talos-tui/src/app/input.rs)、[主机桥接](../../../crates/talos-cli/src/tui_bridge.rs)、[提交校验](../../../crates/talos-core/src/submission.rs)及[历史摘要](../../../crates/talos-session/src/jsonl.rs)。标记只用于显示。真实附件必须来自获准且校验通过的文件。
