@@ -1,12 +1,14 @@
 # COMPUTER-001-E Windows and macOS desktop backend
 
-Status: Active
+Status: Complete
+
+Completion Commit: 7931158160d86da7aabd21302d12e2234ba3da16
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | I360 Windows/macOS Cua qualification and optional platform adapters |
@@ -14,9 +16,9 @@ Status: Active
 | Source Issue | #1192 |
 | Governance Claim PR | #1224 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer requests full #1192 delivery. Activation takes effect on main. |
+| Authorization Evidence | Claim #1224 took effect on main. The maintainer accepted the revised #1192 scope on 2026-12-23 and assigned formal release and new Windows and macOS interaction checks to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7983281789). |
 | Implementation PR | #1237 (merged macOS capture fixture), #1232 (merged Windows capture fixture), #1264, #1266 (Windows WGC qualification) |
-| Last Updated | 2026-12-09 |
+| Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Merge reviewed adapters and retain verified support matrix and native evidence for both platforms. |
 
 ## Deliverable and acceptance
@@ -50,3 +52,11 @@ At main revision `793115816`, the Windows UIA probe passed its same-integrity po
 The WGC qualification fix merged in `e5332a1c2` (#1266). On Windows 26H2 at 144 DPI, the manifested probe verified both the cover and fully occluded target in six alternating runs across PowerShell 7 and Windows PowerShell. Each launcher passed three runs. The device record retains the original timeout and missing exit status. [WGC device receipt](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614329210)
 
 Windows real logoff and cross-session cleanup are deferred under [Issue #1267](https://github.com/wjhuang88/talos/issues/1267). The same-session control ended after the driver closed stdin. Resume real logoff qualification on a disposable interactive session when the maintainer schedules it.
+
+## Host scope on 2026-12-23
+
+For [#1192](https://github.com/wjhuang88/talos/issues/1192), the accepted scope covers standalone UIA and AX results from #1264 and the WGC check in #1266 at `e5332a1c2c5d3b13c08f65470214a8cce61a0fc7`. New installed Windows and macOS interactions remain disabled until qualified under [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7983281789).
+
+### Deferred Windows follow-up
+
+[Issue #1267](https://github.com/wjhuang88/talos/issues/1267) remains Deferred and keeps this file as its tracking reference. The completed standalone scope excludes real logoff and cross-session cleanup. Only resume in a disposable Windows login with independent process-exit evidence as described in that issue.
