@@ -320,7 +320,16 @@ impl ComputerRequest {
         }
         let value =
             serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
-        if has_array(&value) {
+        // Serde unit variants also accept an object such as {"name":null}.
+        // v1 uses string tokens for version and key.
+        if has_array(&value)
+            || !value
+                .get("version")
+                .is_some_and(serde_json::Value::is_string)
+            || value
+                .pointer("/operation/press_key/key")
+                .is_some_and(|key| !key.is_string())
+        {
             return Err(ComputerRequestError::InvalidRequest);
         }
         Ok(Self(payload))
@@ -330,6 +339,12 @@ impl ComputerRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reject_non_string_protocol_tokens() {
+        assert!(ComputerRequest::parse(br#"{"version":{"talos.computer.executor/v1":null},"operation":{"open_session":{}}}"#).is_err());
+        assert!(ComputerRequest::parse(br#"{"version":"talos.computer.executor/v1","operation":{"press_key":{"key":{"tab":null},"observation":{"window":{"session":"00000000-0000-0000-0000-000000000001","window":"00000000-0000-0000-0000-000000000002"},"observation":"00000000-0000-0000-0000-000000000003"}}}}"#).is_err());
+    }
 
     #[test]
     fn key_requests_preserve_snapshot_identity_and_reject_unknown_gestures() {

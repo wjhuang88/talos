@@ -28,7 +28,7 @@ talos-mcp = { version = "0.12.0-preview.4", path = "../talos-mcp" }
 # I009-S5 begin
 talos-rpc = { version = "0.12.0-preview.4", path = "../talos-rpc" }
 # I009-S5 end
-talos-tools = { version = "0.12.0-preview.4", path = "../talos-tools", features = ["coding", "computer"] }
+talos-tools = { version = "0.12.0-preview.4", path = "../talos-tools", features = ["coding", "computer-helper"] }
 talos-runtime = { version = "0.12.0-preview.4", path = "../talos-runtime", features = ["shared-composition", "language-provider"] }
 talos-session = { version = "0.12.0-preview.4", path = "../talos-session" }
 talos-memory = { version = "0.12.0-preview.4", path = "../talos-memory" }
@@ -62,6 +62,9 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 ed25519-dalek = "=3.0.0"

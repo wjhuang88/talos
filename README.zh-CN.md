@@ -291,6 +291,10 @@ Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
 还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
 离线检查模拟消息记录。本版独立 Test Kit 也支持该检查。
 
+Linux 用户可从当前源码构建，运行 `talos computer session --help` 开始[本地 Computer 会话](docs/reference/COMPUTER.md)。
+选择可信的 Computer 包、独立核对的整包 SHA-256 和一个应用进程号，逐次确认窗口枚举、控件观察和整段文本替换。
+若写入回执丢失，请先自行检查应用，再运行 `talos computer recover`。此功能尚未发版，常规启动保持关闭。
+
 已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
 Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
 不同平台请使用不同的私有存储目录，旧版 Talos 无法读取新的原生包记录。

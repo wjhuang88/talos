@@ -322,3 +322,78 @@ proptest! {
         let _ = executable::matches(&bytes, platform);
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn pin_and_validate_exactly_one_local_computer_image() {
+    let platform = PLATFORMS
+        .iter()
+        .copied()
+        .find(|p| linux_target() == Some(*p))
+        .expect("test fixture");
+    let binary = image(platform);
+    let mut manifest = format!(
+        r#"schema_version=4
+[bundle]
+id="talos-computer"
+version="0.1.0"
+host_protocol_min=1
+host_protocol_max=1
+target="{0}"
+[[components]]
+id="talos-computer"
+capability="computer"
+capability_version="1.0.0"
+carrier="helper"
+abi=1
+target="{0}"
+entry="plugins/talos-computer/helper"
+size=1024
+digest="sha256:{1:x}"
+"#,
+        platform.3,
+        Sha256::digest(&binary)
+    );
+    let mut contents = vec![];
+    for name in ["license", "third-party-notices.txt"] {
+        manifest.push_str(&format!(
+            "[[assets]]\nentry=\"assets/{name}\"\nsize={}\ndigest=\"sha256:{:x}\"\n",
+            name.len(),
+            Sha256::digest(name)
+        ));
+        contents.extend(name.as_bytes());
+    }
+    contents.extend(&binary);
+    let dir = tempfile::tempdir().expect("test fixture");
+    let path = dir.path().join("local.tbnd");
+    let publish = |manifest: &str| {
+        let bytes = tbnd(manifest, &contents);
+        std::fs::write(&path, &bytes).expect("test fixture");
+        format!("{:x}", Sha256::digest(&bytes))
+    };
+    let hash = publish(&manifest);
+    assert!(read_computer_package(&path, &hash, || true).is_err());
+    assert!(read_computer_package(&path, &"0".repeat(64), || false).is_err());
+    assert!(read_computer_package(&path, &hash.to_uppercase(), || false).is_err());
+    let link = dir.path().join("alias.tbnd");
+    std::os::unix::fs::symlink(&path, &link).expect("test fixture");
+    assert!(read_computer_package(&link, &hash, || false).is_err());
+    let selected = read_computer_package(&path, &hash, || false).expect("test fixture");
+    for (a, b) in [
+        ("talos-computer", "talos-computer-fixture"),
+        ("\"computer\"", "\"test.computer\""),
+        ("0.1.0", "0.1.1"),
+        ("1.0.0", "1.0.1"),
+        ("abi=1", "abi=2"),
+        ("host_protocol_max=1", "host_protocol_max=2"),
+        ("assets/license", "assets/other"),
+        (platform.3, "x86_64-apple-darwin"),
+    ] {
+        let changed = publish(&manifest.replace(a, b));
+        assert!(
+            read_computer_package(&path, &changed, || false).is_err(),
+            "{a}"
+        );
+    }
+    assert_eq!(selected, binary);
+}

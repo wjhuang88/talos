@@ -10290,6 +10290,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hex",
  "image",
+ "libc",
  "rcgen",
  "reqwest",
  "rmcp",

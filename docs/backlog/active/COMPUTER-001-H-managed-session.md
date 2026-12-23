@@ -1,6 +1,6 @@
 # COMPUTER-001-H Managed Computer session
 
-Status: Active
+Status: Review
 
 [Parent](COMPUTER-001-managed-computer-use.md) · [#1192](https://github.com/wjhuang88/talos/issues/1192) · [Producer #10](https://github.com/wjhuang88/talos-plugins/issues/10)
 
@@ -25,7 +25,7 @@ Status: Active
 
 An operator selects a locally built Computer package and application explicitly. Talos runs an authorized session only on demand. SDK hosts may embed the same Rust backend. Reuse the existing managed host, versioned domain and TBND reader. Keep the native code in the plugin repository.
 
-The maintainer selected the Linux end-to-end path for host acceptance on 2026-12-23. The new Windows and macOS interactive receipts and formal release now belong to plugin #10. Windows logoff remains under #1267. This proposal has no effect before merge.
+The maintainer selected the Linux end-to-end path for host acceptance on 2026-12-23. The new Windows and macOS interactive receipts and formal release now belong to plugin #10. Windows logoff remains under #1267. The [claim merge](https://github.com/wjhuang88/talos/commit/7010991939d240502520fe2e41e338ac260e476c) preceded implementation.
 
 ## Acceptance
 
@@ -37,3 +37,9 @@ The maintainer selected the Linux end-to-end path for host acceptance on 2026-12
 ## Required Reads
 
 Follow the [parent](COMPUTER-001-managed-computer-use.md#required-reads), [G](COMPUTER-001-G-product-composition.md), [ADR-155](../../decisions/155-computer-session.md), the [execution plan](../../iterations/I411-computer-session.md), the [native trust study](HOST-TRUST-001-external-native-program-trust.md) and [helper format](../../reference/HELPER-PROTOCOL.md). The new claim and decision take effect only when #1481 reaches main. Do not change the Browser, signed store, protocol recordings or language delivery contract.
+
+## Linux candidate on 2026-12-23
+
+The [operator guide](../../reference/COMPUTER.md) covers a local package and PID, manual operation, a single configured model turn and recovery. The [SDK](../../reference/RUNTIME-SDK-CONTRACT.md#local-computer-sessions-on-linux) retains explicit injection. The supervised Linux backend uses one verified image, private pipes, no shell, a per-request grant and the original v1 input boundary. A content-free marker survives lost acknowledgement and blocks restart until independent inspection. The dormant signed store, defaults and simulator cannot launch this command.
+
+The [I411 run](../../iterations/I411-computer-session.md#local-acceptance-on-2026-12-23) covers two editable GTK windows and an empty one, approval, separate bus dispatch counts and re-observation after interruption. The [producer](https://github.com/wjhuang88/talos-plugins/issues/10) also exposes the same backend as a Rust session. Remain in Review until independent checks, merge and handoff. No public Computer release or new macOS or Windows session is claimed.

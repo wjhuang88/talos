@@ -35,6 +35,8 @@ Either command works independently. Both print the same report for the same byte
 
 The commands reject a different target, final symlink, wrong suffix, inconsistent executable header or damaged payload. A failure returns nonzero without a success report. Check the build and [manifest](../decisions/136-native-tbnd-inspection.md#manifest) before retrying. Use the [Kit guide](../../crates/talos-plugin-testkit/README.md#inspect-a-native-archive) for the target list and limits. Static checks cannot establish publisher trust or runtime compatibility. Native packages cannot be installed with the language installer. Inspection bypasses the store and works offline before model setup.
 
+The unreleased [Linux Computer session](COMPUTER.md) separately admits one trusted local Computer build with an independent digest, an application PID and per-operation approval. Neither inspection nor storage enables that command automatically.
+
 To keep an archive from a signed repository, follow [Store a native Bundle](OFFLINE-BUNDLES.md#store-a-native-bundle).
 Only `inspect-native` lets you specify a different target. Installation chooses the running build automatically.
 

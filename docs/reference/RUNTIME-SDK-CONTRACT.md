@@ -150,6 +150,16 @@ An embedding host supplies the original transport bytes to `AgentTool::prepare_c
 cargo test --locked -p talos-tools --no-default-features --features computer --lib computer_host::tests
 ```
 
+### Local Computer sessions on Linux
+
+Enable `talos-tools/computer-helper` for `computer_host::local`. Follow the [operator procedure](COMPUTER.md) and [ADR-155](../decisions/155-computer-session.md). The existing `computer` feature remains sufficient for dependency injection.
+
+1. Await `LocalComputer::select(home, package, digest, pid)` using trusted operator inputs. It checks the bytes and takes an exclusive profile lock. Keep a stable local home, control descriptor inheritance across the entire process and prevent concurrent changes to these inputs. The host rejects unexpected inheritable descriptors. Give Tokio exclusive ownership of child reaping. Never enable automatic SIGCHLD reaping or wait for this child elsewhere. The helper has the user's OS privileges.
+2. Obtain explicit consent to run that build for that PID before calling `selection.host(permissions)`. Keep the selection alive. Supply a fresh exact grant through `take_grant` or the new async `request_grant`. The latter delegates to `take_grant` by default. Use `ComputerHost::prepare` with original bytes, a finite deadline and a session cancellation token, or register a `ManagedComputerTool`. Only an authorized invocation starts the process. The default `execute_admitted` preserves existing managed executors. The local backend additionally checks revocation and expiry through delivery.
+3. Stop the session, drop tool and host references, and await `selection.shutdown()` before stopping Tokio. Drop alone requests termination without confirming it. If a write is uncertain, call `Reconciliation::pending(home)` and keep the returned lock during an independent check of both process exit and application state. Only then call `confirm()`. Never replay the operation.
+
+A trusted embedding application can instead link the [producer's Rust session](https://github.com/wjhuang88/talos-plugins/blob/main/computer/README.md#embed-the-backend-in-rust) on a dedicated thread. It shares the application's privileges and failure domain. That application owns approval, serialization, cancellation, durability and recovery. Use the supervised path when forced termination is required.
+
 ### I316 process input migration (next minor only)
 
 The direct `talos-tools` public structs `BashInput`, `ExecInput` and `ExecStep`

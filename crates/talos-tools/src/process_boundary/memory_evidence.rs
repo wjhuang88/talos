@@ -59,6 +59,7 @@ impl MemoryEvidence {
         (soft <= hard).then_some((record[1] == 1, soft, hard))
     }
 
+    #[cfg(feature = "shell")]
     pub(crate) fn describe(mut self) -> String {
         match self.observe() {
             Some((applied, soft, hard)) => format!(
