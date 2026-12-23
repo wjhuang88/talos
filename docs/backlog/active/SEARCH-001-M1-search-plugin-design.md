@@ -2,7 +2,7 @@
 
 Architecture spike under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) in [I405](../../iterations/I405-search-plugin-design.md).
 
-Status: In Progress
+Status: Review
 
 Claim and activation take effect together only when the finalized governance PR reaches main.
 
@@ -20,7 +20,7 @@ Claim and activation take effect together only when the finalized governance PR 
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer has no second merge approver. The [#1446 decision](https://github.com/wjhuang88/talos/pull/1446) conditionally authorized concurrent I405 activation and single-maintainer merge for 7d509e32 only. Any changed head requires renewed authorization recorded there. Check independent technical, API and security review, CI, feedback and final ownership and head separately. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-22 |
+| Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Record the reviewed proposal or a reason to stop. Keep runtime and provider admission unchanged. Assign further work separately. |
 
 ## Required Reads
@@ -44,3 +44,8 @@ Deliver one reviewable proposal in docs/proposals with a decision on whether to 
 ## Exclusions
 
 No runtime, wire schema, release, dependency, provider trial, guest build, supplier contact, peer discovery or network traffic for the spike. Keep #624 and #1189 independent. No implementation assignment for M2 through M6.
+
+
+## Proposal review on 2026-12-23
+
+The [offline assessment](../../proposals/search-provider-boundary.md) uses Talos c6d4d1d3 and talos-plugins 021ba1aa. [#1446](https://github.com/wjhuang88/talos/pull/1446) merged at d8873dcb after renewed authorization. The proposed next decision is whether to draft a Search ADR. Keep live delegation blocked. Local checks cover links, pinned source locations and diff hygiene. Remote governance checks and independent technical, API and security review are required before acceptance. No Search calls or package changes.
