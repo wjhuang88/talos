@@ -43,6 +43,8 @@ docs/proposals/
 
 ## Current Proposals
 
+- [Search provider boundary](search-provider-boundary.md) — I405 offline proposal under #1392. Live delegation remains blocked.
+
 - [ADR-089 amendment: gix-native Git preflight](adr-089-gix-native-preflight-amendment.md) —
   **Proposed / not accepted**: replace fixed Git CLI preflight commands with authorized gix-native analysis; security decision required before I324 code.
 - [gix Preflight / System Git Compatibility](gix-preflight-system-git-compatibility.md) —
