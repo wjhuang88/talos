@@ -503,6 +503,10 @@ impl Tui {
                         self.handle_ui_output(UiOutput::ToolCall(call.clone()));
                     }
                 }
+                Message::Multimodal { parts } => {
+                    let (text, markers) = talos_core::message::inline_image_summary("", parts);
+                    self.handle_ui_output(UiOutput::UserImages { text, markers });
+                }
                 Message::User { content } => {
                     self.handle_ui_output(UiOutput::Content(ContentOutput::Block {
                         source: talos_conversation::MessageSource::User,
@@ -1128,18 +1132,24 @@ fn submit_input_message(
     stream_render: &mut StreamRenderState,
     user_input_tx: Option<&mpsc::UnboundedSender<UserInput>>,
 ) -> bool {
-    let input = state.input_submit();
-    if input.is_empty() {
+    if state.input_buffer.is_empty() {
         return false;
     }
 
-    let Some(tx) = user_input_tx else {
-        return false;
+    let input = match state.submission() {
+        Ok(input) => input,
+        Err(message) => {
+            state.image_error(message);
+            return false;
+        }
     };
-
-    if tx.send(UserInput::Message(input)).is_err() {
+    if user_input_tx.is_none_or(|tx| tx.send(input).is_err()) {
+        if state.has_images() {
+            state.image_error("Cannot send images. Host unavailable.");
+        }
         return false;
     }
+    state.input_submit();
 
     // Clear stale preview state from any prior cancellation/resume only after a
     // new user message has actually been accepted for dispatch (TUI-028).

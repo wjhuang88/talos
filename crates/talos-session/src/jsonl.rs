@@ -347,27 +347,7 @@ pub(crate) fn message_parts(message: &Message) -> (String, String) {
         Message::System { content, .. } => ("system".to_string(), format!("__SYSTEM__:{content}")),
         Message::Context { content } => ("user".to_string(), content.clone()),
         Message::Multimodal { parts } => {
-            let mut content = String::new();
-            for part in parts {
-                match part {
-                    talos_core::message::ContentPart::Text { text } => content.push_str(text),
-                    talos_core::message::ContentPart::Image {
-                        path,
-                        mime,
-                        byte_count,
-                        content_digest: _,
-                    } => {
-                        let filename = path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("(unknown)");
-                        content.push_str(&format!(
-                            " [Image: {} ({} bytes, {})]",
-                            filename, byte_count, mime
-                        ));
-                    }
-                }
-            }
+            let (content, _) = talos_core::message::inline_image_summary("", parts);
             ("user".to_string(), content)
         }
     }

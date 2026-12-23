@@ -644,6 +644,30 @@ impl Tui {
 
     pub(super) fn handle_ui_output(&mut self, output: UiOutput) -> bool {
         match output {
+            UiOutput::ImageDrop { id, attached } => {
+                self.state.finish_image(id, attached);
+                self.retire_closed_approval();
+            }
+            UiOutput::RestoreImageDraft { text, images } => {
+                if !self.state.restore_image_draft(text, &images) {
+                    if let Some(tx) = &self.user_input_tx {
+                        for image in images {
+                            let _ = tx.send(UserInput::RemoveImage(image.id));
+                        }
+                    }
+                    self.state.image_error(
+                        "Kept newer input. Use Up to recall earlier text and drop images again.",
+                    );
+                }
+            }
+            UiOutput::UserImages { text, markers } => {
+                if self.active_stream.is_some() {
+                    self.finalize_active_stream();
+                }
+                self.finalize_ordered_content();
+                let lines = StreamRenderState::user_images(&mut self.stream_count, &text, &markers);
+                self.append_styled_lines(lines);
+            }
             UiOutput::ClipboardPastePending(active) => {
                 self.clipboard_paste_pending = active;
                 if !active {

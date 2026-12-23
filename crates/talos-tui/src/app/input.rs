@@ -355,6 +355,51 @@ impl Tui {
     }
 
     pub(super) fn handle_input_event(&mut self, event: &Event) -> bool {
+        let exit = self.apply_input_event(event);
+        for id in self.state.retired_images.drain(..) {
+            if let Some(tx) = &self.user_input_tx {
+                let _ = tx.send(UserInput::RemoveImage(id));
+            }
+        }
+        exit
+    }
+
+    fn paste(&mut self, text: &str) {
+        use crate::inline_images::Paste;
+        if !matches!(self.state.approval_state, ApprovalState::Hidden)
+            || self.state.slash_menu.is_open
+            || self.state.input_buffer.trim_start().starts_with('/')
+        {
+            self.state.input_paste(text);
+            return;
+        }
+        self.state.ctrl_c_state = CtrlCState::Idle;
+        match crate::inline_images::classify(text) {
+            Paste::Text => self.state.input_paste(text),
+            Paste::Error(message) => self.state.image_error(message),
+            Paste::Images(paths) => {
+                for path in paths {
+                    let Some(id) = self.state.begin_image() else {
+                        self.state
+                            .image_error("Image attachment count limit reached.");
+                        break;
+                    };
+                    if self
+                        .user_input_tx
+                        .as_ref()
+                        .is_none_or(|tx| tx.send(UserInput::DropImage { id, path }).is_err())
+                    {
+                        self.state.finish_image(id, false);
+                        self.state
+                            .image_error("Cannot attach image. Host unavailable.");
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    fn apply_input_event(&mut self, event: &Event) -> bool {
         if self.language.active() {
             self.repeat_key = None;
             self.language.input(event);
@@ -573,6 +618,10 @@ impl Tui {
                         let query = self.state.panel_query().to_string();
                         self.state.slash_menu.select_next(&query);
                     }
+                    KeyCode::Up | KeyCode::Down if self.state.has_images() => {
+                        self.state
+                            .image_error("Send or remove images before recalling earlier text.");
+                    }
                     KeyCode::Up if !self.state.slash_menu.is_open => {
                         self.state.ctrl_c_state = CtrlCState::Idle;
                         self.state.history_prev();
@@ -653,7 +702,9 @@ impl Tui {
                         if key.modifiers.contains(event::KeyModifiers::SHIFT) {
                             self.state.input_append_char('\n');
                         } else {
-                            if self.language.start(&self.state.input_buffer) {
+                            if !self.state.has_images()
+                                && self.language.start(&self.state.input_buffer)
+                            {
                                 self.state.input_clear();
                                 return false;
                             }
@@ -687,9 +738,7 @@ impl Tui {
                     _ => {}
                 }
             }
-            Event::Paste(text) => {
-                self.state.input_paste(text);
-            }
+            Event::Paste(text) => self.paste(text),
             Event::Mouse(mouse) => match mouse.kind {
                 MouseEventKind::Down(event::MouseButton::Left) => {
                     let history_point =

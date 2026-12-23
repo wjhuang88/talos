@@ -623,32 +623,13 @@ impl Agent {
         items: &[talos_core::session::SubmissionItem],
         history: Vec<Message>,
     ) -> AgentResult<u32> {
-        let memory_query = items
-            .iter()
-            .map(|item| item.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let (memory_query, input_messages) = Self::structured_session_inputs(items);
         let hook_ctx = HookContext::new(TurnId::new(), self.workspace_root.clone());
         let (mut messages, _) = self
             .build_provider_messages(memory_query, history, &hook_ctx)
             .await?;
         messages.pop();
-        messages.extend(items.iter().map(|item| {
-            if item.attachments.is_empty() {
-                Message::User {
-                    content: item.text.clone(),
-                }
-            } else {
-                let mut parts = Vec::with_capacity(item.attachments.len() + 1);
-                if !item.text.is_empty() {
-                    parts.push(talos_core::message::ContentPart::Text {
-                        text: item.text.clone(),
-                    });
-                }
-                parts.extend(item.attachments.clone());
-                Message::Multimodal { parts }
-            }
-        }));
+        messages.extend(input_messages);
 
         let (_, mut tool_definitions, _) =
             describe_presented_tools(&self.tools, &self.tool_presentation_policy);

@@ -66,18 +66,30 @@ pub struct SubmissionItem {
     pub enqueue_sequence: u64,
     /// Dispatch kind fixed before queue admission.
     pub kind: SubmissionKind,
-    /// Original text without delimiter rewriting.
+    /// Original text up to the first image, or the entire text without images.
     pub text: String,
-    /// Attachments bound to this exact item before queue admission.
+    /// Ordered images, each optionally followed by one nonempty text run.
+    /// An image-only list retains the original append-after-text behavior.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<ContentPart>,
 }
 
 impl SubmissionItem {
-    /// Returns the original UTF-8 text size.
+    /// Returns all user text in source order without any image labels.
+    pub fn text_runs(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.text.as_str()).chain(self.attachments.iter().filter_map(|part| {
+            match part {
+                ContentPart::Text { text } => Some(text.as_str()),
+                ContentPart::Image { .. } => None,
+            }
+        }))
+    }
+
+    /// Returns the original UTF-8 text size, including all continuations.
     #[must_use]
     pub fn text_bytes(&self) -> usize {
-        self.text.len()
+        self.text_runs()
+            .fold(0usize, |total, text| total.saturating_add(text.len()))
     }
 }
 
@@ -135,20 +147,29 @@ impl StructuredSubmission {
         )
     }
 
-    /// Returns total attachment metadata bytes or `None` on arithmetic overflow.
+    /// Returns image metadata bytes or `None` for overflow or malformed continuations.
     #[must_use]
     pub fn attachment_metadata_bytes(&self) -> Option<usize> {
-        self.items
-            .iter()
-            .flat_map(|item| &item.attachments)
-            .try_fold(0usize, |total, part| match part {
-                ContentPart::Image { path, mime, .. } => total
-                    .checked_add(path.as_os_str().to_string_lossy().len())?
-                    .checked_add(mime.len())?
-                    .checked_add(std::mem::size_of::<u64>())?
-                    .checked_add(32),
-                ContentPart::Text { .. } => None,
-            })
+        self.items.iter().try_fold(0usize, |total, item| {
+            item.attachments
+                .iter()
+                .enumerate()
+                .try_fold(total, |total, (index, part)| match part {
+                    ContentPart::Image { path, mime, .. } => total
+                        .checked_add(path.as_os_str().to_string_lossy().len())?
+                        .checked_add(mime.len())?
+                        .checked_add(std::mem::size_of::<u64>())?
+                        .checked_add(32),
+                    ContentPart::Text { text }
+                        if !text.is_empty()
+                            && index > 0
+                            && matches!(item.attachments[index - 1], ContentPart::Image { .. }) =>
+                    {
+                        Some(total)
+                    }
+                    ContentPart::Text { .. } => None,
+                })
+        })
     }
 
     /// Returns the common dispatch kind for a non-empty homogeneous batch.
@@ -234,7 +255,7 @@ impl StructuredSubmission {
                         *byte_count > MAX_SUBMISSION_IMAGE_BYTES
                             || metadata > MAX_SUBMISSION_ATTACHMENT_METADATA_BYTES
                     }
-                    ContentPart::Text { .. } => true,
+                    ContentPart::Text { .. } => false,
                 });
         if image_count > MAX_SUBMISSION_IMAGE_COUNT
             || image_bytes > MAX_SUBMISSION_TOTAL_IMAGE_BYTES
@@ -434,5 +455,46 @@ mod tests {
             }
             .has_durable_custody()
         );
+    }
+
+    fn image() -> ContentPart {
+        ContentPart::Image {
+            path: "shot.png".into(),
+            mime: "image/png".into(),
+            byte_count: 17,
+            content_digest: crate::message::ContentDigest::default(),
+        }
+    }
+
+    #[test]
+    fn inline_images_count_all_text_and_reject_noncanonical_continuations() {
+        let text = |s: &str| ContentPart::Text { text: s.into() };
+        let mut batch = StructuredSubmission::user_turn(
+            1,
+            "看".into(),
+            vec![image(), text("和"), image(), image(), text("。")],
+        );
+        assert_eq!(batch.validate(), Ok(()));
+        assert_eq!(batch.total_text_bytes(), "看和。".len());
+        assert_eq!(batch.image_totals(), (3, 51));
+        batch.items[0].text = "a".repeat(MAX_SUBMISSION_ITEM_BYTES - "和。".len());
+        assert!(batch.validate().is_ok());
+        batch.items[0].text.push('!');
+        assert_eq!(
+            batch.validate(),
+            Err(SubmissionRejectionReason::LimitExceeded)
+        );
+        for parts in [
+            vec![text("alone")],
+            vec![text("first"), image()],
+            vec![image(), text("")],
+            vec![image(), text("x"), text("y")],
+        ] {
+            let invalid = StructuredSubmission::user_turn(1, String::new(), parts);
+            assert_eq!(
+                invalid.validate(),
+                Err(SubmissionRejectionReason::InvalidStructure)
+            );
+        }
     }
 }

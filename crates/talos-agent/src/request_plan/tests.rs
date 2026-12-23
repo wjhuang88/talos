@@ -1025,3 +1025,27 @@ async fn disabling_reasoning_replay_preserves_verified_assistant_origin() {
         matches!(plan.messages.as_slice(), [Message::Assistant { reasoning: None, content, .. }] if content == "answer")
     );
 }
+
+#[test]
+fn inline_images_keep_order_and_entire_memory_query() {
+    let image = ContentPart::Image {
+        path: "local.png".into(),
+        mime: "image/png".into(),
+        byte_count: 7,
+        content_digest: talos_core::message::ContentDigest::default(),
+    };
+    let text = |s: &str| ContentPart::Text { text: s.into() };
+    let submitted = talos_core::submission::StructuredSubmission::user_turn(
+        1,
+        "看".into(),
+        vec![image.clone(), text("这"), image.clone(), text("两张")],
+    );
+    let (query, messages) = Agent::structured_session_inputs(&submitted.items);
+    assert_eq!(query, "看这两张");
+    assert_eq!(
+        messages,
+        [Message::Multimodal {
+            parts: vec![text("看"), image.clone(), text("这"), image, text("两张")]
+        }]
+    );
+}

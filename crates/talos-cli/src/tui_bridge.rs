@@ -4,6 +4,7 @@
 // user input, and UI output channels.
 
 mod bundles;
+mod inline_images;
 mod legacy_projection;
 
 use std::sync::Arc;
@@ -89,6 +90,7 @@ pub(super) enum BridgeTurnState {
     Idle,
     Submitting {
         submission: StructuredSubmission,
+        inline: bool,
         session_id: Option<String>,
         sender_generation: u64,
         command_sender: tokio::sync::mpsc::Sender<SessionOp>,
@@ -157,6 +159,23 @@ pub(super) enum BridgeTurnState {
 }
 
 impl BridgeTurnState {
+    fn submitting(
+        submission: &StructuredSubmission,
+        sender: &tokio::sync::mpsc::Sender<SessionOp>,
+        inline: bool,
+    ) -> Self {
+        Self::Submitting {
+            submission: submission.clone(),
+            inline,
+            session_id: None,
+            sender_generation: submission.sender_generation,
+            command_sender: sender.clone(),
+            cancel_requested: false,
+            last_reconcile: Instant::now(),
+            reconcile_attempts: 0,
+        }
+    }
+
     fn accepts_queued_input(&self) -> bool {
         !matches!(
             self,
@@ -202,12 +221,11 @@ pub(crate) struct ConversationLoopIo {
     /// Optional SEC-001/ADR-047 permission engine for image attachment
     /// authorization (P1-A). When `Some`, the bridge evaluates every
     /// `/attach` path against this engine and prompts the user for
-    /// external paths. When `None`, the bridge skips authorization
-    /// (test fixtures only).
+    /// external paths. When `None`, the bridge refuses file attachments.
     pub permission_engine: Option<Arc<talos_permission::PermissionSessionState>>,
 }
 
-fn admit_clipboard_part(
+fn admit_pending_image(
     part: talos_core::message::ContentPart,
     count: usize,
     total: u64,
@@ -217,7 +235,7 @@ fn admit_clipboard_part(
         "image attachment count limit reached"
     );
     let talos_core::message::ContentPart::Image { byte_count, .. } = &part else {
-        anyhow::bail!("expected clipboard image")
+        anyhow::bail!("expected an image attachment")
     };
     anyhow::ensure!(
         total
@@ -301,12 +319,32 @@ async fn run_with_bundle_root(
     let mut clipboard_generation = 0;
     let mut clipboard_cancel = tokio_util::sync::CancellationToken::new();
     let mut clipboard_staging = crate::clipboard_image::Staging::default();
+    let mut inline = inline_images::Draft::default();
     let mut receipt_tick = tokio::time::interval(RECEIPT_RECONCILE_TICK);
     receipt_tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
     loop {
         clipboard_staging.retain_pending(&engine.pending_image_attachments);
         tokio::select! {
+            (id, result) = inline.next(), if inline.checking() => {
+                let attached = if turn_state.blocks_session_mutation() || engine.has_steering()
+                {
+                    emit_bridge_error(&ui_tx, "image discarded because the conversation changed");
+                    false
+                } else if let Some(part) = result {
+                    match inline.accept(id, part, &mut engine) {
+                        Ok(()) => true,
+                        Err(error) => {
+                            emit_bridge_error(&ui_tx, &error.to_string());
+                            false
+                        }
+                    }
+                } else {
+                    false
+                };
+                let _ = ui_tx.send(UiOutput::ImageDrop { id, attached });
+                let _ = ui_tx.send(UiOutput::Status(engine.status_snapshot()));
+            }
             result = async { inspection.as_mut().expect("active inspection").result().await }, if inspection.is_some() => {
                 let current = sq_tx_watch.borrow();
                 if let Some(scan) = inspection.take()
@@ -340,7 +378,7 @@ async fn run_with_bundle_root(
                 }).sum::<u64>();
                 let part = match result {
                     Ok(crate::clipboard_image::Capture::Png(bytes)) => clipboard_staging.stage(&bytes, count, total),
-                    Ok(crate::clipboard_image::Capture::Authorized(part)) => admit_clipboard_part(part, count, total),
+                    Ok(crate::clipboard_image::Capture::Authorized(part)) => admit_pending_image(part, count, total),
                     Ok(crate::clipboard_image::Capture::Files(_)) => Err(anyhow::anyhow!("unauthorized clipboard file response")),
                     Err(error) => Err(error),
                 };
@@ -358,6 +396,7 @@ async fn run_with_bundle_root(
                 }
             }
             changed = sq_tx_watch.changed() => {
+                inline.discard(&mut engine, &ui_tx);
                 if changed.is_ok() {
                     let current_sender = sq_tx_watch.borrow().clone();
                     if !known_sender.same_channel(&current_sender) {
@@ -398,6 +437,7 @@ async fn run_with_bundle_root(
                 }
             }
             changed = model_info_watch.changed() => {
+                inline.discard(&mut engine, &ui_tx);
                 if changed.is_ok() {
                     let info = model_info_watch.borrow().clone();
                     engine.set_model_info(&info);
@@ -435,11 +475,48 @@ async fn run_with_bundle_root(
                 }
             }
             Some(input) = user_rx.recv() => {
+                let image_route = || inline_images::Route {
+                    commands: sq_tx_watch.clone(),
+                    sender: known_sender.clone(),
+                    generation: sender_generation,
+                    model: model_info_watch.clone(),
+                };
                 match input {
+                    UserInput::DropImage { id, path } => {
+                        let result = if turn_state.blocks_session_mutation() || engine.has_steering() || clipboard_job.is_some() {
+                            Err("finish or cancel pending work before dropping images")
+                        } else if !model_info_watch.borrow().image_input_capability.allows_attachment() {
+                            Err("active model does not have confirmed image support; no file was read")
+                        } else {
+                            inline.queue(id, path, &engine, &ui_tx, &permission_engine, image_route())
+                        };
+                        if let Err(message) = result {
+                            emit_bridge_error(&ui_tx, message);
+                            let _ = ui_tx.send(UiOutput::ImageDrop { id, attached: false });
+                        }
+                    }
+                    UserInput::RemoveImage(id) => {
+                        inline.remove(id, &mut engine);
+                        let _ = ui_tx.send(UiOutput::ImageDrop { id, attached: false });
+                        let _ = ui_tx.send(UiOutput::Status(engine.status_snapshot()));
+                    }
+                    UserInput::SubmitImages { text, images } => {
+                        if turn_state.blocks_session_mutation() || engine.has_steering() || clipboard_job.is_some() {
+                            let _ = ui_tx.send(UiOutput::RestoreImageDraft { text, images });
+                            emit_bridge_error(&ui_tx, "finish or cancel pending work before sending images");
+                        } else if let Some(state) = inline.submit(
+                            image_route(), text, images, &mut engine, &ui_tx, &mut clipboard_staging,
+                        ).await {
+                            turn_state = state;
+                            pending_attachment_generation = None;
+                        }
+                    }
                     UserInput::Message(msg) => {
                         if msg.trim() == "/paste-image" {
                             let _ = ui_tx.send(UiOutput::ClipboardPastePending(clipboard_job.is_some()));
-                            if clipboard_job.is_some() {
+                            if inline.checking() {
+                                emit_bridge_error(&ui_tx, "wait for image validation before pasting from the clipboard");
+                            } else if clipboard_job.is_some() {
                                 emit_bridge_error(&ui_tx, "clipboard busy; try again");
                             } else if turn_state.blocks_session_mutation() || engine.has_steering() {
                                 emit_bridge_error(&ui_tx, "finish or cancel queued work before changing attachments");
@@ -460,6 +537,10 @@ async fn run_with_bundle_root(
                                     }).sum(),
                                 )));
                             }
+                            continue;
+                        }
+                        if !inline.is_empty() {
+                            emit_bridge_error(&ui_tx, "finish or remove the dropped images before sending plain input");
                             continue;
                         }
                         if msg.starts_with('/')
@@ -1084,6 +1165,7 @@ async fn handle_session_event(
             match state {
                 BridgeTurnState::Submitting {
                     submission,
+                    inline,
                     session_id: expected_session,
                     sender_generation: expected_generation,
                     command_sender: _,
@@ -1096,11 +1178,13 @@ async fn handle_session_event(
                         .as_ref()
                         .is_none_or(|expected| expected == &session_id) =>
                 {
-                    engine.rollback_prepared_steering(&submission_id);
-                    *turn_state = BridgeTurnState::PausedAfterFailure;
-                    emit_bridge_error(
+                    reject_submission(
+                        engine,
+                        turn_state,
+                        &submission,
+                        inline,
                         ui_tx,
-                        "session rejected the queued submission; input was retained",
+                        "session rejected the queued submission",
                     );
                 }
                 other => {
@@ -1419,6 +1503,7 @@ fn handle_submission_receipt(
     let state = std::mem::replace(turn_state, BridgeTurnState::Idle);
     let BridgeTurnState::Submitting {
         submission,
+        inline,
         session_id: expected_session,
         sender_generation,
         command_sender,
@@ -1445,6 +1530,7 @@ fn handle_submission_receipt(
     if !metadata_matches {
         *turn_state = BridgeTurnState::Submitting {
             submission,
+            inline,
             session_id: expected_session,
             sender_generation,
             command_sender,
@@ -1465,6 +1551,7 @@ fn handle_submission_receipt(
             if receipt_id.is_empty() {
                 *turn_state = BridgeTurnState::Submitting {
                     submission,
+                    inline,
                     session_id: Some(session_id),
                     sender_generation,
                     command_sender,
@@ -1507,23 +1594,68 @@ fn handle_submission_receipt(
             );
         }
         SubmissionReceiptDisposition::NotAccepted => {
-            engine.rollback_prepared_steering(&submission_id);
-            *turn_state = BridgeTurnState::PausedAfterFailure;
-            emit_bridge_error(
+            reject_submission(
+                engine,
+                turn_state,
+                &submission,
+                inline,
                 ui_tx,
-                "the session authoritatively reported that the queued submission was not accepted; input was retained",
+                "the session authoritatively reported that the queued submission was not accepted",
             );
         }
         SubmissionReceiptDisposition::Rejected { reason } => {
-            engine.rollback_prepared_steering(&submission_id);
-            *turn_state = BridgeTurnState::PausedAfterFailure;
-            emit_bridge_error(
+            reject_submission(
+                engine,
+                turn_state,
+                &submission,
+                inline,
                 ui_tx,
-                &format!(
-                    "the session rejected the queued submission ({reason:?}); input was retained"
-                ),
+                &format!("the session rejected the queued submission ({reason:?})"),
             );
         }
+    }
+}
+
+// An authoritative refusal returns an inline message to the editor, never
+// to the next route. Commit only the matching frozen prefix back to the user.
+// A missing receipt is not a refusal and remains in reconciliation.
+fn reject_submission(
+    engine: &mut ConversationEngine,
+    turn_state: &mut BridgeTurnState,
+    submission: &StructuredSubmission,
+    inline: bool,
+    ui_tx: &tokio::sync::mpsc::UnboundedSender<UiOutput>,
+    reason: &str,
+) {
+    *turn_state = BridgeTurnState::PausedAfterFailure;
+    if !inline {
+        engine.rollback_prepared_steering(&submission.id);
+        emit_bridge_error(ui_tx, &format!("{reason}; input was retained"));
+        return;
+    }
+    if let [item] = submission.items.as_slice()
+        && engine.commit_prepared_steering(&submission.id)
+    {
+        if !engine.has_steering() {
+            *turn_state = BridgeTurnState::Idle;
+        }
+        let _ = ui_tx.send(UiOutput::SteeringQueueSnapshot(
+            engine.steering_queue_snapshot(),
+        ));
+        let _ = ui_tx.send(UiOutput::Status(engine.status_snapshot()));
+        let _ = ui_tx.send(UiOutput::RestoreImageDraft {
+            text: item.text_runs().collect(),
+            images: vec![],
+        });
+        emit_bridge_error(
+            ui_tx,
+            &format!("{reason}; attach the images again before retrying"),
+        );
+    } else {
+        emit_bridge_error(
+            ui_tx,
+            "submission refusal did not match the frozen image message",
+        );
     }
 }
 
@@ -1576,9 +1708,7 @@ fn emit_submission_projection(
 ) {
     clear_submission_preview(engine, ui_tx, &submission.id);
     for item in &submission.items {
-        for output in engine.start_user_message(&item.text) {
-            let _ = ui_tx.send(output);
-        }
+        let _ = ui_tx.send(engine.start_submission_item(item));
     }
 }
 
@@ -2494,6 +2624,7 @@ mod boundary_submission_tests {
             submission.sender_generation = 7;
             let mut state = BridgeTurnState::Submitting {
                 submission: submission.clone(),
+                inline: false,
                 session_id: Some("session".into()),
                 sender_generation: 7,
                 command_sender: sender,
@@ -2800,15 +2931,7 @@ async fn dispatch_prepared_submission(
     };
     submission.sender_generation = *sender_generation;
     let submission_id = submission.id.clone();
-    *turn_state = BridgeTurnState::Submitting {
-        submission: submission.clone(),
-        session_id: None,
-        sender_generation: *sender_generation,
-        command_sender: current_sender.clone(),
-        cancel_requested: false,
-        last_reconcile: Instant::now(),
-        reconcile_attempts: 0,
-    };
+    *turn_state = BridgeTurnState::submitting(&submission, &current_sender, false);
     let reserve = tokio::time::timeout(
         Duration::from_secs(1),
         current_sender.clone().reserve_owned(),
@@ -2947,7 +3070,7 @@ fn propose_attach_grants(
 }
 
 /// P1-A: evaluates an image attachment path against the SEC-001
-/// permission pipeline before any filesystem probe. Returns the
+/// permission pipeline before opening file contents. Returns the
 /// authorized canonical PathBuf on success, or None when rejected
 /// (Deny, no engine available, or denied approval). The caller MUST
 /// pass the returned canonical path to create_image_content_part —
@@ -2966,34 +3089,33 @@ async fn authorize_attach_image(
     };
 
     let Some(engine_ref) = permission_engine else {
-        let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-            source: MessageSource::Error,
-            text: format!(
-                "[Error] /attach {path} refused: no permission engine available (fail-closed). No file was read.\n"
-            ),
-        }));
+        emit_bridge_error(
+            ui_tx,
+            "/attach refused: no permission engine available (fail-closed). No file was read",
+        );
         return None;
     };
 
-    let canonical = match std::path::Path::new(path).canonicalize() {
-        Ok(c) => c,
-        Err(e) => {
-            let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-                source: MessageSource::Error,
-                text: format!(
-                    "[Error] /attach {path} failed to canonicalize: {e}. No file was read.\n"
-                ),
-            }));
-            return None;
-        }
-    };
+    let canonical =
+        match tokio::time::timeout(Duration::from_secs(15), tokio::fs::canonicalize(path)).await {
+            Ok(Ok(c)) => c,
+            Ok(Err(error)) => {
+                emit_bridge_error(
+                    ui_tx,
+                    &format!("/attach failed to canonicalize: {error}. No file was read"),
+                );
+                return None;
+            }
+            Err(_) => {
+                emit_bridge_error(ui_tx, "/attach path lookup timed out. No file was read");
+                return None;
+            }
+        };
     let Some(canonical_str) = canonical.to_str() else {
-        let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-            source: MessageSource::Error,
-            text: format!(
-                "[Error] /attach {path} has a non-UTF-8 canonical path that cannot be represented safely. No file was read.\n"
-            ),
-        }));
+        emit_bridge_error(
+            ui_tx,
+            "/attach has a non-UTF-8 canonical path that cannot be represented safely. No file was read",
+        );
         return None;
     };
 
@@ -3060,13 +3182,8 @@ async fn authorize_attach_image(
                 }
             }
         }
-        ImageAuthorization::Deny(reason) => {
-            let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-                source: MessageSource::Error,
-                text: format!(
-                    "[Error] /attach {path} (canonical: {canonical_str}) denied by permission rule: {reason}. No file was read.\n"
-                ),
-            }));
+        ImageAuthorization::Deny(_) => {
+            emit_bridge_error(ui_tx, "/attach denied by permission rule. No file was read");
             None
         }
         ImageAuthorization::Ask => {
@@ -3089,12 +3206,7 @@ async fn authorize_attach_image(
             }
             match response_rx.await {
                 Ok(ApprovalChoice::Deny) => {
-                    let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-                        source: MessageSource::Error,
-                        text: format!(
-                            "[Error] /attach {path} (canonical: {canonical_str}) denied by user. No file was read.\n"
-                        ),
-                    }));
+                    emit_bridge_error(ui_tx, "/attach denied by user. No file was read");
                     None
                 }
                 Ok(choice @ (ApprovalChoice::AlwaysApprove | ApprovalChoice::ApproveOnce)) => {
@@ -3123,12 +3235,7 @@ async fn authorize_attach_image(
                     }
                 }
                 Err(_) => {
-                    let _ = ui_tx.send(UiOutput::Content(ContentOutput::Block {
-                        source: MessageSource::Error,
-                        text: format!(
-                            "[Error] /attach {path} approval channel closed. No file was read.\n"
-                        ),
-                    }));
+                    emit_bridge_error(ui_tx, "/attach approval channel closed. No file was read");
                     None
                 }
             }
@@ -3499,18 +3606,18 @@ mod attachment_authorization_tests {
             content_digest: crate::image_validation::compute_content_digest(b"fixture"),
         };
         assert!(
-            admit_clipboard_part(part.clone(), crate::image_validation::max_image_count(), 0)
+            admit_pending_image(part.clone(), crate::image_validation::max_image_count(), 0)
                 .is_err()
         );
         assert!(
-            admit_clipboard_part(
+            admit_pending_image(
                 part.clone(),
                 0,
                 crate::image_validation::max_total_image_bytes()
             )
             .is_err()
         );
-        assert!(admit_clipboard_part(part.clone(), 0, u64::MAX).is_err());
-        assert!(admit_clipboard_part(part, 0, 0).is_ok());
+        assert!(admit_pending_image(part.clone(), 0, u64::MAX).is_err());
+        assert!(admit_pending_image(part, 0, 0).is_ok());
     }
 }

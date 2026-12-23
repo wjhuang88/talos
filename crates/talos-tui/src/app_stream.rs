@@ -259,6 +259,45 @@ impl StreamRenderState {
         self.styled_line(segments)
     }
 
+    pub(crate) fn user_images(
+        stream_count: &mut usize,
+        text: &str,
+        markers: &[std::ops::Range<usize>],
+    ) -> Vec<ScrollbackLine> {
+        let mut renderer = Self::default();
+        let mut lines = crate::scrollback::stream_opening_lines(
+            *stream_count,
+            renderer.start(MessageSource::User),
+        );
+        let mut offset = 0;
+        for (i, row) in text.split_inclusive('\n').enumerate() {
+            let line = row.trim_end_matches('\n');
+            let line = line.strip_suffix('\r').unwrap_or(line);
+            let segments = crate::inline_images::runs(line, offset, markers.iter().cloned())
+                .into_iter()
+                .map(|(piece, marked)| {
+                    if marked {
+                        HistorySegment::styled(
+                            piece,
+                            crate::theme::to_crossterm_color(crate::theme::semantic::PREFIX_USER),
+                            HistoryAttrs {
+                                bold: true,
+                                ..Default::default()
+                            },
+                        )
+                    } else {
+                        HistorySegment::raw(piece)
+                    }
+                })
+                .collect();
+            lines.push(renderer.render_segments_line(i, segments));
+            offset += row.len();
+        }
+        lines.extend(renderer.finish());
+        *stream_count += 1;
+        lines
+    }
+
     fn render_segments_line(
         &self,
         line_index: usize,

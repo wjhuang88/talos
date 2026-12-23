@@ -203,6 +203,28 @@ pub enum ContentPart {
     },
 }
 
+/// Projects ordered content to inert transcript text and the UTF-8 ranges
+/// of actual image labels. Neither filenames nor attachment authority survive.
+#[must_use]
+pub fn inline_image_summary(
+    leading: &str,
+    parts: &[ContentPart],
+) -> (String, Vec<std::ops::Range<usize>>) {
+    let mut body = leading.to_owned();
+    let mut markers = Vec::new();
+    for part in parts {
+        match part {
+            ContentPart::Text { text } => body.push_str(text),
+            ContentPart::Image { .. } => {
+                let start = body.len();
+                body.push_str(&format!("[Image #{}]", markers.len() + 1));
+                markers.push(start..body.len());
+            }
+        }
+    }
+    (body, markers)
+}
+
 /// A message in the conversation.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "role", rename_all = "snake_case")]
