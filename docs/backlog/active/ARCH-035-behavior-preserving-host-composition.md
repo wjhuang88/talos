@@ -1,10 +1,11 @@
 # ARCH-035: Behavior-Preserving Domain Persistence And Host Composition Decoupling
 
+Status: Complete
+
 | Field | Value |
 |---|---|
 | Story ID | ARCH-035 |
 | Source Issue | [#897](https://github.com/wjhuang88/talos/issues/897) |
-| Status | Complete / Closed — I409 E4 |
 | Priority | P1 — blocking architectural prerequisite for SERVER-001 / SERVER-001-C implementation |
 | Type | Architecture / Runtime Composition / Equivalence Migration |
 | Selected Iteration | [I409](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) — cross-host acceptance |
