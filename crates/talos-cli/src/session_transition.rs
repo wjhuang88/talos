@@ -24,6 +24,8 @@ pub(crate) struct SessionPlugins {
     /// Shared by the actor and every proxy. Serialize interactive language
     /// publication with retirement even when there is no explicit provider.
     pub retired: Arc<Mutex<bool>>,
+    #[cfg(target_os = "linux")]
+    pub computer: Option<Arc<crate::computer::tui::Binding>>,
     pub languages: Option<Arc<crate::language_routing::SessionLanguages>>,
     pub sources: Arc<[talos_plugin::signed::discovery::Source]>,
     pub loaded: Arc<[talos_conversation::LoadedPluginDiagnostic]>,
@@ -132,6 +134,8 @@ pub(crate) fn authoritative_generation_for_sender(sender: &mpsc::Sender<SessionO
 struct SessionCommandTarget {
     sq_tx: mpsc::Sender<SessionOp>,
     languages: Option<Arc<crate::language_routing::SessionLanguages>>,
+    #[cfg(target_os = "linux")]
+    computer: Option<Arc<crate::computer::tui::Binding>>,
     generation: u64,
     route_cancel: CancellationToken,
     retired: Option<Arc<Mutex<bool>>>,
@@ -143,6 +147,8 @@ impl SessionCommandTarget {
         let plugins = session_plugins(&sq_tx);
         Self {
             retired: plugins.as_ref().map(|p| p.retired.clone()),
+            #[cfg(target_os = "linux")]
+            computer: plugins.as_ref().and_then(|p| p.computer.clone()),
             languages: plugins.and_then(|p| p.languages),
             sq_tx,
             generation,
@@ -221,6 +227,10 @@ impl SessionCommandTarget {
             && let Ok(mut flag) = retired.lock()
         {
             *flag = true;
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(computer) = &self.computer {
+            computer.retire();
         }
         if let Some(languages) = &self.languages {
             languages.retire();
@@ -729,6 +739,12 @@ impl SessionTransition {
             // Retirement must continue if the host drops a transition while
             // awaiting shutdown. A retry joins the same task before publication.
             self.retiring_runtime = Some(tokio::spawn(async move {
+                #[cfg(target_os = "linux")]
+                if let Some(computer) = &target.computer
+                    && let Err(error) = computer.shutdown().await
+                {
+                    tracing::warn!(%error, "Computer session requires attention");
+                }
                 if let Some(runtime) = runtime {
                     runtime.publication_abort.cancel();
                     runtime.scheduler_cancel.cancel();
@@ -780,6 +796,8 @@ mod tests {
         attach_session_plugins(
             sender,
             SessionPlugins {
+                #[cfg(target_os = "linux")]
+                computer: None,
                 retired: Default::default(),
                 sources: Arc::from([]),
                 loaded: Arc::from([]),
@@ -812,6 +830,8 @@ mod tests {
         attach_session_plugins(
             &origin,
             SessionPlugins {
+                #[cfg(target_os = "linux")]
+                computer: None,
                 retired: Default::default(),
                 sources: Arc::from([]),
                 loaded: Arc::from([]),

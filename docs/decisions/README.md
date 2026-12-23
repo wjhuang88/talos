@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [156: TUI Computer](156-tui-computer.md) | Proposed in #1488 | [I412](../iterations/I412-tui-computer.md) limits acquisition and execution to an explicitly selected session. |
+| [156: TUI Computer](156-tui-computer.md) | Accepted in #1488 | [I412](../iterations/I412-tui-computer.md) limits acquisition and execution to an explicitly selected session. |
 | [155: Managed Computer session](155-computer-session.md) | Accepted in #1481 | [I411](../iterations/I411-computer-session.md) restricts live helper execution to explicit operator selection and exact grants. |
 | [154: Inline image drops](154-inline-image-drops.md) | Accepted in #1480 | [I410](../iterations/I410-inline-attachment-markers.md) binds an explicit path paste to a validated inline image. |
 | [153: Direct GitHub Releases delivery](153-direct-releases.md) | Accepted | #1189 on-demand language installation and producer cutover. |

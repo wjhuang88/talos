@@ -231,7 +231,7 @@ impl TuiState {
         true
     }
 
-    fn plain_input(&self) -> String {
+    pub(crate) fn plain_input(&self) -> String {
         let mut text = self.input_buffer.clone();
         for slot in self.images.iter().rev() {
             text.replace_range(slot.range(), "");

@@ -18,7 +18,7 @@ use tokio_util::sync::CancellationToken;
 /// Backend handles for the same desktop must refer to the same state.
 pub struct DesktopDispatch {
     #[cfg(all(feature = "computer-helper", target_os = "linux"))]
-    journal: Option<Arc<local::Profile>>,
+    journal: Option<(Arc<local::Profile>, CancellationToken)>,
     state: Mutex<DispatchState>,
 }
 
@@ -360,6 +360,16 @@ impl PreparedComputerRequest<'_> {
         };
         state.ready = true;
         let output = receipt.map_err(ComputerHostError::Execution)?;
+        // A positive native receipt has handed responsibility to the host.
+        // Keep the end signal armed until projection and durable settlement
+        // both succeed. The supervisor waits for this dispatch lock.
+        #[cfg(all(feature = "computer-helper", target_os = "linux"))]
+        let pending_write = executor
+            .desktop_dispatch()
+            .journal
+            .as_ref()
+            .filter(|_| matches!(&operation, ComputerOperation::SetValue { .. }))
+            .map(|(profile, ended)| (profile, ended.clone().drop_guard()));
         if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
             || Instant::now() >= deadline
         {
@@ -404,16 +414,13 @@ impl PreparedComputerRequest<'_> {
         // matched and projected receipt settles it. Losing this future leaves
         // the record intact for independent operator reconciliation.
         #[cfg(all(feature = "computer-helper", target_os = "linux"))]
-        if matches!(
-            self.request.clone().into_operation(),
-            ComputerOperation::SetValue { .. }
-        ) && let Some(profile) = &executor.desktop_dispatch().journal
-        {
+        if let Some((profile, ended)) = pending_write {
             check_authority()
                 .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?;
             profile
                 .settle()
                 .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?;
+            ended.disarm();
         }
         Ok(projected)
     }
@@ -427,6 +434,11 @@ pub struct ManagedComputerTool {
 }
 
 impl ManagedComputerTool {
+    /// The exact original-argument schema, independent of a live selection.
+    pub fn request_schema() -> serde_json::Value {
+        schemars::schema_for!(ComputerRequest).to_value()
+    }
+
     /// Bind a host without probing or starting a desktop.
     pub fn new(
         host: Arc<ComputerHost>,
@@ -455,7 +467,7 @@ impl AgentTool for ManagedComputerTool {
         "Host-authorized desktop observation and interaction"
     }
     fn parameters(&self) -> serde_json::Value {
-        schemars::schema_for!(ComputerRequest).to_value()
+        Self::request_schema()
     }
     fn requires_original_invocation(&self) -> bool {
         true

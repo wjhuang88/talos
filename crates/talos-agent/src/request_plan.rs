@@ -100,6 +100,7 @@ pub(crate) struct PreparedSessionTurn {
     pub(super) persist_start: usize,
     pub(super) active_tool_presentation_policy: ToolPresentationPolicy,
     pub(super) active_tool_definitions: Vec<ToolDefinition>,
+    pub(super) computer: Option<std::sync::Weak<dyn talos_core::tool::AgentTool>>,
     pub(super) active_presented_tool_names: HashSet<String>,
     pub(super) initial_plan: ProviderRequestPlan,
     pub(super) request_context_limit: Option<u32>,
@@ -343,6 +344,12 @@ impl Agent {
         let turn_id = TurnId::new();
         let hook_ctx = HookContext::new(turn_id, self.workspace_root.clone());
 
+        // Freeze the weak instance before any provider or hook awaits. An
+        // outstanding model request can never transfer to a new selection.
+        let computer = self
+            .tools
+            .get("computer")
+            .and_then(|tool| tool.session_computer());
         let active_tool_presentation_policy = self.tool_presentation_policy.clone();
         let (_, mut active_tool_definitions, mut active_presented_tool_names) =
             describe_presented_tools(&self.tools, &active_tool_presentation_policy);
@@ -360,6 +367,7 @@ impl Agent {
                 history,
                 &hook_ctx,
                 selected_protocol,
+                &active_tool_definitions,
             )
             .await
         {
@@ -409,6 +417,7 @@ impl Agent {
             persist_start,
             active_tool_presentation_policy,
             active_tool_definitions,
+            computer,
             active_presented_tool_names,
             initial_plan,
             request_context_limit,

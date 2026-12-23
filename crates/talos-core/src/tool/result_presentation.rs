@@ -433,6 +433,12 @@ impl ToolPresentationPolicy {
     /// Returns true when this policy presents the given tool.
     #[must_use]
     pub fn allows_tool(&self, tool: &dyn AgentTool) -> bool {
+        if tool
+            .session_computer()
+            .is_some_and(|binding| binding.strong_count() == 0)
+        {
+            return false;
+        }
         self.include_all
             || (self.include_always_on && tool.is_always_on())
             || self.families.contains(&tool.family())

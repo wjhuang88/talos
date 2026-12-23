@@ -22,7 +22,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-const INTERACTION: Duration = Duration::from_secs(120);
+pub(super) const INTERACTION: Duration = Duration::from_secs(120);
 const IDLE: Duration = Duration::from_secs(150);
 
 /// A canonical local terminal, never provider input or an automation stream.
@@ -87,6 +87,22 @@ fn visible(text: &str) -> String {
     display
 }
 
+pub(super) fn operation(request: &ComputerRequest) -> Option<(&'static str, String)> {
+    let action = match request.clone().into_operation() {
+        Op::Capabilities {} => "Read supported operations",
+        Op::OpenSession {} => "Open one session",
+        Op::ListWindows { .. } => "Enumerate the application's windows",
+        Op::ObserveSemantic(_) => "Observe editable control IDs without a screenshot",
+        Op::SetValue { value, .. } if !value.contains('\0') => {
+            "Replace the entire selected control value. Decline if you cannot independently identify it."
+        }
+        Op::CloseSession { .. } => "Close this session",
+        _ => return None,
+    };
+    let text = serde_json::to_string(request).ok()?;
+    Some((action, text))
+}
+
 struct Human {
     terminal: Arc<Mutex<Terminal>>,
     pid: u32,
@@ -100,19 +116,8 @@ impl ComputerPermissionResolver for Human {
     }
 
     async fn request_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
-        let action = match request.clone().into_operation() {
-            Op::Capabilities {} => "Read supported operations",
-            Op::OpenSession {} => "Open one session",
-            Op::ListWindows { .. } => "Enumerate the application's windows",
-            Op::ObserveSemantic(_) => "Observe editable control IDs without a screenshot",
-            Op::SetValue { value, .. } if !value.contains('\0') => {
-                "Replace the entire selected control value. Decline if you cannot independently identify it."
-            }
-            Op::CloseSession { .. } => "Close this session",
-            _ => return None,
-        };
-        let text = visible(&serde_json::to_string(request).ok()?);
-        let prompt = format!("Computer · PID {} · {action}\n{text}", self.pid);
+        let (action, text) = operation(request)?;
+        let prompt = format!("Computer · PID {} · {action}\n{}", self.pid, visible(&text));
         let input = self.terminal.lock().await;
         if self.stop.is_cancelled() || !input.confirm(&prompt).await.ok()? {
             return None;

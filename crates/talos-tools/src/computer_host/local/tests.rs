@@ -56,3 +56,15 @@ fn reject_malformed_wrong_or_ambiguous_receipts() {
     assert!(receipt(&Op::ListWindows { session: id }, &duplicate).is_err());
     assert!(receipt(&Op::Capabilities {}, r#"{"capabilities":["observe"]}"#).is_err());
 }
+
+#[test]
+fn application_snapshot_rejects_changed_process_and_executable() {
+    assert!(LocalApplication::inspect(0).is_err());
+    let mut app = LocalApplication::inspect(std::process::id()).expect("same user");
+    assert!(app.live());
+    app.identity.1 ^= 1;
+    assert!(!app.live());
+    app.identity.1 ^= 1;
+    app.process = File::open("/proc").expect("procfs");
+    assert!(!app.live());
+}

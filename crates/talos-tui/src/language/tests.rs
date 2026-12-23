@@ -36,7 +36,7 @@ fn only_a_complete_display_and_a_separate_live_enter_can_confirm() -> io::Result
             handler: None,
             interrupted: false,
         };
-        let code = panel.screen.as_ref().expect("screen").code.clone();
+        let code = panel.screen.as_ref().expect("screen").review.code.clone();
         for size in [Size::new(28, 3), Size::new(80, 24)] {
             terminal.set_test_size(size);
             panel.draw(&mut terminal)?;

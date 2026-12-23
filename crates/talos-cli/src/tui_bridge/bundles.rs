@@ -390,6 +390,8 @@ mod tests {
         attach_session_plugins(
             &command,
             SessionPlugins {
+                #[cfg(target_os = "linux")]
+                computer: None,
                 retired: Default::default(),
                 languages: None,
                 sources: Arc::from([Source::Explicit {

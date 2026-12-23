@@ -189,11 +189,15 @@ running them. The report leaves the publisher unverified.
 To check a synthetic exchange offline, use [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
 in this preview. The standalone Kit accepts the same recording.
 
-For a [local Computer session](docs/reference/COMPUTER.md) on Linux, build the current source
-and run `talos computer session --help`. Choose a trusted Computer TBND, its independently
-checked SHA-256 and one application PID. Approve each AT-SPI operation separately.
-If a receipt is lost, inspect the application before `talos computer recover`.
-This command is unreleased. Ordinary startup leaves Computer disabled.
+To use [Computer in a Linux TUI conversation](docs/reference/COMPUTER.md#use-computer-in-chat),
+build the current source and enter `/computer enable`. Review the GitHub Releases download
+on Linux x86_64 GNU. The musl release binaries cannot use this GNU package. To select a
+trusted local build for your platform, enter `/computer enable SHA256 /absolute/file.tbnd`.
+Choose one application,
+confirm the native program, then ask for an editable control to be updated. Each operation
+requires a fresh decision. Use `/computer disable` to stop. The standalone command is
+`talos computer session --help`. Both entry points are off by default and postdate
+v0.12.0-preview.4. If a write receipt is lost, inspect the application before `talos computer recover`.
 
 For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
 add `--native` to `bundle verify`, `install` or `rollback`. Talos picks the exact OS, CPU and ABI
@@ -1408,6 +1412,7 @@ mode.
 | `/copy last` | Copy the last assistant message to clipboard |
 | `/copy all` | Copy the full transcript to clipboard |
 | `/export <path>` | Export transcript to a file (permission-gated) |
+| `/computer enable`, `/computer status`, `/computer disable` | Select one Linux application, inspect or stop Computer in this chat (source build) |
 | `/new` | Start a fresh session (preserves old session) |
 | `/resume` | List other non-empty resumable workspace sessions; `/resume <N>` selects by number, while `/resume <UUID>` accepts only an entry from the same filtered workspace list |
 | `/fork` | Fork the active session (clones history into a child session) |

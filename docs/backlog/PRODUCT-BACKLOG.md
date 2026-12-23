@@ -1,4 +1,4 @@
-[COMPUTER-002](active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](../iterations/I412-tui-computer.md) · Active on merge of #1488. Choose a Linux application and approve Computer operations in ordinary TUI chat. [Required reads](active/COMPUTER-002-tui-session.md#required-reads).
+[COMPUTER-002](active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](../iterations/I412-tui-computer.md) · Review under #1488. Choose a Linux application and approve Computer operations in ordinary TUI chat. [Required reads](active/COMPUTER-002-tui-session.md#required-reads).
 
 [SESSION-012](active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **Complete** in [I408](../iterations/I408-reopen-parallel-tools.md). [#1468](https://github.com/wjhuang88/talos/pull/1468) merged at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3). Both readers recover parallel calls and matching results. [Required reads](active/SESSION-012-reopen-parallel-tools.md#required-reads).
 

@@ -153,7 +153,11 @@ impl Tui {
     pub(super) fn dispatch_panel_action(&mut self, action: PanelAction) {
         match action {
             PanelAction::SendMessage(msg) => {
-                if self.language.start(&msg) {
+                if self.computer.start(
+                    &msg,
+                    self.state.status.is_processing || self.state.compaction_pending,
+                ) || self.language.start(&msg)
+                {
                     return;
                 }
                 if let Some(ref tx) = self.user_input_tx {
@@ -400,6 +404,11 @@ impl Tui {
     }
 
     fn apply_input_event(&mut self, event: &Event) -> bool {
+        if self.computer.active() {
+            self.repeat_key = None;
+            self.computer.input(event);
+            return false;
+        }
         if self.language.active() {
             self.repeat_key = None;
             self.language.input(event);
@@ -657,6 +666,12 @@ impl Tui {
                         self.state.ctrl_c_state = CtrlCState::Idle;
                         let registry = talos_conversation::command_registry();
                         self.state.open_slash_menu(registry);
+                        if self.computer.handler.is_some() {
+                            self.state
+                                .slash_menu
+                                .items
+                                .push(crate::computer::menu_item());
+                        }
                         if self.language.handler.is_some() {
                             self.state
                                 .slash_menu
@@ -702,6 +717,22 @@ impl Tui {
                         if key.modifiers.contains(event::KeyModifiers::SHIFT) {
                             self.state.input_append_char('\n');
                         } else {
+                            if self.state.has_images()
+                                && self.computer.handler.is_some()
+                                && self.state.plain_input().split_whitespace().next()
+                                    == Some("/computer")
+                            {
+                                self.state
+                                    .image_error("Remove attached images before using /computer.");
+                                return false;
+                            }
+                            if self.computer.start(
+                                &self.state.input_buffer,
+                                self.state.status.is_processing || self.state.compaction_pending,
+                            ) {
+                                self.state.input_clear();
+                                return false;
+                            }
                             if !self.state.has_images()
                                 && self.language.start(&self.state.input_buffer)
                             {
