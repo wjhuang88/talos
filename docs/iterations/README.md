@@ -1,3 +1,5 @@
+[I410](I410-inline-attachment-markers.md) / [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) / #1277 becomes Active on merge of #1480. Insert, edit and send dropped local images in place.
+
 [I408](I408-reopen-parallel-tools.md) / [SESSION-012](../backlog/active/SESSION-012-reopen-parallel-tools.md) / #1463 is **Complete** at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3) ([#1468](https://github.com/wjhuang88/talos/pull/1468)). [Acceptance](I408-reopen-parallel-tools.md#acceptance-on-2026-12-22) covers both readers and CLI resume.
 
 [SEARCH-001-M1](../backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](I405-search-plugin-design.md) covers offline design only under [#1392](https://github.com/wjhuang88/talos/issues/1392). The claim takes effect on merge of [#1446](https://github.com/wjhuang88/talos/pull/1446).
