@@ -1,6 +1,10 @@
 # TUI-063 Inline attachment markers in the composer and transcript
 
-Status: Intake / Unclaimed
+Status: Ready / Unclaimed
+
+Type: Product Story
+
+Parent Epic: None
 
 Source: [GitHub Issue #1277](https://github.com/wjhuang88/talos/issues/1277)
 
@@ -38,9 +42,15 @@ Related: [MODEL-009 image input](MODEL-009-multimodal-image-input.md) owns multi
 | Work Slice | Inline dropped attachment markers in the TUI composer and transcript |
 | Claimed At | Not applicable |
 | Source Issue | #1277 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-12 |
+| Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Select an implementation slice through normal iteration intake. |
+
+## 实施范围
+
+维护者于 2026-12-23 确认，正常聊天输入框收到一整次独立图片路径粘贴时按拖入处理。终端的括号粘贴事件只提供文本，无法判断来源。直接校验，无需再按 Tab。手打路径、混合正文、命令参数、凭据、向导和审批输入不触发此操作。保留模型能力、目录外授权和内容校验。
+
+现有附件协议支持 PNG、JPEG、GIF、WebP。上面的 File 示例说明类型区分，不扩大模型或文件读取能力。对明确拖入的非图片文件给出提示。排除通用文件上传、原生剪贴板采集改造、桌面端、插件仓和发版。
