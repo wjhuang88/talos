@@ -31,13 +31,13 @@ An operator can select a compatible provider delivered through [PLUGIN-002 / #11
 
 Talos retains `SearchBackend`, `SearchRouter`, selection, permission and invocation authority, response limits, diagnostics, global budgets, deadlines, cancellation and host conformance. Reuse the common Bundle, Test Kit and execution path. The [plugin repository](https://github.com/wjhuang88/talos-plugins) would own implementation protocols, parsing, discovery, provider tests and independent delivery. A receiving claim and published compatibility pins are still required. Rust traits supply no cross-process ABI.
 
-[SEARCH-001-M1](SEARCH-001-M1-search-plugin-design.md) / [I405](../../iterations/I405-search-plugin-design.md) covers offline design only under [#1392](https://github.com/wjhuang88/talos/issues/1392). The claim takes effect on merge of [#1446](https://github.com/wjhuang88/talos/pull/1446). The parent remains unclaimed.
+[SEARCH-001-M1](SEARCH-001-M1-search-plugin-design.md) / [I405](../../iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation. The parent remains unclaimed.
 
 ## Proposed sequence
 
 | Candidate | Depends on | Evidence before proceeding |
 |---|---|---|
-| SEARCH-001-M1 design | Current claims, contracts and implementation inventory | Review the versioned domain contract, authority model, ownership, migration and rollback matrix in a separate proposal. Keep the spike offline. |
+| SEARCH-001-M1 design (complete in #1475) | Current claims, contracts and implementation inventory | Review the versioned domain contract, authority model, ownership, migration and rollback matrix in a separate proposal. Keep the spike offline. |
 | SEARCH-001-M2 host contract | M1 and accepted decisions | Shared synthetic vectors verify negotiation, conflicts, cancellation, revocation, budget limits and zero dispatch without permission. |
 | SEARCH-001-M3 provider trial | M1 and separate research clearance | Isolated protocol or private fixtures only. Preserve independent builds and avoid unpublished cross-repository dependencies. Real delegation also requires M2 and a reviewed carrier. |
 | SEARCH-001-M4 installed delivery | M2, M3 and the corresponding #1189 capabilities | Pin released inputs and verify clean installation, new-session selection, refusal, exit, upgrade, rollback and withdrawal in the actual host. |

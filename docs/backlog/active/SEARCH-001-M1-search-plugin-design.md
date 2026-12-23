@@ -2,7 +2,9 @@
 
 Architecture spike under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) in [I405](../../iterations/I405-search-plugin-design.md).
 
-Status: Review
+Status: Complete
+
+Completion Commit: a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d
 
 Claim and activation take effect together only when the finalized governance PR reaches main.
 
@@ -10,7 +12,7 @@ Claim and activation take effect together only when the finalized governance PR 
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M1 review the offline Search provider contract and migration options |
@@ -18,8 +20,8 @@ Claim and activation take effect together only when the finalized governance PR 
 | Source Issue | #1392 |
 | Governance Claim PR | #1446 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer has no second merge approver. The [#1446 decision](https://github.com/wjhuang88/talos/pull/1446) conditionally authorized concurrent I405 activation and single-maintainer merge for 7d509e32 only. Any changed head requires renewed authorization recorded there. Check independent technical, API and security review, CI, feedback and final ownership and head separately. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer had no second merge approver. [#1446](https://github.com/wjhuang88/talos/pull/1446) authorized concurrent activation. [#1475](https://github.com/wjhuang88/talos/pull/1475) separately records the conditional merge decision for the proposal and review corrections. See acceptance below. |
+| Implementation PR | #1475 |
 | Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Record the reviewed proposal or a reason to stop. Keep runtime and provider admission unchanged. Assign further work separately. |
 
@@ -49,3 +51,11 @@ No runtime, wire schema, release, dependency, provider trial, guest build, suppl
 ## Proposal review on 2026-12-23
 
 The [offline assessment](../../proposals/search-provider-boundary.md) uses Talos c6d4d1d3 and talos-plugins 021ba1aa. [#1446](https://github.com/wjhuang88/talos/pull/1446) merged at d8873dcb after renewed authorization. The proposed next decision is whether to draft a Search ADR. Keep live delegation blocked. Local checks cover links, pinned source locations and diff hygiene. Remote governance checks and independent technical, API and security review are required before acceptance. No Search calls or package changes.
+
+## Offline acceptance on 2026-12-23
+
+[Claim #1446](https://github.com/wjhuang88/talos/pull/1446) took effect at d8873dcb. [Proposal #1475](https://github.com/wjhuang88/talos/pull/1475) merged at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). The verified head was `865b78b9c9c6d40228801d11663b311dd443b2d9`. Both trees matched `a3d2813a964071319a6bf746c096fc8d081bba54`. The [final CI](https://github.com/wjhuang88/talos/actions/runs/51216101994) passed all six selected jobs including governance and claims. Locally git diff hygiene, link and source checks and the claim validator passed with two existing Bing claim warnings. Local project validation lacked Cargo for the SQLite check. Remote governance passed.
+
+[Copilot review](https://github.com/wjhuang88/talos/pull/1475#pullrequestreview-6471532823) closed the trace gap after the [proposal](https://github.com/wjhuang88/talos/blob/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d/docs/proposals/search-provider-boundary.md) added before, cutover and rollback examples for Auto, explicit DDG, BingDual, Tavily and SearXNG. These are paper traces. No provider requests, binaries, guest builds or installed-host trials were part of this spike.
+
+The [decision on #1392](https://github.com/wjhuang88/talos/issues/1392#issuecomment-7974674290) recommends a separate ADR review. No public API or production security guarantee was accepted. Keep delegation offline until template confinement, actual egress control including proxy revocation and installed guest withdrawal are proven. Retain the current routes and #848 decision. The parent remains open. M2 through M6 require separate claims.

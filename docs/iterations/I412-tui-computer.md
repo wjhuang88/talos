@@ -27,6 +27,8 @@ The proposed claim and activation take effect only when the final governance rec
 
 At `0cc37b187`, 403 numbered iterations include completed I410 and I411. Keep I164 and I404 paused, I249 deferred Planned, I277, I302, I318 and I405 in Review. I324 stays blocked on Git policy. I340 and I363 retain their independent provider and Git owners. No further Blocked header or overlapping work in open #1089, #1445, #1473 and #1476. Producer #152 covers notices only. The operator requested a new TUI outcome after I411, so retain that baseline and select the ready COMPUTER-002 Story separately.
 
+The base advanced to `0435da23d` during review. #1476 closed I405. Keep its decision and all other assignments unchanged.
+
 ## Execution record
 
 - **Outcome and order**. Establish this claim, verify the [existing producer](https://github.com/wjhuang88/talos-plugins/pull/149) against I411, implement the release consumer and local reuse, then connect the application picker, normal chat tool and private approvals. Test interruption and teardown. Record installed evidence and reconcile the Story, iteration, Board, indexes, operator guide, README and Issue.
