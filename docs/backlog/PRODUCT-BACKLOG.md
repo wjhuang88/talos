@@ -52,6 +52,8 @@
 
 [AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
 
+[DESKTOP-EXTRACT-001](active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
+
 [TUI-063 inline attachment markers](active/TUI-063-inline-attachment-markers.md) / #1277 — In Progress under [I410](../iterations/I410-inline-attachment-markers.md) on merge of #1480.
 
 [I357 managed desktop host](active/COMPUTER-001-C-host-admission.md) — COMPUTER-001-C complete; implementation merged in #1218.
