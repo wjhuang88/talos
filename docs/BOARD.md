@@ -1,3 +1,5 @@
+[COMPUTER-002](backlog/active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](iterations/I412-tui-computer.md) · Active on merge of #1488. Choose a Linux application and approve Computer operations in ordinary TUI chat. [Required reads](backlog/active/COMPUTER-002-tui-session.md#required-reads).
+
 [SESSION-012](backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **Complete** in [I408](iterations/I408-reopen-parallel-tools.md). [#1468](https://github.com/wjhuang88/talos/pull/1468) merged at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3). Reopened sessions retain recorded calls and results without replay.
 
 [I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
@@ -53,6 +55,8 @@
 [I382](iterations/I382-installed-publisher.md) / [PLUGIN-002-O](backlog/active/PLUGIN-002-O-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. Completed in [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07` under claim #1360. The host table is empty.
 
 [I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
+
+[WORKSPACE-001](backlog/active/WORKSPACE-001.md) / #1487 — Intake / Unclaimed.
 
 [DESKTOP-EXTRACT-001](backlog/active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
 

@@ -1,3 +1,5 @@
+[I412](I412-tui-computer.md) / [COMPUTER-002](../backlog/active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · Active on merge of #1488. The [selection record](I412-tui-computer.md#selection-on-2026-12-23) keeps other assignments unchanged.
+
 [I411](I411-computer-session.md) / [COMPUTER-001-H](../backlog/active/COMPUTER-001-H-managed-session.md) / #1192 is **Complete** in [#1483](https://github.com/wjhuang88/talos/pull/1483) at `0d67b7ae` for supervised Linux sessions and recovery. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) retains release and additional device checks.
 
 [I410](I410-inline-attachment-markers.md) / [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) / [#1277](https://github.com/wjhuang88/talos/issues/1277) is **Complete** at [`2a11183f`](https://github.com/wjhuang88/talos/commit/2a11183fa318713ff6ca6fc4070b706466d29750) ([#1482](https://github.com/wjhuang88/talos/pull/1482)). [Acceptance](I410-inline-attachment-markers.md#acceptance-on-2026-12-23) covers inline editing, ordered image delivery and reopened history.

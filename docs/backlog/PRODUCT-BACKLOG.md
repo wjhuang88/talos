@@ -1,3 +1,5 @@
+[COMPUTER-002](active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](../iterations/I412-tui-computer.md) · Active on merge of #1488. Choose a Linux application and approve Computer operations in ordinary TUI chat. [Required reads](active/COMPUTER-002-tui-session.md#required-reads).
+
 [SESSION-012](active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **Complete** in [I408](../iterations/I408-reopen-parallel-tools.md). [#1468](https://github.com/wjhuang88/talos/pull/1468) merged at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3). Both readers recover parallel calls and matching results. [Required reads](active/SESSION-012-reopen-parallel-tools.md#required-reads).
 
 [PROVIDER-009](active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is **Complete** in [I402](../iterations/I402-chat-tool-identity.md) at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) ([#1440](https://github.com/wjhuang88/talos/pull/1440)). Chat Completions preserves tool identities across empty deltas and rejects ambiguous calls. [Required Reads](active/PROVIDER-009-openai-sse-tool-call-identity.md#required-reads).
@@ -51,6 +53,8 @@
 [PLUGIN-002-O](active/PLUGIN-002-O-installed-publisher.md) / [I382](../iterations/I382-installed-publisher.md) / #1189 covers an offline publisher check for one installed language. [Required reads](active/PLUGIN-002-O-installed-publisher.md#required-reads). Completed in [#1362](https://github.com/wjhuang88/talos/pull/1362) at `093d2a07` under claim #1360. The host table is empty.
 
 [AGENT-005](active/AGENT-005-deterministic-tool-failures.md) / [I381](../iterations/I381-tool-failure-feedback.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn. [Required reads](active/AGENT-005-deterministic-tool-failures.md#required-reads).
+
+[WORKSPACE-001](active/WORKSPACE-001.md) / #1487 — Intake / Unclaimed.
 
 [DESKTOP-EXTRACT-001](active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
 
