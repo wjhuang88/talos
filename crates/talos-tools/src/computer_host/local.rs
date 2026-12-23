@@ -65,46 +65,85 @@ impl From<std::io::Error> for SelectionError {
     }
 }
 
-// A held procfs directory keeps the original inode alive across PID reuse.
-// Recheck it after negotiation so the helper binds the operator-selected PID.
-struct Target {
+/// A local process snapshot for operator selection on Linux. Retain the
+/// procfs directory across the review so a recycled PID cannot match.
+/// The executable path is a local hint, not a desktop owner or permission.
+pub struct LocalApplication {
     pid: u32,
     process: File,
+    executable: PathBuf,
+    identity: (u64, u64),
+}
+
+impl LocalApplication {
+    /// Inspect the executable of one same-user process. This never reads
+    /// command arguments, environment, window content or accessibility data.
+    pub fn inspect(pid: u32) -> Result<Self, SelectionError> {
+        if pid == 0 || pid > i32::MAX as u32 {
+            return Err(SelectionError::Target);
+        }
+        let path = PathBuf::from(format!("/proc/{pid}"));
+        let process = File::open(&path).map_err(|_| SelectionError::Target)?;
+        let meta = process.metadata().map_err(|_| SelectionError::Target)?;
+        if meta.uid() != rustix::process::geteuid().as_raw() {
+            return Err(SelectionError::Target);
+        }
+        let exe = path.join("exe");
+        let executable = fs::read_link(&exe).map_err(|_| SelectionError::Target)?;
+        let info = exe.metadata().map_err(|_| SelectionError::Target)?;
+        let app = Self {
+            pid,
+            process,
+            executable,
+            identity: (info.dev(), info.ino()),
+        };
+        app.live().then_some(app).ok_or(SelectionError::Target)
+    }
+
+    /// The numeric PID to show alongside the advisory application name.
+    pub fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    /// Local path for operator review. Escape it before terminal display.
+    pub fn executable(&self) -> &Path {
+        &self.executable
+    }
+
+    /// Recheck ownership, procfs identity and the executable at this instant.
+    /// Desktop dispatch repeats this check independently at the effect boundary.
+    pub fn live(&self) -> bool {
+        let dir = PathBuf::from(format!("/proc/{}", self.pid));
+        let exe = dir.join("exe");
+        let (Ok(old), Ok(now), Ok(info)) =
+            (self.process.metadata(), dir.metadata(), exe.metadata())
+        else {
+            return false;
+        };
+        now.uid() == rustix::process::geteuid().as_raw()
+            && (old.dev(), old.ino()) == (now.dev(), now.ino())
+            && self.identity == (info.dev(), info.ino())
+            && fs::read_link(exe).is_ok_and(|path| path == self.executable)
+    }
+}
+
+struct Target {
+    app: Arc<LocalApplication>,
     address: String,
 }
 
 impl Target {
-    fn select(pid: u32) -> Result<Self, SelectionError> {
+    fn select(app: Arc<LocalApplication>) -> Result<Self, SelectionError> {
         let address =
             std::env::var("DBUS_SESSION_BUS_ADDRESS").map_err(|_| SelectionError::Target)?;
-        if pid == 0
-            || pid > i32::MAX as u32
-            || !address.starts_with("unix:")
+        if !address.starts_with("unix:")
             || address.contains(';')
             || address.len() > 4096
+            || !app.live()
         {
             return Err(SelectionError::Target);
         }
-        let process = File::open(format!("/proc/{pid}")).map_err(|_| SelectionError::Target)?;
-        let target = Self {
-            pid,
-            process,
-            address,
-        };
-        target
-            .live()
-            .then_some(target)
-            .ok_or(SelectionError::Target)
-    }
-    fn live(&self) -> bool {
-        let Ok(original) = self.process.metadata() else {
-            return false;
-        };
-        fs::metadata(format!("/proc/{}", self.pid)).is_ok_and(|current| {
-            current.uid() == rustix::process::geteuid().as_raw()
-                && original.ino() == current.ino()
-                && original.dev() == current.dev()
-        })
+        Ok(Self { app, address })
     }
 }
 
@@ -121,6 +160,7 @@ struct Backend {
     stage: Mutex<Stage>,
     stop: CancellationToken,
     reaped: watch::Sender<Option<bool>>,
+    ended: CancellationToken,
 }
 
 /// Lifetime owner of one selected package and process. Keep this owner and the
@@ -140,7 +180,24 @@ impl LocalComputer {
         sha256: String,
         pid: u32,
     ) -> Result<Self, SelectionError> {
-        let target = Target::select(pid)?;
+        Self::select_application(
+            home,
+            package,
+            sha256,
+            Arc::new(LocalApplication::inspect(pid)?),
+        )
+        .await
+    }
+
+    /// Select using the exact process snapshot shown to the operator. The
+    /// same trust and process ownership requirements as [Self::select] apply.
+    pub async fn select_application(
+        home: &Path,
+        package: PathBuf,
+        sha256: String,
+        app: Arc<LocalApplication>,
+    ) -> Result<Self, SelectionError> {
+        let target = Target::select(app)?;
         let profile = Arc::new(Profile::lock(home)?);
         if profile.pending()? {
             return Err(SelectionError::Pending);
@@ -158,13 +215,14 @@ impl LocalComputer {
         .map_err(|_| SelectionError::Package)?
         .map_err(|_| SelectionError::Package)?
         .map_err(|_| SelectionError::Package)?;
-        if !target.live() {
+        if !target.app.live() {
             return Err(SelectionError::Target);
         }
         guard.disarm();
+        let ended = CancellationToken::new();
         Ok(Self(Arc::new(Backend {
             dispatch: DesktopDispatch {
-                journal: Some(profile.clone()),
+                journal: Some((profile.clone(), ended.clone())),
                 ..Default::default()
             },
             profile,
@@ -172,6 +230,7 @@ impl LocalComputer {
             stage: Mutex::new(Stage::Ready(bytes)),
             stop,
             reaped: watch::channel(Some(true)).0,
+            ended,
         })))
     }
 
@@ -179,6 +238,16 @@ impl LocalComputer {
     /// Only an admitted invocation can start the selected program.
     pub fn host(&self, permissions: Arc<dyn ComputerPermissionResolver>) -> ComputerHost {
         ComputerHost::new(self.0.clone(), permissions)
+    }
+
+    /// Wait for a terminal dispatch (close, failure or lost exchange).
+    /// This is a lifecycle signal, never a cleanup receipt. The owner must
+    /// still revoke grants and call shutdown even if this wait is cancelled.
+    pub async fn ended(&self) {
+        self.0.ended.cancelled().await;
+        // A successful close ends the transport before the host has projected
+        // its receipt. Do not race that final grant check with natural teardown.
+        drop(self.0.dispatch.state.lock().await);
     }
 
     /// Revoke further use and wait for process ownership to end. Uncertain
@@ -273,10 +342,11 @@ impl Backend {
         // The only path back to Live is a timely, fully matched receipt.
         // Dropping the future always drops the peer, even during setup.
         let current = std::mem::replace(&mut *slot, Stage::Ended);
+        let ended = self.ended.clone().drop_guard();
         if self.profile.pending().map_err(|_| Failure::Indeterminate)? {
             return Err(Failure::Indeterminate);
         }
-        if !self.target.live() {
+        if !self.target.app.live() {
             return Err(Failure::StaleTarget);
         }
         let mut peer = match current {
@@ -297,7 +367,7 @@ impl Backend {
                 Box::new(peer)
             }
         };
-        if !self.target.live() {
+        if !self.target.app.live() {
             return Err(Failure::StaleTarget);
         }
         if !approval.live() {
@@ -310,7 +380,7 @@ impl Backend {
         if write {
             self.profile.begin().map_err(|_| Failure::Indeterminate)?;
         }
-        if !approval.live() || !self.target.live() || Instant::now() >= frame.0 {
+        if !approval.live() || !self.target.app.live() || Instant::now() >= frame.0 {
             if write {
                 self.profile.settle().map_err(|_| Failure::Indeterminate)?;
             }
@@ -320,7 +390,7 @@ impl Backend {
             .request(frame, approval)
             .await
             .map_err(|_| Failure::Indeterminate)?;
-        if !approval.live() || !self.target.live() {
+        if !approval.live() || !self.target.app.live() {
             return Err(Failure::Indeterminate);
         }
         match reply {
@@ -337,6 +407,7 @@ impl Backend {
                         return Err(Failure::Indeterminate);
                     }
                     *slot = Stage::Live(peer);
+                    ended.disarm();
                 }
                 Ok(output)
             }

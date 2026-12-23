@@ -1,6 +1,6 @@
 # ADR-156 Select Computer from ordinary TUI chat
 
-Status: Proposed for acceptance with [I412](../iterations/I412-tui-computer.md) in #1488.
+Status: Accepted for [I412](../iterations/I412-tui-computer.md) in [#1488](https://github.com/wjhuang88/talos/pull/1488).
 
 ## Context
 

@@ -49,7 +49,7 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
                 );
             } else {
                 println!(
-                    "Computer tool unavailable: this CLI has no configured desktop executor by default. On Linux, use talos computer session --help for local AT-SPI access. Embedding applications can register a ManagedComputerTool with RuntimeBuilder::tool."
+                    "Computer tool unavailable: this CLI has no configured desktop executor by default. On Linux, use /computer enable in the TUI or talos computer session --help for local AT-SPI access. Embedding applications can register a ManagedComputerTool with RuntimeBuilder::tool."
                 );
             }
             Ok(())

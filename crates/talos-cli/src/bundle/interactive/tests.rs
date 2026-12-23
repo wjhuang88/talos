@@ -4,6 +4,8 @@ use std::sync::Barrier;
 
 fn context() -> SessionPlugins {
     SessionPlugins {
+        #[cfg(target_os = "linux")]
+        computer: None,
         retired: Default::default(),
         languages: None,
         sources: Arc::from([]),

@@ -231,6 +231,15 @@ impl TuiRuntimeBuilder {
         )
         .map_err(anyhow::Error::msg)?;
         let pending_scheduler = crate::registry::register_builtin_scheduler(&mut registry)?;
+        // Unchecked legacy MCP registration must never shadow an injected
+        // Computer or supply a substitute when its host declines to bind.
+        if mcp_runtime
+            .tools()
+            .iter()
+            .any(|tool| tool.name() == "computer")
+        {
+            anyhow::bail!("Computer is reserved for a host-managed desktop");
+        }
         register_tui_permission_aware_tools(
             &mut registry,
             mcp_runtime.tools(),
@@ -245,6 +254,15 @@ impl TuiRuntimeBuilder {
         .await?;
         let loaded_plugin_packages =
             register_loaded_plugins(&mut registry, loaded_plugins).map_err(anyhow::Error::msg)?;
+
+        // Reserve the protected name after loading other sources. Never
+        // replace an explicit embedding or let a second tool impersonate it.
+        #[cfg(target_os = "linux")]
+        let computer = if self.computer.is_none() {
+            Some(crate::computer::tui::Binding::reserve(&mut registry)?)
+        } else {
+            None
+        };
 
         let discovery_sources = crate::registry::discovery_sources(
             &registry,
@@ -343,6 +361,8 @@ impl TuiRuntimeBuilder {
             runtime_config,
             runtime_skills,
             plugins: SessionPlugins {
+                #[cfg(target_os = "linux")]
+                computer,
                 retired: Default::default(),
                 languages,
                 sources: discovery_sources,
@@ -413,6 +433,11 @@ mod tests {
                 .prepare(&config, session)
                 .await
                 .expect("prepare session");
+            #[cfg(target_os = "linux")]
+            assert!(
+                prepared.plugins.computer.is_none(),
+                "do not override an embedding"
+            );
             assert_eq!(
                 prepared
                     .agent

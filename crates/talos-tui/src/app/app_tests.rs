@@ -7049,3 +7049,55 @@ fn inline_images_enforce_the_limit_and_protect_graphemes_history_and_unsent_inpu
     assert_eq!(tui.state.input_buffer, before);
     assert!(tui.state.has_images());
 }
+
+#[test]
+fn computer_command_never_enters_chat_or_recall_even_with_paste_or_images() {
+    use crate::computer::Request;
+    let (tx, mut chat) = mpsc::unbounded_channel();
+    let mut ui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    let (commands, mut events) = mpsc::unbounded_channel();
+    ui.set_computer_handler(
+        move |args, busy| {
+            commands.send((args.to_owned(), busy)).expect("local");
+            Request {
+                pages: mpsc::unbounded_channel().1,
+                current: Box::new(|| true),
+                cancel: Box::new(|| {}),
+            }
+        },
+        mpsc::channel(1).1,
+    );
+    for c in "/computer".chars() {
+        ui.handle_input_event(&key_press(KeyCode::Char(c)));
+    }
+    ui.handle_input_event(&key_press(KeyCode::Tab));
+    assert_eq!(ui.state.input_buffer, "/computer ");
+    ui.handle_input_event(&crossterm::event::Event::Paste(
+        "enable digest /private/path".into(),
+    ));
+    ui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(ui.computer.active());
+    assert!(ui.state.input_buffer.is_empty());
+    assert_eq!(
+        events.try_recv().expect("command"),
+        ("enable digest /private/path".to_owned(), false)
+    );
+    ui.handle_input_event(&key_press(KeyCode::Esc));
+    ui.state.status.is_processing = true;
+    ui.handle_input_event(&crossterm::event::Event::Paste("/computer disable".into()));
+    ui.handle_input_event(&key_press(KeyCode::Enter));
+    assert_eq!(
+        events.try_recv().expect("stop"),
+        ("disable".to_owned(), true)
+    );
+    ui.handle_input_event(&key_press(KeyCode::Esc));
+    let id = ui.state.begin_image().expect("image");
+    ui.state.finish_image(id, true);
+    ui.state
+        .input_append_str("/computer enable digest /private/path");
+    ui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(events.try_recv().is_err());
+    assert!(ui.state.has_images());
+    assert!(ui.state.input_history.is_empty());
+    assert!(chat.try_recv().is_err());
+}

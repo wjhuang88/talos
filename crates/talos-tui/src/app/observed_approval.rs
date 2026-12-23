@@ -6,6 +6,8 @@ pub(super) struct ApprovalRunGuard<'a>(pub(super) &'a mut Tui);
 impl Drop for ApprovalRunGuard<'_> {
     fn drop(&mut self) {
         self.0.language.close();
+        self.0.computer.close();
+        self.0.computer.operations = None;
         self.0.retire_all_approvals();
     }
 }

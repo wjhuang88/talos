@@ -291,9 +291,12 @@ Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
 还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
 离线检查模拟消息记录。本版独立 Test Kit 也支持该检查。
 
-Linux 用户可从当前源码构建，运行 `talos computer session --help` 开始[本地 Computer 会话](docs/reference/COMPUTER.md)。
-选择可信的 Computer 包、独立核对的整包 SHA-256 和一个应用进程号，逐次确认窗口枚举、控件观察和整段文本替换。
-若写入回执丢失，请先自行检查应用，再运行 `talos computer recover`。此功能尚未发版，常规启动保持关闭。
+要在[当前 TUI 对话中使用 Computer](docs/reference/COMPUTER.md#use-computer-in-chat)，请从当前源码构建 Talos，输入 `/computer enable`。
+Linux x86_64 GNU 构建首次使用时可确认从 GitHub Releases 下载。主仓 Linux 发布包使用 musl，无法加载这个 GNU 包。
+也可用 `/computer enable SHA256 /绝对路径/包.tbnd` 指定与当前平台匹配的可信本地包和独立核对的整包摘要。
+选择一个应用并确认原生程序后，就可以用自然语言请求替换可编辑控件的整段文本。每次操作都要单独批准。
+用 `/computer status` 查看状态，`/computer disable` 停用。独立终端入口见 `talos computer session --help`。
+两种入口均默认关闭，v0.12.0-preview.4 尚未包含此功能。若写入回执丢失，请先自行检查应用，再运行 `talos computer recover`。
 
 已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
 Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
@@ -695,6 +698,7 @@ TUI 中可用的斜杠命令：
 | `/copy last` | 复制上一条助手消息到剪贴板 |
 | `/copy all` | 复制完整对话记录到剪贴板 |
 | `/export <path>` | 导出对话记录到文件（需权限批准） |
+| `/computer enable`、`/computer status`、`/computer disable` | 在当前对话选择一个 Linux 应用，查看状态或停用 Computer（源码版） |
 | `/new` | 开始新会话（保留旧会话） |
 | `/resume` | 列出当前工作区内其他非空可恢复会话；`/resume <N>` 按序号选择，`/resume <UUID>` 也仅接受该过滤后列表中的会话 |
 | `/fork` | 分叉当前会话（将历史记录克隆到子会话） |

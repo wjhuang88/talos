@@ -1,6 +1,6 @@
 # COMPUTER-002 Use Computer in a normal TUI conversation
 
-Status: In Progress
+Status: Review
 
 Product Story · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](../../iterations/I412-tui-computer.md) · No parent
 
@@ -21,7 +21,7 @@ Product Story · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I41
 | Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Verify the installed TUI and recovery on isolated Linux. Keep publication and additional devices with the producer. |
 
-The proposed claim and activation take effect only when the final governance record reaches main.
+The [claim and activation](https://github.com/wjhuang88/talos/pull/1488) took effect on main at `06e2b1ca0af94d88f7daad27addc3783e5683afc`. The implementation number will be recorded at closeout.
 
 ## Goal and ownership
 
@@ -38,3 +38,9 @@ An operator can use the Linux backend from [#1192](https://github.com/wjhuang88/
 ## Required reads
 
 [ADR-156](../../decisions/156-tui-computer.md), [ADR-155](../../decisions/155-computer-session.md), [original composition](COMPUTER-001-G-product-composition.md), [approved local session](COMPUTER-001-H-managed-session.md), [direct delivery](../../decisions/153-direct-releases.md), [native trust study](HOST-TRUST-001-external-native-program-trust.md) and [producer acceptance](https://github.com/wjhuang88/talos-plugins/blob/b25ec752b83fbeebf54c22969db43bae1d92fbe9/docs/tasks/computer-extraction.md#linux-session-acceptance-on-2026-12-23). Keep the release, rollback and additional platform checks in [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). No production signing, new runtime utilities, native desktop adapter in Talos, new global input, screenshots, Desktop app changes or general native plugin loader.
+
+## Candidate evidence on 2026-12-23
+
+The ordinary [TUI procedure](../../reference/COMPUTER.md#use-computer-in-chat) uses the public GNU x86_64 release or a trusted local build. The first download and the choice of native code are separate decisions. The Actor reserves a redaction route while off. No desktop executor is attached or offered to the model until confirmation. A turn pins only a weak reference. Changing the target cannot redirect an earlier request. The standalone CLI and explicit embedding path remain available.
+
+The [I412 evidence](../../iterations/I412-tui-computer.md#linux-acceptance) covers the public download, independent rebuild, application selection, model requests, dispatch counts and recovery. Keep this Story open through candidate validation, independent review and verified merge. The producer handles other devices. A new Talos release is separate.
