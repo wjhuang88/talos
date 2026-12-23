@@ -39,7 +39,7 @@
     <main id="main" class="talos-main">
       <header class="talos-lead">
         <h1>安装</h1>
-        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.3</code> 时，请先在
+        <p>默认安装最新稳定版。试用 <code>v0.12.0-preview.4</code> 时，请先在
           <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
           确认对应平台的附件已发布，再按下方示例指定完整标签。请使用本页的新版安装器，旧脚本可能自动选中预览版。</p>
       </header>
@@ -64,12 +64,12 @@
         </p>
         <div class="talos-codeblock">
           <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.3 sh
+  | TALOS_VERSION=v0.12.0-preview.4 sh
 ~/.talos/bin/talos --version</code></pre>
         </div>
         <p>Windows x86_64 PowerShell：</p>
         <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.3'
+          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.4'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION</code></pre>
@@ -178,8 +178,8 @@ talos --config-set providers.anthropic.api_key_env=ANTHROPIC_API_KEY</code></pre
         <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked
 talos --version</code></pre></div>
         <p>试用预览版时，请先在 <a href="https://crates.io/crates/talos-cli">crates.io</a> 确认版本已发布。第二条命令用于安装可选的独立测试工具。</p>
-        <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.3'
-cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'</code></pre></div>
+        <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.4'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.4'</code></pre></div>
         <p>Cargo 默认安装到 <code>~/.cargo/bin</code>，请确保该目录在 PATH 中。若启动了其他安装版本，可在 Windows 用 <code>where.exe talos</code>、Unix 用 <code>command -v talos</code> 检查。</p>
       </section>
       <section>

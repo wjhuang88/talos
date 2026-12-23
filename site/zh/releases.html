@@ -44,13 +44,12 @@
       </header>
 
       <section>
-        <h2>v0.12.0-preview.3 预览版</h2>
-        <p>用 <code>talos bundle add rust</code> 或 <code>talos bundle add python</code>
-          从 GitHub Releases 下载所选语言。下次启动时离线检查本地文件。直接下载不验证发布者身份，普通启动不会下载插件。</p>
-        <p>Chat Completions 现在会在参数续片带有空占位时保留已有的工具调用 ID 和名称。
-          CLI 和 Plugin Test Kit 支持离线检查辅助程序的消息记录。</p>
+        <h2>v0.12.0-preview.4 预览版</h2>
+        <p>重开会话时，即使第一个工具调用的参数较长或包含 Markdown 围栏，
+          Talos 也能恢复后续并行调用和已保存的结果。旧记录无需转换，也无需重跑工具。</p>
+        <p>Rust 和 Python 语言包仍可按需从 GitHub Releases 单独下载。直接下载不验证发布者身份。</p>
         <p>试用前请备份配置、会话和插件存储。请先阅读
-          <a href="https://github.com/wjhuang88/talos/blob/main/docs/releases/v0.12.0-preview.3.md">兼容性和回退说明</a>，
+          <a href="https://github.com/wjhuang88/talos/blob/main/docs/releases/v0.12.0-preview.4.md">兼容性和回退说明</a>，
           在 <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a> 确认文件已发布后，
           按<a href="install.html">安装指南</a>选择预览版。</p>
       </section>
@@ -76,7 +75,7 @@
               <td>预发布</td>
               <td>
                 <code>v0.1.0-alpha.1</code>, <code>v0.1.0-beta.1</code>,
-                <code>v0.1.0-rc.1</code>, <code>v0.12.0-preview.3</code>,
+                <code>v0.1.0-rc.1</code>, <code>v0.12.0-preview.4</code>,
                 <code>v0.1.0-dev.1</code>
               </td>
             </tr>

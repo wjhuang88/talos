@@ -1,6 +1,6 @@
 # Manage local Bundles offline
 
-Use Talos v0.12.0-preview.3 before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
+Use Talos v0.12.0-preview.4 before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
 
 ```sh
 talos bundle list
@@ -40,7 +40,7 @@ Only `inspect-native` lets you specify a different target. Installation chooses 
 
 ## Check recorded helper messages
 
-Use `talos bundle check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.3. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
+Use `talos bundle check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.4. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
 
 ## Read the report
 
@@ -107,7 +107,7 @@ the task. Close or switch tasks to release the pinned versions and choose again.
 
 ## Choose an installed language
 
-Use v0.12.0-preview.3 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
+Use v0.12.0-preview.4 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
 
 ```sh
 talos bundle session rust
