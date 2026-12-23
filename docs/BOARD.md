@@ -66,7 +66,7 @@
 
 [I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
 
-## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
+## COMPUTER-001 / #1192 — managed computer use
 
 [PLUGIN-002-C](backlog/active/PLUGIN-002-C-language-archive.md) / I365 completed #1291 (257f805c8) for offline portable language ZIP validation under #1189.
 
@@ -96,7 +96,7 @@
 
 [PLUGIN-002-B Test Kit binary distribution](backlog/active/PLUGIN-002-B-testkit-distribution.md) is Complete at `bd9248f79`. [v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes five verified Kit binaries. [Plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50249060028) passed with the pinned Linux Kit. See I406 for the later migration.
 
-[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) is **Complete** for [direct language delivery and source transfer](backlog/active/PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22). Real Computer integration and device acceptance remain with #1192. Publisher trust is deferred to #1447 and platform selection to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
+[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192) is active through child claims. [H](backlog/active/COMPUTER-001-H-managed-session.md) / [I411](iterations/I411-computer-session.md) takes effect on #1481 merge for a supervised session and Linux acceptance. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) is **Complete** for [direct language delivery and source transfer](backlog/active/PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22). Formal release and new macOS and Windows device acceptance belong to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Publisher trust is deferred to #1447 and platform selection to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
@@ -684,7 +684,7 @@ A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd
 
 [I361 operator-selected native Git trust study](iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 
-[I362 Explicit computer executor composition](backlog/active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192. Application entry points merged in #1260; installed native dispatch awaits #1189.
+[I362 Explicit computer executor composition](backlog/active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192. Application entry points merged in #1260; I411 owns live dispatch.
 
 ## I363 legacy Git command approval
 
