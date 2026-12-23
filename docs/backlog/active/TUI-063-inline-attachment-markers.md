@@ -1,6 +1,8 @@
 # TUI-063 Inline attachment markers in the composer and transcript
 
-Status: Review
+Status: Complete
+
+Completion Commit: 2a11183fa318713ff6ca6fc4070b706466d29750
 
 Type: Product Story
 
@@ -26,17 +28,17 @@ Related: [MODEL-009 image input](MODEL-009-multimodal-image-input.md) owns multi
 
 ## 验收条件
 
-- [ ] 拖入支持的附件后立即显示标记，不覆盖已有文字，不将本地路径作为正文插入。
-- [ ] 同一条消息内的多个附件可通过类型和编号区分，标记与实际附件一一对应。
-- [ ] 发送前可以整体删除单个标记，同时移除对应附件，其他附件和正文保持正确。
-- [ ] 发送时实际提交关联附件，聊天记录按原顺序显示标记与正文。
-- [ ] 无法读取或不支持的附件给出明确提示，避免静默失败或显示无效标记。
+- [x] 拖入支持的附件后立即显示标记，不覆盖已有文字，不将本地路径作为正文插入。
+- [x] 同一条消息内的多个附件可通过类型和编号区分，标记与实际附件一一对应。
+- [x] 发送前可以整体删除单个标记，同时移除对应附件，其他附件和正文保持正确。
+- [x] 发送时实际提交关联附件，聊天记录按原顺序显示标记与正文。
+- [x] 无法读取或不支持的附件给出明确提示，避免静默失败或显示无效标记。
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TUI-063 insert and edit dropped local images in the TUI and retain their order through submission and transcript display |
@@ -44,10 +46,10 @@ Related: [MODEL-009 image input](MODEL-009-multimodal-image-input.md) owns multi
 | Source Issue | #1277 |
 | Governance Claim PR | #1480 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer selected #1277 and authorized verified merges. No second account is available. Record independent technical, security and API review separately from the maintainer decision, check CI and verify the head again before merge. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized verified merges. No second maintainer account was available. See the [independent technical, security and API review](https://github.com/wjhuang88/talos/pull/1482#issuecomment-7982904016) and the [integration review and separate maintainer decision](https://github.com/wjhuang88/talos/pull/1482#issuecomment-7984256277) for #1482. |
+| Implementation PR | #1482 |
 | Last Updated | 2026-12-23 |
-| Handoff / Release Condition | Verify the five Issue criteria with a real TUI, provider fixture and reopened history. Keep in Review until evidence and a merged implementation commit exist. |
+| Handoff / Release Condition | All five criteria passed on the merged CLI with local provider fixtures and reopened history. No release included. |
 
 ## 实施范围
 
@@ -65,7 +67,11 @@ Related: [MODEL-009 image input](MODEL-009-multimodal-image-input.md) owns multi
 - 缺失、格式错误、超过上限、模型未确认支持以及用户拒绝授权均有提示。发送前原图被替换或删除时，停止提交并保留其余内容。
 - 四种格式混合提交时逐个核对了媒体类型和字节。队列满时退回草稿，切换会话或明确拒收时保留正文并要求重新附图。新会话没有收到旧图片。
 
-本次按终端括号粘贴事件验收。物理拖动取决于终端转发方式，仅发按键的终端可用 `/attach`。未使用真实付费提供商。等待候选检查、独立复审和合并证据。
+## 合并验收
+
+[#1482](https://github.com/wjhuang88/talos/pull/1482) 已合入 [`2a11183f`](https://github.com/wjhuang88/talos/commit/2a11183fa318713ff6ca6fc4070b706466d29750)。[I410 的验收记录](../../iterations/I410-inline-attachment-markers.md#acceptance-on-2026-12-23) 包含原生 Windows 路径修复、19 项专项测试、完整预检、三种协议和合并后的终端复测。用 Issue 原例 `[Image #1]The URL问题怎么又回归了` 核对了输入框和已发消息中的彩色编号。收到的图片字节与原图一致，文字紧跟图片。同一次运行中按上键只找回正文。删除原图后重开会话，历史仍保留编号，后续请求没有重发图片。
+
+本次按终端括号粘贴事件验收。物理拖动取决于终端转发方式，仅发按键的终端可用 `/attach`。未使用图形文件管理器或付费模型，功能尚未发版。
 
 ## Required Reads
 
