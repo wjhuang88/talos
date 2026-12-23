@@ -86,6 +86,58 @@ Freeze the tool surface and compare ordered destination, grant, diagnostic, resu
 | Exa and Parallel, each separately | [Hosted MCP evidence](https://github.com/wjhuang88/talos/blob/c6d4d1d3f28f8f5770bd796cbedc27e453dd1b35/crates/talos-tools/src/search_backend/hosted_mcp.rs) stays offline under [#848](https://github.com/wjhuang88/talos/issues/848). For each require no automatic selection, no dispatch, no credential acquisition and no charge. Installation cannot change that decision. | Retain the inactive fixtures. Remove an invalid selection without activation. |
 | YaCy and InfoMesh | Unqualified research leads only. No public queries, discovery, indexing or contact. No eligibility from installing a peer. | Discard private fixtures. No production route to restore. |
 
+### Paper comparison at each migration stage
+
+Each cell names an independent trace below. B runs the current built-in plan, C substitutes the proposed isolated parser at cutover and R restores the original parser after rollback. Start each replay with identical inputs and a new invocation. The host keeps the same dispatch policy at all three stages. Equality is the predicted result under the stated fixture, not measured equivalence. A different cell at C or R blocks migration.
+
+Use direct HTTPS, no redirects or retries, a cold probe cache, successful parallel HEAD probes and no resource pressure except where stated. Each successful reservation below takes one unit before DNS. Each listed send passes the destination check and consumes its reservation. Count a probe and a query to the same host separately. The absolute deadline T is fixed at start plus 135 seconds for the ordinary plan or 150 seconds for an override with fallback enabled. Even when a parser takes time, no step moves T. See [order and continuation](https://github.com/wjhuang88/talos/blob/c6d4d1d3f28f8f5770bd796cbedc27e453dd1b35/crates/talos-tools/src/search_backend/transport/compatibility/chain.rs#L199-L287), [error classification](https://github.com/wjhuang88/talos/blob/c6d4d1d3f28f8f5770bd796cbedc27e453dd1b35/crates/talos-tools/src/search_backend/transport/compatibility/chain.rs#L345-L390) and [router admission](https://github.com/wjhuang88/talos/blob/c6d4d1d3f28f8f5770bd796cbedc27e453dd1b35/crates/talos-tools/src/search_backend/router.rs#L323-L380).
+
+**Auto and explicit DDG.** Both prepare the zero-key destinations. Approval covers the two query-free probes and the prepared query endpoints. The host rechecks each before use. The exhaustion example uses a continuable, non-retryable source outcome at each query step. The terminal example uses a Lite parse limit. The blocked example withdraws authority immediately before Wikipedia admission, after the prior sends.
+
+| Selection and outcome | B | C | R |
+|---|---|---|---|
+| Auto, Lite success | L | L | L |
+| Auto, exhaustion then Wikipedia success | W | W | W |
+| Auto, terminal error | E | E | E |
+| Auto, Wikipedia denied | D | D | D |
+| Explicit DDG, Lite success | L | L | L |
+| Explicit DDG, exhaustion then Wikipedia success | W | W | W |
+| Explicit DDG, terminal error | E | E | E |
+| Explicit DDG, Wikipedia denied | D | D | D |
+
+| Trace prefix or end | New destination and decision | Units reserved this step | Sends this step / cumulative | Remaining / deadline |
+|---|---|---|---|---|
+| All start | DDG and Bing CN probes permitted in parallel | 2 | 1 each / 2 | 22 / T |
+| All | Lite permitted. L returns rows, E stops with the terminal error. W and D continue. | 1 | 1 / 3 | 21 / T |
+| W and D | Instant Answer permitted | 1 | 1 / 4 | 20 / T |
+| W and D | HTML permitted | 1 | 1 / 5 | 19 / T |
+| W and D | Bing CN query permitted, chain now exhausted | 1 | 1 / 6 | 18 / T |
+| W only | Wikipedia permitted and returns rows | 1 | 1 / 7 | 17 / T |
+| D only | Wikipedia denied before reservation | 0 | 0 / 6 | 18 / T |
+
+All unvisited destinations have zero sends. L and E never enter Wikipedia. As a separate reduced-budget negative control, replay D with six initial units and no revocation. The chain spends all six. Wikipedia cannot reserve, so it sends zero and cumulative sends remain six. This control changes the synthetic allowance only.
+
+**Explicit overrides.** V stands for a Tavily request to its approved fixed endpoint. X uses the approved configured SearXNG endpoint. Each row starts independently. The error fixture fails after one send with an eligible backend error. The empty fixture returns a response but yields no admissible rows. Both keep time and budget available. Fallback succeeds at Lite. A successful override returns admissible rows. When fallback is disabled, replay both error and empty separately.
+
+| Selection and outcome | B | C | R |
+|---|---|---|---|
+| Tavily success, opt-in enabled | V success | V success | V success |
+| Tavily eligible runtime failure, enabled | V error → L | V error → L | V error → L |
+| Tavily no admissible rows, enabled | V empty → L | V empty → L | V empty → L |
+| Tavily disabled fallback, error or empty | V stop | V stop | V stop |
+| Tavily invalid key configuration | V reject | V reject | V reject |
+| SearXNG success, opt-in enabled | X success | X success | X success |
+| SearXNG eligible runtime failure, enabled | X error → L | X error → L | X error → L |
+| SearXNG no admissible rows, enabled | X empty → L | X empty → L | X empty → L |
+| SearXNG disabled fallback, error or empty | X stop | X stop | X stop |
+| SearXNG invalid endpoint configuration | X reject | X reject | X reject |
+
+- Success, error and empty with opt-in prepare the selected endpoint plus the authorized Auto scope. Only the selected override sends first. Reserve one of 26, send once, retain 25 at T. Success ends with one cumulative send and zero Auto sends.
+- Error and empty enter L with 25 units and the original T. Reserve two for the approved probes, one send each, leaving 23 and three cumulative sends. Reserve one for approved Lite, send once and return rows with 22 left and four cumulative sends. No other destination receives the query. Neither override calls the other.
+- Stop prepares only the valid override. Reserve one of 24 and send once, leaving 23 at the ordinary T. Report the backend failure or lack of admissible results, with zero Auto sends. Reject invalid configuration before preparing a runnable plan even when fallback is requested. No destination approval, reservation, send or running deadline exists in that case.
+
+**Explicit BingDual.** For B, C and R independently start with both endpoints prepared and approved, four units and a fixed 45-second deadline. Direct WWW success reserves one and sends once, leaving three. CN and Auto get zero. For direct WWW DNS failure reserve one but send nothing. With the original deadline live and the CN guard passing, reserve another and send once to CN. Two units remain and the invocation has one send. Denial before CN reservation instead leaves three and zero sends. A WWW challenge after one send ends with three remaining and one total. Neither a challenge nor a proxy failure establishes source-local unavailability. There is no generic fallback.
+
 **Order.** First reproduce one bounded DDG parser fixture, including malformed HTML and an empty admitted set. Keep traffic, ranking, fallback and Wikipedia owned by the host. If equivalence is demonstrated, evaluate individual provider parsers with their own claims. No automatic duplicate requests for shadow comparison. For each approved cutover require a receiving owner, reproducible independent build, artifact digest, matching Kit results and actual installed-host receipts. Stage a single authoritative producer per operation. Retire replaced code and dependencies only after restoration is demonstrated. After retirement restore a known compatible release pair rather than maintaining a permanent second implementation.
 
 **Delivery evidence.** Pin the public protocol release and digest, compatible host versions, Test Kit binary version and digest per target, locked guest source and toolchain, bundle version and digest. No released Search pair is asserted here. Build from a clean receiving checkout without a Talos checkout. Apply the [receiving procedures](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/procedures.md). Compare synthetic Kit vectors with a clean user profile in the actual host across supported targets. Verify installation, new-session choice, first use, refusal, cancellation, exit, disabled state, upgrade, incompatible downgrade, rollback, local removal and revoked selection. Demonstrate digest pinning across active sessions and rejection on next use after withdrawal. Define the source of revocation information before claiming remote withdrawal. Keep [#1447](https://github.com/wjhuang88/talos/issues/1447) independent. Record exact commits, CI runs, independent reviews, negative traces and platform gaps in both owners.
