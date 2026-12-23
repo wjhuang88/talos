@@ -1,6 +1,6 @@
 # I412 Computer in ordinary TUI chat
 
-Status: Planned
+Status: Active
 
 [COMPUTER-002](../backlog/active/COMPUTER-002-tui-session.md) · [#1486](https://github.com/wjhuang88/talos/issues/1486) · [ADR-156](../decisions/156-tui-computer.md)
 
@@ -8,13 +8,13 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I412 opt-in Computer in ordinary TUI chat, exact GitHub asset and cache, application selection, one-use grants and lifecycle |
 | Claimed At | 2026-12-23 |
 | Source Issue | #1486 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1488 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested ordinary TUI integration and authorized verified merges. Require independent technical, security and API review, exact candidate checks and a separate recorded decision under the shared account. |
 | Implementation PR | Not started |

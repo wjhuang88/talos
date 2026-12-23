@@ -1,4 +1,4 @@
-[I412](I412-tui-computer.md) / [COMPUTER-002](../backlog/active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · Planned on merge of Pending. The [selection record](I412-tui-computer.md#selection-on-2026-12-23) keeps other assignments unchanged.
+[I412](I412-tui-computer.md) / [COMPUTER-002](../backlog/active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · Active on merge of #1488. The [selection record](I412-tui-computer.md#selection-on-2026-12-23) keeps other assignments unchanged.
 
 [I411](I411-computer-session.md) / [COMPUTER-001-H](../backlog/active/COMPUTER-001-H-managed-session.md) / #1192 is **Complete** in [#1483](https://github.com/wjhuang88/talos/pull/1483) at `0d67b7ae` for supervised Linux sessions and recovery. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) retains release and additional device checks.
 
