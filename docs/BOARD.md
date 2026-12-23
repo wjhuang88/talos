@@ -56,7 +56,7 @@
 
 [DESKTOP-EXTRACT-001](backlog/active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
 
-[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 is in Review under [I410](iterations/I410-inline-attachment-markers.md) and claim #1480.
+[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / [#1277](https://github.com/wjhuang88/talos/issues/1277) is **Complete** in [I410](iterations/I410-inline-attachment-markers.md). [#1482](https://github.com/wjhuang88/talos/pull/1482) merged at [`2a11183f`](https://github.com/wjhuang88/talos/commit/2a11183fa318713ff6ca6fc4070b706466d29750). The TUI keeps text and numbered images in order. Reopening a session restores the labels only.
 
 ## v0.11.7 / #1252
 

@@ -1,6 +1,6 @@
 [I411](I411-computer-session.md) / [COMPUTER-001-H](../backlog/active/COMPUTER-001-H-managed-session.md) / #1192 is **Complete** in [#1483](https://github.com/wjhuang88/talos/pull/1483) at `0d67b7ae` for supervised Linux sessions and recovery. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) retains release and additional device checks.
 
-[I410](I410-inline-attachment-markers.md) / [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) / #1277 is in Review under #1480. Insert, edit and send dropped local images in place.
+[I410](I410-inline-attachment-markers.md) / [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) / [#1277](https://github.com/wjhuang88/talos/issues/1277) is **Complete** at [`2a11183f`](https://github.com/wjhuang88/talos/commit/2a11183fa318713ff6ca6fc4070b706466d29750) ([#1482](https://github.com/wjhuang88/talos/pull/1482)). [Acceptance](I410-inline-attachment-markers.md#acceptance-on-2026-12-23) covers inline editing, ordered image delivery and reopened history.
 
 [I408](I408-reopen-parallel-tools.md) / [SESSION-012](../backlog/active/SESSION-012-reopen-parallel-tools.md) / #1463 is **Complete** at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3) ([#1468](https://github.com/wjhuang88/talos/pull/1468)). [Acceptance](I408-reopen-parallel-tools.md#acceptance-on-2026-12-22) covers both readers and CLI resume.
 
