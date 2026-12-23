@@ -1,0 +1,331 @@
+//! The sole process owner. Signal the group only while its leader is unreaped.
+use super::{Approval, Profile, Target};
+use crate::process_boundary::{
+    apply_process_hardening, isolate_terminal_input, signal_process_group,
+};
+use std::{
+    fs::{self, OpenOptions},
+    io::{self, Write},
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    process::Stdio,
+    sync::Arc,
+    time::Duration,
+};
+use talos_plugin::archive::{ComputerProtocol, ComputerReply};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    process::{Child, Command},
+    sync::watch,
+    time::{Instant, timeout},
+};
+
+const CLEANUP: Duration = Duration::from_secs(1);
+type Result<T> = std::result::Result<T, ()>;
+
+/// Check the existing embedding process before spawning. Embedders must not
+/// concurrently introduce inheritable descriptors during this operation.
+fn private_descriptors() -> io::Result<()> {
+    for entry in fs::read_dir("/proc/self/fdinfo")? {
+        let entry = entry?;
+        if matches!(entry.file_name().as_encoded_bytes(), b"0" | b"1" | b"2") {
+            continue;
+        }
+        let info = match fs::read_to_string(entry.path()) {
+            Ok(info) => info,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        let flags = info
+            .lines()
+            .find_map(|line| u32::from_str_radix(line.strip_prefix("flags:")?.trim(), 8).ok());
+        if flags.is_none_or(|flags| flags & libc::O_CLOEXEC as u32 == 0) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+    }
+    Ok(())
+}
+
+pub(super) struct Peer {
+    child: Option<Child>,
+    wire: ComputerProtocol,
+    _directory: tempfile::TempDir,
+    profile: Arc<Profile>,
+    reaped: watch::Sender<Option<bool>>,
+}
+
+impl Peer {
+    // Selection provides verified bytes, never a path to an installed program.
+    pub(super) fn launch(
+        image: Vec<u8>,
+        target: &Target,
+        profile: Arc<Profile>,
+        reaped: watch::Sender<Option<bool>>,
+        approval: &Approval<'_>,
+    ) -> Result<Self> {
+        let directory = tempfile::Builder::new()
+            .prefix("run-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir_in(&profile.root)
+            .map_err(|_| ())?;
+        let program = directory.path().join("helper");
+        {
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .mode(0o700)
+                .open(&program)
+                .map_err(|_| ())?;
+            file.write_all(&image)
+                .and_then(|()| file.sync_all())
+                .map_err(|_| ())?;
+        }
+        let wire =
+            ComputerProtocol::new(uuid::Uuid::new_v4().simple().to_string()).map_err(|_| ())?;
+        let mut command = Command::new(&program);
+        command
+            .env_clear()
+            .env("DBUS_SESSION_BUS_ADDRESS", &target.address)
+            .current_dir(directory.path())
+            .arg("--session")
+            .arg(target.pid.to_string())
+            .kill_on_drop(true)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        isolate_terminal_input(&mut command, true);
+        apply_process_hardening(&mut command);
+        private_descriptors().map_err(|_| ())?;
+        if !target.live() || !approval.live() {
+            return Err(());
+        }
+        let child = command.spawn().map_err(|_| ())?;
+        let peer = Self {
+            child: Some(child),
+            wire,
+            _directory: directory,
+            profile,
+            reaped,
+        };
+        peer.reaped.send_replace(None);
+        // No later opening or relaunch can use this file.
+        fs::remove_file(&program).map_err(|_| ())?;
+        Ok(peer)
+    }
+
+    async fn exchange(&mut self, frame: &[u8]) -> Result<Vec<u8>> {
+        let child = self.child.as_mut().ok_or(())?;
+        let output = child.stdout.as_mut().ok_or(())?;
+        let input = child.stdin.as_mut().ok_or(())?;
+        input.write_all(frame).await.map_err(|_| ())?;
+        let size = output.read_u32().await.map_err(|_| ())? as usize;
+        if !(1..=self.wire.limit()).contains(&size) {
+            return Err(());
+        }
+        let mut data = vec![0; size + 4];
+        data[..4].copy_from_slice(&(size as u32).to_be_bytes());
+        output.read_exact(&mut data[4..]).await.map_err(|_| ())?;
+        Ok(data)
+    }
+
+    pub(super) async fn start(&mut self, approval: &Approval<'_>) -> Result<()> {
+        let hello = self.wire.hello().map_err(|_| ())?;
+        let bytes = tokio::select! {
+            biased;
+            ()=approval.expired()=>return Err(()),
+            result=timeout(Duration::from_secs(3),self.exchange(&hello))=>result.map_err(|_|())??,
+        };
+        self.wire.ready(&bytes).map_err(|_| ())
+    }
+
+    pub(super) fn prepare(
+        &mut self,
+        payload: &str,
+        approval: &Approval<'_>,
+    ) -> Result<(Instant, Vec<u8>)> {
+        let limit = approval
+            .deadline
+            .min(Instant::now() + Duration::from_secs(10));
+        let millis = limit.saturating_duration_since(Instant::now()).as_millis() as u32;
+        let frame = self.wire.request(payload, millis).map_err(|_| ())?;
+        Ok((limit, frame))
+    }
+
+    pub(super) async fn request(
+        &mut self,
+        (limit, frame): (Instant, Vec<u8>),
+        approval: &Approval<'_>,
+    ) -> Result<ComputerReply> {
+        let reply = tokio::select! {
+            biased;
+            ()=approval.expired()=>None,
+            result=tokio::time::timeout_at(limit,self.exchange(&frame))=>result.ok(),
+        };
+        if let Some(Ok(data)) = reply
+            && approval.live()
+            && Instant::now() < limit
+        {
+            return self.wire.reply(&data).map_err(|_| ());
+        }
+        if let Ok(cancel) = self.wire.cancel(Instant::now() >= limit)
+            && let Some(input) = self.child.as_mut().and_then(|child| child.stdin.as_mut())
+        {
+            let _ = timeout(Duration::from_millis(30), input.write_all(&cancel)).await;
+        }
+        Err(())
+    }
+
+    // A clean EOF alone is not a process receipt. No waits race a group signal.
+    pub(super) async fn finish(mut self) -> Result<()> {
+        timeout(CLEANUP, async {
+            let stop = self.wire.stop().map_err(|_| ())?;
+            let bytes = self.exchange(&stop).await?;
+            self.wire.stopped(&bytes).map_err(|_| ())?;
+            let child = self.child.as_mut().ok_or(())?;
+            child.stdin.take();
+            if child
+                .stdout
+                .as_mut()
+                .ok_or(())?
+                .read(&mut [0])
+                .await
+                .map_err(|_| ())?
+                != 0
+            {
+                return Err(());
+            }
+            let status = child.wait().await.map_err(|_| ())?;
+            self.child.take();
+            self.reaped.send_replace(Some(true));
+            if status.success() { Ok(()) } else { Err(()) }
+        })
+        .await
+        .map_err(|_| ())?
+    }
+}
+
+impl Drop for Peer {
+    fn drop(&mut self) {
+        let Some(mut child) = self.child.take() else {
+            return;
+        };
+        if let Some(id) = child.id().and_then(|id| i32::try_from(id).ok()) {
+            let _ = signal_process_group(id, libc::SIGKILL);
+        }
+        let _ = child.start_kill();
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            self.reaped.send_replace(Some(false));
+            return;
+        };
+        let reaped = self.reaped.clone();
+        let profile = self.profile.clone();
+        runtime.spawn(async move {
+            let ok = matches!(timeout(CLEANUP, child.wait()).await, Ok(Ok(_)));
+            reaped.send_replace(Some(ok));
+            drop(profile);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio_util::sync::CancellationToken;
+
+    // Child isolated by the same setsid boundary. The test harness deliberately
+    // does not speak ADR-146. Suppress its banner for silent-peer tests.
+    #[test]
+    fn child_stalls_only_inside_the_fixture() {
+        if std::env::var_os("TALOS_I411_CHILD_ONLY").is_some() {
+            std::thread::sleep(Duration::from_secs(15));
+        }
+    }
+
+    fn child(profile: Arc<Profile>) -> Peer {
+        let mut cmd = Command::new(std::env::current_exe().expect("test binary"));
+        cmd.env_clear()
+            .env("TALOS_I411_CHILD_ONLY", "1")
+            .arg("child_stalls_only_inside_the_fixture")
+            .stderr(Stdio::null())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true);
+        isolate_terminal_input(&mut cmd, true);
+        let child = cmd.spawn().expect("child");
+        Peer {
+            child: Some(child),
+            wire: ComputerProtocol::new(uuid::Uuid::new_v4().simple().to_string()).expect("wire"),
+            _directory: tempfile::tempdir().expect("temporary directory"),
+            profile,
+            reaped: watch::channel(None).0,
+        }
+    }
+
+    #[tokio::test]
+    async fn malformed_peer_and_interrupted_handshake_are_reaped() {
+        for mode in ["malformed", "revoked", "timeout", "drop", "panic"] {
+            let dir = tempfile::tempdir().expect("home");
+            let profile = Arc::new(Profile::lock(dir.path()).expect("lock"));
+            let mut peer = child(profile.clone());
+            let id = peer.child.as_ref().and_then(Child::id).expect("child PID");
+            let mut reaped = peer.reaped.subscribe();
+            let stop = CancellationToken::new();
+            let approval = Approval {
+                stop: &stop,
+                cancelled: CancellationToken::new(),
+                revoked: CancellationToken::new(),
+                deadline: Instant::now() + Duration::from_secs(1),
+            };
+            let (reader, writer) = std::io::pipe().expect("pipe");
+            let _original_output = if mode != "malformed" {
+                let stdout = std::process::ChildStdout::from(std::os::fd::OwnedFd::from(reader));
+                peer.child
+                    .as_mut()
+                    .expect("child")
+                    .stdout
+                    .replace(tokio::process::ChildStdout::from_std(stdout).expect("async pipe"))
+            } else {
+                None
+            };
+            if mode == "panic" {
+                profile.begin().expect("pending before dispatch");
+                let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                    let _owner = peer;
+                    panic!("fixture failure while holding the child");
+                }));
+                assert!(unwound.is_err());
+            } else {
+                match mode {
+                    "revoked" => {
+                        let revoke = approval.revoked.clone();
+                        tokio::spawn(async move {
+                            tokio::task::yield_now().await;
+                            revoke.cancel();
+                        });
+                        assert!(peer.start(&approval).await.is_err());
+                        assert!(approval.revoked.is_cancelled());
+                    }
+                    "drop" => {
+                        assert!(
+                            timeout(Duration::from_millis(20), peer.start(&approval))
+                                .await
+                                .is_err()
+                        );
+                    }
+                    _ => {
+                        assert!(peer.start(&approval).await.is_err());
+                        if mode == "timeout" {
+                            assert!(Instant::now() >= approval.deadline);
+                        }
+                    }
+                }
+                drop(peer);
+            }
+            let observed = timeout(Duration::from_secs(2), reaped.wait_for(Option::is_some))
+                .await
+                .expect("bounded")
+                .expect("cleanup");
+            assert_eq!(*observed, Some(true));
+            assert!(!std::path::Path::new(&format!("/proc/{id}")).exists());
+            assert_eq!(profile.pending().expect("check pending"), mode == "panic");
+            drop(writer);
+        }
+    }
+}

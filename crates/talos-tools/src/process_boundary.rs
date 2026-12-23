@@ -18,7 +18,10 @@ mod windows_environment;
 #[cfg(windows)]
 mod windows_cwd;
 
-#[cfg(all(feature = "shell", not(windows)))]
+#[cfg(any(
+    all(feature = "shell", not(windows)),
+    all(target_os = "linux", feature = "computer-helper")
+))]
 use std::process::Stdio;
 
 #[cfg(all(unix, feature = "shell"))]
@@ -54,7 +57,10 @@ use talos_core::background_job::{
 /// Pipeline callers may explicitly request a piped stdin. Every other child receives EOF. On
 /// Unix, a new session also prevents programs such as `sudo` and `ssh` from bypassing stdin and
 /// opening Talos's controlling terminal through `/dev/tty`.
-#[cfg(all(feature = "shell", not(windows)))]
+#[cfg(any(
+    all(feature = "shell", not(windows)),
+    all(target_os = "linux", feature = "computer-helper")
+))]
 pub(crate) fn isolate_terminal_input(cmd: &mut Command, pipe_stdin: bool) {
     if pipe_stdin {
         cmd.stdin(Stdio::piped());
@@ -79,7 +85,10 @@ pub(crate) fn isolate_terminal_input(cmd: &mut Command, pipe_stdin: bool) {
 }
 
 /// Applies the same resource hardening used by the foreground shell boundary.
-#[cfg(all(unix, feature = "git"))]
+#[cfg(all(
+    unix,
+    any(feature = "git", all(feature = "computer-helper", target_os = "linux"))
+))]
 pub(crate) fn apply_process_hardening(cmd: &mut Command) {
     apply_resource_hardening(cmd, 2_u64 * 1024 * 1024 * 1024, false, None);
 }
@@ -236,7 +245,10 @@ impl BackgroundProcessControl for UnixProcessGroupControl {
     }
 }
 
-#[cfg(all(unix, feature = "shell"))]
+#[cfg(any(
+    all(unix, feature = "shell"),
+    all(target_os = "linux", feature = "computer-helper")
+))]
 pub(crate) fn signal_process_group(pgid: i32, signal: i32) -> Result<(), String> {
     if pgid <= 0 {
         return Err("refusing to signal a non-positive process group id".to_owned());

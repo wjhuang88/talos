@@ -11,12 +11,12 @@ const SOURCES: [&str; 7] = [
     include_str!("windows_cwd.rs"),
 ];
 const EXPECTED: [u64; 7] = [
-    0x33857f5bfa3d9d67,
+    0x4291a4acc3e6b46d,
     0xaaf4ee820de4ea11,
     0x77b368f79911fbee,
     0xa95c60b55dcdf0fc,
     0x044a09da60efa853,
-    0x94c91b190a1030cb,
+    0xf780897f2c787c92,
     0x4dbbc3c4bc8a6bf7,
 ];
 fn fingerprint(source: &str) -> u64 {

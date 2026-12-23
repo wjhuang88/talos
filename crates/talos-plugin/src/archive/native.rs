@@ -1,4 +1,4 @@
-//! Static native TBND inspection (ADR-136). No installed or executable value escapes.
+//! Static native inspection (ADR-136) and explicit local Computer selection (ADR-155).
 
 use super::{
     ArchiveError, Asset, Failure, MAX_ARCHIVE_BYTES, PLATFORMS, Result, container, parse_manifest,
@@ -156,7 +156,7 @@ pub(super) fn read_local<E>(
 type Platform = (&'static str, &'static str, &'static str, &'static str);
 
 fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> Result<String> {
-    let manifest = validate(bytes, platform, check, &|_| true)?;
+    let manifest = validate(bytes, platform, check, &|_| true)?.manifest;
     let mut hash = Sha256::new();
     for chunk in bytes.chunks(64 * 1024) {
         check()?;
@@ -192,7 +192,7 @@ pub(crate) fn read_native(
         .iter()
         .find(|p| p.3 == target)
         .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
-    let manifest = validate(bytes, platform, &check, reserve)?;
+    let manifest = validate(bytes, platform, &check, reserve)?.manifest;
     if manifest.bundle.id != id || manifest.bundle.version != version {
         return Err(ArchiveError::invalid(
             "native release identity mismatch".into(),
@@ -201,12 +201,99 @@ pub(crate) fn read_native(
     Ok(manifest.components.into_iter().map(|c| c.id).collect())
 }
 
+struct Verified {
+    manifest: Manifest,
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
+fn linux_target() -> Option<Platform> {
+    let abi = if cfg!(target_env = "gnu") {
+        "gnu"
+    } else if cfg!(target_env = "musl") {
+        "musl"
+    } else {
+        return None;
+    };
+    PLATFORMS.iter().copied().find(|p| {
+        cfg!(target_os = "linux") && (p.0, p.1, p.2) == ("linux", std::env::consts::ARCH, abi)
+    })
+}
+
+/// Return only the checked executable from an operator-selected Linux Computer
+/// TBND. The caller must independently trust the build, stable local directory
+/// and lowercase SHA-256 of the entire file. This grants no execution rights.
+/// Never use this API for discovery, automatic activation or publisher trust.
+pub fn read_computer_package(
+    path: &Path,
+    sha256: &str,
+    cancelled: impl Fn() -> bool,
+) -> Result<Vec<u8>> {
+    let start = Instant::now();
+    let limit = crate::ResolutionLimits::default().timeout;
+    let check = || {
+        if cancelled() || start.elapsed() >= limit {
+            return Err(ArchiveError(
+                "Computer package validation interrupted".into(),
+                Failure::Cancelled,
+            ));
+        }
+        Ok(())
+    };
+    let invalid = || ArchiveError::invalid("expected the selected local Computer package".into());
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check()?;
+        let platform = linux_target()
+            .ok_or_else(|| ArchiveError::unsupported("unsupported Computer platform".into()))?;
+        if !path.is_absolute()
+            || path.extension().is_none_or(|s| s != "tbnd")
+            || sha256.len() != 64
+            || !sha256.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+        {
+            return Err(invalid());
+        }
+        let bytes = read_local(path, MAX_ARCHIVE_BYTES, invalid_file, &check)?;
+        let mut hash = Sha256::new();
+        for chunk in bytes.chunks(64 * 1024) {
+            check()?;
+            hash.update(chunk);
+        }
+        if format!("{:x}", hash.finalize()) != sha256 {
+            return Err(invalid());
+        }
+        let Verified {
+            manifest,
+            mut files,
+        } = validate(&bytes, platform, &check, &|_| true)?;
+        let [component] = manifest.components.as_slice() else {
+            return Err(invalid());
+        };
+        if manifest.bundle.id != "talos-computer"
+            || manifest.bundle.version != "0.1.0"
+            || manifest.bundle.host_protocol_max != 1
+            || component.id != manifest.bundle.id
+            || component.capability != "computer"
+            || component.capability_version != "1.0.0"
+            || component.abi != 1
+            || !component.resources.is_empty()
+            || files.len() != 3
+            || ["assets/license", "assets/third-party-notices.txt"]
+                .iter()
+                .any(|name| files.get(*name).is_none_or(Vec::is_empty))
+        {
+            return Err(invalid());
+        }
+        check()?;
+        files.remove(&component.entry).ok_or_else(invalid)
+    }))
+    .map_err(|_| invalid())?
+}
+
 fn validate(
     bytes: &[u8],
     platform: Platform,
     check: &dyn Fn() -> Result<()>,
     reserve: &dyn Fn(usize) -> bool,
-) -> Result<Manifest> {
+) -> Result<Verified> {
     let (text, frame) = container::split(bytes)?;
     let manifest: Manifest = parse_manifest(text)?;
     check()?;
@@ -239,7 +326,7 @@ fn validate(
         }
     }
     check()?;
-    Ok(manifest)
+    Ok(Verified { manifest, files })
 }
 
 impl Manifest {

@@ -1,4 +1,4 @@
-[I411](I411-computer-session.md) / [COMPUTER-001-H](../backlog/active/COMPUTER-001-H-managed-session.md) / #1192 becomes Active on merge of #1481 for supervised Computer sessions and Linux acceptance.
+[I411](I411-computer-session.md) / [COMPUTER-001-H](../backlog/active/COMPUTER-001-H-managed-session.md) / #1192 is in Review under #1481 for supervised Computer sessions and Linux recovery.
 
 [I410](I410-inline-attachment-markers.md) / [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) / #1277 becomes Active on merge of #1480. Insert, edit and send dropped local images in place.
 

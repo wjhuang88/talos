@@ -189,6 +189,12 @@ running them. The report leaves the publisher unverified.
 To check a synthetic exchange offline, use [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
 in this preview. The standalone Kit accepts the same recording.
 
+For a [local Computer session](docs/reference/COMPUTER.md) on Linux, build the current source
+and run `talos computer session --help`. Choose a trusted Computer TBND, its independently
+checked SHA-256 and one application PID. Approve each AT-SPI operation separately.
+If a receipt is lost, inspect the application before `talos computer recover`.
+This command is unreleased. Ordinary startup leaves Computer disabled.
+
 For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
 add `--native` to `bundle verify`, `install` or `rollback`. Talos picks the exact OS, CPU and ABI
 of the running build. An approved install saves the intact archive without extracting or
