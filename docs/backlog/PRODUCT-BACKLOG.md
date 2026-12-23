@@ -181,9 +181,9 @@ Complete / Closed via #1007, f4eb947c. [Story, acceptance and required reads](ac
 
 [STORE-002](active/STORE-002-storage-capability-contracts.md) / [I328](../iterations/I328-store-002-default-local-composition.md) / #670: E governance #955 effective; implementation [#956](https://github.com/wjhuang88/talos/pull/956) accepted with **Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`**, [exact-head CI #4339](https://github.com/wjhuang88/talos/actions/runs/44040504951) **8/8 Success**, independent technical/protected review and CAS. `talos-runtime/local-storage` remains opt-in and selects unchanged Session/Pending/Todo, Memory, Evolution and Exploration stores; preserves lazy/no-create, typed errors, recovery, formats and default product callers. **I328 E Complete / Closed; parent #670 OPEN for F** broad fault/recovery parity; #897 E2/E3 Host integration still unclaimed, requires its own governance activation. No new backend or generic provider.
 
-## I409 / ARCH-035 E4 — cross-host acceptance
+## I409 / ARCH-035 E4 — Complete / Closed
 
-[I409](../iterations/I409-arch-035-e4-cross-host-acceptance.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I409 E4 Active / Claimed under #1466 on merge only. Cross-host acceptance for #897. Keep #897 open until verified closeout.
+[I409](../iterations/I409-arch-035-e4-cross-host-acceptance.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I409 E4 and ARCH-035 Complete / Closed at `dd681309` (#1474). No dependent activation or Desktop extraction.
 
 ## I407 / ARCH-035 E3b — Complete / Closed
 
@@ -437,7 +437,7 @@ Required reads:
 | ARCH-034-R03 / I173 | Complete | Completion Commit `e4818e34c1e047c41d41abc1f7859c7984008e83`; PR #149 merged as `506311dc`; exact-head CI `31143057387` passed. |
 | ARCH-034-R04 / I181 / I182 / I183 / I185 | Partial / I185 Complete | Review-only matrix completed at `aea26ad0`; AG-4 at `ae31242b`; AG-7/I183 at `edf903aa`; [AG-12](active/ARCH-034-R04-AG12-sqlite-validator-integrity.md) / [I185](../iterations/I185-sqlite-validator-policy-integrity.md) at `af978322`. AG-1/2/3/5/6/8/9/10/11 remain separate. |
 | DATA-002 | Intake — Issue #141 | Storage topology and runtime ownership require ADR-backed filesystem policy, cross-runtime ownership, and fail-safe reconciliation refinement before implementation. [Owner](active/DATA-002-storage-topology-and-runtime-ownership.md) |
-| ARCH-035 | Active / Claimed I409 E4, E3b Complete — Issue #897 | Behavior-preserving domain persistence and cross-host Runtime composition decoupling; consumes STORE-002 / #670, blocks ServerHost implementation. [Owner](active/ARCH-035-behavior-preserving-host-composition.md) |
+| ARCH-035 | Complete / Closed I409 E4 — Issue #897 | Behavior-preserving domain persistence and cross-host Runtime composition decoupling; consumes STORE-002 / #670, ServerHost activation remains separate. [Owner](active/ARCH-035-behavior-preserving-host-composition.md) |
 | SERVER-001 | Intake — Issue #142 | Serve/connect protocol adapter architecture requires one authoritative runtime/session/permission path and dependency refinement before implementation. [Owner](active/SERVER-001-serve-connect-protocol-adapters.md) |
 | TOOL-025 | Intake — Issue #143 | RTK-derived shell filtering requires bounded source selection, provenance review, and preservation of Talos execution authorities before implementation. [Owner](active/TOOL-025-rtk-derived-semantic-output-filters.md) |
 | MODEL-007 follow-up | Deferred behind Desktop / Refinement / Unclaimed | 2026-09-22 Desktop scheduling supersedes the prior next-item order. Preserve verified provider/model reasoning-effort choices, catalog updates and picker-to-request requirements; not activated or cancelled. [Owner](active/MODEL-007-hierarchical-model-variant-selection.md#2026-09-22-scheduling-update) |
