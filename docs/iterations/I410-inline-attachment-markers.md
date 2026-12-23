@@ -1,6 +1,6 @@
 # I410 Inline image drops in the terminal
 
-Status: Active
+Status: Review
 
 [TUI-063](../backlog/active/TUI-063-inline-attachment-markers.md) / [#1277](https://github.com/wjhuang88/talos/issues/1277) is a standalone product story. Claim and activation take effect together when [#1480](https://github.com/wjhuang88/talos/pull/1480) merges to main.
 
@@ -36,3 +36,19 @@ Of 401 numbered iterations at `338c6915`, leave I164 and I404 paused, I249 Plann
 5. Run focused locked tests for TUI, CLI, Conversation, Core, Agent and Session, both governance validators, `./scripts/release_preflight.sh`, native CI and independent review. Drive a rebuilt `talos --tui` through a disposable PTY and inspect a loopback provider request and saved transcript. No paid provider or real profile is required.
 
 Update both READMEs and the owners, then the iteration index, backlog, Board, Issue matrix and #1277. Leave generic files, Desktop, plugin delivery and releases outside this slice. Record any missing acceptance here. Withhold or revert the change if identity, permission checks or custody regress. Drain pending mixed drafts before a downgrade.
+
+## Local review
+
+Claim [#1480](https://github.com/wjhuang88/talos/pull/1480) reached main at `b803fc26`. The implementation starts there. The CLI alone authorizes and validates files. The TUI tracks positions separately from literal text. A single submission binds ordered parts and all text continuations count toward the limits. Submitted and reopened transcripts omit image names. The two READMEs describe the terminal gesture and fallback.
+
+Run `cargo test --locked -p talos-cli -p talos-tui -p talos-conversation -p talos-agent -p talos-session -p talos-core inline_images`. The 17 focused tests passed, including exact permissions, stale requests, an unconfirmed model, count and byte limits, durable queue recovery, history styling and both persisted formats. Strict workspace Clippy including tests and a locked MSVC xwin check of CLI and TUI tests passed on Rust 1.99.0.
+
+With a temporary HOME and workspace, drive `talos --tui --no-init --no-context` through a Linux PTY using the loopback fixture from `scripts/accept_auto_locale_tui.py`. The baseline put the pasted path into the request. Drop three distinct PNGs into an existing line, type between them, then remove the middle label. The rebuilt CLI delivered `before`, the first PNG, `ZQ`, the third PNG and `tailafter` in order. Decoded bytes matched the source files. The live display and TLOG showed `before[Image #1]ZQ[Image #2]tailafter`. Delete both files and reopen. The same summary survived as plain text without reading the files.
+
+Further PTY checks covered Chinese text, Delete, Ctrl+C, image-only submission, repeated and reordered files, multi-path paste, a literal label, an ordinary path typed key by key, prose, legacy `/attach`, denied and granted external access, missing and corrupt images, unsupported PDF, a fifth image and file replacement or removal before Enter. A changed file stopped the send. A second Enter sent only surviving content. Native file-manager behavior depends on terminal paste reporting. No paid model or graphical drag source was used.
+
+The PTY fixture also sent PNG, JPEG, GIF and WebP in one request. Each media type and decoded file matched. Unknown capability produced no approval prompt or provider request. Redirecting the approved path during the prompt did not attach a file.
+
+Local review reproduced two defects before submission. Replacing a busy route let the next text carry a previous image. The bridge now reserves the original sender before enqueue and separates a definite refusal from a missing receipt. The replacement received only the new text in the full-channel and three refusal tests. A same-generation replacement and a model change both returned the original text. Quoted paths containing dollar signs and backticks previously entered the prompt. Literal handling passed the PTY byte comparison and transcript checks.
+
+Keep Review until full local preflight, applicable CI, independent technical, security and API review, maintainer authorization and the merged implementation are verified. The PR number is first known after submission and belongs in the closeout record.

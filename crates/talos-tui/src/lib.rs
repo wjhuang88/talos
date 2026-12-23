@@ -10,6 +10,7 @@ mod git_snapshot_worker;
 mod git_watch;
 mod highlight;
 mod history_projection;
+mod inline_images;
 mod inline_terminal;
 /// Private interactive language package requests.
 pub mod language;

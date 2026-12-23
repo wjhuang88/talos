@@ -56,7 +56,7 @@
 
 [DESKTOP-EXTRACT-001](backlog/active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
 
-[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — In Progress under [I410](iterations/I410-inline-attachment-markers.md) on merge of #1480.
+[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 is in Review under [I410](iterations/I410-inline-attachment-markers.md) and claim #1480.
 
 ## v0.11.7 / #1252
 

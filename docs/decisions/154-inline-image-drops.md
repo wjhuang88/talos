@@ -1,6 +1,6 @@
 # ADR-154 Inline image drops in the terminal
 
-Status: Proposed for [I410](../iterations/I410-inline-attachment-markers.md). Effective on merge of [#1480](https://github.com/wjhuang88/talos/pull/1480).
+Status: Accepted for [I410](../iterations/I410-inline-attachment-markers.md) in [#1480](https://github.com/wjhuang88/talos/pull/1480).
 
 ## Input and authority
 
@@ -18,6 +18,12 @@ Keep one [ADR-056](056-transactional-steering-submission-boundary.md) item per m
 
 Use safe numbered summaries in user transcript order, including newly written [compact logs](037-compact-text-session-log-format.md) and JSONL. This changes the visible summary in place of the prior filename summary. Keep old logs readable. The current writer flattens images to text. Reopening a transcript must never reattach a file from a marker. No storage migration, binary persistence in the transcript or new provider format.
 
+The host checks the original canonical path and validated content again before enqueue. On failure it stops submission and returns the text and any surviving placements to an empty composer. Keep a newer draft intact and release the returned images in that case. The request-time check in ADR-050 also applies after queue delays. Explicitly attached images without inline positions follow the dropped content. Input recall copies the original text alone.
+
+Bind a drop to the observed model and session route. Reserve that exact sender before enqueuing one inline item. A busy sender leaves the draft editable. A different session or model retires the dropped images. After send, keep the frozen item for receipt reconciliation on the original route. On a matching refusal, return the text to the composer and require a new attachment gesture. A later plain message must never retry those images.
+
 ## Compatibility
 
-Typed composer input and result events extend the public exhaustive conversation enums. Release with the next pre-1.0 minor series (currently 0.12 previews). Downstream exhaustive matches on `UserInput` or `UiOutput` must handle the new variants. Hosts without this composer may reject the gesture explicitly. No new runtime dependency. Legacy text and image-only attachment lists remain valid. An older validator can reject a pending item containing text continuations. Finish those submissions before downgrading. Revert the producer and consumer together if validation fails.
+Release with the next pre-1.0 minor series (currently 0.12 previews). Downstream exhaustive matches on `UserInput` must handle `DropImage`, `RemoveImage` and `SubmitImages`. Consumers of `UiOutput` must handle `ImageDrop`, `RestoreImageDraft` and `UserImages`. Hosts without this composer may reject the gesture explicitly. No new runtime dependency.
+
+Use `SubmissionItem::text_runs()` to recover all text and `text_bytes()` for its size. The `text` field ends at the first image. An image in `attachments` may be followed by one nonempty `ContentPart::Text`. Legacy text and image-only attachment lists remain valid. An older validator can reject a pending item containing text continuations. Finish those submissions before downgrading. Revert the producer and consumer together if validation fails.

@@ -171,7 +171,7 @@ impl Agent {
     pub(super) fn structured_session_inputs(items: &[SubmissionItem]) -> (String, Vec<Message>) {
         let memory_query = items
             .iter()
-            .map(|item| item.text.as_str())
+            .map(|item| item.text_runs().collect::<String>())
             .collect::<Vec<_>>()
             .join("\n");
         let input_messages = items

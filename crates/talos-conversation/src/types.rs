@@ -274,6 +274,28 @@ pub enum ToolActivity {
 }
 
 pub enum UiOutput {
+    /// Finish validation or retire one drop. Only a matching draft slot may change.
+    ImageDrop {
+        /// Opaque composer request, independent of the displayed ordinal.
+        id: u64,
+        /// The CLI holds the approved image for this draft.
+        attached: bool,
+    },
+    /// The message was not accepted. Restore its text with only the
+    /// remaining approved images. Never overwrite a newer draft.
+    RestoreImageDraft {
+        /// Plain prompt with no synthetic labels.
+        text: String,
+        /// Still-held IDs and their original offsets in the plain prompt.
+        images: Vec<ImagePlacement>,
+    },
+    /// A submitted user message with presentation-only image ranges.
+    UserImages {
+        /// Path-free projection in submission order.
+        text: String,
+        /// UTF-8 byte ranges of actual labels, excluding literal lookalikes.
+        markers: Vec<std::ops::Range<usize>>,
+    },
     /// Host clipboard acquisition state; composer submission waits while true (ADR-100).
     ClipboardPastePending(bool),
     /// Request manual compaction through the active typed session transport.
@@ -615,9 +637,34 @@ pub struct SessionPickerItem {
     pub preview: String,
 }
 
+/// One previously validated image at a byte boundary in the unmarked prompt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImagePlacement {
+    /// Composer identity acknowledged by the CLI.
+    pub id: u64,
+    /// Byte offset in the prompt without any synthetic labels.
+    pub offset: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UserInput {
     Message(String),
+    /// Request normal model and exact-path checks for a terminal file drop.
+    DropImage {
+        /// Unique for this composer lifetime.
+        id: u64,
+        /// Local candidate only. Never submit it as message text.
+        path: String,
+    },
+    /// Retire a dropped image, including a validation still in flight.
+    RemoveImage(u64),
+    /// Submit all and only the draft's dropped images in visible order.
+    SubmitImages {
+        /// Original text with synthetic labels removed.
+        text: String,
+        /// Ordered placements authorized by the local host.
+        images: Vec<ImagePlacement>,
+    },
     Credential(CredentialResponseData),
     /// User selected a provider-level setup row. The bridge routes this to
     /// provider-level credential entry.

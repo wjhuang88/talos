@@ -5,6 +5,24 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-23 - Reject network drops before checking image extensions
+
+- Trigger: The [Windows workspace run](https://github.com/wjhuang88/talos/actions/runs/51262061971/attempts/1) for #1277 rejected the parser test for a mixed-separator path.
+- Symptom: The input fell through to ordinary text and could enter the prompt.
+- Root cause: [Rust 1.99 on Windows](https://github.com/rust-lang/rust/blob/1.99.0/library/std/src/sys/path/windows_prefix.rs) parses both leading separators and the server and share as a UNC prefix. An image-like share name has no separate file name for `Path::extension`.
+- Fix: Check the two leading separators and the network path spelling before asking the platform for a file extension.
+- Prevention: Exercise both slash directions, quoted names, a local and remote pair and ordinary comments. Verify that the editor emits a refusal without inserting a path or requesting a file.
+- Promoted to rule/check: [Path recognition](crates/talos-tui/src/inline_images.rs) and [composer tests](crates/talos-tui/src/app/app_tests.rs).
+
+## 2026-12-23 - Test the next message after a failed attachment
+
+- Trigger: During [#1277](https://github.com/wjhuang88/talos/issues/1277) review, the original session command queue was full.
+- Symptom: A fresh text submission on the replacement route included an older image message.
+- Root cause: The first send released its reservation for retry after the editor had cleared its image identities.
+- Fix: Reserve the original sender before enqueue. On a matching refusal, return the text to the editor and require images to be attached again. Keep ambiguous receipts frozen for reconciliation.
+- Prevention: Replace the sender, submit plain text and inspect the exact items and attachments delivered.
+- Promoted to rule/check: [Bridge tests](crates/talos-cli/src/tui_bridge/inline_images/tests.rs) cover a full sender, refusals and replacement with the same generation.
+
 ## 2026-12-22 - Compare restored history with the saved messages
 
 - Trigger: [#1463](https://github.com/wjhuang88/talos/issues/1463) reversed the sizes of two tool inputs.
@@ -412,6 +430,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Test the next message after a failed attachment](#2026-12-23---test-the-next-message-after-a-failed-attachment) (I410).
 
 - [Compare restored history with the saved messages](#2026-12-22---compare-restored-history-with-the-saved-messages) (I408).
 

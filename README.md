@@ -62,7 +62,7 @@ can select previews automatically. Review the [project status](#project-status) 
 - **Truthful provider progress**: model requests show `Connecting...` initially and
   `Reconnecting... (attempt n/m)` during provider-reported retry dispatch or backoff; the values
   come from typed provider events and do not change retry policy or infer progress from timers.
-- **Explicit vision attachments**: attach PNG, JPEG, GIF, or WebP images with `/attach` (or print-mode `--attach`) only after capability, permission, format, size, pixel, and replacement checks; image paths are never auto-read from ordinary text.
+- **Vision attachments** support PNG, JPEG, GIF and WebP. [Drop a local image into a TUI draft](#inline-images-in-the-tui-unreleased), use `/attach`, or pass `--attach` in print mode. Model capability, permission, format, size, pixel and replacement checks apply.
 - **Safety-first tool runtime**: file writes, deletes, Git writes, shell execution, network actions, and MCP tools route through explicit permission boundaries.
 - **Rust-native core**: workspace-oriented crates with minimal runtime assumptions and no Node/Python runtime dependency.
 - **Embeddable Rust runtime**: an initial `talos-runtime` facade lets Rust projects construct a safe in-process agent runtime without depending on Talos CLI/TUI crates.
@@ -1339,6 +1339,37 @@ tool registry to remove presentation entries. MCP/helper/remote/built-in declara
 an executable adapter through this API. No installation, automatic discovery or new host calls
 are provided.
 
+## Inline images in the TUI (unreleased)
+
+Select a model with confirmed image input. In an idle chat, place the cursor
+between two words and drop an image or paste its local path by itself. You can
+keep typing while `[Checking]` is visible. External files require permission for
+the exact path. When the colored label appears, press Enter to send.
+
+For example, `Compare [Image #1] with [Image #2]` sends the two images between
+the words. Left and Right step over a label. Backspace and Delete remove one
+image and renumber the rest. Ctrl+C clears the draft. You can also send just
+images. The limits are four images, 20 MiB each and 50 MiB combined, including
+any previously attached clipboard or `/attach` images. Those follow the draft.
+
+Use an absolute path, a path relative to the Talos workspace, or a local
+`file:///` URI. Quote paths containing spaces or escape the spaces with a
+backslash. You can paste several paths at once. If one is a network share
+path such as `//server/image.png`, Talos rejects the whole batch.
+
+Talos recognizes the terminal's
+bracketed paste event. If dropping a file only types characters, use
+`/attach <path>`. Typing a path, pasting prose containing a path and typing
+`[Image #1]` all produce ordinary text. Commands and credential fields do
+not trigger a drop.
+
+If a dropped file changes or disappears before Enter, Talos stops the send,
+reports the problem and removes the affected images. The provider also checks
+the files when building the request. After a model or session change or a
+refused submission, drop the images again. Talos preserves newer input. Press
+Up to recall earlier text. Reopened history shows the numbered labels in order.
+It never reattaches files from labels.
+
 ## TUI Text Selection
 
 In the interactive TUI, drag with the primary mouse button to select any visible cells, including
@@ -1760,9 +1791,10 @@ paths use the same authorization as `/attach`.
 On Wayland, Talos reads the native clipboard with arboard's data-control support;
 `wl-paste` is not required. Ghostty's default **Ctrl+Shift+V** invokes terminal text
 paste and does not forward image data to terminal programs. Use Ctrl+V/Alt+V for
-images. Ctrl+Shift+V also works if your terminal forwards that key. Ordinary
-terminal text paste is unchanged. SSH/headless sessions need access to a graphical
-clipboard on the host running Talos; otherwise use `/attach <path>`.
+images. Ctrl+Shift+V also works if your terminal forwards that key. A standalone
+image path in a terminal paste uses [inline images](#inline-images-in-the-tui-unreleased).
+SSH/headless sessions need a graphical clipboard on the host running Talos for
+native clipboard images. You can also use `/attach <path>` there.
 
 Clipboard PNGs are staged privately under `~/.talos/clipboard`. Unsubmitted staged
 files are removed when detached or when the composer closes. Files retained for

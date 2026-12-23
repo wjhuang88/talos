@@ -160,6 +160,11 @@ impl ConversationEngine {
         self
     }
 
+    /// Host base for relative user input, independent of the process directory.
+    pub fn workspace_root(&self) -> Option<&std::path::Path> {
+        self.workspace_root.as_deref()
+    }
+
     /// Sets the persisted configuration default for bounded auto assistance.
     #[must_use]
     pub fn with_auto_enabled(mut self, enabled: bool) -> Self {
@@ -345,26 +350,37 @@ impl ConversationEngine {
         kind: SubmissionKind,
         attachments: Vec<ContentPart>,
     ) -> (bool, Vec<UiOutput>) {
+        let enqueue_sequence = self.next_steering_sequence;
+        let item = SubmissionItem {
+            id: format!(
+                "steering:{}:item:{enqueue_sequence}",
+                self.steering_identity_namespace
+            ),
+            enqueue_sequence,
+            kind,
+            text,
+            attachments,
+        };
+        let input_bytes = item.text_bytes();
         let queued_bytes: usize = self
             .steering_queue
             .iter()
             .map(SubmissionItem::text_bytes)
             .sum();
-        let rejected = if text.len() > MAX_SUBMISSION_ITEM_BYTES {
+        let rejected = if input_bytes > MAX_SUBMISSION_ITEM_BYTES {
             Some(format!(
                 "Queued input rejected: {} bytes exceeds the {} byte per-item limit.",
-                text.len(),
-                MAX_SUBMISSION_ITEM_BYTES
+                input_bytes, MAX_SUBMISSION_ITEM_BYTES
             ))
         } else if self.steering_queue.len() >= MAX_STEERING_QUEUE_ITEMS {
             Some(format!(
                 "Queued input rejected: the steering queue is limited to {MAX_STEERING_QUEUE_ITEMS} items."
             ))
-        } else if queued_bytes.saturating_add(text.len()) > MAX_STEERING_QUEUE_BYTES {
+        } else if queued_bytes.saturating_add(input_bytes) > MAX_STEERING_QUEUE_BYTES {
             Some(format!(
                 "Queued input rejected: the steering queue is limited to {MAX_STEERING_QUEUE_BYTES} text bytes."
             ))
-        } else if kind == SubmissionKind::PreviewRequest && !attachments.is_empty() {
+        } else if kind == SubmissionKind::PreviewRequest && !item.attachments.is_empty() {
             Some("Request preview cannot be queued with image attachments.".to_string())
         } else {
             None
@@ -381,18 +397,8 @@ impl ConversationEngine {
             );
         }
 
-        let enqueue_sequence = self.next_steering_sequence;
         self.next_steering_sequence = self.next_steering_sequence.saturating_add(1);
-        self.steering_queue.push(SubmissionItem {
-            id: format!(
-                "steering:{}:item:{enqueue_sequence}",
-                self.steering_identity_namespace
-            ),
-            enqueue_sequence,
-            kind,
-            text,
-            attachments,
-        });
+        self.steering_queue.push(item);
         (
             true,
             vec![
@@ -652,53 +658,37 @@ impl ConversationEngine {
     }
 
     pub fn handle_user_message(&mut self, msg: &str) -> Vec<UiOutput> {
-        let msg_owned = msg.to_string();
+        let (text, markers) =
+            talos_core::message::inline_image_summary(msg, &self.pending_image_attachments);
+        vec![self.record_user_message(text, markers)]
+    }
 
-        if !self.pending_image_attachments.is_empty() {
-            let mut display_parts = vec![msg_owned.clone()];
-            for part in &self.pending_image_attachments {
-                if let talos_core::message::ContentPart::Image {
-                    path,
-                    mime,
-                    byte_count,
-                    content_digest: _,
-                } = part
-                {
-                    let filename = path
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("(unknown)");
-                    display_parts
-                        .push(format!(" [Image: {filename} ({byte_count} bytes, {mime})]"));
-                }
-            }
-            let combined = display_parts.join("\n");
-            self.messages.push(ChatMessage {
-                role: MessageRole::User,
-                status: MessageStatus::Completed,
-                content: format!("{combined}\n"),
-                tool_call: None,
-                created_at: Instant::now(),
-            });
-            self.last_flushed_message = self.messages.len();
-            vec![UiOutput::Content(ContentOutput::Block {
-                source: MessageSource::User,
-                text: combined,
-            })]
+    /// Project only the item whose start was acknowledged. The composer may
+    /// already own a different draft by the time the receipt arrives.
+    pub fn start_submission_item(&mut self, item: &SubmissionItem) -> UiOutput {
+        self.is_processing = true;
+        let (text, markers) =
+            talos_core::message::inline_image_summary(&item.text, &item.attachments);
+        self.record_user_message(text, markers)
+    }
+
+    fn record_user_message(
+        &mut self,
+        text: String,
+        markers: Vec<std::ops::Range<usize>>,
+    ) -> UiOutput {
+        self.messages.push(ChatMessage {
+            role: MessageRole::User,
+            status: MessageStatus::Completed,
+            content: format!("{text}\n"),
+            tool_call: None,
+            created_at: Instant::now(),
+        });
+        self.last_flushed_message = self.messages.len();
+        if markers.is_empty() {
+            content_block(MessageSource::User, text)
         } else {
-            self.messages.push(ChatMessage {
-                role: MessageRole::User,
-                status: MessageStatus::Completed,
-                content: format!("{msg_owned}\n"),
-                tool_call: None,
-                created_at: Instant::now(),
-            });
-            self.last_flushed_message = self.messages.len();
-
-            vec![UiOutput::Content(ContentOutput::Block {
-                source: MessageSource::User,
-                text: msg_owned,
-            })]
+            UiOutput::UserImages { text, markers }
         }
     }
 
@@ -711,7 +701,7 @@ impl ConversationEngine {
             None
         } else {
             self.prepared_steering = None;
-            Some(self.steering_queue.remove(0).text)
+            Some(self.steering_queue.remove(0).text_runs().collect())
         }
     }
 
@@ -768,7 +758,8 @@ impl ConversationEngine {
         })
     }
 
-    /// Commits a matching actor-acknowledged preparation and removes its prefix.
+    /// Removes the exact frozen prefix on acknowledged transfer to the actor
+    /// or return to the editor following an authoritative refusal.
     ///
     /// Returns `false` without mutation for stale or mismatched acknowledgements.
     pub fn commit_prepared_steering(&mut self, submission_id: &str) -> bool {
@@ -869,7 +860,8 @@ impl ConversationEngine {
             .chain(self.steering_queue.iter())
             .take(MAX_ENTRIES)
             .map(|item| {
-                let msg = &item.text;
+                let (msg, _) =
+                    talos_core::message::inline_image_summary(&item.text, &item.attachments);
                 if msg.len() > MAX_BYTES {
                     let budget = MAX_BYTES - ELLIPSIS.len();
                     let mut end = budget.min(msg.len());
@@ -887,7 +879,7 @@ impl ConversationEngine {
                     }
                 } else {
                     SteeringQueueEntry {
-                        text: msg.clone(),
+                        text: msg,
                         truncated: false,
                     }
                 }

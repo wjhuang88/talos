@@ -2472,44 +2472,9 @@ fn history_message_parts(message: &Message) -> Option<(MessageSource, String)> {
         )),
         Message::System { content, .. } => Some((MessageSource::System, content.clone())),
         Message::Context { content } => Some((MessageSource::System, content.clone())),
-        // R10: Multimodal messages must render a safe summary instead of
-        // being silently dropped on history hydration. We surface only
-        // the text content (if any) and a per-image marker containing
-        // basename + MIME + byte count. Full canonical paths and image
-        // bytes never enter the terminal scrollback.
         Message::Multimodal { parts } => {
-            let mut summary = String::new();
-            for part in parts {
-                match part {
-                    talos_core::message::ContentPart::Text { text } => {
-                        if !summary.is_empty() {
-                            summary.push('\n');
-                        }
-                        summary.push_str(text);
-                    }
-                    talos_core::message::ContentPart::Image {
-                        path,
-                        mime,
-                        byte_count,
-                        content_digest: _,
-                    } => {
-                        if !summary.is_empty() {
-                            summary.push('\n');
-                        }
-                        let basename = path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("(unknown)");
-                        summary
-                            .push_str(&format!("[Image: {basename} ({byte_count} bytes, {mime})]"));
-                    }
-                }
-            }
-            if summary.is_empty() {
-                None
-            } else {
-                Some((MessageSource::User, summary))
-            }
+            let (summary, _) = talos_core::message::inline_image_summary("", parts);
+            (!summary.is_empty()).then_some((MessageSource::User, summary))
         }
     }
 }
@@ -2538,10 +2503,8 @@ mod r10_tests {
         assert_eq!(content, "hello");
     }
 
-    /// R10 regression: Multimodal messages must NOT be silently dropped
-    /// from history. The summary must include the text part and an
-    /// [Image: ...] marker per image. The full canonical path must NOT
-    /// appear — only the basename.
+    /// R10 regression: retain every part in order, including images.
+    /// ADR-154 omits even basenames from the summary.
     #[test]
     fn multimodal_message_produces_safe_summary_instead_of_none() {
         let msg = Message::Multimodal {
@@ -2556,9 +2519,7 @@ mod r10_tests {
         let (source, content) =
             history_message_parts(&msg).expect("R10: Multimodal must produce a summary, not None");
         assert_eq!(source, MessageSource::User);
-        assert!(content.contains("describe these"));
-        assert!(content.contains("[Image: a.png (100 bytes, image/png)]"));
-        assert!(content.contains("[Image: b.jpg (200 bytes, image/jpeg)]"));
+        assert_eq!(content, "describe these[Image #1][Image #2]");
         // Critical privacy invariant: full canonical path must not leak.
         assert!(
             !content.contains("/tmp/"),
@@ -2575,7 +2536,7 @@ mod r10_tests {
         };
         let (source, content) = history_message_parts(&msg).expect("must produce summary");
         assert_eq!(source, MessageSource::User);
-        assert_eq!(content, "[Image: shot.png (4096 bytes, image/png)]");
+        assert_eq!(content, "[Image #1]");
     }
 
     /// R10 edge: empty Multimodal parts vector returns None (nothing
