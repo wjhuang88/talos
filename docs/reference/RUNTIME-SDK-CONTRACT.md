@@ -182,6 +182,31 @@ not included in published v0.10.0. Origin-crate paths remain compatible; optiona
 providers may still come from `talos-provider`. Unlisted lower-level APIs retain their own
 support boundaries. See [I280 migration](I280-RUNTIME-FACADE-MIGRATION.md).
 
+### Durable sessions and local dependencies
+
+Use `RuntimeBuilder::durable_session(session)` to supply an existing durable
+binding. Leaving the builder unbound does not select a persistent session.
+With `talos-runtime/local-storage`, the optional
+`durable_session_from_custom_local_profile(&profile, external_id)` method
+uses the profile's custom session manager to create or open the ID, then
+delegates to the same durable binding. It returns a Session error on failure.
+For an existing-only resume, first resolve the binding without creation and
+handle absence explicitly. The custom manager does not perform the default
+manager's startup reconciliation.
+
+Reopening restores persisted messages and tool results. It does not replay
+completed writes or restore authorization grants. Apply current permission
+policy to new requests. In particular, a new runtime starts with an empty
+grant store even when it uses the same transcript.
+
+The feature controls access to local composition helpers. The default runtime
+still depends on `talos-session`, which uses bundled SQLite through `rusqlite`.
+The local profile does not require a separate database server. Neither an
+unbound session nor disabling the feature establishes a SQLite-free binary.
+For the resolved normal dependency graph on the current native target, run
+`cargo tree --locked -p talos-runtime --edges normal` with and without
+`--features local-storage`. This reports Cargo resolution, not final linker output.
+
 ### Builder and Handle (defined in `talos-runtime`)
 
 | Type | Role | Stability |
