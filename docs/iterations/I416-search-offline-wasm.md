@@ -1,0 +1,40 @@
+# I416 Evaluate offline WASM isolation for Search
+
+> Document status: Active
+> Published plan date: 2026-12-24
+> Planned objective: Measure enforcement of the offline parser boundary against synthetic guest behavior.
+> Baseline rule: Preserve the published target. A changed objective requires a new iteration.
+> MVP deliverable: Bounded test probes and an observation matrix recording enforced limits and gaps.
+
+[SEARCH-001-M2-B](../backlog/active/SEARCH-001-M2-B-offline-wasm.md) · [#1392](https://github.com/wjhuang88/talos/issues/1392) · [ADR-157](../decisions/157-search-provider-boundary.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | SEARCH-001-M2-B evaluate offline WASM isolation with synthetic Search frames |
+| Claimed At | 2026-12-24 |
+| Source Issue | #1392 |
+| Governance Claim PR | #1502 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer, no second human approver. The maintainer authorized #1502, necessary documentation corrections and parallel activation with I324, I340 and I363 while active, subject to exact-head CI, independent technical, API and security review and final ownership and head verification. Implementation merge requires a separate decision. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-24 |
+| Handoff / Release Condition | Record reproducible observations, missing controls and a decision for each case. Keep live delegation blocked. |
+
+Ownership and activation take effect only on merge of [#1502](https://github.com/wjhuang88/talos/pull/1502) to main.
+
+## Selection and dependencies
+
+At [5acf3b11](https://github.com/wjhuang88/talos/commit/5acf3b11f99ec8c78294b5d5ef860ffea877ffc5), the 407 numbered iterations include completed I413, I414 and I415. Keep I164 and I404 paused, I249 planned and deferred, I277, I302 and I318 in Review. Retain the I324 Git decision blocker. No separate Blocked header. Continue I340 inference and I363 Git independently. The open PRs #1089, #1445 and #1473 have no overlapping claim. The [receiving repository](https://github.com/wjhuang88/talos-plugins/commit/99e648a37b7b83495009c655fddfba6791390994) had no open PR. Completed #1189 and #1192 do not grant Search capabilities.
+
+[M2-A](I414-search-offline-contract.md) supplies synthetic frames and expectations. It did not execute a guest. This investigation measures runtime behavior without changing the host or assigning work to the receiving repository.
+
+## Execution after activation
+
+1. Recheck ownership, pin the existing toolchain and identify reusable test entry points. Establish safe outer limits and independent observation before running any guest. Keep shared code unchanged outside test configuration.
+2. Run the [acceptance matrix](../backlog/active/SEARCH-001-M2-B-offline-wasm.md#acceptance) with locked offline talos-plugin tests and the existing wasm feature. Record named tests, inputs by ID, expected and observed outcomes, cleanup and unproven controls. Recheck existing language behavior and both M2-A consumers. Require nonzero test counts, formatting, strict targeted Clippy, governance checks and exact-head CI.
+3. Publish replay instructions and limitations for maintainers. No end-user configuration or guide change. Require independent technical, API and security review and separate implementation authorization. Record the decision in both owners and #1392. On any unsafe gap follow the Story stop and recovery rules. Leave M2 open regardless of outcome.
