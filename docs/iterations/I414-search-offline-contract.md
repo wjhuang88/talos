@@ -1,6 +1,6 @@
 # I414 Verify the offline Search parser contract
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-24
 > Planned objective: Verify a private parser contract offline using synthetic responses.
 > Baseline rule: Preserve the published target. A changed objective requires a new iteration.
@@ -38,3 +38,8 @@ At [b3037d8e](https://github.com/wjhuang88/talos/commit/b3037d8e8895532cf289cd3b
 1. Start from the effective claim or later main. Define the private message limits and expected outcomes, then add shared fixtures and separate host and Kit test entry points. Keep test machinery out of shipped binaries.
 2. Run both consumers under the pinned toolchain with locked dependencies. Require named, nonzero test execution in each package, compare case IDs and expected results, and verify negative controls fail on corpus drift. Repeat the [Story matrix](../backlog/active/SEARCH-001-M2-A-offline-contract.md#acceptance) without real network services. Run affected package regressions, formatting, strict Clippy, both governance validators and applicable CI. Track the exact commands and results.
 3. Document replay instructions for maintainers and the limits of synthetic evidence. No user guide or configuration change. Obtain independent technical, security and API review. Record remaining risks, commits and checks in both owners and #1392. If isolation or agreement fails, stop the affected path and retain the existing built-ins. Never infer production permission from passing tests.
+
+
+## Candidate review on 2026-12-24
+
+[Claim #1495](https://github.com/wjhuang88/talos/pull/1495) merged at cf1dc6db. The [replay guide](../reference/SEARCH-001-M2-A-OFFLINE.md) describes the 39-case corpus, the independent expected outcomes and the two package test targets. Local standalone Rust tests passed three cases per binary, including drift controls. Require locked package checks, independent technical, security and API review and exact-head CI before acceptance. No real guest or network operation is exercised. Keep M2 open after this slice.

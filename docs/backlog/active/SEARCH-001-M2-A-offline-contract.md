@@ -1,6 +1,6 @@
 # SEARCH-001-M2-A Offline Search parser contract
 
-Status: In Progress
+Status: Review
 
 Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) · [I414](../../iterations/I414-search-offline-contract.md)
 
@@ -42,3 +42,8 @@ Read the [parent references](SEARCH-001-M-provider-plugins.md#required-reads), [
 ## Limits and recovery
 
 No product feature, production registration, public protocol, CLI flag, real guest or WASM execution, dependency expansion, provider migration, package release or receiving assignment. No changes to #848, #1189 or #199. If a case would require broader authority, stop and report the gap. Revert the isolated test work through review. Completion of M2-A cannot close M2 or grant M3 admission.
+
+
+## Candidate review on 2026-12-24
+
+[Claim #1495](https://github.com/wjhuang88/talos/pull/1495) merged at cf1dc6db. The [replay guide](../../reference/SEARCH-001-M2-A-OFFLINE.md) describes the 39-case corpus, the independent expected outcomes and the two package test targets. Local standalone Rust tests passed three cases per binary, including drift controls. Require locked package checks, independent technical, security and API review and exact-head CI before acceptance. No real guest or network operation is exercised. Keep M2 open after this slice.
