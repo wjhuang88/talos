@@ -166,7 +166,7 @@ pub fn decode(reply: &[u8], minor: u8, id: u8) -> Result<Accepted, Error> {
     }
     match tag {
         1 if rest.is_empty() => return Err(Error::Parse),
-        2 => return Err(Error::Operation),
+        2 if rest.is_empty() => return Err(Error::Operation),
         0 => {}
         _ => return Err(Error::Malformed),
     }

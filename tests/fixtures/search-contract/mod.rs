@@ -212,3 +212,36 @@ fn reject_corpus_drift() {
         fake
     ));
 }
+
+#[test]
+fn reject_payloads_on_bare_terminal_tags() {
+    for (tag, expected) in [(1, Error::Parse), (2, Error::Operation)] {
+        let terminal = [1, 2, 7, tag];
+        assert_eq!(decode(&terminal, 2, 7), Err(expected));
+        for extra in [&[0][..], &terminal, &[1, 2, 7, 0, 0]] {
+            let mut host = Host::default();
+            let mut gate = Gate {
+                state: Control::Fixture,
+                tick: 0,
+                remaining: 1,
+            };
+            let result = host.run(
+                &[DEFAULT],
+                &mut gate,
+                7,
+                b"DDG",
+                |_| [terminal.as_slice(), extra].concat(),
+                |_| {},
+            );
+            assert_eq!(result, Err(Error::Malformed));
+            assert_eq!(
+                host.counts,
+                Counts {
+                    calls: 1,
+                    reserved: 1,
+                    external: 0
+                }
+            );
+        }
+    }
+}
