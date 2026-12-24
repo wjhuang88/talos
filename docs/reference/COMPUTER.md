@@ -2,6 +2,10 @@
 
 Talos v0.12.0-preview.5 can run a matching local helper for one application on Linux, Windows or macOS. A helper can replace the entire value of an accessible editable control. Use an isolated test application first. The ordinary CLI, TUI, Desktop and SDK defaults leave Computer disabled. [Install the preview](../../README.md#install) with its full version. The default stable release predates these commands.
 
+**Apple Silicon in preview.5.** The helper can exit during setup or fail to list windows.
+Keep Computer off on this platform. The [macOS report](../tasks/computer-macos-image-lifetime.md)
+tracks the host repair. Hosted handshake tests do not exercise real windows.
+
 ## Choose a matching build
 
 Run `talos diagnostics computer` in the same installation you will use. Select its exact target even if your OS can emulate another architecture. The host checks the entire package and its executable. Treat downloaded CI artifacts as data for static inspection only. Only select a build you independently trust. The host requires no Python, separate service or shell utility.

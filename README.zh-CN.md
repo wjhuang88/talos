@@ -296,6 +296,7 @@ Linux、Windows x64 MSVC 和两种 Mac 架构都可输入 `/computer enable SHA2
 在 Linux 的 x86_64 和 ARM64 musl 构建，以及 x86_64 GNU 构建中，直接输入 `/computer enable` 即可核对并确认[下载匹配的 GitHub Release 包](docs/reference/COMPUTER.md#linux-downloads)。
 下载不会授予桌面操作权限。再次使用时，Talos 会离线复核已缓存的包。
 Windows UI 自动化和 macOS 辅助功能的真机验收与发版由[插件仓 #10](https://github.com/wjhuang88/talos-plugins/issues/10)跟踪。
+在 Apple Silicon 上，助手可能[启动时退出或无法列出窗口](docs/tasks/computer-macos-image-lifetime.md)。使用本预览版时，建议在该平台保持 Computer 关闭。
 
 选择一个应用并确认原生程序后，可请求替换可编辑控件的整段文本。程序以你的权限运行，每次操作都要单独批准。
 用 `/computer status` 查看状态，`/computer disable` 停用。独立终端入口见 `talos computer session --help`。

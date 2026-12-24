@@ -198,6 +198,8 @@ that exact build. On Linux x86_64 or ARM64 musl and on Linux x86_64 GNU, enter
 Talos checks the cached package again before each offline use. The download grants no access to
 the desktop. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks Windows
 UI Automation and macOS Accessibility device qualification and release.
+On Apple Silicon the helper can [exit before startup completes or fail to list windows](docs/tasks/computer-macos-image-lifetime.md).
+Keep Computer disabled on that platform for this preview.
 
 Choose one application and confirm the native program. It runs with your privileges. Each
 operation requires a fresh decision. Use `/computer status` to inspect or `/computer disable`
