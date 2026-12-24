@@ -3,7 +3,7 @@ use crate::session_transition::session_plugins;
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     io::{self, IsTerminal},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, Mutex, MutexGuard},
 };
 use talos_core::session::SessionOp;
@@ -178,24 +178,31 @@ impl Dialog {
     async fn select(&self, choice: &str) -> Result<String> {
         let home = dirs::home_dir().context("Computer needs a local profile.")?;
         let platform = platform()?;
-        let (file, digest, source) = if choice.is_empty() {
-            self.official(&home).await?
-        } else {
-            let (digest, path) = choice.split_once(' ').context(USAGE)?;
-            let file = PathBuf::from(path.trim_start());
-            ensure!(
-                !choice.contains(['\n', '\r'])
-                    && file.is_absolute()
-                    && file.extension().is_some_and(|e| e == "tbnd")
-                    && digest.len() == 64
-                    && digest.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f')),
-                USAGE
-            );
-            ensure!(
-                !talos_tools::computer_host::local::Reconciliation::needs_recovery(&home)?,
-                super::RECOVERY
-            );
-            (file, digest.to_owned(), "Local build".to_owned())
+        let (file, digest, source) = match choice {
+            #[cfg(target_os = "linux")]
+            "" if let Some(release) = crate::bundle::computer::current() => {
+                self.official(&home, release).await?
+            }
+            "" => bail!(
+                "No qualified Computer release for {platform}. For a trusted matching build use /computer enable SHA256 /absolute/file.tbnd"
+            ),
+            _ => {
+                let (digest, path) = choice.split_once(' ').context(USAGE)?;
+                let file = PathBuf::from(path.trim_start());
+                ensure!(
+                    !choice.contains(['\n', '\r'])
+                        && file.is_absolute()
+                        && file.extension().is_some_and(|e| e == "tbnd")
+                        && digest.len() == 64
+                        && digest.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f')),
+                    USAGE
+                );
+                ensure!(
+                    !talos_tools::computer_host::local::Reconciliation::needs_recovery(&home)?,
+                    super::RECOVERY
+                );
+                (file, digest.to_owned(), "Local build".to_owned())
+            }
         };
         let mut apps = tokio::time::timeout(
             std::time::Duration::from_secs(10),
@@ -230,16 +237,20 @@ impl Dialog {
         Ok("Computer enabled for this conversation. Esc to chat.\nAsk to list windows or replace one editable value.\n/computer status or /computer disable".into())
     }
 
-    #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
-    async fn official(&self, home: &Path) -> Result<(PathBuf, String, String)> {
-        use crate::bundle::computer as release;
+    #[cfg(target_os = "linux")]
+    async fn official(
+        &self,
+        home: &std::path::Path,
+        release: crate::bundle::computer::Release,
+    ) -> Result<(PathBuf, String, String)> {
         use talos_tools::computer_host::local::Reconciliation;
         // Enforce the host's existing profile ownership, lock and journal
         // checks before opening the private cache. Selection checks again.
         ensure!(Reconciliation::pending(home)?.is_none(), super::RECOVERY);
         let root = home.join(".talos/computer");
-        let source = release::source();
-        let path = match release::lookup(root.clone())
+        let source = release.source();
+        let path = match release
+            .lookup(root.clone())
             .await
             .context("Invalid Computer cache. Inspect the local copy before retrying.")?
         {
@@ -247,22 +258,14 @@ impl Dialog {
             None => {
                 let prompt = format!(
                     "Download this native package to the private cache?\n{source}\nSHA-256 {}\nThis allows one GitHub Releases download. Execution requires a separate decision.",
-                    release::SHA256
+                    release.sha256
                 );
                 let ((), deadline) = self.ask(|reply| Page::Confirm(prompt, reply)).await?;
                 self.approval(deadline).map(drop)?;
-                release::acquire(&root, self.stop.clone()).await.context("Computer release unavailable or invalid. No fallback. Retry later or use /computer enable SHA256 /absolute/file.tbnd")?
+                release.acquire(&root, self.stop.clone()).await.context("Computer release unavailable or invalid. No fallback. Retry later or use /computer enable SHA256 /absolute/file.tbnd")?
             }
         };
-        Ok((path, release::SHA256.to_owned(), source))
-    }
-
-    #[cfg(not(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu")))]
-    async fn official(&self, _: &Path) -> Result<(PathBuf, String, String)> {
-        bail!(
-            "No qualified Computer release for {}. For a trusted matching build use /computer enable SHA256 /absolute/file.tbnd",
-            platform()?
-        )
+        Ok((path, release.sha256.to_owned(), source))
     }
 }
 

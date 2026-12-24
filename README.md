@@ -193,9 +193,11 @@ To use [Computer in chat](docs/reference/COMPUTER.md#use-computer-in-chat), buil
 source and run `talos diagnostics computer` to identify the matching target. On Linux, Windows
 x64 MSVC and both Mac architectures, select a trusted local package in ordinary TUI chat with
 `/computer enable SHA256 PATH`. Use the absolute path and the independently checked digest of
-that exact build. Only Linux x86_64 GNU currently offers the shorter `/computer enable` download.
-Linux musl requires a matching musl package. Windows UI Automation and macOS Accessibility
-device qualification and release are tracked by [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10).
+that exact build. On Linux x86_64 or ARM64 musl and on Linux x86_64 GNU, enter
+`/computer enable` to review the [matching GitHub download](docs/reference/COMPUTER.md#linux-downloads).
+Talos checks the cached package again before each offline use. The download grants no access to
+the desktop. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks Windows
+UI Automation and macOS Accessibility device qualification and release.
 
 Choose one application and confirm the native program. It runs with your privileges. Each
 operation requires a fresh decision. Use `/computer status` to inspect or `/computer disable`

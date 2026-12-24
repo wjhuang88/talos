@@ -9,7 +9,8 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 | Talos build | Required desktop | Package selection |
 |---|---|---|
 | Linux x86_64 GNU | Same user, local Unix session bus and AT-SPI | Reviewed GitHub download or local GNU package |
-| Linux x86_64 or aarch64 musl | Same user, local Unix session bus and AT-SPI | Matching [musl preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl) as a local file |
+| Linux x86_64 or aarch64 musl | Same user, local Unix session bus and AT-SPI | Reviewed GitHub download or matching local musl package |
+| Linux aarch64 GNU | Same user, local Unix session bus and AT-SPI | Matching local GNU build only |
 | Windows `x86_64-pc-windows-msvc` | Same user, active unlocked session and same integrity level. Do not elevate either process. | Local Windows UI Automation build |
 | macOS `aarch64-apple-darwin` or `x86_64-apple-darwin` | Same logged-in console user. The helper checks Accessibility permission without prompting. | Local Apple Silicon or Intel build respectively |
 
@@ -20,13 +21,23 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 Start the source build in a real terminal, for example with `target/debug/talos --tui`. Configure a model that supports intact, original tool arguments. Keep the local desktop session, application and native code under your control. There is no new interpreter or server to install.
 
 1. Enter `/computer status` to check this conversation without downloading or enumerating processes. Wait for any running turn to finish. For a local package enter `/computer enable SHA256 PATH`, replacing the digest and absolute path. On Windows, for example, the path can be `C:\Packages\talos-computer-0.1.0-x86_64-pc-windows-msvc.tbnd`. Give the path literally, without quoting, even for spaces.
-2. For the Linux x86_64 GNU download, enter `/computer enable` without arguments. Review the release URL, byte count and SHA-256 before allowing the first download. A complete matching private copy works offline. A missing GitHub attachment or failed check stops setup. No other release, mirror or executable is tried.
+2. For a [supported Linux download](#linux-downloads), enter `/computer enable` without arguments. Review the release URL, byte count and SHA-256 before allowing the first download. A complete matching private copy works offline. A missing GitHub attachment or failed check stops setup. No other release, mirror or executable is tried.
 3. Filter by executable name or PID. Use Up or Down to select one process, then Enter to review. The picker scans at most 16,384 process entries and lists up to 256 same-user processes, highest PID first. Names are hints. If a process is missing, the standalone command below accepts its PID directly. Some processes have no accessible window. Confirm the executable path, PID and package details independently. Confirming this page enables the tool for this conversation. No helper starts yet. Press Esc on the result to return to chat.
 4. Ask for a specific change, for example “In the selected test application, replace the only editable field with Hello. Stop if the target is ambiguous.” Keep the application visible. Review each request separately. Open, window inventory, editable control inventory, replacement and close are distinct operations. The model only gets opaque references and receipts. It cannot see the screen or read back the text. Verify the effect yourself.
 5. Use PgDn to review all pages, type the fresh six digits shown at the bottom and press Enter after the typed digits appear. Esc declines. A focus change during a review can cancel it. Each review expires within two minutes. For non-ASCII replacements, compare the readable preview with the full escaped request. A long replacement may span several screens. Never approve an ambiguous target or paste a response. Commands, choices and prompts stay local. Ordinary messages still go to the selected provider, can incur costs and may be saved. Do not send secrets.
 6. Enter `/computer disable` to stop. A close request ends the binding. Starting, resuming or forking a session, replacing the runtime or exiting also withdraws access. Normal tools and chat history remain available. Enabling again requires a fresh selection. For a possible write without a receipt, follow [recovery](#recover-after-interruption) before doing anything else.
 
-The public [release](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0) asset is `talos-computer-0.1.0-x86_64-unknown-linux-gnu.tbnd` (1,423,576 bytes, SHA-256 `398a8cf50d447df3942d0489f644a71a9d92b066f18bcfc9ddc8b2472b7fb687`). The built-in download is for a Talos build targeting `x86_64-unknown-linux-gnu`. The Linux archives from the main repository release workflow use musl. A musl build cannot use this GNU helper. Use a matching build for both sides. If no matching release is available, the command stops. The private cache is the file of that name under `~/.talos/computer/`. If it is corrupt, stop and inspect the profile independently. Move aside only that file after checking it. Preserve the pending record. Talos verifies the entire package on each use. The digest binds reviewed bytes and does not establish publisher identity. Native code runs with your privileges.
+## Linux downloads
+
+Run `talos diagnostics computer` to check the target compiled into this binary. The Linux archives built by the Talos release workflow use musl. A local source build can use GNU on the same machine. The short command selects exactly one `talos-computer-0.1.0-TARGET.tbnd` from the [musl preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl) or the [earlier GNU preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0). There is no fallback across architectures or ABIs.
+
+| Talos target | Bytes | Whole-file SHA-256 |
+|---|---:|---|
+| `x86_64-unknown-linux-musl` | 1,437,663 | `e4d28c5166ae1f2d69b3524f372c0b010b2e53fe54726f654a4d8ca56fe59a10` |
+| `aarch64-unknown-linux-musl` | 1,426,755 | `df370273d25a224475efe922c54a0c6be764c829284e871ee2a38a5d4f01a943` |
+| `x86_64-unknown-linux-gnu` | 1,423,576 | `398a8cf50d447df3942d0489f644a71a9d92b066f18bcfc9ddc8b2472b7fb687` |
+
+Talos saves the reviewed file under its full name in `~/.talos/computer/`. It verifies the whole package on every use. A damaged cache entry stops setup. Inspect the profile independently and move aside only the affected file after checking it. Preserve the pending record. The digest identifies the reviewed bytes and cannot establish publisher identity. Native code runs with your privileges.
 
 Local selection neither populates nor consults the release cache. Windows requires a local fixed drive and a private profile with no junctions or reparse points. Use a stable local home on Unix. Do not change the package directory or profile during review or execution.
 
@@ -43,7 +54,7 @@ talos bundle inspect-native --target x86_64-unknown-linux-gnu "$bundle"
 talos computer session --bundle "$bundle" --sha256 "$digest" --pid "$pid"
 ```
 
-On macOS, substitute the exact Apple target from diagnostics. For Windows use this form in PowerShell with your own `$bundle`, `$digest` and `$appPid` values. PowerShell reserves `$PID` for the shell itself.
+For other Linux builds and macOS, substitute the exact target from diagnostics. For Windows use this form in PowerShell with your own `$bundle`, `$digest` and `$appPid` values. PowerShell reserves `$PID` for the shell itself.
 
 ```powershell
 talos diagnostics computer

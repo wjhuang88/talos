@@ -55,7 +55,8 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
                     println!(
                         "For {target}, use /computer enable SHA256 PATH in the TUI or talos computer session --help for a matching local package."
                     );
-                    if target == "x86_64-unknown-linux-gnu" {
+                    #[cfg(target_os = "linux")]
+                    if crate::bundle::computer::current().is_some() {
                         println!(
                             "Use /computer enable to request the qualified Linux AT-SPI download."
                         );

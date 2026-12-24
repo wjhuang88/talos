@@ -1,4 +1,4 @@
-[I415](I415-computer-musl.md) / [COMPUTER-004](../backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · Active on merge of #1497. [Selection](I415-computer-musl.md#selection-on-2026-12-24) and Linux musl verification.
+[I415](I415-computer-musl.md) / [COMPUTER-004](../backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · Review following #1497. [Selection](I415-computer-musl.md#selection-on-2026-12-24) and Linux musl verification.
 
 [I413](I413-computer-platforms.md) / [COMPUTER-003](../backlog/active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) is **Complete** in [#1494](https://github.com/wjhuang88/talos/pull/1494) at [`83d4262f`](https://github.com/wjhuang88/talos/commit/83d4262f34b5f5420d242d95e79df95a6f90d1c6). The [selection record](I413-computer-platforms.md#selection-on-2026-12-24) keeps other assignments unchanged.
 
