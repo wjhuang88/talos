@@ -1,6 +1,8 @@
 # COMPUTER-003 Managed Computer host for Windows and macOS
 
-Status: Review
+Status: Complete
+
+Completion Commit: 83d4262f34b5f5420d242d95e79df95a6f90d1c6
 
 Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](../../iterations/I413-computer-platforms.md) · No parent
 
@@ -8,7 +10,7 @@ Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I41
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I413 Windows and macOS Computer local package, application identity, supervised session, CLI, TUI and recovery |
@@ -16,7 +18,7 @@ Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I41
 | Source Issue | #1492 |
 | Governance Claim PR | #1493 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested this host implementation and coordinated handoff and delegated verified merges. Require independent security, technical and API reviews, current checks and a separate decision under the shared account. |
+| Authorization Evidence | [Independent process, API and security reviews](https://github.com/wjhuang88/talos/pull/1494#issuecomment-8020815219) approved `c658b36b`. The [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1494#issuecomment-8021665966) is separate under the shared account. |
 | Implementation PR | #1494 |
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Verify both native hosts without desktop actions and regress Linux. Supply the host revision and commands to plugin #10 for device checks and publication. |
@@ -48,3 +50,7 @@ The [producer candidate](https://github.com/wjhuang88/talos-plugins/pull/159) co
 The [I413 execution record](../../iterations/I413-computer-platforms.md#local-validation) covers the shared CLI and chat paths, private process ownership and restart behavior. Verify the exact submitted revision on all three native targets before closing. The [Linux musl preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl) arrived during implementation. It can already be selected as an explicit local package. Keep its built-in retrieval separate from this implementation, which preserves Linux behavior.
 
 The [first CI run](https://github.com/wjhuang88/talos/actions/runs/51488133713) exposed issues before the installed session could start. [I413](../../iterations/I413-computer-platforms.md#native-validation-follow-up) records the changes to the terminal and build environment. Keep this Story in Review until the same revised host passes all three native jobs.
+
+## Accepted host
+
+[#1494](https://github.com/wjhuang88/talos/pull/1494) merged at [`83d4262f`](https://github.com/wjhuang88/talos/commit/83d4262f34b5f5420d242d95e79df95a6f90d1c6). The [installed host evidence](../../iterations/I413-computer-platforms.md#verified-merge) covers both Mac architectures and Windows x64 with locally built peers. The producer received the host revision and commands. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) owns device readback and publication. The host release and real Windows logoff are separate.
