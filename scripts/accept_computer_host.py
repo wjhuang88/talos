@@ -3,6 +3,7 @@
 The script never accepts a prebuilt package or an arbitrary operation. It selects
 its own child PID and does not enumerate windows, inspect controls or write.
 """
+import errno
 import hashlib
 import json
 import os
@@ -144,6 +145,7 @@ class Console:
 
     def finish(self, success):
         deadline = time.monotonic() + 10
+        draining = True
         while time.monotonic() < deadline:
             if os.name == "nt":
                 if not self.child.isalive():
@@ -155,10 +157,24 @@ class Console:
                     self.pid = None
                     result = os.waitstatus_to_exitcode(code)
                     break
+                # Darwin can wait for pending output on the final PTY close.
+                # Keep draining the nonblocking master. Only waitpid proves exit.
+                if draining:
+                    if not select.select([self.reader], [], [], 0.05)[0]:
+                        continue
+                    try:
+                        if os.read(self.reader, 65536):
+                            continue
+                    except BlockingIOError:
+                        continue
+                    except OSError as error:
+                        if error.errno != errno.EIO:
+                            raise
+                    draining = False
             time.sleep(0.05)
         else:
             raise RuntimeError("installed CLI did not exit")
-        require(result is not None and (result == 0) == success, f"unexpected CLI exit {result}")
+        require(result == (0 if success else 1), f"unexpected CLI exit {result}")
 
     def close(self):
         if os.name == "nt":
