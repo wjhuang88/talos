@@ -1,6 +1,6 @@
 # SEARCH-001-M2-A Offline Search parser contract
 
-Status: Ready
+Status: In Progress
 
 Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) · [I414](../../iterations/I414-search-offline-contract.md)
 
@@ -8,15 +8,15 @@ Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M2-A verify the private parser contract with shared offline host and Test Kit vectors |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-24 |
 | Source Issue | #1392 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1495 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer, no second merge approver. The maintainer authorized [#1495](https://github.com/wjhuang88/talos/pull/1495), document corrections and parallel activation with I324, I340, I363 and I413 while active, conditional on independent technical, security and API review, exact-head CI and final ownership and head checks. Implementation requires separate review and authorization. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Record shared case results for both consumers, limitations and review evidence. Leave runtime integration, carrier qualification and receiving work unassigned. |
