@@ -1,4 +1,5 @@
 //! I416: internal observations only. No Search provider or deployable ABI.
+use super::super::{WasmRuntime, validate_memory_range};
 use super::*;
 use wasmparser::{Parser, Payload};
 
@@ -216,8 +217,36 @@ fn cancellation_stops_only_its_own_store_and_releases_worker() {
     let fuel = 10_000_000_000;
     let mut inv =
         Invocation::new(&busy, fuel, SECOND * 3, Some(&token)).expect("cancellable invocation");
-    let trigger = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(100));
+    // Only the store callback can read the marker safely during execution.
+    // Delegate every tick to the original limits and stop manual ticks before cancelling.
+    let memory = inv
+        .instance
+        .get_memory(&mut inv.store, "memory")
+        .expect("marker memory");
+    let limits = inv.limits.clone();
+    let (started, ready) = mpsc::channel();
+    let mut notify = Some(started);
+    inv.store.epoch_deadline_callback(move |ctx| {
+        let decision = limits.on_epoch();
+        if decision.is_ok()
+            && memory.data(&ctx)[0] == 42
+            && let Some(sender) = notify.take()
+        {
+            let _ = sender.send(());
+        }
+        decision
+    });
+    let engine = rt.engine.clone();
+    let trigger = thread::spawn(move || {
+        let until = Instant::now() + SECOND * 2;
+        loop {
+            assert!(Instant::now() < until, "guest entry timed out");
+            match ready.recv_timeout(Duration::from_millis(2)) {
+                Ok(()) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => engine.increment_epoch(),
+                Err(mpsc::RecvTimeoutError::Disconnected) => panic!("guest stopped before entry"),
+            }
+        }
         token.cancel();
     });
     let error = call(&mut inv).expect_err("cancellation interrupt");

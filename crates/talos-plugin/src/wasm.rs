@@ -30,8 +30,6 @@ use talos_text::wasm_provider::{WASM_LANGUAGE_ABI_EXPORT, validate_abi_version};
 use talos_text::wasm_provider::{WASM_LANGUAGE_ALLOC_EXPORT, WASM_LANGUAGE_ALLOCATED_ABI_VERSION};
 
 mod language_execution;
-#[cfg(all(test, feature = "archive"))]
-mod search_offline;
 use language_execution::Invocation;
 
 const MAX_PLUGIN_TOOL_OUTPUT: usize = 2_000;

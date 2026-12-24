@@ -8,7 +8,7 @@ Use Rust 1.99.0 with locked dependencies already cached. Run in an isolated offl
 
 ```sh
 cargo test --locked --offline -p talos-plugin --features wasm,archive --lib --no-run
-timeout -k 5s 60s cargo test --locked --offline -p talos-plugin --features wasm,archive --lib wasm::search_offline:: -- --test-threads=1
+timeout -k 5s 60s cargo test --locked --offline -p talos-plugin --features wasm,archive --lib wasm::language_execution::search_offline:: -- --test-threads=1
 timeout -k 5s 180s cargo test --locked --offline -p talos-plugin --features wasm,archive --lib
 cargo test --locked --offline -p talos-tools -p talos-plugin-testkit --test i414_search_contract
 cargo fmt --all -- --check
@@ -31,6 +31,6 @@ The plugin library passed 109 tests. Both I414 consumers passed four each. Forma
 
 ## Observation limits and recovery
 
-An initial cancellation check inferred guest entry from a reduced fuel count. That condition failed after interruption. The final check reads a marker written only by the guest before looping. Ten serial focused runs completed normally with seven passes each under an external 15-second limit per process. A separate process sampled Linux task names under the child PID every approximately 2 ms and observed deadline workers in all ten runs. This does not prove absence of leaks on other paths.
+An initial cancellation check inferred guest entry from a reduced fuel count. That condition failed after interruption. After review, a bounded handshake replaced a fixed delay. The store callback signals only after observing the guest marker and checking the original limits. The trigger stops issuing ticks before requesting cancellation. Ten serial focused runs completed normally with seven passes each under an external 15-second limit per process. A separate process sampled Linux task names under the child PID every approximately 2 ms and observed deadline workers in all ten runs. This does not prove absence of leaks on other paths.
 
 The environment denied ptrace for strace and denied access to the child file descriptor directory. No independent system-call evidence of filesystem or network effects was obtained. Do not infer zero sends from missing imports, task samples or synthetic counters. No real external operation was requested. A separate controlled observation environment is required before qualifying any carrier. Proxy revocation, installation, withdrawal, production dispatch and M3 remain outside this investigation. Stop on an unexpected effect or runaway guest and revert the isolated tests through review. Keep M2 and [#1392](https://github.com/wjhuang88/talos/issues/1392) open.
