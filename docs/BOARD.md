@@ -1,4 +1,4 @@
-[COMPUTER-004](backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I415](iterations/I415-computer-musl.md) · Planned. Activation requires a finalized claim on main. Fetch the matching Linux musl package after review. [Required reads](backlog/active/COMPUTER-004-musl-download.md#required-reads).
+[COMPUTER-004](backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I415](iterations/I415-computer-musl.md) · Active on merge of #1497. Fetch the matching Linux musl package after review. [Required reads](backlog/active/COMPUTER-004-musl-download.md#required-reads).
 
 [COMPUTER-003](backlog/active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](iterations/I413-computer-platforms.md) is **Complete** in [#1494](https://github.com/wjhuang88/talos/pull/1494) at [`83d4262f`](https://github.com/wjhuang88/talos/commit/83d4262f34b5f5420d242d95e79df95a6f90d1c6). Select a local Computer package on Windows or macOS in CLI and TUI. [Required reads](backlog/active/COMPUTER-003-platform-host.md#required-reads).
 

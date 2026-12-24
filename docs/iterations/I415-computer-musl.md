@@ -1,6 +1,6 @@
 # I415 Match Computer downloads to the Linux musl host
 
-Status: Planned
+Status: Active
 
 [COMPUTER-004](../backlog/active/COMPUTER-004-musl-download.md) · [#1496](https://github.com/wjhuang88/talos/issues/1496) · [ADR-156](../decisions/156-tui-computer.md)
 
@@ -8,20 +8,20 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I415 fetch the exact qualified Linux musl Computer package on explicit TUI request |
 | Claimed At | 2026-12-24 |
 | Source Issue | #1496 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1497 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested a working Computer flow via GitHub Releases and delegated verified merges. Require independent security, technical and API review, applicable CI and a separate decision under the shared account. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Demonstrate target selection on both Linux musl builds, explicit acquisition, offline reuse, failure handling and Linux x64 session behavior. Verify the merged host and synchronize the producer. |
 
-Only a finalized claim merged into main establishes ownership and activation.
+Ownership and activation take effect only when [#1497](https://github.com/wjhuang88/talos/pull/1497) reaches main.
 
 ## Selection on 2026-12-24
 
