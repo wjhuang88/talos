@@ -249,8 +249,12 @@ pub(super) async fn run(command: ComputerCommand) -> Result<()> {
         }=>result,
     };
     stop.cancel();
+    let startup_error = selected.startup_error();
     selected.shutdown().await?;
-    result
+    match startup_error {
+        Some(message) => result.context(message),
+        None => result,
+    }
 }
 
 #[derive(Default)]

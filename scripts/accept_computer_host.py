@@ -65,6 +65,7 @@ class Console:
                     "HOME": str(home), "PATH": "/absent", "LANG": "en_US.UTF-8",
                     "TERM": "xterm-256color",
                 })
+            os.set_blocking(self.reader, False)
 
     def expect(self, marker, compact=False):
         deadline = time.monotonic() + 25
@@ -76,28 +77,55 @@ class Console:
             if marker in text:
                 before, self.buffer = text.split(marker, 1)
                 return before
-            remaining = deadline - time.monotonic()
-            require(remaining > 0 and select.select([self.reader], [], [], remaining)[0],
+            require(time.monotonic() < deadline,
                     f"terminal timeout awaiting {marker!r}: {text[-400:]!r}")
-            try:
-                data = (self.reader.recv(65536) if os.name == "nt"
-                        else os.read(self.reader, 65536))
-            except OSError:
-                data = b""
-            require(data and len(self.buffer) < 65536,
-                    f"terminal ended awaiting {marker!r}: {text[-400:]!r}")
-            if compact and os.name != "nt":
-                if b"\x1b[?u" in data:
-                    self.send("\x1b[?1;2c")
-                if b"\x1b[6n" in data:
-                    self.send("\x1b[1;1R")
-            self.buffer += data
+            self.pump(deadline, compact)
 
-    def send(self, text):
+    def pump(self, deadline, compact):
+        remaining = max(0, deadline - time.monotonic())
+        if not select.select([self.reader], [], [], remaining)[0]:
+            return
+        try:
+            data = (self.reader.recv(65536) if os.name == "nt"
+                    else os.read(self.reader, 65536))
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        require(data and len(self.buffer) + len(data) <= 65536,
+                f"terminal ended or exceeded output bound: {self.buffer[-400:]!r}")
+        if compact and os.name != "nt":
+            # A terminal query can straddle two reads.
+            chunk = self.buffer[-3:] + data
+            if b"\x1b[?u" in chunk:
+                self.send("\x1b[?1;2c", deadline)
+            if b"\x1b[6n" in chunk:
+                self.send("\x1b[1;1R", deadline)
+        self.buffer += data
+
+    def send(self, text, deadline=None):
         if os.name == "nt":
             self.child.write(text)
-        else:
-            os.write(self.reader, text.encode())
+            return
+        data = text.encode()
+        deadline = deadline or time.monotonic() + 25
+        while data:
+            remaining = deadline - time.monotonic()
+            require(remaining > 0 and select.select([], [self.reader], [], remaining)[1],
+                    "terminal input deadline exceeded")
+            try:
+                data = data[os.write(self.reader, data):]
+            except BlockingIOError:
+                continue
+
+    def settle(self):
+        if os.name == "nt":
+            time.sleep(0.35)
+            return
+        # Drain cursor queries and repaint before the input guard sees Enter.
+        until = time.monotonic() + 0.35
+        while time.monotonic() < until:
+            self.pump(until, True)
 
     def line(self, line):
         self.send(line + ("\r" if os.name == "nt" else "\n"))
@@ -188,7 +216,7 @@ def chat(binary, home, cwd, package, digest):
 
     def enter(text):
         console.send(text)
-        time.sleep(0.35)
+        console.settle()
         console.send("\r")
 
     try:
@@ -203,11 +231,11 @@ def chat(binary, home, cwd, package, digest):
         enter(challenge[1].decode())
         console.expect(b"Computerenabledforthisconversation", compact=True)
         console.send("\x1b")
-        time.sleep(0.35)
+        console.settle()
         enter("/computer disable")
         console.expect(b"Computerdisabled", compact=True)
         console.send("\x1b")
-        time.sleep(0.35)
+        console.settle()
         enter("/quit")
         console.finish(True)
     finally:

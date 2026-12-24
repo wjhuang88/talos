@@ -50,7 +50,7 @@ fn private_descriptors() -> io::Result<()> {
 }
 
 #[cfg(target_os = "macos")]
-fn private_descriptors() -> io::Result<()> {
+fn protect_descriptors(command: &mut Command) -> io::Result<()> {
     // Refuse a truncated snapshot. As on Linux the embedding host must not
     // introduce inheritable descriptors concurrently with launch.
     let mut fds = vec![
@@ -78,21 +78,44 @@ fn private_descriptors() -> io::Result<()> {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     fds.truncate(bytes as usize / size_of::<libc::proc_fdinfo>());
-    for entry in fds {
-        if entry.proc_fd <= 2 {
-            continue;
-        }
-        // SAFETY: F_GETFD only inspects an integer descriptor. A concurrent
-        // close can report EBADF and introduces no inheritance.
-        let flags = unsafe { libc::fcntl(entry.proc_fd, libc::F_GETFD) };
-        if flags == -1 && io::Error::last_os_error().raw_os_error() == Some(libc::EBADF) {
-            continue;
-        }
-        if flags < 0 || flags & libc::FD_CLOEXEC == 0 {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
+    if fds.iter().any(|entry| entry.proc_fd < 0) {
+        return Err(io::ErrorKind::InvalidData.into());
     }
+    close_on_exec(
+        command,
+        fds.into_iter().map(|entry| entry.proc_fd).collect(),
+    );
     Ok(())
+}
+
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+fn close_on_exec(command: &mut Command, fds: Vec<i32>) {
+    // SAFETY: ADR-007 and ADR-158. Only fcntl and errno inspection occur
+    // after fork. The list is already allocated. The parent is untouched.
+    // XNU can drop descriptors at fork even without FD_CLOEXEC.
+    unsafe {
+        command.pre_exec(move || {
+            for &fd in &fds {
+                if fd <= 2 {
+                    continue;
+                }
+                let flags = libc::fcntl(fd, libc::F_GETFD);
+                if flags == -1 {
+                    let error = io::Error::last_os_error();
+                    if error.raw_os_error() == Some(libc::EBADF) {
+                        continue;
+                    }
+                    return Err(error);
+                }
+                if flags & libc::FD_CLOEXEC == 0
+                    && libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC) == -1
+                {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            Ok(())
+        });
+    }
 }
 
 pub(super) struct Peer {
@@ -111,12 +134,14 @@ impl Peer {
         profile: Arc<Profile>,
         reaped: watch::Sender<Option<bool>>,
         approval: &Approval<'_>,
-    ) -> Result<Self> {
+    ) -> std::result::Result<Self, &'static str> {
+        const STAGING: &str = "Computer could not stage the private helper.";
+        const SPAWN: &str = "Computer could not start the isolated helper.";
         let mut builder = tempfile::Builder::new();
         builder.prefix("run-");
         #[cfg(unix)]
         builder.permissions(fs::Permissions::from_mode(0o700));
-        let directory = builder.tempdir_in(&profile.root).map_err(|_| ())?;
+        let directory = builder.tempdir_in(&profile.root).map_err(|_| STAGING)?;
         let program = directory.path().join(if cfg!(windows) {
             "helper.exe"
         } else {
@@ -132,15 +157,15 @@ impl Peer {
                 .create_new(true)
                 .write(true)
                 .open(&program)
-                .map_err(|_| ())?;
+                .map_err(|_| STAGING)?;
             #[cfg(windows)]
-            super::profile::check_staging(directory.path(), &file).map_err(|_| ())?;
+            super::profile::check_staging(directory.path(), &file).map_err(|_| STAGING)?;
             file.write_all(&image)
                 .and_then(|()| file.sync_all())
-                .map_err(|_| ())?;
+                .map_err(|_| STAGING)?;
         }
-        let wire =
-            ComputerProtocol::new(uuid::Uuid::new_v4().simple().to_string()).map_err(|_| ())?;
+        let wire = ComputerProtocol::new(uuid::Uuid::new_v4().simple().to_string())
+            .map_err(|_| STAGING)?;
         #[cfg(unix)]
         let child = {
             let mut command = Command::new(&program);
@@ -156,11 +181,18 @@ impl Peer {
             command.env("DBUS_SESSION_BUS_ADDRESS", &target.address);
             isolate_terminal_input(&mut command, true);
             apply_process_hardening(&mut command);
-            private_descriptors().map_err(|_| ())?;
-            if !target.app.live() || !approval.live() {
-                return Err(());
+            #[cfg(target_os = "linux")]
+            private_descriptors().map_err(|_| "Computer requires private file descriptors.")?;
+            if !target.app.live() {
+                return Err("The selected application or session changed before startup.");
             }
-            command.spawn().map_err(|_| ())?
+            #[cfg(target_os = "macos")]
+            protect_descriptors(&mut command)
+                .map_err(|_| "Computer could not check descriptor inheritance.")?;
+            if !approval.live() {
+                return Err("Computer approval expired or was revoked before startup.");
+            }
+            command.spawn().map_err(|_| SPAWN)?
         };
         #[cfg(windows)]
         let child = {
@@ -178,7 +210,7 @@ impl Peer {
                 Err(_) => {
                     let clean = directory.close().is_ok();
                     reaped.send_replace(Some(exited && clean));
-                    return Err(());
+                    return Err(SPAWN);
                 }
             }
         };
@@ -192,7 +224,7 @@ impl Peer {
         peer.reaped.send_replace(None);
         // Windows must retain the image until the Job has exited.
         #[cfg(unix)]
-        fs::remove_file(&program).map_err(|_| ())?;
+        fs::remove_file(&program).map_err(|_| "Computer could not unlink the staged helper.")?;
         Ok(peer)
     }
 
@@ -335,6 +367,60 @@ mod tests {
         if std::env::var_os("TALOS_I411_CHILD_ONLY").is_some() {
             std::thread::sleep(Duration::from_secs(15));
         }
+    }
+
+    #[tokio::test]
+    async fn helper_cannot_keep_an_extra_descriptor_open_after_exec() {
+        use std::{
+            io::Read,
+            os::{fd::AsRawFd, unix::net::UnixStream},
+        };
+
+        let (mut reader, mut writer) = UnixStream::pair().expect("test stream");
+        reader
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .expect("read bound");
+        let fd = writer.as_raw_fd();
+        assert!(fd > 2);
+        let before = rustix::io::fcntl_getfd(&writer).expect("parent flags");
+        let mut cmd = Command::new(std::env::current_exe().expect("test binary"));
+        cmd.env_clear()
+            .env("TALOS_I411_CHILD_ONLY", "1")
+            .arg("child_stalls_only_inside_the_fixture")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        isolate_terminal_input(&mut cmd, true);
+        apply_process_hardening(&mut cmd);
+        // SAFETY: ADR-007 and ADR-158. Make only the child's copy inheritable
+        // before the real hook runs. No other test can inherit the stream.
+        unsafe {
+            cmd.pre_exec(move || {
+                if libc::fcntl(fd, libc::F_SETFD, 0) == -1 {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        #[cfg(target_os = "macos")]
+        protect_descriptors(&mut cmd).expect("snapshot");
+        #[cfg(target_os = "linux")]
+        close_on_exec(&mut cmd, vec![0, 1, 2, fd, i32::MAX]);
+        let mut child = cmd.spawn().expect("spawn");
+        assert_eq!(rustix::io::fcntl_getfd(&writer).expect("flags"), before);
+        writer
+            .write_all(b"x")
+            .expect("parent still owns the stream");
+        drop(writer);
+        let mut byte = [0];
+        reader.read_exact(&mut byte).expect("parent byte");
+        assert_eq!(byte, [b'x']);
+        assert_eq!(reader.read(&mut byte).expect("no writer in child"), 0);
+        assert!(child.try_wait().expect("check child").is_none());
+        timeout(Duration::from_secs(3), child.kill())
+            .await
+            .expect("bounded")
+            .expect("reap");
     }
 
     fn child(profile: Arc<Profile>) -> Peer {

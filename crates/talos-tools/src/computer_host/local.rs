@@ -100,6 +100,7 @@ struct Backend {
     profile: Arc<Profile>,
     target: Target,
     stage: Mutex<Stage>,
+    startup_error: std::sync::OnceLock<&'static str>,
     stop: CancellationToken,
     reaped: watch::Sender<Option<bool>>,
     ended: CancellationToken,
@@ -172,6 +173,7 @@ impl LocalComputer {
             profile,
             target,
             stage: Mutex::new(Stage::Ready(bytes)),
+            startup_error: std::sync::OnceLock::new(),
             stop,
             reaped: watch::channel(Some(true)).0,
             ended,
@@ -214,6 +216,12 @@ impl LocalComputer {
             }
         });
         Ok(Self(backend))
+    }
+
+    /// Return a fixed local diagnostic if staging, launch or handshake failed.
+    /// It contains no peer or request data. Always confirm cleanup separately.
+    pub fn startup_error(&self) -> Option<&'static str> {
+        self.0.startup_error.get().copied()
     }
 
     /// Wait for loss of the selected process or OS session, including while
@@ -348,10 +356,14 @@ impl Backend {
                     self.reaped.clone(),
                     approval,
                 )
-                .map_err(|_| Failure::Unsupported)?;
-                peer.start(approval)
-                    .await
-                    .map_err(|_| Failure::Unsupported)?;
+                .map_err(|message| {
+                    let _ = self.startup_error.set(message);
+                    Failure::Unsupported
+                })?;
+                peer.start(approval).await.map_err(|_| {
+                    let _ = self.startup_error.set("Computer helper handshake failed.");
+                    Failure::Unsupported
+                })?;
                 Box::new(peer)
             }
         };

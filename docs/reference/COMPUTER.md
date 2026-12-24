@@ -55,7 +55,7 @@ The first two commands never start a helper. [Inactive storage](OFFLINE-BUNDLES.
 
 ## Operate the session
 
-The first admitted operation starts the selected helper on private pipes. In manual mode no provider is contacted. A minimal session looks like this, with each line entered separately after the preceding response.
+The first admitted operation starts the selected helper on private pipes. In manual mode, a helper startup error identifies the failed step. For a staging or launch failure, check the profile and OS execution policy. For a handshake failure, check the target, build and protocol. Resolve any cleanup or pending-write warning first. In manual mode no provider is contacted. A minimal session looks like this, with each line entered separately after the preceding response.
 
 ```text
 caps
