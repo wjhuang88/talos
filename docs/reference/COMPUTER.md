@@ -16,6 +16,8 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 
 [Windows and macOS build instructions](https://github.com/wjhuang88/talos-plugins/blob/90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c/computer/README.md#windows-and-macos-candidates) are for producers. Use the digest of that specific build. Rebuilding on Windows can change the bytes. A local no-device test can request capabilities, open, close and stop. It establishes no UI Automation or Accessibility result. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks interactive checks, actual readback and publication.
 
+On macOS the host keeps the verified helper executable in its private run directory until the child exits. The host removes the directory during cleanup. If cleanup cannot be confirmed, check the helper and application before continuing.
+
 ## Use Computer in chat
 
 Start the source build in a real terminal, for example with `target/debug/talos --tui`. Configure a model that supports intact, original tool arguments. Keep the local desktop session, application and native code under your control. There is no new interpreter or server to install.
