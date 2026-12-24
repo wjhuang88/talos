@@ -10723,6 +10723,8 @@ dependencies = [
  "image",
  "jsonschema",
  "libc",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
  "rcgen",
  "regex",
  "reqwest",

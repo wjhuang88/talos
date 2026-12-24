@@ -5,6 +5,30 @@ use talos_runtime::{
 };
 use tokio::sync::mpsc;
 
+#[cfg(unix)]
+#[tokio::test]
+async fn darwin_cancelled_prompt_leaves_the_next_line_for_its_owner() -> Result<()> {
+    use std::os::{fd::OwnedFd, unix::net::UnixStream};
+    let (input, mut writer) = UnixStream::pair()?;
+    input.set_nonblocking(true)?;
+    let file = std::fs::File::from(OwnedFd::from(input));
+    let mut buffer = [0; 32];
+    assert!(
+        timeout(
+            Duration::from_millis(35),
+            read_darwin_tty(&file, &mut buffer)
+        )
+        .await
+        .is_err()
+    );
+    writer.write_all(b"next\n")?;
+    drop(writer);
+    let n = read_darwin_tty(&file, &mut buffer).await?;
+    assert_eq!(&buffer[..n], b"next\n");
+    assert_eq!(read_darwin_tty(&file, &mut buffer).await?, 0);
+    Ok(())
+}
+
 struct Definitions;
 #[async_trait::async_trait]
 impl LanguageModel for Definitions {

@@ -1,6 +1,9 @@
 //! Host-side limits for model-visible desktop metadata.
 
-#[cfg(all(feature = "computer-helper", target_os = "linux"))]
+#[cfg(all(
+    feature = "computer-helper",
+    any(target_os = "linux", target_os = "macos", windows)
+))]
 pub mod local;
 
 use std::sync::Arc;
@@ -17,7 +20,10 @@ use tokio_util::sync::CancellationToken;
 /// Shared dispatch and quarantine state owned by a managed desktop backend.
 /// Backend handles for the same desktop must refer to the same state.
 pub struct DesktopDispatch {
-    #[cfg(all(feature = "computer-helper", target_os = "linux"))]
+    #[cfg(all(
+        feature = "computer-helper",
+        any(target_os = "linux", target_os = "macos", windows)
+    ))]
     journal: Option<(Arc<local::Profile>, CancellationToken)>,
     state: Mutex<DispatchState>,
 }
@@ -30,7 +36,10 @@ struct DispatchState {
 impl Default for DesktopDispatch {
     fn default() -> Self {
         Self {
-            #[cfg(all(feature = "computer-helper", target_os = "linux"))]
+            #[cfg(all(
+                feature = "computer-helper",
+                any(target_os = "linux", target_os = "macos", windows)
+            ))]
             journal: None,
             state: Mutex::new(DispatchState {
                 ready: true,
@@ -363,7 +372,10 @@ impl PreparedComputerRequest<'_> {
         // A positive native receipt has handed responsibility to the host.
         // Keep the end signal armed until projection and durable settlement
         // both succeed. The supervisor waits for this dispatch lock.
-        #[cfg(all(feature = "computer-helper", target_os = "linux"))]
+        #[cfg(all(
+            feature = "computer-helper",
+            any(target_os = "linux", target_os = "macos", windows)
+        ))]
         let pending_write = executor
             .desktop_dispatch()
             .journal
@@ -413,7 +425,10 @@ impl PreparedComputerRequest<'_> {
         // A native writer persists pending before dispatch. Only an admitted,
         // matched and projected receipt settles it. Losing this future leaves
         // the record intact for independent operator reconciliation.
-        #[cfg(all(feature = "computer-helper", target_os = "linux"))]
+        #[cfg(all(
+            feature = "computer-helper",
+            any(target_os = "linux", target_os = "macos", windows)
+        ))]
         if let Some((profile, ended)) = pending_write {
             check_authority()
                 .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?;

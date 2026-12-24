@@ -1,9 +1,7 @@
 use super::ComputerCommand;
 use anyhow::{Context, Result, ensure};
 use std::{
-    fs::{File, OpenOptions},
-    io::{self, IsTerminal, Read, Write},
-    os::unix::fs::OpenOptionsExt,
+    io::{self, IsTerminal, Write},
     sync::Arc,
     time::Duration,
 };
@@ -13,10 +11,9 @@ use talos_core::computer::{
 use talos_tools::computer_host::{
     ComputerGrant, ComputerHost, ComputerHostError, ComputerPermissionResolver,
     ManagedComputerTool,
-    local::{LocalComputer, Reconciliation},
+    local::{LocalApplication, LocalComputer, Reconciliation},
 };
 use tokio::{
-    io::unix::AsyncFd,
     sync::Mutex,
     time::{Instant, timeout},
 };
@@ -27,37 +24,66 @@ const IDLE: Duration = Duration::from_secs(150);
 
 /// A canonical local terminal, never provider input or an automation stream.
 /// Nonblocking reads can be discarded on timeout without leaving a reader.
-struct Terminal(AsyncFd<File>);
+struct Terminal {
+    #[cfg(target_os = "linux")]
+    tty: tokio::io::unix::AsyncFd<std::fs::File>,
+    #[cfg(target_os = "macos")]
+    tty: std::fs::File,
+}
+#[cfg(windows)]
+mod windows;
 impl Terminal {
     fn open() -> Result<Self> {
         ensure!(
             io::stdin().is_terminal() && io::stdout().is_terminal() && io::stderr().is_terminal(),
             "Computer requires an interactive terminal. Pipes and redirected input are disabled"
         );
-        let tty = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open("/dev/tty")
-            .context("open the controlling terminal")?;
-        Ok(Self(AsyncFd::new(tty)?))
+        #[cfg(unix)]
+        let tty = {
+            use std::os::unix::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_NONBLOCK)
+                .open("/dev/tty")
+                .context("open the controlling terminal")?
+        };
+        #[cfg(target_os = "linux")]
+        let tty =
+            tokio::io::unix::AsyncFd::new(tty).context("register the controlling terminal")?;
+        Ok(Self {
+            #[cfg(unix)]
+            tty,
+        })
     }
 
     async fn line(&self, prompt: &str) -> Result<String> {
         write!(io::stderr().lock(), "{prompt}")?;
         io::stderr().flush()?;
+        #[cfg(windows)]
+        return windows::line().await;
+        #[cfg(unix)]
+        self.read_line().await
+    }
+
+    #[cfg(unix)]
+    async fn read_line(&self) -> Result<String> {
         let mut buffer = vec![0; talos_core::computer::MAX_REQUEST_BYTES + 1];
-        loop {
-            let mut ready = self.0.readable().await?;
-            let Ok(length) = ready.try_io(|file| file.get_ref().read(&mut buffer)) else {
-                continue;
-            };
-            buffer.truncate(length?);
-            ensure!(
-                buffer.pop() == Some(b'\n') && !buffer.contains(&b'\n'),
-                "expected one complete terminal line"
-            );
-            return String::from_utf8(buffer).context("expected UTF-8 input");
-        }
+        #[cfg(target_os = "linux")]
+        let length = loop {
+            use std::io::Read;
+            let mut ready = self.tty.readable().await?;
+            if let Ok(result) = ready.try_io(|file| file.get_ref().read(&mut buffer)) {
+                break result?;
+            }
+        };
+        #[cfg(target_os = "macos")]
+        let length = read_darwin_tty(&self.tty, &mut buffer).await?;
+        buffer.truncate(length);
+        ensure!(
+            buffer.pop() == Some(b'\n') && !buffer.contains(&b'\n'),
+            "expected one complete terminal line"
+        );
+        String::from_utf8(buffer).context("expected UTF-8 input")
     }
 
     async fn confirm(&self, details: &str) -> Result<bool> {
@@ -71,6 +97,22 @@ impl Terminal {
             .await
             .context("confirmation expired")??
             == code)
+    }
+}
+
+// Darwin can reject kqueue registration on /dev/tty with EINVAL. Read the
+// dedicated O_NONBLOCK descriptor in the calling future so cancellation leaves
+// no reader behind to consume the next prompt. See ADR-158.
+#[cfg(all(unix, any(target_os = "macos", test)))]
+async fn read_darwin_tty(mut tty: &std::fs::File, buffer: &mut [u8]) -> io::Result<usize> {
+    use std::io::Read;
+    loop {
+        match tty.read(buffer) {
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                tokio::time::sleep(Duration::from_millis(15)).await;
+            }
+            result => return result,
+        }
     }
 }
 
@@ -119,8 +161,16 @@ impl ComputerPermissionResolver for Human {
         let (action, text) = operation(request)?;
         let prompt = format!("Computer · PID {} · {action}\n{}", self.pid, visible(&text));
         let input = self.terminal.lock().await;
-        if self.stop.is_cancelled() || !input.confirm(&prompt).await.ok()? {
+        if self.stop.is_cancelled() {
             return None;
+        }
+        match input.confirm(&prompt).await {
+            Ok(true) if !self.stop.is_cancelled() => {}
+            Ok(_) => return None,
+            Err(_) => {
+                self.stop.cancel();
+                return None;
+            }
         }
         Some(ComputerGrant::new(
             request.clone(),
@@ -165,15 +215,22 @@ pub(super) async fn run(command: ComputerCommand) -> Result<()> {
     } else {
         "Local controls only. No model connection.".to_owned()
     };
+    let app = Arc::new(LocalApplication::inspect(pid)?);
+    let target = talos_plugin::archive::computer_target()
+        .context("Unsupported build target for Computer.")?;
     let details = format!(
-        "Run this native Computer build as your user for PID {pid}?\nFile {}\nSHA-256 {sha256}\nOnly proceed if you trust this exact program and application. A digest cannot verify its publisher.\n{mode} Approve each operation separately.",
+        "Run this native Computer build as your user for PID {pid}?\nApplication {:?}\nTarget {target}\nFile {}\nSHA-256 {sha256}\nOnly proceed if you trust this exact program and application. A digest cannot verify its publisher.\n{mode} Approve each operation separately.",
+        app.executable(),
         visible(&bundle.to_string_lossy())
     );
-    let selected = LocalComputer::select(&home, bundle, sha256, pid).await?;
-    ensure!(
-        terminal.confirm(&details).await?,
-        "Computer session declined"
-    );
+    let selected = LocalComputer::select_application(&home, bundle, sha256, app.clone()).await?;
+    let accepted = tokio::select! {
+        biased;
+        () = selected.revoked() => anyhow::bail!("The selected application or session changed."),
+        result = terminal.confirm(&details) => result?,
+    };
+    ensure!(accepted, "Computer session declined");
+    ensure!(app.live(), "The selected application or session changed.");
     let terminal = Arc::new(Mutex::new(terminal));
     let stop = CancellationToken::new();
     let host = Arc::new(selected.host(Arc::new(Human {
@@ -183,6 +240,8 @@ pub(super) async fn run(command: ComputerCommand) -> Result<()> {
     })));
     let result = tokio::select! {
         biased;
+        ()=selected.revoked()=>Err(anyhow::anyhow!("The selected application or session changed.")),
+        ()=stop.cancelled()=>Err(anyhow::anyhow!("Computer confirmation interrupted or expired")),
         _=tokio::signal::ctrl_c()=>Err(anyhow::anyhow!("Computer session interrupted")),
         result=async {
             if let Some(config)=config { model_turn(host,terminal,stop.clone(), &config).await }
@@ -190,8 +249,12 @@ pub(super) async fn run(command: ComputerCommand) -> Result<()> {
         }=>result,
     };
     stop.cancel();
+    let startup_error = selected.startup_error();
     selected.shutdown().await?;
-    result
+    match startup_error {
+        Some(message) => result.context(message),
+        None => result,
+    }
 }
 
 #[derive(Default)]
@@ -307,7 +370,9 @@ async fn manual(
                     return Ok(());
                 }
             }
-            Err(ComputerHostError::Denied) => eprintln!("Operation declined or unsupported."),
+            Err(ComputerHostError::Denied) if !stop.is_cancelled() => {
+                eprintln!("Operation declined or unsupported.")
+            }
             Err(error) => return Err(error.into()),
         }
     }

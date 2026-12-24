@@ -24,7 +24,7 @@ pub(crate) struct SessionPlugins {
     /// Shared by the actor and every proxy. Serialize interactive language
     /// publication with retirement even when there is no explicit provider.
     pub retired: Arc<Mutex<bool>>,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     pub computer: Option<Arc<crate::computer::tui::Binding>>,
     pub languages: Option<Arc<crate::language_routing::SessionLanguages>>,
     pub sources: Arc<[talos_plugin::signed::discovery::Source]>,
@@ -134,7 +134,7 @@ pub(crate) fn authoritative_generation_for_sender(sender: &mpsc::Sender<SessionO
 struct SessionCommandTarget {
     sq_tx: mpsc::Sender<SessionOp>,
     languages: Option<Arc<crate::language_routing::SessionLanguages>>,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     computer: Option<Arc<crate::computer::tui::Binding>>,
     generation: u64,
     route_cancel: CancellationToken,
@@ -147,7 +147,7 @@ impl SessionCommandTarget {
         let plugins = session_plugins(&sq_tx);
         Self {
             retired: plugins.as_ref().map(|p| p.retired.clone()),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos", windows))]
             computer: plugins.as_ref().and_then(|p| p.computer.clone()),
             languages: plugins.and_then(|p| p.languages),
             sq_tx,
@@ -228,7 +228,7 @@ impl SessionCommandTarget {
         {
             *flag = true;
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
         if let Some(computer) = &self.computer {
             computer.retire();
         }
@@ -739,7 +739,7 @@ impl SessionTransition {
             // Retirement must continue if the host drops a transition while
             // awaiting shutdown. A retry joins the same task before publication.
             self.retiring_runtime = Some(tokio::spawn(async move {
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "macos", windows))]
                 if let Some(computer) = &target.computer
                     && let Err(error) = computer.shutdown().await
                 {
@@ -796,7 +796,7 @@ mod tests {
         attach_session_plugins(
             sender,
             SessionPlugins {
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "macos", windows))]
                 computer: None,
                 retired: Default::default(),
                 sources: Arc::from([]),
@@ -830,7 +830,7 @@ mod tests {
         attach_session_plugins(
             &origin,
             SessionPlugins {
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "macos", windows))]
                 computer: None,
                 retired: Default::default(),
                 sources: Arc::from([]),

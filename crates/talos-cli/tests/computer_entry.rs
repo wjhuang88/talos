@@ -34,7 +34,8 @@ fn no_implicit_provider_or_noninteractive_approval() {
         let message = String::from_utf8_lossy(&result.stderr);
         if options.is_empty() {
             assert!(
-                message.contains("interactive terminal") || message.contains("require Linux"),
+                message.contains("interactive terminal")
+                    || message.contains("unavailable on this platform"),
                 "{message}"
             );
         } else {
@@ -50,5 +51,39 @@ fn no_implicit_provider_or_noninteractive_approval() {
         .output()
         .expect("run");
     assert!(!result.status.success());
+    assert!(!root.path().join(".talos/computer").exists());
+}
+
+#[test]
+fn computer_diagnostics_and_help_announce_only_matching_entry_points() {
+    let root = tempfile::tempdir().expect("home");
+    let run = |args: &[&str]| {
+        let result = Command::new(env!("CARGO_BIN_EXE_talos"))
+            .env("HOME", root.path())
+            .env("USERPROFILE", root.path())
+            .current_dir(root.path())
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run");
+        assert!(result.status.success(), "{:?}", result.stderr);
+        String::from_utf8(result.stdout).expect("text")
+    };
+    let message = run(&["diagnostics", "computer"]);
+    assert!(message.contains("unavailable"));
+    let target = talos_plugin::archive::computer_target();
+    if let Some(target) = target {
+        assert!(message.contains(target) && message.contains("/computer enable SHA256 PATH"));
+    } else {
+        assert!(message.contains("does not support"));
+    }
+    assert_eq!(
+        message.contains("AT-SPI download"),
+        target == Some("x86_64-unknown-linux-gnu")
+    );
+    let help = run(&["computer", "session", "--help"]);
+    for flag in ["--bundle", "--pid", "--sha256", "--agent"] {
+        assert!(help.contains(flag));
+    }
     assert!(!root.path().join(".talos/computer").exists());
 }

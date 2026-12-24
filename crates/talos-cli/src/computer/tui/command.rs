@@ -18,20 +18,8 @@ use tokio_util::sync::CancellationToken;
 const USAGE: &str = "Use /computer status, /computer enable or /computer disable.\nFor a trusted local build use /computer enable SHA256 /absolute/file.tbnd";
 type Sender = mpsc::Sender<SessionOp>;
 
-fn platform() -> Result<String> {
-    let arch = std::env::consts::ARCH;
-    let abi = if cfg!(target_env = "gnu") {
-        "gnu"
-    } else if cfg!(target_env = "musl") {
-        "musl"
-    } else {
-        bail!("Unsupported Linux ABI on {arch}.")
-    };
-    ensure!(
-        matches!(arch, "x86_64" | "aarch64"),
-        "Unsupported Linux architecture {arch} ({abi})."
-    );
-    Ok(format!("{arch}-unknown-linux-{abi}"))
+fn platform() -> Result<&'static str> {
+    talos_plugin::archive::computer_target().context("Unsupported build target for Computer.")
 }
 
 pub(crate) fn handler(
@@ -209,9 +197,13 @@ impl Dialog {
             );
             (file, digest.to_owned(), "Local build".to_owned())
         };
-        let mut apps = tokio::task::spawn_blocking(applications::list)
-            .await
-            .context("Cannot list applications.")??;
+        let mut apps = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            tokio::task::spawn_blocking(applications::list),
+        )
+        .await
+        .context("Listing applications timed out.")?
+        .context("Cannot list applications.")??;
         let labels = apps.iter().map(applications::label).collect();
         let (index, _) = self.ask(|reply| Page::Pick(labels, reply)).await?;
         ensure!(index < apps.len(), "Invalid application selection.");
@@ -226,7 +218,11 @@ impl Dialog {
         let prompt = format!(
             "{info}\nEnable native Computer 0.1.0 in this conversation?\nThis code will run with your privileges. A digest cannot verify the publisher. Trust this program and identify the application before continuing. Each action requires your approval."
         );
-        let ((), deadline) = self.ask(|reply| Page::Confirm(prompt, reply)).await?;
+        let ((), deadline) = tokio::select! {
+            biased;
+            () = selected.revoked() => bail!("The selected application or session changed."),
+            result = self.ask(|reply| Page::Confirm(prompt, reply)) => result?,
+        };
         let _permit = self.approval(deadline)?;
         ensure!(app.live(), "The selected application changed.");
         self.binding
@@ -234,7 +230,7 @@ impl Dialog {
         Ok("Computer enabled for this conversation. Esc to chat.\nAsk to list windows or replace one editable value.\n/computer status or /computer disable".into())
     }
 
-    #[cfg(all(target_arch = "x86_64", target_env = "gnu"))]
+    #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
     async fn official(&self, home: &Path) -> Result<(PathBuf, String, String)> {
         use crate::bundle::computer as release;
         use talos_tools::computer_host::local::Reconciliation;
@@ -261,7 +257,7 @@ impl Dialog {
         Ok((path, release::SHA256.to_owned(), source))
     }
 
-    #[cfg(not(all(target_arch = "x86_64", target_env = "gnu")))]
+    #[cfg(not(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu")))]
     async fn official(&self, _: &Path) -> Result<(PathBuf, String, String)> {
         bail!(
             "No qualified Computer release for {}. For a trusted matching build use /computer enable SHA256 /absolute/file.tbnd",

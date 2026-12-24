@@ -58,7 +58,7 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
     attach_session_plugins(
         &sender,
         SessionPlugins {
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos", windows))]
             computer: None,
             retired: Default::default(),
             languages: Some(session.clone()),

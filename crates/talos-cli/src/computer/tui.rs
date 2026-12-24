@@ -5,7 +5,7 @@ mod command;
 
 pub(crate) use command::handler;
 
-use super::linux::{INTERACTION, operation};
+use super::session::{INTERACTION, operation};
 use anyhow::{Result, ensure};
 use std::{
     sync::{Arc, Mutex, Weak},
@@ -184,11 +184,7 @@ impl Binding {
                 () = stop.cancelled() => {},
                 () = selected.ended() => {},
                 () = policy.operations.closed() => {},
-                () = async {
-                    while policy.target.live() {
-                        tokio::time::sleep(Duration::from_secs(1)).await;
-                    }
-                } => {},
+                () = selected.revoked() => {},
             }
             stop.cancel();
             drop(tool);
@@ -225,6 +221,15 @@ struct Human {
     stop: CancellationToken,
 }
 
+// A short session transition may be visible during review but fall between
+// two supervisor samples. Revoke the entire binding on the first observation.
+fn retain_selection(stop: &CancellationToken, live: bool) -> bool {
+    if !live {
+        stop.cancel();
+    }
+    !stop.is_cancelled()
+}
+
 #[async_trait::async_trait]
 impl ComputerPermissionResolver for Human {
     fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
@@ -233,7 +238,7 @@ impl ComputerPermissionResolver for Human {
 
     async fn request_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
         let (action, text) = operation(request)?;
-        if !self.target.live() || self.stop.is_cancelled() {
+        if !retain_selection(&self.stop, self.target.live()) {
             return None;
         }
         let review = format!(
@@ -253,7 +258,7 @@ impl ComputerPermissionResolver for Human {
             })
             .ok()?;
         response.await.ok()?;
-        if !self.target.live() || self.stop.is_cancelled() {
+        if !retain_selection(&self.stop, self.target.live()) {
             return None;
         }
         Some(ComputerGrant::new(
@@ -271,7 +276,7 @@ impl AgentTool for Binding {
     }
     fn description(&self) -> &str {
         concat!(
-            "One user-selected Linux application. Ask for one operation at a time. Start with ",
+            "One user-selected local application. Ask for one operation at a time. Start with ",
             r#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}. "#,
             "Keep the same envelope and use returned IDs. Next operations: ",
             r#"{"list_windows":{"session":SESSION_ID}}, {"observe_semantic":WINDOW_OBJECT}. "#,
@@ -310,6 +315,17 @@ impl AgentTool for Binding {
 mod tests {
     use super::*;
     use talos_core::tool::ToolPresentationPolicy;
+
+    #[test]
+    fn observed_loss_revokes_pending_and_future_reviews_even_after_unlock() {
+        let stop = CancellationToken::new();
+        let pending = stop.child_token();
+        assert!(retain_selection(&stop, true));
+        assert!(!retain_selection(&stop, false));
+        assert!(pending.is_cancelled());
+        assert!(!retain_selection(&stop, true));
+        assert!(stop.child_token().is_cancelled());
+    }
 
     #[tokio::test]
     async fn disabled_binding_never_presents_executes_or_leaks_and_cannot_be_replaced() {

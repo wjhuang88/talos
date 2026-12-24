@@ -5,6 +5,14 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-24 - Verify both the producing command and the installed terminal
+
+- [I413](docs/iterations/I413-computer-platforms.md#native-validation-follow-up) passed local and cross-target checks. The native Windows job could not match the package notices and the first Mac CLI stopped before the approval prompt.
+- Forced Cargo color decorated a duplicate marker read as plain text. Limit color to human output. Darwin can reject the controlling terminal's event registration. Keep the nonblocking descriptor and a cancellable read without a background task.
+- The [native CI job](.github/workflows/ci.yml) builds the fixed producer with plain output, then drives the installed CLI and TUI. The [cancellation test](crates/talos-cli/src/computer/session/tests.rs) checks that a dropped prompt leaves the next answer untouched.
+- On both Macs the second run reached a confirmed request but reported only Unsupported. A direct exchange cannot validate how the host launches a child. Preserve the host step privately. The [descriptor test](crates/talos-tools/src/computer_host/local/peer.rs) checks for EOF while the child is still running, so ordinary exit cannot mask a leaked writer.
+- Both Mac hosts then reached TUI disable but timed out on exit. A PTY monitor that stops reading after the final command can block its own child. The [installed session check](scripts/accept_computer_host.py) keeps draining until exit or terminal closure. Require the expected process status even after EOF and keep the original deadline.
+
 ## 2026-12-24 - Verify the receiving host during a platform handoff
 
 - The maintainer caught a circular dependency. The producer needed a matching Talos host before doing the Windows and macOS device checks assigned to it.

@@ -323,14 +323,47 @@ proptest! {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[test]
+fn computer_selection_is_narrower_than_static_inspection() {
+    for &p in PLATFORMS {
+        let expected = (p.3 != "aarch64-pc-windows-msvc").then_some(p);
+        assert_eq!(computer_platform(p.0, p.1, p.2), expected);
+    }
+    for (os, arch, abi) in [
+        ("windows", "x86_64", "gnu"),
+        ("macos", "x86_64", "gnu"),
+        ("linux", "aarch64", ""),
+        ("macos", "arm", ""),
+    ] {
+        assert!(computer_platform(os, arch, abi).is_none());
+    }
+}
+
 #[test]
 fn pin_and_validate_exactly_one_local_computer_image() {
-    let platform = PLATFORMS
-        .iter()
-        .copied()
-        .find(|p| linux_target() == Some(*p))
-        .expect("test fixture");
+    let Some(platform) = build_platform() else {
+        assert!(
+            !cfg!(any(
+                all(windows, target_arch = "x86_64", target_env = "msvc"),
+                all(
+                    target_os = "macos",
+                    any(target_arch = "x86_64", target_arch = "aarch64")
+                ),
+                all(
+                    target_os = "linux",
+                    any(target_arch = "x86_64", target_arch = "aarch64"),
+                    any(target_env = "gnu", target_env = "musl")
+                )
+            )),
+            "a qualified build must have a Computer target"
+        );
+        assert!(computer_target().is_none());
+        return;
+    };
+    assert_eq!(computer_target(), Some(platform.3));
+    assert_eq!(platform.0, std::env::consts::OS);
+    assert_eq!(platform.1, std::env::consts::ARCH);
+    let suffix = if cfg!(windows) { ".exe" } else { "" };
     let binary = image(platform);
     let mut manifest = format!(
         r#"schema_version=4
@@ -347,7 +380,7 @@ capability_version="1.0.0"
 carrier="helper"
 abi=1
 target="{0}"
-entry="plugins/talos-computer/helper"
+entry="plugins/talos-computer/helper{suffix}"
 size=1024
 digest="sha256:{1:x}"
 "#,
@@ -375,9 +408,12 @@ digest="sha256:{1:x}"
     assert!(read_computer_package(&path, &hash, || true).is_err());
     assert!(read_computer_package(&path, &"0".repeat(64), || false).is_err());
     assert!(read_computer_package(&path, &hash.to_uppercase(), || false).is_err());
-    let link = dir.path().join("alias.tbnd");
-    std::os::unix::fs::symlink(&path, &link).expect("test fixture");
-    assert!(read_computer_package(&link, &hash, || false).is_err());
+    #[cfg(unix)]
+    {
+        let link = dir.path().join("alias.tbnd");
+        std::os::unix::fs::symlink(&path, &link).expect("test fixture");
+        assert!(read_computer_package(&link, &hash, || false).is_err());
+    }
     let selected = read_computer_package(&path, &hash, || false).expect("test fixture");
     for (a, b) in [
         ("talos-computer", "talos-computer-fixture"),
@@ -387,7 +423,18 @@ digest="sha256:{1:x}"
         ("abi=1", "abi=2"),
         ("host_protocol_max=1", "host_protocol_max=2"),
         ("assets/license", "assets/other"),
-        (platform.3, "x86_64-apple-darwin"),
+        (
+            "plugins/talos-computer/helper",
+            "plugins/talos-computer/other",
+        ),
+        (
+            platform.3,
+            if platform == LINUX {
+                "x86_64-apple-darwin"
+            } else {
+                LINUX.3
+            },
+        ),
     ] {
         let changed = publish(&manifest.replace(a, b));
         assert!(

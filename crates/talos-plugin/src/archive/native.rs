@@ -206,20 +206,40 @@ struct Verified {
     files: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
-fn linux_target() -> Option<Platform> {
+fn computer_platform(os: &str, arch: &str, abi: &str) -> Option<Platform> {
+    // Static inspection also supports Windows arm64. No session build is
+    // qualified for that build target.
+    if os == "windows" && arch != "x86_64" {
+        return None;
+    }
+    PLATFORMS
+        .iter()
+        .copied()
+        .find(|p| (p.0, p.1, p.2) == (os, arch, abi))
+}
+
+fn build_platform() -> Option<Platform> {
     let abi = if cfg!(target_env = "gnu") {
         "gnu"
     } else if cfg!(target_env = "musl") {
         "musl"
+    } else if cfg!(target_env = "msvc") {
+        "msvc"
+    } else if cfg!(all(target_os = "macos", target_env = "")) {
+        ""
     } else {
         return None;
     };
-    PLATFORMS.iter().copied().find(|p| {
-        cfg!(target_os = "linux") && (p.0, p.1, p.2) == ("linux", std::env::consts::ARCH, abi)
-    })
+    computer_platform(std::env::consts::OS, std::env::consts::ARCH, abi)
 }
 
-/// Return only the checked executable from an operator-selected Linux Computer
+/// Exact local Computer target for this Talos build, independent of downloads,
+/// OS permissions or device availability. Never infer it from the input file.
+pub fn computer_target() -> Option<&'static str> {
+    build_platform().map(|p| p.3)
+}
+
+/// Return only the checked executable from an operator-selected local Computer
 /// TBND. The caller must independently trust the build, stable local directory
 /// and lowercase SHA-256 of the entire file. This grants no execution rights.
 /// Never use this API for discovery, automatic activation or publisher trust.
@@ -242,7 +262,7 @@ pub fn read_computer_package(
     let invalid = || ArchiveError::invalid("expected the selected local Computer package".into());
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         check()?;
-        let platform = linux_target()
+        let platform = build_platform()
             .ok_or_else(|| ArchiveError::unsupported("unsupported Computer platform".into()))?;
         if !path.is_absolute()
             || path.extension().is_none_or(|s| s != "tbnd")

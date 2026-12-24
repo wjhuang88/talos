@@ -2,9 +2,8 @@
 //! write. Never store the PID, target, value or a replayable command.
 use super::SelectionError;
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::File,
     io,
-    os::unix::fs::{DirBuilderExt, FileExt, MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
 };
 
@@ -13,28 +12,9 @@ pub(in crate::computer_host) struct Profile {
     record: File,
 }
 
-fn owned_dir(path: &Path, private: bool) -> io::Result<()> {
-    let meta = path.symlink_metadata()?;
-    let forbidden = if private { 0o077 } else { 0o022 };
-    if !meta.is_dir()
-        || meta.uid() != rustix::process::geteuid().as_raw()
-        || meta.mode() & forbidden != 0
-    {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    Ok(())
-}
-
-fn directory(parent: &Path, name: &str, private: bool) -> io::Result<PathBuf> {
-    let path = parent.join(name);
-    match fs::DirBuilder::new().mode(0o700).create(&path) {
-        Ok(()) => File::open(parent)?.sync_all()?,
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-        Err(error) => return Err(error),
-    }
-    owned_dir(&path, private)?;
-    Ok(path)
-}
+#[cfg_attr(unix, path = "profile/unix.rs")]
+#[cfg_attr(windows, path = "profile/windows.rs")]
+mod platform;
 
 impl Drop for Profile {
     fn drop(&mut self) {
@@ -44,51 +24,55 @@ impl Drop for Profile {
     }
 }
 
+#[cfg(windows)]
+pub(super) fn check_package_location(path: &Path) -> io::Result<()> {
+    // The package must be on a local volume, with no junctions or streams.
+    platform::check_home(path)
+}
+
+#[cfg(windows)]
+pub(super) fn check_staging(path: &Path, file: &File) -> io::Result<()> {
+    platform::owned_dir(path, true)?;
+    platform::check_private_file(file)
+}
+
 impl Profile {
     pub(super) fn lock(home: &Path) -> Result<Self, SelectionError> {
         Self::open(home, true)?.ok_or(SelectionError::Profile)
     }
 
     fn open(home: &Path, create: bool) -> Result<Option<Self>, SelectionError> {
-        if !home.is_absolute() || home.canonicalize()? != home {
+        if !home.is_absolute() {
             return Err(SelectionError::Profile);
         }
-        owned_dir(home, false)?;
+        platform::check_home(home)?;
+        platform::owned_dir(home, false)?;
         let mut root = home.to_owned();
         for (name, private) in [(".talos", false), ("computer", true)] {
+            let path = root.join(name);
             if create {
-                root = directory(&root, name, private)?;
-            } else {
-                root.push(name);
-                match owned_dir(&root, private) {
-                    Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-                    result => result?,
+                match platform::create_dir(&root, &path, private) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                    Err(error) => return Err(error.into()),
                 }
             }
+            match platform::owned_dir(&path, private) {
+                Err(e) if !create && e.kind() == io::ErrorKind::NotFound => return Ok(None),
+                result => result?,
+            }
+            root = path;
         }
-        let record = match OpenOptions::new()
-            .create(create)
-            .read(true)
-            .write(create)
-            .truncate(false)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(root.join("pending"))
-        {
+        let record = match platform::open_record(&root.join("pending"), create) {
             Err(e) if !create && e.kind() == io::ErrorKind::NotFound => return Ok(None),
             result => result?,
         };
-        let meta = record.metadata()?;
-        if !meta.is_file()
-            || meta.nlink() != 1
-            || meta.uid() != rustix::process::geteuid().as_raw()
-            || meta.mode() & 0o077 != 0
-            || meta.len() > 1
-        {
+        if record.metadata()?.len() > 1 {
             return Err(SelectionError::Profile);
         }
         record.try_lock().map_err(|_| SelectionError::Busy)?;
         let profile = Self { root, record };
+        #[cfg(unix)]
         if create {
             File::open(&profile.root)?.sync_all()?;
         }
@@ -99,7 +83,7 @@ impl Profile {
             0 => Ok(false),
             1 => {
                 let mut byte = [0];
-                self.record.read_exact_at(&mut byte, 0)?;
+                platform::read_flag(&self.record, &mut byte)?;
                 if byte == [0] {
                     return Ok(true);
                 }
@@ -108,18 +92,30 @@ impl Profile {
             _ => Err(io::ErrorKind::InvalidData.into()),
         }
     }
+    fn write_flag(&self) -> io::Result<()> {
+        // On Windows extending a file does not specify the new bytes.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::FileExt;
+            if self.record.seek_write(&[0], 0)? != 1 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+        }
+        #[cfg(unix)]
+        self.record.set_len(1)?;
+        self.record.sync_all()
+    }
     pub(super) fn begin(&self) -> io::Result<()> {
         if self.pending()? {
             return Err(io::ErrorKind::AlreadyExists.into());
         }
-        self.record.set_len(1)?;
-        self.record.sync_all()
+        self.write_flag()
     }
     pub(in crate::computer_host) fn settle(&self) -> io::Result<()> {
         self.record.set_len(0)?;
         if let Err(error) = self.record.sync_all() {
             // Preserve the conservative state even if the filesystem went away.
-            let _ = self.record.set_len(1).and_then(|()| self.record.sync_all());
+            let _ = self.write_flag();
             return Err(error);
         }
         Ok(())
@@ -155,12 +151,22 @@ impl Reconciliation {
 }
 
 #[cfg(test)]
+pub(super) fn test_home() -> (tempfile::TempDir, PathBuf) {
+    let root = tempfile::tempdir().expect("fixture");
+    let home = root.path().join("home");
+    // A CI scratch volume may grant other users write access by default.
+    platform::create_dir(root.path(), &home, true).expect("private home");
+    (root, home)
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     #[test]
     fn interrupted_writes_survive_reopen_and_require_exclusive_reconciliation() {
-        let dir = tempfile::tempdir().expect("test fixture");
-        let home = dir.path();
+        let (_root, dir) = test_home();
+        let home = dir.as_path();
         let profile = Profile::lock(home).expect("test fixture");
         assert!(!profile.pending().expect("test fixture"));
         profile.begin().expect("test fixture");
@@ -169,6 +175,8 @@ mod tests {
             Reconciliation::pending(home),
             Err(SelectionError::Busy)
         ));
+        // Windows file locks also exclude reads through a second handle.
+        #[cfg(unix)]
         assert_eq!(
             fs::read(profile.root.join("pending")).expect("test fixture"),
             [0]
@@ -192,8 +200,8 @@ mod tests {
     }
     #[test]
     fn status_never_creates_or_changes_profile_and_respects_the_lock() {
-        let dir = tempfile::tempdir().expect("home");
-        let home = dir.path();
+        let (_root, dir) = test_home();
+        let home = dir.as_path();
         assert!(!Reconciliation::needs_recovery(home).expect("no state"));
         assert!(!home.join(".talos").exists());
         let profile = Profile::lock(home).expect("session");
@@ -209,7 +217,10 @@ mod tests {
         fs::remove_file(&path).expect("remove test record");
         assert!(!Reconciliation::needs_recovery(home).expect("no record"));
         assert!(!path.exists());
+        #[cfg(unix)]
         std::os::unix::fs::symlink("absent", &path).expect("invalid link");
+        #[cfg(windows)]
+        fs::create_dir(&path).expect("invalid record");
         assert!(matches!(
             Reconciliation::needs_recovery(home),
             Err(SelectionError::Profile)
@@ -262,13 +273,13 @@ mod tests {
         }
 
         for (writable, revoked) in [(true, false), (false, false), (true, true)] {
-            let dir = tempfile::tempdir().expect("home");
-            Profile::lock(dir.path())
+            let (_root, dir) = test_home();
+            Profile::lock(dir.as_path())
                 .expect("session")
                 .begin()
                 .expect("durable pending");
             // Use a real read-only descriptor to make the final truncate fail.
-            let profile = Profile::open(dir.path(), writable)
+            let profile = Profile::open(dir.as_path(), writable)
                 .expect("lock")
                 .expect("record");
             let ended = CancellationToken::new();
@@ -316,7 +327,7 @@ mod tests {
             assert_eq!(ended.is_cancelled(), unresolved);
             drop(host);
             assert_eq!(
-                Reconciliation::needs_recovery(dir.path()).expect("check"),
+                Reconciliation::needs_recovery(dir.as_path()).expect("check"),
                 unresolved
             );
         }
@@ -324,15 +335,15 @@ mod tests {
 
     #[test]
     fn malformed_records_cannot_be_ignored_or_cleared() {
-        let dir = tempfile::tempdir().expect("home");
-        let path = Profile::lock(dir.path())
+        let (_root, dir) = test_home();
+        let path = Profile::lock(dir.as_path())
             .expect("lock")
             .root
             .join("pending");
         for invalid in [b"?".as_slice(), &[0, 0]] {
             fs::write(&path, invalid).expect("write");
             assert!(matches!(
-                Reconciliation::pending(dir.path()),
+                Reconciliation::pending(dir.as_path()),
                 Err(SelectionError::Profile)
             ));
             assert_eq!(fs::read(&path).expect("record"), invalid);
@@ -340,16 +351,23 @@ mod tests {
     }
 
     #[test]
+    fn reject_a_second_link_to_the_record() {
+        let (_root, dir) = test_home();
+        let root = Profile::lock(dir.as_path()).expect("lock").root.clone();
+        fs::hard_link(root.join("pending"), root.join("link")).expect("test fixture");
+        assert!(Profile::lock(dir.as_path()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn reject_aliases_and_non_private_state() {
         use std::os::unix::fs::{PermissionsExt, symlink};
-        let dir = tempfile::tempdir().expect("test fixture");
-        let home = dir.path();
+        let (_root, dir) = test_home();
+        let home = dir.as_path();
         let root = Profile::lock(home).expect("test fixture").root.clone();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).expect("test fixture");
         assert!(Profile::lock(home).is_err());
         fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).expect("test fixture");
-        fs::hard_link(root.join("pending"), root.join("link")).expect("test fixture");
-        assert!(Profile::lock(home).is_err());
         fs::remove_file(root.join("pending")).expect("test fixture");
         symlink(root.join("link"), root.join("pending")).expect("test fixture");
         assert!(Profile::lock(home).is_err());
@@ -359,20 +377,20 @@ mod tests {
 
     #[test]
     fn last_owner_releases_even_with_a_descriptor_waiting_for_exec() {
-        let dir = tempfile::tempdir().expect("home");
-        let profile = Profile::lock(dir.path()).expect("lock");
+        let (_root, dir) = test_home();
+        let profile = Profile::lock(dir.as_path()).expect("lock");
         let descriptor = profile.record.try_clone().expect("duplicate");
         // A child created by another thread may have duplicated the open file
         // description but not reached exec's close-on-exec boundary yet.
         assert!(matches!(
-            Profile::lock(dir.path()),
+            Profile::lock(dir.as_path()),
             Err(SelectionError::Busy)
         ));
         drop(profile);
-        let new = Profile::lock(dir.path()).expect("last owner released its lock");
+        let new = Profile::lock(dir.as_path()).expect("last owner released its lock");
         drop(descriptor);
         assert!(matches!(
-            Profile::lock(dir.path()),
+            Profile::lock(dir.as_path()),
             Err(SelectionError::Busy)
         ));
         drop(new);
