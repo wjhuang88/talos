@@ -1,6 +1,10 @@
 # I414 Verify the offline Search parser contract
 
-Status: Active
+> Document status: Active
+> Published plan date: 2026-12-24
+> Planned objective: Verify a private parser contract offline using synthetic responses.
+> Baseline rule: Preserve the published target. A changed objective requires a new iteration.
+> MVP deliverable: Host and Test Kit test targets replay the same named cases and detect disagreements.
 
 [SEARCH-001-M2-A](../backlog/active/SEARCH-001-M2-A-offline-contract.md) · [#1392](https://github.com/wjhuang88/talos/issues/1392) · [ADR-157](../decisions/157-search-provider-boundary.md)
 
