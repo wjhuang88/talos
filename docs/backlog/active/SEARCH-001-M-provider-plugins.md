@@ -33,7 +33,7 @@ Talos retains `SearchBackend`, `SearchRouter`, selection, permission and invocat
 
 [SEARCH-001-M1](SEARCH-001-M1-search-plugin-design.md) / [I405](../../iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation. The parent remains unclaimed.
 
-[ADR-157](../../decisions/157-search-provider-boundary.md) defines the offline parser boundary on merge of [#1489](https://github.com/wjhuang88/talos/pull/1489). M2 remains unassigned. No receiving assignment or live delegation is authorized.
+[ADR-157](../../decisions/157-search-provider-boundary.md) defines the offline parser boundary on merge of [#1489](https://github.com/wjhuang88/talos/pull/1489). [M2-A](SEARCH-001-M2-A-offline-contract.md) / [I414](../../iterations/I414-search-offline-contract.md) covers only offline test vectors on merge of #1495. Remaining M2 work is unassigned. No receiving assignment or live delegation is authorized.
 
 ## Proposed sequence
 
