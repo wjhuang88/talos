@@ -1,0 +1,36 @@
+# I414 Verify the offline Search parser contract
+
+Status: Ready
+
+[SEARCH-001-M2-A](../backlog/active/SEARCH-001-M2-A-offline-contract.md) · [#1392](https://github.com/wjhuang88/talos/issues/1392) · [ADR-157](../decisions/157-search-provider-boundary.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | SEARCH-001-M2-A verify the private parser contract with shared offline host and Test Kit vectors |
+| Claimed At | Not applicable |
+| Source Issue | #1392 |
+| Governance Claim PR | Pending |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-24 |
+| Handoff / Release Condition | Record shared case results for both consumers, limitations and review evidence. Leave runtime integration, carrier qualification and receiving work unassigned. |
+
+Claim and activation take effect together only when the finalized governance record reaches main.
+
+## Selection and dependencies
+
+At [b3037d8e](https://github.com/wjhuang88/talos/commit/b3037d8e8895532cf289cd3b0174c73b467b9ebc), 405 numbered iterations include completed I405 and I409 through I412. Keep I164 and I404 paused, I249 planned and deferred, I277, I302 and I318 in Review. Retain I324 with its Git policy decision blocked. Keep I340 inference, I363 Git and I413 Computer independent. No separate Blocked header. Parallel activation with these remaining active owners requires explicit maintainer consent. The open PRs #1089, #1445, #1473 and #1494 do not own this contract. The [receiving repository](https://github.com/wjhuang88/talos-plugins/commit/c7aa8e6b5cf288c6205e527b017ac567037db739) had no open PR. No cross-repository change is selected.
+
+[Design acceptance](https://github.com/wjhuang88/talos/pull/1476) and [decision #1489](https://github.com/wjhuang88/talos/pull/1489) are on main. Authorization for those changes does not activate this Story. This is a test-only infrastructure iteration with no user-facing behavior.
+
+## Execution after activation
+
+1. Start from the effective claim or later main. Define the private message limits and expected outcomes, then add shared fixtures and separate host and Kit test entry points. Keep test machinery out of shipped binaries.
+2. Run both consumers under the pinned toolchain with locked dependencies. Require named, nonzero test execution in each package, compare case IDs and expected results, and verify negative controls fail on corpus drift. Repeat the [Story matrix](../backlog/active/SEARCH-001-M2-A-offline-contract.md#acceptance) without real network services. Run affected package regressions, formatting, strict Clippy, both governance validators and applicable CI. Track the exact commands and results.
+3. Document replay instructions for maintainers and the limits of synthetic evidence. No user guide or configuration change. Obtain independent technical, security and API review. Record remaining risks, commits and checks in both owners and #1392. If isolation or agreement fails, stop the affected path and retain the existing built-ins. Never infer production permission from passing tests.
