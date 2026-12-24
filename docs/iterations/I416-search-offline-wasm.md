@@ -1,6 +1,6 @@
 # I416 Evaluate offline WASM isolation for Search
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-24
 > Planned objective: Measure enforcement of the offline parser boundary against synthetic guest behavior.
 > Baseline rule: Preserve the published target. A changed objective requires a new iteration.
@@ -38,3 +38,7 @@ At [5acf3b11](https://github.com/wjhuang88/talos/commit/5acf3b11f99ec8c78294b5d5
 1. Recheck ownership, pin the existing toolchain and identify reusable test entry points. Establish safe outer limits and independent observation before running any guest. Keep shared code unchanged outside test configuration.
 2. Run the [acceptance matrix](../backlog/active/SEARCH-001-M2-B-offline-wasm.md#acceptance) with locked offline talos-plugin tests and the existing wasm feature. Record named tests, inputs by ID, expected and observed outcomes, cleanup and unproven controls. Recheck existing language behavior and both M2-A consumers. Require nonzero test counts, formatting, strict targeted Clippy, governance checks and exact-head CI.
 3. Publish replay instructions and limitations for maintainers. No end-user configuration or guide change. Require independent technical, API and security review and separate implementation authorization. Record the decision in both owners and #1392. On any unsafe gap follow the Story stop and recovery rules. Leave M2 open regardless of outcome.
+
+## Candidate review
+
+[Claim #1502](https://github.com/wjhuang88/talos/pull/1502) activated this slice at edbb8f75. The [replay and observation matrix](../reference/SEARCH-001-M2-B-OFFLINE.md) records 109 plugin library passes, eight I414 consumer passes and ten repeated focused runs. The additional strict test-target lint reproduces an unrelated Computer assertion diagnostic on the activation baseline. Independent external effect observation is unavailable. Recommend NO-GO for live delegation. Require independent technical, API and security review, exact-head CI and separate authorization before implementation merge. Keep M2 open.
