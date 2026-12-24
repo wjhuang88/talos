@@ -1,0 +1,40 @@
+# COMPUTER-003 Managed Computer host for Windows and macOS
+
+Status: In Progress
+
+Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](../../iterations/I413-computer-platforms.md) · No parent
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | I413 Windows and macOS Computer local package, application identity, supervised session, CLI, TUI and recovery |
+| Claimed At | 2026-12-24 |
+| Source Issue | #1492 |
+| Governance Claim PR | #1493 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer requested this host implementation and coordinated handoff and delegated verified merges. Require independent security, technical and API reviews, current checks and a separate decision under the shared account. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-24 |
+| Handoff / Release Condition | Verify both native hosts without desktop actions and regress Linux. Supply the host revision and commands to plugin #10 for device checks and publication. |
+
+The proposed claim and activation take effect only when the final record reaches main.
+
+## Outcome
+
+An operator on Windows x86_64 MSVC or macOS arm64 or x86_64 can use a matching, explicitly chosen local Computer package with the standalone CLI and ordinary TUI. The producer can qualify a build before publishing it. Preserve Linux and the existing SDK injection path.
+
+## Acceptance
+
+1. Given a local schema 4 package, verify the whole file, exact compile target, real component and executable before launch. Reject simulation, wrong architecture, mismatched digest or ABI, malformed input and unsupported systems. Status and setup must perform no implicit download or activation.
+2. Given an explicit choice of a live application, validate its OS identity and session, explain the native risk and ask before enabling. Use private pipes, bound each exchange, revoke on loss and confirm cleanup. Reject inaccessible or changed targets. Keep accessibility operations in the producer.
+3. Given a request, enforce the original arguments and private, complete, fresh consent through dispatch. Refusal, cancellation, expiry, stale selection and revocation must produce no new write. After uncertainty retain a content-free pending record through restart, block reuse and require explicit independent recovery without replay.
+4. Exercise the real host entry points with a local, no-device peer on Windows and macOS. Check framing, capabilities, open, close, stop, teardown and failure handling without reading windows or changing the desktop. Repeat Linux isolated installation and integration. Record the host revision, target, source and digest for producer interoperability where available. Report device and published-package status separately.
+5. Document local commands, risk, unsupported modes and recovery in both READMEs, the [operator guide](../../reference/COMPUTER.md) and [SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md). Reconcile this owner, I413, indexes, Board, Issue and the existing producer session.
+
+## Required reads
+
+[ADR-158](../../decisions/158-computer-platforms.md), [ADR-155](../../decisions/155-computer-session.md), [ADR-156](../../decisions/156-tui-computer.md), [ADR-068](../../decisions/068-windows-job-object-process-ownership.md), [I412](../../iterations/I412-tui-computer.md) and [producer handoff](https://github.com/wjhuang88/talos-plugins/pull/157). Keep UI Automation, Accessibility, native packaging, interactive device readback and publication with [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Windows logoff remains with [#1267](https://github.com/wjhuang88/talos/issues/1267). No general loader, production trust, automatic new download targets, global input, screenshots, Desktop UI changes, interpreter or release.

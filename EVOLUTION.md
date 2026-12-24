@@ -5,6 +5,12 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-24 - Verify the receiving host during a platform handoff
+
+- The maintainer caught a circular dependency. The producer needed a matching Talos host before doing the Windows and macOS device checks assigned to it.
+- The [Linux acceptance](docs/iterations/I412-tui-computer.md) covered the existing desktop path. Assigning additional device tests to the producer left the consumer changes unowned.
+- [I413](docs/iterations/I413-computer-platforms.md) owns local selection and supervision before publication. For each target, agree on the exact protocol, source, digest and a no-device handshake first. Record interactive acceptance and publication separately with the producer.
+
 ## 2026-12-23 - Release the Linux profile lock at the last owner
 
 - Trigger: The [I412](docs/iterations/I412-tui-computer.md) recovery test sometimes saw a busy profile immediately after the old owner exited.
