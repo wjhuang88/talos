@@ -196,10 +196,10 @@ x64 MSVC and both Mac architectures, select a trusted local package in ordinary 
 that exact build. On Linux x86_64 or ARM64 musl and on Linux x86_64 GNU, enter
 `/computer enable` to review the [matching GitHub download](docs/reference/COMPUTER.md#linux-downloads).
 Talos checks the cached package again before each offline use. The download grants no access to
-the desktop. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks Windows
-UI Automation and macOS Accessibility device qualification and release.
-On Apple Silicon the helper can [exit before startup completes or fail to list windows](docs/tasks/computer-macos-image-lifetime.md).
-Keep Computer disabled on that platform for this preview.
+the desktop. Windows and macOS still require a trusted local build while the
+[plugin team](https://github.com/wjhuang88/talos-plugins/blob/main/docs/tasks/computer-extraction.md) completes device checks and prepares those releases.
+On macOS, Talos now [keeps the helper file until the process exits](docs/tasks/computer-macos-image-lifetime.md)
+so it remains available during startup and window selection.
 
 Choose one application and confirm the native program. It runs with your privileges. Each
 operation requires a fresh decision. Use `/computer status` to inspect or `/computer disable`

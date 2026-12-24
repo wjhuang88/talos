@@ -1,6 +1,6 @@
 # Computer helper lifetime on macOS
 
-Status: Active
+Status: Review
 
 Follow-up to [#1492](https://github.com/wjhuang88/talos/issues/1492) for [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10).
 The pinned host at e3a2384b lost the local helper before handshake on Apple Silicon.
@@ -31,3 +31,15 @@ permission boundary, package checks, original bytes, deadlines, and cleanup fail
 Test normal and interrupted sessions and verify the two-window fixture with the original TBND.
 Update [Computer](../reference/COMPUTER.md) for the macOS lifetime. Remaining device and
 publication checks stay with plugin #10. This task grants no release authority.
+
+## Local evidence
+
+Claim [#1506](https://github.com/wjhuang88/talos/pull/1506) reached main at 41e8d5acb.
+On macOS 26.5.2 arm64, the original host launch path failed the handshake.
+The retained-image experiment passed normal, revoked and interrupted cleanup checks.
+With the same local TBND (SHA-256 `0aa620a30384568128dc30fb3907cf0dd4087f6d5fd973e232da85ee8323cc99`),
+the patched CLI enumerated two windows and the fixture from
+[plugin #170](https://github.com/wjhuang88/talos-plugins/pull/170) reported one matching
+Unicode replacement with protected fields intact. The separate guided recovery experiment
+used a test-only CLI. This change excludes that automation. Device lifecycle and publication
+remain open under plugin #10.

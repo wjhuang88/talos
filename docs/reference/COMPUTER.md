@@ -2,10 +2,6 @@
 
 Talos v0.12.0-preview.5 can run a matching local helper for one application on Linux, Windows or macOS. A helper can replace the entire value of an accessible editable control. Use an isolated test application first. The ordinary CLI, TUI, Desktop and SDK defaults leave Computer disabled. [Install the preview](../../README.md#install) with its full version. The default stable release predates these commands.
 
-**Apple Silicon in preview.5.** The helper can exit during setup or fail to list windows.
-Keep Computer off on this platform. The [macOS report](../tasks/computer-macos-image-lifetime.md)
-tracks the host repair. Hosted handshake tests do not exercise real windows.
-
 ## Choose a matching build
 
 Run `talos diagnostics computer` in the same installation you will use. Select its exact target even if your OS can emulate another architecture. The host checks the entire package and its executable. Treat downloaded CI artifacts as data for static inspection only. Only select a build you independently trust. The host requires no Python, separate service or shell utility.
@@ -18,7 +14,9 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 | Windows `x86_64-pc-windows-msvc` | Same user, active unlocked session and same integrity level. Do not elevate either process. | Local Windows UI Automation build |
 | macOS `aarch64-apple-darwin` or `x86_64-apple-darwin` | Same logged-in console user. The helper checks Accessibility permission without prompting. | Local Apple Silicon or Intel build respectively |
 
-[Windows and macOS build instructions](https://github.com/wjhuang88/talos-plugins/blob/90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c/computer/README.md#windows-and-macos-candidates) are for producers. Use the digest of that specific build. Rebuilding on Windows can change the bytes. A local no-device test can request capabilities, open, close and stop. It establishes no UI Automation or Accessibility result. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks interactive checks, actual readback and publication.
+[Windows and macOS build instructions](https://github.com/wjhuang88/talos-plugins/blob/90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c/computer/README.md#windows-and-macos-candidates) are for producers. Use the digest of that specific build. Rebuilding on Windows can change the bytes. A local no-device test can request capabilities, open, close and stop. It establishes no UI Automation or Accessibility result. The [plugin team](https://github.com/wjhuang88/talos-plugins/blob/main/docs/tasks/computer-extraction.md) owns the remaining device checks and helper releases.
+
+On macOS the host keeps the verified helper executable in its private run directory until the child exits. The host removes the directory during cleanup. If cleanup cannot be confirmed, check the helper and application before continuing. A [local Apple Silicon test](../tasks/computer-macos-image-lifetime.md#local-evidence) listed two windows and verified one text replacement with a local helper. It covered one build on one machine.
 
 ## Use Computer in chat
 
@@ -100,4 +98,4 @@ talos computer recover
 
 Confirm only after that inspection. This clears one pending marker without replaying input. Declining preserves it. A new session needs fresh selection, inventory, observation and approval. Never delete the marker or switch homes to bypass recovery. The exclusive file `~/.talos/computer/pending` is empty when clear and contains one zero byte while a write is unresolved. It stores no command, target or value. A concurrent session or recovery is refused. If the file is invalid, storage fails, or cleanup is uncertain, stop and check the trusted profile and application before continuing.
 
-See [ADR-155](../decisions/155-computer-session.md) and [ADR-158](../decisions/158-computer-platforms.md) for the security boundary and the [SDK guide](RUNTIME-SDK-CONTRACT.md#local-computer-sessions) for embedding. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks producer releases, rollback and additional platform qualification.
+See [ADR-155](../decisions/155-computer-session.md) and [ADR-158](../decisions/158-computer-platforms.md) for the security boundary and the [SDK guide](RUNTIME-SDK-CONTRACT.md#local-computer-sessions) for embedding. See the [plugin delivery record](https://github.com/wjhuang88/talos-plugins/blob/main/docs/tasks/computer-extraction.md) for releases, rollback and platform checks.

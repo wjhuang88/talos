@@ -29,7 +29,7 @@ const EXPECTED: [u64; 13] = [
     0x3e0f235a61adfccc,
     0x4679f77d3995a944,
     0x4bff16d74aaa2319,
-    0xb427220949103cef,
+    0x74ae29e908021d54,
 ];
 fn fingerprint(source: &str) -> u64 {
     source

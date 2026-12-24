@@ -222,8 +222,8 @@ impl Peer {
             reaped,
         };
         peer.reaped.send_replace(None);
-        // Windows must retain the image until the Job has exited.
-        #[cfg(unix)]
+        // Keep the private image through process exit on macOS and Windows.
+        #[cfg(all(unix, not(target_os = "macos")))]
         fs::remove_file(&program).map_err(|_| "Computer could not unlink the staged helper.")?;
         Ok(peer)
     }
@@ -440,6 +440,34 @@ mod tests {
             profile,
             reaped: watch::channel(None).0,
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn staged_image_survives_launch_and_is_removed_after_reaping() {
+        let home = tempfile::tempdir().expect("home");
+        let profile = Arc::new(Profile::lock(home.path()).expect("profile"));
+        let app = super::super::LocalApplication::inspect(std::process::id()).expect("self");
+        let target = Target::select(Arc::new(app)).expect("target");
+        let stop = CancellationToken::new();
+        let approval = Approval {
+            stop: &stop,
+            cancelled: CancellationToken::new(),
+            revoked: CancellationToken::new(),
+            deadline: Instant::now() + Duration::from_secs(15),
+        };
+        let image = fs::read(std::env::current_exe().expect("test executable")).expect("image");
+        let (tx, mut rx) = watch::channel(None);
+        let peer = Peer::launch(image, &target, profile, tx, &approval).expect("launch");
+        let run = peer.directory.as_ref().expect("staging").path().to_owned();
+        assert!(run.join("helper").is_file());
+        drop(peer);
+        let result = timeout(Duration::from_secs(3), rx.wait_for(Option::is_some))
+            .await
+            .expect("bounded")
+            .expect("cleanup");
+        assert_eq!(*result, Some(true));
+        assert!(!run.exists());
     }
 
     #[tokio::test]
