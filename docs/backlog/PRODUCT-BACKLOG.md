@@ -10,7 +10,7 @@
 
 [SEARCH-001-M](active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed for provider plugins under #624. [Required reads](active/SEARCH-001-M-provider-plugins.md#required-reads).
 
-[SEARCH-001-M2-A](active/SEARCH-001-M2-A-offline-contract.md) / [I414](../iterations/I414-search-offline-contract.md) verifies private offline Search contract vectors under [#1392](https://github.com/wjhuang88/talos/issues/1392). Effective on merge of [#1495](https://github.com/wjhuang88/talos/pull/1495). No live delegation. [Required reads](active/SEARCH-001-M2-A-offline-contract.md#required-reads).
+[SEARCH-001-M2-A](active/SEARCH-001-M2-A-offline-contract.md) / [I414](../iterations/I414-search-offline-contract.md) completed offline Search contract verification under [#1392](https://github.com/wjhuang88/talos/issues/1392). Implemented in [#1499](https://github.com/wjhuang88/talos/pull/1499). No live delegation. [Required reads](active/SEARCH-001-M2-A-offline-contract.md#required-reads).
 
 [SEARCH-001-M1](active/SEARCH-001-M1-search-plugin-design.md) / [I405](../iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation. [Required reads](active/SEARCH-001-M1-search-plugin-design.md#required-reads).
 
