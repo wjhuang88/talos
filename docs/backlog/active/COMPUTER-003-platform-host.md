@@ -17,7 +17,7 @@ Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I41
 | Governance Claim PR | #1493 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested this host implementation and coordinated handoff and delegated verified merges. Require independent security, technical and API reviews, current checks and a separate decision under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1494 |
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Verify both native hosts without desktop actions and regress Linux. Supply the host revision and commands to plugin #10 for device checks and publication. |
 
@@ -46,3 +46,5 @@ The [producer candidate](https://github.com/wjhuang88/talos-plugins/pull/159) co
 ## Local candidate
 
 The [I413 execution record](../../iterations/I413-computer-platforms.md#local-validation) covers the shared CLI and chat paths, private process ownership and restart behavior. Verify the exact submitted revision on all three native targets before closing. The [Linux musl preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl) arrived during implementation. It can already be selected as an explicit local package. Keep its built-in retrieval separate from this implementation, which preserves Linux behavior.
+
+The [first CI run](https://github.com/wjhuang88/talos/actions/runs/51488133713) exposed issues before the installed session could start. [I413](../../iterations/I413-computer-platforms.md#native-validation-follow-up) records the changes to the terminal and build environment. Keep this Story in Review until the same revised host passes all three native jobs.

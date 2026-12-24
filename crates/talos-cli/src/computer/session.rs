@@ -25,8 +25,10 @@ const IDLE: Duration = Duration::from_secs(150);
 /// A canonical local terminal, never provider input or an automation stream.
 /// Nonblocking reads can be discarded on timeout without leaving a reader.
 struct Terminal {
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     tty: tokio::io::unix::AsyncFd<std::fs::File>,
+    #[cfg(target_os = "macos")]
+    tty: std::fs::File,
 }
 #[cfg(windows)]
 mod windows;
@@ -39,13 +41,15 @@ impl Terminal {
         #[cfg(unix)]
         let tty = {
             use std::os::unix::fs::OpenOptionsExt;
-            let file = std::fs::OpenOptions::new()
+            std::fs::OpenOptions::new()
                 .read(true)
                 .custom_flags(libc::O_NONBLOCK)
                 .open("/dev/tty")
-                .context("open the controlling terminal")?;
-            tokio::io::unix::AsyncFd::new(file)?
+                .context("open the controlling terminal")?
         };
+        #[cfg(target_os = "linux")]
+        let tty =
+            tokio::io::unix::AsyncFd::new(tty).context("register the controlling terminal")?;
         Ok(Self {
             #[cfg(unix)]
             tty,
@@ -63,20 +67,23 @@ impl Terminal {
 
     #[cfg(unix)]
     async fn read_line(&self) -> Result<String> {
-        use std::io::Read;
         let mut buffer = vec![0; talos_core::computer::MAX_REQUEST_BYTES + 1];
-        loop {
+        #[cfg(target_os = "linux")]
+        let length = loop {
+            use std::io::Read;
             let mut ready = self.tty.readable().await?;
-            let Ok(length) = ready.try_io(|file| file.get_ref().read(&mut buffer)) else {
-                continue;
-            };
-            buffer.truncate(length?);
-            ensure!(
-                buffer.pop() == Some(b'\n') && !buffer.contains(&b'\n'),
-                "expected one complete terminal line"
-            );
-            return String::from_utf8(buffer).context("expected UTF-8 input");
-        }
+            if let Ok(result) = ready.try_io(|file| file.get_ref().read(&mut buffer)) {
+                break result?;
+            }
+        };
+        #[cfg(target_os = "macos")]
+        let length = read_darwin_tty(&self.tty, &mut buffer).await?;
+        buffer.truncate(length);
+        ensure!(
+            buffer.pop() == Some(b'\n') && !buffer.contains(&b'\n'),
+            "expected one complete terminal line"
+        );
+        String::from_utf8(buffer).context("expected UTF-8 input")
     }
 
     async fn confirm(&self, details: &str) -> Result<bool> {
@@ -90,6 +97,22 @@ impl Terminal {
             .await
             .context("confirmation expired")??
             == code)
+    }
+}
+
+// Darwin can reject kqueue registration on /dev/tty with EINVAL. Read the
+// dedicated O_NONBLOCK descriptor in the calling future so cancellation leaves
+// no reader behind to consume the next prompt. See ADR-158.
+#[cfg(all(unix, any(target_os = "macos", test)))]
+async fn read_darwin_tty(mut tty: &std::fs::File, buffer: &mut [u8]) -> io::Result<usize> {
+    use std::io::Read;
+    loop {
+        match tty.read(buffer) {
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                tokio::time::sleep(Duration::from_millis(15)).await;
+            }
+            result => return result,
+        }
     }
 }
 

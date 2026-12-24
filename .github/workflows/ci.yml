@@ -294,6 +294,8 @@ jobs:
           path: target/computer-producer
       - name: Build the pinned peer and exercise private no-device sessions
         env:
+          # The pinned producer compares cargo tree output with a plain-text notice inventory.
+          CARGO_TERM_COLOR: never
           COMPUTER_TARGET: ${{ matrix.target }}
         run: python -B scripts/accept_computer_host.py
 

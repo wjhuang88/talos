@@ -17,7 +17,7 @@ Status: Review
 | Governance Claim PR | #1493 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested this host implementation and coordinated handoff and delegated verified merges. Require independent security, technical and API reviews, current checks and a separate decision under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1494 |
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Verify both native hosts without desktop actions and regress Linux. Supply the host revision and commands to plugin #10 for device checks and publication. |
 
@@ -45,3 +45,12 @@ The claim merged at `977d10e4cf5264739f5b4ce383bb1352e91b11cf`. The producer con
 - With Rust 1.99.0, locked xwin checks including tests and Clippy passed for Windows MSVC. The isolated Computer feature passed separately. Apple Silicon cross-checks covered the Darwin identity and Unix profile modules only. Linux passed eight archive tests, 26 isolated host and inventory tests, eleven CLI unit checks, two entry tests and the TUI, original-invocation and transport regressions. The independent native review required bounded cleanup after suspended creation, checked variable-length SIDs and permanent withdrawal on observed session loss during approval. Verified the corrections before adding the reviewed files to the native source inventory.
 - In disposable Linux sessions, verified private download and cache reuse, explicit selection, refusal, target loss, focus withdrawal, interruption, session replacement, one authorized Unicode write with independent GTK readback, consumed references and pending recovery without replay. Tested a three-page 11,115-byte replacement and both textual tool protocols. A late Enter after expiry caused no write or pending record. The x86_64 musl host rejected the GNU package and kept chat usable. Checked the new no-device driver against the installed GNU binary with the local bus and isolated home. Terminal automation belongs only to the CI fixture.
 - Remaining gate for this candidate is independent review and checks of the submitted revision. Native jobs install the host, use an owned process, check refusal, capabilities, open, close, stop, teardown, target loss and ordinary TUI selection with no model turn. They perform no window inventory or device action. Do not claim interactive Windows or macOS operation from those runs. Hand off the verified revision to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Windows logoff remains with [#1267](https://github.com/wjhuang88/talos/issues/1267).
+
+## Native validation follow-up
+
+The first revision of [#1494](https://github.com/wjhuang88/talos/pull/1494), `ccb0b295`, passed local preflight and the [five Test Kit builds](https://github.com/wjhuang88/talos/actions/runs/51488133703). Static verification of all five archives and records passed. In isolation, two Linux hosts and the x86_64 musl Kit agreed on the five targets. They rejected all 105 checks with a different target or damaged bytes. These results did not establish installed native compatibility.
+
+- [Apple Silicon](https://github.com/wjhuang88/talos/actions/runs/51488133713/job/159118574277) stopped before its first prompt with EINVAL. [ADR-158](../decisions/158-computer-platforms.md#controlling-terminal-on-macos) records the change to cancellable, nonblocking terminal reads. Exercised a timeout, refusal, acceptance and a fresh line in an isolated pseudo-terminal on Linux. Cross-checked the terminal code separately with Apple Silicon Clippy. The native jobs must still exercise the installed CLI.
+- [Windows](https://github.com/wjhuang88/talos/actions/runs/51488133713/job/159118574261) stopped when the producer checked its license inventory. Reproduced 21 observed entries for 20 dependencies with forced Cargo color. Only the duplicate marker for windows-core differed. With color disabled for this build step, all 20 Windows and 16 macOS entries match their respective lists. The producer source, inventories and exact comparisons stay unchanged.
+
+Repeat the full candidate gates, independent reviews and handoff. Neither a static inspection nor a successful direct exchange substitutes for the installed session.
