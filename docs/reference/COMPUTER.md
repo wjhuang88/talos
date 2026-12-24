@@ -1,6 +1,6 @@
 # Use a local Computer session
 
-A source build can run a matching local helper for one application on Linux, Windows or macOS. A helper can replace the entire value of an accessible editable control. Use an isolated test application first. The ordinary CLI, TUI, Desktop and SDK defaults leave Computer disabled. The public v0.12.0-preview.4 predates both entry points. Build the CLI with `cargo build --locked -p talos-cli --bin talos` and use that binary for the commands below.
+Talos v0.12.0-preview.5 can run a matching local helper for one application on Linux, Windows or macOS. A helper can replace the entire value of an accessible editable control. Use an isolated test application first. The ordinary CLI, TUI, Desktop and SDK defaults leave Computer disabled. [Install the preview](../../README.md#install) with its full version. The default stable release predates these commands.
 
 ## Choose a matching build
 
@@ -18,7 +18,7 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 
 ## Use Computer in chat
 
-Start the source build in a real terminal, for example with `target/debug/talos --tui`. Configure a model that supports intact, original tool arguments. Keep the local desktop session, application and native code under your control. There is no new interpreter or server to install.
+Start `talos --tui` in a real terminal. Configure a model that supports intact, original tool arguments. Keep the local desktop session, application and native code under your control. There is no new interpreter or server to install.
 
 1. Enter `/computer status` to check this conversation without downloading or enumerating processes. Wait for any running turn to finish. For a local package enter `/computer enable SHA256 PATH`, replacing the digest and absolute path. On Windows, for example, the path can be `C:\Packages\talos-computer-0.1.0-x86_64-pc-windows-msvc.tbnd`. Give the path literally, without quoting, even for spaces.
 2. For a [supported Linux download](#linux-downloads), enter `/computer enable` without arguments. Review the release URL, byte count and SHA-256 before allowing the first download. A complete matching private copy works offline. A missing GitHub attachment or failed check stops setup. No other release, mirror or executable is tried.

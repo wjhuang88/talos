@@ -38,9 +38,9 @@ Talos 是一个 Rust 原生的本地编码 Agent，面向希望在自己机器�
 运行时的开发者。它提供终端 UI、模型提供商适配、会话历史、内置编码工具、显式权限控制、
 运行时 Skills、MCP/RPC 集成和项目治理支持，同时保持默认本地、边界清晰、可审计。
 
-当前工作区面向 [`v0.12.0-preview.4` 预览版](docs/releases/v0.12.0-preview.4.md)。
-本版修复了重开会话时遗漏并行工具调用和结果的问题。即使第一个调用的参数较长，
-或参数里包含 Markdown 围栏，也能恢复已保存的调用和结果。旧记录无需转换，也无需重跑工具。
+当前工作区面向 [`v0.12.0-preview.5` 预览版](docs/releases/v0.12.0-preview.5.md)。
+在终端输入框中，可以把图片拖到文字之间。要试用 [Computer](docs/reference/COMPUTER.md)，
+请先选择一个应用，再逐项确认操作。Computer 默认关闭。
 
 `main` 上的安装器默认选择[最新稳定版](https://github.com/wjhuang88/talos/releases/latest)。
 试用预览版时，请先在 [GitHub Releases](https://github.com/wjhuang88/talos/releases)
@@ -73,7 +73,7 @@ CLI fork 从同一捕获历史分页暂存原字节，并在取消时清理未�
 
 ## 当前 Release 边界
 
-`v0.12.0-preview.4` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
+`v0.12.0-preview.5` 适合本地开发者在自己机器上使用，并由操作者审查工具动作和配置。它还不是远程多用户服务、
 插件市场、浏览器自动化控制面或自主后台守护进程。
 
 本次预览版包含以下能力。
@@ -139,12 +139,12 @@ iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.4 sh
+  | TALOS_VERSION=v0.12.0-preview.5 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.4'
+$env:TALOS_VERSION = 'v0.12.0-preview.5'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -190,8 +190,8 @@ cargo install talos-cli --bin talos --locked
 第二条命令用于安装可选的独立测试工具。
 
 ```bash
-cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.4'
-cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.4'
+cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.5'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.5'
 ```
 
 要从本地源码安装，请运行以下命令。
@@ -291,7 +291,7 @@ Talos 通过 Rust 库和包内的 WASM 模块提供语言支持，
 还可用 [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
 离线检查模拟消息记录。本版独立 Test Kit 也支持该检查。
 
-要在[当前 TUI 对话中使用 Computer](docs/reference/COMPUTER.md#use-computer-in-chat)，请从当前源码构建 Talos，用 `talos diagnostics computer` 查看匹配的目标平台。
+要在[当前 TUI 对话中使用 Computer](docs/reference/COMPUTER.md#use-computer-in-chat)，请安装本预览版，用 `talos diagnostics computer` 查看匹配的目标平台。
 Linux、Windows x64 MSVC 和两种 Mac 架构都可输入 `/computer enable SHA256 PATH`，填写独立核对的整包摘要和本地可信包的绝对路径。
 在 Linux 的 x86_64 和 ARM64 musl 构建，以及 x86_64 GNU 构建中，直接输入 `/computer enable` 即可核对并确认[下载匹配的 GitHub Release 包](docs/reference/COMPUTER.md#linux-downloads)。
 下载不会授予桌面操作权限。再次使用时，Talos 会离线复核已缓存的包。
@@ -299,7 +299,7 @@ Windows UI 自动化和 macOS 辅助功能的真机验收与发版由[插件仓 
 
 选择一个应用并确认原生程序后，可请求替换可编辑控件的整段文本。程序以你的权限运行，每次操作都要单独批准。
 用 `/computer status` 查看状态，`/computer disable` 停用。独立终端入口见 `talos computer session --help`。
-两种入口均默认关闭，v0.12.0-preview.4 尚未包含此功能。若写入回执丢失，请先自行检查应用、确认旧进程已退出，再运行 `talos computer recover`。
+两种入口均默认关闭。若写入回执丢失，请先自行检查应用、确认旧进程已退出，再运行 `talos computer recover`。
 
 已有[签名离线仓库](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle)时，可给 `bundle verify`、`install` 或 `rollback` 加上 `--native`。
 Talos 按当前构建的操作系统、处理器和 ABI 自动选包。确认安装后只保存完整的 `.tbnd`，不解包、不运行程序。
@@ -646,7 +646,7 @@ talos explore ingest --file README.md --title "项目说明"
 talos explore search --query "会话管理" --limit 10
 ```
 
-### TUI 行内图片（未发布）
+### TUI 行内图片
 
 选择确认支持图片输入的模型。在会话空闲时，把光标放在想插图的位置，拖入本地图片或单独粘贴图片路径。出现 `[Checking]` 后可以继续打字。工作区外的文件需要获得对应路径的读取授权。看到彩色编号后，按 Enter 发送。
 
@@ -701,7 +701,7 @@ TUI 中可用的斜杠命令：
 | `/copy last` | 复制上一条助手消息到剪贴板 |
 | `/copy all` | 复制完整对话记录到剪贴板 |
 | `/export <path>` | 导出对话记录到文件（需权限批准） |
-| `/computer enable`、`/computer status`、`/computer disable` | 在当前对话选择一个本地应用，查看状态或停用 Computer（源码版） |
+| `/computer enable`、`/computer status`、`/computer disable` | 在当前对话选择一个本地应用，查看状态或停用 Computer |
 | `/new` | 开始新会话（保留旧会话） |
 | `/resume` | 列出当前工作区内其他非空可恢复会话；`/resume <N>` 按序号选择，`/resume <UUID>` 也仅接受该过滤后列表中的会话 |
 | `/fork` | 分叉当前会话（将历史记录克隆到子会话） |
@@ -1046,7 +1046,7 @@ GitHub Release 工作流由 tag 触发：
 创建 tag 前，请运行与 CI 和 Release workflow 相同的预检：
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.4
+./scripts/release_preflight.sh v0.12.0-preview.5
 ```
 
 仓库通过 `rust-toolchain.toml` 固定 Rust/Clippy 工具链；不要使用其他工具链直接发布。
@@ -1055,7 +1055,7 @@ GitHub Release 工作流由 tag 触发：
 
 post-v0.2.0 加固素材集中在
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md)。实际可用下载以 GitHub Releases 为准。
-兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.4.md)。
+兼容性变化见[预览版说明](docs/releases/v0.12.0-preview.5.md)。
 
 ## 项目状态
 
