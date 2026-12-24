@@ -1,6 +1,8 @@
 # COMPUTER-004 Fetch the matching Computer package on Linux musl
 
-Status: Review
+Status: Complete
+
+Completion Commit: e3a2384b7cf68796823d6f4ef83690efbea39b3d
 
 Product Story · [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I415](../../iterations/I415-computer-musl.md) · No parent
 
@@ -8,7 +10,7 @@ Product Story · [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I41
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I415 fetch the exact qualified Linux musl Computer package on explicit TUI request |
@@ -16,12 +18,12 @@ Product Story · [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I41
 | Source Issue | #1496 |
 | Governance Claim PR | #1497 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested a working Computer flow via GitHub Releases and delegated verified merges. Require independent security, technical and API review, applicable CI and a separate decision under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, security and API reviews](https://github.com/wjhuang88/talos/pull/1498#issuecomment-8023254351) approved `f07af549`. The [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1498#issuecomment-8024146290) is separate under the shared account. |
+| Implementation PR | #1498 |
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Demonstrate target selection on both Linux musl builds, explicit acquisition, offline reuse, failure handling and Linux x64 session behavior. Verify the merged host and synchronize the producer. |
 
-Ownership and activation take effect only when [#1497](https://github.com/wjhuang88/talos/pull/1497) reaches main.
+[#1497](https://github.com/wjhuang88/talos/pull/1497) established ownership and activation on main. The merged implementation and validation are recorded below.
 
 ## Outcome
 
@@ -45,6 +47,10 @@ The Linux archives in the Talos release workflow use musl. With an existing [mat
 4. Exercise both native musl targets with controlled transport and diagnostics. On Linux x64 check actual GitHub retrieval without dispatch and an offline session with an independently reproduced matching local build. Verify a single write by independent readback, explicit denial, pending recovery without replay and chat availability after failure.
 5. Keep release and desktop implementation with [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). No automatic enablement, device expansion, new interpreter, public API or trust change, signing work, alternate distribution or host release. Update README, README.zh-CN, [Computer](../../reference/COMPUTER.md), [local bundles](../../reference/LOCAL-BUNDLES.md), the iteration, indexes, Board and Issue matrix.
 
-## Implementation under review
+## Implementation
 
-The [consumer](../../../crates/talos-cli/src/bundle/computer.rs) now uses one target selection for the diagnostic, download preview, transport and private cache. [Local validation](../../iterations/I415-computer-musl.md#local-validation) includes installed Linux x64 binaries, actual GitHub retrieval without execution and a separately rebuilt matching helper for isolated use. Both native musl jobs and the existing Windows and macOS checks must pass before closure. No new release or runtime dependency.
+The [consumer](../../../crates/talos-cli/src/bundle/computer.rs) now uses one target selection for the diagnostic, download preview, transport and private cache. [Local validation](../../iterations/I415-computer-musl.md#local-validation) includes installed Linux x64 binaries, actual GitHub retrieval without execution and a separately rebuilt matching helper for isolated use. All five native jobs passed. The CLI needs no extra runtime tools.
+
+## Accepted download
+
+[#1498](https://github.com/wjhuang88/talos/pull/1498) merged at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). The [verified host results](../../iterations/I415-computer-musl.md#verified-merge) cover both native Linux musl targets, actual x64 retrieval and an offline session with an identical local rebuild. Follow [Linux downloads](../../reference/COMPUTER.md#linux-downloads) in a current source build. This change did not publish a host release or grant desktop access.
