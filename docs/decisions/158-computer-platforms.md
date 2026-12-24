@@ -1,6 +1,6 @@
 # ADR-158 Supervise the selected Computer helper on Windows and macOS
 
-Status: Proposed for acceptance with [I413](../iterations/I413-computer-platforms.md) in Pending.
+Status: Proposed for acceptance with [I413](../iterations/I413-computer-platforms.md) in #1493.
 
 ## Why
 

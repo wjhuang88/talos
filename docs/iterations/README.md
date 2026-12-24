@@ -1,4 +1,4 @@
-[I413](I413-computer-platforms.md) / [COMPUTER-003](../backlog/active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) · Planned on merge of Pending. The [selection record](I413-computer-platforms.md#selection-on-2026-12-24) keeps other assignments unchanged.
+[I413](I413-computer-platforms.md) / [COMPUTER-003](../backlog/active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) · Active on merge of #1493. The [selection record](I413-computer-platforms.md#selection-on-2026-12-24) keeps other assignments unchanged.
 
 [I412](I412-tui-computer.md) / [COMPUTER-002](../backlog/active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) is **Complete** for Linux x86_64 GNU in [#1490](https://github.com/wjhuang88/talos/pull/1490) at [`78570d5a`](https://github.com/wjhuang88/talos/commit/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e). The [selection record](I412-tui-computer.md#selection-on-2026-12-23) keeps other assignments unchanged.
 

@@ -1,6 +1,6 @@
 # COMPUTER-003 Managed Computer host for Windows and macOS
 
-Status: Ready
+Status: In Progress
 
 Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](../../iterations/I413-computer-platforms.md) · No parent
 
@@ -8,13 +8,13 @@ Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I41
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I413 Windows and macOS Computer local package, application identity, supervised session, CLI, TUI and recovery |
 | Claimed At | 2026-12-24 |
 | Source Issue | #1492 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1493 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested this host implementation and coordinated handoff and delegated verified merges. Require independent security, technical and API reviews, current checks and a separate decision under the shared account. |
 | Implementation PR | Not started |

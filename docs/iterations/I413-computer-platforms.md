@@ -1,6 +1,6 @@
 # I413 Computer host on Windows and macOS
 
-Status: Planned
+Status: Active
 
 [COMPUTER-003](../backlog/active/COMPUTER-003-platform-host.md) · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [ADR-158](../decisions/158-computer-platforms.md)
 
@@ -8,13 +8,13 @@ Status: Planned
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I413 Windows and macOS Computer local package, application identity, supervised session, CLI, TUI and recovery |
 | Claimed At | 2026-12-24 |
 | Source Issue | #1492 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1493 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested this host implementation and coordinated handoff and delegated verified merges. Require independent security, technical and API reviews, current checks and a separate decision under the shared account. |
 | Implementation PR | Not started |
