@@ -1,20 +1,23 @@
-//! The sole process owner. Signal the group only while its leader is unreaped.
+//! One private protocol with a Unix process group or a Windows Job.
 use super::{Approval, Profile, Target};
+#[cfg(windows)]
+use crate::process_boundary::computer::Child;
+#[cfg(unix)]
 use crate::process_boundary::{
     apply_process_hardening, isolate_terminal_input, signal_process_group,
 };
+#[cfg(unix)]
 use std::{
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs, io,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
     process::Stdio,
-    sync::Arc,
-    time::Duration,
 };
+use std::{fs::OpenOptions, io::Write, sync::Arc, time::Duration};
 use talos_plugin::archive::{ComputerProtocol, ComputerReply};
+#[cfg(unix)]
+use tokio::process::{Child, Command};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    process::{Child, Command},
     sync::watch,
     time::{Instant, timeout},
 };
@@ -24,6 +27,7 @@ type Result<T> = std::result::Result<T, ()>;
 
 /// Check the existing embedding process before spawning. Embedders must not
 /// concurrently introduce inheritable descriptors during this operation.
+#[cfg(target_os = "linux")]
 fn private_descriptors() -> io::Result<()> {
     for entry in fs::read_dir("/proc/self/fdinfo")? {
         let entry = entry?;
@@ -45,10 +49,56 @@ fn private_descriptors() -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn private_descriptors() -> io::Result<()> {
+    // Refuse a truncated snapshot. As on Linux the embedding host must not
+    // introduce inheritable descriptors concurrently with launch.
+    let mut fds = vec![
+        libc::proc_fdinfo {
+            proc_fd: -1,
+            proc_fdtype: 0
+        };
+        16_384
+    ];
+    let capacity = size_of_val(fds.as_slice());
+    // SAFETY: the array is aligned for proc_fdinfo and sized in bytes.
+    let bytes = unsafe {
+        libc::proc_pidinfo(
+            std::process::id() as i32,
+            libc::PROC_PIDLISTFDS,
+            0,
+            fds.as_mut_ptr().cast(),
+            capacity as i32,
+        )
+    };
+    if bytes <= 0
+        || bytes as usize >= capacity
+        || !(bytes as usize).is_multiple_of(size_of::<libc::proc_fdinfo>())
+    {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    fds.truncate(bytes as usize / size_of::<libc::proc_fdinfo>());
+    for entry in fds {
+        if entry.proc_fd <= 2 {
+            continue;
+        }
+        // SAFETY: F_GETFD only inspects an integer descriptor. A concurrent
+        // close can report EBADF and introduces no inheritance.
+        let flags = unsafe { libc::fcntl(entry.proc_fd, libc::F_GETFD) };
+        if flags == -1 && io::Error::last_os_error().raw_os_error() == Some(libc::EBADF) {
+            continue;
+        }
+        if flags < 0 || flags & libc::FD_CLOEXEC == 0 {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+    }
+    Ok(())
+}
+
 pub(super) struct Peer {
     child: Option<Child>,
     wire: ComputerProtocol,
-    _directory: tempfile::TempDir,
+    directory: Option<tempfile::TempDir>,
     profile: Arc<Profile>,
     reaped: watch::Sender<Option<bool>>,
 }
@@ -62,51 +112,86 @@ impl Peer {
         reaped: watch::Sender<Option<bool>>,
         approval: &Approval<'_>,
     ) -> Result<Self> {
-        let directory = tempfile::Builder::new()
-            .prefix("run-")
-            .permissions(fs::Permissions::from_mode(0o700))
-            .tempdir_in(&profile.root)
-            .map_err(|_| ())?;
-        let program = directory.path().join("helper");
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("run-");
+        #[cfg(unix)]
+        builder.permissions(fs::Permissions::from_mode(0o700));
+        let directory = builder.tempdir_in(&profile.root).map_err(|_| ())?;
+        let program = directory.path().join(if cfg!(windows) {
+            "helper.exe"
+        } else {
+            "helper"
+        });
         {
-            let mut file = OpenOptions::new()
+            let mut options = OpenOptions::new();
+            #[cfg(unix)]
+            options.mode(0o700);
+            #[cfg(windows)]
+            options.read(true);
+            let mut file = options
                 .create_new(true)
                 .write(true)
-                .mode(0o700)
                 .open(&program)
                 .map_err(|_| ())?;
+            #[cfg(windows)]
+            super::profile::check_staging(directory.path(), &file).map_err(|_| ())?;
             file.write_all(&image)
                 .and_then(|()| file.sync_all())
                 .map_err(|_| ())?;
         }
         let wire =
             ComputerProtocol::new(uuid::Uuid::new_v4().simple().to_string()).map_err(|_| ())?;
-        let mut command = Command::new(&program);
-        command
-            .env_clear()
-            .env("DBUS_SESSION_BUS_ADDRESS", &target.address)
-            .current_dir(directory.path())
-            .arg("--session")
-            .arg(target.app.pid.to_string())
-            .kill_on_drop(true)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        isolate_terminal_input(&mut command, true);
-        apply_process_hardening(&mut command);
-        private_descriptors().map_err(|_| ())?;
-        if !target.app.live() || !approval.live() {
-            return Err(());
-        }
-        let child = command.spawn().map_err(|_| ())?;
+        #[cfg(unix)]
+        let child = {
+            let mut command = Command::new(&program);
+            command
+                .env_clear()
+                .current_dir(directory.path())
+                .arg("--session")
+                .arg(target.app.pid.to_string())
+                .kill_on_drop(true)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            #[cfg(target_os = "linux")]
+            command.env("DBUS_SESSION_BUS_ADDRESS", &target.address);
+            isolate_terminal_input(&mut command, true);
+            apply_process_hardening(&mut command);
+            private_descriptors().map_err(|_| ())?;
+            if !target.app.live() || !approval.live() {
+                return Err(());
+            }
+            command.spawn().map_err(|_| ())?
+        };
+        #[cfg(windows)]
+        let child = {
+            // Even a panic after process creation must not report success.
+            reaped.send_replace(Some(false));
+            let mut exited = true;
+            match Child::launch(
+                &program,
+                directory.path(),
+                target.app.pid,
+                &mut exited,
+                || target.app.live() && approval.live(),
+            ) {
+                Ok(child) => child,
+                Err(_) => {
+                    let clean = directory.close().is_ok();
+                    reaped.send_replace(Some(exited && clean));
+                    return Err(());
+                }
+            }
+        };
         let peer = Self {
             child: Some(child),
             wire,
-            _directory: directory,
+            directory: Some(directory),
             profile,
             reaped,
         };
         peer.reaped.send_replace(None);
-        // No later opening or relaunch can use this file.
+        // Windows must retain the image until the Job has exited.
+        #[cfg(unix)]
         fs::remove_file(&program).map_err(|_| ())?;
         Ok(peer)
     }
@@ -116,6 +201,7 @@ impl Peer {
         let output = child.stdout.as_mut().ok_or(())?;
         let input = child.stdin.as_mut().ok_or(())?;
         input.write_all(frame).await.map_err(|_| ())?;
+        input.flush().await.map_err(|_| ())?;
         let size = output.read_u32().await.map_err(|_| ())? as usize;
         if !(1..=self.wire.limit()).contains(&size) {
             return Err(());
@@ -168,7 +254,11 @@ impl Peer {
         if let Ok(cancel) = self.wire.cancel(Instant::now() >= limit)
             && let Some(input) = self.child.as_mut().and_then(|child| child.stdin.as_mut())
         {
-            let _ = timeout(Duration::from_millis(30), input.write_all(&cancel)).await;
+            let _ = timeout(Duration::from_millis(30), async {
+                input.write_all(&cancel).await?;
+                input.flush().await
+            })
+            .await;
         }
         Err(())
     }
@@ -194,7 +284,11 @@ impl Peer {
             }
             let status = child.wait().await.map_err(|_| ())?;
             self.child.take();
-            self.reaped.send_replace(Some(true));
+            let clean = self.directory.take().is_some_and(|dir| dir.close().is_ok());
+            self.reaped.send_replace(Some(clean));
+            if !clean {
+                return Err(());
+            }
             if status.success() { Ok(()) } else { Err(()) }
         })
         .await
@@ -207,6 +301,7 @@ impl Drop for Peer {
         let Some(mut child) = self.child.take() else {
             return;
         };
+        #[cfg(unix)]
         if let Some(id) = child.id().and_then(|id| i32::try_from(id).ok()) {
             let _ = signal_process_group(id, libc::SIGKILL);
         }
@@ -217,15 +312,18 @@ impl Drop for Peer {
         };
         let reaped = self.reaped.clone();
         let profile = self.profile.clone();
+        let directory = self.directory.take();
         runtime.spawn(async move {
             let ok = matches!(timeout(CLEANUP, child.wait()).await, Ok(Ok(_)));
-            reaped.send_replace(Some(ok));
+            drop(child);
+            let clean = directory.is_some_and(|dir| dir.close().is_ok());
+            reaped.send_replace(Some(ok && clean));
             drop(profile);
         });
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use tokio_util::sync::CancellationToken;
@@ -252,7 +350,7 @@ mod tests {
         Peer {
             child: Some(child),
             wire: ComputerProtocol::new(uuid::Uuid::new_v4().simple().to_string()).expect("wire"),
-            _directory: tempfile::tempdir().expect("temporary directory"),
+            directory: Some(tempfile::tempdir().expect("temporary directory")),
             profile,
             reaped: watch::channel(None).0,
         }
@@ -323,7 +421,14 @@ mod tests {
                 .expect("bounded")
                 .expect("cleanup");
             assert_eq!(*observed, Some(true));
+            #[cfg(target_os = "linux")]
             assert!(!std::path::Path::new(&format!("/proc/{id}")).exists());
+            #[cfg(target_os = "macos")]
+            {
+                // SAFETY: signal zero only checks existence of our former child.
+                assert_eq!(unsafe { libc::kill(id as i32, 0) }, -1);
+                assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
+            }
             assert_eq!(profile.pending().expect("check pending"), mode == "panic");
             drop(writer);
         }

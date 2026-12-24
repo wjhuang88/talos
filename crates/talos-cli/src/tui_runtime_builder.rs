@@ -257,7 +257,7 @@ impl TuiRuntimeBuilder {
 
         // Reserve the protected name after loading other sources. Never
         // replace an explicit embedding or let a second tool impersonate it.
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
         let computer = if self.computer.is_none() {
             Some(crate::computer::tui::Binding::reserve(&mut registry)?)
         } else {
@@ -361,7 +361,7 @@ impl TuiRuntimeBuilder {
             runtime_config,
             runtime_skills,
             plugins: SessionPlugins {
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "macos", windows))]
                 computer,
                 retired: Default::default(),
                 languages,
@@ -433,7 +433,7 @@ mod tests {
                 .prepare(&config, session)
                 .await
                 .expect("prepare session");
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos", windows))]
             assert!(
                 prepared.plugins.computer.is_none(),
                 "do not override an embedding"

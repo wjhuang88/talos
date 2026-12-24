@@ -21,7 +21,7 @@
 //! - `image`: validated image reading; also enables `file-read`.
 //! - `code-intelligence`: symbol tools backed by tree-sitter grammars.
 //! - `computer`: host admission for explicitly supplied desktop executors.
-//! - `computer-helper`: add the Linux local Computer session supervisor.
+//! - `computer-helper`: add the local Computer supervisor for Linux, Windows and macOS.
 //! - `coding`: all capability features used by the Talos CLI product.
 //!
 //! Cargo features control which code and dependencies are compiled. They never
@@ -81,7 +81,10 @@ pub mod image_validation;
     feature = "shell",
     feature = "git",
     all(windows, feature = "project-management"),
-    all(target_os = "linux", feature = "computer-helper")
+    all(
+        any(target_os = "linux", target_os = "macos", windows),
+        feature = "computer-helper"
+    )
 ))]
 mod process_boundary;
 #[cfg(feature = "shell")]

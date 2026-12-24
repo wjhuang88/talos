@@ -1,6 +1,6 @@
 # COMPUTER-003 Managed Computer host for Windows and macOS
 
-Status: In Progress
+Status: Review
 
 Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](../../iterations/I413-computer-platforms.md) · No parent
 
@@ -21,7 +21,7 @@ Product Story · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I41
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Verify both native hosts without desktop actions and regress Linux. Supply the host revision and commands to plugin #10 for device checks and publication. |
 
-The proposed claim and activation take effect only when the final record reaches main.
+The [claim and activation](https://github.com/wjhuang88/talos/pull/1493) took effect on main at `977d10e4cf5264739f5b4ce383bb1352e91b11cf`.
 
 ## Outcome
 
@@ -38,3 +38,11 @@ An operator on Windows x86_64 MSVC or macOS arm64 or x86_64 can use a matching, 
 ## Required reads
 
 [ADR-158](../../decisions/158-computer-platforms.md), [ADR-155](../../decisions/155-computer-session.md), [ADR-156](../../decisions/156-tui-computer.md), [ADR-068](../../decisions/068-windows-job-object-process-ownership.md), [I412](../../iterations/I412-tui-computer.md) and [producer handoff](https://github.com/wjhuang88/talos-plugins/pull/157). Keep UI Automation, Accessibility, native packaging, interactive device readback and publication with [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Windows logoff remains with [#1267](https://github.com/wjhuang88/talos/issues/1267). No general loader, production trust, automatic new download targets, global input, screenshots, Desktop UI changes, interpreter or release.
+
+## Session lifetime clarification
+
+The [producer candidate](https://github.com/wjhuang88/talos-plugins/pull/159) confirmed the same protocol. Check for loss of the active OS session during idle time and pending calls as well as at admission. Revoke on observed lock, logout, disconnection or identity change. Verify cleanup without a second dispatch. Device access still needs the producer's own checks at the action boundary.
+
+## Local candidate
+
+The [I413 execution record](../../iterations/I413-computer-platforms.md#local-validation) covers the shared CLI and chat paths, private process ownership and restart behavior. Verify the exact submitted revision on all three native targets before closing. The [Linux musl preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl) arrived during implementation. It can already be selected as an explicit local package. Keep its built-in retrieval separate from this implementation, which preserves Linux behavior.

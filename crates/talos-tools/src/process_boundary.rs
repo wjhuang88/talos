@@ -18,9 +18,15 @@ mod windows_environment;
 #[cfg(windows)]
 mod windows_cwd;
 
+#[cfg(all(windows, feature = "computer-helper"))]
+pub(crate) mod computer;
+
 #[cfg(any(
     all(feature = "shell", not(windows)),
-    all(target_os = "linux", feature = "computer-helper")
+    all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "computer-helper"
+    )
 ))]
 use std::process::Stdio;
 
@@ -59,7 +65,10 @@ use talos_core::background_job::{
 /// opening Talos's controlling terminal through `/dev/tty`.
 #[cfg(any(
     all(feature = "shell", not(windows)),
-    all(target_os = "linux", feature = "computer-helper")
+    all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "computer-helper"
+    )
 ))]
 pub(crate) fn isolate_terminal_input(cmd: &mut Command, pipe_stdin: bool) {
     if pipe_stdin {
@@ -87,7 +96,13 @@ pub(crate) fn isolate_terminal_input(cmd: &mut Command, pipe_stdin: bool) {
 /// Applies the same resource hardening used by the foreground shell boundary.
 #[cfg(all(
     unix,
-    any(feature = "git", all(feature = "computer-helper", target_os = "linux"))
+    any(
+        feature = "git",
+        all(
+            feature = "computer-helper",
+            any(target_os = "linux", target_os = "macos")
+        )
+    )
 ))]
 pub(crate) fn apply_process_hardening(cmd: &mut Command) {
     apply_resource_hardening(cmd, 2_u64 * 1024 * 1024 * 1024, false, None);
@@ -247,7 +262,10 @@ impl BackgroundProcessControl for UnixProcessGroupControl {
 
 #[cfg(any(
     all(unix, feature = "shell"),
-    all(target_os = "linux", feature = "computer-helper")
+    all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "computer-helper"
+    )
 ))]
 pub(crate) fn signal_process_group(pgid: i32, signal: i32) -> Result<(), String> {
     if pgid <= 0 {
@@ -647,14 +665,7 @@ unsafe impl Sync for WindowsJobControl {}
 #[async_trait]
 impl BackgroundProcessControl for WindowsJobControl {
     async fn terminate(&self) -> Result<(), String> {
-        if self.job.is_null() {
-            return Err("Windows Job control has no owned handle".into());
-        }
-        // Termination acceptance is not proof that all descendants have exited.
-        let ok = unsafe { windows_sys::Win32::System::JobObjects::TerminateJobObject(self.job, 1) };
-        if ok == 0 {
-            return Err(last_windows_error("TerminateJobObject"));
-        }
+        self.request_termination()?;
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
         loop {
             if self.active_processes()? == 0 {
@@ -674,6 +685,19 @@ impl BackgroundProcessControl for WindowsJobControl {
 
 #[cfg(windows)]
 impl WindowsJobControl {
+    fn request_termination(&self) -> Result<(), String> {
+        if self.job.is_null() {
+            return Err("Windows Job control has no owned handle".into());
+        }
+        // Termination acceptance is not proof that all descendants have exited.
+        // SAFETY: this control exclusively owns the live, non-null Job handle.
+        let ok = unsafe { windows_sys::Win32::System::JobObjects::TerminateJobObject(self.job, 1) };
+        if ok == 0 {
+            return Err(last_windows_error("TerminateJobObject"));
+        }
+        Ok(())
+    }
+
     fn active_processes(&self) -> Result<u32, String> {
         // NULL queries the calling process's Job, not our owned Job. Reject it
         // explicitly so a missing handle cannot produce unrelated cleanup proof.
@@ -1079,9 +1103,35 @@ fn create_windows_job_native(
     )
 }
 
-#[cfg(windows)]
+#[cfg(all(
+    windows,
+    any(
+        feature = "shell",
+        feature = "project-management",
+        feature = "git",
+        test
+    )
+))]
 fn create_windows_job_native_checked(
+    command: WindowsLaunchCommand,
+    checkpoint: impl FnMut() -> Result<(), String>,
+    #[cfg(test)] hooks: WindowsLaunchTestHooks<'_>,
+) -> Result<WindowsLaunchHandles, String> {
+    create_windows_job_tracked(
+        command,
+        None,
+        checkpoint,
+        #[cfg(test)]
+        hooks,
+    )
+}
+
+#[cfg(windows)]
+fn create_windows_job_tracked(
     mut command: WindowsLaunchCommand,
+    // Only a private Computer peer requires both a detached console and
+    // synchronous proof that a failed launch no longer owns the image.
+    mut private_peer_exited: Option<&mut bool>,
     mut checkpoint: impl FnMut() -> Result<(), String>,
     #[cfg(test)] mut hooks: WindowsLaunchTestHooks<'_>,
 ) -> Result<WindowsLaunchHandles, String> {
@@ -1275,8 +1325,11 @@ fn create_windows_job_native_checked(
             CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
         // ADR-134. GetConsoleWindow takes no inputs. Only inspect its borrowed
         // handle for null. Preserve attached consoles, including pseudoconsoles.
-        if command.non_interactive_tool
-            && windows_sys::Win32::System::Console::GetConsoleWindow().is_null()
+        // ADR-158. A selected Computer peer only communicates over private
+        // pipes and must never attach to the operator's console.
+        if private_peer_exited.is_some()
+            || (command.non_interactive_tool
+                && windows_sys::Win32::System::Console::GetConsoleWindow().is_null())
         {
             flags |= CREATE_NO_WINDOW;
         }
@@ -1298,6 +1351,9 @@ fn create_windows_job_native_checked(
         }
         process = info.hProcess;
         thread = info.hThread;
+        if let Some(exited) = private_peer_exited.as_deref_mut() {
+            *exited = false;
+        }
         #[cfg(test)]
         {
             acquired!(Process, process);
@@ -1390,6 +1446,14 @@ fn create_windows_job_native_checked(
                 #[cfg(not(test))]
                 let _terminated =
                     windows_sys::Win32::System::Threading::TerminateProcess(process, 1);
+                if let Some(exited) = private_peer_exited {
+                    // TerminateProcess is asynchronous. The failed startup
+                    // has not admitted the suspended child to perform work.
+                    // Retain the process handle until the bounded wait ends.
+                    *exited =
+                        windows_sys::Win32::System::Threading::WaitForSingleObject(process, 1000)
+                            == windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+                }
                 #[cfg(test)]
                 let _closed = checked_close!(Process, process);
                 #[cfg(not(test))]

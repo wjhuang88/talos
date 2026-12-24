@@ -1,4 +1,4 @@
-[COMPUTER-003](active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](../iterations/I413-computer-platforms.md) · Active on merge of #1493. Select a local Computer package on Windows or macOS in CLI and TUI. [Required reads](active/COMPUTER-003-platform-host.md#required-reads).
+[COMPUTER-003](active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](../iterations/I413-computer-platforms.md) · Review following #1493. Select a local Computer package on Windows or macOS in CLI and TUI. [Required reads](active/COMPUTER-003-platform-host.md#required-reads).
 
 [COMPUTER-002](active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](../iterations/I412-tui-computer.md) is **Complete** for Linux x86_64 GNU in [#1490](https://github.com/wjhuang88/talos/pull/1490) at [`78570d5a`](https://github.com/wjhuang88/talos/commit/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e). Choose a Linux application and approve Computer operations in ordinary TUI chat. [Required reads](active/COMPUTER-002-tui-session.md#required-reads).
 

@@ -14,7 +14,7 @@ mod protocol;
 pub(crate) use native::read_native;
 #[cfg(all(test, feature = "signed-bundles"))]
 pub(crate) use native::tests::native_fixture;
-pub use native::{inspect_native, read_computer_package};
+pub use native::{computer_target, inspect_native, read_computer_package};
 pub use protocol::computer::{ComputerProtocol, ComputerReply};
 pub use protocol::{ProtocolError, check_protocol};
 #[cfg(test)]

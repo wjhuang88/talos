@@ -49,7 +49,22 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
                 );
             } else {
                 println!(
-                    "Computer tool unavailable: this CLI has no configured desktop executor by default. On Linux, use /computer enable in the TUI or talos computer session --help for local AT-SPI access. Embedding applications can register a ManagedComputerTool with RuntimeBuilder::tool."
+                    "Computer tool unavailable: this CLI has no configured desktop executor by default."
+                );
+                if let Some(target) = talos_plugin::archive::computer_target() {
+                    println!(
+                        "For {target}, use /computer enable SHA256 PATH in the TUI or talos computer session --help for a matching local package."
+                    );
+                    if target == "x86_64-unknown-linux-gnu" {
+                        println!(
+                            "Use /computer enable to request the qualified Linux AT-SPI download."
+                        );
+                    }
+                } else {
+                    println!("This build does not support a local Computer package.");
+                }
+                println!(
+                    "Embedding applications can register a ManagedComputerTool with RuntimeBuilder::tool."
                 );
             }
             Ok(())

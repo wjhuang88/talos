@@ -2,14 +2,14 @@
 use clap::Subcommand;
 use std::path::PathBuf;
 
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+mod session;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 pub(crate) mod tui;
 
 #[derive(Clone, Subcommand)]
 pub(crate) enum ComputerCommand {
-    /// Select a trusted Linux Computer build for one interactive terminal session.
+    /// Select a trusted local Computer build for one interactive terminal session.
     Session {
         /// Absolute path to a trusted local talos-computer 0.1.0 TBND.
         #[arg(long)]
@@ -29,12 +29,12 @@ pub(crate) enum ComputerCommand {
 }
 
 pub(crate) async fn run(command: ComputerCommand) -> anyhow::Result<()> {
-    #[cfg(target_os = "linux")]
-    return linux::run(command).await;
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+    return session::run(command).await;
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = command;
-        anyhow::bail!("managed Computer sessions currently require Linux and AT-SPI")
+        anyhow::bail!("managed Computer sessions are unavailable on this platform")
     }
 }
 
@@ -44,13 +44,13 @@ pub(crate) fn attach(
     notices: tokio::sync::mpsc::UnboundedSender<talos_conversation::UiOutput>,
 ) {
     let (tx, rx) = tokio::sync::mpsc::channel(1);
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     ui.set_computer_handler(tui::handler(route, tx, notices), rx);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = (route, tx, notices);
         ui.set_computer_handler(
-            |_, _| report("Computer currently requires Linux and AT-SPI."),
+            |_, _| report("Computer is unavailable on this platform."),
             rx,
         );
     }

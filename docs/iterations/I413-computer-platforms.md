@@ -1,6 +1,6 @@
 # I413 Computer host on Windows and macOS
 
-Status: Active
+Status: Review
 
 [COMPUTER-003](../backlog/active/COMPUTER-003-platform-host.md) · [#1492](https://github.com/wjhuang88/talos/issues/1492) · [ADR-158](../decisions/158-computer-platforms.md)
 
@@ -21,7 +21,7 @@ Status: Active
 | Last Updated | 2026-12-24 |
 | Handoff / Release Condition | Verify both native hosts without desktop actions and regress Linux. Supply the host revision and commands to plugin #10 for device checks and publication. |
 
-The proposed claim and activation take effect only when the final record reaches main.
+The [claim and activation](https://github.com/wjhuang88/talos/pull/1493) took effect on main at `977d10e4cf5264739f5b4ce383bb1352e91b11cf`.
 
 ## Selection on 2026-12-24
 
@@ -34,3 +34,14 @@ At `22362052d`, the 404 numbered iterations include completed I405, I410, I411 a
 - **Mode and dependencies**. Standard. Deferred host validation tracker is None. Use the pinned Rust toolchain and existing OS facilities. Reuse [#1483](https://github.com/wjhuang88/talos/pull/1483) and [#1490](https://github.com/wjhuang88/talos/pull/1490). The integrated no-device test uses a locally built peer and a live test process. No installed user app or public package is required. Coordinate the matching candidate with [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Record exact provenance when supplied. Device interaction, grants from OS settings and publication are separate producer work.
 - **Checks**. Both governance validators, locked MSVC test cross-check with cargo xwin, native Windows and macOS CI, Linux regressions, installed binary tests, full release preflight, applicable Kit jobs and independent technical, API and security reviews. Require review of the Windows native inventory before refreshing it. Confirm process exit, bounded cancellation, no bypass, no replay and retained restart markers. Keep static checks separate from host and real-device evidence.
 - **Limits and recovery**. The maintainer authorizes isolated main-repository work, status synchronization, PRs and verified merges. No changes to the producer repository, actual user desktop or home, trust policy, production keys or releases. Use bounded builds per LOCAL-DEV. Checkpoint in the owner at stage boundaries. Verify the effective claim, staged changes, current base, head, checks, feedback, decision, parents and tree. On failure stop the affected execution, preserve pending work, repair locally and repeat affected checks. Resume from the last verified commit. Disable the optional entry or revert through review if verification fails. Keep missing host behavior open.
+
+## Execution update on 2026-12-24
+
+The claim merged at `977d10e4cf5264739f5b4ce383bb1352e91b11cf`. The producer confirmed the fixed wire contract at [90bbc7d4](https://github.com/wjhuang88/talos-plugins/commit/90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c). We clarified session loss under acceptance criteria 2 and 3. This in-scope correction covers idle CLI and TUI supervision through a lock or user switch. A console UID alone cannot distinguish a locked screen. ADR-158 records the minimal OS session checks and the additional macOS-only bindings. There is no new desktop operation, trust policy or device acceptance claim.
+
+## Local validation
+
+- Installed the pinned source CLI under a disposable prefix. Its Linux x86_64 GNU build (`277491f3800095c7dc95dca87daee06b72585b17df3f410c6c115bde6d560e1f`) and the Linux musl Kit from [I412](I412-tui-computer.md) independently inspected six packages offline. Both [producer PR](https://github.com/wjhuang88/talos-plugins/actions/runs/51479148017) and [merged source](https://github.com/wjhuang88/talos-plugins/actions/runs/51480671838) have tree `24b797fed0258b8669f35457a48e1f0cce6ffcbf`. The two Apple packages matched across runs. Windows changed from `7caeb6c3` to `27970759`. No downloaded executable ran. The new native CI builds each package afresh from the fixed PR revision and checks that run's own digest.
+- With Rust 1.99.0, locked xwin checks including tests and Clippy passed for Windows MSVC. The isolated Computer feature passed separately. Apple Silicon cross-checks covered the Darwin identity and Unix profile modules only. Linux passed eight archive tests, 26 isolated host and inventory tests, eleven CLI unit checks, two entry tests and the TUI, original-invocation and transport regressions. The independent native review required bounded cleanup after suspended creation, checked variable-length SIDs and permanent withdrawal on observed session loss during approval. Verified the corrections before adding the reviewed files to the native source inventory.
+- In disposable Linux sessions, verified private download and cache reuse, explicit selection, refusal, target loss, focus withdrawal, interruption, session replacement, one authorized Unicode write with independent GTK readback, consumed references and pending recovery without replay. Tested a three-page 11,115-byte replacement and both textual tool protocols. A late Enter after expiry caused no write or pending record. The x86_64 musl host rejected the GNU package and kept chat usable. Checked the new no-device driver against the installed GNU binary with the local bus and isolated home. Terminal automation belongs only to the CI fixture.
+- Remaining gate for this candidate is independent review and checks of the submitted revision. Native jobs install the host, use an owned process, check refusal, capabilities, open, close, stop, teardown, target loss and ordinary TUI selection with no model turn. They perform no window inventory or device action. Do not claim interactive Windows or macOS operation from those runs. Hand off the verified revision to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Windows logoff remains with [#1267](https://github.com/wjhuang88/talos/issues/1267).

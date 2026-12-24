@@ -1,6 +1,6 @@
 # ADR-158 Supervise the selected Computer helper on Windows and macOS
 
-Status: Proposed for acceptance with [I413](../iterations/I413-computer-platforms.md) in #1493.
+Status: Accepted with [I413](../iterations/I413-computer-platforms.md) in [#1493](https://github.com/wjhuang88/talos/pull/1493). The implementation clarification below requires the same independent security and API review.
 
 ## Why
 
@@ -23,3 +23,13 @@ OS facilities are a soft dependency of this opt-in feature. They avoid an extern
 ## Verification and rollback
 
 Exercise the real host, a live same-user test PID and a locally built peer on native runners. Restrict no-device interoperability to handshake, capabilities, open, close and stop. Test rejection, cleanup and uncertain-write recovery independently without touching the user's desktop. Leave interactive UIA and AX qualification and publication to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). On failure revoke the session, retain any pending marker and withhold the affected path. Revert through a reviewed change.
+
+## Implementation clarification for session loss
+
+Extend only the console identity check above. Preserve the existing Linux contract. Check Windows [WTS session information](https://learn.microsoft.com/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfoex_level1_w) for an active, unlocked session. On macOS, a lock can leave the UID of `/dev/console` unchanged. Use [CGSessionCopyCurrentDictionary](https://developer.apple.com/documentation/coregraphics/cgsessioncopycurrentdictionary()) through the already locked `objc2-core-graphics` and `objc2-core-foundation` 0.3.2 OS bindings. Enable only session metadata, string, dictionary and scalar support for the macOS helper feature. This extends the native allowance by one typed view of the retained system session dictionary. Require Core Foundation string keys, type-check individual values and never export the dictionary. No handwritten externs, UI automation, event taps, screen capture or new user-installed runtime. Treat an explicit lock or malformed state as unavailable. `CGSSessionScreenIsLocked` is a supplemental signal, normally absent when unlocked, without a documented delivery guarantee. Check console ownership, login and foreground status independently.
+
+An observed identity or session loss must revoke a live selection and terminate its peer even while idle. Sampling cannot promise detection of an entire lock/unlock transition between checks or stop an already dispatched effect. The producer must check again before accessing the desktop. A missing write receipt remains indeterminate. Test loss with a disposable process and simulated state transitions, never by logging out a real user.
+
+The additive Rust APIs report the exact supported Computer target and enumerate a bounded set of same-user application candidates only upon explicit selection. They issue no grants. Existing injection, static inspection and signed storage keep their contracts.
+
+The no-device CI check runs an installed CLI and ordinary TUI inside disposable terminals. Python 3.14 builds the producer fixture. Windows CI also uses the hash-pinned [pywinpty 3.1.2 wheel](https://pypi.org/project/pywinpty/3.1.2/) to provide a pseudoconsole. The fixture uses a fixed producer revision and its own processes. It never requests a window list, an accessibility action, a model turn or a download in Talos. Neither dependency is linked, distributed or invoked by Talos. The local CLI uses standard Unix terminal handling and the existing Rust console reader on Windows.

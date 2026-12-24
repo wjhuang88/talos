@@ -12,18 +12,22 @@ fn malformed_error_or_interruption_stays_pending_after_restart() {
         "[]",
         "",
     ] {
-        let dir = tempfile::tempdir().expect("home");
-        let profile = Profile::lock(dir.path()).expect("lock");
+        let (_root, dir) = profile::test_home();
+        let profile = Profile::lock(dir.as_path()).expect("lock");
         profile.begin().expect("before write");
         assert!(matches!(
             failure_receipt(text, Some(&profile)),
             Failure::PartialEffect | Failure::Indeterminate
         ));
         drop(profile);
-        assert!(Reconciliation::pending(dir.path()).expect("lock").is_some());
+        assert!(
+            Reconciliation::pending(dir.as_path())
+                .expect("lock")
+                .is_some()
+        );
     }
-    let dir = tempfile::tempdir().expect("home");
-    let profile = Profile::lock(dir.path()).expect("lock");
+    let (_root, dir) = profile::test_home();
+    let profile = Profile::lock(dir.as_path()).expect("lock");
     profile.begin().expect("before refusal");
     assert_eq!(
         failure_receipt(r#""stale_target""#, Some(&profile)),
@@ -55,16 +59,4 @@ fn reject_malformed_wrong_or_ambiguous_receipts() {
     let duplicate = serde_json::json!({"windows":[window,window]}).to_string();
     assert!(receipt(&Op::ListWindows { session: id }, &duplicate).is_err());
     assert!(receipt(&Op::Capabilities {}, r#"{"capabilities":["observe"]}"#).is_err());
-}
-
-#[test]
-fn application_snapshot_rejects_changed_process_and_executable() {
-    assert!(LocalApplication::inspect(0).is_err());
-    let mut app = LocalApplication::inspect(std::process::id()).expect("same user");
-    assert!(app.live());
-    app.identity.1 ^= 1;
-    assert!(!app.live());
-    app.identity.1 ^= 1;
-    app.process = File::open("/proc").expect("procfs");
-    assert!(!app.live());
 }

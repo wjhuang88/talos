@@ -1,19 +1,21 @@
-//! Explicit operator selection and lifecycle of a local Linux Computer helper.
+//! Explicit operator selection and lifecycle of a local Computer helper.
 //! No discovery, installation, automatic grants, relaunch or fallback (ADR-155).
 
+mod application;
 mod peer;
 mod profile;
+#[cfg(windows)]
+mod token;
 
 use super::{
     ComputerHost, ComputerPermissionResolver, DesktopDispatch, ManagedComputerExecutor,
     project_metadata, validate_receipt,
 };
+pub use application::LocalApplication;
 use peer::Peer;
 pub(super) use profile::Profile;
 pub use profile::Reconciliation;
 use std::{
-    fs::{self, File},
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -38,9 +40,7 @@ pub enum SelectionError {
     )]
     Package,
     /// The application or session bus is not available.
-    #[error(
-        "select a running application owned by this user on a local Linux accessibility session"
-    )]
+    #[error("select a live application owned by this user in the active local desktop session")]
     Target,
     /// The profile must be stable, private and writable.
     #[error("Computer requires a trusted local profile with private writable state")]
@@ -65,85 +65,27 @@ impl From<std::io::Error> for SelectionError {
     }
 }
 
-/// A local process snapshot for operator selection on Linux. Retain the
-/// procfs directory across the review so a recycled PID cannot match.
-/// The executable path is a local hint, not a desktop owner or permission.
-pub struct LocalApplication {
-    pid: u32,
-    process: File,
-    executable: PathBuf,
-    identity: (u64, u64),
-}
-
-impl LocalApplication {
-    /// Inspect the executable of one same-user process. This never reads
-    /// command arguments, environment, window content or accessibility data.
-    pub fn inspect(pid: u32) -> Result<Self, SelectionError> {
-        if pid == 0 || pid > i32::MAX as u32 {
-            return Err(SelectionError::Target);
-        }
-        let path = PathBuf::from(format!("/proc/{pid}"));
-        let process = File::open(&path).map_err(|_| SelectionError::Target)?;
-        let meta = process.metadata().map_err(|_| SelectionError::Target)?;
-        if meta.uid() != rustix::process::geteuid().as_raw() {
-            return Err(SelectionError::Target);
-        }
-        let exe = path.join("exe");
-        let executable = fs::read_link(&exe).map_err(|_| SelectionError::Target)?;
-        let info = exe.metadata().map_err(|_| SelectionError::Target)?;
-        let app = Self {
-            pid,
-            process,
-            executable,
-            identity: (info.dev(), info.ino()),
-        };
-        app.live().then_some(app).ok_or(SelectionError::Target)
-    }
-
-    /// The numeric PID to show alongside the advisory application name.
-    pub fn pid(&self) -> u32 {
-        self.pid
-    }
-
-    /// Local path for operator review. Escape it before terminal display.
-    pub fn executable(&self) -> &Path {
-        &self.executable
-    }
-
-    /// Recheck ownership, procfs identity and the executable at this instant.
-    /// Desktop dispatch repeats this check independently at the effect boundary.
-    pub fn live(&self) -> bool {
-        let dir = PathBuf::from(format!("/proc/{}", self.pid));
-        let exe = dir.join("exe");
-        let (Ok(old), Ok(now), Ok(info)) =
-            (self.process.metadata(), dir.metadata(), exe.metadata())
-        else {
-            return false;
-        };
-        now.uid() == rustix::process::geteuid().as_raw()
-            && (old.dev(), old.ino()) == (now.dev(), now.ino())
-            && self.identity == (info.dev(), info.ino())
-            && fs::read_link(exe).is_ok_and(|path| path == self.executable)
-    }
-}
-
 struct Target {
     app: Arc<LocalApplication>,
+    #[cfg(target_os = "linux")]
     address: String,
 }
 
 impl Target {
     fn select(app: Arc<LocalApplication>) -> Result<Self, SelectionError> {
-        let address =
-            std::env::var("DBUS_SESSION_BUS_ADDRESS").map_err(|_| SelectionError::Target)?;
-        if !address.starts_with("unix:")
-            || address.contains(';')
-            || address.len() > 4096
-            || !app.live()
-        {
+        if !app.live() {
             return Err(SelectionError::Target);
         }
-        Ok(Self { app, address })
+        #[cfg(target_os = "linux")]
+        let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
+            .ok()
+            .filter(|s| s.starts_with("unix:") && !s.contains(';') && s.len() <= 4096)
+            .ok_or(SelectionError::Target)?;
+        Ok(Self {
+            app,
+            #[cfg(target_os = "linux")]
+            address,
+        })
     }
 }
 
@@ -208,19 +150,21 @@ impl LocalComputer {
         let bytes = timeout(
             Duration::from_secs(35),
             tokio::task::spawn_blocking(move || {
+                #[cfg(windows)]
+                profile::check_package_location(&package).map_err(|_| SelectionError::Package)?;
                 read_computer_package(&package, &sha256, || cancel.is_cancelled())
+                    .map_err(|_| SelectionError::Package)
             }),
         )
         .await
         .map_err(|_| SelectionError::Package)?
-        .map_err(|_| SelectionError::Package)?
-        .map_err(|_| SelectionError::Package)?;
+        .map_err(|_| SelectionError::Package)??;
         if !target.app.live() {
             return Err(SelectionError::Target);
         }
         guard.disarm();
         let ended = CancellationToken::new();
-        Ok(Self(Arc::new(Backend {
+        let backend = Arc::new(Backend {
             dispatch: DesktopDispatch {
                 journal: Some((profile.clone(), ended.clone())),
                 ..Default::default()
@@ -231,7 +175,51 @@ impl LocalComputer {
             stop,
             reaped: watch::channel(Some(true)).0,
             ended,
-        })))
+        });
+        // No task may keep the profile or session alive after its owner leaves.
+        let weak = Arc::downgrade(&backend);
+        let stop = backend.stop.clone();
+        let target = backend.target.app.clone();
+        // A monitor dropped before its first poll must also revoke authority.
+        let guard = stop.clone().drop_guard();
+        tokio::spawn(async move {
+            let _revoke = guard;
+            loop {
+                tokio::select! {
+                    biased;
+                    () = stop.cancelled() => return,
+                    () = tokio::time::sleep(Duration::from_millis(500)) => {},
+                }
+                let app = target.clone();
+                if matches!(
+                    timeout(
+                        Duration::from_secs(2),
+                        tokio::task::spawn_blocking(move || app.live())
+                    )
+                    .await,
+                    Ok(Ok(true))
+                ) {
+                    continue;
+                }
+                if !stop.is_cancelled()
+                    && let Some(backend) = weak.upgrade()
+                {
+                    // Cancellation interrupts in-flight I/O. Dropping an idle
+                    // peer terminates it immediately without another request.
+                    stop.cancel();
+                    backend.ended.cancel();
+                    *backend.stage.lock().await = Stage::Ended;
+                }
+                return;
+            }
+        });
+        Ok(Self(backend))
+    }
+
+    /// Wait for loss of the selected process or OS session, including while
+    /// the operator is reviewing a request. Use shutdown to confirm cleanup.
+    pub async fn revoked(&self) {
+        self.0.stop.cancelled().await;
     }
 
     /// Bind trusted human policy after explicit approval of the package and PID.
