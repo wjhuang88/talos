@@ -79,7 +79,14 @@ fn computer_diagnostics_and_help_announce_only_matching_entry_points() {
     }
     assert_eq!(
         message.contains("AT-SPI download"),
-        target == Some("x86_64-unknown-linux-gnu")
+        matches!(
+            target,
+            Some(
+                "x86_64-unknown-linux-gnu"
+                    | "x86_64-unknown-linux-musl"
+                    | "aarch64-unknown-linux-musl"
+            )
+        )
     );
     let help = run(&["computer", "session", "--help"]);
     for flag in ["--bundle", "--pid", "--sha256", "--agent"] {

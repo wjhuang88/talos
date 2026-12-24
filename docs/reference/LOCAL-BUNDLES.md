@@ -35,7 +35,7 @@ Either command works independently. Both print the same report for the same byte
 
 The commands reject a different target, final symlink, wrong suffix, inconsistent executable header or damaged payload. A failure returns nonzero without a success report. Check the build and [manifest](../decisions/136-native-tbnd-inspection.md#manifest) before retrying. Use the [Kit guide](../../crates/talos-plugin-testkit/README.md#inspect-a-native-archive) for the target list and limits. Static checks cannot establish publisher trust or runtime compatibility. Native packages cannot be installed with the language installer. Inspection bypasses the store and works offline before model setup.
 
-The unreleased [Linux Computer session](COMPUTER.md) separately admits one trusted local Computer build with an independent digest, an application PID and per-operation approval. Neither inspection nor storage enables that command automatically.
+The [Computer session](COMPUTER.md) in current source builds accepts one trusted local package on Linux, Windows x64 MSVC and both Mac architectures. The standalone command requires the matching package, an independent digest and an application PID. In TUI chat, `/computer enable` also offers a [matching Linux download](COMPUTER.md#linux-downloads) on x86_64 and ARM64 musl and on x86_64 GNU. Inspection, storage and download leave Computer disabled. Choose an application, confirm setup and approve each operation separately.
 
 To keep an archive from a signed repository, follow [Store a native Bundle](OFFLINE-BUNDLES.md#store-a-native-bundle).
 Only `inspect-native` lets you specify a different target. Installation chooses the running build automatically.

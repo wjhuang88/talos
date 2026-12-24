@@ -1,6 +1,6 @@
 //! Explicit Bundle administration before configuration or model startup.
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
+#[cfg(target_os = "linux")]
 pub(crate) mod computer;
 pub(crate) mod direct;
 pub(crate) mod interactive;
