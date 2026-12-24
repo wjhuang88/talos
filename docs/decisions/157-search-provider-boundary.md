@@ -1,10 +1,10 @@
 # ADR-157 Keep Search dispatch in Talos and evaluate isolated response parsers first
 
-Status: Proposed for [SEARCH-001-M / #1392](../backlog/active/SEARCH-001-M-provider-plugins.md). Independent technical, security and API review and a separate maintainer decision are required. This record does not activate M2, amend an existing ADR, publish an ABI or authorize a real request.
+Status: Accepted on merge of [#1489](https://github.com/wjhuang88/talos/pull/1489) for [SEARCH-001-M / #1392](../backlog/active/SEARCH-001-M-provider-plugins.md). On 2026-12-24 the maintainer authorized this boundary subject to final technical, security and API review, CI and the expected-head merge check. The [design review](https://github.com/wjhuang88/talos/pull/1489#pullrequestreview-6476981715) identified unproven confinement and proxy revocation. Both remain explicit blockers for live use. This record does not activate M2, amend an existing ADR, publish an ABI or authorize a real request.
 
-## Decision requested
+## Decision
 
-Approve the ownership split and an **offline parser-only boundary** for subsequent contract design. Defer all live guest input, guest-directed operations, provider installation and production replacement. An offline result cannot establish permission to deploy. The current built-ins remain authoritative.
+Adopt the ownership split and an **offline parser-only boundary** for subsequent contract design. Defer all live guest input, guest-directed operations, provider installation and production replacement. An offline result cannot establish permission to deploy. The current built-ins remain authoritative.
 
 The [M1 proposal](../proposals/search-provider-boundary.md) and [I405 acceptance](../iterations/I405-search-plugin-design.md#offline-acceptance-on-2026-12-23) explain the two production paths and compare recovery traces. Those traces are paper expectations. The decision here narrows the first step. A parser can demonstrate useful portability without receiving a credential, choosing a destination or issuing a follow-up operation.
 
@@ -40,8 +40,8 @@ The first candidate is a synthetic DDG response parser. A host accepting 1.0–1
 
 ## Validation, consequences and reversal
 
-If accepted, a separately claimed M2 may propose synthetic vectors for good, empty and malformed input, conflicts, unsupported versions, denial, attempted imports, replay, deadline and memory exhaustion, cancellation and cleanup. Use fake dispatch counters for contract tests. Counters alone cannot establish runtime confinement. A later carrier trial needs independent observation of attempted external effects. No new network or package access is authorized by this record.
+A separately claimed M2 may propose synthetic vectors for good, empty and malformed input, conflicts, unsupported versions, denial, attempted imports, replay, deadline and memory exhaustion, cancellation and cleanup. Use fake dispatch counters for contract tests. Counters alone cannot establish runtime confinement. A later carrier trial needs independent observation of attempted external effects. No new network or package access is authorized by this record.
 
 Stop the trial on any unexplained dispatch, grant reuse, invalid data admission, runaway execution, incompatible interpretation or loss of rollback. Discard the experimental binding, preserve sanitized evidence and retain the existing routes. For any later authorized migration, pin the last compatible non-revoked pair before switching. Restore it only after revalidation with fresh grants. Otherwise fail explicitly. No permanent duplicate production source. Reopen this decision if useful parsing needs arbitrary callbacks, if transport cannot enforce required checks or if trust assumptions change.
 
-Record review findings and the maintainer disposition in [#1392](https://github.com/wjhuang88/talos/issues/1392). Rejection leaves M1 as research and all runtime paths unchanged. Acceptance would establish the design boundary only. It would not qualify a vendor, admit YaCy or InfoMesh, authorize public peers, grant installation rights or close the epic.
+Record review findings and the maintainer disposition in [#1392](https://github.com/wjhuang88/talos/issues/1392). Acceptance establishes the design boundary only. It does not qualify a vendor, admit YaCy or InfoMesh, authorize public peers, grant installation rights or close the epic.

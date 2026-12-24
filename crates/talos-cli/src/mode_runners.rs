@@ -422,7 +422,6 @@ pub(crate) async fn run_tui_mode(
     let session_generation = transition_owner.active_generation();
     actor.set_generation(session_generation);
     handle.sq_tx = transition_owner.bind_active_sender();
-    let sq_tx_signal = handle.sq_tx.clone();
     let actor_join = tokio::spawn(async move { actor.run().await });
     let scheduler_cancel = tokio_util::sync::CancellationToken::new();
     let scheduler_join = sched_pending.spawn(
@@ -438,18 +437,20 @@ pub(crate) async fn run_tui_mode(
         .map_err(anyhow::Error::msg)?;
 
     let transition = Arc::new(Mutex::new(transition_owner));
-    tokio::spawn(async move {
-        loop {
-            tokio::signal::ctrl_c().await.ok();
-            let _ = sq_tx_signal.try_send(SessionOp::Interrupt);
-        }
-    });
-
     // Shared state for persistence continuity across session switches.
     // watch channels let the bridge forwarder and user persister read the
     // CURRENTLY active session and sq_tx without owning a stale clone.
     let (session_watch_tx, session_watch_rx) = tokio::sync::watch::channel(session.clone());
     let (sq_tx_watch_tx, sq_tx_watch_rx) = tokio::sync::watch::channel(handle.sq_tx.clone());
+    let signal_route = sq_tx_watch_rx.clone();
+    tokio::spawn(async move {
+        while tokio::signal::ctrl_c().await.is_ok() {
+            // Bind an interrupt to the active Actor at receipt, never the
+            // initial Actor or a replacement published while delivery waits.
+            let sender = signal_route.borrow().clone();
+            let _ = sender.send(SessionOp::Interrupt).await;
+        }
+    });
     let (model_info_tx, model_info_rx) = tokio::sync::watch::channel(resolve_model_info(&config));
     let mut dashboard_model_rx = model_info_rx.clone();
     let dashboard_activity_for_model = dashboard_activity.clone();
@@ -675,6 +676,7 @@ pub(crate) async fn run_tui_mode(
     tui.set_ui_output_rx(ui_output_rx);
     tui.set_observed_approval_rx(observed_approval_rx);
     tui.set_user_input_tx(user_input_tx.clone());
+    crate::computer::attach(&mut tui, sq_tx_watch_tx.clone(), ui_output_tx.clone());
     tui.set_language_handler(crate::bundle::interactive::handler(sq_tx_watch_tx));
     tui.set_model_name(config.model.clone());
     tui.set_provider(config.provider.clone());

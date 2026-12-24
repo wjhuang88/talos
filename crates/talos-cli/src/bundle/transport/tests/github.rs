@@ -739,3 +739,95 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
     assert!(!dir.with_file_name("bundles").exists());
     Ok(())
 }
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
+mod computer {
+    use super::*;
+    use crate::bundle::computer::{ASSET, SHA256, SIZE, cached, download};
+
+    const PATH: &str = "/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.1.0/talos-computer-0.1.0-x86_64-unknown-linux-gnu.tbnd";
+
+    #[tokio::test]
+    async fn rejects_bad_asset_before_publication_and_never_switches_origin() -> Result<()> {
+        for message in [
+            server::ok(&vec![0; SIZE]),
+            server::ok(&vec![0; SIZE + 1]),
+            server::ok(&[0]),
+            response(&Files::new(), PATH),
+            redirect("https://example.org/asset"),
+            redirect(&format!(
+                "https://{CDN}/github-production-release-asset/1/test?{PRIVATE}"
+            )),
+        ] {
+            let tmp = tempfile::tempdir()?;
+            let root = tmp.path();
+            let repo = Server::at("github.com", move |_| message.clone()).await?;
+            let cdn = Server::at(CDN, |_| server::ok(&[])).await?;
+            assert!(cached(root)?.is_none());
+            let error = download(root, pair(&repo, &cdn), CancellationToken::new())
+                .await
+                .unwrap_err();
+            assert!(!format!("{error:#}").contains(PRIVATE));
+            assert_eq!(
+                repo.take().iter().map(|r| r.0.as_str()).collect::<Vec<_>>(),
+                [PATH]
+            );
+            assert!(cdn.take().is_empty());
+            assert!(cached(root)?.is_none());
+            assert!(fs::read_dir(root)?.next().is_none());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn suspicious_cache_is_not_a_miss() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let file = root.join(ASSET);
+        fs::write(&file, vec![0; SIZE])?;
+        assert_ne!(hash(&fs::read(&file)?), SHA256);
+        assert!(cached(root).is_err());
+        fs::remove_file(&file)?;
+        std::os::unix::fs::symlink(root.join("absent"), &file)?;
+        assert!(cached(root).is_err());
+        Ok(())
+    }
+
+    #[cfg(feature = "plugin-acceptance")]
+    #[tokio::test]
+    async fn real_computer_asset_through_release_redirect_and_offline_reuse() -> Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let bytes = fs::read(std::env::var("TALOS_TEST_COMPUTER_TBND")?)?;
+        assert_eq!(hash(&bytes), SHA256);
+        let repo = Server::at("github.com", |_| {
+            redirect(&format!("https://{CDN}{ASSET_PATH}?{PRIVATE}"))
+        })
+        .await?;
+        let cdn = Server::at(CDN, move |_| server::ok(&bytes)).await?;
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        assert!(download(root, pair(&repo, &cdn), cancel).await.is_err());
+        assert!(repo.take().is_empty());
+        let file = download(root, pair(&repo, &cdn), CancellationToken::new()).await?;
+        assert_eq!(file, root.join(ASSET));
+        assert_eq!(file.metadata()?.mode() & 0o077, 0);
+        assert_eq!(file.metadata()?.nlink(), 1);
+        assert_eq!(cached(root)?, Some(file.clone()));
+        assert_eq!(repo.take()[0].0, PATH);
+        assert_eq!(cdn.take()[0].0, format!("{ASSET_PATH}?{PRIVATE}"));
+        fs::write(&file, vec![1; SIZE])?;
+        assert!(cached(root).is_err());
+        assert!(
+            download(root, pair(&repo, &cdn), CancellationToken::new())
+                .await
+                .is_err()
+        );
+        assert_eq!(fs::read(&file)?, vec![1; SIZE]);
+        Ok(())
+    }
+
+    #[cfg(feature = "plugin-acceptance")]
+    const ASSET_PATH: &str = super::ASSET;
+}

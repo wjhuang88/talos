@@ -32,9 +32,11 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [158: Computer platforms](158-computer-platforms.md) | Proposed in #1493 | [I413](../iterations/I413-computer-platforms.md) extends the managed local session to Windows and macOS. |
+| [156: TUI Computer](156-tui-computer.md) | Accepted in #1488 | [I412](../iterations/I412-tui-computer.md) limits acquisition and execution to an explicitly selected session. |
 | [155: Managed Computer session](155-computer-session.md) | Accepted in #1481 | [I411](../iterations/I411-computer-session.md) restricts live helper execution to explicit operator selection and exact grants. |
 | [154: Inline image drops](154-inline-image-drops.md) | Accepted in #1480 | [I410](../iterations/I410-inline-attachment-markers.md) binds an explicit path paste to a validated inline image. |
-| [157: Search provider boundary](157-search-provider-boundary.md) | Proposed | [#1392](https://github.com/wjhuang88/talos/issues/1392) evaluates isolated synthetic parsing only. No M2 activation or live delegation. |
+| [157: Search provider boundary](157-search-provider-boundary.md) | Accepted on merge of #1489 | [#1392](https://github.com/wjhuang88/talos/issues/1392) evaluates isolated synthetic parsing only. No M2 activation or live delegation. |
 | [153: Direct GitHub Releases delivery](153-direct-releases.md) | Accepted | #1189 on-demand language installation and producer cutover. |
 | [152: Release signed store locks](152-signed-store-locks.md) | Accepted in #1444, implementation paused under #1447 | #1189 [I404](../iterations/I404-signed-store-locks.md) scopes explicit Unix unlock to the final owner in the acquiring process. |
 | [151: Released language checks](151-released-language-check.md) | Accepted in #1441 | #1189 [I403](../iterations/I403-released-language-check.md) checks the reviewed public files against host consumers offline. |

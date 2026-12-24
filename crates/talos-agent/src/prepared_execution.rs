@@ -43,6 +43,7 @@ impl Agent {
         context: &HookContext,
         call: &ToolCall,
         arguments: OriginalArguments,
+        computer: Option<&std::sync::Weak<dyn talos_core::tool::AgentTool>>,
     ) -> talos_core::tool::PreparedExecutionOutput {
         let operation = arguments.operation();
         let Some(tool) = self.tools.get(&call.name) else {
@@ -60,7 +61,19 @@ impl Agent {
                         tool.prepare_original_invocation(arguments).await
                     }
                     OriginalArguments::Computer(arguments) => {
-                        tool.prepare_computer_invocation(&arguments).await
+                        let selected;
+                        let target = if let Some(binding) = computer {
+                            selected = binding.upgrade().ok_or(PreparedInvocationError::Denied)?;
+                            if selected.name() != "computer"
+                                || !selected.requires_original_invocation()
+                            {
+                                return Err(PreparedInvocationError::Denied);
+                            }
+                            selected.as_ref()
+                        } else {
+                            tool
+                        };
+                        target.prepare_computer_invocation(&arguments).await
                     }
                 }
             })

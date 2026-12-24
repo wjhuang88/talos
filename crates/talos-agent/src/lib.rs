@@ -697,11 +697,14 @@ impl Agent {
         history: Vec<Message>,
         hook_ctx: &HookContext,
     ) -> AgentResult<(Vec<Message>, usize)> {
+        let (_, definitions, _) =
+            describe_presented_tools(&self.tools, &self.tool_presentation_policy);
         self.build_provider_messages_with_protocol(
             user_message,
             history,
             hook_ctx,
             self.tool_protocol,
+            &definitions,
         )
         .await
     }
@@ -712,6 +715,7 @@ impl Agent {
         history: Vec<Message>,
         hook_ctx: &HookContext,
         protocol: talos_core::tool::ToolProtocol,
+        definitions: &[talos_core::provider::ToolDefinition],
     ) -> AgentResult<(Vec<Message>, usize)> {
         let mut prompt_builder = if let Some(ref mem_provider) = self.memory_provider {
             let memory_section = mem_provider(&user_message);
@@ -730,7 +734,9 @@ impl Agent {
             prompt_builder = prompt_builder.with_todo_section(todo_provider());
         }
 
-        let stable_prefix = {
+        let stable_prefix = if prompt_builder.sync_session_computer(&self.tools, definitions) {
+            prompt_builder.build_stable_prefix()
+        } else {
             let mut cache = self
                 .cached_stable_prefix
                 .lock()
@@ -924,6 +930,7 @@ impl Agent {
             persist_start,
             mut active_tool_presentation_policy,
             mut active_tool_definitions,
+            computer,
             mut active_presented_tool_names,
             initial_plan,
             request_context_limit,
@@ -1860,7 +1867,13 @@ impl Agent {
                         let unchanged = name == call.name
                             && turn_tool_calls.iter().any(|pending| pending.call == *call);
                         let output = if unchanged {
-                            self.execute_original_tool(&hook_ctx, call, arguments).await
+                            self.execute_original_tool(
+                                &hook_ctx,
+                                call,
+                                arguments,
+                                computer.as_ref(),
+                            )
+                            .await
                         } else {
                             talos_core::tool::PreparedInvocationError::Failure {
                                 code: talos_core::tool::PreparedFailureCode::InvalidReference,
@@ -2425,7 +2438,22 @@ impl Agent {
         }
 
         if changed {
-            let (_, definitions, names) = describe_presented_tools(&self.tools, policy);
+            let (_, mut definitions, mut names) = describe_presented_tools(&self.tools, policy);
+            // A disclosure for another tool cannot add, remove or retarget
+            // the desktop bound to this turn's prompt and original calls.
+            if self
+                .tools
+                .get("computer")
+                .is_some_and(|t| t.session_computer().is_some())
+            {
+                definitions.retain(|d| d.name != "computer");
+                names.remove("computer");
+                if let Some(selected) = tool_definitions.iter().find(|d| d.name == "computer") {
+                    names.insert(selected.name.clone());
+                    definitions.push(selected.clone());
+                    definitions.sort_by(|a, b| a.name.cmp(&b.name));
+                }
+            }
             *tool_definitions = definitions;
             *presented_tool_names = names;
         }

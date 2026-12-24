@@ -3,6 +3,8 @@ mod app_layout;
 mod app_stream;
 mod app_summary;
 mod clipboard;
+/// Local, opt-in Computer selection and per-operation approval.
+pub mod computer;
 pub mod evolution;
 mod export;
 pub mod formatting;
@@ -16,6 +18,7 @@ mod inline_terminal;
 pub mod language;
 mod observed_approval;
 mod panel_state;
+mod private_review;
 mod process_poll;
 mod render_metrics;
 mod scrollback;

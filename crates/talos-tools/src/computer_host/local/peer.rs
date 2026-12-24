@@ -87,14 +87,14 @@ impl Peer {
             .env("DBUS_SESSION_BUS_ADDRESS", &target.address)
             .current_dir(directory.path())
             .arg("--session")
-            .arg(target.pid.to_string())
+            .arg(target.app.pid.to_string())
             .kill_on_drop(true)
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         isolate_terminal_input(&mut command, true);
         apply_process_hardening(&mut command);
         private_descriptors().map_err(|_| ())?;
-        if !target.live() || !approval.live() {
+        if !target.app.live() || !approval.live() {
             return Err(());
         }
         let child = command.spawn().map_err(|_| ())?;

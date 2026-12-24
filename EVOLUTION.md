@@ -5,6 +5,21 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-24 - Verify the receiving host during a platform handoff
+
+- The maintainer caught a circular dependency. The producer needed a matching Talos host before doing the Windows and macOS device checks assigned to it.
+- The [Linux acceptance](docs/iterations/I412-tui-computer.md) covered the existing desktop path. Assigning additional device tests to the producer left the consumer changes unowned.
+- [I413](docs/iterations/I413-computer-platforms.md) owns local selection and supervision before publication. For each target, agree on the exact protocol, source, digest and a no-device handshake first. Record interactive acceptance and publication separately with the producer.
+
+## 2026-12-23 - Release the Linux profile lock at the last owner
+
+- Trigger: The [I412](docs/iterations/I412-tui-computer.md) recovery test sometimes saw a busy profile immediately after the old owner exited.
+- Symptom: Reopening the record could fail only when tests ran concurrently.
+- Root cause: [Linux file locks](https://man7.org/linux/man-pages/man2/flock.2.html) follow the open file description. Another thread can fork before close and retain a duplicate until exec.
+- Fix: Explicitly unlock the record when the last in-process owner drops, as in the runtime lease.
+- Prevention: Keep a duplicate descriptor open across release. Reacquire the lock immediately and verify that closing the old duplicate cannot release the new lock.
+- Promoted to rule/check: [Computer profile regression](crates/talos-tools/src/computer_host/local/profile.rs).
+
 ## 2026-12-23 - Reject network drops before checking image extensions
 
 - Trigger: The [Windows workspace run](https://github.com/wjhuang88/talos/actions/runs/51262061971/attempts/1) for #1277 rejected the parser test for a mixed-separator path.
@@ -430,6 +445,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Release the Linux profile lock at the last owner](#2026-12-23---release-the-linux-profile-lock-at-the-last-owner) (I412).
 
 - [Test the next message after a failed attachment](#2026-12-23---test-the-next-message-after-a-failed-attachment) (I410).
 

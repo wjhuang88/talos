@@ -76,6 +76,15 @@ pub trait AgentTool: Send + Sync {
         Err(super::PreparedInvocationError::Denied)
     }
 
+    /// An optional session-selected Computer binding. Static tools return None.
+    /// A selection proxy always returns Some, using an empty weak reference
+    /// when disabled. The agent pins the instance for the turn without keeping
+    /// it alive. This grants no permission. The selected tool must require
+    /// original arguments and independently enforce revocation at dispatch.
+    fn session_computer(&self) -> Option<std::sync::Weak<dyn AgentTool>> {
+        None
+    }
+
     /// Prepare original desktop transport bytes. Composition must pass the unmodified
     /// provider payload; unadapted tools and wrappers deny this route.
     async fn prepare_computer_invocation(

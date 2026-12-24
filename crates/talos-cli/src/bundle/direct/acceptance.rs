@@ -58,6 +58,8 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
     attach_session_plugins(
         &sender,
         SessionPlugins {
+            #[cfg(target_os = "linux")]
+            computer: None,
             retired: Default::default(),
             languages: Some(session.clone()),
             sources: Arc::from([]),
