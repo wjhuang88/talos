@@ -11,13 +11,13 @@ during enumeration. Retaining it until exit allowed enumeration of both fixture 
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Retain the verified macOS Computer helper in its private run directory through child exit |
 | Claimed At | 2026-12-24 |
 | Source Issue | #1492 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1506 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer requires independent technical and security review and passing checks before merge. |
 | Implementation PR | Not started |
