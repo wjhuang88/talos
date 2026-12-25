@@ -2,9 +2,9 @@
 
 [OHOS-001](backlog/active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](backlog/active/OHOS-001-build-support.md#required-reads).
 
-[TOOL-032](backlog/active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. Intake / Unclaimed. [Required reads](backlog/active/TOOL-032-windows-powershell-output.md#required-reads).
+[TOOL-032](backlog/active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](iterations/I419-command-utf8.md) · In Progress / Claimed on merge of #1520. [Required reads](backlog/active/TOOL-032-windows-powershell-output.md#required-reads).
 
-[TOOL-033](backlog/active/TOOL-033-utf8-capture-boundaries.md) / [#1517](https://github.com/wjhuang88/talos/issues/1517) · UTF-8 at shell and exec capture boundaries. Intake / Unclaimed. [Required reads](backlog/active/TOOL-033-utf8-capture-boundaries.md#required-reads).
+[TOOL-033](backlog/active/TOOL-033-utf8-capture-boundaries.md) / [#1517](https://github.com/wjhuang88/talos/issues/1517) · UTF-8 at shell and exec capture boundaries. [I419](iterations/I419-command-utf8.md) · In Progress / Claimed on merge of #1520. [Required reads](backlog/active/TOOL-033-utf8-capture-boundaries.md#required-reads).
 
 [COMPUTER-004](backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I415](iterations/I415-computer-musl.md) is **Complete** in [#1498](https://github.com/wjhuang88/talos/pull/1498) at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). Request the matching Linux musl package with `/computer enable`. [Required reads](backlog/active/COMPUTER-004-musl-download.md#required-reads).
 
