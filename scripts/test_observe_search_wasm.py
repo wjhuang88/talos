@@ -90,6 +90,26 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(classify("write", '1</tmp/other>, ""..., 1',
                                   self.binary, 1, outputs), "filesystem-mutation")
 
+    def test_madvise_mutation_and_unreviewed_advice_never_qualify(self):
+        events = (
+            'mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, 3</lib/a>, 0) = 0x1000\n'
+            'madvise(0x1000, 4096, MADV_REMOVE) = -1 EACCES (Denied)\n'
+            'madvise(0x1000, 4096, MADV_REMOVE) = 0\n'
+            'madvise(0x1000, 4096, MADV_HWPOISON) = -1 EPERM (Denied)\n'
+            'madvise(0x1000, 4096, 0x4000) = -1 EINVAL (Invalid)\n'
+            'madvise(0x1000, 4096, MADV_FREE|MADV_REMOVE) = -1 EINVAL (Invalid)\n'
+            'madvise(0x1000, 4096, MADV_DONTNEED) = 0\n'
+            'madvise(0x1000, 4096, MADV_HUGEPAGE) = 0\n'
+        )
+        path = self.root / "trace.1"
+        path.write_text(self.entry + events + self.end)
+        for control in (False, True):
+            got = observe_traces([path], self.binary, control=control)
+            self.assertEqual(got["unexpected_syscalls"], {"madvise": 5})
+            self.assertEqual(got["counts"]["filesystem-mutation"], 2)
+            self.assertEqual(got["counts"]["unclassified"], 3)
+            self.assertEqual(got["counts"]["local"], 2)
+
     def test_mapping_and_process_launch(self):
         self.assertEqual(classify("mmap", "NULL, 4096, PROT_WRITE, MAP_SHARED, 3</lib/a>, 0",
                                   self.binary, 1), "filesystem-mutation")

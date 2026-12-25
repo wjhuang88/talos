@@ -51,6 +51,11 @@ OPEN_RESOLVE_FLAGS = {"RESOLVE_NO_XDEV", "RESOLVE_NO_MAGICLINKS", "RESOLVE_NO_SY
 THREAD_FLAGS = {"CLONE_VM", "CLONE_FS", "CLONE_FILES", "CLONE_SYSVSEM", "CLONE_SIGHAND",
                 "CLONE_THREAD", "CLONE_SETTLS", "CLONE_PARENT_SETTID", "CLONE_CHILD_CLEARTID"}
 THREAD_REQUIRED = {"CLONE_VM", "CLONE_SIGHAND", "CLONE_THREAD"}
+# Only reviewed non-mutating memory advice. MADV_REMOVE punches holes in
+# file backing storage; hardware/offlining and unknown advice fail closed.
+LOCAL_ADVICE = {"MADV_NORMAL", "MADV_RANDOM", "MADV_SEQUENTIAL", "MADV_WILLNEED",
+                "MADV_DONTNEED", "MADV_FREE", "MADV_HUGEPAGE", "MADV_NOHUGEPAGE",
+                "MADV_DONTDUMP", "MADV_DODUMP"}
 TRACE_ADDRESS = r"(?:NULL|0x[0-9a-f]+)"
 TRACE_TID_POINTER = rf"(?:{TRACE_ADDRESS}|\[[1-9][0-9]*\])"
 PATH_READ = set("access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat "
@@ -59,7 +64,7 @@ FD_READ = set("read readv pread64 preadv preadv2 fstat fstatfs getdents getdents
 WRITE = set("write writev pwrite64 pwritev pwritev2 sendfile splice tee vmsplice "
             "copy_file_range".split())
 # These may operate on process-local memory or scheduling, not access external resources.
-LOCAL = set("brk munmap mprotect mremap madvise mincore msync arch_prctl set_tid_address "
+LOCAL = set("brk munmap mprotect mremap mincore msync arch_prctl set_tid_address "
             "set_robust_list rseq futex futex_waitv getpid gettid getppid getuid geteuid getgid "
             "getegid getgroups uname sysinfo sched_getaffinity sched_yield sched_getparam "
             "sched_getscheduler getrusage getrlimit clock_gettime clock_getres "
@@ -218,6 +223,13 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
         output = OUTPUT_FD.match(args) or (
             args.startswith(("1<", "2<")) and match and match.group(1) in output_paths)
         return "test-output" if name in {"write", "writev"} and output else "filesystem-mutation"
+    if name == "madvise":
+        advice = re.fullmatch(rf"{TRACE_ADDRESS},\s*[0-9]+,\s*([A-Z0-9_]+)", args)
+        if not advice:
+            return "unclassified"
+        if advice.group(1) == "MADV_REMOVE":
+            return "filesystem-mutation"
+        return "local" if advice.group(1) in LOCAL_ADVICE else "unclassified"
     if name == "mmap":
         mapping = re.fullmatch(rf"[^,]+,\s*[^,]+,\s*[^,]+,\s*([^,]+),\s*(-?\d+(?:{FD_ANNOTATION})?),\s*[^,]+", args)
         if not mapping:
