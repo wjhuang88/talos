@@ -18,7 +18,7 @@ pub(super) fn matches(data: &[u8], (os, arch, abi, _): Platform) -> bool {
         _ => return false,
     };
     match os {
-        "linux" => linux(data, arm, abi),
+        "linux" => linux(data, arm, abi, false),
         "macos" => macos(data, arm),
         "windows" => windows(data, arm),
         _ => None,
@@ -26,7 +26,14 @@ pub(super) fn matches(data: &[u8], (os, arch, abi, _): Platform) -> bool {
     .is_some()
 }
 
-fn linux(data: &[u8], arm: bool, abi: &str) -> Option<()> {
+pub(super) fn static_musl(data: &[u8], platform: Platform) -> bool {
+    let ("linux", arch @ ("x86_64" | "aarch64"), "musl", _) = platform else {
+        return false;
+    };
+    linux(data, arch == "aarch64", "musl", true).is_some()
+}
+
+fn linux(data: &[u8], arm: bool, abi: &str, require_static: bool) -> Option<()> {
     let h = elf::FileHeader64::<LE>::parse(data).ok()?;
     let cpu = if arm { elf::EM_AARCH64 } else { elf::EM_X86_64 };
     if !h.is_little_endian()
@@ -45,7 +52,9 @@ fn linux(data: &[u8], arm: bool, abi: &str) -> Option<()> {
     let mut interpreter = false;
     let mut dynamic = false;
     let mut pie = false;
-    for segment in h.program_headers(LE, data).ok()? {
+    let mut load_end = 0;
+    let headers = h.program_headers(LE, data).ok()?;
+    for segment in headers {
         let size = segment.p_filesz(LE);
         if size != 0 {
             segment.data(LE, data).ok()?;
@@ -55,13 +64,22 @@ fn linux(data: &[u8], arm: bool, abi: &str) -> Option<()> {
                 if size > segment.p_memsz(LE) {
                     return None;
                 }
+                if require_static && segment.p_memsz(LE) != 0 {
+                    // Static selection needs an unambiguous mapping for the
+                    // entry point and any self-relocation table.
+                    let start = segment.p_vaddr(LE);
+                    if start < load_end {
+                        return None;
+                    }
+                    load_end = start.checked_add(segment.p_memsz(LE))?;
+                }
                 entry |= segment.p_flags(LE) & elf::PF_X != 0
                     && h.e_entry(LE)
                         .checked_sub(segment.p_vaddr(LE))
                         .is_some_and(|n| n < size);
             }
             elf::PT_INTERP => {
-                if interpreter || !(2..=4096).contains(&size) {
+                if require_static || interpreter || !(2..=4096).contains(&size) {
                     return None;
                 }
                 interpreter = true;
@@ -83,9 +101,24 @@ fn linux(data: &[u8], arm: bool, abi: &str) -> Option<()> {
                 if dynamic || size > 65536 || !size.is_multiple_of(16) {
                     return None;
                 }
+                if require_static && !mapped_dynamic_table(segment, headers) {
+                    return None;
+                }
                 dynamic = true;
                 let mut terminated = false;
                 for item in segment.dynamic(LE, data).ok()?? {
+                    if require_static
+                        && matches!(
+                            item.tag(LE),
+                            elf::DT_NEEDED
+                                | elf::DT_FILTER
+                                | elf::DT_AUXILIARY
+                                | elf::DT_AUDIT
+                                | elf::DT_DEPAUDIT
+                        )
+                    {
+                        return None;
+                    }
                     if item.tag(LE) == elf::DT_NULL {
                         terminated = true;
                         break;
@@ -103,6 +136,33 @@ fn linux(data: &[u8], arm: bool, abi: &str) -> Option<()> {
     // ET_DYN also covers ordinary shared libraries. Require positive evidence
     // of an executable, including DF_1_PIE for static PIE without PT_INTERP.
     (entry && (h.e_type(LE) == elf::ET_EXEC || interpreter || pie)).then_some(())
+}
+
+// Static PIE can use PT_DYNAMIC for its own relocations. Inspect only a
+// file-backed table mapped at the stated virtual address (ADR-159).
+fn mapped_dynamic_table(
+    table: &elf::ProgramHeader64<LE>,
+    headers: &[elf::ProgramHeader64<LE>],
+) -> bool {
+    let size = table.p_filesz(LE);
+    if size == 0 || size > table.p_memsz(LE) {
+        return false;
+    }
+    headers
+        .iter()
+        .filter(|p| p.p_type(LE) == elf::PT_LOAD)
+        .any(|load| {
+            let Some(offset) = table.p_offset(LE).checked_sub(load.p_offset(LE)) else {
+                return false;
+            };
+            load.p_vaddr(LE).checked_add(offset) == Some(table.p_vaddr(LE))
+                && offset
+                    .checked_add(size)
+                    .is_some_and(|end| end <= load.p_filesz(LE))
+                && offset
+                    .checked_add(table.p_memsz(LE))
+                    .is_some_and(|end| end <= load.p_memsz(LE))
+        })
 }
 
 fn macos(data: &[u8], arm: bool) -> Option<()> {
