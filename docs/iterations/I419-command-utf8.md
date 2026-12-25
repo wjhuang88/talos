@@ -1,6 +1,6 @@
 # I419 Preserve command text through capture and display
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-25
 > Planned objective: Preserve valid UTF-8 in redirected PowerShell text and bounded shell and exec diagnostics.
 > MVP deliverable: A Talos CLI run showing Chinese output and error text, intact truncated text, correct byte loss and usable continuation.
@@ -19,10 +19,10 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested delivery of #1516 and #1517 and delegated verified merges. Require independent technical, API and security review for the command and sandbox boundaries. Record the decision separately under the shared account. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-25 |
+| Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Close each Story against its own acceptance and merged implementation evidence. |
 
-Ownership and activation take effect only on merge of [#1520](https://github.com/wjhuang88/talos/pull/1520) to main.
+[#1520](https://github.com/wjhuang88/talos/pull/1520) established ownership and activation on main at `b3cc93ff6`.
 
 ## Selection on 2026-12-25
 
@@ -69,3 +69,26 @@ The Windows locale at the reporting site remains unverified.
    Append results here. Keep any gaps on their own issue. Resume from
    the first incomplete check after verifying main and claims. Revert the
    affected change through review on regression. No automatic rerun.
+
+## Candidate on 2026-12-26
+
+The two fixes share one capture path. [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md#candidate-on-2026-12-26)
+separates raw pipe data from display boundaries.
+[TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md#candidate-on-2026-12-26)
+prepares only the foreground PowerShell child's text writers. Existing
+public methods continue to return their original types. The separate
+capture result carries the cut positions through process cleanup.
+
+The pinned Linux tests passed for `talos-sandbox` (50 tests and 2 doc tests),
+`talos-tools --features shell` (182) and `talos-agent` (850).
+The real CLI in a temporary workspace received one approval for the
+command and four for reading its retained output. No page split a valid
+UTF-8 character or replayed the command. A local comparison of 43 commands
+on PowerShell 7.7.1 matched the unwrapped exit codes. That comparison
+cannot establish Windows PowerShell 5.1 behavior.
+
+Run both governance checks, the locked workspace preflight, MSVC checks
+including tests and native CI. Review the same-host Windows byte evidence
+and the actual CLI round before acceptance. Require independent technical,
+API and security review of the submitted commit. Both issues remain open
+until the merged implementation and evidence are recorded.

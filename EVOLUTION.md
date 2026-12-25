@@ -5,6 +5,13 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-26 - Check command bytes before decoding
+
+- [I419](docs/iterations/I419-command-utf8.md) found two ways to get garbled text. A writer can emit a different encoding even for short output. Bounded capture can cut perfectly valid UTF-8.
+- The same retained bytes can come from a split emoji or from invalid input. Inspect up to three adjacent omitted bytes at each cut. Count partial characters in the loss and preserve the raw bytes for the next process.
+- A nested PowerShell script block also turned a final nonzero native status into success in a local comparison. Compare both redirected writers and exit status on the target shell, including an explicit successful exit after a diagnostic.
+- The [capture regression](crates/talos-sandbox/src/command_stream.rs) and [detached Windows comparison](crates/talos-tools/src/process_boundary/windows_launch_command_tests.rs) check those cases. The [CLI round](crates/talos-cli/tests/responses_agent.rs) verifies byte offsets and counts actual executions.
+
 ## 2026-12-26 - Test site updates with the previous stylesheet cached
 
 - The homepage passed fresh browser checks, yet a returning visitor could see all five TUI scenes at once.

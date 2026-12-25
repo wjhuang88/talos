@@ -1,6 +1,6 @@
 # TOOL-032 Windows PowerShell 5.1 diagnostic encoding
 
-Status: In Progress
+Status: Review
 
 Source: [GitHub Issue #1516](https://github.com/wjhuang88/talos/issues/1516)
 
@@ -25,10 +25,10 @@ Product Story · No parent · [I419](../../iterations/I419-command-utf8.md)
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested delivery of #1516 and #1517 and delegated verified merges. Require independent technical, API and security review for the command and sandbox boundaries. Record the decision separately under the shared account. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-25 |
+| Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Require same-host native byte comparisons, actual CLI behavior, preserved approvals, parent environment, exit status and cleanup. |
 
-Ownership and activation take effect only on merge of [#1520](https://github.com/wjhuang88/talos/pull/1520) to main.
+[#1520](https://github.com/wjhuang88/talos/pull/1520) established ownership and activation on main at `b3cc93ff6`.
 
 ## Acceptance
 
@@ -67,3 +67,22 @@ on this issue until the implementation and evidence reach main.
 Review the [report](https://github.com/wjhuang88/talos/issues/1516),
 [PowerShell process boundary](../../decisions/057-windows-powershell-process-boundary.md)
 and [shell launch and rendering code](../../../crates/talos-tools/src/bash_tool.rs).
+
+## Candidate on 2026-12-26
+
+The [foreground adapter](../../../crates/talos-tools/src/process_boundary/windows_foreground.rs)
+keeps the original command-line admission and sends the approved source once
+through a finite input pipe. See the [ADR-057 amendment](../../decisions/057-windows-powershell-process-boundary.md#i419-amendment-for-redirected-text-on-2026-12-26)
+for the UTF-8 writers, error handling and exit semantics. An independent
+source review covered the Windows launcher and embedded script before
+updating the [native inventory](../../../crates/talos-tools/src/process_boundary/native_inventory.rs).
+
+The [detached host](../../../crates/talos-tools/src/process_boundary/windows_launch_command_tests.rs)
+records both original redirected writers before testing PowerShell 5.1
+with a Chinese working directory, a native UTF-8 child, explicit raw bytes,
+parser failure, stderr on success and nonzero exits. It also checks EOF,
+a short delivery, oversized and NUL input, a single write and cleanup.
+The [CLI test](../../../crates/talos-cli/tests/responses_agent.rs) requires
+the original approval text, separate read approvals and a single execution.
+Native Windows results and review remain required. Never infer the original
+machine's encoding or the cause of its exit from the hosted sample.
