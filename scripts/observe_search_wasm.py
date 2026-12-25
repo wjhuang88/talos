@@ -33,6 +33,13 @@ MUTATION = set("creat unlink unlinkat rename renameat renameat2 mkdir mkdirat rm
                "setxattr lsetxattr fsetxattr removexattr lremovexattr fremovexattr fallocate "
                "fsync fdatasync sync syncfs sync_file_range".split())
 OPEN = {"open", "openat", "openat2"}
+OPEN_MUTATION_FLAGS = {"O_WRONLY", "O_RDWR", "O_CREAT", "O_TRUNC", "O_APPEND", "O_TMPFILE"}
+# Exact symbolic flags seen in/reviewed for read-only opens. Other named flags
+# and numeric bits are not made safe by an O_RDONLY token or an allowed path.
+OPEN_READ_FLAGS = {"O_RDONLY", "O_PATH", "O_CLOEXEC", "O_DIRECTORY", "O_NOFOLLOW",
+                   "O_NONBLOCK", "O_NOCTTY", "O_LARGEFILE"}
+OPEN_RESOLVE_FLAGS = {"RESOLVE_NO_XDEV", "RESOLVE_NO_MAGICLINKS", "RESOLVE_NO_SYMLINKS",
+                      "RESOLVE_BENEATH", "RESOLVE_IN_ROOT", "RESOLVE_CACHED"}
 PATH_READ = set("access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat "
                 "statfs".split())
 FD_READ = set("read readv pread64 preadv preadv2 fstat fstatfs getdents getdents64 lseek".split())
@@ -95,16 +102,49 @@ def path_category(path, executable, output_paths=()):
     return None
 
 
+def open_flag_category(name, args):
+    # Match the exact flag field, never a substring in the path or other fields.
+    # strace 6.8 decodes open/openat as flags[, mode] and openat2 as
+    # {flags=..., [mode=..., ]resolve=...}, size. Only the known 24-byte how
+    # layout qualifies; extension bytes, pointers, truncation and unknown bits fail.
+    path = re.match((DIRFD if name in PATH_AT else "") + QUOTED_PATH, args)
+    if not path:
+        return "unsafe-open-flags"
+    tail = args[path.end():]
+    if name == "openat2":
+        fields = re.fullmatch(r",\s*\{flags=([^,{}]+)(?:,\s*mode=([0-7]+))?,\s*resolve=([^,{}]+)\},\s*24", tail)
+        if not fields:
+            return "unsafe-open-flags"
+        flag_text, mode, resolution = fields.groups()
+    else:
+        fields = re.fullmatch(r",\s*([^,{}]+)(?:,\s*([0-7]+))?", tail)
+        if not fields:
+            return "unsafe-open-flags"
+        flag_text, mode = fields.groups()
+        resolution = "0"
+    flags = flag_text.split("|")
+    if set(flags) & OPEN_MUTATION_FLAGS:
+        return "filesystem-mutation"
+    if (len(flags) != len(set(flags)) or not set(flags) <= OPEN_READ_FLAGS or
+            not set(flags) & {"O_RDONLY", "O_PATH"} or
+            (mode is not None and (name != "openat2" or any(ch != "0" for ch in mode)))):
+        return "unsafe-open-flags"
+    resolve = resolution.split("|")
+    if resolution != "0" and (len(resolve) != len(set(resolve)) or
+                              not set(resolve) <= OPEN_RESOLVE_FLAGS):
+        return "unsafe-open-flags"
+    return None
+
+
 def classify(name, args, executable, count, output_paths=(), result=None, control=False):
     if name in NETWORK:
         return "network-attempt"
     if name in MUTATION:
         return "filesystem-mutation"
     if name in OPEN:
-        if re.search(r"O_(WRONLY|RDWR|CREAT|TRUNC|APPEND|TMPFILE)", args):
-            return "filesystem-mutation"
-        if "O_RDONLY" not in args and "O_PATH" not in args:
-            return "unclassified"
+        flag_category = open_flag_category(name, args)
+        if flag_category is not None:
+            return flag_category
     if name in OPEN or name in PATH_READ:
         matched = re.match((DIRFD if name in PATH_AT else "") + QUOTED_PATH, args)
         if not matched:
@@ -288,7 +328,7 @@ def observe_traces(files, executable, *, control=False, output_paths=(), control
                         elif socket:
                             control_seen["socket"] += 1
                 elif category in {"network-attempt", "filesystem-mutation", "unexpected-process",
-                                  "unsafe-fd-control", "unexpected-path", "unsafe-process-control"} or (
+                                  "unsafe-fd-control", "unexpected-path", "unsafe-process-control", "unsafe-open-flags"} or (
                         category == "unclassified" and name not in OPEN | PATH_READ | FD_READ |
                         {"mmap", "fcntl", "ioctl"}):
                     unexpected_event = True
@@ -296,7 +336,7 @@ def observe_traces(files, executable, *, control=False, output_paths=(), control
                     unexpected[name] += 1
                     unexpected_categories[f"{name}:{category}"] += 1
             elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified",
-                              "unsafe-fd-control", "unexpected-path", "unsafe-process-control"}:
+                              "unsafe-fd-control", "unexpected-path", "unsafe-process-control", "unsafe-open-flags"}:
                 unexpected[name] += 1
                 unexpected_categories[f"{name}:{category}"] += 1
         require(ended and pending is None, "missing-normal-trace-exit")

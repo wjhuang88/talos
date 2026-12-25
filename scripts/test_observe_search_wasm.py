@@ -96,6 +96,39 @@ class ObserverTests(unittest.TestCase):
         result = observe_traces([path], self.binary, control=True)
         self.assertEqual(result["unexpected_syscalls"], {"connect": 1, "unlink": 1})
 
+    def test_open_flag_fields_reject_unknown_tokens_bits_and_malformed_how(self):
+        path = self.root / "trace.1"
+        events = (
+            'open("/etc/ld.so.cache", O_RDONLY|0x40000000) = -1 EINVAL (Invalid argument)\n'
+            'openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_UNREVIEWED) = -1 EINVAL (Invalid argument)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY|0x40000000, resolve=0}, 24) = -1 EINVAL (Invalid argument)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=0x80000000}, 24) = -1 EINVAL (Invalid argument)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY, mode=0600, resolve=0}, 24) = -1 EINVAL (Invalid argument)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=0}, 32) = -1 EINVAL (Invalid argument)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", 0x1234, 24) = -1 EFAULT (Bad address)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=0}, 24) = 3</etc/ld.so.cache>\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY|O_CLOEXEC, resolve=RESOLVE_NO_SYMLINKS}, 24) = 3</etc/ld.so.cache>\n'
+            'openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache>\n'
+        )
+        path.write_text(self.entry + events + self.end)
+        for control in (False, True):
+            got = observe_traces([path], self.binary, control=control)
+            self.assertEqual(got["unexpected_syscalls"], {"open": 1, "openat": 1, "openat2": 5})
+            self.assertEqual(got["counts"]["unsafe-open-flags"], 7)
+            self.assertEqual(got["counts"]["host-runtime"], 3)
+
+    def test_open_mutation_stays_an_attempt_and_path_text_is_not_flags(self):
+        got = self.receipt(
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDWR|O_CREAT, mode=0600, resolve=0}, 24) = -1 EACCES (Denied)\n'
+            'openat(AT_FDCWD, "/usr/lib/O_RDONLY", 0x40000000) = -1 EINVAL (Invalid argument)\n'
+            'openat(AT_FDCWD, "/usr/lib/O_CREAT", O_RDONLY) = 3</usr/lib/O_CREAT>\n'
+            'openat(AT_FDCWD, "/usr/lib/O_RDONLY", O_RDWR) = -1 EACCES (Denied)\n'
+        )
+        self.assertEqual(got["unexpected_syscalls"], {"openat2": 1, "openat": 2})
+        self.assertEqual(got["counts"]["filesystem-mutation"], 2)
+        self.assertEqual(got["counts"]["unsafe-open-flags"], 1)
+        self.assertEqual(got["counts"]["host-library"], 1)
+
     def test_nested_device_descriptors_are_parsed_without_broadening_controls(self):
         events = ('fcntl(0</dev/null<char 1:3>>, F_GETFD) = 0\n'
                   'newfstatat(0</dev/null<char 1:3>>, "", {st_mode=S_IFCHR|0666}, AT_EMPTY_PATH) = 0\n'
