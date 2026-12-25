@@ -1,6 +1,6 @@
 # SEARCH-001-M2-C Independent external-effect observation
 
-Status: Ready
+Status: In Progress
 
 Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392).
 
@@ -8,20 +8,20 @@ Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Dot / GPT-6 |
 | Work Slice | SEARCH-001-M2-C independently observe external effects of bounded offline Search WASM probes |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-25 |
 | Source Issue | #1392 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Pending separate maintainer decision and exact-head CI, independent review and CAS. |
+| Governance Claim PR | #1509 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer, no second human approver. On 2026-12-25 at 10:16 UTC+08 the maintainer authorized #1509, claim-document and necessary review corrections, and parallel activation with I324, I340 and I363, conditional on exact-head CI, independent technical, API and security review and final ownership and head verification. Implementation merge requires a separate decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Reproducible observation receipts, positive and negative controls, explicit limits and a disposition. Keep live delegation NO-GO. |
 
-This draft proposes a new claim and activation; neither is effective until the governance PR merges. See [I417](../../iterations/I417-search-offline-observation.md).
+Ownership and activation take effect only on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509) to main. See [I417](../../iterations/I417-search-offline-observation.md).
 
 ## Outcome
 
