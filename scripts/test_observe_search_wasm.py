@@ -67,8 +67,8 @@ class ObserverTests(unittest.TestCase):
     def test_mapping_and_process_launch(self):
         self.assertEqual(classify("mmap", "NULL, 4096, PROT_WRITE, MAP_SHARED, 3</lib/a>, 0",
                                   self.binary, 1), "filesystem-mutation")
-        self.assertEqual(classify("clone", "flags=CLONE_THREAD|CLONE_VM", self.binary, 1), "thread")
-        self.assertEqual(classify("clone", "flags=SIGCHLD", self.binary, 1), "unexpected-process")
+        self.assertEqual(classify("clone", "child_stack=0x1000, flags=CLONE_THREAD|CLONE_VM|CLONE_SIGHAND", self.binary, 1), "thread")
+        self.assertEqual(classify("clone", "child_stack=NULL, flags=SIGCHLD", self.binary, 1), "unexpected-process")
 
     def test_unparsed_trace_and_second_exec_rejected(self):
         with self.assertRaises(InvalidObservation):
@@ -222,10 +222,46 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(result["counts"]["thread-name"], 1)
         self.assertEqual(result["unexpected_syscalls"], {"prctl": 1})
 
+    def test_clone_flags_and_fields_reject_unsafe_denied_attempts(self):
+        path = self.root / "trace.1"
+        flags = "CLONE_THREAD|CLONE_VM|CLONE_SIGHAND"
+        tail = ", exit_signal=0, stack=0x1000, stack_size=0x1000"
+        for flag in ("CLONE_INTO_CGROUP", "CLONE_NEWNET", "CLONE_NEWPID", "CLONE_UNTRACED",
+                     "CLONE_PTRACE", "CLONE_PIDFD", "0x4000000000000000"):
+            events = (
+                f'clone3({{flags={flags}|{flag}{tail}}}, 88) = -1 EINVAL (Denied)\n'
+                f'clone(child_stack=0x1000, flags={flags}|{flag}) = -1 EINVAL (Denied)\n'
+            )
+            path.write_text(self.entry + events + self.end)
+            for control in (False, True):
+                result = observe_traces([path], self.binary, control=control)
+                self.assertEqual(result["unexpected_syscalls"], {"clone3": 1, "clone": 1})
+                self.assertEqual(result["counts"]["unexpected-process"], 2)
+        extras = (
+            f'clone3({{flags={flags}{tail}, cgroup=3}}, 88) = -1 EINVAL (Denied)\n'
+            f'clone3({{flags={flags}{tail}, set_tid=[1], set_tid_size=1}}, 88) = -1 EINVAL (Denied)\n'
+            f'clone3({{flags={flags}, exit_signal=SIGCHLD, stack=0x1000, stack_size=0x1000}}, 88) = -1 EINVAL (Denied)\n'
+            f'clone3({{flags={flags}{tail}}}, 96) = -1 EINVAL (Denied)\n'
+            'clone3({flags=CLONE_THREAD|CLONE_VM, exit_signal=0, stack=0x1000, stack_size=0x1000}, 88) = -1 EINVAL (Denied)\n'
+            f'clone(child_stack=0x1000, flags={flags}|SIGCHLD) = -1 EINVAL (Denied)\n'
+        )
+        got = self.receipt(extras)
+        self.assertEqual(got["unexpected_syscalls"], {"clone3": 5, "clone": 1})
+
+    def test_reviewed_pthread_clone_formats(self):
+        flags = ("CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|"
+                 "CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID")
+        clone = (f"child_stack=0x1000, flags={flags}, parent_tid=[2], "
+                 "tls=0x2000, child_tidptr=0x3000")
+        clone3 = (f"{{flags={flags}, child_tid=0x3000, parent_tid=0x4000, exit_signal=0, "
+                  "stack=0x1000, stack_size=0x1000, tls=0x2000} => {parent_tid=[2]}, 88")
+        self.assertEqual(classify("clone", clone, self.binary, 1), "thread")
+        self.assertEqual(classify("clone3", clone3, self.binary, 1), "thread")
+
     def test_complete_clone_receipt_inventory(self):
         parent = self.root / "trace.1"
         child = self.root / "trace.2"
-        parent.write_text(self.entry + 'clone3({flags=CLONE_THREAD|CLONE_VM}, 88) = 2\n' + self.end)
+        parent.write_text(self.entry + 'clone3({flags=CLONE_THREAD|CLONE_VM|CLONE_SIGHAND, exit_signal=0, stack=0x1000, stack_size=0x1000}, 88) = 2\n' + self.end)
         with self.assertRaisesRegex(InvalidObservation, "incomplete-tracee-inventory"):
             observe_traces([parent], self.binary)
         child.write_text('gettid() = 2\n' + self.end)
@@ -242,7 +278,7 @@ class ObserverTests(unittest.TestCase):
             observe_traces([parent, child, extra], self.binary)
 
     def test_failed_clone_does_not_expect_child(self):
-        result = self.receipt('clone3({flags=CLONE_THREAD|CLONE_VM}, 88) = -1 ENOSYS (Function not implemented)\n')
+        result = self.receipt('clone3({flags=CLONE_THREAD|CLONE_VM|CLONE_SIGHAND, exit_signal=0, stack=0x1000, stack_size=0x1000}, 88) = -1 ENOSYS (Function not implemented)\n')
         self.assertEqual(result["cloned_tracees"], 0)
         self.assertEqual(result["unexpected_syscalls"], {})
 

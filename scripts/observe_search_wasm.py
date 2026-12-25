@@ -45,6 +45,14 @@ OPEN_READ_FLAGS = {"O_RDONLY", "O_PATH", "O_CLOEXEC", "O_DIRECTORY", "O_NOFOLLOW
 # even for denied calls or apparently allowlisted returned descriptors.
 OPEN_RESOLVE_FLAGS = {"RESOLVE_NO_XDEV", "RESOLVE_NO_MAGICLINKS", "RESOLVE_NO_SYMLINKS",
                       "RESOLVE_CACHED"}
+# The fixed GNU/Linux runner uses ordinary pthread creation. Accept only
+# reviewed pthread sharing/TLS/TID flags, not process, cgroup, PID selection,
+# tracing or namespace options. Even rejected kernel attempts must fail.
+THREAD_FLAGS = {"CLONE_VM", "CLONE_FS", "CLONE_FILES", "CLONE_SYSVSEM", "CLONE_SIGHAND",
+                "CLONE_THREAD", "CLONE_SETTLS", "CLONE_PARENT_SETTID", "CLONE_CHILD_CLEARTID"}
+THREAD_REQUIRED = {"CLONE_VM", "CLONE_SIGHAND", "CLONE_THREAD"}
+TRACE_ADDRESS = r"(?:NULL|0x[0-9a-f]+)"
+TRACE_TID_POINTER = rf"(?:{TRACE_ADDRESS}|\[[1-9][0-9]*\])"
 PATH_READ = set("access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat "
                 "statfs".split())
 FD_READ = set("read readv pread64 preadv preadv2 fstat fstatfs getdents getdents64 lseek".split())
@@ -141,6 +149,30 @@ def open_flag_category(name, args):
     return None
 
 
+def ordinary_thread(name, args):
+    # strace 6.8 renders legacy clone fields and the clone3 input struct,
+    # followed by a possible changed parent_tid output. Reject unknown fields,
+    # nonzero exit signals and sizes past the known clone_args layouts.
+    if name == "clone":
+        match = re.fullmatch(
+            rf"child_stack={TRACE_ADDRESS},\s*flags=([^,{{}}]+)"
+            rf"(?:,\s*parent_tid={TRACE_TID_POINTER})?"
+            rf"(?:,\s*tls={TRACE_ADDRESS})?"
+            rf"(?:,\s*child_tidptr={TRACE_ADDRESS})?", args)
+    else:
+        match = re.fullmatch(
+            rf"\{{flags=([^,{{}}]+)"
+            rf"(?:,\s*child_tid={TRACE_ADDRESS})?"
+            rf"(?:,\s*parent_tid={TRACE_ADDRESS})?"
+            rf",\s*exit_signal=0,\s*stack={TRACE_ADDRESS},\s*stack_size=(?:0x[0-9a-f]+|[0-9]+)"
+            rf"(?:,\s*tls={TRACE_ADDRESS})?\}}"
+            rf"(?:\s*=>\s*\{{parent_tid={TRACE_TID_POINTER}\}})?,\s*(?:64|80|88)", args)
+    if not match:
+        return False
+    flags = match.group(1).split("|")
+    return (len(flags) == len(set(flags)) and THREAD_REQUIRED <= set(flags) <= THREAD_FLAGS)
+
+
 def classify(name, args, executable, count, output_paths=(), result=None, control=False):
     if name in NETWORK:
         return "network-attempt"
@@ -202,7 +234,7 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
                 and result in {None, "0"}
                 else "unexpected-process")
     if name in {"clone", "clone3"}:
-        return "thread" if "CLONE_THREAD" in args else "unexpected-process"
+        return "thread" if ordinary_thread(name, args) else "unexpected-process"
     if name == "prctl":
         return "thread-name" if args.startswith("PR_SET_NAME,") else "unclassified"
     if name == "prlimit64":

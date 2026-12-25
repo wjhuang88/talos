@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [159: Linux GNU helper selection](159-computer-gnu-musl.md) | Accepted on merge of #1513 | [I418](../iterations/I418-computer-gnu-musl.md) adds explicit static musl selection to the embedding API. |
 | [158: Computer platforms](158-computer-platforms.md) | Accepted in #1493 | [I413](../iterations/I413-computer-platforms.md) extends the managed local session to Windows and macOS. |
 | [156: TUI Computer](156-tui-computer.md) | Accepted in #1488 | [I412](../iterations/I412-tui-computer.md) limits acquisition and execution to an explicitly selected session. |
 | [155: Managed Computer session](155-computer-session.md) | Accepted in #1481 | [I411](../iterations/I411-computer-session.md) restricts live helper execution to explicit operator selection and exact grants. |

@@ -69,3 +69,8 @@ I416 completed its bounded synthetic guest evaluation with a live-delegation NO-
 ## Design review second prerequisite correction on 2026-12-25
 
 [Copilot rereview](https://github.com/wjhuang88/talos/pull/1510#discussion_r5053080103) confirmed unknown-flag correction resolved and demonstrated denied dirfd-rooted resolution can be misattributed. Reject RESOLVE_IN_ROOT and RESOLVE_BENEATH in fixed absolute-path receipts, including denied or returned-allowlisted descriptor cases; 25 local tests pass. No path allowlist expansion or provenance diagnostic implementation. CI #6229 stopped at global issue owner reconciliation for new unrelated #1512, already owned by separate #1513 registration; observer skipped, no gate waived or cross-claim edit. Main release closeout f000996a is documentation only; recheck base and applicable CI. Require independent design review before testing the new diagnostic; NO-GO unchanged.
+
+
+## Design review thread-placement prerequisite and main reconciliation on 2026-12-25
+
+[Copilot rereview](https://github.com/wjhuang88/talos/pull/1510#discussion_r5053178470) confirmed prior resolution and found denied clone3 cgroup-placement misclassification. Exact reviewed ordinary pthread flags/known structures only; unknown, cgroup, namespace, PID selection, tracing changes, nonzero exit signal and unreviewed fields/sizes rejected in both fixture/control; 27 local tests pass. No new provenance diagnostic or allowlist change. #6232 skipped observation after global reconciliation failure. #1513 registration now merged, current main efc4b3c9 integrated as second parent preserving release and other owner docs; require fresh gate proof. Independent design review still required before new diagnostic; live delegation NO-GO unchanged.
