@@ -38,8 +38,13 @@ OPEN_MUTATION_FLAGS = {"O_WRONLY", "O_RDWR", "O_CREAT", "O_TRUNC", "O_APPEND", "
 # and numeric bits are not made safe by an O_RDONLY token or an allowed path.
 OPEN_READ_FLAGS = {"O_RDONLY", "O_PATH", "O_CLOEXEC", "O_DIRECTORY", "O_NOFOLLOW",
                    "O_NONBLOCK", "O_NOCTTY", "O_LARGEFILE"}
+# No dirfd-rooted resolution semantics: an absolute pathname is not evidence
+# of a host path if IN_ROOT reinterprets it relative to a directory descriptor.
+# BENEATH likewise takes the dirfd as a path boundary and is outside this
+# fixed absolute-path receipt contract. Do not infer their effective targets,
+# even for denied calls or apparently allowlisted returned descriptors.
 OPEN_RESOLVE_FLAGS = {"RESOLVE_NO_XDEV", "RESOLVE_NO_MAGICLINKS", "RESOLVE_NO_SYMLINKS",
-                      "RESOLVE_BENEATH", "RESOLVE_IN_ROOT", "RESOLVE_CACHED"}
+                      "RESOLVE_CACHED"}
 PATH_READ = set("access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat "
                 "statfs".split())
 FD_READ = set("read readv pread64 preadv preadv2 fstat fstatfs getdents getdents64 lseek".split())

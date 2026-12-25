@@ -117,6 +117,22 @@ class ObserverTests(unittest.TestCase):
             self.assertEqual(got["counts"]["unsafe-open-flags"], 7)
             self.assertEqual(got["counts"]["host-runtime"], 3)
 
+    def test_openat2_dirfd_rooted_resolution_never_qualifies(self):
+        path = self.root / "trace.1"
+        events = (
+            'openat2(3</tmp/outside>, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=RESOLVE_IN_ROOT}, 24) = -1 EACCES (Denied)\n'
+            'openat2(3</tmp/outside>, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=RESOLVE_IN_ROOT|RESOLVE_NO_SYMLINKS}, 24) = -1 ENOENT (Missing)\n'
+            'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=RESOLVE_IN_ROOT}, 24) = 3</etc/ld.so.cache>\n'
+            'openat2(3</tmp/outside>, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=RESOLVE_BENEATH}, 24) = -1 EXDEV (Invalid cross-device link)\n'
+            'openat2(3</tmp/outside>, "/etc/ld.so.cache", {flags=O_RDONLY, resolve=0}, 24) = 3</etc/ld.so.cache>\n'
+        )
+        path.write_text(self.entry + events + self.end)
+        for control in (False, True):
+            got = observe_traces([path], self.binary, control=control)
+            self.assertEqual(got["unexpected_syscalls"], {"openat2": 4})
+            self.assertEqual(got["counts"]["unsafe-open-flags"], 4)
+            self.assertEqual(got["counts"]["host-runtime"], 1)
+
     def test_open_mutation_stays_an_attempt_and_path_text_is_not_flags(self):
         got = self.receipt(
             'openat2(AT_FDCWD, "/etc/ld.so.cache", {flags=O_RDWR|O_CREAT, mode=0600, resolve=0}, 24) = -1 EACCES (Denied)\n'
