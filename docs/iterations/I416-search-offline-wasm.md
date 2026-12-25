@@ -1,6 +1,6 @@
 # I416 Evaluate offline WASM isolation for Search
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-24
 > Planned objective: Measure enforcement of the offline parser boundary against synthetic guest behavior.
 > Baseline rule: Preserve the published target. A changed objective requires a new iteration.
@@ -8,11 +8,13 @@
 
 [SEARCH-001-M2-B](../backlog/active/SEARCH-001-M2-B-offline-wasm.md) · [#1392](https://github.com/wjhuang88/talos/issues/1392) · [ADR-157](../decisions/157-search-provider-boundary.md)
 
+Completion Commit: 56daabf23374aa1b6618625de523a00161b9b524
+
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M2-B evaluate offline WASM isolation with synthetic Search frames |
@@ -20,9 +22,9 @@
 | Source Issue | #1392 |
 | Governance Claim PR | #1502 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer, no second human approver. The maintainer authorized #1502, necessary documentation corrections and parallel activation with I324, I340 and I363 while active, subject to exact-head CI, independent technical, API and security review and final ownership and head verification. Implementation merge requires a separate decision. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-24 |
+| Authorization Evidence | Sole maintainer, no second human approver. The maintainer authorized #1502, necessary documentation corrections and parallel activation with I324, I340 and I363 while active, subject to exact-head CI, independent technical, API and security review and final ownership and head verification. The maintainer separately authorized [#1503](https://github.com/wjhuang88/talos/pull/1503) and review corrections within the offline test and documentation scope. |
+| Implementation PR | #1503 |
+| Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Record reproducible observations, missing controls and a decision for each case. Keep live delegation blocked. |
 
 Ownership and activation take effect only on merge of [#1502](https://github.com/wjhuang88/talos/pull/1502) to main.
@@ -42,3 +44,9 @@ At [5acf3b11](https://github.com/wjhuang88/talos/commit/5acf3b11f99ec8c78294b5d5
 ## Candidate review
 
 [Claim #1502](https://github.com/wjhuang88/talos/pull/1502) activated this slice at edbb8f75. The [replay and observation matrix](../reference/SEARCH-001-M2-B-OFFLINE.md) records 109 plugin library passes, eight I414 consumer passes and ten repeated focused runs. The additional strict test-target lint reproduces an unrelated Computer assertion diagnostic on the activation baseline. Independent external effect observation is unavailable. Recommend NO-GO for live delegation. Require independent technical, API and security review, exact-head CI and separate authorization before implementation merge. Keep M2 open.
+
+## Acceptance on 2026-12-25
+
+[PR #1503](https://github.com/wjhuang88/talos/pull/1503) merged at `56daabf23374aa1b6618625de523a00161b9b524` from exact head `ebfba0d3635dce669ee5431a26c1525fd79def02`. [CI #6201](https://github.com/wjhuang88/talos/actions/runs/51550490462) passed all 12 applicable jobs (two unrelated Computer job groups skipped); [supplemental CI #76](https://github.com/wjhuang88/talos/actions/runs/51550490556) passed. Copilot's [second independent review](https://github.com/wjhuang88/talos/pull/1503#pullrequestreview-6493815090) recommended approval with the cancellation readiness finding resolved. Maintainer authorization, final ownership, no overlapping candidate files, and expected-head merge were confirmed. All five reviewed file blobs matched the proposed merge and the merged main. The five intervening main commits did not change those files or the WASM invocation boundary.
+
+The synthetic test matrix establishes bounded parsing, structural rejection, resource limits, fresh guest state, interruption and cleanup only within the recorded observations. The [offline evidence](../reference/SEARCH-001-M2-B-OFFLINE.md) retains the pre-existing Computer test-target Clippy finding without a CI waiver. Independent external-effect observation was not available, so the decision is **NO-GO for live delegation**. Complete this investigation and release its claim on publication of the closeout. Keep M2, #1392 and #624 open; no real provider, production wiring, receiving assignment or Auto change.
