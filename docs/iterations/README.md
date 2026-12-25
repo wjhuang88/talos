@@ -1,4 +1,6 @@
-[I418](I418-computer-gnu-musl.md) / [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. In Review. Retain strict defaults. [Required reads](../backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
+[I419](I419-command-utf8.md) / [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) / [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) · #1516 and #1517. Active on merge of #1520 for redirected command text and UTF-8 capture boundaries.
+
+[I418](I418-computer-gnu-musl.md) / [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](../backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
 [I415](I415-computer-musl.md) / [COMPUTER-004](../backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) is **Complete** in [#1498](https://github.com/wjhuang88/talos/pull/1498) at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). [Selection](I415-computer-musl.md#selection-on-2026-12-24) and Linux musl verification.
 
