@@ -5,6 +5,13 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-26 - Test site updates with the previous stylesheet cached
+
+- The homepage passed fresh browser checks, yet a returning visitor could see all five TUI scenes at once.
+- The HTML could refresh after ten minutes while the browser kept the same CSS URL for four hours. Loading the previous site and then the new HTML in one browser profile reproduced the broken layout in both languages.
+- The [stylesheet links](site/README.md#updating-the-shared-stylesheet) now include a checksum of the CSS. The [site validator](scripts/validate_public_site.sh) rejects pages that omit it or keep an old value.
+- For layout changes, keep the previous stylesheet in the browser cache, open the updated homepage, and switch scenes. Check that only the selected scene is visible.
+
 ## 2026-12-25 - Launch the embedding test with private descriptors
 
 - The [I418 GNU jobs](docs/iterations/I418-computer-gnu-musl.md#native-validation-follow-up) built matching helpers but both hosts refused startup at the Linux descriptor check.
@@ -460,6 +467,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Test site updates with the previous stylesheet cached](#2026-12-26---test-site-updates-with-the-previous-stylesheet-cached).
 
 - [Release the Linux profile lock at the last owner](#2026-12-23---release-the-linux-profile-lock-at-the-last-owner) (I412).
 
