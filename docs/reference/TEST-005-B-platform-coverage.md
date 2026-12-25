@@ -19,12 +19,13 @@ toolchain for its native validation jobs.
 | Linux Desktop explicit feature | Installs native display/font libraries and Bubblewrap; runs `cargo test -p talos-sandbox --features bwrap_installed --locked`, then Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; this is not a Linux workspace-wide build or test lane. |
 | macOS Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Windows Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
-| macOS language plugins | `scripts/validate_language_plugins.sh` downloads both pinned GitHub Release language packages with the built CLI into a disposable profile, checks direct CLI and TUI use, verifies guests with `talos-plugin` features `wasm` and `wasm,code-intelligence`, and runs installed-plugin tests for TUI, tools, and CLI with `plugin-acceptance`. | Full validation path; omitted for reduced documentation validation. |
+| Linux language bundle host checks | `scripts/validate_language_plugins.sh` downloads both pinned GitHub Release language packages with the built CLI into a disposable profile, checks direct CLI and TUI use, verifies guests with `talos-plugin` features `wasm` and `wasm,code-intelligence`, and runs installed-plugin tests for TUI, tools, and CLI with `plugin-acceptance`. | Full validation only. The dedicated suite now runs on Linux. |
 
-The `Format + Check + Clippy + Test` and `Windows Rust workspace` jobs are result gates, not
-additional native execution lanes: they run on Ubuntu and require the applicable macOS or Windows
-jobs to succeed. Governance, change classification, remote reconciliation, and the Windows
-installer fixture are also not crate-level platform coverage.
+Two Ubuntu jobs aggregate the results. `Format + Check + Clippy + Test` requires
+the macOS preflight and, for full validation, the Linux language bundle checks
+and macOS Desktop. `Windows Rust workspace` requires the applicable Windows jobs.
+The gates, governance, change classification, remote reconciliation and Windows
+installer fixture provide no additional crate-level execution coverage.
 
 ## Workspace crate and feature map
 
@@ -35,7 +36,7 @@ Linux has no equivalent workspace-wide lane in the current workflow.
 | Workspace crate | Declared features | Applicable native platform lanes |
 |---|---|---|
 | `talos-agent` | — | macOS and Windows workspace lanes |
-| `talos-cli` | `plugin-acceptance` | macOS and Windows workspace lanes; macOS language-plugin acceptance with `plugin-acceptance` |
+| `talos-cli` | `plugin-acceptance` | macOS and Windows workspace lanes plus Linux language-plugin acceptance with `plugin-acceptance` |
 | `talos-config` | — | macOS and Windows workspace lanes |
 | `talos-conversation` | — | macOS and Windows workspace lanes |
 | `talos-core` | — | macOS and Windows workspace lanes |
@@ -47,16 +48,16 @@ Linux has no equivalent workspace-wide lane in the current workflow.
 | `talos-memory` | — | macOS and Windows workspace lanes |
 | `talos-models` | — | macOS and Windows workspace lanes; retained as a workspace member but marked quarantined from the production dependency graph in `Cargo.toml` |
 | `talos-permission` | — | macOS and Windows workspace lanes |
-| `talos-plugin` | `code-intelligence`, `wasm` | macOS and Windows workspace lanes; macOS guest verification explicitly enables `wasm` and `wasm,code-intelligence` |
+| `talos-plugin` | `code-intelligence`, `wasm` | macOS and Windows workspace lanes plus Linux guest verification with `wasm` and `wasm,code-intelligence` |
 | `talos-provider` | — | macOS and Windows workspace lanes |
 | `talos-rpc` | — | macOS and Windows workspace lanes |
 | `talos-runtime` | `default` (empty), `language-provider`, `local-storage`, `shared-composition` | macOS and Windows workspace lanes; macOS explicitly validates `local-storage`; Windows explicitly tests `shared-composition` |
 | `talos-sandbox` | `bwrap_installed` | macOS and Windows workspace lanes; Linux explicitly enables `bwrap_installed` with Bubblewrap installed |
 | `talos-session` | `archive-compress-zstd`, `default` (`archive-compress-zstd`) | macOS and Windows workspace lanes |
 | `talos-skill` | — | macOS and Windows workspace lanes |
-| `talos-text` | `code-intelligence`, `wasm-provider` | macOS and Windows workspace lanes; macOS language-plugin verification enables the related `talos-plugin` features |
-| `talos-tools` | `code-intelligence`, `coding`, `default` (`file-read`, `search`), `document`, `file-read`, `file-write`, `git`, `image`, `network`, `plugin-acceptance`, `project-management`, `search-integration-test`, `shell` | macOS and Windows workspace lanes; macOS plugin acceptance; Windows explicitly tests `project-management` and `git` |
-| `talos-tui` | `plugin-acceptance` | macOS and Windows workspace lanes; macOS installed-language-plugin acceptance |
+| `talos-text` | `code-intelligence`, `wasm-provider` | macOS and Windows workspace lanes plus Linux language bundle checks with the related `talos-plugin` features |
+| `talos-tools` | `code-intelligence`, `coding`, `default` (`file-read`, `search`), `document`, `file-read`, `file-write`, `git`, `image`, `network`, `plugin-acceptance`, `project-management`, `search-integration-test`, `shell` | macOS and Windows workspace lanes, Linux plugin acceptance and explicit Windows tests for `project-management` and `git` |
+| `talos-tui` | `plugin-acceptance` | macOS and Windows workspace lanes plus Linux installed-language-plugin acceptance |
 
 Cargo target-specific dependencies further constrain code by platform: `talos-sandbox` uses
 `cfg(unix)` dependencies and a macOS-specific dependency; `talos-session` and `talos-tools` declare
@@ -71,7 +72,7 @@ target-selected code, not both sides of those conditional branches on one runner
   are skipped. A skipped lane is not execution evidence.
 - `talos-desktop` declares `visual-test`, but the listed native lanes explicitly select
   `desktop-ui`; they do not enable `visual-test`.
-- `bwrap_installed` is exercised only in the Linux lane, after Bubblewrap is installed. The
+- `bwrap_installed` is exercised only in the Linux Desktop lane, after Bubblewrap is installed. The
   macOS and Windows workspace commands do not establish that Linux Bubblewrap isolation path.
 - Windows workspace test setup uses the `TALOS_TEST_CHECKPOINT_FIXTURE` selection. When set to
   `full`, it runs `session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor`

@@ -35,7 +35,7 @@ def evidence(commit):
             passed = {job["name"] for job in jobs["jobs"] if job["conclusion"] == "success"}
             required = {"macOS workspace preflight", "Windows workspace validation",
                         "macOS Desktop explicit feature", "Windows Desktop explicit feature",
-                        "Linux Desktop explicit feature", "macOS language plugins",
+                        "Linux Desktop explicit feature", "Linux language bundle host checks",
                         "Windows installer fixture", "Project governance and claim registration",
                         "Remote issue / owner reconciliation", "Classify CI change scope",
                         "Format + Check + Clippy + Test", "Windows Rust workspace"}

@@ -15,7 +15,8 @@ def failure_stage(job):
     failed = sorted((s for s in job["steps"] if s["conclusion"] in FAILED),
                     key=lambda step: step["number"])
     stage = failed[0]["name"] if failed else None
-    if stage in {"Require both native Windows validation jobs", "Require applicable macOS checks"}:
+    if stage in {"Require both native Windows validation jobs", "Require applicable macOS checks",
+                 "Require workspace, language bundle and Desktop checks"}:
         category = "aggregate"
     elif stage in {"Validate open Issue ownership and synchronization comments",
                    "Validate project governance", "Validate collaboration claims"}:

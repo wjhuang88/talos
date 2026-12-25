@@ -397,11 +397,14 @@ jobs:
           PY
           grep -F "PASS $(uname -m)-unknown-linux-gnu selected $COMPUTER_TARGET " "$RUNNER_TEMP/computer-gnu.log"
 
-  macos-plugins:
-    name: macOS language plugins
+  language-consumers:
+    name: Linux language bundle host checks
     needs: [governance, classify-changes]
     if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -412,7 +415,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          # Leave room for the native workspace and Desktop build caches.
+          # Only cache registry inputs. Install fresh release assets in a temporary profile.
           cache-targets: false
           key: registry-only
       - name: Install GitHub Release languages and verify the host consumers
@@ -450,14 +453,14 @@ jobs:
 
   macos-gate:
     name: Format + Check + Clippy + Test
-    needs: [classify-changes, preflight, macos-plugins, macos-desktop]
+    needs: [classify-changes, preflight, language-consumers, macos-desktop]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require applicable macOS checks
+      - name: Require workspace, language bundle and Desktop checks
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
-          PLUGINS: ${{ needs.macos-plugins.result }}
+          PLUGINS: ${{ needs.language-consumers.result }}
           DESKTOP: ${{ needs.macos-desktop.result }}
           REDUCED: ${{ needs.classify-changes.result == 'success' && needs.classify-changes.outputs.full_validation == 'false' }}
         run: |

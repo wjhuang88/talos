@@ -56,11 +56,12 @@ class QualityReportTests(unittest.TestCase):
 
     def test_governance_and_downstream_gate(self):
         row = attempt(1, "failure")
-        for index, stage in enumerate(["Validate project governance", "Require applicable macOS checks"]):
+        for index, stage in enumerate(["Validate project governance", "Require applicable macOS checks",
+                                       "Require workspace, language bundle and Desktop checks"]):
             row["jobs"].append({"id": index, "url": "job", "conclusion": "failure",
                                 "steps": [{"number": 1, "name": stage, "conclusion": "failure"}]})
         report = summarize([row])
-        self.assertEqual(len(report["failed_jobs"]), 2)
+        self.assertEqual(len(report["failed_jobs"]), 3)
         self.assertEqual(report["nonaggregate_failure_counts"], {"governance": 1})
         self.assertEqual(report["nonaggregate_failures_by_layer"], {"not applicable": 1})
 
