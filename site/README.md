@@ -10,18 +10,18 @@ separate from the internal engineering docs in `docs/`.
 | --- | --- |
 | `index.html` | Product overview and current release callout. |
 | `docs.html` | Complete getting-started, operation, extension, safety, and troubleshooting hub. |
-| `install.html` | Install instructions and the release archive table. |
-| `capabilities.html` | Built-in tools, slash commands, Skills, MCP. |
-| `safety.html` | Safety model, permission posture, secret masking. |
-| `roadmap.html` | Shipped / Planned / Research split. |
-| `releases.html` | Current release tag, update checklist, release-history link. |
+| `install.html` | Install, verify, upgrade and uninstall the CLI. |
+| `capabilities.html` | Tool and command reference, images, Skills, MCP, language packages and Computer. |
+| `safety.html` | Data sharing, permissions, credentials, extensions and local dashboard settings. |
+| `roadmap.html` | Available capabilities, planned improvements and research. |
+| `releases.html` | Stable, preview and main builds, compatibility and rollback. |
 | `404.html` | Static 404. |
 | `assets/styles.css` | Single shared stylesheet. No build step. |
-| `assets/site.js` | Minimal JS: footer year stamp, copy-code buttons. No analytics. |
+| `assets/site.js` | Footer year, localized copy buttons and language links that retain the current section. |
 | `assets/talos-mark.svg` | Branded wordmark (matches TUI-005 scrollback mark). |
 | `assets/favicon.svg` | Inline-friendly favicon. |
-| `CNAME.example` | Custom-domain template. Copy to `CNAME` when a domain is ready. |
-| `zh/` | Chinese (zh-CN) mirror of all 8 pages. Shared assets in `../assets/`. Language switcher on every page (`EN` / `中文`). English is the fallback for browsers without `zh` preference. |
+| `CNAME` | Public host for the site. |
+| `zh/` | Chinese (zh-CN) mirror of all eight pages. Keep section IDs identical in both languages. The root serves English. |
 
 ## Local preview
 
@@ -72,15 +72,15 @@ After setup, every push to `main` that changes files under `site/` triggers
 
 ## Updating the site after a release
 
-After the maintainer tags a new release (for example, the current `v0.7.0`), the public
-materials must be updated in this order:
+For each release, check the latest stable tag and the latest preview separately.
+Keep the default installer path clear when the workspace targets a preview.
 
 1. Update `README.md` and `README.zh-CN.md` with the new tag, install
    changes, and capability boundary.
-2. Update EN and zh-CN home, documentation, release, capability, safety, and
-   roadmap claims; keep the eight-page locale pairs structurally aligned.
+2. Update both languages across the homepage, installation, guide, features,
+   safety, roadmap and releases. Check the commands against each build.
 3. Run `sh scripts/validate_public_site.sh` and
-   `sh scripts/validate_installers.sh`, then review desktop/mobile, light/dark,
+   `bash scripts/validate_installers.sh`, then review desktop/mobile, light/dark,
    and keyboard focus in both locales. Local validation is not a Pages deployment.
 4. Open a PR titled `docs(site): sync vX.Y.Z release notes` referencing the
    iteration or release that produced the change.
@@ -89,9 +89,9 @@ materials must be updated in this order:
 
 ## Source of truth and rollback
 
-Use the English and Chinese READMEs for shipped behavior, the configuration
-reference for settings, the command registry for interactive commands, and the
-published GitHub Release for install artifacts. Do not publish internal Board,
+The root READMEs describe `main`. Verify shipped behavior against the matching
+tag, the command registry, the configuration reference and the actual GitHub
+Release assets. Do not publish internal Board,
 backlog, iteration, or task content. If a site update must be rolled back,
 revert the site/docs/CSS change as one release-scoped patch and re-run the
 static validator; deployment observation is a separate Pages workflow handoff.

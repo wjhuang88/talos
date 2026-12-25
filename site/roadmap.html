@@ -3,14 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Roadmap — Talos</title>
-    <meta
-      name="description"
-      content="Talos project status: features in the v0.12.0-preview.5 preview, what is planned, and what remains research."
-    />
+    <title>Product roadmap — Talos</title>
+    <meta name="description" content="See what you can use in Talos today, what the preview adds and which product ideas are still being explored." />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
     <script defer src="assets/site.js"></script>
@@ -20,317 +15,81 @@
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
         <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">Home</a>
-          <a href="install.html" data-nav-slug="install">Install</a>
-          <a href="docs.html" data-nav-slug="docs">Documentation</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a>
-          <a href="safety.html" data-nav-slug="safety">Safety</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a>
-          <a href="releases.html" data-nav-slug="releases">Releases</a>
-          <a href="zh/roadmap.html">中文</a>
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+          <a href="docs.html">Guide</a>
+          <a href="capabilities.html">Features</a>
+          <a href="safety.html">Safety</a>
+          <a href="roadmap.html" aria-current="page">Roadmap</a>
+          <a href="releases.html">Releases</a>
         </nav>
+        <a class="talos-locale" href="zh/roadmap.html" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Roadmap</h1>
-        <p>
-          Preview features and future plans. Items marked
-          <span class="talos-pill talos-pill--shipped">Available</span>
-          are part of v0.12.0-preview.5; items marked
-          <span class="talos-pill talos-pill--planned">Planned</span>
-          are scoped; items marked
-          <span class="talos-pill talos-pill--research">Research</span>
-          are exploratory and have no committed timeline.
-        </p>
+        <h1>Product roadmap</h1>
+        <p>Choose a build for the work you want to do. The installer selects <a href="install.html#stable">stable</a> by default. Upcoming work has no announced release date.</p>
       </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#available">Available today</a>
+          <a href="#planned">Planned improvements</a>
+          <a href="#research">Under consideration</a>
+        </nav>
+        <div class="talos-article">
+          <section id="available">
+            <h2>Available today</h2>
+            <table>
+              <thead>
+                <tr><th scope="col">Build</th><th scope="col">What you can do</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><a href="releases.html#stable">Stable v0.11.7</a></th><td>Explore a repository, change files, review Git diffs and run tests. Switch models, attach images by path, resume conversations, use Skills and connect MCP tools.</td></tr>
+                <tr><th scope="row"><a href="releases.html#preview">Preview v0.12.0-preview.5</a></th><td>Place images between words in a draft. Add optional Rust and Python language packages and try replacing text in one selected application with <a href="capabilities.html#computer">Computer</a>.</td></tr>
+                <tr><th scope="row"><a href="install.html#source">Source · main</a></th><td>Build the latest merged changes. For example, a Rust application embedding Talos on GNU Linux can explicitly select a compatible static musl helper. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/RUNTIME-SDK-CONTRACT.md#a-static-musl-helper-for-a-gnu-application">runtime guide</a>.</td></tr>
+              </tbody>
+            </table>
+            <p>The CLI archives contain the terminal application. Desktop and native Computer helpers are separate. Check the <a href="releases.html">release notes</a> for compatibility before switching builds.</p>
+            <p>For local documents, <code>document_extract</code> supports text formats including Markdown, HTML, JSON and CSV. For web pages, ask Talos to use <code>fetch_url</code>.</p>
+          </section>
 
-      <section>
-        <h2>How to read this page</h2>
-        <p>
-          The roadmap mirrors the public face of the project only. Detailed
-          engineering state lives in
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/BOARD.md"
-            rel="noopener"
-            >docs/BOARD.md</a
-          >, the iteration records, and the backlog. This page is the
-          short, conservative public summary. If a public claim here ever
-          disagrees with a shipped behavior, the shipped behavior wins
-          until the page is updated.
-        </p>
-      </section>
+          <section id="planned">
+            <h2>Planned improvements</h2>
+            <ul>
+              <li><strong>Computer on Windows and macOS.</strong> Test the native helpers on real devices before publishing downloads. For now, the preview requires a trusted local helper package on these systems.</li>
+              <li><strong>Embedding Talos.</strong> Make the Rust runtime API more predictable for applications upgrading across releases. The current <code>talos-runtime</code> API is pre-1.0. Check migration notes before updating dependencies.</li>
+            </ul>
+            <div class="talos-callout talos-callout--info"><p>For workflows that require built-in PDF or Office parsing, OCR or an automated browser, assume those capabilities are unavailable.</p></div>
+          </section>
 
-      <section>
-        <h2>Available in the v0.12.0-preview.5 preview</h2>
-        <p>
-          These features are available in the preview. They are
-          documented in detail on the
-          <a href="capabilities.html">Capabilities page</a> and the
-          <a href="safety.html">Safety page</a>.
-        </p>
-        <ul>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            A verified crates.io installation path: <code>cargo install talos-cli --bin talos --locked</code>.
-            For the preview, <a href="install.html">pin the GitHub tag or the Cargo version</a>.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            TUI, inline, and print execution modes.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Local provider configuration with masked secrets per
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/023-inline-api-key-boundary.md"
-              rel="noopener"
-              >ADR-023</a
-            >.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Built-in coding tools (files, search, code intelligence, Git,
-            <code>http_request</code>, <code>web_search</code>,
-            <code>bash</code>) with permission gating.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Session storage, search, cleanup, maintenance, memory
-            consolidation, and exploration ingestion.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Runtime Skills from <code>.talos/skills/</code>,
-            <code>~/.talos/skills/</code>, and inherited parent
-            <code>.talos/skills/</code>, plus shared
-            <code>~/.agents/skills/</code> discovery enabled by default.
-            Symbolic-link traversal remains disabled by default.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            MCP tools over stdio, legacy SSE and Streamable HTTP, plus JSON-RPC infrastructure.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Read-only loopback dashboard in TUI mode with startup URL/token
-            visibility.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Initial <code>talos-runtime</code> embeddable facade
-            (pre-1.0; <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/024-embeddable-runtime-api-boundary.md"
-              rel="noopener"
-              >ADR-024</a
-            >).
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--shipped">Available</span>
-            Explicit local read-only WASM packages selected with
-            <code>--plugin DIRECTORY</code>. The preview also supports
-            <a href="install.html">on-demand Rust and Python downloads</a> from GitHub Releases.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Planned</h2>
-        <p>
-          These items are scoped but not yet shipped. The order below is
-          a sequencing preference, not a release-date commitment.
-        </p>
-        <ul>
-          <li>
-            <span class="talos-pill talos-pill--planned">Planned</span>
-            Stable 1.0 SDK guarantee for the
-            <code>talos-runtime</code> facade. Gated by
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/REL-002-v1-self-bootstrap-release-gate.md"
-              rel="noopener"
-              >REL-002</a
-            >, which requires Talos to perform 100% self-bootstrap
-            development as the primary runtime with recorded evidence. A
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/tasks/2026-06-30-four-month-self-bootstrap-product-hardening-plan.md"
-              rel="noopener"
-              >four-month hardening plan</a
-            >
-            is underway to produce the prerequisites and evidence.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--planned">Planned</span>
-            A bounded document-extraction and save workflow for PDF and
-            Office formats, building on the current
-            <code>http_request</code> / <code>web_search</code> foundation
-            (see
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/WEBFETCH-001-web-and-document-fetch-tools.md"
-              rel="noopener"
-              >WEBFETCH-001</a
-            >).
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--planned">Planned</span>
-            Multi-resource tool permission profiles beyond the current
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/026-multi-resource-tool-permissions.md"
-              rel="noopener"
-              >ADR-026</a
-            > foundation.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Research</h2>
-        <p>
-          These items are exploratory. They have no committed timeline and
-          are not presented as shipped. Some are tracked as separate
-          product-differentiation work and will not land in the Talos
-          core runtime at all.
-        </p>
-        <ul>
-          <li>
-            <span class="talos-pill talos-pill--research">Research</span>
-            Web control expansion beyond the read-only dashboard MVP.
-            Tracked separately under
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/WEB-001-embedded-web-control-surface.md"
-              rel="noopener"
-              >WEB-001</a
-            >. Remote access, browser automation, web approvals, and web
-            write/action routes are not shipped and are not safety
-            boundaries.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--research">Research</span>
-            Unattended installation, automatic activation, host calls,
-            write-capable plugins, and a plugin marketplace. Architecture
-            decisions are
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/027-plugin-runtime-boundary.md"
-              rel="noopener"
-              >accepted (ADR-027/028/029/030)</a
-            >
-            but runtime implementation remains gated by a focused
-            <code>wasmtime</code> dependency and security review. Tracked
-            under
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/PLUGIN-001-wasm-runtime-plugins.md"
-              rel="noopener"
-              >PLUGIN-001</a
-            >.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--research">Research</span>
-            Remote or P2P session control. Tracked under
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/REMOTE-001-remote-session-protocol.md"
-              rel="noopener"
-              >REMOTE-001</a
-            >. A remote-session control surface requires an ADR gate
-            before any prototype work.
-          </li>
-          <li>
-            <span class="talos-pill talos-pill--research">Research</span>
-            Local micro-model decision layer (small on-device model for
-            hints). Tracked under
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/MODEL-002-local-micro-model-decision-layer.md"
-              rel="noopener"
-              >MODEL-002</a
-            >.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Non-goals for v0.12.0-preview.5</h2>
-        <p>
-          These are explicit non-goals. They are listed so users do not
-          have to discover them by experiment.
-        </p>
-        <ul>
-          <li>
-            Talos is <strong>not</strong> a remote multi-user service.
-            There is no remote control plane, no hosted session router,
-            and no remote approval UI.
-          </li>
-          <li>
-            A marketplace, unattended installation, automatic activation and write-capable
-            plugins remain research topics.
-          </li>
-          <li>
-            Talos is <strong>not</strong> a remote web control plane or
-            browser automation product. The shipped dashboard is local,
-            read-only, loopback-only, and token-gated; broader web control
-            remains a separate research track (<a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/WEB-001-embedded-web-control-surface.md"
-              rel="noopener"
-              >WEB-001</a
-            >).
-          </li>
-          <li>
-            Talos is <strong>not</strong> an autonomous background
-            daemon. It runs interactively or in print mode; it does not
-            sit in the background waiting for a trigger.
-          </li>
-          <li>
-            Talos does <strong>not</strong> auto-commit, auto-publish,
-            or auto-merge. Git writes happen only through explicit
-            tool or user action.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Engineering status</h2>
-        <p>
-          For the current engineering operating view (Now, Review,
-          Blocked, Next, Done), use
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/BOARD.md"
-            rel="noopener"
-            >docs/BOARD.md</a
-          >
-          and the
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/iterations/README.md"
-            rel="noopener"
-            >iteration records</a
-          >. Those are the source of truth for engineering progress; this
-          roadmap is the source of truth for the public boundary.
-        </p>
-      </section>
+          <section id="research">
+            <h2>Under consideration</h2>
+            <p>These ideas are being evaluated. They may change or never ship.</p>
+            <ul>
+              <li><strong>Cross-device sessions.</strong> Resume work from another device. Current session storage is local.</li>
+              <li><strong>Remote controls.</strong> Review activity or approve a request away from the terminal. The local dashboard is read-only.</li>
+              <li><strong>More plugin options.</strong> Discover or distribute more kinds of extensions. The current download commands cover specific packages. There is no general plugin marketplace.</li>
+            </ul>
+            <p>Have a use case? <a href="https://github.com/wjhuang88/talos/issues">Share it on GitHub</a> with your platform, the task you want to finish and the step that is difficult today.</p>
+          </section>
+        </div>
+      </div>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >Source docs</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
         </div>
       </div>
     </footer>

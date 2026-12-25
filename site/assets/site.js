@@ -1,99 +1,53 @@
-// Talos product-site script.
-//
-// Plain, dependency-free JavaScript. Two responsibilities only:
-//   1. Stamp the current year in the footer.
-//   2. Wire up a small "Copy" affordance for fenced code blocks.
-//
-// No analytics, no third-party scripts, no network calls.
-
+// Local enhancements only. Navigation and examples also work without JavaScript.
 (function () {
   "use strict";
 
-  function stampYear() {
-    var el = document.querySelector("[data-site-year]");
-    if (el) {
-      el.textContent = String(new Date().getFullYear());
+  var year = document.querySelector("[data-site-year]");
+  if (year) year.textContent = String(new Date().getFullYear());
+
+  // The two languages use matching section IDs.
+  var locale = document.querySelector(".talos-locale");
+  if (locale) {
+    var page = locale.getAttribute("href");
+    function matchSection() {
+      var hash = window.location.hash;
+      locale.setAttribute("href", page + (document.getElementById(hash.slice(1)) ? hash : ""));
     }
+    matchSection();
+    window.addEventListener("hashchange", matchSection);
   }
 
-  function wireCopyButtons() {
-    var blocks = document.querySelectorAll(".talos-codeblock");
-    blocks.forEach(function (block) {
-      var pre = block.querySelector("pre");
-      if (!pre) return;
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "talos-codeblock__copy";
-      btn.textContent = "Copy";
-      btn.setAttribute("aria-label", "Copy code to clipboard");
-      btn.addEventListener("click", function () {
-        var text = pre.innerText;
-        var done = function () {
-          btn.textContent = "Copied";
-          setTimeout(function () {
-            btn.textContent = "Copy";
-          }, 1500);
-        };
-        if (
-          navigator.clipboard &&
-          typeof navigator.clipboard.writeText === "function"
-        ) {
-          navigator.clipboard.writeText(text).then(done, done);
-        } else {
-          // Fallback for very old browsers
-          var ta = document.createElement("textarea");
-          ta.value = text;
-          ta.setAttribute("readonly", "");
-          ta.style.position = "absolute";
-          ta.style.left = "-9999px";
-          document.body.appendChild(ta);
-          ta.select();
-          try {
-            document.execCommand("copy");
-            done();
-          } catch (e) {
-            // Silent failure: the user can still select and copy manually.
-          }
-          document.body.removeChild(ta);
-        }
-      });
-      block.appendChild(btn);
+  if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return;
+
+  var zh = document.documentElement.lang === "zh-CN";
+  var copy = zh ? "复制" : "Copy";
+  var copied = zh ? "已复制" : "Copied";
+  var failed = zh ? "请手动复制" : "Copy manually";
+
+  document.querySelectorAll(".talos-codeblock").forEach(function (block) {
+    var code = block.querySelector("pre code");
+    if (!code) return;
+
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "talos-codeblock__copy";
+    button.textContent = copy;
+    button.setAttribute("aria-live", "polite");
+    var timer;
+
+    button.addEventListener("click", async function () {
+      clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = copied;
+      } catch {
+        button.textContent = failed;
+      }
+      timer = setTimeout(function () {
+        button.textContent = copy;
+      }, 2200);
     });
-  }
 
-  function markCurrentNav() {
-    // Mark the nav link that matches the current page. Pages set
-    // <body data-page="install"> etc.; fallback to path matching.
-    var path = (window.location.pathname || "").toLowerCase();
-    var explicit = (
-      document.body && document.body.getAttribute("data-page")
-    ) || "";
-    var slug = explicit;
-    if (!slug) {
-      if (path === "/" || path.endsWith("/index.html")) slug = "home";
-      else if (path.endsWith("/install.html")) slug = "install";
-      else if (path.endsWith("/capabilities.html")) slug = "capabilities";
-      else if (path.endsWith("/safety.html")) slug = "safety";
-      else if (path.endsWith("/roadmap.html")) slug = "roadmap";
-      else if (path.endsWith("/releases.html")) slug = "releases";
-      else slug = "";
-    }
-    if (!slug) return;
-    var link = document.querySelector(
-      '.talos-nav a[data-nav-slug="' + slug + '"]'
-    );
-    if (link) link.setAttribute("aria-current", "page");
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      stampYear();
-      wireCopyButtons();
-      markCurrentNav();
-    });
-  } else {
-    stampYear();
-    wireCopyButtons();
-    markCurrentNav();
-  }
+    block.appendChild(button);
+  });
 })();
