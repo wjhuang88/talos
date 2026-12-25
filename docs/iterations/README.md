@@ -641,7 +641,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 [I358 standalone desktop helper](I358-computer-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
 [I359 Linux desktop backend](I359-computer-linux.md) — COMPUTER-001-F / #1192. Complete. Linux AT-SPI inventory and focus-race checks in #1239 and #1263.
 
-[I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. Windows logoff stays with #1267.
+[I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. The standalone helper exited during real Windows logoff in #1267.
 
 [I361 operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 

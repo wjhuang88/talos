@@ -51,12 +51,28 @@ At main revision `793115816`, the Windows UIA probe passed its same-integrity po
 
 The WGC qualification fix merged in `e5332a1c2` (#1266). On Windows 26H2 at 144 DPI, the manifested probe verified both the cover and fully occluded target in six alternating runs across PowerShell 7 and Windows PowerShell. Each launcher passed three runs. The device record retains the original timeout and missing exit status. [WGC device receipt](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614329210)
 
-Windows real logoff and cross-session cleanup are deferred under [Issue #1267](https://github.com/wjhuang88/talos/issues/1267). The same-session control ended after the driver closed stdin. Resume real logoff qualification on a disposable interactive session when the maintainer schedules it.
+The same-session Windows control ended after the driver closed stdin. The maintainer deferred real logoff and cross-session cleanup to [Issue #1267](https://github.com/wjhuang88/talos/issues/1267) pending a disposable interactive login.
 
 ## Host scope on 2026-12-23
 
 For [#1192](https://github.com/wjhuang88/talos/issues/1192), the accepted scope covers standalone UIA and AX results from #1264 and the WGC check in #1266 at `e5332a1c2c5d3b13c08f65470214a8cce61a0fc7`. New installed Windows and macOS interactions remain disabled until qualified under [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7983281789).
 
-### Deferred Windows follow-up
+## Windows logoff on 2026-12-25
 
-[Issue #1267](https://github.com/wjhuang88/talos/issues/1267) remains Deferred and keeps this file as its tracking reference. The completed standalone scope excludes real logoff and cross-session cleanup. Only resume in a disposable Windows login with independent process-exit evidence as described in that issue.
+The maintainer authorized one real logoff in an offline Windows Sandbox for [Issue #1267](https://github.com/wjhuang88/talos/issues/1267). An observer in guest session 0 found **no surviving helper, driver or fixture** 5.003112 seconds after receiving the logoff notification for session 1. All three had already exited when the notification arrived.
+
+The Windows x64 host ran build 26300.10251. The paired control and logoff tests each used a fresh guest running build 26100.10251. Session 1 was active, remote and unlocked at 96 DPI. The guest setup launcher ran at high integrity. The test worker ran with a non-administrative, medium-integrity token. The local UIA helper matched two builds of [plugin commit c39b348](https://github.com/wjhuang88/talos-plugins/commit/c39b34874ba5b23177eb6d1bcc79da910a843bd3) byte for byte. Its SHA-256 was `4942cfcecf6be59f141c5f57a77417e8156e0e513095272dcbe7de83276d940e`.
+
+The driver launched `helper.exe --qualification-session <fixture-pid> <nonce> <session-uuid> <target-hwnd>` against two overlapping WinForms windows. The target and cover started at `initial` and `cover-sentinel`. The only requests were `list_windows` and `observe_semantic`. The selected window matched and exposed one element. The observer verified waitable handles for all three processes by image, PID, creation time and session. A fresh heartbeat confirmed that the helper was alive and the driver held stdin open.
+
+In the control, the driver closed stdin. All three processes exited with code 0, the field values stayed unchanged and the observer received no session events. In the logoff run, only the guest test account requested its own non-forced logoff. Windows accepted the request at 06:22:48.096247 UTC. The observer read the following times from the process handles.
+
+| Session 1 process | Created (UTC) | Exited (UTC) | Exit code |
+|---|---|---|---|
+| Helper | 06:22:41.924939 | 06:22:48.158358 | `0x40010004` |
+| Driver | 06:22:41.825715 | 06:22:48.158850 | `0x40010004` |
+| Fixture | 06:22:39.149093 | 06:22:48.201811 | `0x40010004` |
+
+The observer received `WTS_SESSION_LOGOFF` (6) at 06:22:50.225374 UTC, then session termination (11) and remote disconnect (4) for the same session. At 06:22:55.228486 UTC there was no driver left to query the old window. The driver did not initiate EOF or time out. No manual cleanup occurred before the sample. The sandbox was reclaimed afterwards. The exit data cannot distinguish OS teardown from pipe closure as the cause of helper exit.
+
+This result covers the standalone helper. The managed host path associated with [#1189](https://github.com/wjhuang88/talos/issues/1189), user switching, unlock and reconnection were outside this test. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) retains integrated device qualification and release work.
