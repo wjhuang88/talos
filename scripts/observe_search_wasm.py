@@ -191,6 +191,11 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
             annotated = FD_PATH.match(args)
             path = (annotated.group(1) if name in PATH_AT and annotated and
                     "AT_EMPTY_PATH" in args else None)
+        elif not path.startswith("/"):
+            # A pathname that looks like a strace pipe annotation is still a
+            # relative filename. Only actual FD annotations may name test pipes.
+            # Do not resolve arbitrary relative requests against a directory FD.
+            return "unexpected-path"
         if path is None or traversal(path):
             return "unexpected-path"
         category = path_category(path, executable, output_paths)
@@ -320,6 +325,8 @@ def observe_traces(files, executable, *, control=False, output_paths=(), control
                     reason = "path-argument-syntax"
                 elif not matched.group(1):
                     reason = "empty-path-descriptor"
+                elif not matched.group(1).startswith("/"):
+                    reason = "relative-path"
                 elif traversal(matched.group(1)):
                     reason = "traversal"
                 elif not FD_PATH.match(result):

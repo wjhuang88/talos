@@ -49,6 +49,32 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(result["counts"]["host-runtime"], 2)
         self.assertEqual(result["counts"]["test-output"], 1)
 
+    def test_relative_pathnames_cannot_impersonate_pipe_descriptors(self):
+        events = (
+            'open("pipe:[123]", O_RDONLY) = -1 EACCES (Denied)\n'
+            'openat(AT_FDCWD, "pipe:[123]", O_RDONLY) = -1 EACCES (Denied)\n'
+            'openat(9</tmp/other>, "pipe:[123]", O_RDONLY) = 3<pipe:[123]>\n'
+            'openat2(AT_FDCWD, "pipe:[123]", {flags=O_RDONLY, resolve=0}, 24) = -1 EACCES (Denied)\n'
+            'statx(AT_FDCWD, "pipe:[123]", AT_STATX_SYNC_AS_STAT, STATX_ALL, {}) = -1 EACCES (Denied)\n'
+            'access("relative-file", R_OK) = -1 ENOENT (Missing)\n'
+            'openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY) = 3</etc/ld.so.cache>\n'
+            'read(3<pipe:[123]>, ""..., 1) = 1\n'
+            'newfstatat(3<pipe:[123]>, "", {}, AT_EMPTY_PATH) = 0\n'
+        )
+        path = self.root / "trace.1"
+        path.write_text(self.entry + events + self.end)
+        for control in (False, True):
+            got = observe_traces([path], self.binary, control=control)
+            self.assertEqual(got["unexpected_syscalls"],
+                             {"open": 1, "openat": 2, "openat2": 1, "statx": 1, "access": 1})
+            self.assertEqual(got["counts"]["unexpected-path"], 6)
+            self.assertEqual(got["counts"]["test-pipe"], 2)
+            self.assertEqual(got["counts"]["host-runtime"], 1)
+            self.assertEqual(sum(got["path_rejections"].values()), 6)
+            self.assertTrue(all(k.endswith(":relative-path") for k in got["path_rejections"]))
+            self.assertNotIn("pipe:[123]", str(got))
+            self.assertNotIn("relative-file", str(got))
+
     def test_unknown_syscall_and_read_stop(self):
         result = self.receipt('io_uring_setup(8, {}) = -1 ENOSYS (Function not implemented)\n'
                               'openat(AT_FDCWD, "/unclassified", O_RDONLY) = -1 ENOENT (No such file or directory)\n')
