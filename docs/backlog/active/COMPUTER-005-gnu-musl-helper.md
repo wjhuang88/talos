@@ -17,7 +17,7 @@ API Story · [#1512](https://github.com/wjhuang88/talos/issues/1512) · [I418](.
 | Governance Claim PR | #1513 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested #1512 and delegated process-compliant merges after validation. Record independent technical, security and API reviews separately from the decision under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1515 |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Verify explicit selection, default refusal and supervised local sessions on both Linux architectures. Retain exact-target defaults and recovery. |
 

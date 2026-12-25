@@ -20,7 +20,7 @@
 | Governance Claim PR | #1513 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested #1512 and delegated process-compliant merges after validation. Record independent technical, security and API reviews separately from the decision under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1515 |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Verify explicit selection, default refusal and supervised local sessions on both Linux architectures. Retain exact-target defaults and recovery. |
 
@@ -110,3 +110,24 @@ withhold the opt-in or revert by reviewed PR, preserving recovery state.
   the independent digest before launch. The release download stays on
   the separate inspection path. Both native receipts and the merged
   implementation are required for completion.
+
+## Native validation follow-up
+
+At `51720e57e`, [x86_64](https://github.com/wjhuang88/talos/actions/runs/51745986090/job/159969072871)
+and [aarch64](https://github.com/wjhuang88/talos/actions/runs/51745986090/job/159969073013)
+each reproduced the pinned archive and passed all 12 native reader tests.
+Both stopped at the private descriptor check on the first authorized
+request. An inheritable descriptor for `/dev/null` in the local launcher
+reproduced the same refusal. The runner logs do not identify the descriptor.
+
+The job now selects the one test executable from
+[Cargo compiler messages](https://doc.rust-lang.org/cargo/reference/external-tools.html#compiler-messages)
+and uses [Python 3.14 in CI](https://docs.python.org/3.14/library/subprocess.html#subprocess.Popen)
+to close extra descriptors when launching that test. With the same parent
+descriptor open, the isolated x86_64 test passed. No runtime, grant,
+descriptor or cleanup check changed.
+
+The [Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/51745986090/job/159969072943)
+also reported three timeouts in the existing runtime host tests. Keep
+all three tests and their deadlines. Require the full matrix on the
+revised candidate.

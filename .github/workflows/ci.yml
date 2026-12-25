@@ -382,9 +382,19 @@ jobs:
           set -euo pipefail
           cargo test --locked -p talos-plugin --features archive --lib archive::native::
           export TALOS_TEST_LOCAL_COMPUTER_TBND="$RUNNER_TEMP/local-computer.tbnd"
-          dbus-run-session -- cargo test --locked -p talos-tools --no-default-features \
+          cargo test --locked -p talos-tools --no-default-features \
             --features computer-helper,plugin-acceptance --test computer_musl \
-            -- --nocapture --color never | tee "$RUNNER_TEMP/computer-gnu.log"
+            --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/computer-test.jsonl"
+          # The embedding process must start without inheritable runner or build descriptors.
+          dbus-run-session -- python -B - "$RUNNER_TEMP/computer-test.jsonl" <<'PY' | tee "$RUNNER_TEMP/computer-gnu.log"
+          import json, subprocess, sys
+          with open(sys.argv[1]) as records:
+              test, = (row["executable"] for row in map(json.loads, records)
+                       if row["reason"] == "compiler-artifact" and row["target"]["kind"] == ["test"]
+                       and row["target"]["name"] == "computer_musl")
+          subprocess.run([test, "--nocapture", "--color", "never"], check=True,
+                         close_fds=True, stdin=subprocess.DEVNULL, timeout=90)
+          PY
           grep -F "PASS $(uname -m)-unknown-linux-gnu selected $COMPUTER_TARGET " "$RUNNER_TEMP/computer-gnu.log"
 
   macos-plugins:
