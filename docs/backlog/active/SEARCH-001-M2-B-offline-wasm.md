@@ -1,6 +1,6 @@
 # SEARCH-001-M2-B Evaluate offline WASM isolation for Search
 
-Status: In Progress
+Status: Review
 
 Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392).
 
@@ -41,3 +41,7 @@ Read the [parent references](SEARCH-001-M-provider-plugins.md#required-reads), [
 ## Limits and recovery
 
 Reuse existing machinery under test configuration only. No second loader, production change, public ABI, manifest, new dependency, real provider, network, package installation, receiving claim or M3. No change to the routing, proxy or withdrawal gates. Stop on an unexplained effect, runaway guest or leaked state. Revert the isolated test change through review and keep the built-ins. A documented NO-GO can conclude the investigation after independent review, leaving M2 and #1392 open.
+
+## Candidate review
+
+[Claim #1502](https://github.com/wjhuang88/talos/pull/1502) activated this slice at edbb8f75. The [replay and observation matrix](../../reference/SEARCH-001-M2-B-OFFLINE.md) records 109 plugin library passes, eight I414 consumer passes and ten repeated focused runs. The additional strict test-target lint reproduces an unrelated Computer assertion diagnostic on the activation baseline. Independent external effect observation is unavailable. Recommend NO-GO for live delegation. Require independent technical, API and security review, exact-head CI and separate authorization before implementation merge. Keep M2 open.
