@@ -86,7 +86,9 @@ close
 
 To request one model turn, append `--agent` to the session command. Verify the displayed provider and model before consenting. This mode uses your configured provider, may incur costs and sends your instruction and projected tool results to that provider. Use a provider supporting original tool argument integrity. Only Computer is offered. Each proposed operation still requires a fresh human decision. The turn runs in memory for at most ten minutes. Top-level flags such as `--mock` or `--provider` are rejected. Use the manual mode for offline work.
 
-Talos rechecks the selected process before dispatch and while idle. On Windows and macOS, an observed lock, disconnect, user change or logout revokes the selection. Sampling can miss a brief lock and cannot undo an operation already sent. The helper checks desktop access again when acting. After a loss, inspect the application and start a fresh session. Real Windows logoff is tracked in [#1267](https://github.com/wjhuang88/talos/issues/1267).
+Talos rechecks the selected process before dispatch and while idle. On Windows and macOS, an observed lock, disconnect, user change or logout revokes the selection. Sampling can miss a brief lock and cannot undo an operation already sent. The helper checks desktop access again when acting. After a loss, inspect the application and start a fresh session.
+
+In a [Windows logoff test](../backlog/active/COMPUTER-001-E-cua-backend.md#windows-logoff-on-2026-12-25) the standalone helper, driver and test application had all exited at the five-second check. The test did not cover logoff during a managed Talos session.
 
 ## Recover after interruption
 
