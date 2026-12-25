@@ -3,14 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Safety — Talos</title>
-    <meta
-      name="description"
-      content="Talos safety model: explicit permission boundaries, secret masking, sandbox posture, and the limits of the pre-1.0 release line."
-    />
+    <title>Permissions and privacy — Talos</title>
+    <meta name="description" content="Check which Talos actions need approval, what a model provider can see, and how to protect credentials and project data." />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
     <script defer src="assets/site.js"></script>
@@ -20,265 +15,120 @@
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
         <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">Home</a>
-          <a href="install.html" data-nav-slug="install">Install</a>
-          <a href="docs.html" data-nav-slug="docs">Documentation</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a>
-          <a href="safety.html" data-nav-slug="safety">Safety</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a>
-          <a href="releases.html" data-nav-slug="releases">Releases</a>
-          <a href="zh/safety.html">中文</a>
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+          <a href="docs.html">Guide</a>
+          <a href="capabilities.html">Features</a>
+          <a href="safety.html" aria-current="page">Safety</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="releases.html">Releases</a>
         </nav>
+        <a class="talos-locale" href="zh/safety.html" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Safety</h1>
-        <p>
-          The permission posture, secret-masking boundary, and sandbox
-          boundary that Talos commits to in v0.12.0-preview.5.
-        </p>
+        <h1>Permissions and privacy</h1>
+        <p>Talos runs on your machine. Choosing a remote model can send project data off that machine. Review these defaults before your first request. The examples cover v0.12.0-preview.5.</p>
       </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#data">Where your data goes</a>
+          <a href="#permissions">When Talos asks</a>
+          <a href="#review">Review a command</a>
+          <a href="#credentials">Protect credentials</a>
+          <a href="#extensions">Extensions and local apps</a>
+          <a href="#dashboard">The local dashboard</a>
+        </nav>
+        <div class="talos-article">
+          <section id="data">
+            <h2>Where your data goes</h2>
+            <table>
+              <thead>
+                <tr><th scope="col">Destination</th><th scope="col">What to check</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Your computer</th><td>Configuration and local session history can contain sensitive information. Protect your <code>~/.talos/</code> directory, backups and exported conversations.</td></tr>
+                <tr><th scope="row">Model provider</th><td>A request can include prompts, selected images, file excerpts, tool output, conversation history and active Skill instructions. Check your provider’s retention terms before using private code.</td></tr>
+                <tr><th scope="row">Other services</th><td>Search services receive queries. MCP servers receive tool arguments. Review the service and the data you intend to share before connecting.</td></tr>
+              </tbody>
+            </table>
+            <div class="talos-callout talos-callout--warn"><p>A file can be read locally without a prompt and its contents can then be included in a model request. Check your data policy before opening a sensitive project.</p></div>
+          </section>
 
-      <section>
-        <h2>Safeguards in the v0.12.0-preview.5 preview</h2>
-        <p>
-          Talos is a local coding agent for developers who review the
-          actions it takes. The safety model is built on three explicit
-          boundaries:
-        </p>
-        <ul>
-          <li>
-            <strong>Read-only workspace tools can run without approval.</strong>
-          </li>
-          <li>
-            <strong>File writes, deletes, Git writes, and shell execution
-            are routed through permissions.</strong> The permission
-            pipeline is the only path these tools take to act on the
-            workspace.
-          </li>
-          <li>
-            <strong>Tool display focuses on key arguments</strong> instead
-            of raw JSON where the tool definition provides summary fields.
-            This makes approvals reviewable at a glance.
-          </li>
-        </ul>
-        <p>
-          Local secrets should live in environment variables or private
-          config files, never in source. Talos does not auto-commit
-          changes &mdash; Git commits happen only through explicit tool
-          or user action.
-        </p>
-      </section>
+          <section id="permissions">
+            <h2>When Talos asks</h2>
+            <p>These are the default tool rules. An explicit policy or an existing grant can change whether you see a prompt. Check the scope and duration of any permission you grant.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">Action</th><th scope="col">Default behavior</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Read and search the workspace</th><td>Reading files, looking up symbols and inspecting Git history can proceed without a prompt.</td></tr>
+                <tr><th scope="row">Write or delete files</th><td>Ask for permission. Review the path and proposed edit. Git operations that change repository state also require permission.</td></tr>
+                <tr><th scope="row">Run a shell command</th><td>Check execution permission. Review the full command, working directory and side effects. Auto can review eligible requests.</td></tr>
+                <tr><th scope="row">Make a network request</th><td>Network tools ask by default. Even a GET through <code>http_request</code> requires network permission. Check the destination and outgoing data.</td></tr>
+                <tr><th scope="row">Access files outside the workspace</th><td>Approve the exact external path interactively. An unresolved request is denied in non-interactive mode.</td></tr>
+              </tbody>
+            </table>
+            <p>These checks govern tool calls. Choosing a model provider also authorizes communication with that provider as part of your conversation.</p>
+          </section>
 
-      <section>
-        <h2>Secret masking boundary</h2>
-        <p>
-          Provider API keys can be stored inline in
-          <code>~/.talos/config.toml</code> as <code>api_key</code>, or
-          referenced from the environment via <code>api_key_env</code>.
-          Either way, every non-file-persistence output surface masks
-          the key so it never appears in command output, logs, debug
-          prints, exported transcripts, or repository files.
-        </p>
-        <p>The masking surface is:</p>
-        <ul>
-          <li>
-            <code>talos --config-list</code> &mdash;
-            <code>mask_secrets()</code> replaces
-            <code>api_key</code> with <code>***</code>.
-          </li>
-          <li>
-            <code>talos --config-get providers.X.api_key</code> &mdash;
-            <code>is_secret_key()</code> prints <code>***</code> before
-            the value leaves the process.
-          </li>
-          <li>
-            <code>talos --config-set providers.X.api_key=...</code> &mdash;
-            echoes <code>***</code> on the confirmation line.
-          </li>
-          <li>
-            Custom <code>Debug</code> impls on
-            <code>ProviderConfig</code>, <code>Credentials</code>, and
-            <code>CredentialResponseData</code> render
-            <code>***</code> instead of the raw key.
-          </li>
-          <li>
-            Provider HTTP debug snapshots use
-            <code>redact_secret()</code> (first4 + <code>****</code> +
-            last4) so the key is recognizable in debug logs without
-            being exposed.
-          </li>
-        </ul>
-        <p>
-          <code>${ENV_VAR}</code> substitution remains supported for
-          users who prefer env-var credentials without hardcoding.
-        </p>
-        <div class="talos-callout talos-callout--info">
-          <p>
-            The full reasoning, the rejected
-            <code>skip_serializing</code> approach, and the reversal
-            trigger (e.g. an OS keychain integration) are recorded in
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/023-inline-api-key-boundary.md"
-              rel="noopener"
-              >ADR-023</a
-            >. The public site mirrors the boundary; the ADR is the
-            source of truth.
-          </p>
+          <section id="review">
+            <h2>Review a command</h2>
+            <p>For a Rust project, preview the permission scope of a test command from a POSIX shell. This only shows the proposed scope. It neither runs tests nor grants permission.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos permissions preflight --operation 'bash={"command":"cargo test"}'</code></pre>
+            </div>
+            <p>Use <code>/auto</code> to check Auto, enabled by default. It can use a model to assess eligible shell requests. Uncertain, timed-out or write-related requests still need review. Auto respects explicit denials. Use <code>/auto off</code> for the current chat or <code>/auto on</code> to turn it back on.</p>
+            <p>If a script needs approval it cannot obtain, the operation is denied. Retry interactively. Press <code>Esc</code> to interrupt a turn. Inspect <code>git status</code> and <code>git diff</code> afterwards. Stopping a turn leaves completed actions in place.</p>
+          </section>
+
+          <section id="credentials">
+            <h2>Protect credentials</h2>
+            <p>Prefer <code>api_key_env</code> in <code>~/.talos/config.toml</code>. Store the name of an environment variable, such as <code>OPENAI_API_KEY</code>. An inline <code>api_key</code> remains in the file after saving. Limit access to your account.</p>
+            <p><code>talos config list</code> masks configured API keys. Check terminal output, screenshots and transcripts yourself before sharing. Remove any pasted secrets. If a key leaks, revoke it with the provider and replace it.</p>
+            <p><a href="docs.html#configuration">Set up credentials</a></p>
+          </section>
+
+          <section id="extensions">
+            <h2>Extensions and local apps</h2>
+            <ul>
+              <li><strong>Skills.</strong> Inspect shared instructions before activation. A Skill can influence the model’s next request. Tool permissions still apply.</li>
+              <li><strong>MCP.</strong> A local stdio server runs a program on your machine. Only configure trusted programs and endpoints. Tools without a read-only annotation follow the approval path.</li>
+              <li><strong>Language packages.</strong> Direct downloads check structure and compatibility without verifying the publisher. The isolated WebAssembly module can receive matching source code. Use <code>--no-saved-languages</code> to skip saved selections for one launch.</li>
+              <li><strong>Computer (preview).</strong> Off by default. The native helper runs with your privileges and can replace the entire contents of a text field in the selected app. Each operation needs fresh approval. Verify the result in the app and end access with <code>/computer disable</code>.</li>
+            </ul>
+            <p><a href="capabilities.html#computer">Computer setup and recovery</a></p>
+          </section>
+
+          <section id="dashboard">
+            <h2>The local dashboard</h2>
+            <p>By default, the interactive TUI starts a read-only dashboard on <code>127.0.0.1</code> without a token. It can show workspace paths, activity and recent session previews. Other processes on the same computer may be able to read it. Approvals stay in the terminal.</p>
+            <p>On a shared computer, you can disable the dashboard before starting Talos. Update the following setting in <code>~/.talos/config.toml</code> and restart the TUI.</p>
+            <div class="talos-codeblock">
+              <pre><code>[dashboard]
+enabled = false</code></pre>
+            </div>
+            <p>To keep the dashboard and require a per-process bearer token, use <code>enabled = true</code> and <code>loopback_only = false</code> under <code>[dashboard]</code>. The server still binds to the local address. Keep the token private.</p>
+          </section>
         </div>
-      </section>
-
-      <section>
-        <h2>Permission posture</h2>
-        <p>
-          Talos does not give a model unrestricted access to the local
-          machine. The permission pipeline is the only path that
-          reaches the workspace. A few rules of thumb:
-        </p>
-        <ul>
-          <li>
-            Read-only tools (<code>read</code>, <code>ls</code>,
-            <code>tree</code>, <code>glob</code>, <code>grep</code>,
-            <code>diff</code>, <code>stat</code>, the four
-            <code>*_symbol*</code> / <code>find_references</code>
-            tools, the read-only Git tools, <code>http_request</code>
-            with read-only intent, and so on) do not require approval
-            to run.
-          </li>
-          <li>
-            Write-capable tools (<code>write</code>, <code>edit</code>,
-            <code>delete</code>, write-side Git tools,
-            <code>bash</code>, write-side MCP tools) require explicit
-            approval through the permission pipeline.
-          </li>
-          <li>
-            <code>http_request</code> is SSRF-protected and
-            permission-gated; outbound network calls are not
-            automatic.
-          </li>
-          <li>
-            MCP tools that arrive without a read-only annotation go
-            through the same approval path. If interactive approval is
-            not available (e.g. <code>talos -p</code> in a CI shell),
-            MCP tools are denied by default.
-          </li>
-          <li>
-            Talos never auto-commits. Git writes only happen through
-            an explicit tool invocation the operator approved.
-          </li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Sandbox posture</h2>
-        <p>
-          Talos is a local process, not a remote service. In v0.12.0-preview.5 the
-          only startup web surface is the read-only, token-gated loopback
-          dashboard; approvals, writes, logs, and session control do not
-          move to a remote web plane. The runtime is designed to keep the default
-          core local and auditable. Hardening details (the four
-          production <code>unsafe</code> sites in
-          <code>talos-sandbox/hardening.rs</code>, the
-          <code>libc</code> FFI discipline, and the
-          <code>rusqlite/bundled</code> exception for local storage)
-          are tracked as Architecture Decision Records; see
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/007-process-hardening-unsafe.md"
-            rel="noopener"
-            >ADR-007</a
-          >,
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/008-sqlite-bundled-storage.md"
-            rel="noopener"
-            >ADR-008</a
-          >, and the full
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/README.md"
-            rel="noopener"
-            >ADR index</a
-          >.
-        </p>
-        <p>
-          Talos is also <strong>not</strong> a remote multi-user
-          service, marketplace runtime, browser automation product, web
-          approval surface, or autonomous background daemon in v0.12.0-preview.5. See the
-          <a href="roadmap.html">Roadmap</a> for the shipped /
-          planned / research split.
-        </p>
-      </section>
-
-      <section>
-        <h2>Limits of the pre-1.0 line</h2>
-        <ul>
-          <li>
-            The <code>talos-runtime</code> embeddable facade is
-            pre-1.0; the SDK surface can change before
-            <code>v1.0.0</code>.
-          </li>
-          <li>
-            Shared <code>~/.agents/skills/</code> discovery is shipped and
-            enabled by default. Symbolic-link traversal remains disabled by
-            default and requires an explicit discovery policy.
-          </li>
-          <li>
-            Web control expansion beyond the read-only dashboard (<a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/backlog/active/WEB-001-embedded-web-control-surface.md"
-              rel="noopener"
-              >WEB-001</a
-            >) is a separate product differentiation track. Remote access,
-            browser automation, web approvals, and web write/action routes are
-            <strong>not</strong> shipped and are not safety boundaries.
-          </li>
-          <li>
-            Select a local WASM directory with <code>--plugin</code> or
-            <a href="install.html">add a language from GitHub Releases</a>.
-            Direct downloads rely on GitHub HTTPS and a private local profile.
-            Talos checks the archive and ABI without verifying the publisher.
-            The isolated guest can receive matching source code on first use.
-            It has no host calls or write access. Use <code>--no-saved-languages</code>
-            to skip saved choices for one session.
-          </li>
-        </ul>
-        <div class="talos-callout talos-callout--info">
-          <p>
-            <strong>Reporting concerns:</strong> if you find a safety
-            issue in the runtime, follow the responsible-disclosure
-            pattern described in the project governance docs. The
-            internal safety review queue is paused for routine
-            handoff-style work, but real safety bugs are not &mdash;
-            raise them directly with the maintainer.
-          </p>
-        </div>
-      </section>
+      </div>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >Source docs</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
         </div>
       </div>
     </footer>

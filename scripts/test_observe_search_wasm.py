@@ -2,12 +2,15 @@
 """Observer receipt parser regressions, no guest execution or external requests."""
 from pathlib import Path
 import tempfile
+import hashlib
+import json
 import unittest
 from unittest.mock import patch
 import subprocess
 
 from observe_search_wasm import (
     CASES, InvalidObservation, classify, ipv4_route_count, observe_traces, run_trace, verify_case_output,
+    parse_membership, membership_snapshot, provenance_candidates, provenance_row, redacted_provenance_summary,
 )
 
 
@@ -48,6 +51,112 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(result["unexpected_syscalls"], {})
         self.assertEqual(result["counts"]["host-runtime"], 2)
         self.assertEqual(result["counts"]["test-output"], 1)
+
+    def test_provenance_membership_is_bounded_and_exact(self):
+        self.assertEqual(parse_membership(b"0::/\n"), "/")
+        self.assertEqual(parse_membership(b"0::/a/b.scope\n"), "/a/b.scope")
+        for value in (b"", b"0::/a\n1:cpu:/b\n", b"0::/a\n0::/a\n", b"0:://a",
+                      b"0::/../a", b"0::/a/.", b"0::/a/", b"0::/a\\b", b"0::/a\x00",
+                      b"0::/a\r\n", b"0::/a b", b"0::/" + b"x" * 4093,
+                      b"0::/" + b"/".join([b"x"] * 17), b"0::/\xff"):
+            self.assertIsNone(parse_membership(value))
+        with patch("builtins.open") as opened:
+            opened.return_value.__enter__.return_value.read.return_value = b"0::/a\n"
+            self.assertEqual(membership_snapshot(), "/a")
+            opened.assert_called_once_with("/proc/self/cgroup", "rb")
+            opened.return_value.__enter__.return_value.read.assert_called_once_with(4097)
+        with patch("builtins.open", side_effect=OSError("private-path")):
+            self.assertIsNone(membership_snapshot())
+
+    def test_provenance_candidates_are_exact_and_stable(self):
+        labels, alias = provenance_candidates("/a/b", "/a/b", 123)
+        self.assertEqual(labels, {"/proc/self/cgroup": "self-cgroup",
+                                  "/sys/fs/cgroup/a/b/cgroup.controllers": "v2-controllers",
+                                  "/sys/fs/cgroup/a/b/cpu.max": "v2-cpu-max",
+                                  "/sys/fs/cgroup/a/cpu.max": "v2-cpu-max",
+                                  "/sys/fs/cgroup/cpu.max": "v2-cpu-max"})
+        self.assertEqual(alias, "/proc/123/cgroup")
+        self.assertEqual(len(provenance_candidates("/", "/", 123)[0]), 3)
+        for before, after, tid in (("/a", "/b", 123), (None, None, 123), ("/../a", "/../a", 123),
+                                   ("/a", "/a", 0), ("/a", "/a", True), ("/a", "/a", 2**31)):
+            self.assertIsNone(provenance_candidates(before, after, tid))
+
+    def test_provenance_open_label_and_identity_not_category(self):
+        c = provenance_candidates("/a/b", "/a/b", 123)
+        def row(path, result):
+            return provenance_row("openat", f'AT_FDCWD, "{path}", O_RDONLY|O_CLOEXEC', result, c)
+        self.assertEqual(row("/proc/self/cgroup", "3</proc/123/cgroup>"),
+                         ("openat", "self-cgroup", "self-cgroup", "success", "match"))
+        self.assertEqual(row("/proc/123/cgroup", "3</proc/123/cgroup>")[1:],
+                         ("other", "self-cgroup", "success", "mismatch"))
+        self.assertEqual(row("/sys/fs/cgroup/a/b/cpu.max", "3</sys/fs/cgroup/a/cpu.max>")[1:],
+                         ("v2-cpu-max", "v2-cpu-max", "success", "mismatch"))
+        self.assertEqual(row("/sys/fs/cgroup/a/b/cgroup.controllers", "-1 EACCES (Denied)")[1:],
+                         ("v2-controllers", "unavailable", "denied", "unavailable"))
+        for result in ("3", "3</proc/123/cgroup> extra", "3</proc/123/cgroup (deleted)>",
+                       "3</proc/123/cgroup<char 1:3>>"):
+            self.assertEqual(row("/proc/self/cgroup", result)[1:],
+                             ("unavailable", "unavailable", "unavailable", "unavailable"))
+        for path in ("/proc/124/cgroup", "/sys/fs/cgroup/a/bad/cpu.max",
+                     "/sys/fs/cgroup/a/b/../cpu.max", "/sys/fs/cgroup/a/cgroup.controllers"):
+            self.assertEqual(row(path, "-1 ENOENT (Missing)")[1], "other")
+        self.assertIsNone(provenance_row("openat", 'AT_FDCWD, "/proc/self/cgroup", O_WRONLY', "-1 EACCES", c))
+        self.assertIsNone(provenance_row("openat2", 'AT_FDCWD, "/proc/self/cgroup", {flags=O_RDONLY|0x4000, resolve=0}, 24', "-1 EINVAL", c))
+
+    def test_provenance_stat_and_fd_shapes(self):
+        c = provenance_candidates("/a", "/a", 123)
+        a = "3</sys/fs/cgroup/a/cpu.max>"
+        self.assertEqual(provenance_row("statx", f'{a}, "", AT_STATX_SYNC_AS_STAT|AT_EMPTY_PATH, STATX_ALL, {{}}', "0", c)[1:],
+                         ("unavailable", "v2-cpu-max", "success", "unavailable"))
+        self.assertEqual(provenance_row("newfstatat", f'{a}, "", {{}}, AT_EMPTY_PATH', "0", c)[2], "v2-cpu-max")
+        self.assertEqual(provenance_row("statx", 'AT_FDCWD, "/proc/self/cgroup", AT_STATX_SYNC_AS_STAT, STATX_BASIC_STATS|STATX_BTIME, {}', "0", c)[1:],
+                         ("self-cgroup", "unavailable", "success", "unavailable"))
+        self.assertEqual(provenance_row("read", f'{a}, ""..., 32', "32", c)[2], "v2-cpu-max")
+        self.assertEqual(provenance_row("lseek", f'{a}, 0, SEEK_SET', "0", c)[2], "v2-cpu-max")
+        for args in (f'{a}junk, "", AT_EMPTY_PATH, STATX_ALL, {{}}',
+                     f'{a}, "", AT_EMPTY_PATH|AT_UNKNOWN, STATX_ALL, {{}}',
+                     f'{a}, "", AT_STATX_SYNC_AS_STAT, STATX_ALL, {{}}',
+                     f'{a}, "", AT_EMPTY_PATH, STATX_UNKNOWN, {{}}',
+                     f'{a}, "", AT_EMPTY_PATH|AT_STATX_FORCE_SYNC|AT_STATX_DONT_SYNC, STATX_ALL, {{}}',
+                     f'{a}, "", 0, STATX_ALL, {{AT_EMPTY_PATH}}'):
+            self.assertEqual(provenance_row("statx", args, "0", c)[2], "unavailable")
+        self.assertEqual(provenance_row("read", f'{a}junk, ""..., 1', "1", c)[2], "unavailable")
+        self.assertEqual(provenance_row("read", '3</proc/124/cgroup>, ""..., 1', "1", c)[2], "other")
+        self.assertEqual(provenance_row("read", f'{a}, ""..., 32', "32", None)[1:],
+                         ("unavailable", "unavailable", "success", "unavailable"))
+
+    def test_provenance_summary_privacy_and_gate_parity(self):
+        secret = "/tmp/secret-canary-7734"
+        c = provenance_candidates("/a", "/a", 123)
+        events = [('openat', f'AT_FDCWD, "{secret}", O_RDONLY', "-1 ENOENT (Missing)"),
+                  ('read', '3</proc/123/cgroup>, ""..., 33', "33"),
+                  ('lseek', '3</proc/123/cgroup>, 0, SEEK_SET', "0")]
+        receipt_events = "".join(f"{name}({args}) = {result}\n" for name, args, result in events)
+        before = self.receipt(receipt_events + 'socket(AF_INET, SOCK_STREAM, 0) = -1 EPERM (Denied)\n')
+        rows = (provenance_row(name, args, result, c) for name, args, result in events)
+        summary = redacted_provenance_summary(rows, before["unexpected_categories"])
+        after = self.receipt(receipt_events + 'socket(AF_INET, SOCK_STREAM, 0) = -1 EPERM (Denied)\n')
+        self.assertEqual(before, after)
+        self.assertEqual(sum(row["count"] for row in summary["rows"]), 3)
+        self.assertEqual(summary["residual"], 1)
+        self.assertEqual(len(after["unexpected_syscalls"]), 4)
+        wire = json.dumps(summary)
+        for value in (secret, hashlib.sha256(secret.encode()).hexdigest(), "7734", "/proc/123", "cgroup/cpu.max"):
+            self.assertNotIn(value, wire)
+        for row in summary["rows"]:
+            self.assertEqual(set(row), {"syscall", "requested", "descriptor", "outcome", "match", "count"})
+        with self.assertRaisesRegex(InvalidObservation, "^provenance-count-drift$"):
+            redacted_provenance_summary([], before["unexpected_categories"])
+        with self.assertRaisesRegex(InvalidObservation, "^provenance-row-invalid$"):
+            redacted_provenance_summary([("read", secret, "other", "success", "match")],
+                                        before["unexpected_categories"])
+        # Tolerated unknown positive-control events aren't actual unexpected events.
+        path = self.root / "trace.1"
+        path.write_text(self.entry + receipt_events + self.end)
+        control = observe_traces([path], self.binary, control=True)
+        self.assertEqual(control["unexpected_categories"], {})
+        self.assertEqual(redacted_provenance_summary([], control["unexpected_categories"]),
+                         {"rows": [], "residual": 0})
 
     def test_relative_pathnames_cannot_impersonate_pipe_descriptors(self):
         events = (

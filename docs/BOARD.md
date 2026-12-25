@@ -1,6 +1,10 @@
-[COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. [Claim #1513](https://github.com/wjhuang88/talos/pull/1513) and activation take effect on merge. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
+[COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
 [OHOS-001](backlog/active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](backlog/active/OHOS-001-build-support.md#required-reads).
+
+[TOOL-032](backlog/active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](iterations/I419-command-utf8.md) · In Progress / Claimed on merge of #1520. [Required reads](backlog/active/TOOL-032-windows-powershell-output.md#required-reads).
+
+[TOOL-033](backlog/active/TOOL-033-utf8-capture-boundaries.md) / [#1517](https://github.com/wjhuang88/talos/issues/1517) · UTF-8 at shell and exec capture boundaries. [I419](iterations/I419-command-utf8.md) · In Progress / Claimed on merge of #1520. [Required reads](backlog/active/TOOL-033-utf8-capture-boundaries.md#required-reads).
 
 [COMPUTER-004](backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I415](iterations/I415-computer-musl.md) is **Complete** in [#1498](https://github.com/wjhuang88/talos/pull/1498) at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). Request the matching Linux musl package with `/computer enable`. [Required reads](backlog/active/COMPUTER-004-musl-download.md#required-reads).
 
@@ -699,7 +703,7 @@ A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd
 [I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
 [I359 Linux desktop backend](backlog/active/COMPUTER-001-F-linux-backend.md) — COMPUTER-001-F / #1192. Complete. Linux AT-SPI inventory and focus-race checks in #1239 and #1263.
 
-[I360 Windows and macOS desktop backend](backlog/active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. Windows logoff stays with #1267.
+[I360 Windows and macOS desktop backend](backlog/active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. The standalone helper exited during real Windows logoff in #1267.
 
 [I361 operator-selected native Git trust study](iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 

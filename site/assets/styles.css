@@ -1,490 +1,620 @@
-/* Talos product-site stylesheet
- *
- * Plain CSS, no build step, no external resources.
- * Theme tokens are defined as CSS custom properties and switch on
- * `prefers-color-scheme: dark`. Override by adding a `data-theme`
- * attribute on <html> if a future maintainer wants a manual toggle.
- */
-
+/* Shared by the English and Chinese pages. No external resources. */
 :root {
-  --talos-fg: #2e3440;
-  --talos-fg-muted: #525866;
-  --talos-bg: #eceff4;
-  --talos-bg-subtle: #e5e9f0;
-  --talos-bg-code: #f1f2f5;
-  --talos-border: #d8dbe0;
-  --talos-accent: #5e81ac;
-  --talos-accent-strong: #81a1c1;
-  --talos-button-primary-bg: #3d5a80;
-  --talos-button-primary-hover-bg: #2f4763;
-  --talos-focus: #bf616a;
-  --talos-link: #5e81ac;
-  --talos-shipped: #a3be8c;
-  --talos-planned: #ebcb8b;
-  --talos-research: #b48ead;
-  --talos-danger: #a83232;
-  --talos-radius: 6px;
-  --talos-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  color-scheme: light dark;
+  --talos-fg: #182d42;
+  --talos-fg-muted: #475c70;
+  --talos-bg: #fcfdff;
+  --talos-bg-subtle: #f0f5fa;
+  --talos-bg-code: #edf3f8;
+  --talos-border: #d6e0e9;
+  --talos-accent: #236b78;
+  --talos-button-primary-bg: #254e76;
+  --talos-button-primary-hover-bg: #183955;
+  --talos-focus: #166997;
+  --talos-link: #165890;
+  --talos-warn: #b76b16;
+  --talos-radius: 8px;
   --talos-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "Noto Sans", "Noto Sans CJK SC", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --talos-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
-  --talos-max-width: 64rem;
-  --talos-nav-height: 3.25rem;
+  --talos-max-width: 70rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --talos-fg: #e5e7eb;
-    --talos-fg-muted: #9aa3b2;
-    --talos-bg: #2e3440;
-    --talos-bg-subtle: #3b4252;
-    --talos-bg-code: #434c5e;
-    --talos-border: #4c566a;
-    --talos-accent: #88c0d0;
-    --talos-accent-strong: #81a1c1;
-    --talos-button-primary-bg: #3d5a80;
-    --talos-button-primary-hover-bg: #2f4763;
+    --talos-fg: #ecf2fa;
+    --talos-fg-muted: #b7c4d4;
+    --talos-bg: #151e2a;
+    --talos-bg-subtle: #202c3c;
+    --talos-bg-code: #243244;
+    --talos-border: #3c5066;
+    --talos-accent: #8fdad8;
+    --talos-button-primary-bg: #326198;
+    --talos-button-primary-hover-bg: #356aa4;
     --talos-focus: #ebcb8b;
-    --talos-link: #88c0d0;
-    --talos-shipped: #a3be8c;
-    --talos-planned: #ebcb8b;
-    --talos-research: #b48ead;
-    --talos-danger: #f08c8c;
-    --talos-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --talos-link: #9dd9ff;
+    --talos-warn: #ebcb8b;
   }
 }
 
 * {
   box-sizing: border-box;
 }
-
 html {
-  font-size: 16px;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scroll-padding-top: 5.5rem;
 }
-
 body {
   margin: 0;
   font-family: var(--talos-font-sans);
   color: var(--talos-fg);
-  background-color: var(--talos-bg);
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  background: var(--talos-bg);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
-
-/* Skip link for keyboard users */
+body:lang(zh) {
+  line-height: 1.85;
+}
+:focus-visible {
+  outline: 3px solid var(--talos-focus);
+  outline-offset: 3px;
+}
 .talos-skip {
   position: absolute;
-  top: -3rem;
-  left: 0;
+  top: -4rem;
+  left: 0.5rem;
   padding: 0.5rem 1rem;
-  background: var(--talos-accent);
+  background: var(--talos-button-primary-bg);
   color: #fff;
-  text-decoration: none;
   z-index: 100;
-  border-bottom-right-radius: var(--talos-radius);
-  transition: top 0.15s ease;
 }
 .talos-skip:focus {
-  top: 0;
+  top: 0.5rem;
 }
 
-/* Header / top navigation */
+/* Navigation */
 .talos-header {
   position: sticky;
   top: 0;
   z-index: 10;
   background: var(--talos-bg);
   border-bottom: 1px solid var(--talos-border);
-  box-shadow: var(--talos-shadow);
 }
-.talos-header__inner {
+.talos-header__inner,
+.talos-main,
+.talos-footer__inner {
   max-width: var(--talos-max-width);
   margin: 0 auto;
-  padding: 0 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-height: var(--talos-nav-height);
+  padding-inline: 1.5rem;
 }
-.talos-brand {
+.talos-header__inner {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: 0.05em;
+  gap: 2rem;
+  min-height: 4rem;
+}
+.talos-header a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--talos-fg-muted);
   text-decoration: none;
+  min-height: 2.75rem;
+  font-size: 0.94rem;
+}
+.talos-header .talos-brand {
+  gap: 0.55rem;
+  font: 700 1.15rem var(--talos-font-mono);
+  letter-spacing: 0.15em;
   color: var(--talos-fg);
 }
-.talos-brand__mark {
-  background: linear-gradient(135deg, #88c0d0, #81a1c1, #5e81ac);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  color: var(--talos-accent);
-  font-size: 1.2rem;
-  line-height: 1;
-}
-.talos-brand__name {
-  font-family: var(--talos-font-mono);
-  letter-spacing: 0.18em;
+.talos-brand img {
+  background: #1d364f;
+  border-radius: 6px;
 }
 .talos-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: 1.35rem;
   margin-left: auto;
 }
-.talos-nav a {
-  color: var(--talos-fg-muted);
-  text-decoration: none;
-  font-size: 0.95rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--talos-radius);
-}
-.talos-nav a:hover,
-.talos-nav a:focus {
-  color: var(--talos-fg);
-  background: var(--talos-bg-subtle);
-}
+.talos-header a:hover,
 .talos-nav a[aria-current="page"] {
-  color: var(--talos-fg);
+  color: var(--talos-link);
+  text-decoration: underline;
+  text-underline-offset: 0.45rem;
+  text-decoration-thickness: 2px;
+}
+.talos-header .talos-locale {
+  color: var(--talos-link);
   font-weight: 600;
 }
 
-/* Main content */
+/* Article structure */
 .talos-main {
-  max-width: var(--talos-max-width);
-  margin: 0 auto;
-  padding: 2.5rem 1.25rem 4rem;
+  padding-block: 2.75rem 4.5rem;
+}
+.talos-main h1,
+.talos-main h2,
+.talos-main h3 {
+  line-height: 1.3;
+  text-wrap: balance;
 }
 .talos-main h1 {
-  font-size: 2rem;
-  line-height: 1.2;
-  margin: 0 0 0.75rem;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  margin: 0 0 0.8rem;
+  letter-spacing: -0.025em;
 }
 .talos-main h2 {
-  font-size: 1.4rem;
-  line-height: 1.25;
-  margin: 2.5rem 0 0.75rem;
-  border-bottom: 1px solid var(--talos-border);
-  padding-bottom: 0.4rem;
+  font-size: 1.5rem;
+  margin: 2.5rem 0 1rem;
 }
 .talos-main h3 {
   font-size: 1.1rem;
-  line-height: 1.3;
-  margin: 1.75rem 0 0.5rem;
+  margin: 1.6rem 0 0.6rem;
 }
 .talos-main p,
 .talos-main ul,
 .talos-main ol {
   margin: 0 0 1rem;
+  text-wrap: pretty;
 }
 .talos-main ul,
 .talos-main ol {
-  padding-left: 1.25rem;
+  padding-left: 1.35rem;
 }
 .talos-main li {
-  margin: 0.25rem 0;
+  margin-bottom: 0.75rem;
+}
+.talos-main li::marker {
+  color: var(--talos-accent);
+  font-weight: 650;
 }
 .talos-main a:not(.talos-button) {
   color: var(--talos-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-thickness: 0.05em;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.06em;
 }
 .talos-main a:not(.talos-button):hover {
   text-decoration-thickness: 0.12em;
 }
-.talos-main strong {
-  font-weight: 600;
+.talos-lead {
+  border-bottom: 1px solid var(--talos-border);
+  padding-bottom: 1.8rem;
+  margin-bottom: 2rem;
 }
-
-/* Hero on the home page */
-.talos-hero {
-  padding: 1rem 0 0.5rem;
-}
-.talos-hero__eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  font-size: 0.75rem;
-  color: var(--talos-accent);
-  font-weight: 600;
-  margin: 0 0 0.5rem;
-}
-.talos-hero h1 {
-  font-size: 2.4rem;
-  margin: 0 0 0.5rem;
-}
-.talos-hero__tagline {
-  font-size: 1.1rem;
+.talos-lead p {
+  max-width: 48rem;
   color: var(--talos-fg-muted);
-  margin: 0 0 1.5rem;
+  font-size: 1.08rem;
+  margin: 0;
 }
-.talos-hero__cta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 1.25rem 0 0.5rem;
+.talos-guide {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 47rem);
+  gap: 3rem;
 }
-.talos-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.55rem 1rem;
-  border-radius: var(--talos-radius);
+.talos-contents {
+  position: sticky;
+  top: 5.5rem;
+  align-self: start;
+  border-left: 2px solid var(--talos-border);
+  padding-left: 1.25rem;
+  font-size: 0.93rem;
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+}
+.talos-contents strong {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+.talos-contents a {
+  display: block;
+  text-decoration: none;
+  padding: 0.35rem 0.2rem;
+}
+.talos-main .talos-contents a:hover {
+  text-decoration: underline;
+}
+.talos-article section + section {
+  margin-top: 2.35rem;
+  border-top: 1px solid var(--talos-border);
+  padding-top: 2rem;
+  scroll-margin-top: -1.5rem;
+}
+.talos-article h2,
+.talos-callout h2 {
+  margin-top: 0;
+}
+.talos-main details {
+  border-top: 1px solid var(--talos-border);
+  margin-block: 0.75rem;
+}
+.talos-main summary {
+  padding-block: 0.7rem;
   font-weight: 600;
-  text-decoration: none;
-  border: 1px solid transparent;
-  font-size: 0.95rem;
-  line-height: 1.2;
+  color: var(--talos-link);
+  cursor: pointer;
 }
-.talos-main .talos-button {
-  text-decoration: none;
-}
-.talos-button--primary {
-  background: var(--talos-button-primary-bg);
-  color: #fff;
-}
-.talos-button--primary:hover {
-  background: var(--talos-button-primary-hover-bg);
-  text-decoration: none;
-}
-.talos-button--primary:visited {
-  color: #fff;
-}
-.talos-button--secondary {
-  background: var(--talos-bg);
-  color: var(--talos-fg);
-  border-color: var(--talos-border);
-}
-.talos-button--secondary:hover {
+.talos-callout,
+.talos-main blockquote {
+  border-left: 3px solid var(--talos-accent);
   background: var(--talos-bg-subtle);
-  text-decoration: none;
-}
-.talos-button:focus-visible,
-.talos-main .talos-button:focus-visible {
-  outline: 3px solid var(--talos-focus);
-  outline-offset: 3px;
-}
-
-/* Callout / note boxes */
-.talos-callout {
-  border: 1px solid var(--talos-border);
-  background: var(--talos-bg-subtle);
-  border-radius: var(--talos-radius);
-  padding: 1rem 1.1rem;
-  margin: 1.5rem 0;
+  border-radius: 0 var(--talos-radius) var(--talos-radius) 0;
+  padding: 1rem 1.25rem;
+  margin: 1.25rem 0;
 }
 .talos-callout--warn {
-  border-left: 4px solid var(--talos-planned);
+  border-left-color: var(--talos-warn);
 }
-.talos-callout--info {
-  border-left: 4px solid var(--talos-accent);
-}
-.talos-callout p:last-child {
+.talos-callout p:last-child,
+.talos-main blockquote p:last-child {
   margin-bottom: 0;
 }
-.talos-callout strong {
-  color: var(--talos-fg);
-}
 
-/* Code blocks */
+/* Commands, examples and reference tables */
 .talos-main code,
 .talos-main pre {
   font-family: var(--talos-font-mono);
   font-size: 0.9em;
 }
 .talos-main :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
   background: var(--talos-bg-code);
-  padding: 0.1em 0.35em;
+  padding: 0.12em 0.28em;
   border-radius: 4px;
-  border: 1px solid var(--talos-border);
-}
-.talos-main pre {
-  background: var(--talos-bg-code);
-  border: 1px solid var(--talos-border);
-  border-radius: var(--talos-radius);
-  padding: 0.9rem 1rem;
-  overflow-x: auto;
-  line-height: 1.5;
-}
-.talos-main pre code {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  font-size: 0.875rem;
 }
 .talos-codeblock {
-  position: relative;
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  margin: 0.9rem 0 1.35rem;
+  border: 1px solid var(--talos-border);
+  background: var(--talos-bg-code);
+  border-radius: var(--talos-radius);
+}
+.talos-main pre {
+  min-width: 0;
+  margin: 0;
+  padding: 0.35rem 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.talos-main pre code {
+  font-size: 0.88rem;
 }
 .talos-codeblock__copy {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  font-size: 0.75rem;
-  padding: 0.2rem 0.5rem;
+  margin-left: auto;
+  font: 500 0.8rem var(--talos-font-sans);
+  color: var(--talos-link);
   background: var(--talos-bg);
-  color: var(--talos-fg-muted);
   border: 1px solid var(--talos-border);
-  border-radius: 4px;
+  border-radius: 5px;
+  padding: 0.45rem 0.65rem;
+  white-space: nowrap;
   cursor: pointer;
-  font-family: var(--talos-font-sans);
-  display: none;
 }
-.talos-codeblock:hover .talos-codeblock__copy,
-.talos-codeblock:focus-within .talos-codeblock__copy {
-  display: inline-block;
+.talos-codeblock__copy:hover {
+  border-color: var(--talos-link);
 }
-.talos-codeblock__copy:focus {
-  outline: 2px solid var(--talos-accent);
-  outline-offset: 1px;
-}
-
-/* Tables */
 .talos-main table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1rem 0 1.5rem;
   font-size: 0.95rem;
+  margin: 1rem 0 1.5rem;
 }
 .talos-main th,
 .talos-main td {
   text-align: left;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--talos-border);
   vertical-align: top;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid var(--talos-border);
 }
-.talos-main th {
+.talos-main thead th {
   background: var(--talos-bg-subtle);
   font-weight: 600;
 }
-
-/* Status pills */
-.talos-pill {
-  display: inline-block;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
-  vertical-align: middle;
+.talos-main tbody th {
+  width: 33%;
+  font-weight: 500;
 }
-.talos-pill--shipped {
-  color: var(--talos-shipped);
-  border-color: var(--talos-shipped);
-  background: color-mix(in srgb, var(--talos-shipped) 12%, transparent);
+.talos-main tbody th code {
+  white-space: pre-wrap;
 }
-.talos-pill--planned {
-  color: var(--talos-planned);
-  border-color: var(--talos-planned);
-  background: color-mix(in srgb, var(--talos-planned) 12%, transparent);
-}
-.talos-pill--research {
-  color: var(--talos-research);
-  border-color: var(--talos-research);
-  background: color-mix(in srgb, var(--talos-research) 12%, transparent);
+.talos-main tbody code {
+  margin-block: 0.08rem;
 }
 
-/* Highlight card grid (home page) */
-.talos-cards {
+/* Home page */
+.talos-hero {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
-  margin: 1.5rem 0 0;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: 3.5rem;
+  padding: 1.5rem 0 3rem;
+  border-bottom: 1px solid var(--talos-border);
 }
-.talos-card {
-  border: 1px solid var(--talos-border);
-  border-radius: var(--talos-radius);
-  padding: 1.1rem 1.1rem 1.2rem;
-  background: var(--talos-bg);
+.talos-hero__eyebrow {
+  color: var(--talos-accent);
+  text-transform: uppercase;
+  font-weight: 650;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
 }
-.talos-card h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1.05rem;
+.talos-hero h1 {
+  font-size: clamp(2rem, 4.8vw, 3.6rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin-bottom: 1.15rem;
 }
-.talos-card p {
-  margin: 0;
+.talos-hero h1:lang(zh) {
+  font-size: clamp(1.9rem, 4.1vw, 3.05rem);
+  line-height: 1.26;
+  letter-spacing: 0;
+}
+.talos-hero__tagline {
+  font-size: 1.12rem;
   color: var(--talos-fg-muted);
+}
+.talos-hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.9rem;
+}
+.talos-main .talos-platforms {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--talos-fg-muted);
+}
+.talos-main .talos-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.7rem 1.2rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--talos-radius);
+  border: 1px solid transparent;
+  min-height: 2.85rem;
+  line-height: 1.3;
+}
+.talos-main .talos-button--primary {
+  background: var(--talos-button-primary-bg);
+  color: #fff;
+}
+.talos-button--primary:hover {
+  background: var(--talos-button-primary-hover-bg);
+}
+.talos-main .talos-button--secondary {
+  color: var(--talos-fg);
+  border-color: var(--talos-border);
+}
+.talos-button--secondary:hover {
+  background: var(--talos-bg-subtle);
+}
+.talos-button:focus-visible {
+  outline-offset: 4px;
+}
+.talos-example {
+  margin: 0;
+  padding: 0 1.6rem 1.5rem;
+  background: #162b40;
+  color: #eff5fb;
+  border: 1px solid #365067;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(19, 44, 72, 0.12);
+  font-family: var(--talos-font-mono);
   font-size: 0.95rem;
 }
+.talos-example figcaption {
+  padding: 1rem 0;
+  color: #a8c4dd;
+  border-bottom: 1px solid #365067;
+  font: 500 0.9rem var(--talos-font-sans);
+}
+.talos-example div {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  margin-top: 1.15rem;
+}
+.talos-example span {
+  font-weight: bold;
+  color: #87ded4;
+}
+.talos-main .talos-example code {
+  background: none;
+  font-size: 1em;
+  padding: 0;
+}
+.talos-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.2rem;
+  margin-top: 1.4rem;
+}
+.talos-card {
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid var(--talos-accent);
+  padding-top: 1rem;
+}
+.talos-card h3 {
+  margin-top: 0;
+}
+.talos-card p,
+.talos-paths dd {
+  color: var(--talos-fg-muted);
+}
+.talos-card a {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.talos-paths {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  margin-bottom: 2.5rem;
+}
+.talos-paths dt,
+.talos-paths dd {
+  margin: 0;
+  padding-block: 1rem;
+  border-top: 1px solid var(--talos-border);
+}
+.talos-paths dt {
+  font-weight: 600;
+}
 
-/* Footer */
+/* Footer and mobile navigation */
 .talos-footer {
   border-top: 1px solid var(--talos-border);
   background: var(--talos-bg-subtle);
-  padding: 1.5rem 1.25rem;
-  font-size: 0.875rem;
+  padding-block: 1.5rem;
+  font-size: 0.88rem;
   color: var(--talos-fg-muted);
 }
-.talos-footer__inner {
-  max-width: var(--talos-max-width);
-  margin: 0 auto;
+.talos-footer__inner,
+.talos-footer__inner div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
+  gap: 0.75rem 1.25rem;
   align-items: center;
   justify-content: space-between;
 }
 .talos-footer a {
   color: var(--talos-fg-muted);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 0.18em;
 }
-.talos-footer a:hover {
-  color: var(--talos-fg);
-}
-
-/* Page-lead block (used at top of inner pages) */
-.talos-lead {
-  border-bottom: 1px solid var(--talos-border);
-  padding-bottom: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-.talos-lead p {
-  color: var(--talos-fg-muted);
-  font-size: 1.05rem;
-  margin: 0.25rem 0 0;
-}
-
-/* Responsive */
-@media (max-width: 720px) {
+@media (max-width: 56rem) {
+  html {
+    scroll-padding-top: 1rem;
+  }
+  .talos-header {
+    position: static;
+  }
   .talos-header__inner {
     flex-wrap: wrap;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+    gap: 0;
+    padding-block: 0.3rem;
   }
   .talos-nav {
+    order: 1;
     width: 100%;
-    margin-left: 0;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    padding-bottom: 0.25rem;
+    flex-wrap: wrap;
+    gap: 0 1rem;
   }
-  .talos-main {
-    padding: 1.5rem 1rem 3rem;
+  .talos-locale {
+    margin-left: auto;
   }
-  .talos-hero h1 {
-    font-size: 1.85rem;
+  .talos-guide {
+    display: block;
   }
-  .talos-main h1 {
-    font-size: 1.6rem;
+  .talos-contents {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1rem;
+    margin-bottom: 2rem;
+    max-height: none;
+    overflow: visible;
   }
-  .talos-main h2 {
-    font-size: 1.2rem;
+  .talos-contents strong {
+    grid-column: 1 / -1;
+  }
+  .talos-article section + section {
+    scroll-margin-top: 0;
+  }
+  .talos-hero,
+  .talos-cards {
+    gap: 1.5rem;
   }
 }
-
-/* Focus visible for keyboard users */
-:focus-visible {
-  outline: 2px solid var(--talos-accent);
-  outline-offset: 2px;
-  border-radius: 3px;
+@media (max-width: 44rem) {
+  .talos-header__inner,
+  .talos-main,
+  .talos-footer__inner {
+    padding-inline: 1.1rem;
+  }
+  .talos-main {
+    padding-block: 1.75rem 3rem;
+  }
+  .talos-main h2 {
+    font-size: 1.3rem;
+  }
+  .talos-header a:not(.talos-brand) {
+    font-size: 0.87rem;
+    min-height: 2.3rem;
+  }
+  .talos-nav {
+    gap: 0 0.9rem;
+  }
+  .talos-nav:lang(en) {
+    gap: 0 0.65rem;
+    justify-content: space-between;
+  }
+  .talos-nav:lang(zh) {
+    justify-content: space-between;
+    gap: 0 0.3rem;
+  }
+  .talos-contents {
+    font-size: 0.89rem;
+    padding-left: 0.65rem;
+  }
+  .talos-hero,
+  .talos-cards,
+  .talos-paths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .talos-hero {
+    padding-block: 0 1.9rem;
+  }
+  .talos-hero h1 {
+    font-size: clamp(2.1rem, 8.6vw, 3rem);
+  }
+  .talos-hero h1:lang(zh) {
+    font-size: clamp(1.65rem, 7.9vw, 2.4rem);
+  }
+  .talos-hero__tagline {
+    font-size: 1rem;
+  }
+  .talos-example {
+    padding-inline: 1.15rem;
+    font-size: 0.87rem;
+  }
+  .talos-paths dt {
+    padding-bottom: 0.25rem;
+  }
+  .talos-paths dd {
+    padding-top: 0;
+    border: 0;
+  }
+  .talos-codeblock {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .talos-codeblock__copy {
+    min-height: 2.25rem;
+    min-width: 4rem;
+  }
+  .talos-main th,
+  .talos-main td {
+    padding: 0.55rem 0.35rem;
+    font-size: 0.89rem;
+  }
+  .talos-main tbody th {
+    width: 36%;
+  }
+  .talos-main .talos-button {
+    padding-inline: 0.9rem;
+  }
+}
+@media (max-width: 29rem) {
+  .talos-nav:lang(en) {
+    display: grid;
+    grid-template-columns: repeat(4, max-content);
+    gap: 0;
+  }
 }

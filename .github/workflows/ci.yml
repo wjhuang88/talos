@@ -84,7 +84,7 @@ jobs:
               scripts/accept_computer_host.py crates/talos-{cli,tools,plugin}/Cargo.toml \
               crates/talos-cli/src/{computer.rs,computer,session_transition.rs,tui_runtime_builder.rs,tui_bridge/bundles.rs} \
               crates/talos-cli/src/{bundle.rs,bundle/computer.rs,bundle/transport.rs,bundle/transport,diagnostics.rs} \
-              crates/talos-cli/tests/computer_entry.rs \
+              crates/talos-cli/tests/computer_entry.rs crates/talos-tools/tests/computer_musl.rs \
               crates/talos-{agent,core,tui}/src/{computer*,session_computer*} \
               crates/talos-tools/src/{computer_host.rs,computer_host,process_boundary.rs,process_boundary/computer.rs} \
               crates/talos-plugin/src/archive{.rs,/}; then
@@ -321,6 +321,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
       COMPUTER_TARGET: ${{ matrix.target }}
+      SOURCE: 'ae68a51c2d2ead362f6be0d9b8b3b11dab55cda1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -335,7 +336,7 @@ jobs:
           key: ${{ matrix.target }}
           save-if: false
       - name: Install Linux target compiler
-        run: sudo apt-get update && sudo apt-get install -y musl-tools pkg-config
+        run: sudo apt-get update && sudo apt-get install -y musl-tools pkg-config dbus-daemon
       - name: Verify host diagnostics and a release attachment as data only
         shell: bash
         run: |
@@ -353,6 +354,48 @@ jobs:
             --bin talos -- bundle::computer:: bundle::transport::tests::github::computer:: \
             --color never | tee "$RUNNER_TEMP/computer-download.log"
           grep -F 'real_computer_asset_through_release_redirect_and_offline_reuse ... ok' "$RUNNER_TEMP/computer-download.log"
+      - uses: actions/checkout@v4
+        with:
+          repository: wjhuang88/talos-plugins
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+          path: target/computer-producer
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Rebuild the pinned musl helper locally for the GNU consumer
+        working-directory: target/computer-producer
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          python -B scripts/test_computer_fixture.py "$COMPUTER_TARGET" --session
+          helper="computer/target/$COMPUTER_TARGET/release/talos-computer-helper"
+          cargo run --locked -p talos-plugin-package -- computer "$COMPUTER_TARGET" \
+            "$helper" "$RUNNER_TEMP/local-computer.tbnd"
+          sha256sum "$RUNNER_TEMP/local-computer.tbnd"
+      - name: Select the local build from GNU and supervise a private no-device session
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p talos-plugin --features archive --lib archive::native::
+          export TALOS_TEST_LOCAL_COMPUTER_TBND="$RUNNER_TEMP/local-computer.tbnd"
+          cargo test --locked -p talos-tools --no-default-features \
+            --features computer-helper,plugin-acceptance --test computer_musl \
+            --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/computer-test.jsonl"
+          # The embedding process must start without inheritable runner or build descriptors.
+          dbus-run-session -- python -B - "$RUNNER_TEMP/computer-test.jsonl" <<'PY' | tee "$RUNNER_TEMP/computer-gnu.log"
+          import json, subprocess, sys
+          with open(sys.argv[1]) as records:
+              test, = (row["executable"] for row in map(json.loads, records)
+                       if row["reason"] == "compiler-artifact" and row["target"]["kind"] == ["test"]
+                       and row["target"]["name"] == "computer_musl")
+          subprocess.run([test, "--nocapture", "--color", "never"], check=True,
+                         close_fds=True, stdin=subprocess.DEVNULL, timeout=90)
+          PY
+          grep -F "PASS $(uname -m)-unknown-linux-gnu selected $COMPUTER_TARGET " "$RUNNER_TEMP/computer-gnu.log"
 
   macos-plugins:
     name: macOS language plugins

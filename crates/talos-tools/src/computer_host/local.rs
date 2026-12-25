@@ -24,7 +24,8 @@ use talos_core::computer::{
     ComputerCapability, ComputerExecutor, ComputerFailure as Failure, ComputerOperation as Op,
     ComputerOutput, ComputerRequest, ComputerSuccess as Success,
 };
-use talos_plugin::archive::{ComputerReply, read_computer_package};
+pub use talos_plugin::archive::ComputerPackageTarget;
+use talos_plugin::archive::{ComputerReply, read_computer_package_for};
 use tokio::{
     sync::{Mutex, watch},
     time::{Instant, sleep_until, timeout},
@@ -96,6 +97,8 @@ enum Stage {
 }
 
 struct Backend {
+    host_target: &'static str,
+    package_target: &'static str,
     dispatch: DesktopDispatch,
     profile: Arc<Profile>,
     target: Target,
@@ -140,6 +143,24 @@ impl LocalComputer {
         sha256: String,
         app: Arc<LocalApplication>,
     ) -> Result<Self, SelectionError> {
+        Self::select_application_for(home, package, sha256, app, ComputerPackageTarget::Host).await
+    }
+
+    /// Select a local helper for the exact application snapshot and an
+    /// explicit host-chosen package target. See [Self::select] for the trust,
+    /// process ownership and profile requirements. Never delegate the choice
+    /// to a model or the package. Review both targets before granting access.
+    ///
+    /// [ComputerPackageTarget::StaticMusl] is only for a separate static
+    /// process on a supported GNU host. There is no retry with another ABI.
+    /// Selection neither starts the helper nor approves any operation.
+    pub async fn select_application_for(
+        home: &Path,
+        package: PathBuf,
+        sha256: String,
+        app: Arc<LocalApplication>,
+        package_target: ComputerPackageTarget,
+    ) -> Result<Self, SelectionError> {
         let target = Target::select(app)?;
         let profile = Arc::new(Profile::lock(home)?);
         if profile.pending()? {
@@ -148,13 +169,15 @@ impl LocalComputer {
         let stop = CancellationToken::new();
         let cancel = stop.clone();
         let guard = stop.clone().drop_guard();
-        let bytes = timeout(
+        let checked = timeout(
             Duration::from_secs(35),
             tokio::task::spawn_blocking(move || {
                 #[cfg(windows)]
                 profile::check_package_location(&package).map_err(|_| SelectionError::Package)?;
-                read_computer_package(&package, &sha256, || cancel.is_cancelled())
-                    .map_err(|_| SelectionError::Package)
+                read_computer_package_for(&package, &sha256, package_target, || {
+                    cancel.is_cancelled()
+                })
+                .map_err(|_| SelectionError::Package)
             }),
         )
         .await
@@ -166,13 +189,15 @@ impl LocalComputer {
         guard.disarm();
         let ended = CancellationToken::new();
         let backend = Arc::new(Backend {
+            host_target: checked.host_target,
+            package_target: checked.package_target,
             dispatch: DesktopDispatch {
                 journal: Some((profile.clone(), ended.clone())),
                 ..Default::default()
             },
             profile,
             target,
-            stage: Mutex::new(Stage::Ready(bytes)),
+            stage: Mutex::new(Stage::Ready(checked.executable)),
             startup_error: std::sync::OnceLock::new(),
             stop,
             reaped: watch::channel(Some(true)).0,
@@ -216,6 +241,16 @@ impl LocalComputer {
             }
         });
         Ok(Self(backend))
+    }
+
+    /// Build target of the embedding host, independent of the selected file.
+    pub fn host_target(&self) -> &'static str {
+        self.0.host_target
+    }
+
+    /// Target verified on the selected helper. It may differ from [Self::host_target].
+    pub fn package_target(&self) -> &'static str {
+        self.0.package_target
     }
 
     /// Return a fixed local diagnostic if staging, launch or handshake failed.

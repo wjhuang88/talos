@@ -320,6 +320,7 @@ proptest! {
         let mut bytes = image(platform);
         bytes[offset] = byte;
         let _ = executable::matches(&bytes, platform);
+        let _ = executable::static_musl(&bytes, platform);
     }
 }
 
@@ -339,32 +340,8 @@ fn computer_selection_is_narrower_than_static_inspection() {
     }
 }
 
-#[test]
-fn pin_and_validate_exactly_one_local_computer_image() {
-    let Some(platform) = build_platform() else {
-        assert!(
-            !cfg!(any(
-                all(windows, target_arch = "x86_64", target_env = "msvc"),
-                all(
-                    target_os = "macos",
-                    any(target_arch = "x86_64", target_arch = "aarch64")
-                ),
-                all(
-                    target_os = "linux",
-                    any(target_arch = "x86_64", target_arch = "aarch64"),
-                    any(target_env = "gnu", target_env = "musl")
-                )
-            )),
-            "a qualified build must have a Computer target"
-        );
-        assert!(computer_target().is_none());
-        return;
-    };
-    assert_eq!(computer_target(), Some(platform.3));
-    assert_eq!(platform.0, std::env::consts::OS);
-    assert_eq!(platform.1, std::env::consts::ARCH);
-    let suffix = if cfg!(windows) { ".exe" } else { "" };
-    let binary = image(platform);
+fn computer_fixture(platform: Platform, binary: &[u8]) -> (String, Vec<u8>) {
+    let suffix = if platform.0 == "windows" { ".exe" } else { "" };
     let mut manifest = format!(
         r#"schema_version=4
 [bundle]
@@ -385,7 +362,7 @@ size=1024
 digest="sha256:{1:x}"
 "#,
         platform.3,
-        Sha256::digest(&binary)
+        Sha256::digest(binary)
     );
     let mut contents = vec![];
     for name in ["license", "third-party-notices.txt"] {
@@ -396,7 +373,184 @@ digest="sha256:{1:x}"
         ));
         contents.extend(name.as_bytes());
     }
-    contents.extend(&binary);
+    contents.extend_from_slice(binary);
+    (manifest, contents)
+}
+
+fn static_pie(platform: Platform) -> Vec<u8> {
+    let mut binary = image(platform);
+    binary[16] = 3; // ET_DYN
+    binary[56] = 2;
+    binary[120] = 2; // PT_DYNAMIC within the file-backed PT_LOAD
+    binary[128] = 192;
+    binary[136] = 192;
+    binary[152] = 48;
+    binary[160] = 48;
+    binary[192..200].copy_from_slice(&object::elf::DT_FLAGS_1.to_le_bytes());
+    binary[200..204].copy_from_slice(&object::elf::DF_1_PIE.to_le_bytes());
+    binary
+}
+
+#[test]
+fn only_linux_gnu_can_request_the_same_cpu_static_musl_package() {
+    use ComputerPackageTarget::{Host, StaticMusl};
+    assert_eq!(ComputerPackageTarget::default(), Host);
+    for &host in PLATFORMS {
+        assert_eq!(Host.resolve(host), Some(host));
+        let expected = match host.3 {
+            "x86_64-unknown-linux-gnu" => Some(PLATFORMS[2]),
+            "aarch64-unknown-linux-gnu" => Some(PLATFORMS[3]),
+            _ => None,
+        };
+        let eligible = cfg!(all(target_pointer_width = "64", target_endian = "little"));
+        assert_eq!(StaticMusl.resolve(host), expected.filter(|_| eligible));
+    }
+    assert!(computer_platform("linux", "aarch64", "ohos").is_none());
+}
+
+#[test]
+fn static_musl_checks_the_executable_on_both_architectures() {
+    use object::elf;
+    for (platform, other) in [(PLATFORMS[2], PLATFORMS[3]), (PLATFORMS[3], PLATFORMS[2])] {
+        let mut binary = image(platform);
+        assert!(executable::static_musl(&binary, platform));
+        assert!(!executable::static_musl(&binary, other));
+        binary[56] = 2;
+        binary[120] = 3; // PT_INTERP, including an otherwise acceptable musl loader
+        binary[128] = 192;
+        let path = format!("/lib/ld-musl-{}.so.1\0", platform.1);
+        binary[152] = path.len() as u8;
+        binary[192..192 + path.len()].copy_from_slice(path.as_bytes());
+        assert!(executable::matches(&binary, platform));
+        assert!(!executable::static_musl(&binary, platform));
+
+        let pie = static_pie(platform);
+        assert!(executable::static_musl(&pie, platform));
+        for tag in [
+            elf::DT_NEEDED,
+            elf::DT_FILTER,
+            elf::DT_AUXILIARY,
+            elf::DT_AUDIT,
+            elf::DT_DEPAUDIT,
+        ] {
+            let mut binary = pie.clone();
+            binary[208..216].copy_from_slice(&tag.to_le_bytes());
+            assert!(executable::matches(&binary, platform));
+            assert!(!executable::static_musl(&binary, platform), "{tag}");
+        }
+        for (at, byte) in [(152, 16), (152, 47), (160, 8), (136, 0), (203, 0), (68, 4)] {
+            let mut binary = pie.clone();
+            binary[at] = byte;
+            assert!(!executable::static_musl(&binary, platform), "{at}");
+        }
+    }
+}
+
+#[test]
+fn static_musl_rejects_ambiguous_or_overflowing_load_ranges() {
+    for platform in [PLATFORMS[2], PLATFORMS[3]] {
+        let mut binary = image(platform);
+        binary[56] = 2;
+        binary[120] = 1; // Second PT_LOAD, with zero-initialized memory.
+        binary[160..168].copy_from_slice(&1024u64.to_le_bytes());
+        for (address, valid) in [(1024u64, true), (128, false), (u64::MAX - 1, false)] {
+            binary[136..144].copy_from_slice(&address.to_le_bytes());
+            assert!(executable::matches(&binary, platform));
+            assert_eq!(executable::static_musl(&binary, platform), valid);
+        }
+
+        let mut pie = static_pie(platform);
+        // The table starts inside PT_LOAD but its declared memory extends past it.
+        pie[160..168].copy_from_slice(&1024u64.to_le_bytes());
+        assert!(executable::matches(&pie, platform));
+        assert!(!executable::static_musl(&pie, platform));
+    }
+}
+
+#[cfg(all(
+    target_os = "linux",
+    target_env = "gnu",
+    any(target_arch = "x86_64", target_arch = "aarch64"),
+    target_pointer_width = "64",
+    target_endian = "little"
+))]
+#[test]
+fn explicit_static_musl_selection_keeps_all_computer_checks() {
+    use ComputerPackageTarget::StaticMusl;
+    let host = build_platform().expect("GNU host");
+    let platform = StaticMusl.resolve(host).expect("Linux musl");
+    let dir = tempfile::tempdir().expect("test fixture");
+    let path = dir.path().join("local.tbnd");
+    let publish = |text: &str, contents: &[u8]| {
+        let bytes = tbnd(text, contents);
+        std::fs::write(&path, &bytes).expect("test fixture");
+        format!("{:x}", Sha256::digest(&bytes))
+    };
+    let read = |hash: &str| read_computer_package_for(&path, hash, StaticMusl, || false);
+    let pie = static_pie(platform);
+    let (text, contents) = computer_fixture(platform, &pie);
+    let hash = publish(&text, &contents);
+    assert!(read_computer_package(&path, &hash, || false).is_err());
+    assert!(read_computer_package_for(&path, &hash, StaticMusl, || true).is_err());
+    assert!(read(&"0".repeat(64)).is_err());
+    let checked = read(&hash).expect("opt-in");
+    assert_eq!(checked.executable, pie);
+    assert_eq!(checked.host_target, host.3);
+    assert_eq!(checked.package_target, platform.3);
+    assert_eq!(computer_target(), Some(host.3));
+    for (from, to) in [
+        ("talos-computer", "talos-computer-fixture"),
+        ("abi=1", "abi=2"),
+        ("host_protocol_max=1", "host_protocol_max=2"),
+        (platform.3, host.3),
+    ] {
+        assert!(
+            read(&publish(&text.replace(from, to), &contents)).is_err(),
+            "{from}"
+        );
+    }
+    let mut dynamic = pie;
+    dynamic[208] = 1; // DT_NEEDED, with no PT_INTERP
+    let (text, contents) = computer_fixture(platform, &dynamic);
+    let hash = publish(&text, &contents);
+    assert!(inspect_native(&path, platform.3, || false).is_ok());
+    assert!(read(&hash).is_err());
+    let other = if platform == PLATFORMS[2] {
+        PLATFORMS[3]
+    } else {
+        PLATFORMS[2]
+    };
+    let (text, contents) = computer_fixture(other, &image(other));
+    assert!(read(&publish(&text, &contents)).is_err());
+    let (text, contents) = computer_fixture(host, &image(host));
+    let hash = publish(&text, &contents);
+    assert!(read_computer_package(&path, &hash, || false).is_ok());
+    assert!(read(&hash).is_err());
+}
+
+#[test]
+fn pin_and_validate_exactly_one_local_computer_image() {
+    let supported = cfg!(any(
+        all(windows, target_arch = "x86_64", target_env = "msvc"),
+        all(
+            target_os = "macos",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ),
+        all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64"),
+            any(target_env = "gnu", target_env = "musl")
+        ),
+    ));
+    assert_eq!(computer_target().is_some(), supported);
+    let Some(platform) = build_platform() else {
+        return;
+    };
+    assert_eq!(computer_target(), Some(platform.3));
+    assert_eq!(platform.0, std::env::consts::OS);
+    assert_eq!(platform.1, std::env::consts::ARCH);
+    let binary = image(platform);
+    let (manifest, contents) = computer_fixture(platform, &binary);
     let dir = tempfile::tempdir().expect("test fixture");
     let path = dir.path().join("local.tbnd");
     let publish = |manifest: &str| {

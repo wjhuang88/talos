@@ -154,6 +154,169 @@ def open_flag_category(name, args):
     return None
 
 
+# I417 redacted lexical provenance helper. Deliberately disconnected from the
+# live receipt driver until a separate exact-code and wiring review.
+PROVENANCE_CALLS = frozenset({"open", "openat", "openat2", "statx", "newfstatat",
+                              "stat", "lstat", "fstat", "read", "lseek"})
+PROVENANCE_FD = r'[0-9]+<(/[^<>"\\\x00-\x20\x7f]+)>'
+PROVENANCE_STAT_FLAGS = {"AT_EMPTY_PATH", "AT_SYMLINK_NOFOLLOW", "AT_NO_AUTOMOUNT"}
+PROVENANCE_STATX_FLAGS = PROVENANCE_STAT_FLAGS | {
+    "AT_STATX_SYNC_AS_STAT", "AT_STATX_FORCE_SYNC", "AT_STATX_DONT_SYNC"}
+PROVENANCE_STATX_MASK = {"STATX_TYPE", "STATX_MODE", "STATX_NLINK", "STATX_UID",
+                         "STATX_GID", "STATX_ATIME", "STATX_MTIME", "STATX_CTIME",
+                         "STATX_INO", "STATX_SIZE", "STATX_BLOCKS", "STATX_BASIC_STATS",
+                         "STATX_BTIME", "STATX_ALL", "STATX_MNT_ID", "STATX_DIOALIGN"}
+PROVENANCE_PAYLOAD = r"(?:\{[^\r\n]*\}|NULL|0x[0-9a-f]+)"
+
+
+def parse_membership(raw):
+    """Strict single unified snapshot; no path normalization or mount lookup."""
+    if len(raw) > 4096:
+        return None
+    match = re.fullmatch(rb"0::(/(?:[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)?)\n?", raw)
+    if not match:
+        return None
+    group = match.group(1).decode("ascii")
+    if group != "/" and (len(group[1:].split("/")) > 16 or traversal(group)):
+        return None
+    return group
+
+
+def membership_snapshot():
+    try:
+        with open("/proc/self/cgroup", "rb") as source:
+            return parse_membership(source.read(4097))
+    except OSError:
+        return None
+
+
+def provenance_candidates(before, after, root_tid):
+    """Private lexical dictionary only, unavailable if the snapshot changed."""
+    if (before is None or before != after or type(root_tid) is not int or
+            not 0 < root_tid <= 2**31 - 1):
+        return None
+    # Constrain even synthetic callers to the same bounded snapshot grammar.
+    if not before.isascii() or parse_membership(("0::" + before).encode("ascii")) != before:
+        return None
+    group = "/sys/fs/cgroup" + ("" if before == "/" else before)
+    labels = {"/proc/self/cgroup": "self-cgroup", group + "/cgroup.controllers": "v2-controllers"}
+    while True:
+        labels[group + "/cpu.max"] = "v2-cpu-max"
+        if group == "/sys/fs/cgroup":
+            break
+        group = group.rsplit("/", 1)[0]
+    return labels, f"/proc/{root_tid}/cgroup"
+
+
+def provenance_stat_path(name, args):
+    """Return (request, descriptor), requiring exact reviewed stat flags."""
+    if name == "fstat":
+        fd = re.fullmatch(PROVENANCE_FD + r",\s*" + PROVENANCE_PAYLOAD, args)
+        return (None, fd.group(1)) if fd else (None, None)
+    path = re.match((DIRFD if name in PATH_AT else "") + QUOTED_PATH, args)
+    if not path:
+        return None, None
+    requested, tail = path.group(1), args[path.end():]
+    if name in {"stat", "lstat"}:
+        return ((requested, None) if requested.startswith("/") and
+                re.fullmatch(r",\s*" + PROVENANCE_PAYLOAD, tail) else (None, None))
+    if name == "statx":
+        flags = re.fullmatch(r",\s*([^,]+),\s*([^,]+),\s*" + PROVENANCE_PAYLOAD, tail)
+        allowed = PROVENANCE_STATX_FLAGS
+        if flags:
+            mask = flags.group(2).split("|")
+            if len(mask) != len(set(mask)) or not set(mask) <= PROVENANCE_STATX_MASK:
+                return None, None
+    else:
+        flags = re.fullmatch(r",\s*" + PROVENANCE_PAYLOAD + r",\s*([^,]+)", tail)
+        allowed = PROVENANCE_STAT_FLAGS
+    if not flags:
+        return None, None
+    tokens = flags.group(1).split("|")
+    if flags.group(1) != "0" and (len(tokens) != len(set(tokens)) or not set(tokens) <= allowed):
+        return None, None
+    if len(set(tokens) & {"AT_STATX_SYNC_AS_STAT", "AT_STATX_FORCE_SYNC",
+                          "AT_STATX_DONT_SYNC"}) > 1:
+        return None, None
+    if requested.startswith("/"):
+        return requested, None
+    if requested == "" and "AT_EMPTY_PATH" in tokens:
+        fd = re.match(PROVENANCE_FD + r',\s*""(?=,)', args)
+        return (None, fd.group(1)) if fd else (None, None)
+    return None, None
+
+
+def provenance_row(name, args, result, candidates):
+    """Return only fixed enums for an already-unexpected unclassified event."""
+    denied = re.fullmatch(r"-1 [A-Z][A-Z0-9_]*(?: \([^\r\n]*\))?", result)
+    if name not in PROVENANCE_CALLS:
+        return None
+    requested = descriptor = None
+    outcome = "denied" if denied else "unavailable"
+    if name in OPEN:
+        if open_flag_category(name, args) is not None:
+            return None
+        path = re.match((DIRFD if name in PATH_AT else "") + QUOTED_PATH, args)
+        if path and path.group(1).startswith("/"):
+            requested = path.group(1)
+        returned = re.fullmatch(PROVENANCE_FD, result)
+        if returned:
+            descriptor, outcome = returned.group(1), "success"
+    elif name in {"read", "lseek"}:
+        if name == "read":
+            fd = re.fullmatch(PROVENANCE_FD + r',\s*(?:""(?:\.\.\.)?|NULL|0x[0-9a-f]+),\s*[0-9]+', args)
+        else:
+            fd = re.fullmatch(PROVENANCE_FD + r",\s*-?[0-9]+,\s*SEEK_(?:SET|CUR|END|DATA|HOLE)", args)
+        if fd:
+            descriptor = fd.group(1)
+        if re.fullmatch(r"[0-9]+", result):
+            outcome = "success"
+    else:
+        requested, descriptor = provenance_stat_path(name, args)
+        if result == "0":
+            outcome = "success"
+    if candidates is None or outcome == "unavailable":
+        return (name, "unavailable", "unavailable", outcome, "unavailable")
+    labels, root_alias = candidates
+    # Only the verified initial root's resolved descriptor can be the numeric
+    # self alias; a literal numeric requested pathname is never a self request.
+    actual = "/proc/self/cgroup" if descriptor == root_alias else descriptor
+    request_label = labels.get(requested, "other") if requested is not None else "unavailable"
+    descriptor_label = labels.get(actual, "other") if actual is not None else "unavailable"
+    if requested is not None and traversal(requested):
+        request_label = "other"
+    match = "unavailable"
+    if name in OPEN and outcome == "success" and requested is not None and actual is not None:
+        match = "match" if requested == actual else "mismatch"
+    return name, request_label, descriptor_label, outcome, match
+
+
+def redacted_provenance_summary(rows, unexpected_categories):
+    """Validate counts against actual unexpected events; no input keys escape."""
+    expected = {name: unexpected_categories.get(name + ":unclassified", 0)
+                for name in PROVENANCE_CALLS}
+    counts = Counter()
+    observed = Counter()
+    labels = {"self-cgroup", "v2-controllers", "v2-cpu-max", "other", "unavailable"}
+    for row in rows:
+        if (row is None or len(row) != 5 or row[0] not in PROVENANCE_CALLS or
+                row[1] not in labels or row[2] not in labels or
+                row[3] not in {"success", "denied", "unavailable"} or
+                row[4] not in {"match", "mismatch", "unavailable"}):
+            raise InvalidObservation("provenance-row-invalid")
+        counts[row] += 1
+        observed[row[0]] += 1
+        require(observed[row[0]] <= expected[row[0]], "provenance-count-drift")
+    require(all(observed[name] == count for name, count in expected.items()),
+            "provenance-count-drift")
+    residual = sum(unexpected_categories.values()) - sum(expected.values())
+    return {"rows": [{"syscall": name, "requested": req, "descriptor": fd, "outcome": outcome,
+                      "match": match, "count": count}
+                     for (name, req, fd, outcome, match), count in sorted(counts.items())],
+            "residual": residual}
+
+
+
 def ordinary_thread(name, args):
     # strace 6.8 renders legacy clone fields and the clone3 input struct,
     # followed by a possible changed parent_tid output. Reject unknown fields,

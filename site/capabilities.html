@@ -3,14 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Capabilities — Talos</title>
-    <meta
-      name="description"
-      content="Built-in coding tools, slash commands, runtime Skills, MCP transports, and the talos-runtime embeddable facade in the Talos v0.12.0-preview.5 preview."
-    />
+    <title>Features and commands — Talos</title>
+    <meta name="description" content="A guide to built-in tools, chat commands, images, Skills, MCP servers, language packages and Computer in Talos." />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
     <script defer src="assets/site.js"></script>
@@ -20,294 +15,246 @@
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
         <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">Home</a>
-          <a href="install.html" data-nav-slug="install">Install</a>
-          <a href="docs.html" data-nav-slug="docs">Documentation</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a>
-          <a href="safety.html" data-nav-slug="safety">Safety</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a>
-          <a href="releases.html" data-nav-slug="releases">Releases</a>
-          <a href="zh/capabilities.html">中文</a>
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+          <a href="docs.html">Guide</a>
+          <a href="capabilities.html" aria-current="page">Features</a>
+          <a href="safety.html">Safety</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="releases.html">Releases</a>
         </nav>
+        <a class="talos-locale" href="zh/capabilities.html" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Capabilities</h1>
-        <p>
-          The Talos v0.12.0-preview.5 preview includes built-in coding tools, parameterless
-          provider/model pickers, explicit local image attachments for confirmed
-          vision-capable models, runtime Skills, MCP stdio tools, a read-only loopback
-          dashboard, and the <code>talos-runtime</code> embeddable facade.
-        </p>
+        <h1>Features and commands</h1>
+        <p>Ask for the result you want in plain language. Enter a slash command to change the session or inspect a setting. Features marked Preview require <a href="install.html#preview">v0.12.0-preview.5</a> or a current source build.</p>
       </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#tools">Built-in tools</a>
+          <a href="#commands">Chat commands</a>
+          <a href="#images">Images and screenshots</a>
+          <a href="#skills">Skills</a>
+          <a href="#mcp">MCP servers</a>
+          <a href="#languages">Languages and plugins</a>
+          <a href="#computer">Computer</a>
+          <a href="#integrations">Other integrations</a>
+        </nav>
+        <div class="talos-article">
+          <section id="tools">
+            <h2>Built-in tools</h2>
+            <p>Talos chooses tools based on the request. Availability can depend on the model, platform and permissions. The names below help you recognize tools when you review an action.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">Task</th><th scope="col">Example request and tools</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Files</th><td>Find the configuration files under this directory.<br /><code>ls</code> <code>tree</code> <code>glob</code> <code>read</code> <code>stat</code></td></tr>
+                <tr><th scope="row">Search</th><td>Where does this error message come from?<br /><code>grep</code> <code>find_symbol</code> <code>find_references</code></td></tr>
+                <tr><th scope="row">Code</th><td>List the functions and imports in this module.<br /><code>list_symbols</code> <code>list_imports</code></td></tr>
+                <tr><th scope="row">Editing</th><td>Update the example and show the diff.<br /><code>edit</code> <code>write</code> <code>delete</code> <code>diff</code></td></tr>
+                <tr><th scope="row">Git</th><td>Compare my changes with the latest commit.<br /><code>git_status</code> <code>git_diff</code> <code>git_log</code> <code>git_show</code></td></tr>
+                <tr><th scope="row">Tests</th><td>Run this test and explain the failure.<br /><code>exec</code> <code>bash</code> <code>powershell</code></td></tr>
+                <tr><th scope="row">Documents</th><td>Extract the settings from this local JSON file.<br /><code>document_extract</code></td></tr>
+                <tr><th scope="row">Web</th><td>Find the official documentation for this option.<br /><code>web_search</code> <code>fetch_url</code> <code>save_url</code> <code>http_request</code></td></tr>
+              </tbody>
+            </table>
+            <p>Git tools can also change branches, stage, commit, pull or push changes. Shell commands use the local environment. Check the <a href="safety.html#permissions">permission rules</a> before approving any change.</p>
+          </section>
 
-      <section>
-        <h2>Built-in tools</h2>
-        <p>
-          Talos ships with built-in tools for common coding-agent work. The
-          default prompt asks models to prefer built-in tools and use shell
-          commands as a fallback when a native tool cannot cover the task.
-        </p>
-        <h3>Files and directories</h3>
-        <ul>
-          <li><code>read</code></li>
-          <li><code>write</code></li>
-          <li><code>edit</code></li>
-          <li><code>delete</code></li>
-          <li><code>ls</code></li>
-          <li><code>tree</code></li>
-          <li><code>glob</code></li>
-        </ul>
-        <h3>Search and inspection</h3>
-        <ul>
-          <li><code>grep</code></li>
-          <li><code>diff</code></li>
-          <li><code>stat</code></li>
-        </ul>
-        <h3>Code intelligence</h3>
-        <ul>
-          <li><code>find_symbol</code></li>
-          <li><code>find_references</code></li>
-          <li><code>list_symbols</code></li>
-          <li><code>list_imports</code></li>
-        </ul>
-        <h3>Git</h3>
-        <ul>
-          <li><code>git_status</code></li>
-          <li><code>git_diff</code></li>
-          <li><code>git_log</code></li>
-          <li><code>git_show</code></li>
-          <li><code>git_branch_list</code></li>
-          <li><code>git_add</code></li>
-          <li><code>git_commit</code></li>
-          <li><code>git_push</code></li>
-          <li><code>git_pull</code></li>
-          <li><code>git_checkout</code></li>
-        </ul>
-        <h3>Network</h3>
-        <ul>
-          <li>
-            <code>http_request</code> &mdash; SSRF-protected, permission-gated.
-          </li>
-          <li>
-            <code>web_search</code> &mdash; DuckDuckGo, Tavily, SearXNG,
-            and Wikipedia.
-          </li>
-        </ul>
-        <h3>Computer</h3>
-        <p>In a <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md">Computer session</a>,
-          select one application and review each proposed replacement of an editable field.
-          The native helper runs with your privileges. Check the result yourself.
-          The model cannot take screenshots or read back the text.</p>
-        <h3>Image reading</h3>
-        <ul>
-          <li>
-            <code>read_image</code> &mdash; model-invoked image read for
-            vision-capable models; validates PNG/JPEG/GIF/WebP, exact-path
-            authorization, one-shot provider continuation (ADR-051).
-          </li>
-        </ul>
-        <h3>Shell escape hatch</h3>
-        <ul>
-          <li><code>bash</code> &mdash; Unix, via <code>sh -c</code>.</li>
-          <li><code>powershell</code> &mdash; Windows, via <code>powershell.exe -NoProfile -NonInteractive</code>.</li>
-        </ul>
-      </section>
+          <section id="commands">
+            <h2>Chat commands</h2>
+            <p>Type / in the interactive editor and use the arrow keys to browse. Enter or Tab completes a command. Press Esc to close the menu.</p>
+            <h3>Model and controls</h3>
+            <table>
+              <thead>
+                <tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>/help</code></th><td>List commands for this session.</td></tr>
+                <tr><th scope="row"><code>/connect</code></th><td>Connect a provider or configure an endpoint.</td></tr>
+                <tr><th scope="row"><code>/model</code></th><td>Choose a model and an optional variant.</td></tr>
+                <tr><th scope="row"><code>/status</code></th><td>Check model and token usage.</td></tr>
+                <tr><th scope="row"><code>/auto</code> · <code>/auto on</code> · <code>/auto off</code></th><td>Check or change automatic assistance for this session.</td></tr>
+                <tr><th scope="row"><code>/quit</code> · <code>/exit</code></th><td>Leave Talos.</td></tr>
+              </tbody>
+            </table>
+            <h3>Conversations and tasks</h3>
+            <table>
+              <thead>
+                <tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>/new</code></th><td>Start a new session and keep the old one.</td></tr>
+                <tr><th scope="row"><code>/resume</code> · <code>/resume &lt;N&gt;</code></th><td>List other resumable workspace sessions or open one by number.</td></tr>
+                <tr><th scope="row"><code>/fork</code></th><td>Copy the history into another chat in the same directory.</td></tr>
+                <tr><th scope="row"><code>/compact</code></th><td>Shorten the model context while keeping the original history.</td></tr>
+                <tr><th scope="row"><code>/delete</code></th><td>Select another session for deletion. Check the selection carefully.</td></tr>
+                <tr><th scope="row"><code>/copy last</code> · <code>/copy all</code></th><td>Copy the latest answer or the full transcript.</td></tr>
+                <tr><th scope="row"><code>/export &lt;path&gt;</code></th><td>Save the conversation to a file after permission checks.</td></tr>
+                <tr><th scope="row"><code>/todo</code> · <code>/todo stats</code> · <code>/todo show &lt;id&gt;</code></th><td>List tasks, view counts or inspect a task.</td></tr>
+                <tr><th scope="row"><code>/todo export json</code></th><td>Show task data as JSON.</td></tr>
+              </tbody>
+            </table>
+            <h3>Connected tools</h3>
+            <table>
+              <thead>
+                <tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>/skills</code></th><td>List discovered Skills and the active one.</td></tr>
+                <tr><th scope="row"><code>/mcp</code></th><td>Show server status and tool origins.</td></tr>
+                <tr><th scope="row"><code>/plugins</code></th><td>Show loaded plugins and package diagnostics.</td></tr>
+                <tr><th scope="row"><code>/hooks</code></th><td>Check configured hook paths without running them.</td></tr>
+                <tr><th scope="row"><code>/agile status</code> · <code>/validate</code></th><td>Inspect project status or check project records in repositories using Talos project conventions.</td></tr>
+              </tbody>
+            </table>
+          </section>
 
-      <section>
-        <h2>Slash commands</h2>
-        <p>
-          Type <code>/</code> in the TUI to open the command menu. Continue
-          typing to filter commands, use <code>Up</code> / <code>Down</code>
-          to move the selection, and press <code>Enter</code> or
-          <code>Tab</code> to complete it. <code>Backspace</code> edits the
-          filter and <code>Esc</code> closes the menu without clearing the
-          composer. Use <code>/help</code> to list the commands available
-          in the current session. The Skill commands are also available in
-          inline mode.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Command</th>
-              <th>Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>/help</code></td><td>Show available commands</td></tr>
-            <tr><td><code>/quit</code>, <code>/exit</code></td><td>Exit Talos</td></tr>
-            <tr><td><code>/status</code></td><td>Show session info (model, token usage)</td></tr>
-            <tr><td><code>/auto</code>, <code>/auto on</code>, <code>/auto off</code></td><td>Inspect or change bounded Auto assistance for this session; see <a href="docs.html#modes">Auto behavior and limits</a></td></tr>
-            <tr><td><code>/plugins</code></td><td>Show loaded plugins, capabilities and local package diagnostics</td></tr>
-            <tr><td><code>/language rust</code>, <code>/language python</code></td><td>Check the current provider offline and review an available download for future sessions</td></tr>
-            <tr><td><code>/mcp</code></td><td>List MCP server status and observed tool provenance</td></tr>
-            <tr><td><code>/skills</code></td><td>List available runtime skills and active state</td></tr>
-            <tr><td><code>/skills activate &lt;name&gt;</code></td><td>Activate one Skill body for subsequent provider requests</td></tr>
-            <tr><td><code>/skills reference &lt;path&gt;</code></td><td>Load a bounded reference file for the active Skill</td></tr>
-            <tr><td><code>/copy last</code></td><td>Copy the last assistant message to clipboard</td></tr>
-            <tr><td><code>/copy all</code></td><td>Copy the full transcript to clipboard</td></tr>
-            <tr><td><code>/export &lt;path&gt;</code></td><td>Export transcript to a file (permission-gated)</td></tr>
-            <tr><td><code>/new</code></td><td>Start a fresh session (preserves old session)</td></tr>
-            <tr><td><code>/resume</code></td><td>List resumable workspace sessions; <code>/resume &lt;N&gt;</code> selects by number</td></tr>
-            <tr><td><code>/fork</code></td><td>Fork the active session (clones history into a child session)</td></tr>
-            <tr><td><code>/delete</code></td><td>Open the session picker (excluding the active session); choose a row to remove it</td></tr>
-            <tr><td><code>/model</code></td><td>Open the model picker to browse and switch models at runtime. No-argument only — parameterized input shows a correction and opens the picker</td></tr>
-            <tr><td><code>/connect</code></td><td>Open the provider picker to connect a new provider. No-argument only — parameterized input shows a correction and opens the picker</td></tr>
-          </tbody>
-        </table>
-      </section>
+          <section id="images">
+            <h2>Images and screenshots</h2>
+            <p>Choose a model with image input. Use PNG, JPEG, GIF or WebP. Remove private information before attaching an image. A model may also request <code>read_image</code> for a specific local path.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>/attach &lt;path&gt;</code></th><td>Queue a local image for the next message.</td></tr>
+                <tr><th scope="row"><code>/paste-image</code></th><td>Attach a clipboard image. You can also try Ctrl+V or Alt+V.</td></tr>
+                <tr><th scope="row"><code>/attachments</code> · <code>/imgs</code></th><td>List pending images.</td></tr>
+                <tr><th scope="row"><code>/detach 1</code> · <code>/detach all</code></th><td>Remove the first image or clear the queue.</td></tr>
+              </tbody>
+            </table>
+            <p><strong>Preview.</strong> In <code>talos --tui</code>, drag an image into the draft or paste its path alone. Look for <code>[Image #1]</code> at the cursor before sending. Moving or deleting images changes their numbering. A typed label alone cannot attach an image.</p>
+            <blockquote><p>Compare these two screenshots. Which label is clipped on the narrow screen, and which component renders it?</p></blockquote>
+          </section>
 
-      <section>
-        <h2>Runtime Skills</h2>
-        <p>
-          Talos discovers <code>SKILL.md</code> files at session startup and
-          injects Level 0 metadata (skill name, description, and triggers)
-          into the system prompt before the first model turn.
-        </p>
-        <p>Skill search paths, in priority order:</p>
-        <ol>
-          <li><code>.talos/skills/</code> in the active workspace</li>
-          <li><code>~/.talos/skills/</code></li>
-          <li>
-            parent <code>.talos/skills/</code> directories up to the Git
-            root
-          </li>
-        </ol>
-        <p>
-          Use <code>/skills</code> in the TUI or inline mode to list
-          runtime-discovered skills. Use <code>/skills activate &lt;name&gt;</code>
-          to explicitly load one Skill body into provider context for
-          subsequent turns. After a Skill is active, use
-          <code>/skills reference &lt;relative-path&gt;</code> to load a
-          bounded reference file from that Skill directory.
-        </p>
-        <div class="talos-callout talos-callout--info">
-          <p>
-            <strong>Progressive context:</strong> activated Skill bodies and
-            references are added to provider context only. Talos does not
-            print the full content into scrollback, command output, or
-            transcript history. Reference paths must stay inside the active
-            Skill directory.
-          </p>
-        </div>
-      </section>
+          <section id="skills">
+            <h2>Reuse instructions with Skills</h2>
+            <p>Save this example as <code>.talos/skills/review-tests/SKILL.md</code> in the project. To reuse it across repositories, use <code>~/.talos/skills/</code> instead.</p>
+            <div class="talos-codeblock">
+              <pre><code>---
+name: review-tests
+description: Check regression coverage for a change.
+---
 
-      <section>
-        <h2>MCP tools</h2>
-        <p>
-          Configure local stdio MCP servers in
-          <code>~/.talos/config.toml</code>:
-        </p>
-        <div class="talos-codeblock">
-          <pre><code>[[mcp.servers]]
-name = "filesystem"
+List each behavior change and cite the test that covers it.
+Suggest one missing edge case. Leave the files unchanged.</code></pre>
+            </div>
+            <p>Start a new session. Check <code>/skills</code>, enter <code>/skills activate review-tests</code> and ask for a review. If a Skill has supporting files, use <code>/skills reference &lt;path&gt;</code> with a path relative to the active Skill directory.</p>
+            <p>Talos also checks parent <code>.talos/skills/</code> directories up to the Git root and <code>~/.agents/skills/</code> by default. Discovered descriptions and activated instructions can reach the provider. Inspect shared content first.</p>
+          </section>
+
+          <section id="mcp">
+            <h2>Connect an MCP server</h2>
+            <p>Use Model Context Protocol (MCP) to connect external tools. Add the block for your server to <code>~/.talos/config.toml</code>. Replace the example URLs, paths and environment variable names. Restart Talos after changes and check <code>/mcp</code>.</p>
+            <h3>Remote · Streamable HTTP</h3>
+            <p>Set <code>TEAM_DOCS_TOKEN</code> in the launching environment if the service uses a bearer token. Omit <code>auth_token_env</code> if it requires no authentication.</p>
+            <div class="talos-codeblock">
+              <pre><code>[[mcp.servers]]
+name = "team-docs"
+transport = "streamable_http"
+url = "https://mcp.example.com/mcp"
+auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
+            </div>
+            <details>
+              <summary>Local process · stdio</summary>
+              <p>Use a trusted server executable and the arguments required by that program. This example assumes the server accepts a workspace path.</p>
+              <div class="talos-codeblock">
+                <pre><code>[[mcp.servers]]
+name = "local-docs"
 transport = "stdio"
 command = "/path/to/mcp-server"
 args = ["/path/to/workspace"]
 env = {}</code></pre>
-        </div>
-        <p>
-          Talos starts configured servers and discovers their tools before
-          the first model turn in TUI, print, inline, interactive, and RPC
-          modes. Tool names use the <code>mcp:&lt;server&gt;:&lt;tool&gt;</code>
-          form. Read-only annotations are honored; other MCP tools use the
-          normal approval path and are denied when interactive approval is
-          unavailable. Startup failures are reported without aborting the
-          session, and each MCP request has a bounded timeout. Use
-          <code>/mcp</code> in the TUI to inspect the startup connection
-          snapshot and observed tool provenance.
-        </p>
-        <div class="talos-callout talos-callout--info">
-          <p>
-            <strong>Stability:</strong> the MCP tool set is fixed for the
-            lifetime of a session so the model-visible tool definitions and
-            prompt cache prefix remain stable. Restart the session after
-            changing MCP configuration. The shipped transports are stdio,
-            legacy SSE, and Streamable HTTP; all remain permission-gated.
-          </p>
-        </div>
-      </section>
+              </div>
+            </details>
+            <details>
+              <summary>Legacy remote server · SSE</summary>
+              <div class="talos-codeblock">
+                <pre><code>[[mcp.servers]]
+name = "legacy-docs"
+transport = "sse"
+url = "https://mcp.example.com/sse"
+auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
+              </div>
+            </details>
+            <div class="talos-callout talos-callout--info"><p>A local server starts a program on your machine. Remote servers receive the arguments passed to their tools. Verify the server and the requested action before granting access.</p></div>
+          </section>
 
-      <section>
-        <h2>Embedding Talos in Rust</h2>
-        <p>To try the preview SDK, check out the matching source and adjust this local path.</p>
-        <div class="talos-codeblock"><pre><code>[dependencies]
-talos-runtime = { path = "../talos/crates/talos-runtime" }</code></pre></div>
-        <p>Use <a href="https://github.com/wjhuang88/talos/blob/main/crates/talos-runtime/examples/quickstart.rs" rel="noopener">the quickstart example</a> for a custom provider and <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/I280-RUNTIME-FACADE-MIGRATION.md" rel="noopener">the facade migration guide</a> for re-exported types. This remains a pre-1.0 API.</p>
-        <p>
-          Rust applications can depend on the <code>talos-runtime</code>
-          crate to embed the core agent loop without linking Talos CLI or
-          TUI crates. The initial pre-1.0 facade exposes
-          <code>RuntimeBuilder</code> and <code>RuntimeHandle</code> for
-          provider / tool injection, typed event streaming, interruption,
-          shutdown, and explicit request previews.
-        </p>
-        <p>
-          Registered tools are permission-wrapped by default. In headless
-          embedding, unresolved <code>Ask</code> decisions are denied unless
-          the embedder supplies narrower allow-list rules.
-        </p>
-        <div class="talos-callout talos-callout--warn">
-          <p>
-            <strong>Pre-1.0 surface:</strong> this is not a stable 1.0 SDK
-            guarantee yet. The public embedding surface is
-            <code>talos-runtime</code> plus the protocol and trait types it
-            re-exports from <code>talos-core</code>. Lower-level
-            <code>talos-agent</code> constructors remain implementation
-            surface unless documented otherwise. See
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/docs/decisions/024-embeddable-runtime-api-boundary.md"
-              rel="noopener"
-              >ADR-024</a
-            >
-            for the full boundary and the
-            <a href="roadmap.html">Roadmap</a>
-            for the v1.0 self-bootstrap gate.
-          </p>
-        </div>
-      </section>
+          <section id="languages">
+            <h2>Languages and plugins</h2>
+            <p><strong>Preview.</strong> Run <code>talos diagnostics languages</code> to see available grammars offline. For Rust or Python, run the corresponding command below. Both packages can be active together.</p>
+            <div class="talos-callout talos-callout--warn"><p>Direct downloads check package structure and compatibility without verifying publisher identity. A language module can process matching source files. Review the source before installing.</p></div>
+            <div class="talos-codeblock">
+              <pre><code>talos bundle add rust</code></pre>
+            </div>
+            <div class="talos-codeblock">
+              <pre><code>talos bundle add python</code></pre>
+            </div>
+            <p>Use <code>talos bundle list</code> to check local packages. Restart Talos and try <code>/language rust</code> or <code>/language python</code>. The module loads on first use for highlighting or symbol queries.</p>
+            <p>Skip saved languages once with <code>talos --no-saved-languages</code>. Remove a direct Python download with <code>talos bundle remove python</code>. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">language guide</a>.</p>
+            <h3>Local plugins</h3>
+            <p>To load a trusted read-only WebAssembly tool package for one launch, use <code>talos --plugin /path/to/package</code>. Repeat the flag for multiple packages. Check <code>/plugins</code> after startup.</p>
+            <details>
+              <summary>Install a signed package offline</summary>
+              <p>For an offline installation, obtain a signed <code>.tbnd</code> file and verify the root fingerprint through an independent trusted channel. Installation stores the package without activating it. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">offline installation guide</a> and <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">local package management</a>.</p>
+            </details>
+          </section>
 
-      <section>
-        <h2>What is not in this page</h2>
-        <p>
-          This page covers features available in the preview. Items that are
-          <em>planned</em> or <em>research</em> &mdash; including broader
-          dotagents compatibility beyond shared Skills discovery, web control
-          expansion beyond the read-only dashboard, unattended plugin installation,
-          automatic activation, write-capable plugins, and remote or P2P
-          session control &mdash; live on the
-          <a href="roadmap.html">Roadmap</a>.
-        </p>
-      </section>
+          <section id="computer">
+            <h2>Computer · Preview</h2>
+            <p>Computer can replace the entire value of one accessible text field in a selected app. It starts disabled. Try it first with an empty test document. The native helper runs with your system privileges.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos diagnostics computer</code></pre>
+            </div>
+            <table>
+              <thead>
+                <tr><th scope="col">Build reported by diagnostics</th><th scope="col">How to enable</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Linux x86_64 / ARM64 musl · Linux x86_64 GNU</th><td>Use <code>/computer enable</code> to review the matching GitHub download. A local session bus and AT-SPI are required.</td></tr>
+                <tr><th scope="row">Linux ARM64 GNU · Windows x86_64 MSVC · macOS</th><td>Use a trusted local package with <code>/computer enable SHA256 PATH</code>. Supply the full verified digest and absolute path.</td></tr>
+              </tbody>
+            </table>
+            <ol>
+              <li>Select the intended application. Check the executable path and process ID before confirming.</li>
+              <li>Review each operation separately. The model gets references and receipts without screenshots or text readback. Verify changes in the application yourself.</li>
+              <li>Use <code>/computer status</code> to inspect access and <code>/computer disable</code> to stop it. If a write has no receipt, check the app before trying again. Follow the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">recovery guide</a>.</li>
+            </ol>
+          </section>
+
+          <section id="integrations">
+            <h2>Other integrations</h2>
+            <p>The <a href="safety.html#dashboard">local dashboard</a> shows recent activity in your browser. It is read-only. To embed the agent loop in a Rust application, use <code>talos-runtime</code>. Its API may change before 1.0.</p>
+            <details>
+              <summary>Try the Rust embedding example</summary>
+              <p>From the <a href="install.html#source">source checkout</a>, run the <a href="https://github.com/wjhuang88/talos/blob/main/crates/talos-runtime/examples/quickstart.rs">local example</a> to see how an application submits a message and reads streamed events. It uses a mock model.</p>
+              <div class="talos-codeblock">
+                <pre><code>cargo run --locked --example quickstart -p talos-runtime</code></pre>
+              </div>
+              <p><a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/RUNTIME-SDK-CONTRACT.md">Rust runtime guide</a></p>
+            </details>
+          </section>
+        </div>
+      </div>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >Source docs</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
         </div>
       </div>
     </footer>

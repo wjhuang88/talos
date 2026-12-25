@@ -1,4 +1,6 @@
-[I418](I418-computer-gnu-musl.md) / [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. [Claim #1513](https://github.com/wjhuang88/talos/pull/1513) and activation take effect on merge. [Required reads](../backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
+[I419](I419-command-utf8.md) / [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) / [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) · #1516 and #1517. Active on merge of #1520 for redirected command text and UTF-8 capture boundaries.
+
+[I418](I418-computer-gnu-musl.md) / [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](../backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
 [I415](I415-computer-musl.md) / [COMPUTER-004](../backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) is **Complete** in [#1498](https://github.com/wjhuang88/talos/pull/1498) at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). [Selection](I415-computer-musl.md#selection-on-2026-12-24) and Linux musl verification.
 
@@ -641,7 +643,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 [I358 standalone desktop helper](I358-computer-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
 [I359 Linux desktop backend](I359-computer-linux.md) — COMPUTER-001-F / #1192. Complete. Linux AT-SPI inventory and focus-race checks in #1239 and #1263.
 
-[I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. Windows logoff stays with #1267.
+[I360 Windows and macOS desktop backend](I360-computer-cua.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. The standalone helper exited during real Windows logoff in #1267.
 
 [I361 operator-selected native Git trust study](I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 

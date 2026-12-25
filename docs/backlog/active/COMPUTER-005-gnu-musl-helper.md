@@ -1,6 +1,8 @@
 # COMPUTER-005 Explicit Linux helper selection for embedded GNU hosts
 
-Status: In Progress
+Status: Complete
+
+Completion Commit: 79d2f0c41cf97472ebf52dccbd87dd838ba854a3
 
 API Story · [#1512](https://github.com/wjhuang88/talos/issues/1512) · [I418](../../iterations/I418-computer-gnu-musl.md) · No parent
 
@@ -8,7 +10,7 @@ API Story · [#1512](https://github.com/wjhuang88/talos/issues/1512) · [I418](.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I418 explicitly select a same-architecture static musl Computer helper from an embedded Linux GNU host |
@@ -16,12 +18,12 @@ API Story · [#1512](https://github.com/wjhuang88/talos/issues/1512) · [I418](.
 | Source Issue | #1512 |
 | Governance Claim PR | #1513 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer requested #1512 and delegated process-compliant merges after validation. Record independent technical, security and API reviews separately from the decision under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, security and API reviews](https://github.com/wjhuang88/talos/pull/1515#issuecomment-8061122905) approved `4dd8690db`. The [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1515#issuecomment-8061600568) is separate under the shared account. |
+| Implementation PR | #1515 |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Verify explicit selection, default refusal and supervised local sessions on both Linux architectures. Retain exact-target defaults and recovery. |
 
-[#1513](https://github.com/wjhuang88/talos/pull/1513) proposes ownership and activation together. Both take effect only on merge to main.
+[#1513](https://github.com/wjhuang88/talos/pull/1513) established ownership and activation on main at `efc4b3c90`.
 
 ## Request
 
@@ -59,3 +61,23 @@ and [`LocalComputer::select_application`](../../../crates/talos-tools/src/comput
 Document the boundary in the
 [SDK guide](../../reference/RUNTIME-SDK-CONTRACT.md#local-computer-sessions)
 and [Computer guide](../../reference/COMPUTER.md).
+
+## Implementation
+
+`ComputerPackageTarget::StaticMusl` opts in for one local selection.
+`read_computer_package_for` and `LocalComputer::select_application_for`
+retain the actual host and verified package targets. Existing callers
+keep exact matching. See the [SDK example](../../reference/RUNTIME-SDK-CONTRACT.md#a-static-musl-helper-for-a-gnu-application)
+and [I418 validation](../../iterations/I418-computer-gnu-musl.md#local-validation).
+The published preview.5 predates these APIs.
+
+## Outcome
+
+[#1515](https://github.com/wjhuang88/talos/pull/1515) delivered the opt-in on main.
+[Native validation](../../iterations/I418-computer-gnu-musl.md#verified-merge)
+covers GNU x86_64 and aarch64 with same-CPU musl helpers rebuilt on each
+runner. Both confirmed consent and child cleanup. Only x86_64 also
+exercised isolated GTK interaction. Default SDK, CLI and TUI matching
+remain strict. Use a trusted local build and independent digest.
+No new runtime utility, fallback, download or release is required for
+source consumers.

@@ -1,18 +1,220 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>文档 — Talos</title><meta name="description" content="Talos v0.12.0-preview.5 的安装、配置、操作、扩展与排障文档。" /><meta name="color-scheme" content="light dark" /><link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" /><link rel="stylesheet" href="../assets/styles.css" /><script defer src="../assets/site.js"></script></head>
-<body data-page="docs"><a class="talos-skip" href="#main">跳转到正文</a><header class="talos-header"><div class="talos-header__inner"><a class="talos-brand" href="index.html"><span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span><span class="talos-brand__name">TALOS</span></a><nav class="talos-nav" aria-label="主导航"><a href="index.html" data-nav-slug="home">首页</a><a href="install.html" data-nav-slug="install">安装</a><a href="docs.html" data-nav-slug="docs">文档</a><a href="capabilities.html" data-nav-slug="capabilities">能力</a><a href="safety.html" data-nav-slug="safety">安全</a><a href="roadmap.html" data-nav-slug="roadmap">路线图</a><a href="releases.html" data-nav-slug="releases">发布</a><a href="../docs.html" lang="en">EN</a></nav></div></header>
-<main id="main" class="talos-main"><header class="talos-lead"><h1>文档</h1><p><strong>v0.12.0-preview.5</strong> 预览版指南。默认安装稳定版，试用预览版请<a href="install.html">指定完整标签</a>。Talos 是本地编码 Agent：请审查工具动作，并始终自行控制凭据。</p></header>
-<nav class="talos-callout talos-callout--info" aria-label="文档目录"><strong>本页目录</strong><ul><li><a href="#quick-start">快速开始</a></li><li><a href="#configuration">配置与凭据</a></li><li><a href="#models">Provider、模型与变体</a></li><li><a href="#modes">模式、编辑器与命令</a></li><li><a href="#tools">工具与权限</a></li><li><a href="#sessions">会话、存储与记忆</a></li><li><a href="#extensions">Skills、MCP 与插件</a></li><li><a href="#safety">安全边界</a></li><li><a href="#troubleshooting">排障</a></li></ul></nav>
-<section id="quick-start"><h2>快速开始</h2><p>macOS 或 Linux 使用官方安装器，Windows x86_64 使用 PowerShell 安装器。归档、平台支持和源码构建请见<a href="install.html">安装</a>页。</p><div class="talos-codeblock"><pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh</code></pre></div><p>首次运行且尚未配置模型时，TUI 会打开模型选择器。CI 或其他非交互环境可使用 <code>talos --no-init -p "summarize this repo"</code>。</p></section>
-<section id="configuration"><h2>配置与凭据</h2><p>Talos 读取 <code>~/.talos/config.toml</code>。可使用内联 <code>api_key</code>、环境变量名 <code>api_key_env</code> 或 <code>${ENV_VAR}</code> 替换。内联密钥会被保存，但在配置展示和诊断表面会被脱敏；请保护该文件。</p><p>使用 <code>talos config list</code>、<code>talos config get model</code> 和 <code>talos config set model claude-sonnet-4-20250514</code> 管理配置。<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/config.reference.toml" rel="noopener">配置参考</a>列出了 provider、MCP、dashboard、日志和 reasoning 设置。不要把密钥提交到项目配置中。</p></section>
-<section id="models"><h2>Provider、模型与变体</h2><p>内置默认 provider 包括 Anthropic 和 OpenAI；兼容 provider 可配置协议、base URL、模型和凭据。<code>/model</code> 选择器依次展示最近模型/provider、模型；只有所选模型声明了变体时才显示变体选择。</p><p>支持 reasoning 的目录模型可以暴露命名的 reasoning effort。选择的变体会与 provider 和模型一起保存；未知或不支持的变体会安全回退并给出诊断。请使用选择器，而不要自行拼接 provider 请求 JSON。</p></section>
-<section id="modes"><h2>模式、编辑器与命令</h2><p>Talos 支持交互式 TUI、inline prompt 和适合脚本的 print 模式。TUI 编辑器按显示宽度折行，包含 CJK 字符。支持增强键盘上报的终端使用 <kbd>Shift</kbd>+<kbd>Enter</kbd> 换行；<kbd>Ctrl</kbd>+<kbd>J</kbd> 是可移植的换行后备。普通 <kbd>Enter</kbd> 发送请求。</p><p>在 TUI 输入 <code>/</code> 打开可用命令菜单。常用入口包括 <code>/model</code>、<code>/connect</code>、<code>/auto</code>、<code>/help</code>、配置和会话命令；命令是否可用取决于当前运行时。</p><p><strong>Auto 辅助：</strong>默认启用，对符合条件的 shell 请求进行有界的大模型优先复核。无法判断、失败、超时或涉及写入的请求仍进入人工批准路径。使用 <code>/auto on</code> 或 <code>/auto off</code> 控制当前会话；它不会覆盖显式 Deny，也不会为无头或嵌入运行时授予权限。</p>
-<p>选择支持图片的模型，拖入图片或单独粘贴本地路径。校验后光标处会出现 <code>[Image #1]</code>。若终端仅逐字输入路径，请使用 <code>/attach</code>。</p></section>
-<section id="tools"><h2>工具与权限</h2><p>Talos 内置文件、目录、搜索、编辑、shell、代码智能、Git、HTTP 和 Web 搜索工具。只读操作可按当前策略执行；写入、删除、Git 写操作、shell、网络动作和 MCP 工具都会通过权限管线。</p><p>批准前请检查请求的动作。用户可见的工具范围见<a href="capabilities.html">能力</a>页；权限边界见<a href="safety.html">安全</a>页。</p>
-<p><a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md">Computer</a> 默认关闭。先运行 <code>talos diagnostics computer</code>。在对话中用 <code>/computer status</code> 查看状态，用 <code>/computer disable</code> 撤销访问。每项操作都需要你单独确认。Windows 和 macOS 需要可信的本地助手。在 macOS 上，Talos 现在会保留助手文件直到进程退出。</p></section>
-<section id="sessions"><h2>会话、存储与记忆</h2><p>本地 SQLite 会话支持历史、搜索、清理、维护、导出与 branch/fork 工作流。记忆固化和 exploration ingestion 是本地功能，不是远程知识服务。请在 TUI 中查看当前构建可用的会话命令。</p></section>
-<section id="extensions"><h2>Skills、MCP 与插件</h2><p>运行时 Skills 从项目 <code>.talos/skills/</code>、用户 <code>~/.talos/skills/</code> 和继承的父项目 skill 目录发现。只激活与当前任务有关的 Skill 内容。</p><p>MCP server 支持 stdio、传统 SSE 和 Streamable HTTP 传输，并且仍受权限控制。可通过重复的 <code>--plugin DIRECTORY</code> 显式加载本地只读 WASM 包。用 <code>talos bundle add rust</code> 或 <code>talos bundle add python</code> 从 GitHub Releases <a href="install.html">下载所需语言包</a>，供后续 CLI 和 TUI 会话使用。直接下载不验证发布者身份。运行 <code>talos bundle list</code> 查看本地文件，加 <code>--no-saved-languages</code> 可跳过本次加载。</p></section>
-<section id="safety"><h2>安全边界</h2><p>Talos 不是远程多用户服务、浏览器自动化能力、Web 批准路由、自主后台守护进程，也不是稳定的 1.0 SDK。它不会绕过可写工具的权限检查。可选 dashboard 默认为本地只读；本版 CLI 压缩包不含 Desktop。</p><p>密钥、权限、sandbox 姿态和精确非目标请见<a href="safety.html">安全</a>；已发布/计划/研究的划分请见<a href="roadmap.html">路线图</a>。</p></section>
-<section id="troubleshooting"><h2>排障</h2><ul><li><strong>没有模型或凭据：</strong>启动 TUI 并使用选择器，或检查 <code>talos config list</code>；密钥应显示为 <code>***</code>。</li><li><strong>终端无法区分 Shift+Enter：</strong>使用 <kbd>Ctrl</kbd>+<kbd>J</kbd>，或在支持增强键盘上报且不经 terminal multiplexer 的环境运行。</li><li><strong>安装器或归档问题：</strong>在<a href="install.html">安装</a>页确认平台支持，再使用最新 GitHub Release 产物。</li><li><strong>需要更多详情：</strong>查看根目录<a href="https://github.com/wjhuang88/talos/blob/main/README.zh-CN.md" rel="noopener">README</a>、执行 <code>talos --help</code>，或在移除密钥后提交 issue。</li></ul></section>
-<section><h2>发布与支持</h2><p>当前 tag 和 GitHub release 历史见<a href="releases.html">发布</a>页。Talos 仍处于 pre-1.0；依赖 API、命令表面或存储格式前，请按已安装版本验证实际行为。</p></section></main>
-<footer class="talos-footer"><div class="talos-footer__inner"><div>&copy; <span data-site-year>2026</span> The Talos Authors. Licensed under <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Apache License 2.0</a>.</div><div><a href="https://github.com/wjhuang88/talos" rel="noopener">github.com/wjhuang88/talos</a></div></div></footer></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talos 使用指南 — Talos</title>
+    <meta name="description" content="在 Talos 中配置模型、运行一条测试、检查改动、恢复工作并排查常见问题。" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+    <link rel="stylesheet" href="../assets/styles.css" />
+    <script defer src="../assets/site.js"></script>
+  </head>
+  <body data-page="docs">
+    <a class="talos-skip" href="#main">跳到正文</a>
+    <header class="talos-header">
+      <div class="talos-header__inner">
+        <a class="talos-brand" href="index.html">
+          <img src="../assets/favicon.svg" width="26" height="26" alt="" />
+          <span class="talos-brand__name">TALOS</span>
+        </a>
+        <nav class="talos-nav" aria-label="主导航">
+          <a href="index.html">首页</a>
+          <a href="install.html">安装</a>
+          <a href="docs.html" aria-current="page">指南</a>
+          <a href="capabilities.html">功能</a>
+          <a href="safety.html">安全</a>
+          <a href="roadmap.html">路线图</a>
+          <a href="releases.html">版本</a>
+        </nav>
+        <a class="talos-locale" href="../docs.html" lang="en" hreflang="en">English</a>
+      </div>
+    </header>
+
+    <main id="main" class="talos-main">
+      <header class="talos-lead">
+        <h1>Talos 使用指南</h1>
+        <p>从找到一条测试开始，试着运行它并验证结果。请先<a href="install.html">安装稳定版</a>，准备好可用的模型服务。标有“预览版”的步骤使用 <a href="install.html#preview">v0.12.0-preview.5</a>。</p>
+      </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="本页目录">
+          <strong>本页目录</strong>
+          <a href="#quick-start">运行第一条测试</a>
+          <a href="#configuration">配置凭据</a>
+          <a href="#models">选择模型或网关</a>
+          <a href="#modes">终端模式与输入</a>
+          <a href="#tools">审查工具请求</a>
+          <a href="#sessions">继续上次的对话</a>
+          <a href="#extensions">扩展项目能力</a>
+          <a href="#safety">分享结果前</a>
+          <a href="#troubleshooting">常见问题</a>
+        </nav>
+        <div class="talos-article">
+          <section id="quick-start">
+            <h2>运行第一条测试</h2>
+            <h3>1. 打开项目</h3>
+            <p>选择一个可信且已有测试的项目，在项目根目录打开终端并启动 Talos。</p>
+            <div class="talos-codeblock">
+              <pre><code>talos</code></pre>
+            </div>
+            <p>首次启动时，如果还没有配置模型，请选择模型并按提示设置凭据。以后可以在终端运行 <code>talos init</code> 重新打开向导。发送私有代码前，请先<a href="safety.html#data">确认模型服务商能收到哪些数据</a>。</p>
+            <h3>2. 让 Talos 找到一条测试</h3>
+            <p>把下面这段话发给 Talos。核对回答中是否有具体的测试名、文件路径和项目使用的测试命令。</p>
+            <blockquote><p>阅读 README 和构建配置，找到一条小型单元测试。告诉我它在哪个文件、验证什么行为、怎样单独运行。先不要改文件，也不要执行命令。</p></blockquote>
+            <h3>3. 运行并核对结果</h3>
+            <blockquote><p>只运行这条测试。告诉我实际执行的命令、运行了几条测试、是否失败。先不要改文件。</p></blockquote>
+            <p>收到授权请求时，请核对目录和命令。即使命令成功退出，运行了零条测试也可能是过滤条件没有匹配。请先确认过滤条件。若缺少工具，先查项目的环境搭建说明。</p>
+            <p>若测试失败，让 Talos 分析原因，审查它建议的修改，再运行同一条测试。提交前请自行检查 <code>git status</code> 和 <code>git diff</code>。</p>
+          </section>
+
+          <section id="configuration">
+            <h2>配置凭据</h2>
+            <p>在对话里输入 <code>/connect</code> 选择服务商。可以在启动 Talos 的环境中设置凭据，也可以按向导提示操作。更改环境变量后请重启 CLI。</p>
+            <table>
+              <thead>
+                <tr><th scope="col">服务</th><th scope="col">环境变量</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">OpenAI</th><td><code>OPENAI_API_KEY</code></td></tr>
+                <tr><th scope="row">Anthropic</th><td><code>ANTHROPIC_API_KEY</code></td></tr>
+                <tr><th scope="row">自定义网关</th><td>用 <code>api_key_env</code> 指定变量名。</td></tr>
+              </tbody>
+            </table>
+            <p>Talos 读取 <code>~/.talos/config.toml</code>。直接填写的密钥会保存在文件中，请勿将其提交到版本库。在终端运行以下命令，可查看已保存的模型和脱敏配置。</p>
+            <div class="talos-codeblock">
+              <pre><code>talos config get model
+talos config list</code></pre>
+            </div>
+          </section>
+
+          <section id="models">
+            <h2>选择模型或网关</h2>
+            <p>输入 <code>/model</code> 依次选择服务商和模型。如果模型提供推理强度等选项，可继续选择变体。<code>/connect</code> 和 <code>/model</code> 都无需参数。用 <code>/status</code> 查看当前模型和 Token 用量。</p>
+            <p>在终端查询内置模型目录。账号实际能调用的模型由服务商决定。</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --available-models
+talos --available-models --available-models-filter anthropic</code></pre>
+            </div>
+            <details>
+              <summary>配置兼容 OpenAI 的网关</summary>
+              <p>在 <code>~/.talos/config.toml</code> 中更新顶层的服务商和模型字段，再添加服务商配置段。替换两处 <code>your-model</code>、接口地址和 Token 上限。请在环境中设置 <code>MY_GATEWAY_API_KEY</code>。</p>
+              <div class="talos-codeblock">
+                <pre><code>provider = "my-gateway"
+model = "your-model"
+
+[providers.my-gateway]
+protocol = "openai-chat"
+base_url = "https://gateway.example.com/v1"
+api_key_env = "MY_GATEWAY_API_KEY"
+
+[providers.my-gateway.models."your-model"]
+context_limit = 32768
+output_limit = 4096</code></pre>
+              </div>
+              <p>Chat Completions 使用 <code>openai-chat</code>，Responses 使用 <code>openai-responses</code>，Anthropic Messages 使用 <code>anthropic-messages</code>。请确认接口支持所选协议。</p>
+            </details>
+            <p>按模型指定接口和其他认证方式见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/config.reference.toml">配置参考</a>与<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/PROVIDER-PROTOCOLS.md">服务商接入指南</a>。</p>
+          </section>
+
+          <section id="modes">
+            <h2>终端模式与输入</h2>
+            <table>
+              <thead>
+                <tr><th scope="col">终端命令</th><th scope="col">用途</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>talos</code></th><td>开始交互式对话。</td></tr>
+                <tr><th scope="row"><code>talos --inline</code></th><td>在终端中直接对话，保留滚动历史。</td></tr>
+                <tr><th scope="row"><code>talos -p "…"</code></th><td>将单次回答输出到标准输出，随后退出。</td></tr>
+              </tbody>
+            </table>
+            <p>配置好凭据后，可在脚本中用 <code>--no-init</code> 跳过设置向导。模型调用仍可能产生费用。</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --no-init -p "总结已暂存的改动，指出哪些变化还缺少测试。"</code></pre>
+            </div>
+            <p>在交互界面中，按 <code>Enter</code> 发送，按 <code>Ctrl+J</code> 换行，按 <code>Esc</code> 中断当前任务。终端支持区分按键时也可用 <code>Shift+Enter</code> 换行。输入 <code>/</code> 查看命令。</p>
+            <p>需要分析截图时，先选择支持图片输入的模型，再用 <code>/attach screenshot.png</code> 添加图片。预览版还支持<a href="capabilities.html#images">在文字间拖入图片</a>。</p>
+          </section>
+
+          <section id="tools">
+            <h2>审查工具请求</h2>
+            <p>把预期结果说清楚。比如为新功能补测试时，可以先限定改动范围。</p>
+            <blockquote><p>为空输入补一条回归测试。只修改测试文件，运行这条测试，再给我看代码差异。</p></blockquote>
+            <p>检查目标路径和命令。如果超过预期范围，请拒绝并说明限制。一次授权可能覆盖后续操作。查看<a href="safety.html#review">命令预检和 Auto 辅助</a>了解如何检查授权范围。</p>
+          </section>
+
+          <section id="sessions">
+            <h2>继续上次的对话</h2>
+            <p>Talos 在本机保存会话日志，使用 SQLite 建立索引。回到原项目目录，运行 <code>talos --continue</code> 继续最近一次对话，或运行 <code>talos --resume</code> 选择会话。</p>
+            <ul>
+              <li><code>/fork</code> 复制对话历史，方便探索另一个方案。两个会话共享工作目录，一边修改的文件在另一边也可见。</li>
+              <li><code>/compact</code> 压缩发给模型的上下文并保留原始历史。想重新开始可以用 <code>/new</code>。</li>
+              <li><code>/export notes.md</code> 通过权限检查后导出对话。分享前请检查是否含有私密信息。</li>
+            </ul>
+            <details>
+              <summary>查看本地存储和记忆</summary>
+              <p>备份对话时，请先退出 Talos，复制完整的 <code>~/.talos/</code> 目录，包括 <code>sessions/</code> 下的文件。仅备份 SQLite 索引无法恢复对话。备份可能含有凭据，请妥善保管。</p>
+              <p>在终端中查看本地存储和记忆统计。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos storage status
+talos memory status</code></pre>
+              </div>
+              <p>以下命令预览超过 30 天的会话，不删除数据。添加 <code>--apply</code> 会删除匹配的会话，请先核对列表并备份。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos storage cleanup --max-age-days 30</code></pre>
+              </div>
+            </details>
+          </section>
+
+          <section id="extensions">
+            <h2>扩展项目能力</h2>
+            <ul>
+              <li><a href="capabilities.html#skills">编写 Skill</a>，复用团队的代码审查清单。</li>
+              <li><a href="capabilities.html#mcp">连接 MCP 服务</a>，查询文档服务或调用其他工具。</li>
+              <li><a href="capabilities.html#languages">添加语言包</a>，在预览版中启用 Rust 或 Python 高亮和符号查询。</li>
+              <li><a href="capabilities.html#computer">试用本机应用控制</a>，在预览版中替换一个指定应用里的文本。</li>
+            </ul>
+          </section>
+
+          <section id="safety">
+            <h2>分享结果前</h2>
+            <p>远程模型可能收到文件片段、截图和工具输出。处理敏感数据前请阅读<a href="safety.html">隐私和权限指南</a>。报告问题时请移除本机面板令牌、凭据和私有代码。</p>
+            <p><a href="safety.html#dashboard">管理共享电脑上的只读面板</a></p>
+          </section>
+
+          <section id="troubleshooting">
+            <h2>常见问题</h2>
+            <details>
+              <summary>找不到 Talos 或某条命令</summary>
+              <p>运行 <code>talos --version</code> 和 <code>talos --help</code>。如果装了多个版本，请<a href="install.html#verify">核对程序路径</a>。本机应用控制和语言包下载命令需要预览版或当前源码构建版。</p>
+            </details>
+            <details>
+              <summary>模型返回认证错误</summary>
+              <p>核对账号权限、<code>/model</code> 中选定的服务商和启动终端中的凭据环境变量。使用网关时还要检查接口路径与协议。</p>
+            </details>
+            <details>
+              <summary>脚本未通过权限检查</summary>
+              <p>请启动 <code>talos</code>，在交互界面中审核该操作。跳过设置向导不会授予权限。</p>
+            </details>
+            <details>
+              <summary>图片路径变成了普通文字</summary>
+              <p>用 <code>/attach</code> 加上实际路径，再输入 <code>/attachments</code> 核对待发送的图片。手动输入图片标记无法添加文件。</p>
+            </details>
+            <p>仍然无法解决时，请<a href="https://github.com/wjhuang88/talos/issues">反馈问题</a>，附上操作系统、Talos 版本、复现步骤和脱敏后的报错信息。</p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="talos-footer">
+      <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
+        <div>
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.zh-CN.md">源码使用指南</a>
+          <a href="https://github.com/wjhuang88/talos/issues">反馈问题</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
