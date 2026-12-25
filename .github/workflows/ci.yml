@@ -1025,8 +1025,9 @@ jobs:
           set -euo pipefail
           if git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- \
             .github/workflows/ci.yml scripts/observe_search_wasm.py scripts/test_observe_search_wasm.py \
-            crates/talos-plugin/src/wasm.rs crates/talos-plugin/src/wasm/ tests/fixtures/search-contract/ \
-            Cargo.toml Cargo.lock rust-toolchain.toml; then
+            crates/talos-plugin/ crates/talos-plugin-testkit/ crates/talos-tools/ \
+            crates/talos-core/ crates/talos-permission/ crates/talos-text/ tests/fixtures/search-contract/ \
+            .cargo/ Cargo.toml Cargo.lock rust-toolchain.toml; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"

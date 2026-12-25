@@ -7,7 +7,7 @@ from unittest.mock import patch
 import subprocess
 
 from observe_search_wasm import (
-    CASES, InvalidObservation, classify, observe_traces, run_trace, verify_case_output,
+    CASES, InvalidObservation, classify, ipv4_route_count, observe_traces, run_trace, verify_case_output,
 )
 
 
@@ -154,6 +154,41 @@ class ObserverTests(unittest.TestCase):
         result = self.receipt('clone3({flags=CLONE_THREAD|CLONE_VM}, 88) = -1 ENOSYS (Function not implemented)\n')
         self.assertEqual(result["cloned_tracees"], 0)
         self.assertEqual(result["unexpected_syscalls"], {})
+
+    def test_read_only_shared_mapping_cannot_qualify(self):
+        result = self.receipt(
+            'openat(AT_FDCWD, "/usr/lib/liba.so", O_RDONLY) = 3</usr/lib/liba.so>\n'
+            'mmap(NULL, 4096, PROT_READ, MAP_SHARED, 3</usr/lib/liba.so>, 0) = 0x1000\n'
+            'mprotect(0x1000, 4096, PROT_READ|PROT_WRITE) = -1 EACCES (Permission denied)\n'
+        )
+        self.assertEqual(result["unexpected_syscalls"], {"mmap": 1})
+        self.assertEqual(result["counts"]["filesystem-mutation"], 1)
+        self.assertEqual(classify("mmap", "NULL, 4096, PROT_READ, MAP_SHARED_VALIDATE, 3</lib/a>, 0",
+                                  self.binary, 1), "filesystem-mutation")
+        self.assertEqual(classify("mmap", "NULL, 4096, PROT_READ, MAP_PRIVATE, 3</lib/a>, 0",
+                                  self.binary, 1), "host-library")
+        self.assertEqual(classify("mmap", "NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0",
+                                  self.binary, 1), "local-memory")
+
+    def test_prlimit_self_query_only(self):
+        path = self.root / "trace.1"
+        path.write_text(self.entry +
+                        'prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192, rlim_max=RLIM64_INFINITY}) = 0\n'
+                        'prlimit64(0, RLIMIT_STACK, {rlim_cur=4096, rlim_max=8192}, NULL) = 0\n'
+                        'prlimit64(123, RLIMIT_CPU, {rlim_cur=1, rlim_max=1}, NULL) = -1 EPERM (Operation not permitted)\n'
+                        'prlimit64(123, RLIMIT_CPU, NULL, {}) = -1 ESRCH (No such process)\n' + self.end)
+        for control in (False, True):
+            result = observe_traces([path], self.binary, control=control)
+            self.assertEqual(result["counts"]["self-limit-query"], 1)
+            self.assertEqual(result["unexpected_syscalls"], {"prlimit64": 3})
+
+    def test_empty_route_table_is_zero_but_entries_and_unknown_header_fail(self):
+        header = "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT"
+        self.assertEqual(ipv4_route_count(""), 0)
+        self.assertEqual(ipv4_route_count(header + "\n\n"), 0)
+        self.assertEqual(ipv4_route_count(header + "\nlo 00000000 00000000 0001 0 0 0 00000000 0 0 0\n"), 1)
+        with self.assertRaisesRegex(InvalidObservation, "invalid-ipv4-route-table"):
+            ipv4_route_count("unknown text")
 
     def test_named_case_and_count(self):
         case = CASES[0]

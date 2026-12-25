@@ -45,10 +45,10 @@ inspect, extend, and operate from their own machine. It combines a terminal UI, 
 session history, built-in coding tools, explicit permissions, runtime Skills, MCP/RPC integration,
 and project-governance support while keeping the default core local and auditable.
 
-This workspace targets [`v0.12.0-preview.4`](docs/releases/v0.12.0-preview.4.md).
-Reopening a session now restores saved parallel tool calls and their results even
-when the first input is long or contains Markdown fences. Existing histories
-need no conversion or tool replay.
+This workspace targets [`v0.12.0-preview.5`](docs/releases/v0.12.0-preview.5.md).
+Drop images between words in a terminal draft. To try
+[Computer](docs/reference/COMPUTER.md), select one application and approve
+each operation separately. Computer stays off until you enable it.
 
 The installers on `main` select the [latest stable release](https://github.com/wjhuang88/talos/releases/latest)
 by default. To try the preview, first check [GitHub Releases](https://github.com/wjhuang88/talos/releases)
@@ -62,7 +62,7 @@ can select previews automatically. Review the [project status](#project-status) 
 - **Truthful provider progress**: model requests show `Connecting...` initially and
   `Reconnecting... (attempt n/m)` during provider-reported retry dispatch or backoff; the values
   come from typed provider events and do not change retry policy or infer progress from timers.
-- **Vision attachments** support PNG, JPEG, GIF and WebP. [Drop a local image into a TUI draft](#inline-images-in-the-tui-unreleased), use `/attach`, or pass `--attach` in print mode. Model capability, permission, format, size, pixel and replacement checks apply.
+- **Vision attachments** support PNG, JPEG, GIF and WebP. [Drop a local image into a TUI draft](#inline-images-in-the-tui), use `/attach`, or pass `--attach` in print mode. Model capability, permission, format, size, pixel and replacement checks apply.
 - **Safety-first tool runtime**: file writes, deletes, Git writes, shell execution, network actions, and MCP tools route through explicit permission boundaries.
 - **Rust-native core**: workspace-oriented crates with minimal runtime assumptions and no Node/Python runtime dependency.
 - **Embeddable Rust runtime**: an initial `talos-runtime` facade lets Rust projects construct a safe in-process agent runtime without depending on Talos CLI/TUI crates.
@@ -181,7 +181,7 @@ directories and portable `.tbnd` files. Use `validate` for static integrity chec
 or `verify` to also probe each guest in the bounded WASM runtime. The
 [official guest workspace](https://github.com/wjhuang88/talos-plugins) builds both languages.
 The single distribution format is [TBND v1](docs/decisions/118-tbnd.md). Rebuild old ZIP
-candidates from source and use a fresh test store. The [v0.12.0-preview.4 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.4) includes the standalone Kit.
+candidates from source and use a fresh test store. The [v0.12.0-preview.5 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes the standalone Kit.
 
 For a native helper, run [`talos bundle inspect-native --target x86_64-unknown-linux-gnu demo.tbnd`](docs/reference/LOCAL-BUNDLES.md#inspect-a-native-file)
 in the preview. It checks the file and every declared tool offline, without installing or
@@ -189,20 +189,22 @@ running them. The report leaves the publisher unverified.
 To check a synthetic exchange offline, use [`talos bundle check-protocol --capability test.computer exchange.bin`](docs/reference/HELPER-PROTOCOL.md)
 in this preview. The standalone Kit accepts the same recording.
 
-To use [Computer in chat](docs/reference/COMPUTER.md#use-computer-in-chat), build the current
-source and run `talos diagnostics computer` to identify the matching target. On Linux, Windows
+To use [Computer in chat](docs/reference/COMPUTER.md#use-computer-in-chat), install this preview
+and run `talos diagnostics computer` to identify the matching target. On Linux, Windows
 x64 MSVC and both Mac architectures, select a trusted local package in ordinary TUI chat with
 `/computer enable SHA256 PATH`. Use the absolute path and the independently checked digest of
 that exact build. On Linux x86_64 or ARM64 musl and on Linux x86_64 GNU, enter
 `/computer enable` to review the [matching GitHub download](docs/reference/COMPUTER.md#linux-downloads).
 Talos checks the cached package again before each offline use. The download grants no access to
-the desktop. [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks Windows
-UI Automation and macOS Accessibility device qualification and release.
+the desktop. Windows and macOS still require a trusted local build while the
+[plugin team](https://github.com/wjhuang88/talos-plugins/blob/main/docs/tasks/computer-extraction.md) completes device checks and prepares those releases.
+On macOS, Talos now [keeps the helper file until the process exits](docs/tasks/computer-macos-image-lifetime.md)
+so it remains available during startup and window selection.
 
 Choose one application and confirm the native program. It runs with your privileges. Each
 operation requires a fresh decision. Use `/computer status` to inspect or `/computer disable`
 to stop. The standalone command is `talos computer session --help`. Both entry points are off
-by default and postdate v0.12.0-preview.4. If a write receipt is lost, check the application
+by default. If a write receipt is lost, check the application
 independently and confirm that the old helper has exited before `talos computer recover`.
 
 For a [signed offline repository](docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle),
@@ -314,7 +316,7 @@ still apply. The first permitted symbol query initializes the matching guest.
 
 ## Current Release Boundary
 
-`v0.12.0-preview.4` is suitable for local developer use where the operator reviews tool actions and keeps
+`v0.12.0-preview.5` is suitable for local developer use where the operator reviews tool actions and keeps
 configuration local. It is not yet a remote multi-user service, marketplace runtime, browser
 automation surface, or autonomous background daemon.
 
@@ -384,12 +386,12 @@ and set the full tag explicitly. Back up `~/.talos` and any separate bundle stor
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.4 sh
+  | TALOS_VERSION=v0.12.0-preview.5 sh
 ~/.talos/bin/talos --version
 ```
 
 ```powershell
-$env:TALOS_VERSION = 'v0.12.0-preview.4'
+$env:TALOS_VERSION = 'v0.12.0-preview.5'
 iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
 & "$env:USERPROFILE\.talos\bin\talos.exe" --version
 Remove-Item Env:TALOS_VERSION
@@ -439,8 +441,8 @@ To try this preview after it appears on [crates.io](https://crates.io/crates/tal
 The standalone Kit is optional.
 
 ```bash
-cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.4'
-cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.4'
+cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.5'
+cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.5'
 ```
 
 To install from a local checkout, run the following command.
@@ -1349,7 +1351,7 @@ tool registry to remove presentation entries. MCP/helper/remote/built-in declara
 an executable adapter through this API. No installation, automatic discovery or new host calls
 are provided.
 
-## Inline images in the TUI (unreleased)
+## Inline images in the TUI
 
 Select a model with confirmed image input. In an idle chat, place the cursor
 between two words and drop an image or paste its local path by itself. You can
@@ -1418,7 +1420,7 @@ mode.
 | `/copy last` | Copy the last assistant message to clipboard |
 | `/copy all` | Copy the full transcript to clipboard |
 | `/export <path>` | Export transcript to a file (permission-gated) |
-| `/computer enable`, `/computer status`, `/computer disable` | Select one local application, inspect or stop Computer in this chat (source build) |
+| `/computer enable`, `/computer status`, `/computer disable` | Select one local application, inspect or stop Computer in this chat |
 | `/new` | Start a fresh session (preserves old session) |
 | `/resume` | List other non-empty resumable workspace sessions; `/resume <N>` selects by number, while `/resume <UUID>` accepts only an entry from the same filtered workspace list |
 | `/fork` | Fork the active session (clones history into a child session) |
@@ -1745,7 +1747,7 @@ Release tags drive the GitHub release workflow:
 Before creating a tag, run the same preflight used by CI and the release workflow:
 
 ```bash
-./scripts/release_preflight.sh v0.12.0-preview.4
+./scripts/release_preflight.sh v0.12.0-preview.5
 ```
 
 The repository pins the Rust/Clippy toolchain in `rust-toolchain.toml`; do not tag a release from
@@ -1755,7 +1757,7 @@ The release workflow uses native Linux, macOS and Windows runners.
 
 The post-v0.2.0 hardening notes that fed the pre-0.3 release line are collected in
 [RELEASE-NOTES-DRAFT-2026-07-02](docs/reference/RELEASE-NOTES-DRAFT-2026-07-02.md). GitHub Releases
-lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.4.md) for compatibility details.
+lists the available downloads. See the [preview notes](docs/releases/v0.12.0-preview.5.md) for compatibility details.
 
 ## Project Status
 
@@ -1803,7 +1805,7 @@ On Wayland, Talos reads the native clipboard with arboard's data-control support
 `wl-paste` is not required. Ghostty's default **Ctrl+Shift+V** invokes terminal text
 paste and does not forward image data to terminal programs. Use Ctrl+V/Alt+V for
 images. Ctrl+Shift+V also works if your terminal forwards that key. A standalone
-image path in a terminal paste uses [inline images](#inline-images-in-the-tui-unreleased).
+image path in a terminal paste uses [inline images](#inline-images-in-the-tui).
 SSH/headless sessions need a graphical clipboard on the host running Talos for
 native clipboard images. You can also use `/attach <path>` there.
 

@@ -42,7 +42,7 @@ WRITE = set("write writev pwrite64 pwritev pwritev2 sendfile splice tee vmsplice
 LOCAL = set("brk munmap mprotect mremap madvise mincore msync arch_prctl set_tid_address "
             "set_robust_list rseq futex futex_waitv getpid gettid getppid getuid geteuid getgid "
             "getegid getgroups uname sysinfo sched_getaffinity sched_yield sched_getparam "
-            "sched_getscheduler getrusage getrlimit prlimit64 clock_gettime clock_getres "
+            "sched_getscheduler getrusage getrlimit clock_gettime clock_getres "
             "clock_nanosleep nanosleep gettimeofday time getrandom rt_sigaction "
             "rt_sigprocmask rt_sigreturn rt_sigpending sigaltstack restart_syscall "
             "exit exit_group close close_range fcntl ioctl dup dup2 dup3 "
@@ -133,13 +133,21 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
             args.startswith(("1<", "2<")) and match and match.group(1) in output_paths)
         return "test-output" if name in {"write", "writev"} and output else "filesystem-mutation"
     if name == "mmap":
-        if "MAP_ANONYMOUS" in args:
-            return "local-memory"
-        if "MAP_SHARED" in args and "PROT_WRITE" in args:
+        mapping = re.fullmatch(r"[^,]+,\s*[^,]+,\s*[^,]+,\s*([^,]+),\s*(-?\d+(?:<[^>]*>)?),\s*[^,]+", args)
+        if not mapping:
+            return "unclassified"
+        flags, descriptor = mapping.groups()
+        flags = {flag.strip() for flag in flags.split("|")}
+        # Reject the shared-file mapping itself, even if read-only or denied. Thus
+        # no accepted receipt can later enable writes on such a mapping via mprotect,
+        # regardless of per-thread trace ordering or subsequent address reuse.
+        if flags & {"MAP_ANONYMOUS", "MAP_ANON"}:
+            return "local-memory" if descriptor == "-1" else "unclassified"
+        if flags & {"MAP_SHARED", "MAP_SHARED_VALIDATE"}:
             return "filesystem-mutation"
-        paths = FD_PATH.findall(args)
-        return (path_category(paths[0], executable, output_paths) or "unclassified"
-                if len(paths) == 1 else "unclassified")
+        match = FD_PATH.fullmatch(descriptor)
+        return (path_category(match.group(1), executable, output_paths) or "unclassified"
+                if "MAP_PRIVATE" in flags and match else "unclassified")
     if name == "execve":
         return ("initial-exec" if count == 1 and args.startswith(f'"{executable}",')
                 and result in {None, "0"}
@@ -148,6 +156,11 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
         return "thread" if "CLONE_THREAD" in args else "unexpected-process"
     if name == "prctl":
         return "thread-name" if args.startswith("PR_SET_NAME,") else "unclassified"
+    if name == "prlimit64":
+        # PID 0, new-limit NULL is a self query only. Even denied setters or
+        # queries targeting another process are not local test effects.
+        return ("self-limit-query" if re.fullmatch(r"0,\s*RLIMIT_[A-Z0-9_]+,\s*NULL,\s*.+", args)
+                else "unsafe-process-control")
     # An allowlisted FD is not authorization for an arbitrary ioctl/fcntl operation.
     # The positive control may inspect its own Python startup or AF_UNIX control FD,
     # but even there an unknown or mutating control is rejected.
@@ -230,7 +243,7 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
                     control_seen["unlink"] += 1
                 if name == "socket" and args.startswith("AF_UNIX,") and not result.startswith("-1"):
                     control_seen["socket"] += 1
-                if (name in NETWORK - {"socket"} or category in {"unexpected-process", "unsafe-fd-control", "unexpected-path"} or
+                if (name in NETWORK - {"socket"} or category in {"unexpected-process", "unsafe-fd-control", "unexpected-path", "unsafe-process-control"} or
                         (category == "unclassified" and name not in OPEN | PATH_READ | FD_READ |
                          {"mmap", "fcntl", "ioctl"}) or
                         (category == "filesystem-mutation" and not (
@@ -238,7 +251,7 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
                             or name == "unlink" and '"observer-control.tmp"' in args))):
                     unexpected[name] += 1
             elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified",
-                              "unsafe-fd-control", "unexpected-path"}:
+                              "unsafe-fd-control", "unexpected-path", "unsafe-process-control"}:
                 unexpected[name] += 1
         require(ended and pending is None, "missing-normal-trace-exit")
     require(total > 0 and counts["initial-exec"] == 1 and initial_tid is not None, "missing-initial-exec")
@@ -276,13 +289,24 @@ def emit(label, result):
     print(json.dumps({"case": label, **result}, sort_keys=True), flush=True)
 
 
+def ipv4_route_count(table):
+    # A fresh Linux netns may expose an entirely empty proc table rather than a
+    # header-only table. Accept only those two zero-entry forms; never accept rows.
+    rows = [line.split() for line in table.splitlines() if line.strip()]
+    if not rows:
+        return 0
+    require(rows[0][:4] == ["Iface", "Destination", "Gateway", "Flags"], "invalid-ipv4-route-table")
+    return len(rows) - 1
+
+
 def preflight(parent_net):
     require(os.geteuid() != 0, "root-observer")
     require(os.readlink("/proc/self/ns/net") != parent_net, "shared-network-namespace")
     interfaces = [line.split(":", 1)[0].strip() for line in
                   Path("/proc/net/dev").read_text().splitlines()[2:] if ":" in line]
     require(interfaces == ["lo"], "unexpected-network-interface")
-    require(len(Path("/proc/net/route").read_text().splitlines()) == 1, "routed-network")
+    routes = ipv4_route_count(Path("/proc/net/route").read_text())
+    require(routes == 0, f"routed-network-entries:{routes}")
     status = Path("/proc/self/status").read_text()
     require(not os.getgroups() and re.search(r"^CapEff:\s+0+$", status, re.M) and
             re.search(r"^NoNewPrivs:\s+1$", status, re.M), "privileged-observer")
