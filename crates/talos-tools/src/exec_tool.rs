@@ -578,7 +578,7 @@ impl ExecTool {
                     pipe_stdout,
                 )
                 .await?;
-            previous_stdout = pipe_stdout.then(|| result.stdout.content.clone());
+            previous_stdout = pipe_stdout.then(|| result.stdout.bytes().to_vec());
             let success = result.success;
             step_results.push(result);
             if !success {
@@ -893,9 +893,8 @@ struct StepExecution {
     exit_code: Option<i32>,
     success: bool,
     marker: Option<&'static str>,
-    pipe_stdout: bool,
-    stdout: BoundedOutput,
-    stderr: BoundedOutput,
+    stdout: talos_sandbox::CapturedStream,
+    stderr: talos_sandbox::CapturedStream,
 }
 
 struct PipeExecution {
@@ -905,42 +904,14 @@ struct PipeExecution {
     steps: Vec<StepExecution>,
 }
 
-#[derive(Clone)]
-struct BoundedOutput {
-    content: Vec<u8>,
-    total_bytes: usize,
-}
-
-impl BoundedOutput {
-    #[cfg(not(any(unix, windows)))]
-    fn from_error(message: String) -> Self {
-        Self {
-            content: message.into_bytes(),
-            total_bytes: 0,
-        }
+fn append_diagnostic(output: &mut String, stream: &talos_sandbox::CapturedStream) -> usize {
+    let (head, tail, lost) = stream.text_parts();
+    output.push_str(&String::from_utf8_lossy(head));
+    if lost > 0 {
+        output.push_str(&format!("\n[{lost} bytes lost during capture]\n"));
+        output.push_str(&String::from_utf8_lossy(tail));
     }
-
-    fn as_text(&self, prefix_only: bool) -> String {
-        if !self.truncated() {
-            return String::from_utf8_lossy(&self.content).into_owned();
-        }
-        let split = if prefix_only {
-            self.content.len()
-        } else {
-            self.content.len().div_ceil(2)
-        };
-        let (head, tail) = self.content.split_at(split);
-        format!(
-            "{}\n[{} bytes lost during capture]\n{}",
-            String::from_utf8_lossy(head),
-            self.total_bytes - self.content.len(),
-            String::from_utf8_lossy(tail)
-        )
-    }
-
-    fn truncated(&self) -> bool {
-        self.total_bytes > self.content.len()
-    }
+    lost
 }
 
 struct StepLimits {
@@ -1004,12 +975,7 @@ async fn run_step_inner(
                     failure.start_state, failure.message
                 ))
             })?;
-        let bounded = |bytes: Vec<u8>, total_bytes| BoundedOutput {
-            content: bytes.into_iter().take(max_stream_bytes).collect(),
-            total_bytes,
-        };
         Ok(StepExecution {
-            pipe_stdout,
             memory_evidence: Some(
                 "memory child evidence: Windows Job configured before resume".to_owned(),
             ),
@@ -1018,12 +984,12 @@ async fn run_step_inner(
             exit_code: if output.timed_out {
                 None
             } else {
-                output.output.status.code()
+                output.status.code()
             },
-            success: !output.timed_out && output.output.status.success(),
+            success: !output.timed_out && output.status.success(),
             marker: output.timed_out.then_some("timeout"),
-            stdout: bounded(output.output.stdout, output.stdout_total),
-            stderr: bounded(output.output.stderr, output.stderr_total),
+            stdout: output.stdout,
+            stderr: output.stderr,
         })
     }
 
@@ -1043,21 +1009,19 @@ async fn run_step_inner(
                 .map_err(|error| {
                     ToolResult::error(format!("memory channel setup failed: {error}"))
                 })?;
-        let capture = std::sync::Arc::new(talos_sandbox::CommandCapture::default());
         let output = operation
-            .execute_diagnostic(
+            .execute_diagnostic_streams(
                 command.into_std(),
                 timeout,
                 max_stream_bytes,
                 stdin_data,
-                capture.clone(),
+                Default::default(),
                 pipe_stdout,
             )
             .await
             .map_err(|error| ToolResult::error(error.to_string()))?;
-        let timed_out = capture.timed_out.load(std::sync::atomic::Ordering::SeqCst);
+        let timed_out = output.timed_out;
         Ok(StepExecution {
-            pipe_stdout,
             memory_evidence: Some(evidence.describe()),
             cwd,
             duration_ms: started.elapsed().as_millis(),
@@ -1068,18 +1032,8 @@ async fn run_step_inner(
             },
             success: !timed_out && output.status.success(),
             marker: timed_out.then_some("timeout"),
-            stdout: BoundedOutput {
-                content: output.stdout,
-                total_bytes: capture
-                    .stdout_bytes
-                    .load(std::sync::atomic::Ordering::SeqCst),
-            },
-            stderr: BoundedOutput {
-                content: output.stderr,
-                total_bytes: capture
-                    .stderr_bytes
-                    .load(std::sync::atomic::Ordering::SeqCst),
-            },
+            stdout: output.stdout,
+            stderr: output.stderr,
         })
     }
     #[cfg(not(any(unix, windows)))]
@@ -1153,12 +1107,17 @@ async fn run_step_inner(
             }
         };
 
+        let read_error = |message: String| {
+            let mut stream = talos_sandbox::CommandStream::new(max_stream_bytes, false);
+            stream.push(message.as_bytes());
+            stream.finish()
+        };
         let stdout = stdout_task
             .await
-            .unwrap_or_else(|e| BoundedOutput::from_error(format!("stdout reader failed: {e}")));
+            .unwrap_or_else(|e| read_error(format!("stdout reader failed: {e}")));
         let stderr = stderr_task
             .await
-            .unwrap_or_else(|e| BoundedOutput::from_error(format!("stderr reader failed: {e}")));
+            .unwrap_or_else(|e| read_error(format!("stderr reader failed: {e}")));
         if let Some(task) = stdin_task {
             let _ = task.await;
         }
@@ -1166,7 +1125,6 @@ async fn run_step_inner(
 
         let Some(status) = wait_status else {
             return Ok(StepExecution {
-                pipe_stdout,
                 memory_evidence,
                 cwd,
                 duration_ms,
@@ -1179,7 +1137,6 @@ async fn run_step_inner(
         };
         let exit_code = status.code().unwrap_or(-1);
         Ok(StepExecution {
-            pipe_stdout,
             memory_evidence,
             cwd,
             duration_ms,
@@ -1218,32 +1175,30 @@ fn scrub_and_apply_env(cmd: &mut Command, env: &BTreeMap<String, String>) {
 }
 
 #[cfg(not(any(unix, windows)))]
-async fn read_bounded<R>(mut reader: R, limit: usize, pipe_stdout: bool) -> BoundedOutput
+async fn read_bounded<R>(
+    mut reader: R,
+    limit: usize,
+    pipe_stdout: bool,
+) -> talos_sandbox::CapturedStream
 where
     R: tokio::io::AsyncRead + Unpin,
 {
     let mut retained = talos_sandbox::CommandStream::new(limit, pipe_stdout);
-    let mut total = 0usize;
     let mut buffer = [0u8; 8192];
     loop {
         match reader.read(&mut buffer).await {
             Ok(0) => break,
             Ok(n) => {
-                total += n;
                 retained.push(&buffer[..n]);
             }
             Err(e) => {
                 let message = format!("[read error: {e}]");
-                total += message.len();
                 retained.push(message.as_bytes());
                 break;
             }
         }
     }
-    BoundedOutput {
-        content: retained.into_bytes(),
-        total_bytes: total,
-    }
+    retained.finish()
 }
 
 fn prepend_duration(
@@ -1296,28 +1251,28 @@ fn append_step_output(
     }
     output.push_str(&format!(
         "\nstdout ({} bytes):\n",
-        result.stdout.total_bytes
+        result.stdout.total_bytes()
     ));
     let start = output.len();
-    output.push_str(&result.stdout.as_text(result.pipe_stdout));
+    let stdout_lost = append_diagnostic(output, &result.stdout);
     let stdout = start..output.len();
-    if result.stdout.truncated() {
+    if stdout_lost > 0 {
         output.push_str(&format!(
             "\n[stdout truncated at {} bytes]",
-            result.stdout.content.len()
+            result.stdout.bytes().len()
         ));
     }
     output.push_str(&format!(
         "\n\nstderr ({} bytes):\n",
-        result.stderr.total_bytes
+        result.stderr.total_bytes()
     ));
     let start = output.len();
-    output.push_str(&result.stderr.as_text(false));
+    let stderr_lost = append_diagnostic(output, &result.stderr);
     let stderr = start..output.len();
-    if result.stderr.truncated() {
+    if stderr_lost > 0 {
         output.push_str(&format!(
             "\n[stderr truncated at {} bytes]",
-            result.stderr.content.len()
+            result.stderr.bytes().len()
         ));
     }
     talos_sandbox::CommandStep {
@@ -1327,16 +1282,7 @@ fn append_step_output(
         timed_out: result.marker == Some("timeout"),
         stdout,
         stderr,
-        lost: [
-            result
-                .stdout
-                .total_bytes
-                .saturating_sub(result.stdout.content.len()),
-            result
-                .stderr
-                .total_bytes
-                .saturating_sub(result.stderr.content.len()),
-        ],
+        lost: [stdout_lost, stderr_lost],
     }
 }
 
@@ -2106,6 +2052,45 @@ mod tests {
                 .content
                 .contains("abcd\n[8 bytes lost during capture]\nmnop")
         );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn utf8_pipe_uses_raw_prefix_but_reports_only_whole_characters() {
+        let (tool, dir) = tool_with_temp_workspace();
+        let input = "中文🚀尾";
+        std::fs::write(dir.path().join("in"), input).expect("source");
+        let (result, steps) = talos_sandbox::observe_command_steps(
+            tool.with_max_stream_bytes(8).execute(serde_json::json!({
+                "pipes":[{"steps":[
+                    {"command":"sh","args":["-c","cat in; cat in >&2"]},
+                    {"command":"sh","args":["-c","cat > received; cat in; printf '\\377' >&2"]}
+                ]}]
+            })),
+        )
+        .await;
+        assert!(!result.is_error, "{}", result.content);
+        assert_eq!(
+            std::fs::read(dir.path().join("received")).expect("raw pipe"),
+            &input.as_bytes()[..8]
+        );
+        assert_eq!(steps.len(), 2);
+        let first = &steps[0];
+        let second = &steps[1];
+        assert_eq!((first.pipe, first.index, second.index), (Some(0), 0, 1));
+        assert_eq!(first.lost, [7, 7]);
+        assert_eq!(second.lost, [7, 0]);
+        assert_eq!(
+            &result.content[first.stdout.clone()],
+            "中文\n[7 bytes lost during capture]\n"
+        );
+        for range in [first.stderr.clone(), second.stdout.clone()] {
+            assert_eq!(
+                &result.content[range],
+                "中\n[7 bytes lost during capture]\n尾"
+            );
+        }
+        assert_eq!(&result.content[second.stderr.clone()], "�");
     }
 
     #[cfg(unix)]
