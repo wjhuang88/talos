@@ -80,7 +80,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1512](https://github.com/wjhuang88/talos/issues/1512) | Explicit static musl helper selection on Linux GNU | [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) | Review / Claimed | [I418](../iterations/I418-computer-gnu-musl.md) · In Review. Retain strict defaults. |
+| [#1512](https://github.com/wjhuang88/talos/issues/1512) | Explicit static musl helper selection on Linux GNU | [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) | Complete / Closed | [I418](../iterations/I418-computer-gnu-musl.md) · **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. |
 | [#1514](https://github.com/wjhuang88/talos/issues/1514) | OHOS build support proposal | [OHOS-001](../backlog/active/OHOS-001-build-support.md) | Intake / Unclaimed | Registration only. No build, CI or release decision. |
 | [#1516](https://github.com/wjhuang88/talos/issues/1516) | Redirected Windows PowerShell 5.1 diagnostics | [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) | Intake / Unclaimed | Capture native bytes before selecting an encoding policy. |
 | [#1517](https://github.com/wjhuang88/talos/issues/1517) | UTF-8 at shell and exec capture boundaries | [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) | Intake / Unclaimed | Verify retained ranges and omitted byte counts. |

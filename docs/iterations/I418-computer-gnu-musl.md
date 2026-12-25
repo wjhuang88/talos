@@ -1,9 +1,11 @@
 # I418 Select a static musl Computer helper from an embedded GNU host
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-25
 > Planned objective: Let an embedding application select a compatible local helper without replacing its GNU host.
 > MVP deliverable: A Linux GNU Rust consumer that selects and supervises a same-architecture static musl Computer package.
+
+Completion Commit: 79d2f0c41cf97472ebf52dccbd87dd838ba854a3
 
 [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) · [#1512](https://github.com/wjhuang88/talos/issues/1512) · [ADR-159](../decisions/159-computer-gnu-musl.md)
 
@@ -11,7 +13,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I418 explicitly select a same-architecture static musl Computer helper from an embedded Linux GNU host |
@@ -19,7 +21,7 @@
 | Source Issue | #1512 |
 | Governance Claim PR | #1513 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer requested #1512 and delegated process-compliant merges after validation. Record independent technical, security and API reviews separately from the decision under the shared account. |
+| Authorization Evidence | [Independent technical, security and API reviews](https://github.com/wjhuang88/talos/pull/1515#issuecomment-8061122905) approved `4dd8690db`. The [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1515#issuecomment-8061600568) is separate under the shared account. |
 | Implementation PR | #1515 |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Verify explicit selection, default refusal and supervised local sessions on both Linux architectures. Retain exact-target defaults and recovery. |
@@ -131,3 +133,49 @@ The [Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/517459
 also reported three timeouts in the existing runtime host tests. Keep
 all three tests and their deadlines. Require the full matrix on the
 revised candidate.
+
+## Verified merge
+
+[#1515](https://github.com/wjhuang88/talos/pull/1515) merged `4dd8690db77663f8b8038b236bf5e1da1f370a5e`
+onto `efc4b3c90affbf8a334ba5fe2dbb6462988f066d` at
+[`79d2f0c41`](https://github.com/wjhuang88/talos/commit/79d2f0c41cf97472ebf52dccbd87dd838ba854a3).
+Both parents and tree `28ac46bde014259e7806b1c3bc5055fa09c73b95`
+matched the reviewed result. The [17 CI checks](https://github.com/wjhuang88/talos/actions/runs/51751349773/attempts/2)
+and [five standalone Kits](https://github.com/wjhuang88/talos/actions/runs/51751349718) passed.
+The Windows Auto allow-once test timed out after process startup on
+the [first attempt](https://github.com/wjhuang88/talos/actions/runs/51751349773/job/159986476123).
+On the same head, [all 127 Desktop tests](https://github.com/wjhuang88/talos/actions/runs/51751349773/job/160001414621)
+passed with the original deadlines. The cause of that timeout is unknown.
+
+The [Linux jobs](../../.github/workflows/ci.yml) ran the actual GNU
+consumer on each CPU. The table gives the SHA-256 of each local TBND
+rebuilt from the pinned producer. The public attachment was inspected
+separately. Neither job ran downloaded code from a Computer package.
+
+| GNU host | Selected package | Local TBND SHA-256 |
+|---|---|---|
+| [x86_64-unknown-linux-gnu](https://github.com/wjhuang88/talos/actions/runs/51751349773/job/159986476177) | x86_64-unknown-linux-musl | `e4d28c5166ae1f2d69b3524f372c0b010b2e53fe54726f654a4d8ca56fe59a10` |
+| [aarch64-unknown-linux-gnu](https://github.com/wjhuang88/talos/actions/runs/51751349773/job/159986476113) | aarch64-unknown-linux-musl | `df370273d25a224475efe922c54a0c6be764c829284e871ee2a38a5d4f01a943` |
+
+Both jobs passed 12 archive tests and the supervised session test.
+They refused the default selection, an incorrect digest and an unresolved
+write. The first denial left no child. Separate grants covered capabilities,
+open and close. Both hosts retained the selected bytes across file
+replacement and confirmed cleanup. The target was the test process.
+ARM64 had no desktop interaction. Windows and both Mac hosts passed
+their existing installed CLI and TUI checks without querying the desktop.
+
+Rust 1.99.0 passed the locked local preflight with 6,357 unfiltered
+passes and no failures. Both governance validators passed with two
+unrelated Search claim warnings. All five Kit downloads matched their
+commit and artifact records. The x86_64 musl Kit passed offline
+qualification and agreed with the CLI on 10 accepts and 70 refusals.
+The separate x86_64 SDK probe read 4,832,384 executable bytes from
+the public package only with explicit selection. Changing just the
+bundle or component target caused refusal even with an updated digest.
+
+The merged x86_64 consumer and a locally rebuilt helper passed again
+with a private D-Bus session, no network and an empty PATH. An inherited
+test descriptor was refused when passed to the consumer. Restricting it
+to the CI launcher's parent left the independent session clean.
+No production policy or release changed.
