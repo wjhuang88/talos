@@ -1,4 +1,4 @@
-[COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. [Claim #1513](https://github.com/wjhuang88/talos/pull/1513) and activation take effect on merge. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
+[COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. In Review. Retain strict defaults. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
 [OHOS-001](backlog/active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](backlog/active/OHOS-001-build-support.md#required-reads).
 

@@ -1,6 +1,6 @@
 # I418 Select a static musl Computer helper from an embedded GNU host
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-25
 > Planned objective: Let an embedding application select a compatible local helper without replacing its GNU host.
 > MVP deliverable: A Linux GNU Rust consumer that selects and supervises a same-architecture static musl Computer package.
@@ -20,11 +20,11 @@
 | Governance Claim PR | #1513 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested #1512 and delegated process-compliant merges after validation. Record independent technical, security and API reviews separately from the decision under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1515 |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Verify explicit selection, default refusal and supervised local sessions on both Linux architectures. Retain exact-target defaults and recovery. |
 
-[#1513](https://github.com/wjhuang88/talos/pull/1513) proposes ownership and activation together. Both take effect only on merge to main.
+[#1513](https://github.com/wjhuang88/talos/pull/1513) established ownership and activation on main at `efc4b3c90`.
 
 ## Selection on 2026-12-25
 
@@ -69,3 +69,65 @@ refuse selection or the affected operation. Do not introduce a fallback.
 Checkpoint evidence here. On interruption verify main and ownership before
 resuming at the first incomplete step. Keep gaps on #1512. On failure
 withhold the opt-in or revert by reviewed PR, preserving recovery state.
+
+## Local validation
+
+- The new reader and selection tests first failed to compile against the
+  old APIs. A pre-submission review also found a malformed ELF layout
+  accepted by the initial implementation. A regression test reproduced
+  this. Static selection now checks ordered, non-overlapping load ranges
+  and the file and memory bounds of a self-relocation table. Exact mode
+  and general inspection retain their previous checks.
+- On x86_64 GNU, Rust 1.99.0 passed 12 native archive tests, 27 focused
+  host and process tests, and 191 plugin library tests with signed bundles
+  enabled. An external Rust consumer built the SDK example with only
+  `talos-tools/computer-helper` and `talos-plugin/archive`. Strict
+  selection refused the musl file. Explicit selection returned the
+  expected targets and 4,832,384 checked image bytes.
+- The [session test](../../crates/talos-tools/tests/computer_musl.rs)
+  used the local musl build from the pinned producer, a private bus, its
+  own process as target and temporary profile data. A pending record
+  blocked selection and remained intact. Replacing the selected package
+  on disk did not change the launched image. The test observed no child
+  on denial, one after granting capabilities and none after close and
+  shutdown. It required separate grants to open and close. No desktop
+  query, real write or execution of a downloaded package.
+- A separate x86_64 GNU Rust consumer exercised the same selection in
+  three disposable GTK sessions. Each used the local rebuild of the
+  0.1.0 musl package, an isolated display, a private accessibility bus
+  and no network. Five grants covered open, list, semantic observation,
+  one replacement and close. An additional denied replacement had no
+  effect. In each run the GTK application independently reported the
+  intended Unicode text and an unchanged second field. The bus recorded
+  exactly one write. No child, run directory or pending write remained.
+  These were local tests with the [producer fixture](https://github.com/wjhuang88/talos-plugins/blob/ae68a51c2d2ead362f6be0d9b8b3b11dab55cda1/computer/qualification/linux/atspi/same-app.py).
+- Both crates passed the locked test compilation checks for Linux x86_64
+  musl and Windows x64 MSVC. The SDK example and API links were checked
+  independently. The CLI and Kit produced matching static reports for
+  five targets and rejected 70 incompatible or damaged inputs in total.
+- The [Linux CI jobs](../../.github/workflows/ci.yml) build the peer from
+  the pinned source on each CPU and check the resulting file against
+  the independent digest before launch. The release download stays on
+  the separate inspection path. Both native receipts and the merged
+  implementation are required for completion.
+
+## Native validation follow-up
+
+At `51720e57e`, [x86_64](https://github.com/wjhuang88/talos/actions/runs/51745986090/job/159969072871)
+and [aarch64](https://github.com/wjhuang88/talos/actions/runs/51745986090/job/159969073013)
+each reproduced the pinned archive and passed all 12 native reader tests.
+Both stopped at the private descriptor check on the first authorized
+request. An inheritable descriptor for `/dev/null` in the local launcher
+reproduced the same refusal. The runner logs do not identify the descriptor.
+
+The job now selects the one test executable from
+[Cargo compiler messages](https://doc.rust-lang.org/cargo/reference/external-tools.html#compiler-messages)
+and uses [Python 3.14 in CI](https://docs.python.org/3.14/library/subprocess.html#subprocess.Popen)
+to close extra descriptors when launching that test. With the same parent
+descriptor open, the isolated x86_64 test passed. No runtime, grant,
+descriptor or cleanup check changed.
+
+The [Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/51745986090/job/159969072943)
+also reported three timeouts in the existing runtime host tests. Keep
+all three tests and their deadlines. Require the full matrix on the
+revised candidate.

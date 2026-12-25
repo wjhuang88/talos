@@ -80,7 +80,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1512](https://github.com/wjhuang88/talos/issues/1512) | Explicit static musl helper selection on Linux GNU | [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) | In Progress / Claimed | [I418](../iterations/I418-computer-gnu-musl.md) · [Claim #1513](https://github.com/wjhuang88/talos/pull/1513) and activation take effect on merge. |
+| [#1512](https://github.com/wjhuang88/talos/issues/1512) | Explicit static musl helper selection on Linux GNU | [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) | Review / Claimed | [I418](../iterations/I418-computer-gnu-musl.md) · In Review. Retain strict defaults. |
 | [#1514](https://github.com/wjhuang88/talos/issues/1514) | OHOS build support proposal | [OHOS-001](../backlog/active/OHOS-001-build-support.md) | Intake / Unclaimed | Registration only. No build, CI or release decision. |
 | [#1487](https://github.com/wjhuang88/talos/issues/1487) | Turn-scoped Workspace proposal | [WORKSPACE-001](../backlog/active/WORKSPACE-001.md) | Intake / Unclaimed | Registration only. No design decision or implementation. |
 | [#1496](https://github.com/wjhuang88/talos/issues/1496) | Computer on Linux musl | [COMPUTER-004](../backlog/active/COMPUTER-004-musl-download.md) | Complete / Closed | [#1498](https://github.com/wjhuang88/talos/pull/1498) merged at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). [I415](../iterations/I415-computer-musl.md#verified-merge) verified the two Linux musl targets. |
