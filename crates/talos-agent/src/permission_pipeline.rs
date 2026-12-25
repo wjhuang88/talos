@@ -1571,9 +1571,10 @@ mod tests {
         let target = root.path().join("target.txt");
         std::fs::write(&target, b"test").expect("fixture");
         let input = serde_json::json!({"path": target});
-        for (tool_name, nature, expected) in
-            [("read", ToolNature::Read, 0), ("write", ToolNature::Write, 1)]
-        {
+        for (tool_name, nature, expected) in [
+            ("read", ToolNature::Read, 0),
+            ("write", ToolNature::Write, 1),
+        ] {
             let state = Arc::new(PermissionSessionState::new(
                 PermissionEngine::with_workspace_root(root.path().to_path_buf()),
             ));
