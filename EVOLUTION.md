@@ -5,6 +5,13 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-25 - Launch the embedding test with private descriptors
+
+- The [I418 GNU jobs](docs/iterations/I418-computer-gnu-musl.md#native-validation-follow-up) built matching helpers but both hosts refused startup at the Linux descriptor check.
+- A single extra inheritable descriptor in the test launcher reproduced this refusal locally. The hosted logs did not identify the descriptor.
+- Build the test with Cargo, select its unique test executable from the compiler messages, then start it with extra descriptors closed. Leave the host check intact.
+- The [native jobs](.github/workflows/ci.yml) require an actual grant, exchange and confirmed cleanup. To check the launcher locally, keep an extra descriptor open in the parent and verify both the host refusal on inheritance and success with isolation.
+
 ## 2026-12-24 - Verify both the producing command and the installed terminal
 
 - [I413](docs/iterations/I413-computer-platforms.md#native-validation-follow-up) passed local and cross-target checks. The native Windows job could not match the package notices and the first Mac CLI stopped before the approval prompt.
@@ -570,6 +577,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 | 67 | Parser compatibility | Verify the exact helper replacement set before defining entity-decoding fixtures | I293 / Instant Answer |
 | 71 | Config | Materializing connection defaults must preserve omitted protocol intent | I306 / #748 |
 | 72 | Build | Independent worktrees need independent Cargo target directories | I306 / #748 |
+| 73 | CI | Start the GNU embedding test with private descriptors | I418 / #1512 |
 
 | 67 | Permissions | 一次性授权消费也必须非阻塞；外层异步超时无法抢占同步锁等待 | I300 |
 | 68 | Agent execution | 工具可用性以实际调用结果为准，不把列表呈现差异当作不可用证据 | I300 |

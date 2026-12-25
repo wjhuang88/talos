@@ -166,6 +166,61 @@ Only call `LocalApplication::candidates()` in response to an explicit local pick
 
 A trusted embedding application can instead link the [producer's Rust session](https://github.com/wjhuang88/talos-plugins/blob/main/computer/README.md#embed-the-backend-in-rust) on a dedicated thread. It shares the application's privileges and failure domain. That application owns approval, serialization, cancellation, durability and recovery. Use the supervised path when forced termination is required.
 
+#### A static musl helper for a GNU application
+
+A GTK or WebKitGTK application can keep its Linux GNU build and supervise
+a local static musl helper in a separate process. This API requires Talos
+source after `0.12.0-preview.5`. Enable `computer-helper` on `talos-tools`.
+Pass the exact application snapshot reviewed by the operator.
+
+```rust
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+use talos_tools::computer_host::local::{
+    ComputerPackageTarget, LocalApplication, LocalComputer, SelectionError,
+};
+
+pub async fn select_musl(
+    home: &Path,
+    package: PathBuf,
+    digest: String,
+    reviewed_app: Arc<LocalApplication>,
+) -> Result<LocalComputer, SelectionError> {
+    LocalComputer::select_application_for(
+        home,
+        package,
+        digest,
+        reviewed_app,
+        ComputerPackageTarget::StaticMusl,
+    )
+    .await
+}
+```
+
+On success show `selection.host_target()` and `selection.package_target()`
+alongside the digest and application before requesting consent. For example,
+an `aarch64-unknown-linux-gnu` process can select only
+`aarch64-unknown-linux-musl` in this mode. Follow the grant and shutdown
+steps above, including shutdown if the operator declines. This selection
+holds the checked bytes and does not start the helper.
+
+For inspection alone, enable `talos-plugin/archive` and call
+`talos_plugin::archive::read_computer_package_for(&path, &digest, ComputerPackageTarget::StaticMusl, || false)`.
+The result exposes `host_target`, `package_target` and `executable`. Use
+the supervised API for execution. Both entry points require a trusted
+local build and a separately verified whole-file SHA-256.
+
+[ADR-159](../decisions/159-computer-gnu-musl.md) limits this choice to
+little-endian 64-bit Linux GNU on x86_64 and aarch64. Talos requires
+the same CPU, a matching musl target and a static ELF image. A static PIE
+may relocate itself. A program interpreter or declared shared object
+dependency fails validation. These checks cannot prove which libc was
+used or authenticate a publisher. No alternate target is tried.
+`ComputerPackageTarget::Host`, `read_computer_package`, `select` and
+`select_application` retain exact matching.
+
 ### I316 process input migration (next minor only)
 
 The direct `talos-tools` public structs `BashInput`, `ExecInput` and `ExecStep`

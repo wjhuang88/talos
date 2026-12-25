@@ -154,6 +154,10 @@ tokio-rustls = "0.26.4"
 windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_ProcessSnapshotting", "Win32_UI_WindowsAndMessaging"] }
 
 [[test]]
+name = "computer_musl"
+required-features = ["computer-helper", "plugin-acceptance"]
+
+[[test]]
 name = "installed_language_plugins"
 required-features = ["plugin-acceptance"]
 

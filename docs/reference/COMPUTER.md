@@ -14,6 +14,14 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 | Windows `x86_64-pc-windows-msvc` | Same user, active unlocked session and same integrity level. Do not elevate either process. | Local Windows UI Automation build |
 | macOS `aarch64-apple-darwin` or `x86_64-apple-darwin` | Same logged-in console user. The helper checks Accessibility permission without prompting. | Local Apple Silicon or Intel build respectively |
 
+The table applies to the CLI, TUI and default SDK selection. An application
+built from source after `0.12.0-preview.5` can explicitly
+[select a static musl helper from a Linux GNU host](RUNTIME-SDK-CONTRACT.md#a-static-musl-helper-for-a-gnu-application)
+on x86_64 or aarch64. Check the host and package targets separately.
+They must use the same CPU. The application supplies a trusted local file
+and its independently verified digest. The helper runs in a separate
+process after approval. This option adds no download or fallback.
+
 [Windows and macOS build instructions](https://github.com/wjhuang88/talos-plugins/blob/90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c/computer/README.md#windows-and-macos-candidates) are for producers. Use the digest of that specific build. Rebuilding on Windows can change the bytes. A local no-device test can request capabilities, open, close and stop. It establishes no UI Automation or Accessibility result. The [plugin team](https://github.com/wjhuang88/talos-plugins/blob/main/docs/tasks/computer-extraction.md) owns the remaining device checks and helper releases.
 
 On macOS the host keeps the verified helper executable in its private run directory until the child exits. The host removes the directory during cleanup. If cleanup cannot be confirmed, check the helper and application before continuing. A [local Apple Silicon test](../tasks/computer-macos-image-lifetime.md#local-evidence) listed two windows and verified one text replacement with a local helper. It covered one build on one machine.

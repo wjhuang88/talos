@@ -156,7 +156,7 @@ pub(super) fn read_local<E>(
 type Platform = (&'static str, &'static str, &'static str, &'static str);
 
 fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> Result<String> {
-    let manifest = validate(bytes, platform, check, &|_| true)?.manifest;
+    let manifest = validate(bytes, platform, check, &|_| true, executable::matches)?.manifest;
     let mut hash = Sha256::new();
     for chunk in bytes.chunks(64 * 1024) {
         check()?;
@@ -192,7 +192,7 @@ pub(crate) fn read_native(
         .iter()
         .find(|p| p.3 == target)
         .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
-    let manifest = validate(bytes, platform, &check, reserve)?.manifest;
+    let manifest = validate(bytes, platform, &check, reserve, executable::matches)?.manifest;
     if manifest.bundle.id != id || manifest.bundle.version != version {
         return Err(ArchiveError::invalid(
             "native release identity mismatch".into(),
@@ -239,6 +239,44 @@ pub fn computer_target() -> Option<&'static str> {
     build_platform().map(|p| p.3)
 }
 
+/// Expected package for one explicit local Computer selection (ADR-159).
+/// Never derive this choice from a package, model or workspace.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ComputerPackageTarget {
+    /// Require the exact build target, including its ABI.
+    #[default]
+    Host,
+    /// Require a same-CPU static musl helper on 64-bit little-endian Linux GNU.
+    /// This selects a separate executable only. There is no fallback to GNU.
+    StaticMusl,
+}
+
+impl ComputerPackageTarget {
+    fn resolve(self, host: Platform) -> Option<Platform> {
+        match (self, host) {
+            (Self::Host, _) => Some(host),
+            (Self::StaticMusl, ("linux", arch @ ("x86_64" | "aarch64"), "gnu", _))
+                if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
+            {
+                computer_platform("linux", arch, "musl")
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Checked local Computer image. The target check grants no execution rights.
+#[non_exhaustive]
+pub struct ComputerPackage {
+    /// Actual host build, independent of the file.
+    pub host_target: &'static str,
+    /// Target checked against the bundle, component and executable.
+    pub package_target: &'static str,
+    /// Exact executable bytes covered by validation.
+    pub executable: Vec<u8>,
+}
+
 /// Return only the checked executable from an operator-selected local Computer
 /// TBND. The caller must independently trust the build, stable local directory
 /// and lowercase SHA-256 of the entire file. This grants no execution rights.
@@ -248,6 +286,21 @@ pub fn read_computer_package(
     sha256: &str,
     cancelled: impl Fn() -> bool,
 ) -> Result<Vec<u8>> {
+    read_computer_package_for(path, sha256, ComputerPackageTarget::Host, cancelled)
+        .map(|package| package.executable)
+}
+
+/// Check one trusted local Computer package for an explicit host-selected target.
+///
+/// The caller must apply the same path, build trust and whole-file digest
+/// requirements as [read_computer_package]. Static ELF checks cannot establish
+/// publisher identity or prove which libc was used to build the program.
+pub fn read_computer_package_for(
+    path: &Path,
+    sha256: &str,
+    target: ComputerPackageTarget,
+    cancelled: impl Fn() -> bool,
+) -> Result<ComputerPackage> {
     let start = Instant::now();
     let limit = crate::ResolutionLimits::default().timeout;
     let check = || {
@@ -262,8 +315,15 @@ pub fn read_computer_package(
     let invalid = || ArchiveError::invalid("expected the selected local Computer package".into());
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         check()?;
-        let platform = build_platform()
+        let host = build_platform()
             .ok_or_else(|| ArchiveError::unsupported("unsupported Computer platform".into()))?;
+        let platform = target.resolve(host).ok_or_else(|| {
+            ArchiveError::unsupported("unsupported Computer package target".into())
+        })?;
+        let check_image = match target {
+            ComputerPackageTarget::Host => executable::matches,
+            ComputerPackageTarget::StaticMusl => executable::static_musl,
+        };
         if !path.is_absolute()
             || path.extension().is_none_or(|s| s != "tbnd")
             || sha256.len() != 64
@@ -283,7 +343,7 @@ pub fn read_computer_package(
         let Verified {
             manifest,
             mut files,
-        } = validate(&bytes, platform, &check, &|_| true)?;
+        } = validate(&bytes, platform, &check, &|_| true, check_image)?;
         let [component] = manifest.components.as_slice() else {
             return Err(invalid());
         };
@@ -303,7 +363,11 @@ pub fn read_computer_package(
             return Err(invalid());
         }
         check()?;
-        files.remove(&component.entry).ok_or_else(invalid)
+        Ok(ComputerPackage {
+            host_target: host.3,
+            package_target: platform.3,
+            executable: files.remove(&component.entry).ok_or_else(invalid)?,
+        })
     }))
     .map_err(|_| invalid())?
 }
@@ -313,6 +377,7 @@ fn validate(
     platform: Platform,
     check: &dyn Fn() -> Result<()>,
     reserve: &dyn Fn(usize) -> bool,
+    check_image: fn(&[u8], Platform) -> bool,
 ) -> Result<Verified> {
     let (text, frame) = container::split(bytes)?;
     let manifest: Manifest = parse_manifest(text)?;
@@ -339,7 +404,7 @@ fn validate(
     let files = container::read_entries(entries, text.len(), frame, check)?;
     for (name, data) in &files {
         check()?;
-        if name.starts_with("plugins/") && !executable::matches(data, platform) {
+        if name.starts_with("plugins/") && !check_image(data, platform) {
             return Err(ArchiveError::invalid(format!(
                 "{name}: invalid executable or target mismatch"
             )));
