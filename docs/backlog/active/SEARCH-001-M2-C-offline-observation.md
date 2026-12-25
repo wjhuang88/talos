@@ -17,7 +17,7 @@ Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#
 | Governance Claim PR | #1509 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer, no second human approver. On 2026-12-25 at 10:16 UTC+08 the maintainer authorized #1509, claim-document and necessary review corrections, and parallel activation with I324, I340 and I363, conditional on exact-head CI, independent technical, API and security review and final ownership and head verification. Implementation merge requires a separate decision. |
-| Implementation PR | Not started |
+| Implementation PR | #1510 |
 | Last Updated | 2026-12-25 |
 | Handoff / Release Condition | Reproducible observation receipts, positive and negative controls, explicit limits and a disposition. Keep live delegation NO-GO. |
 
