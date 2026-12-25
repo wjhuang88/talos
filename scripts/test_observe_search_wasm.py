@@ -101,6 +101,60 @@ class ObserverTests(unittest.TestCase):
             with self.assertRaisesRegex(InvalidObservation, 'trace-or-process-failed'):
                 run_trace('failed', [self.binary], self.root)
 
+    def test_mutating_or_unknown_fd_control_rejected_even_in_control(self):
+        events = ('ioctl(3</usr/lib/liba.so>, FS_IOC_SETFLAGS, 0x1) = -1 EPERM (Operation not permitted)\n'
+                  'fcntl(3</usr/lib/liba.so>, F_SETFL, O_NONBLOCK) = 0\n'
+                  'ioctl(1</dev/null>, TIOCGWINSZ, 0x1) = -1 ENOTTY (Inappropriate ioctl for device)\n'
+                  'fcntl(3</usr/lib/liba.so>, F_GETFD) = 0\n')
+        path = self.root / "trace.1"
+        path.write_text(self.entry + events + self.end)
+        for control in (False, True):
+            result = observe_traces([path], self.binary, control=control)
+            self.assertEqual(result["unexpected_syscalls"], {"ioctl": 1, "fcntl": 1})
+            self.assertEqual(result["counts"]["failed-syscalls"], 2)
+            self.assertEqual(result["counts"]["local-fd-control"], 2)
+
+    def test_path_traversal_and_resolved_out_of_allowlist(self):
+        result = self.receipt(
+            'openat(AT_FDCWD, "/usr/lib/../../tmp/unexpected", O_RDONLY) = -1 EACCES (Permission denied)\n'
+            'openat(AT_FDCWD, "/usr/lib/symlink", O_RDONLY) = 3</tmp/unexpected>\n'
+            'openat(AT_FDCWD, "/usr/lib/liba.so", O_RDONLY) = 3</usr/lib/liba.so>\n'
+        )
+        self.assertEqual(result["unexpected_syscalls"], {"openat": 2})
+        self.assertEqual(result["counts"]["host-library"], 1)
+
+    def test_only_thread_naming_prctl_allowed(self):
+        result = self.receipt(
+            'prctl(PR_SET_NAME, ""...) = 0\n'
+            'prctl(PR_SET_DUMPABLE, 1) = 0\n'
+        )
+        self.assertEqual(result["counts"]["thread-name"], 1)
+        self.assertEqual(result["unexpected_syscalls"], {"prctl": 1})
+
+    def test_complete_clone_receipt_inventory(self):
+        parent = self.root / "trace.1"
+        child = self.root / "trace.2"
+        parent.write_text(self.entry + 'clone3({flags=CLONE_THREAD|CLONE_VM}, 88) = 2\n' + self.end)
+        with self.assertRaisesRegex(InvalidObservation, "incomplete-tracee-inventory"):
+            observe_traces([parent], self.binary)
+        child.write_text('gettid() = 2\n' + self.end)
+        receipt = observe_traces([child, parent], self.binary)
+        self.assertEqual(receipt["cloned_tracees"], 1)
+        self.assertEqual(receipt["unexpected_syscalls"], {})
+        child.write_text('gettid() = 2\n')
+        with self.assertRaisesRegex(InvalidObservation, "missing-normal-trace-exit"):
+            observe_traces([parent, child], self.binary)
+        child.write_text('gettid() = 2\n' + self.end)
+        extra = self.root / "trace.3"
+        extra.write_text('gettid() = 3\n' + self.end)
+        with self.assertRaisesRegex(InvalidObservation, "incomplete-tracee-inventory"):
+            observe_traces([parent, child, extra], self.binary)
+
+    def test_failed_clone_does_not_expect_child(self):
+        result = self.receipt('clone3({flags=CLONE_THREAD|CLONE_VM}, 88) = -1 ENOSYS (Function not implemented)\n')
+        self.assertEqual(result["cloned_tracees"], 0)
+        self.assertEqual(result["unexpected_syscalls"], {})
+
     def test_named_case_and_count(self):
         case = CASES[0]
         verify_case_output(case, f"test {case} ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored;")

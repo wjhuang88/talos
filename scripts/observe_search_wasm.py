@@ -53,7 +53,11 @@ SYSTEM_EXACT = {"/etc/ld.so.cache", "/etc/ld.so.preload", "/dev/null", "/dev/ura
                 "/proc/self/auxv", "/proc/thread-self/status", "/proc/sys/vm/mmap_min_addr"}
 CALL = re.compile(r"^([a-zA-Z_][a-zA-Z_0-9]*)\((.*)\)\s+=\s+(.*)$")
 FD_PATH = re.compile(r"\d+<([^>]+)>")
-QUOTED_PATH = re.compile(r'"([^"\\]*)"')
+PATH_AT = {'openat', 'openat2', 'newfstatat', 'statx', 'faccessat', 'faccessat2', 'readlinkat'}
+DIRFD = r'(?:AT_FDCWD|-?\d+(?:<[^>]*>)?),\s*'
+QUOTED_PATH = r'"([^"\\]*)"(?=,|$)'
+SAFE_IOCTL = {'TCGETS', 'TCGETS2', 'TIOCGWINSZ', 'FIONREAD'}
+SAFE_FCNTL = {'F_GETFD', 'F_GETFL', 'F_GETLK', 'F_GETLK64', 'F_GETOWN', 'F_GETSIG', 'F_GETPIPE_SZ', 'F_GET_SEALS'}
 OUTPUT_FD = re.compile(r"^[12]<(?:pipe:\[\d+\]|/dev/null)>,")
 
 
@@ -66,7 +70,13 @@ def require(condition, label):
         raise InvalidObservation(label)
 
 
+def traversal(path):
+    return any(part in {".", ".."} for part in path.split("/"))
+
+
 def path_category(path, executable, output_paths=()):
+    if traversal(path):
+        return None
     if path in output_paths:
         return "test-output-file"
     if path == str(executable):
@@ -82,7 +92,7 @@ def path_category(path, executable, output_paths=()):
     return None
 
 
-def classify(name, args, executable, count, output_paths=()):
+def classify(name, args, executable, count, output_paths=(), result=None, control=False):
     if name in NETWORK:
         return "network-attempt"
     if name in MUTATION:
@@ -93,13 +103,26 @@ def classify(name, args, executable, count, output_paths=()):
         if "O_RDONLY" not in args and "O_PATH" not in args:
             return "unclassified"
     if name in OPEN or name in PATH_READ:
-        paths = QUOTED_PATH.findall(args)
-        path = paths[0] if paths else None
+        matched = re.match((DIRFD if name in PATH_AT else "") + QUOTED_PATH, args)
+        if not matched:
+            return "unexpected-path"
+        path = matched.group(1)
         if path == "":
             annotated = FD_PATH.findall(args)
             path = annotated[0] if annotated else None
-        return (path_category(path, executable, output_paths) or "unclassified"
-                if path is not None else "unclassified")
+        if path is None or traversal(path):
+            return "unexpected-path"
+        category = path_category(path, executable, output_paths)
+        # A successful read-open from a reviewed path must also have an annotated,
+        # reviewed descriptor destination. Do not infer it from the supplied name.
+        if name in OPEN and result is not None and not result.startswith("-1 "):
+            descriptor = FD_PATH.match(result)
+            if not descriptor:
+                return "unexpected-path"
+            actual = descriptor.group(1)
+            if traversal(actual) or (category and not path_category(actual, executable, output_paths)):
+                return "unexpected-path"
+        return category or "unclassified"
     if name in FD_READ:
         match = FD_PATH.match(args)
         return (path_category(match.group(1), executable, output_paths) or "unclassified"
@@ -119,13 +142,27 @@ def classify(name, args, executable, count, output_paths=()):
                 if len(paths) == 1 else "unclassified")
     if name == "execve":
         return ("initial-exec" if count == 1 and args.startswith(f'"{executable}",')
+                and result in {None, "0"}
                 else "unexpected-process")
     if name in {"clone", "clone3"}:
         return "thread" if "CLONE_THREAD" in args else "unexpected-process"
-    # Permit only known descriptor controls on a known non-socket descriptor.
+    if name == "prctl":
+        return "thread-name" if args.startswith("PR_SET_NAME,") else "unclassified"
+    # An allowlisted FD is not authorization for an arbitrary ioctl/fcntl operation.
+    # The positive control may inspect its own Python startup or AF_UNIX control FD,
+    # but even there an unknown or mutating control is rejected.
     if name in {"fcntl", "ioctl", "dup", "dup2", "dup3"}:
         match = FD_PATH.match(args)
-        return ("local-fd-control" if match and path_category(match.group(1), executable, output_paths)
+        if name in {"fcntl", "ioctl"}:
+            operation = re.match(r"-?\d+(?:<[^>]*>)?,\s*([A-Z0-9_]+)(?:,\s*(.*))?$", args)
+            if not operation:
+                return "unsafe-fd-control"
+            command, argument = operation.groups()
+            safe = (command in SAFE_IOCTL if name == "ioctl" else
+                    command in SAFE_FCNTL or (command == "F_SETFD" and argument in {"FD_CLOEXEC", "0"}))
+            if not safe:
+                return "unsafe-fd-control"
+        return ("local-fd-control" if match and (control or path_category(match.group(1), executable, output_paths))
                 else "unclassified")
     if name in LOCAL:
         return "local"
@@ -139,7 +176,15 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
     unexpected = Counter()
     control_seen = Counter()
     total = 0
+    tids = set()
+    children = set()
+    initial_tid = None
     for file in files:
+        suffix = file.name.rsplit(".", 1)[-1]
+        require(suffix.isdecimal() and int(suffix) > 0, "invalid-trace-tid")
+        tid = int(suffix)
+        require(tid not in tids, "duplicate-trace-tid")
+        tids.add(tid)
         require(0 < file.stat().st_size <= 8 * 1024 * 1024, "trace-size")
         ended = False
         pending = None
@@ -167,8 +212,17 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
             total += 1
             counts["syscalls"] += 1
             counts["failed-syscalls"] += result.startswith("-1 ")
-            category = classify(name, args, executable, counts["initial-exec"] + 1, output_paths)
+            category = classify(name, args, executable, counts["initial-exec"] + 1, output_paths,
+                                result=result, control=control)
             counts[category] += 1
+            if category == "initial-exec":
+                require(initial_tid is None, "duplicate-initial-exec")
+                initial_tid = tid
+            if name in {"clone", "clone3", "fork", "vfork"} and not result.startswith("-1 "):
+                require(result.isdecimal() and int(result) > 0, "unclassified-clone-result")
+                child = int(result)
+                require(child != tid and child not in children, "duplicate-clone-tid")
+                children.add(child)
             if control:
                 if name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args and not result.startswith("-1"):
                     control_seen["create"] += 1
@@ -176,18 +230,20 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
                     control_seen["unlink"] += 1
                 if name == "socket" and args.startswith("AF_UNIX,") and not result.startswith("-1"):
                     control_seen["socket"] += 1
-                if (name in NETWORK - {"socket"} or category == "unexpected-process" or
+                if (name in NETWORK - {"socket"} or category in {"unexpected-process", "unsafe-fd-control", "unexpected-path"} or
                         (category == "unclassified" and name not in OPEN | PATH_READ | FD_READ |
                          {"mmap", "fcntl", "ioctl"}) or
                         (category == "filesystem-mutation" and not (
                             name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args
                             or name == "unlink" and '"observer-control.tmp"' in args))):
                     unexpected[name] += 1
-            elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified"}:
+            elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified",
+                              "unsafe-fd-control", "unexpected-path"}:
                 unexpected[name] += 1
         require(ended and pending is None, "missing-normal-trace-exit")
-    require(total > 0 and counts["initial-exec"] == 1, "missing-initial-exec")
-    return {"files": len(files), "counts": dict(counts), "unexpected_syscalls": dict(unexpected),
+    require(total > 0 and counts["initial-exec"] == 1 and initial_tid is not None, "missing-initial-exec")
+    require(initial_tid not in children and tids == children | {initial_tid}, "incomplete-tracee-inventory")
+    return {"files": len(files), "cloned_tracees": len(children), "counts": dict(counts), "unexpected_syscalls": dict(unexpected),
             "control": dict(control_seen)}
 
 

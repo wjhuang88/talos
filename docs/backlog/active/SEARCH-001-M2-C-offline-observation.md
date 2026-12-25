@@ -46,3 +46,7 @@ Test/evidence tooling only. A narrowly scoped separate CI job is permitted if re
 ## Implementation candidate on 2026-12-25
 
 [Claim #1509](https://github.com/wjhuang88/talos/pull/1509) merged at `85a6944d`. The [observation replay](../../reference/SEARCH-001-M2-C-OFFLINE.md) records the candidate tooling, eleven passing local receipt parser regressions, rejected shared-namespace preflight and local observer limitation. Remote observation and independent review are required; no real Provider, Auto change or M3.
+
+## First independent review correction on 2026-12-25
+
+[Copilot review](https://github.com/wjhuang88/talos/pull/1510#pullrequestreview-6503398467) on 35c50095 identified four receipt-gate gaps. Corrected explicit safe descriptor operations, path traversal and resolved descriptor checks, process-local PR_SET_NAME, and complete successful clone receipt accounting. Sixteen local receipt tests passed. [Observation #3](https://github.com/wjhuang88/talos/actions/runs/51710875516) stopped at the lint diagnostic before guest execution. [CI #6222](https://github.com/wjhuang88/talos/actions/runs/51710875506) rejected the extra workflow and Windows Desktop timed out. Move the job into existing CI with scope checks and no existing gate changes; no Windows source/threshold changes. Final exact-head normal CI, actual independently observed fixtures, review and CAS remain required. Maintainer authorized #1510 and scope-contained corrections at 10:39 UTC+08, conditional on all gates; no new live traffic or M3.
