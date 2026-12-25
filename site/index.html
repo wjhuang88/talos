@@ -36,37 +36,95 @@
         <div>
           <p class="talos-hero__eyebrow">Talos · Open source · Rust</p>
           <h1>A coding agent for your terminal</h1>
-          <p class="talos-hero__tagline">Open Talos in your repository. Choose a model, trace a bug across files and review the fix before running tests.</p>
+          <p class="talos-hero__tagline">Start <code>talos</code> in your project and choose a model with <code>/model</code>. Ask which test reproduces a bug, then check the command before running it.</p>
           <div class="talos-hero__cta">
             <a href="install.html" class="talos-button talos-button--primary">Install Talos</a>
-            <a href="docs.html#quick-start" class="talos-button talos-button--secondary">Quick start</a>
+            <a href="docs.html#quick-start" class="talos-button talos-button--secondary">TUI guide</a>
           </div>
           <p class="talos-platforms">macOS · Linux · Windows &nbsp; <a href="https://github.com/wjhuang88/talos">GitHub ↗</a></p>
         </div>
-        <figure class="talos-example">
-          <figcaption>Example · Review a change</figcaption>
-          <div><span>$</span> <code>talos</code></div>
-          <div><span>›</span> Read the staged diff. Which behavior changed? Cite the files. Leave them untouched.</div>
-          <div><span>›</span> Which test covers this change? Show me the command to run it.</div>
+        <figure class="talos-demo">
+          <figcaption id="demo-title"><strong>Talos TUI</strong> Demo · Simulated replies</figcaption>
+          <div class="talos-scenes" role="radiogroup" aria-labelledby="demo-title">
+            <input type="radio" name="demo" id="demo-model" aria-describedby="tip-model" />
+            <label for="demo-model">Model</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-screen__logo" aria-hidden="true">  _____ _    _    ___  ___
+ |_   _/ \  | |  / _ \/ __|
+   | || _ \ | |_| (_) \__ \
+   |_||_/ \_|___|\___/|___/</samp>
+                <samp class="talos-input">/mo<span class="talos-cursor"></span></samp>
+                <samp class="talos-choice" lang="en">/model — Enter to run</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-model">Type <strong>/mo</strong> and press <kbd>Enter</kbd> to open the model picker. Use <kbd>↑</kbd> <kbd>↓</kbd> to browse and <kbd>Enter</kbd> to select.</p>
+            </div>
+            <input type="radio" name="demo" id="demo-ask" aria-describedby="tip-ask" checked />
+            <label for="demo-ask">Ask</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-input">Find the test for empty input.<br />Show its file and test command.</samp>
+                <samp class="talos-reply">The test is <b>empty_input</b> in <b>src/parser.rs</b>.<br />Run <b>cargo test empty_input</b> to check it.</samp>
+                <samp class="talos-input">Run just that test.<span class="talos-cursor"></span></samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-ask">Press <kbd>Ctrl+J</kbd> for a new line and <kbd>Enter</kbd> to send. Ask a follow-up in the same conversation.</p>
+            </div>
+            <input type="radio" name="demo" id="demo-review" aria-describedby="tip-review" />
+            <label for="demo-review">Review</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-input">Run just that test.</samp>
+                <samp class="talos-warning" lang="en">⚠ bash: command: cargo test empty_input</samp>
+                <samp lang="en">Permission scope summary [d] details<br />[1] approve<br />[2] review full scope first<br />[3] deny</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-review">Press <kbd>d</kbd> to check the scope. Here we press <kbd>1</kbd> to approve once. If the command looks wrong, press <kbd>3</kbd> to deny.</p>
+            </div>
+            <input type="radio" name="demo" id="demo-result" aria-describedby="tip-result" />
+            <label for="demo-result">Result</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-success" lang="en">✓ approved: bash</samp>
+                <samp lang="en">→ bash, command: cargo test empty_input</samp>
+                <samp lang="en">running 1 test<br />test parser::empty_input ... ok<br />test result: ok. 1 passed; 0 failed …<br />[exit 0]</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-result">Check the test name and count. In this sample project, one test ran and passed. Use <kbd>Page Up</kbd> to read earlier output.</p>
+            </div>
+            <input type="radio" name="demo" id="demo-resume" aria-describedby="tip-resume" />
+            <label for="demo-resume">Resume</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-reply">One test passed. No tests failed.</samp>
+                <samp class="talos-system" lang="en"># [System] New session started. Previous session preserved.</samp>
+                <samp class="talos-input">/res<span class="talos-cursor"></span></samp>
+                <samp class="talos-choice" lang="en">/resume [session-id] — Enter to complete</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-resume">After <strong>/new</strong>, type <strong>/res</strong> and press <kbd>Enter</kbd> twice. Choose an earlier chat with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd> to resume.</p>
+            </div>
+          </div>
         </figure>
       </section>
 
       <section>
-        <h2>Three ways to start</h2>
+        <h2>Try it in a conversation</h2>
         <div class="talos-cards">
           <div class="talos-card">
             <h3>Trace a change</h3>
-            <p>Find where an option is parsed, which functions use it and which tests cover it. Follow file paths back to the source.</p>
+            <p>“Review my staged changes. What behavior changed, and which files and tests cover it? Leave the files untouched.”</p>
             <a href="capabilities.html#tools">Explore the tools →</a>
           </div>
           <div class="talos-card">
             <h3>Fix a failing test</h3>
-            <p>Start with a failing case, review the proposed edit and run just the test that reproduces the bug.</p>
-            <a href="docs.html#quick-start">Run a test →</a>
+            <p>“Explain this failed assertion. How does the actual value differ from the expected one? Show me the smallest fix.”</p>
+            <a href="docs.html#tools">Review a test command →</a>
           </div>
           <div class="talos-card">
             <h3>Pick up where you left off</h3>
-            <p>Reopen the last chat with <code>talos --continue</code>. Fork a conversation to weigh a different approach.</p>
+            <p>Use <code>/resume</code> to reopen a chat in this project. Try another approach with <code>/fork</code> while keeping the original conversation.</p>
             <a href="docs.html#sessions">Manage sessions →</a>
           </div>
         </div>

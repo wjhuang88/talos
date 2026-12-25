@@ -41,7 +41,7 @@
           <strong>On this page</strong>
           <a href="#data">Where your data goes</a>
           <a href="#permissions">When Talos asks</a>
-          <a href="#review">Review a command</a>
+          <a href="#review">Review a tool request in the TUI</a>
           <a href="#credentials">Protect credentials</a>
           <a href="#extensions">Extensions and local apps</a>
           <a href="#dashboard">The local dashboard</a>
@@ -81,13 +81,24 @@
           </section>
 
           <section id="review">
-            <h2>Review a command</h2>
-            <p>For a Rust project, preview the permission scope of a test command from a POSIX shell. This only shows the proposed scope. It neither runs tests nor grants permission.</p>
-            <div class="talos-codeblock">
-              <pre><code>talos permissions preflight --operation 'bash={"command":"cargo test"}'</code></pre>
-            </div>
+            <h2>Review a tool request in the TUI</h2>
+            <p>When the TUI shows <samp>Permission scope summary</samp>, pause before pressing <kbd>Enter</kbd>. It confirms the highlighted choice. For example, if you asked for one test, check that the proposed command includes the test name.</p>
+            <ol>
+              <li>Press <kbd>d</kbd> to expand the details. Use <kbd>Page Down</kbd> and <kbd>Page Up</kbd> to read all pages. Check the command, paths, network targets and how long the grant lasts.</li>
+              <li>Press <kbd>1</kbd> to approve once. Press <kbd>3</kbd> or <kbd>Esc</kbd> to deny. You can also move with <kbd>↑</kbd> <kbd>↓</kbd> and confirm with <kbd>Enter</kbd>.</li>
+              <li>Option <kbd>2</kbd> can cover later requests. If the panel says <samp>review full scope first</samp>, read every page before deciding. <samp>Invocation-only</samp> limits approval to this one call, even if the label says <samp>always approve</samp>.</li>
+            </ol>
+            <p>With no panel open, <kbd>Esc</kbd> requests an interruption. Check <code>git status</code> and <code>git diff</code> afterwards. Completed changes remain. <a href="capabilities.html#computer">Computer</a> uses separate confirmations.</p>
+            <h3>When Auto can help</h3>
             <p>Use <code>/auto</code> to check Auto, enabled by default. It can use a model to assess eligible shell requests. Uncertain, timed-out or write-related requests still need review. Auto respects explicit denials. Use <code>/auto off</code> for the current chat or <code>/auto on</code> to turn it back on.</p>
-            <p>If a script needs approval it cannot obtain, the operation is denied. Retry interactively. Press <code>Esc</code> to interrupt a turn. Inspect <code>git status</code> and <code>git diff</code> afterwards. Stopping a turn leaves completed actions in place.</p>
+            <details>
+              <summary>Preview the scope from a shell</summary>
+              <p>For a Rust project, preview the permission scope of a test command from a POSIX shell. This only shows the proposed scope. It neither runs tests nor grants permission.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos permissions preflight --operation 'bash={"command":"cargo test"}'</code></pre>
+              </div>
+              <p>A script that cannot obtain required approval is denied. Return to the TUI to review the request.</p>
+            </details>
           </section>
 
           <section id="credentials">

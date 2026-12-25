@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Features and commands — Talos</title>
-    <meta name="description" content="A guide to built-in tools, chat commands, images, Skills, MCP servers, language packages and Computer in Talos." />
+    <title>TUI shortcuts, commands and tools — Talos</title>
+    <meta name="description" content="Look up Talos TUI shortcuts and slash commands. Attach images, inspect tools, use Skills and MCP, and try language packages or Computer." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
@@ -33,14 +33,15 @@
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Features and commands</h1>
+        <h1>TUI shortcuts, commands and tools</h1>
         <p>Ask for the result you want in plain language. Enter a slash command to change the session or inspect a setting. Features marked Preview require <a href="install.html#preview">v0.12.0-preview.5</a> or a current source build.</p>
       </header>
       <div class="talos-guide">
         <nav class="talos-contents" aria-label="On this page">
           <strong>On this page</strong>
-          <a href="#tools">Built-in tools</a>
+          <a href="#shortcuts">TUI keyboard shortcuts</a>
           <a href="#commands">Chat commands</a>
+          <a href="#tools">Built-in tools</a>
           <a href="#images">Images and screenshots</a>
           <a href="#skills">Skills</a>
           <a href="#mcp">MCP servers</a>
@@ -49,30 +50,30 @@
           <a href="#integrations">Other integrations</a>
         </nav>
         <div class="talos-article">
-          <section id="tools">
-            <h2>Built-in tools</h2>
-            <p>Talos chooses tools based on the request. Availability can depend on the model, platform and permissions. The names below help you recognize tools when you review an action.</p>
+          <section id="shortcuts">
+            <h2>TUI keyboard shortcuts</h2>
+            <p>Open <code>talos</code> in your project. At the <code>&gt;</code> prompt, type a question or press <kbd>/</kbd> for commands. For a first session, <a href="docs.html#quick-start">follow the TUI guide</a>.</p>
             <table>
               <thead>
-                <tr><th scope="col">Task</th><th scope="col">Example request and tools</th></tr>
+                <tr><th scope="col">Keys</th><th scope="col">Action</th></tr>
               </thead>
               <tbody>
-                <tr><th scope="row">Files</th><td>Find the configuration files under this directory.<br /><code>ls</code> <code>tree</code> <code>glob</code> <code>read</code> <code>stat</code></td></tr>
-                <tr><th scope="row">Search</th><td>Where does this error message come from?<br /><code>grep</code> <code>find_symbol</code> <code>find_references</code></td></tr>
-                <tr><th scope="row">Code</th><td>List the functions and imports in this module.<br /><code>list_symbols</code> <code>list_imports</code></td></tr>
-                <tr><th scope="row">Editing</th><td>Update the example and show the diff.<br /><code>edit</code> <code>write</code> <code>delete</code> <code>diff</code></td></tr>
-                <tr><th scope="row">Git</th><td>Compare my changes with the latest commit.<br /><code>git_status</code> <code>git_diff</code> <code>git_log</code> <code>git_show</code></td></tr>
-                <tr><th scope="row">Tests</th><td>Run this test and explain the failure.<br /><code>exec</code> <code>bash</code> <code>powershell</code></td></tr>
-                <tr><th scope="row">Documents</th><td>Extract the settings from this local JSON file.<br /><code>document_extract</code></td></tr>
-                <tr><th scope="row">Web</th><td>Find the official documentation for this option.<br /><code>web_search</code> <code>fetch_url</code> <code>save_url</code> <code>http_request</code></td></tr>
+                <tr><th scope="row"><kbd>Enter</kbd></th><td>Send the current message when the menu is closed.</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+J</kbd></th><td>Insert a line break. <kbd>Shift+Enter</kbd> also works in supported terminals.</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+A</kbd><br /><kbd>Ctrl+E</kbd></th><td>Move to the beginning or end of the current line.</td></tr>
+                <tr><th scope="row"><kbd>↑</kbd><br /><kbd>↓</kbd></th><td>Move through a menu. With menus closed and no images attached, recall earlier input or return to your draft.</td></tr>
+                <tr><th scope="row"><kbd>Tab</kbd></th><td>Complete the highlighted slash command without running it.</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+C</kbd></th><td>Clear a nonempty draft when no panel is open.</td></tr>
+                <tr><th scope="row"><kbd>Page Up</kbd><br /><kbd>Page Down</kbd></th><td>Scroll through the conversation or page through expanded permission details.</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+End</kbd><br /><kbd>Ctrl+↓</kbd></th><td>Jump back to the latest output.</td></tr>
+                <tr><th scope="row"><kbd>Esc</kbd></th><td>Close a menu, deny a pending tool request or interrupt a running turn when no panel is open. Completed actions remain in place.</td></tr>
               </tbody>
             </table>
-            <p>Git tools can also change branches, stage, commit, pull or push changes. Shell commands use the local environment. Check the <a href="safety.html#permissions">permission rules</a> before approving any change.</p>
           </section>
 
           <section id="commands">
             <h2>Chat commands</h2>
-            <p>Type / in the interactive editor and use the arrow keys to browse. Enter or Tab completes a command. Press Esc to close the menu.</p>
+            <p>Type <kbd>/</kbd> at an empty prompt, then filter by name. <samp>Enter to run</samp> executes the selection immediately. <samp>Enter to complete</samp> fills in the name so you can add arguments before pressing <kbd>Enter</kbd> again.</p>
             <h3>Model and controls</h3>
             <table>
               <thead>
@@ -112,11 +113,32 @@
               <tbody>
                 <tr><th scope="row"><code>/skills</code></th><td>List discovered Skills and the active one.</td></tr>
                 <tr><th scope="row"><code>/mcp</code></th><td>Show server status and tool origins.</td></tr>
-                <tr><th scope="row"><code>/plugins</code></th><td>Show loaded plugins and package diagnostics.</td></tr>
+                <tr><th scope="row"><code>/plugins</code></th><td>Inspect loaded plugins. The preview also shows local bundle diagnostics.</td></tr>
                 <tr><th scope="row"><code>/hooks</code></th><td>Check configured hook paths without running them.</td></tr>
                 <tr><th scope="row"><code>/agile status</code> · <code>/validate</code></th><td>Inspect project status or check project records in repositories using Talos project conventions.</td></tr>
               </tbody>
             </table>
+          </section>
+
+          <section id="tools">
+            <h2>Built-in tools</h2>
+            <p>Talos chooses tools based on the request. Availability can depend on the model, platform and permissions. The names below help you recognize tools when you review an action.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">Task</th><th scope="col">Example request and tools</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Files</th><td>Find the configuration files under this directory.<br /><code>ls</code> <code>tree</code> <code>glob</code> <code>read</code> <code>stat</code></td></tr>
+                <tr><th scope="row">Search</th><td>Where does this error message come from?<br /><code>grep</code> <code>find_symbol</code> <code>find_references</code></td></tr>
+                <tr><th scope="row">Code</th><td>List the functions and imports in this module.<br /><code>list_symbols</code> <code>list_imports</code></td></tr>
+                <tr><th scope="row">Editing</th><td>Update the example and show the diff.<br /><code>edit</code> <code>write</code> <code>delete</code> <code>diff</code></td></tr>
+                <tr><th scope="row">Git</th><td>Compare my changes with the latest commit.<br /><code>git_status</code> <code>git_diff</code> <code>git_log</code> <code>git_show</code></td></tr>
+                <tr><th scope="row">Tests</th><td>Run this test and explain the failure.<br /><code>exec</code> <code>bash</code> <code>powershell</code></td></tr>
+                <tr><th scope="row">Documents</th><td>Extract the settings from this local JSON file.<br /><code>document_extract</code></td></tr>
+                <tr><th scope="row">Web</th><td>Find the official documentation for this option.<br /><code>web_search</code> <code>fetch_url</code> <code>save_url</code> <code>http_request</code></td></tr>
+              </tbody>
+            </table>
+            <p>Git tools can also change branches, stage, commit, pull or push changes. Shell commands use the local environment. Check the <a href="safety.html#permissions">permission rules</a> before approving any change.</p>
           </section>
 
           <section id="images">
@@ -128,13 +150,16 @@
               </thead>
               <tbody>
                 <tr><th scope="row"><code>/attach &lt;path&gt;</code></th><td>Queue a local image for the next message.</td></tr>
-                <tr><th scope="row"><code>/paste-image</code></th><td>Attach a clipboard image. You can also try Ctrl+V or Alt+V.</td></tr>
+                <tr><th scope="row"><code>/paste-image</code></th><td>Attach a clipboard image. You can also try <kbd>Ctrl+V</kbd> or <kbd>Alt+V</kbd>.</td></tr>
                 <tr><th scope="row"><code>/attachments</code> · <code>/imgs</code></th><td>List pending images.</td></tr>
                 <tr><th scope="row"><code>/detach 1</code> · <code>/detach all</code></th><td>Remove the first image or clear the queue.</td></tr>
               </tbody>
             </table>
-            <p><strong>Preview.</strong> In <code>talos --tui</code>, drag an image into the draft or paste its path alone. Look for <code>[Image #1]</code> at the cursor before sending. Moving or deleting images changes their numbering. A typed label alone cannot attach an image.</p>
-            <blockquote><p>Compare these two screenshots. Which label is clipped on the narrow screen, and which component renders it?</p></blockquote>
+            <p><strong>Preview.</strong> Drag an image between words in the TUI or paste its path alone. Look for <code>[Image #1]</code> at the cursor before sending. Moving or deleting images changes their numbering. A typed label alone cannot attach an image.</p>
+            <div class="talos-screen talos-excerpt">
+              <samp class="talos-input">Compare <b>[Image #1]</b> with <b>[Image #2]</b>.<br />Which component renders the clipped label on the narrow screen?<span class="talos-cursor"></span></samp>
+            </div>
+            <p>To remove an inline image, place the cursor just after its marker and press <kbd>Backspace</kbd>. For files added with <code>/attach</code>, see <a href="docs.html#images">how to check the attachment list</a>.</p>
           </section>
 
           <section id="skills">
@@ -192,16 +217,25 @@ auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
 
           <section id="languages">
             <h2>Languages and plugins</h2>
-            <p><strong>Preview.</strong> Run <code>talos diagnostics languages</code> to see available grammars offline. For Rust or Python, run the corresponding command below. Both packages can be active together.</p>
+            <p><strong>Preview</strong> · Submit <code>/language rust</code> or <code>/language python</code> to check the current session and the local package store. The panel opens offline. Press <kbd>Esc</kbd> to close it.</p>
             <div class="talos-callout talos-callout--warn"><p>Direct downloads check package structure and compatibility without verifying publisher identity. A language module can process matching source files. Review the source before installing.</p></div>
-            <div class="talos-codeblock">
-              <pre><code>talos bundle add rust</code></pre>
-            </div>
-            <div class="talos-codeblock">
-              <pre><code>talos bundle add python</code></pre>
-            </div>
-            <p>Use <code>talos bundle list</code> to check local packages. Restart Talos and try <code>/language rust</code> or <code>/language python</code>. The module loads on first use for highlighting or symbol queries.</p>
-            <p>Skip saved languages once with <code>talos --no-saved-languages</code>. Remove a direct Python download with <code>talos bundle remove python</code>. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">language guide</a>.</p>
+            <ol>
+              <li>If a download is offered, check the version and GitHub address. When a built-in grammar is available, press <kbd>E</kbd> if prompted to see the external option.</li>
+              <li>Read the full offer, using <kbd>Page Down</kbd> to scroll if needed. To install for future sessions, type the six digits shown and press <kbd>Enter</kbd>. To skip, press <kbd>Esc</kbd>.</li>
+              <li>After installation, restart Talos and reopen the language panel to check the selection. To revisit a skipped offer, try <code>/language rust retry</code> or <code>/language python retry</code>.</li>
+            </ol>
+            <details>
+              <summary>Install or manage language packages from your shell</summary>
+              <p>Use <code>talos diagnostics languages</code> to check available grammars offline. Run the command for each language you want. Rust and Python can be active together.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos bundle add rust</code></pre>
+              </div>
+              <div class="talos-codeblock">
+                <pre><code>talos bundle add python</code></pre>
+              </div>
+              <p>Use <code>talos bundle list</code> to check local packages. Restart Talos and try <code>/language rust</code> or <code>/language python</code>. The module loads on first use for highlighting or symbol queries.</p>
+              <p>Skip saved languages once with <code>talos --no-saved-languages</code>. Remove a direct Python download with <code>talos bundle remove python</code>. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">language guide</a>.</p>
+            </details>
             <h3>Local plugins</h3>
             <p>To load a trusted read-only WebAssembly tool package for one launch, use <code>talos --plugin /path/to/package</code>. Repeat the flag for multiple packages. Check <code>/plugins</code> after startup.</p>
             <details>
@@ -213,6 +247,7 @@ auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
           <section id="computer">
             <h2>Computer · Preview</h2>
             <p>Computer can replace the entire value of one accessible text field in a selected app. It starts disabled. Try it first with an empty test document. The native helper runs with your system privileges.</p>
+            <p>In the TUI, use <code>/computer status</code> to check the current chat. Before enabling access, run the following in a shell to identify your Talos build.</p>
             <div class="talos-codeblock">
               <pre><code>talos diagnostics computer</code></pre>
             </div>
@@ -226,9 +261,10 @@ auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
               </tbody>
             </table>
             <ol>
-              <li>Select the intended application. Check the executable path and process ID before confirming.</li>
-              <li>Review each operation separately. The model gets references and receipts without screenshots or text readback. Verify changes in the application yourself.</li>
-              <li>Use <code>/computer status</code> to inspect access and <code>/computer disable</code> to stop it. If a write has no receipt, check the app before trying again. Follow the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">recovery guide</a>.</li>
+              <li>Enter the appropriate command from the table in Talos, then filter by process name or ID. Use <kbd>↑</kbd> <kbd>↓</kbd> to select one process and <kbd>Enter</kbd> to review its path, ID and package. After confirming, press <kbd>Esc</kbd> on the result to return to chat.</li>
+              <li>Keep the app visible and ask “Replace the only editable field in the test app with Hello. Stop if the target is unclear.”</li>
+              <li>Review each operation separately. Read all pages with <kbd>Page Down</kbd>. To approve, type the six digits shown and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to decline. Check any changes yourself. The model receives references and receipts without screenshots or text readback.</li>
+              <li>End access with <code>/computer disable</code>. If a write has no receipt, check the app before trying again. Follow the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">recovery guide</a>.</li>
             </ol>
           </section>
 
