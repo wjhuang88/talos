@@ -42,3 +42,7 @@ An independent observer can distinguish an actual attempted filesystem or networ
 ## Limits and recovery
 
 Test/evidence tooling only. A narrowly scoped separate CI job is permitted if required to reproduce the isolated offline observation; no broad CI gate changes, native helper, new loader, production or public ABI changes, real provider, network request, plugin install, receiving claim, or M3 activation. Do not modify the earlier owners or their accepted evidence. On failure stop safely, record the evidence gap, and revert only the isolated test tooling through review if necessary. Keep #1392, #624 and M2 open and the existing Auto and live-delegation NO-GO decisions unchanged.
+
+## Implementation candidate on 2026-12-25
+
+[Claim #1509](https://github.com/wjhuang88/talos/pull/1509) merged at `85a6944d`. The [observation replay](../../reference/SEARCH-001-M2-C-OFFLINE.md) records the candidate tooling, ten passing local receipt parser regressions, rejected shared-namespace preflight and local observer limitation. Remote observation and independent review are required; no real Provider, Auto change or M3.

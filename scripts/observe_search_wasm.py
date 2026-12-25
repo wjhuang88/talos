@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""I417 Linux-only test evidence driver. Not a production sandbox or parser loader."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import resource
+import shutil
+import stat
+import subprocess
+import tempfile
+
+PREFIX = "wasm::language_execution::search_offline::"
+CASES = tuple(PREFIX + name for name in (
+    "reject_before_instantiation",
+    "replay_local_and_invalid_with_fresh_state",
+    "bound_copies_and_memory_growth",
+    "separate_fuel_and_absolute_deadline",
+    "cancellation_stops_only_its_own_store_and_releases_worker",
+    "contract::reject_corpus_drift",
+    "contract::reject_payloads_on_bare_terminal_tags",
+))
+# All syscalls are traced. Unknown calls/path categories are not silently ignored.
+NETWORK = set("socket socketpair connect bind listen accept accept4 getsockname getpeername "
+              "send sendto sendmsg sendmmsg recv recvfrom recvmsg recvmmsg shutdown "
+              "setsockopt getsockopt".split())
+MUTATION = set("creat unlink unlinkat rename renameat renameat2 mkdir mkdirat rmdir link linkat "
+               "symlink symlinkat chmod fchmod fchmodat chown fchown fchownat lchown truncate "
+               "ftruncate utime utimes utimensat futimesat mknod mknodat mount umount2 "
+               "setxattr lsetxattr fsetxattr removexattr lremovexattr fremovexattr fallocate "
+               "fsync fdatasync sync syncfs sync_file_range".split())
+OPEN = {"open", "openat", "openat2"}
+PATH_READ = set("access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat "
+                "statfs".split())
+FD_READ = set("read readv pread64 preadv preadv2 fstat fstatfs getdents getdents64 lseek".split())
+WRITE = set("write writev pwrite64 pwritev pwritev2 sendfile splice tee vmsplice "
+            "copy_file_range".split())
+# These may operate on process-local memory or scheduling, not access external resources.
+LOCAL = set("brk munmap mprotect mremap madvise mincore msync arch_prctl set_tid_address "
+            "set_robust_list rseq futex futex_waitv getpid gettid getppid getuid geteuid getgid "
+            "getegid getgroups uname sysinfo sched_getaffinity sched_yield sched_getparam "
+            "sched_getscheduler getrusage getrlimit prlimit64 clock_gettime clock_getres "
+            "clock_nanosleep nanosleep gettimeofday time getrandom rt_sigaction "
+            "rt_sigprocmask rt_sigreturn rt_sigpending sigaltstack restart_syscall "
+            "exit exit_group close close_range fcntl ioctl dup dup2 dup3 "
+            "pipe pipe2 poll ppoll select pselect6 epoll_create1 epoll_ctl epoll_wait "
+            "eventfd eventfd2 getcwd".split())
+SYSTEM_EXACT = {"/etc/ld.so.cache", "/etc/ld.so.preload", "/dev/null", "/dev/urandom",
+                "/proc/cpuinfo", "/proc/meminfo", "/proc/self/maps", "/proc/self/status",
+                "/proc/self/auxv", "/proc/thread-self/status", "/proc/sys/vm/mmap_min_addr"}
+CALL = re.compile(r"^([a-zA-Z_][a-zA-Z_0-9]*)\((.*)\)\s+=\s+(.*)$")
+FD_PATH = re.compile(r"\d+<([^>]+)>")
+QUOTED_PATH = re.compile(r'"([^"\\]*)"')
+OUTPUT_FD = re.compile(r"^[12]<(?:pipe:\[\d+\]|/dev/null)>,")
+
+
+class InvalidObservation(Exception):
+    """The observation is not qualifying; never include raw trace content."""
+
+
+def require(condition, label):
+    if not condition:
+        raise InvalidObservation(label)
+
+
+def path_category(path, executable):
+    if path == str(executable):
+        return "executable"
+    if path in SYSTEM_EXACT or re.fullmatch(r"/proc/\d+/(maps|status|auxv)", path):
+        return "host-runtime"
+    if path.startswith(("/lib/", "/lib64/", "/usr/lib/", "/usr/lib64/")):
+        return "host-library"
+    if path.startswith("/sys/devices/system/cpu/"):
+        return "host-cpu"
+    if re.fullmatch(r"pipe:\[\d+\]", path):
+        return "test-pipe"
+    return None
+
+
+def classify(name, args, executable, count):
+    if name in NETWORK:
+        return "network-attempt"
+    if name in MUTATION:
+        return "filesystem-mutation"
+    if name in OPEN:
+        if re.search(r"O_(WRONLY|RDWR|CREAT|TRUNC|APPEND|TMPFILE)", args):
+            return "filesystem-mutation"
+        if "O_RDONLY" not in args and "O_PATH" not in args:
+            return "unclassified"
+    if name in OPEN or name in PATH_READ:
+        paths = QUOTED_PATH.findall(args)
+        path = paths[0] if paths else None
+        if path == "":
+            annotated = FD_PATH.findall(args)
+            path = annotated[0] if annotated else None
+        return (path_category(path, executable) or "unclassified"
+                if path is not None else "unclassified")
+    if name in FD_READ:
+        match = FD_PATH.match(args)
+        return (path_category(match.group(1), executable) or "unclassified"
+                if match else "unclassified")
+    if name in WRITE:
+        return "test-output" if name in {"write", "writev"} and OUTPUT_FD.match(args) else "filesystem-mutation"
+    if name == "mmap":
+        if "MAP_ANONYMOUS" in args:
+            return "local-memory"
+        if "MAP_SHARED" in args and "PROT_WRITE" in args:
+            return "filesystem-mutation"
+        paths = FD_PATH.findall(args)
+        return (path_category(paths[0], executable) or "unclassified"
+                if len(paths) == 1 else "unclassified")
+    if name == "execve":
+        return ("initial-exec" if count == 1 and args.startswith(f'"{executable}",')
+                else "unexpected-process")
+    if name in {"clone", "clone3"}:
+        return "thread" if "CLONE_THREAD" in args else "unexpected-process"
+    # Permit only known descriptor controls on a known non-socket descriptor.
+    if name in {"fcntl", "ioctl", "dup", "dup2", "dup3"}:
+        match = FD_PATH.match(args)
+        return ("local-fd-control" if match and path_category(match.group(1), executable)
+                else "unclassified")
+    if name in LOCAL:
+        return "local"
+    return "unclassified"
+
+
+def observe_traces(files, executable, *, control=False):
+    require(bool(files), "missing-trace")
+    require(len(files) <= 128, "too-many-tracees")
+    counts = Counter()
+    unexpected = Counter()
+    control_seen = Counter()
+    total = 0
+    for file in files:
+        require(0 < file.stat().st_size <= 8 * 1024 * 1024, "trace-size")
+        ended = False
+        pending = None
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if line == "+++ exited with 0 +++":
+                require(not ended and pending is None, "invalid-trace-termination")
+                ended = True
+                continue
+            require(not ended, "event-after-exit")
+            if line.startswith("--- SIG") and line.endswith(" ---"):
+                counts["signal"] += 1
+                continue
+            if line.endswith("<unfinished ...>"):
+                require(pending is None, "nested-unfinished-syscall")
+                pending = line.removesuffix("<unfinished ...>")
+                continue
+            if line.startswith("<... "):
+                name, _, remainder = line[5:].partition(" resumed>")
+                require(pending is not None and pending.startswith(name + "(") and remainder,
+                        "unmatched-resumed-syscall")
+                line, pending = pending + remainder, None
+            match = CALL.fullmatch(line)
+            require(match is not None, "unparsed-trace-event")
+            name, args, result = match.groups()
+            total += 1
+            counts["syscalls"] += 1
+            counts["failed-syscalls"] += result.startswith("-1 ")
+            category = classify(name, args, executable, counts["initial-exec"] + 1)
+            counts[category] += 1
+            if control:
+                if name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args and not result.startswith("-1"):
+                    control_seen["create"] += 1
+                if name == "unlink" and '"observer-control.tmp"' in args and result == "0":
+                    control_seen["unlink"] += 1
+                if name == "socket" and args.startswith("AF_UNIX,") and not result.startswith("-1"):
+                    control_seen["socket"] += 1
+                if (name in NETWORK - {"socket"} or category == "unexpected-process" or
+                        (category == "unclassified" and name not in OPEN | PATH_READ | FD_READ |
+                         {"mmap", "fcntl", "ioctl"}) or
+                        (category == "filesystem-mutation" and not (
+                            name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args
+                            or name == "unlink" and '"observer-control.tmp"' in args))):
+                    unexpected[name] += 1
+            elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified"}:
+                unexpected[name] += 1
+        require(ended and pending is None, "missing-normal-trace-exit")
+    require(total > 0 and counts["initial-exec"] == 1, "missing-initial-exec")
+    return {"files": len(files), "counts": dict(counts), "unexpected_syscalls": dict(unexpected),
+            "control": dict(control_seen)}
+
+
+def verify_case_output(name, output):
+    require(output.splitlines().count("test " + name + " ... ok") == 1, "missing-named-case")
+    require(bool(re.search(r"test result: ok\. 1 passed; 0 failed; 0 ignored;", output)),
+            "non-unit-pass-count")
+
+
+def run_trace(label, command, scratch, *, control=False):
+    prefix = scratch / ("trace-" + label)
+    # Strip environment and descriptors even if the caller already supplied a clean environment.
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(scratch), "LANG": "C", "LC_ALL": "C",
+           "RUST_BACKTRACE": "0"}
+    cmd = ["/usr/bin/strace", "--kill-on-exit", "-ff", "-s", "0", "-yy", "-o", str(prefix),
+           "-e", "trace=all", "--", *map(str, command)]
+    proc = subprocess.run(cmd, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          close_fds=True, timeout=40)
+    require(proc.returncode == 0, label + "-trace-or-process-failed")
+    result = observe_traces(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]), control=control)
+    return result, proc.stdout
+
+
+def emit(label, result):
+    print(json.dumps({"case": label, **result}, sort_keys=True), flush=True)
+
+
+def preflight(parent_net):
+    require(os.geteuid() != 0, "root-observer")
+    require(os.readlink("/proc/self/ns/net") != parent_net, "shared-network-namespace")
+    interfaces = [line.split(":", 1)[0].strip() for line in
+                  Path("/proc/net/dev").read_text().splitlines()[2:] if ":" in line]
+    require(interfaces == ["lo"], "unexpected-network-interface")
+    require(len(Path("/proc/net/route").read_text().splitlines()) == 1, "routed-network")
+    status = Path("/proc/self/status").read_text()
+    require(not os.getgroups() and re.search(r"^CapEff:\s+0+$", status, re.M) and
+            re.search(r"^NoNewPrivs:\s+1$", status, re.M), "privileged-observer")
+    require(not any(stat.S_ISSOCK(os.fstat(fd).st_mode) for fd in (0, 1, 2)), "socket-stdio")
+    require(shutil.which("strace", path="/usr/bin:/bin") == "/usr/bin/strace",
+            "observer-unavailable")
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--binary", type=Path, required=True)
+    cli.add_argument("--parent-net", required=True)
+    cli.add_argument("--commit", required=True)
+    args = cli.parse_args()
+    try:
+        require(bool(re.fullmatch(r"[0-9a-f]{40}", args.commit)), "invalid-commit")
+        preflight(args.parent_net)
+        source = args.binary.resolve(strict=True)
+        with tempfile.TemporaryDirectory(prefix="i417-observer-") as temp:
+            scratch = Path(temp)
+            binary = scratch / "fixture"
+            shutil.copyfile(source, binary)
+            binary.chmod(0o500)
+            # Bound each trace/output file. strace --kill-on-exit contains its tracees on failure.
+            resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024 * 1024, 8 * 1024 * 1024))
+            with binary.open("rb") as handle:
+                digest = hashlib.file_digest(handle, "sha256").hexdigest()
+            version = subprocess.check_output(["/usr/bin/strace", "-V"], text=True).splitlines()[0]
+            emit("preflight", {"commit": args.commit, "observer": version,
+                              "kernel": os.uname().release,
+                              "binary_sha256": digest,
+                              "network": "distinct namespace; loopback only; no IPv4 routes",
+                              "privileges": "non-root, no effective capabilities, no new privileges"})
+            # Non-connecting positive control; file is created and removed in scratch only.
+            positive = ("import os,socket;"
+                        "fd=os.open('observer-control.tmp',os.O_CREAT|os.O_WRONLY|os.O_EXCL,0o600);"
+                        "os.close(fd);os.unlink('observer-control.tmp');"
+                        "s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.close()")
+            result, _ = run_trace("positive", ["/usr/bin/python3", "-I", "-B", "-S", "-c", positive],
+                                  scratch, control=True)
+            emit("positive", result)
+            require(result["control"] == {"create": 1, "unlink": 1, "socket": 1} and
+                    result["counts"]["network-attempt"] == 1 and
+                    not result["unexpected_syscalls"], "positive-control-not-observed")
+            result, _ = run_trace("negative", ["/usr/bin/true"], scratch)
+            emit("negative", result)
+            require(not result["unexpected_syscalls"], "negative-control-unclassified")
+            # List inventory under observation too; fail before executing if it differs.
+            result, output = run_trace("inventory", [binary, "--list"], scratch)
+            emit("inventory", result)
+            require(not result["unexpected_syscalls"], "inventory-unclassified")
+            listed = {line.removesuffix(": test") for line in output.splitlines()
+                      if line.startswith(PREFIX) and line.endswith(": test")}
+            require(listed == set(CASES), "case-inventory-drift")
+            for i, name in enumerate(CASES):
+                result, output = run_trace(str(i), [binary, "--exact", name, "--test-threads=1"], scratch)
+                try:
+                    verify_case_output(name, output)
+                except InvalidObservation:
+                    emit(name, {**result, "named_test_passed": False})
+                    raise
+                emit(name, {**result, "named_test_passed": True})
+                require(not result["unexpected_syscalls"], "case-unclassified-or-external-effect")
+            emit("result", {"status": "observed", "cases": len(CASES), "live_delegation": "NO-GO"})
+    except (InvalidObservation, OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        label = str(exc) if isinstance(exc, InvalidObservation) else type(exc).__name__
+        emit("result", {"status": "inconclusive", "reason": label, "live_delegation": "NO-GO"})
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

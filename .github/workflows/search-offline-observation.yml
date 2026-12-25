@@ -1,0 +1,104 @@
+name: Search Offline Observation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/search-offline-observation.yml'
+      - 'scripts/observe_search_wasm.py'
+      - 'scripts/test_observe_search_wasm.py'
+      - 'crates/talos-plugin/src/wasm.rs'
+      - 'crates/talos-plugin/src/wasm/**'
+      - 'tests/fixtures/search-contract/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    name: I417 controlled Linux observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Validate the receipt parser without running a guest
+        run: python3 scripts/test_observe_search_wasm.py
+      - name: Prepare pinned test binaries (normal dependency preparation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p talos-plugin --features wasm,archive --lib --no-run
+          cargo test --locked -p talos-tools -p talos-plugin-testkit --test i414_search_contract --no-run
+          cargo fmt --all -- --check
+          cargo clippy --locked --offline -p talos-plugin --features wasm,archive --lib --no-deps -- -D warnings
+      - name: Run both private contract consumers offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --offline -p talos-tools -p talos-plugin-testkit --test i414_search_contract | tee "${RUNNER_TEMP}/i417-contract.log"
+          test "$(grep -c 'test result: ok. 4 passed; 0 failed; 0 ignored;' "${RUNNER_TEMP}/i417-contract.log")" -eq 2
+      - name: Record independent strict test-target lint outcome
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This is the separate diagnostic from I416, not a replacement of an existing CI gate.
+          if cargo clippy --locked --offline -p talos-plugin --features wasm,archive --lib --tests --no-deps -- -D warnings >"${RUNNER_TEMP}/i417-lint.log" 2>&1; then
+            echo "Strict test-target lint passed."
+          else
+            # Match only the pre-existing I416 diagnostic at the activation baseline.
+            python3 - "${RUNNER_TEMP}/i417-lint.log" <<'PY'
+          import pathlib, re, sys
+          log = pathlib.Path(sys.argv[1]).read_text()
+          errors = [line for line in log.splitlines() if line.startswith("error:")]
+          if (len(errors) != 2 or
+              "crates/talos-plugin/src/archive/native/tests.rs:345" not in log or
+              not re.search(r"assertions_on_constants", log) or
+              not errors[-1].startswith("error: could not compile `talos-plugin`")):
+              raise SystemExit("Unexpected strict test-target lint error; inspect the supplemental diagnostic.")
+          print("Strict test-target lint FAILED: same pre-existing Computer assertion as I416; not a pass.")
+          PY
+          fi
+      - name: Observe fixed fixtures in a disposable network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/i417-receipts"
+          cargo test --locked --offline -p talos-plugin --features wasm,archive --lib --no-run --message-format=json >"${RUNNER_TEMP}/i417-artifacts.json"
+          binary="$(python3 - "${RUNNER_TEMP}/i417-artifacts.json" <<'PY'
+          import json, pathlib, sys
+          entries = [json.loads(line) for line in pathlib.Path(sys.argv[1]).read_text().splitlines()]
+          found = [x["executable"] for x in entries if x.get("reason") == "compiler-artifact"
+                   and x.get("target", {}).get("name") == "talos_plugin"
+                   and x.get("profile", {}).get("test") and x.get("executable")]
+          if len(found) != 1:
+              raise SystemExit("Expected exactly one plugin library test binary")
+          print(found[0])
+          PY
+          )"
+          command -v strace >/dev/null
+          parent_net="$(readlink /proc/self/ns/net)"
+          commit="$(git rev-parse HEAD)"
+          rustc --version >"${RUNNER_TEMP}/i417-receipts/toolchain.txt"
+          # sudo creates only a network namespace. Drop to the ordinary runner UID/GID
+          # before running *any* repository code, disable new privileges and strip env.
+          # No default network fallback if any prerequisite fails.
+          timeout -k 5s 360s sudo -n /usr/bin/unshare --net -- \
+            /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C \
+            /usr/bin/python3 scripts/observe_search_wasm.py --binary "$binary" \
+            --parent-net "$parent_net" --commit "$commit" | tee "${RUNNER_TEMP}/i417-receipts/observations.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: i417-offline-observation
+          path: ${{ runner.temp }}/i417-receipts/
+          if-no-files-found: warn
