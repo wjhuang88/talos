@@ -52,13 +52,16 @@ SYSTEM_EXACT = {"/etc/ld.so.cache", "/etc/ld.so.preload", "/dev/null", "/dev/ura
                 "/proc/cpuinfo", "/proc/meminfo", "/proc/self/maps", "/proc/self/status",
                 "/proc/self/auxv", "/proc/thread-self/status", "/proc/sys/vm/mmap_min_addr"}
 CALL = re.compile(r"^([a-zA-Z_][a-zA-Z_0-9]*)\((.*)\)\s+=\s+(.*)$")
-FD_PATH = re.compile(r"\d+<([^>]+)>")
+# strace -yy includes a nested device annotation on character devices. Match
+# the complete descriptor, not just the inner '>'; never accept arbitrary nesting.
+FD_ANNOTATION = r"<[^<>]+(?:<char [0-9]+:[0-9]+>)?>"
+FD_PATH = re.compile(r"\d+<([^<>]+)(?:<char [0-9]+:[0-9]+>)?>")
 PATH_AT = {'openat', 'openat2', 'newfstatat', 'statx', 'faccessat', 'faccessat2', 'readlinkat'}
-DIRFD = r'(?:AT_FDCWD|-?\d+(?:<[^>]*>)?),\s*'
+DIRFD = rf'(?:AT_FDCWD(?:{FD_ANNOTATION})?|-?\d+(?:{FD_ANNOTATION})?),\s*'
 QUOTED_PATH = r'"([^"\\]*)"(?=,|$)'
 SAFE_IOCTL = {'TCGETS', 'TCGETS2', 'TIOCGWINSZ', 'FIONREAD'}
 SAFE_FCNTL = {'F_GETFD', 'F_GETFL', 'F_GETLK', 'F_GETLK64', 'F_GETOWN', 'F_GETSIG', 'F_GETPIPE_SZ', 'F_GET_SEALS'}
-OUTPUT_FD = re.compile(r"^[12]<(?:pipe:\[\d+\]|/dev/null)>,")
+OUTPUT_FD = re.compile(r"^[12]<(?:pipe:\[\d+\]|/dev/null(?:<char 1:3>)?)>,")
 
 
 class InvalidObservation(Exception):
@@ -108,8 +111,9 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
             return "unexpected-path"
         path = matched.group(1)
         if path == "":
-            annotated = FD_PATH.findall(args)
-            path = annotated[0] if annotated else None
+            annotated = FD_PATH.match(args)
+            path = (annotated.group(1) if name in PATH_AT and annotated and
+                    "AT_EMPTY_PATH" in args else None)
         if path is None or traversal(path):
             return "unexpected-path"
         category = path_category(path, executable, output_paths)
@@ -133,7 +137,7 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
             args.startswith(("1<", "2<")) and match and match.group(1) in output_paths)
         return "test-output" if name in {"write", "writev"} and output else "filesystem-mutation"
     if name == "mmap":
-        mapping = re.fullmatch(r"[^,]+,\s*[^,]+,\s*[^,]+,\s*([^,]+),\s*(-?\d+(?:<[^>]*>)?),\s*[^,]+", args)
+        mapping = re.fullmatch(rf"[^,]+,\s*[^,]+,\s*[^,]+,\s*([^,]+),\s*(-?\d+(?:{FD_ANNOTATION})?),\s*[^,]+", args)
         if not mapping:
             return "unclassified"
         flags, descriptor = mapping.groups()
@@ -167,7 +171,7 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
     if name in {"fcntl", "ioctl", "dup", "dup2", "dup3"}:
         match = FD_PATH.match(args)
         if name in {"fcntl", "ioctl"}:
-            operation = re.match(r"-?\d+(?:<[^>]*>)?,\s*([A-Z0-9_]+)(?:,\s*(.*))?$", args)
+            operation = re.match(rf"-?\d+(?:{FD_ANNOTATION})?,\s*([A-Z0-9_]+)(?:,\s*(.*))?$", args)
             if not operation:
                 return "unsafe-fd-control"
             command, argument = operation.groups()
@@ -182,12 +186,15 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
     return "unclassified"
 
 
-def observe_traces(files, executable, *, control=False, output_paths=()):
+def observe_traces(files, executable, *, control=False, output_paths=(), control_dir=None):
     require(bool(files), "missing-trace")
     require(len(files) <= 128, "too-many-tracees")
     counts = Counter()
     unexpected = Counter()
     control_seen = Counter()
+    control_attempts = Counter()
+    unexpected_categories = Counter()
+    path_rejections = Counter()
     total = 0
     tids = set()
     children = set()
@@ -228,6 +235,21 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
             category = classify(name, args, executable, counts["initial-exec"] + 1, output_paths,
                                 result=result, control=control)
             counts[category] += 1
+            if category == "unexpected-path":
+                # Diagnostic shapes only. Never report the rejected path or trace
+                # text; the underlying category is still a hard failure.
+                matched = re.match((DIRFD if name in PATH_AT else "") + QUOTED_PATH, args)
+                if not matched:
+                    reason = "path-argument-syntax"
+                elif not matched.group(1):
+                    reason = "empty-path-descriptor"
+                elif traversal(matched.group(1)):
+                    reason = "traversal"
+                elif not FD_PATH.match(result):
+                    reason = "returned-descriptor-syntax"
+                else:
+                    reason = "returned-descriptor-destination"
+                path_rejections[f"{name}:{reason}"] += 1
             if category == "initial-exec":
                 require(initial_tid is None, "duplicate-initial-exec")
                 initial_tid = tid
@@ -237,27 +259,52 @@ def observe_traces(files, executable, *, control=False, output_paths=()):
                 require(child != tid and child not in children, "duplicate-clone-tid")
                 children.add(child)
             if control:
-                if name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args and not result.startswith("-1"):
-                    control_seen["create"] += 1
-                if name == "unlink" and '"observer-control.tmp"' in args and result == "0":
-                    control_seen["unlink"] += 1
-                if name == "socket" and args.startswith("AF_UNIX,") and not result.startswith("-1"):
-                    control_seen["socket"] += 1
-                if (name in NETWORK - {"socket"} or category in {"unexpected-process", "unsafe-fd-control", "unexpected-path", "unsafe-process-control"} or
-                        (category == "unclassified" and name not in OPEN | PATH_READ | FD_READ |
-                         {"mmap", "fcntl", "ioctl"}) or
-                        (category == "filesystem-mutation" and not (
-                            name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args
-                            or name == "unlink" and '"observer-control.tmp"' in args))):
+                # Only the two exact operations in the fixed control program
+                # may be exempted. In particular, a denied second attempt,
+                # a different dirfd, or a different basename must still fail.
+                cwd = ("AT_FDCWD" if control_dir is None else
+                       rf"AT_FDCWD(?:<{re.escape(str(control_dir))}>)?")
+                open_args = r'"observer-control\.tmp", O_WRONLY\|O_CREAT\|O_EXCL(?:\|O_CLOEXEC)?, 0600'
+                create = (name == "openat" and re.fullmatch(cwd + r",\s*" + open_args, args)
+                          or name == "open" and re.fullmatch(open_args, args))
+                unlink = name == "unlink" and args == '"observer-control.tmp"'
+                socket = name == "socket" and re.fullmatch(r"AF_UNIX, SOCK_STREAM(?:\|SOCK_CLOEXEC)?, (?:0|IPPROTO_IP)", args)
+                unexpected_event = False
+                if create or unlink or socket:
+                    operation = "create" if create else "unlink" if unlink else "socket"
+                    control_attempts[operation] += 1
+                    if control_attempts[operation] != 1:
+                        unexpected_event = True
+                    if not result.startswith("-1"):
+                        if create:
+                            descriptor = FD_PATH.fullmatch(result)
+                            if (not descriptor or control_dir is None or
+                                    descriptor.group(1) != str(control_dir / "observer-control.tmp")):
+                                unexpected_event = True
+                            else:
+                                control_seen["create"] += 1
+                        elif unlink and result == "0":
+                            control_seen["unlink"] += 1
+                        elif socket:
+                            control_seen["socket"] += 1
+                elif category in {"network-attempt", "filesystem-mutation", "unexpected-process",
+                                  "unsafe-fd-control", "unexpected-path", "unsafe-process-control"} or (
+                        category == "unclassified" and name not in OPEN | PATH_READ | FD_READ |
+                        {"mmap", "fcntl", "ioctl"}):
+                    unexpected_event = True
+                if unexpected_event:
                     unexpected[name] += 1
+                    unexpected_categories[f"{name}:{category}"] += 1
             elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified",
                               "unsafe-fd-control", "unexpected-path", "unsafe-process-control"}:
                 unexpected[name] += 1
+                unexpected_categories[f"{name}:{category}"] += 1
         require(ended and pending is None, "missing-normal-trace-exit")
     require(total > 0 and counts["initial-exec"] == 1 and initial_tid is not None, "missing-initial-exec")
     require(initial_tid not in children and tids == children | {initial_tid}, "incomplete-tracee-inventory")
     return {"files": len(files), "cloned_tracees": len(children), "counts": dict(counts), "unexpected_syscalls": dict(unexpected),
-            "control": dict(control_seen)}
+            "control": dict(control_seen), "control_attempts": dict(control_attempts),
+            "unexpected_categories": dict(unexpected_categories), "path_rejections": dict(path_rejections)}
 
 
 def verify_case_output(name, output):
@@ -281,7 +328,7 @@ def run_trace(label, command, scratch, *, control=False):
                               stdout=out, stderr=err, close_fds=True, timeout=40)
     require(proc.returncode == 0, label + "-trace-or-process-failed")
     result = observe_traces(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]),
-                            control=control, output_paths=(str(stdout), str(stderr)))
+                            control=control, output_paths=(str(stdout), str(stderr)), control_dir=scratch)
     return result, stdout.read_text(encoding="utf-8")
 
 
@@ -341,14 +388,16 @@ def main():
                               "network": "distinct namespace; loopback only; no IPv4 routes",
                               "privileges": "non-root, no effective capabilities, no new privileges"})
             # Non-connecting positive control; file is created and removed in scratch only.
-            positive = ("import os,socket;"
+            positive = ("import os,_socket;"
                         "fd=os.open('observer-control.tmp',os.O_CREAT|os.O_WRONLY|os.O_EXCL,0o600);"
                         "os.close(fd);os.unlink('observer-control.tmp');"
-                        "s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.close()")
+                        "s=_socket.socket(_socket.AF_UNIX,_socket.SOCK_STREAM);s.close()")
             result, _ = run_trace("positive", ["/usr/bin/python3", "-I", "-B", "-S", "-c", positive],
                                   scratch, control=True)
             emit("positive", result)
             require(result["control"] == {"create": 1, "unlink": 1, "socket": 1} and
+                    result["control_attempts"] == {"create": 1, "unlink": 1, "socket": 1} and
+                    result["counts"]["filesystem-mutation"] == 2 and
                     result["counts"]["network-attempt"] == 1 and
                     not result["unexpected_syscalls"], "positive-control-not-observed")
             result, _ = run_trace("negative", ["/usr/bin/true"], scratch)

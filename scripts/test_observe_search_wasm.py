@@ -79,12 +79,13 @@ class ObserverTests(unittest.TestCase):
     def test_positive_control_receipt(self):
         path = self.root / "control.1"
         path.write_text(self.entry +
-                        'openat(AT_FDCWD, "observer-control.tmp", O_WRONLY|O_CREAT, 0600) = 3</tmp/observer-control.tmp>\n'
+                        f'openat(AT_FDCWD, "observer-control.tmp", O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC, 0600) = 3<{self.root}/observer-control.tmp>\n'
                         'unlink("observer-control.tmp") = 0\n'
                         'socket(AF_UNIX, SOCK_STREAM, 0) = 3<UNIX-STREAM:[1]>\n' +
                         self.end)
-        result = observe_traces([path], self.binary, control=True)
+        result = observe_traces([path], self.binary, control=True, control_dir=self.root)
         self.assertEqual(result["control"], {"create": 1, "unlink": 1, "socket": 1})
+        self.assertEqual(result["control_attempts"], {"create": 1, "unlink": 1, "socket": 1})
         self.assertEqual(result["unexpected_syscalls"], {})
 
     def test_positive_control_rejects_extra_effect(self):
@@ -94,6 +95,47 @@ class ObserverTests(unittest.TestCase):
                         'unlink("/other") = 0\n' + self.end)
         result = observe_traces([path], self.binary, control=True)
         self.assertEqual(result["unexpected_syscalls"], {"connect": 1, "unlink": 1})
+
+    def test_nested_device_descriptors_are_parsed_without_broadening_controls(self):
+        events = ('fcntl(0</dev/null<char 1:3>>, F_GETFD) = 0\n'
+                  'newfstatat(0</dev/null<char 1:3>>, "", {st_mode=S_IFCHR|0666}, AT_EMPTY_PATH) = 0\n'
+                  'openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3</dev/null<char 1:3>>\n'
+                  'ioctl(0</dev/null<char 1:3>>, TCGETS, 0x1) = -1 ENOTTY (Not a tty)\n'
+                  'ioctl(0</dev/null<char 1:3>>, FS_IOC_SETFLAGS, 0x1) = -1 EPERM (Operation not permitted)\n'
+                  'fcntl(0</dev/null<unknown 1:3>>, F_GETFD) = 0\n')
+        for control in (False, True):
+            path = self.root / "trace.1"
+            path.write_text(self.entry + events + self.end)
+            got = observe_traces([path], self.binary, control=control)
+            self.assertEqual(got["unexpected_syscalls"], {"ioctl": 1, "fcntl": 1})
+            self.assertEqual(got["counts"]["host-runtime"], 2)
+            self.assertEqual(got["counts"]["local-fd-control"], 2)
+
+    def test_positive_control_rejects_extra_denied_mutation(self):
+        path = self.root / "control.1"
+        create = ('openat(AT_FDCWD, "observer-control.tmp", O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC, 0600)'
+                  f' = 3<{self.root}/observer-control.tmp>\n')
+        base = (self.entry + create + 'unlink("observer-control.tmp") = 0\n'
+                'socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC, 0) = 3<UNIX-STREAM:[1]>\n')
+        for extra in (
+            'openat(5</outside>, "observer-control.tmp", O_WRONLY|O_CREAT, 0600) = -1 EACCES (Denied)\n',
+            'openat(AT_FDCWD, "observer-control.tmp", O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC, 0600) = -1 EACCES (Denied)\n',
+            'unlink("observer-control.tmp") = -1 ENOENT (Missing)\n',
+        ):
+            path.write_text(base + extra + self.end)
+            got = observe_traces([path], self.binary, control=True, control_dir=self.root)
+            self.assertEqual(got["control"], {"create": 1, "unlink": 1, "socket": 1})
+            self.assertEqual(sum(got["unexpected_syscalls"].values()), 1)
+            self.assertEqual(got["counts"]["filesystem-mutation"], 3)
+
+    def test_annotated_cwd_and_malformed_empty_path(self):
+        result = self.receipt(
+            'openat(AT_FDCWD</tmp/scratch>, "/etc/ld.so.cache", O_RDONLY) = 3</etc/ld.so.cache>\n'
+            'newfstatat(3</etc/ld.so.cache>, "", {}, AT_EMPTY_PATH) = 0\n'
+            'newfstatat(3</etc/ld.so.cache>, "", {}, 0) = -1 ENOENT (Missing)\n'
+        )
+        self.assertEqual(result["counts"]["host-runtime"], 2)
+        self.assertEqual(result["unexpected_syscalls"], {"newfstatat": 1})
 
     def test_observer_failure_cannot_pass(self):
         with patch('observe_search_wasm.subprocess.run',
