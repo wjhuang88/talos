@@ -181,6 +181,10 @@ impl Invocation {
     }
 }
 
+#[cfg(all(test, feature = "archive"))]
+#[path = "search_offline.rs"]
+mod search_offline;
+
 #[cfg(test)]
 mod tests {
     use super::*;
