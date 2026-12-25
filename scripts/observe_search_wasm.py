@@ -154,8 +154,8 @@ def open_flag_category(name, args):
     return None
 
 
-# I417 redacted lexical provenance helper. Deliberately disconnected from the
-# live receipt driver until a separate exact-code and wiring review.
+# I417 redacted lexical provenance helper. Diagnostic only; never changes
+# the original classifier or acceptance.
 PROVENANCE_CALLS = frozenset({"open", "openat", "openat2", "statx", "newfstatat",
                               "stat", "lstat", "fstat", "read", "lseek"})
 PROVENANCE_FD = r'[0-9]+<(/[^<>"\\\x00-\x20\x7f]+)>'
@@ -443,7 +443,8 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
     return "unclassified"
 
 
-def observe_traces(files, executable, *, control=False, output_paths=(), control_dir=None):
+def observe_traces(files, executable, *, control=False, output_paths=(), control_dir=None,
+                   private_root=None, on_unexpected=None):
     require(bool(files), "missing-trace")
     require(len(files) <= 128, "too-many-tracees")
     counts = Counter()
@@ -554,16 +555,52 @@ def observe_traces(files, executable, *, control=False, output_paths=(), control
                 if unexpected_event:
                     unexpected[name] += 1
                     unexpected_categories[f"{name}:{category}"] += 1
+                    if on_unexpected is not None and category == "unclassified" and name in PROVENANCE_CALLS:
+                        on_unexpected(name, args, result)
             elif category in {"network-attempt", "filesystem-mutation", "unexpected-process", "unclassified",
                               "unsafe-fd-control", "unexpected-path", "unsafe-process-control", "unsafe-open-flags"}:
                 unexpected[name] += 1
                 unexpected_categories[f"{name}:{category}"] += 1
+                if on_unexpected is not None and category == "unclassified" and name in PROVENANCE_CALLS:
+                    on_unexpected(name, args, result)
         require(ended and pending is None, "missing-normal-trace-exit")
     require(total > 0 and counts["initial-exec"] == 1 and initial_tid is not None, "missing-initial-exec")
     require(initial_tid not in children and tids == children | {initial_tid}, "incomplete-tracee-inventory")
+    if private_root is not None:
+        private_root.append(initial_tid)
     return {"files": len(files), "cloned_tracees": len(children), "counts": dict(counts), "unexpected_syscalls": dict(unexpected),
             "control": dict(control_seen), "control_attempts": dict(control_attempts),
             "unexpected_categories": dict(unexpected_categories), "path_rejections": dict(path_rejections)}
+
+
+def observe_with_provenance(files, executable, *, before, after, control=False,
+                            output_paths=(), control_dir=None):
+    # Both passes run over the exact same private trace list after strace has
+    # terminated. The first is the unchanged acceptance receipt; do not emit an
+    # intermediate root ID, raw input, or any partially accumulated labels.
+    files = tuple(files)
+    root, replay_root = [], []
+    original = observe_traces(files, executable, control=control, output_paths=output_paths,
+                              control_dir=control_dir, private_root=root)
+    try:
+        require(len(root) == 1, "provenance-root-unavailable")
+        candidates = provenance_candidates(before, after, root[0])
+        rows = Counter()
+
+        def collect(name, args, result):
+            row = provenance_row(name, args, result, candidates)
+            require(row is not None, "provenance-row-invalid")
+            rows[row] += 1
+
+        replay = observe_traces(files, executable, control=control, output_paths=output_paths,
+                                control_dir=control_dir, private_root=replay_root,
+                                on_unexpected=collect)
+        require(root == replay_root and original == replay, "provenance-replay-drift")
+        summary = redacted_provenance_summary(rows.elements(), original["unexpected_categories"])
+    except Exception:
+        # Never propagate an exception containing raw trace or snapshot text.
+        raise InvalidObservation("provenance-replay-invalid") from None
+    return {**original, "redacted_provenance": summary}
 
 
 def verify_case_output(name, output):
@@ -583,11 +620,14 @@ def run_trace(label, command, scratch, *, control=False):
     stderr = scratch / ("output-" + label + ".stderr")
     # Regular files inherit the same file-size cap as traces, avoiding unbounded pipe buffering.
     with stdout.open("wb") as out, stderr.open("wb") as err:
+        before = membership_snapshot()
         proc = subprocess.run(cmd, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
                               stdout=out, stderr=err, close_fds=True, timeout=40)
+        after = membership_snapshot()
     require(proc.returncode == 0, label + "-trace-or-process-failed")
-    result = observe_traces(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]),
-                            control=control, output_paths=(str(stdout), str(stderr)), control_dir=scratch)
+    result = observe_with_provenance(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]),
+                                    before=before, after=after, control=control,
+                                    output_paths=(str(stdout), str(stderr)), control_dir=scratch)
     return result, stdout.read_text(encoding="utf-8")
 
 

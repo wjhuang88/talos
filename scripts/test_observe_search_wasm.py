@@ -11,6 +11,7 @@ import subprocess
 from observe_search_wasm import (
     CASES, InvalidObservation, classify, ipv4_route_count, observe_traces, run_trace, verify_case_output,
     parse_membership, membership_snapshot, provenance_candidates, provenance_row, redacted_provenance_summary,
+    observe_with_provenance,
 )
 
 
@@ -157,6 +158,90 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(control["unexpected_categories"], {})
         self.assertEqual(redacted_provenance_summary([], control["unexpected_categories"]),
                          {"rows": [], "residual": 0})
+
+    def test_provenance_replay_preserves_receipt_and_uses_verified_root(self):
+        # Child may sort before its root; only verified sole initial exec gets alias.
+        root, child = self.root / "trace.123", self.root / "trace.122"
+        root.write_text(self.entry +
+                        'clone(child_stack=0x1000, flags=CLONE_VM|CLONE_SIGHAND|CLONE_THREAD) = 122\n'
+                        'openat(AT_FDCWD, "/proc/self/cgroup", O_RDONLY) = 3</proc/123/cgroup>\n' + self.end)
+        child.write_text('read(3</proc/123/cgroup>, ""..., 2) = 2\n'
+                         'read(3</proc/122/cgroup>, ""..., 2) = 2\n'
+                         'lseek(3</sys/fs/cgroup/a/cpu.max>, 0, SEEK_SET) = 0\n'
+                         'socket(AF_INET, SOCK_STREAM, 0) = -1 EPERM (Denied)\n' + self.end)
+        files = [child, root]
+        original = observe_traces(files, self.binary)
+        actual = observe_with_provenance(files, self.binary, before="/a", after="/a")
+        labels = actual.pop("redacted_provenance")
+        self.assertEqual(original, actual)
+        self.assertEqual(original["unexpected_syscalls"], {"openat": 1, "read": 2, "lseek": 1, "socket": 1})
+        self.assertEqual(labels["residual"], 1)
+        self.assertEqual(sum(row["count"] for row in labels["rows"]), 4)
+        self.assertIn({"syscall": "openat", "requested": "self-cgroup", "descriptor": "self-cgroup",
+                       "outcome": "success", "match": "match", "count": 1}, labels["rows"])
+        self.assertIn({"syscall": "read", "requested": "unavailable", "descriptor": "other",
+                       "outcome": "success", "match": "unavailable", "count": 1}, labels["rows"])
+        wire = json.dumps(labels)
+        for secret in ("/proc/123", "/proc/122", "/sys/fs/cgroup/a", "trace."):
+            self.assertNotIn(secret, wire)
+        changed = observe_with_provenance(files, self.binary, before="/a", after="/other")
+        for row in changed.pop("redacted_provenance")["rows"]:
+            self.assertEqual((row["requested"], row["descriptor"], row["match"]),
+                             ("unavailable", "unavailable", "unavailable"))
+        self.assertEqual(original, changed)
+
+    def test_provenance_replay_rejects_incomplete_drift_and_raw_exceptions(self):
+        path = self.root / "trace.1"
+        data = self.entry + 'read(3</private-secret>, ""..., 1) = 1\n' + self.end
+        path.write_text(data)
+        original = observe_traces([path], self.binary)
+        def drift(*args, **kw):
+            kw["private_root"].append(2 if kw.get("on_unexpected") else 1)
+            return original
+        with patch("observe_search_wasm.observe_traces", side_effect=drift):
+            with self.assertRaisesRegex(InvalidObservation, "^provenance-replay-invalid$"):
+                observe_with_provenance([path], self.binary, before="/", after="/")
+        with patch("observe_search_wasm.observe_traces", side_effect=[
+                original, InvalidObservation("private-secret")]):
+            with self.assertRaisesRegex(InvalidObservation, "^provenance-replay-invalid$"):
+                observe_with_provenance([path], self.binary, before="/", after="/")
+        with patch("observe_search_wasm.provenance_row", side_effect=ValueError("private-secret")):
+            with self.assertRaisesRegex(InvalidObservation, "^provenance-replay-invalid$"):
+                observe_with_provenance([path], self.binary, before="/", after="/")
+        path.write_text(data.removesuffix(self.end))
+        with self.assertRaisesRegex(InvalidObservation, "^missing-normal-trace-exit$"):
+            observe_with_provenance([path], self.binary, before="/", after="/")
+
+    def test_provenance_replay_control_does_not_count_tolerated_startup(self):
+        path = self.root / "control.1"
+        path.write_text(self.entry +
+                        f'openat(AT_FDCWD, "observer-control.tmp", O_WRONLY|O_CREAT|O_EXCL, 0600) = 3<{self.root}/observer-control.tmp>\n'
+                        'unlink("observer-control.tmp") = 0\n'
+                        'socket(AF_UNIX, SOCK_STREAM, 0) = 3<UNIX-STREAM:[1]>\n'
+                        'read(3</proc/1/cgroup>, ""..., 1) = 1\n' + self.end)
+        original = observe_traces([path], self.binary, control=True, control_dir=self.root)
+        result = observe_with_provenance([path], self.binary, before="/", after="/", control=True,
+                                         control_dir=self.root)
+        self.assertEqual(result.pop("redacted_provenance"), {"rows": [], "residual": 0})
+        self.assertEqual(original, result)
+
+    def test_run_trace_snapshots_immediately_around_subprocess(self):
+        order = []
+        def snapshot():
+            order.append("snapshot")
+            return "/"
+        def launch(*args, **kw):
+            order.append("launch")
+            return subprocess.CompletedProcess([], 0)
+        def replay(*args, **kw):
+            order.append("replay")
+            self.assertEqual((kw["before"], kw["after"]), ("/", "/"))
+            return {}
+        with patch("observe_search_wasm.membership_snapshot", side_effect=snapshot), \
+                patch("observe_search_wasm.subprocess.run", side_effect=launch), \
+                patch("observe_search_wasm.observe_with_provenance", side_effect=replay):
+            self.assertEqual(run_trace("test", [self.binary], self.root), ({}, ""))
+        self.assertEqual(order, ["snapshot", "launch", "snapshot", "replay"])
 
     def test_relative_pathnames_cannot_impersonate_pipe_descriptors(self):
         events = (
