@@ -55,6 +55,15 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(result["unexpected_syscalls"], {"io_uring_setup": 1, "openat": 1})
         self.assertNotIn("/unclassified", str(result))
 
+    def test_bounded_output_descriptor(self):
+        outputs = ("/tmp/designated.stdout", "/tmp/designated.stderr")
+        self.assertEqual(classify("write", '1</tmp/designated.stdout>, ""..., 1',
+                                  self.binary, 1, outputs), "test-output")
+        self.assertEqual(classify("write", '3</tmp/designated.stdout>, ""..., 1',
+                                  self.binary, 1, outputs), "filesystem-mutation")
+        self.assertEqual(classify("write", '1</tmp/other>, ""..., 1',
+                                  self.binary, 1, outputs), "filesystem-mutation")
+
     def test_mapping_and_process_launch(self):
         self.assertEqual(classify("mmap", "NULL, 4096, PROT_WRITE, MAP_SHARED, 3</lib/a>, 0",
                                   self.binary, 1), "filesystem-mutation")

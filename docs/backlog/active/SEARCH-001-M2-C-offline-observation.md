@@ -45,4 +45,4 @@ Test/evidence tooling only. A narrowly scoped separate CI job is permitted if re
 
 ## Implementation candidate on 2026-12-25
 
-[Claim #1509](https://github.com/wjhuang88/talos/pull/1509) merged at `85a6944d`. The [observation replay](../../reference/SEARCH-001-M2-C-OFFLINE.md) records the candidate tooling, ten passing local receipt parser regressions, rejected shared-namespace preflight and local observer limitation. Remote observation and independent review are required; no real Provider, Auto change or M3.
+[Claim #1509](https://github.com/wjhuang88/talos/pull/1509) merged at `85a6944d`. The [observation replay](../../reference/SEARCH-001-M2-C-OFFLINE.md) records the candidate tooling, eleven passing local receipt parser regressions, rejected shared-namespace preflight and local observer limitation. Remote observation and independent review are required; no real Provider, Auto change or M3.

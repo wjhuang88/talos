@@ -66,7 +66,9 @@ def require(condition, label):
         raise InvalidObservation(label)
 
 
-def path_category(path, executable):
+def path_category(path, executable, output_paths=()):
+    if path in output_paths:
+        return "test-output-file"
     if path == str(executable):
         return "executable"
     if path in SYSTEM_EXACT or re.fullmatch(r"/proc/\d+/(maps|status|auxv)", path):
@@ -80,7 +82,7 @@ def path_category(path, executable):
     return None
 
 
-def classify(name, args, executable, count):
+def classify(name, args, executable, count, output_paths=()):
     if name in NETWORK:
         return "network-attempt"
     if name in MUTATION:
@@ -96,21 +98,24 @@ def classify(name, args, executable, count):
         if path == "":
             annotated = FD_PATH.findall(args)
             path = annotated[0] if annotated else None
-        return (path_category(path, executable) or "unclassified"
+        return (path_category(path, executable, output_paths) or "unclassified"
                 if path is not None else "unclassified")
     if name in FD_READ:
         match = FD_PATH.match(args)
-        return (path_category(match.group(1), executable) or "unclassified"
+        return (path_category(match.group(1), executable, output_paths) or "unclassified"
                 if match else "unclassified")
     if name in WRITE:
-        return "test-output" if name in {"write", "writev"} and OUTPUT_FD.match(args) else "filesystem-mutation"
+        match = FD_PATH.match(args)
+        output = OUTPUT_FD.match(args) or (
+            args.startswith(("1<", "2<")) and match and match.group(1) in output_paths)
+        return "test-output" if name in {"write", "writev"} and output else "filesystem-mutation"
     if name == "mmap":
         if "MAP_ANONYMOUS" in args:
             return "local-memory"
         if "MAP_SHARED" in args and "PROT_WRITE" in args:
             return "filesystem-mutation"
         paths = FD_PATH.findall(args)
-        return (path_category(paths[0], executable) or "unclassified"
+        return (path_category(paths[0], executable, output_paths) or "unclassified"
                 if len(paths) == 1 else "unclassified")
     if name == "execve":
         return ("initial-exec" if count == 1 and args.startswith(f'"{executable}",')
@@ -120,14 +125,14 @@ def classify(name, args, executable, count):
     # Permit only known descriptor controls on a known non-socket descriptor.
     if name in {"fcntl", "ioctl", "dup", "dup2", "dup3"}:
         match = FD_PATH.match(args)
-        return ("local-fd-control" if match and path_category(match.group(1), executable)
+        return ("local-fd-control" if match and path_category(match.group(1), executable, output_paths)
                 else "unclassified")
     if name in LOCAL:
         return "local"
     return "unclassified"
 
 
-def observe_traces(files, executable, *, control=False):
+def observe_traces(files, executable, *, control=False, output_paths=()):
     require(bool(files), "missing-trace")
     require(len(files) <= 128, "too-many-tracees")
     counts = Counter()
@@ -162,7 +167,7 @@ def observe_traces(files, executable, *, control=False):
             total += 1
             counts["syscalls"] += 1
             counts["failed-syscalls"] += result.startswith("-1 ")
-            category = classify(name, args, executable, counts["initial-exec"] + 1)
+            category = classify(name, args, executable, counts["initial-exec"] + 1, output_paths)
             counts[category] += 1
             if control:
                 if name in OPEN and '"observer-control.tmp"' in args and "O_CREAT" in args and not result.startswith("-1"):
@@ -199,12 +204,16 @@ def run_trace(label, command, scratch, *, control=False):
            "RUST_BACKTRACE": "0"}
     cmd = ["/usr/bin/strace", "--kill-on-exit", "-ff", "-s", "0", "-yy", "-o", str(prefix),
            "-e", "trace=all", "--", *map(str, command)]
-    proc = subprocess.run(cmd, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                          close_fds=True, timeout=40)
+    stdout = scratch / ("output-" + label + ".stdout")
+    stderr = scratch / ("output-" + label + ".stderr")
+    # Regular files inherit the same file-size cap as traces, avoiding unbounded pipe buffering.
+    with stdout.open("wb") as out, stderr.open("wb") as err:
+        proc = subprocess.run(cmd, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
+                              stdout=out, stderr=err, close_fds=True, timeout=40)
     require(proc.returncode == 0, label + "-trace-or-process-failed")
-    result = observe_traces(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]), control=control)
-    return result, proc.stdout
+    result = observe_traces(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]),
+                            control=control, output_paths=(str(stdout), str(stderr)))
+    return result, stdout.read_text(encoding="utf-8")
 
 
 def emit(label, result):
