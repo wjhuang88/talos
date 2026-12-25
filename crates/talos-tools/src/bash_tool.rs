@@ -482,25 +482,14 @@ impl BashTool {
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> ToolResult {
         const STREAM_LIMIT: usize = 1024 * 1024;
-        let args = vec![
-            "-NoLogo".to_owned(),
-            "-NoProfile".to_owned(),
-            "-NonInteractive".to_owned(),
-            "-Command".to_owned(),
-            command.to_owned(),
-        ];
         let result = self
             .executor
             .operation()
-            .execute_tool_command(
-                "powershell.exe",
-                &args,
+            .execute_powershell(
+                command,
                 &self.working_dir,
-                &std::collections::BTreeMap::new(),
-                None,
                 timeout_duration,
                 STREAM_LIMIT,
-                false,
                 memory,
             )
             .await;

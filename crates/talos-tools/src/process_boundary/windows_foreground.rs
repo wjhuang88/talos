@@ -194,9 +194,46 @@ impl Drop for CancelOnDrop {
 }
 
 impl OwnedCommandOperation {
+    /// Keep the original command-line admission even though the approved
+    /// source travels separately from the fixed UTF-8 setup on a finite pipe.
+    #[cfg(feature = "shell")]
+    pub(crate) async fn execute_powershell(
+        &self,
+        source: &str,
+        cwd: &std::path::Path,
+        deadline: Duration,
+        limit: usize,
+        memory: crate::process_memory::ProcessMemoryPolicy,
+    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
+        use std::os::windows::ffi::OsStrExt;
+
+        let program = super::resolve_windows_program("powershell.exe")?;
+        let options = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"];
+        let mut original: Vec<Vec<u16>> = vec![program.as_os_str().encode_wide().collect()];
+        original.extend(options.map(|option| option.encode_utf16().collect()));
+        let units: Vec<_> = source.encode_utf16().take(32_767).collect();
+        let len = units.len();
+        original.push(units);
+        super::windows_command_line::encode(&original)?;
+
+        let mut command = Self::tool_command(program, cwd, &Default::default())?;
+        command
+            .args(options)
+            .arg(include_str!("foreground.ps1").replace("__UNITS__", &len.to_string()));
+        self.execute_captured(
+            command,
+            Some(source.as_bytes().to_vec()),
+            deadline,
+            limit,
+            false,
+            memory,
+        )
+        .await
+    }
+
     /// Adapt shell-tool argv and inherited environment to the existing owned launcher.
     #[cfg(feature = "shell")]
-    // Keep each launch bound explicit at this adapter; both callers already resolve them.
+    // Keep each launch bound explicit at this adapter.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn execute_tool_command(
         &self,
@@ -211,8 +248,20 @@ impl OwnedCommandOperation {
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
         let executable = super::resolve_windows_program(program)?;
+        let mut command = Self::tool_command(executable, cwd, environment)?;
+        command.args(args);
+        self.execute_captured(command, input, deadline, limit, pipe_stdout, memory)
+            .await
+    }
+
+    #[cfg(feature = "shell")]
+    fn tool_command(
+        executable: std::path::PathBuf,
+        cwd: &std::path::Path,
+        environment: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Command, CommandFailure> {
         let mut command = Command::new(executable);
-        command.args(args).current_dir(cwd).env_clear();
+        command.current_dir(cwd).env_clear();
         // Check overrides before Windows compares the keys or merges aliases.
         super::windows_environment::validate_overrides(environment)?;
         let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
@@ -225,9 +274,24 @@ impl OwnedCommandOperation {
             }
         }
         command.envs(environment);
+        Ok(command)
+    }
+
+    #[cfg(feature = "shell")]
+    async fn execute_captured(
+        &self,
+        command: Command,
+        input: Option<Vec<u8>>,
+        deadline: Duration,
+        limit: usize,
+        pipe_stdout: bool,
+        memory: crate::process_memory::ProcessMemoryPolicy,
+    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
         let capture = Arc::new(ToolCapture {
             #[cfg(feature = "windows-shell-test-observer")]
-            stage: crate::windows_shell_test_observer::for_workspace(cwd),
+            stage: command
+                .get_current_dir()
+                .and_then(crate::windows_shell_test_observer::for_workspace),
             stdout: Mutex::new(talos_sandbox::CommandStream::new(limit, pipe_stdout)),
             stderr: Mutex::new(talos_sandbox::CommandStream::new(limit, false)),
             ..Default::default()
@@ -357,7 +421,7 @@ impl OwnedCommandOperation {
             environment,
             input.is_some(),
         )?;
-        // Only execute_tool_command supplies ToolCapture. Git and validation
+        // Only execute_captured supplies ToolCapture. Git and validation
         // also redirect streams, but retain their default console behavior.
         command.non_interactive_tool = capture.is_some();
         command.memory_bytes = memory_bytes;
