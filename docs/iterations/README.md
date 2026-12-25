@@ -14,6 +14,8 @@
 
 [SEARCH-001-M2-B](../backlog/active/SEARCH-001-M2-B-offline-wasm.md) / [I416](I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open.
 
+[SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) investigates independent external-effect observation under [#1392](https://github.com/wjhuang88/talos/issues/1392). Effective on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509). No live delegation.
+
 [SEARCH-001-M1](../backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 
 [I402](I402-chat-tool-identity.md) / [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / #1427 is **Complete** at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) ([#1440](https://github.com/wjhuang88/talos/pull/1440)). [Acceptance](I402-chat-tool-identity.md#acceptance-on-2026-12-21) covers tool identity and completed results after a failed continuation.
