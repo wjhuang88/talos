@@ -3,12 +3,13 @@
 //! Business logic (messages, streaming, queues) lives in `talos-conversation`.
 //! This module owns only input handling, approval overlay, and display state.
 
+use std::ops::Range;
 use std::time::{Duration, Instant};
 use unicode_segmentation::UnicodeSegmentation;
 
 use talos_conversation::{
-    CommandExecutionMode, CredentialResponseData, ModelPickerData, SessionPickerItem,
-    StatusSnapshot, TipKind,
+    CommandExecutionMode, CredentialResponseData, ImagePlacement, ModelPickerData,
+    SessionPickerItem, StatusSnapshot, TipKind, UserInput,
 };
 use talos_core::ApprovalChoice;
 
@@ -18,6 +19,25 @@ pub(crate) use crate::panel_state::{
 };
 
 pub(crate) const DOUBLE_CTRL_C_WINDOW: Duration = Duration::from_secs(2);
+
+// All labels occupy the same number of ASCII bytes. Renumbering or
+// acknowledging a slot must not move any other slot or the cursor.
+const CHECKING: &str = "[Checking]";
+const WAIT_FOR_IMAGES: &str = "Waiting for image validation. Press Enter when ready.";
+const _: () = assert!(talos_core::submission::MAX_SUBMISSION_IMAGE_COUNT < 10);
+
+#[derive(Debug)]
+struct ImageSlot {
+    id: u64,
+    start: usize,
+    ready: bool,
+}
+
+impl ImageSlot {
+    fn range(&self) -> Range<usize> {
+        self.start..self.start + CHECKING.len()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum ApprovalState {
@@ -49,6 +69,9 @@ pub(crate) struct Tip {
 pub(crate) struct TuiState {
     pub input_buffer: String,
     pub cursor_pos: usize,
+    images: Vec<ImageSlot>,
+    last_image_id: u64,
+    pub(crate) retired_images: Vec<u64>,
     pub ctrl_c_state: CtrlCState,
     pub should_exit: bool,
     pub approval_state: ApprovalState,
@@ -74,20 +97,18 @@ impl TuiState {
     }
 
     pub(crate) fn input_append_char(&mut self, ch: char) {
-        let byte_pos = self
-            .input_buffer
-            .char_indices()
-            .nth(self.cursor_pos)
-            .map(|(i, _)| i)
-            .unwrap_or(self.input_buffer.len());
-        self.input_buffer.insert(byte_pos, ch);
-        self.cursor_pos += 1;
+        self.input_append_str(ch.encode_utf8(&mut [0; 4]));
     }
 
     pub(crate) fn input_append_str(&mut self, text: &str) {
-        for ch in text.chars() {
-            self.input_append_char(ch);
+        let pos = self.cursor_byte_pos();
+        for image in &mut self.images {
+            if image.start >= pos {
+                image.start += text.len();
+            }
         }
+        self.input_buffer.insert_str(pos, text);
+        self.cursor_pos += text.chars().count();
     }
 
     pub(crate) fn input_paste(&mut self, text: &str) {
@@ -109,74 +130,208 @@ impl TuiState {
         }
     }
 
-    fn cursor_byte(&self) -> usize {
-        self.input_buffer
-            .char_indices()
-            .nth(self.cursor_pos)
-            .map_or(self.input_buffer.len(), |(offset, _)| offset)
+    pub(crate) fn has_images(&self) -> bool {
+        !self.images.is_empty()
     }
-    fn set_cursor_byte(&mut self, byte: usize) {
-        // Deleting a separator may join two regional indicators or combining
-        // sequences. Keep the cursor on a boundary in the resulting text too.
-        let boundary = if byte == self.input_buffer.len() {
-            byte
-        } else {
-            self.input_buffer
-                .grapheme_indices(true)
-                .map(|(start, _)| start)
-                .take_while(|start| *start <= byte)
-                .last()
-                .unwrap_or(0)
+
+    pub(crate) fn image_error(&mut self, text: &str) {
+        self.tip = Some(Tip {
+            kind: TipKind::Error,
+            text: text.to_owned(),
+            ttl: crate::app::tip_ttl(&TipKind::Error),
+            created_at: Instant::now(),
+        });
+    }
+
+    pub(crate) fn image_ranges(&self) -> impl Iterator<Item = Range<usize>> + '_ {
+        self.images.iter().map(ImageSlot::range)
+    }
+
+    pub(crate) fn begin_image(&mut self) -> Option<u64> {
+        if self.images.len() >= talos_core::submission::MAX_SUBMISSION_IMAGE_COUNT {
+            return None;
+        }
+        let id = self.last_image_id.checked_add(1)?;
+        self.last_image_id = id;
+        let start = self.cursor_byte_pos();
+        self.input_append_str(CHECKING);
+        let index = self.images.partition_point(|image| image.start < start);
+        self.images.insert(
+            index,
+            ImageSlot {
+                id,
+                start,
+                ready: false,
+            },
+        );
+        self.history_cursor = None;
+        self.draft_input.clear();
+        Some(id)
+    }
+
+    pub(crate) fn finish_image(&mut self, id: u64, attached: bool) {
+        let Some(index) = self.images.iter().position(|image| image.id == id) else {
+            return; // The user removed the slot while validation was pending.
         };
-        self.cursor_pos = self.input_buffer[..boundary].chars().count();
+        if attached {
+            self.images[index].ready = true;
+            self.renumber_images();
+        } else {
+            let range = self.images.remove(index).range();
+            self.erase(range);
+        }
     }
+
+    fn renumber_images(&mut self) {
+        if self
+            .tip
+            .as_ref()
+            .is_some_and(|tip| tip.text == WAIT_FOR_IMAGES)
+            && self.images.iter().all(|slot| slot.ready)
+        {
+            self.tip = None;
+        }
+        for (i, slot) in self.images.iter().filter(|slot| slot.ready).enumerate() {
+            self.input_buffer
+                .replace_range(slot.range(), &format!("[Image #{}]", i + 1));
+        }
+    }
+
+    pub(crate) fn restore_image_draft(
+        &mut self,
+        mut text: String,
+        images: &[ImagePlacement],
+    ) -> bool {
+        if !self.input_buffer.is_empty()
+            || self.slash_menu.is_open
+            || !matches!(self.approval_state, ApprovalState::Hidden)
+            || images.len() > talos_core::submission::MAX_SUBMISSION_IMAGE_COUNT
+            || images.iter().enumerate().any(|(i, image)| {
+                image.id > self.last_image_id
+                    || !text.is_char_boundary(image.offset)
+                    || images[..i]
+                        .iter()
+                        .any(|other| other.id == image.id || other.offset > image.offset)
+            })
+        {
+            return false;
+        }
+        for (i, image) in images.iter().enumerate() {
+            let start = image.offset + i * CHECKING.len();
+            text.insert_str(start, CHECKING);
+            self.images.push(ImageSlot {
+                id: image.id,
+                start,
+                ready: true,
+            });
+        }
+        self.cursor_pos = text.chars().count();
+        self.input_buffer = text;
+        self.renumber_images();
+        true
+    }
+
+    pub(crate) fn plain_input(&self) -> String {
+        let mut text = self.input_buffer.clone();
+        for slot in self.images.iter().rev() {
+            text.replace_range(slot.range(), "");
+        }
+        text
+    }
+
+    pub(crate) fn submission(&self) -> Result<UserInput, &'static str> {
+        if !self.has_images() {
+            return Ok(UserInput::Message(self.input_buffer.clone()));
+        }
+        if self.images.iter().any(|slot| !slot.ready) {
+            return Err(WAIT_FOR_IMAGES);
+        }
+        let text = self.plain_input();
+        if text.len() > talos_core::submission::MAX_SUBMISSION_ITEM_BYTES {
+            return Err("Message exceeds the text limit. Shorten it and retry.");
+        }
+        let images = self
+            .images
+            .iter()
+            .enumerate()
+            .map(|(i, slot)| ImagePlacement {
+                id: slot.id,
+                offset: slot.start - i * CHECKING.len(),
+            })
+            .collect();
+        Ok(UserInput::SubmitImages { text, images })
+    }
+
+    // Treat each synthetic label as one unit and segment the text between
+    // them independently. Combining marks must never consume a bracket.
+    fn edit_unit(&self, byte: usize) -> Range<usize> {
+        let mut start = 0;
+        let mut end = self.input_buffer.len();
+        for range in self.image_ranges() {
+            if byte < range.start {
+                end = range.start;
+                break;
+            }
+            if byte < range.end {
+                return range;
+            }
+            start = range.end;
+        }
+        self.input_buffer[start..end]
+            .grapheme_indices(true)
+            .find(|(i, cluster)| start + i + cluster.len() > byte)
+            .map_or(end..end, |(i, cluster)| {
+                start + i..start + i + cluster.len()
+            })
+    }
+
+    fn set_cursor_byte(&mut self, byte: usize) {
+        self.cursor_pos = self.input_buffer[..byte].chars().count();
+    }
+
+    fn erase(&mut self, range: Range<usize>) {
+        let cursor = self.cursor_byte_pos();
+        if let Some(i) = self
+            .images
+            .iter()
+            .position(|image| image.start == range.start)
+        {
+            self.retired_images.push(self.images.remove(i).id);
+        }
+        self.input_buffer.replace_range(range.clone(), "");
+        for image in &mut self.images {
+            if image.start >= range.end {
+                image.start -= range.len();
+            }
+        }
+        self.renumber_images();
+        // A deletion may join graphemes. A rejected pending slot may also
+        // be far from the current cursor.
+        let new_cursor = cursor - cursor.saturating_sub(range.start).min(range.len());
+        self.set_cursor_byte(self.edit_unit(new_cursor).start);
+    }
+
     pub(crate) fn input_backspace(&mut self) {
-        let cursor = self.cursor_byte();
-        if cursor == 0 {
-            return;
-        }
-        if let Some((start, cluster)) = self
-            .input_buffer
-            .grapheme_indices(true)
-            .find(|(start, cluster)| *start < cursor && start + cluster.len() >= cursor)
-        {
-            let end = start + cluster.len();
-            self.input_buffer.replace_range(start..end, "");
-            self.set_cursor_byte(start);
+        if let Some(byte) = self.cursor_byte_pos().checked_sub(1) {
+            self.erase(self.edit_unit(byte));
         }
     }
+
     pub(crate) fn input_delete(&mut self) {
-        let cursor = self.cursor_byte();
-        if let Some((start, cluster)) = self
-            .input_buffer
-            .grapheme_indices(true)
-            .find(|(start, cluster)| start + cluster.len() > cursor)
-        {
-            let end = start + cluster.len();
-            self.input_buffer.replace_range(start..end, "");
-            self.set_cursor_byte(start);
+        let byte = self.cursor_byte_pos();
+        if byte < self.input_buffer.len() {
+            self.erase(self.edit_unit(byte));
         }
     }
+
     pub(crate) fn input_cursor_left(&mut self) {
-        let cursor = self.cursor_byte();
-        let previous = self
-            .input_buffer
-            .grapheme_indices(true)
-            .map(|(start, _)| start)
-            .take_while(|start| *start < cursor)
-            .last()
-            .unwrap_or(0);
-        self.set_cursor_byte(previous);
+        if let Some(byte) = self.cursor_byte_pos().checked_sub(1) {
+            self.set_cursor_byte(self.edit_unit(byte).start);
+        }
     }
+
     pub(crate) fn input_cursor_right(&mut self) {
-        let cursor = self.cursor_byte();
-        let next = self
-            .input_buffer
-            .grapheme_indices(true)
-            .map(|(start, cluster)| start + cluster.len())
-            .find(|end| *end > cursor)
-            .unwrap_or(self.input_buffer.len());
-        self.set_cursor_byte(next);
+        self.set_cursor_byte(self.edit_unit(self.cursor_byte_pos()).end);
     }
 
     pub(crate) fn input_cursor_to_line_start(&mut self) {
@@ -199,13 +354,14 @@ impl TuiState {
     }
 
     pub(crate) fn input_clear(&mut self) {
+        self.retired_images
+            .extend(self.images.drain(..).map(|slot| slot.id));
         self.input_buffer.clear();
         self.cursor_pos = 0;
     }
 
     pub(crate) fn input_insert_command(&mut self, command: &str) {
-        self.input_buffer.clear();
-        self.cursor_pos = 0;
+        self.input_clear();
         self.input_append_str(command);
     }
 
@@ -618,7 +774,9 @@ impl TuiState {
     }
 
     pub(crate) fn input_submit(&mut self) -> String {
-        let content = self.input_buffer.clone();
+        // Recall preserves text without recreating attachments.
+        let content = self.plain_input();
+        self.images.clear(); // the submitted item owns these identities now
         if !content.is_empty() {
             self.record_history(&content);
         }
@@ -638,7 +796,7 @@ impl TuiState {
 
     /// Navigate to the previous (older) history entry (TUI-030).
     pub(crate) fn history_prev(&mut self) {
-        if self.input_history.is_empty() {
+        if self.has_images() || self.input_history.is_empty() {
             return;
         }
         match self.history_cursor {
@@ -654,6 +812,9 @@ impl TuiState {
 
     /// Navigate to the next (newer) entry or restore the draft (TUI-030).
     pub(crate) fn history_next(&mut self) {
+        if self.has_images() {
+            return;
+        }
         match self.history_cursor {
             None => {}
             Some(i) => {

@@ -1,6 +1,8 @@
 # COMPUTER-001: Managed Computer Use
 
-Status: Intake / Unclaimed
+Status: Complete
+
+Completion Commit: 0d67b7ae99e1594670087718ac096201abc9e12f
 
 **Type**: Epic (Architecture / API / Security / Product)
 **Source**: [GitHub Issue #1192](https://github.com/wjhuang88/talos/issues/1192)
@@ -21,18 +23,41 @@ Status: Intake / Unclaimed
 | Governance Claim PR | Not applicable |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-06 |
-| Handoff / Release Condition | Refine and select the first bounded child; no implementation until effective claim and decisions |
+| Implementation PR | None at aggregate level. Child H delivered host integration in #1483. |
+| Last Updated | 2026-12-23 |
+| Handoff / Release Condition | Aggregate only. All implementation claims closed in the child owners. See the revised scope and producer handoff below. |
 
+
+## Current acceptance on 2026-12-23
+
+The maintainer selected a working host path with isolated Linux acceptance. [I406](../../iterations/I406-direct-releases.md) closed #1189 with source transfer and direct language downloads. Earlier stage dependencies below are historical. Preserve all original criteria and receipts for handoff.
+
+- A–D delivered the study, v1, admission and simulator. [E](COMPUTER-001-E-cua-backend.md) and [F](COMPUTER-001-F-linux-backend.md) retain the standalone results and platform limits. [G](COMPUTER-001-G-product-composition.md) supplied the explicit product and SDK entry points. [Host acceptance](#host-acceptance-on-2026-12-23) covers the local package and observed recovery.
+- [H](COMPUTER-001-H-managed-session.md) / [I411](../../iterations/I411-computer-session.md) under #1481 delivered the live Computer carrier and Linux consumption in #1483. Use [ADR-155](../../decisions/155-computer-session.md). Require a reusable Rust session, actual isolated Linux execution with fresh targets and per-call consent, durable uncertainty and no replay. Keep the default runtime inactive.
+- The revised I handoff requires producer and consumer evidence for the same local package, a fresh isolated host run, working recovery, documented limitations and a recorded handoff. The maintainer assigned the formal GitHub release, its rollback, and new macOS and Windows device qualification to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Do not count those rows as verified here. The maintainer reserved Windows logoff for [#1267](https://github.com/wjhuang88/talos/issues/1267). [#1447](PLUGIN-003-publisher-trust.md) retains publisher work.
+
+## Host acceptance on 2026-12-23
+
+[PR #1483](https://github.com/wjhuang88/talos/pull/1483) at [`0d67b7ae`](https://github.com/wjhuang88/talos/commit/0d67b7ae99e1594670087718ac096201abc9e12f) and [plugin #149](https://github.com/wjhuang88/talos-plugins/pull/149) at [`6f1875ad`](https://github.com/wjhuang88/talos-plugins/commit/6f1875ad31f5ba5f1175eac65e18d8d593e7c2d7) satisfy the revised host scope. [I411](../../iterations/I411-computer-session.md#acceptance-on-2026-12-23) records the reviewed commits, validation, package digests and isolated installation. Use the [operator guide](../../reference/COMPUTER.md) for the optional Linux command or the [SDK guide](../../reference/RUNTIME-SDK-CONTRACT.md#local-computer-sessions-on-linux) for explicit composition.
+
+| Work | Result |
+|---|---|
+| A–D | Feasibility, v1 contract, permission checks and simulator are recorded under #1211, #1214, #1218 and #1219. |
+| [E](COMPUTER-001-E-cua-backend.md) and [F](COMPUTER-001-F-linux-backend.md) | The standalone results cover the specific operations and devices recorded in each owner. No new Windows or macOS integrated session is enabled. |
+| [G](COMPUTER-001-G-product-composition.md) and [H](COMPUTER-001-H-managed-session.md) | The installed Linux CLI used a selected local package for one turn with a loopback model. The isolated test driver answered a fresh terminal prompt for each operation. A lost reply after an actual write blocked restart until independent inspection and confirmation. Recovery never repeated the write. The same backend also ran embedded in Rust. Default registration stays off. |
+| I | The [producer handoff](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7983281789) records the local Linux scope. The receiving repository owns formal distribution, release rollback and fresh Windows and macOS qualification. The [2026-12-25 follow-up](COMPUTER-001-E-cua-backend.md#windows-logoff-on-2026-12-25) for #1267 verified standalone helper cleanup after real Windows logoff. Managed host logoff remains unverified. |
+
+The source build supports semantic observation and literal replacement. It has no live pixel capture or global input. The published v0.12.0-preview.4 predates the command. The original three-platform release requirements below remain as history. They were transferred, and no evidence here qualifies a public Computer release.
 
 ## Implementation handoff
 
-The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ownership-on-2026-12-16) identifies [talos-plugins #10](https://github.com/wjhuang88/talos-plugins/issues/10) as the destination for the existing [standalone helper](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md), platform backends, private tests, probes and producer workflows. Keep the public interface, runtime integration and [recovery acceptance](COMPUTER-001-G-product-composition.md) here. The existing assignments and device evidence remain valid. The [I406 handoff](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) transferred the helper workspace, probes and producer CI to the plugin repository. Live-device qualification and product composition remain open here.
+The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ownership-on-2026-12-16) identifies [talos-plugins #10](https://github.com/wjhuang88/talos-plugins/issues/10) as the destination for the existing [standalone helper](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md), platform backends, private tests, probes and producer workflows. Keep the public interface, runtime integration and [recovery acceptance](COMPUTER-001-G-product-composition.md) here. The existing assignments and device evidence remain valid. The [I406 handoff](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) transferred the helper workspace, probes and producer CI to the plugin repository. At the time of transfer, product composition and live device qualification were still open. See the [current result](#host-acceptance-on-2026-12-23).
 
-Use the [receiving workspace](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/computer/README.md) for the implementation. The earlier incubation path and projected #1189 stage numbers below describe the original plan. Source transfer does not qualify the carrier, native execution or product release. Keep the contract, permissions and integration gates here. Publisher trust and keys are deferred to [#1447](PLUGIN-003-publisher-trust.md).
+Use the [receiving workspace](https://github.com/wjhuang88/talos-plugins/blob/6f1875ad31f5ba5f1175eac65e18d8d593e7c2d7/computer/README.md#use-a-local-linux-session) for the implementation. The earlier incubation path and projected #1189 stage numbers below describe the original plan. Source transfer does not qualify the carrier, native execution or product release. Keep the contract, permissions and integration gates here. Publisher trust and keys are deferred to [#1447](PLUGIN-003-publisher-trust.md).
 
-## Goal and boundaries
+## Original goal and boundaries
+
+The following plan and dated handoffs preserve the original scope. Where the release, platform or carrier requirements differ, use the [2026-12-23 scope](#current-acceptance-on-2026-12-23) and [host acceptance](#host-acceptance-on-2026-12-23).
 
 Provide a Talos-owned, optional `computer` tool for authorized desktop observation and interaction on Windows, macOS and Linux; align with BrowserHost without importing backend-specific types. Maintain host functionality here and the extracted implementation in talos-plugins under the revised #1189 scope. SDK explicit host-supplied executors remain first-class after migration. Default runtime does not build or launch native desktop helpers, request OS permissions or disclose an unavailable tool.
 
@@ -80,11 +105,11 @@ User-facing docs: tool availability, consent and OS permission setup, supported 
 
 Required Reads: AGENTS.md; docs/sop/REQUIREMENT-INTAKE.md, NEW-FEATURE.md, AGENT-COLLABORATION.md, START-ITERATION.md, DOC-CHECK.md, LOCAL-DEV.md; ADR-027/072/073/086; docs/reference/I295-BROWSER-HOST-MIGRATION.md; PLUGIN-002 owner and #1189; WEB-007/#452 and #618/#683; HOST-TRUST-001 and #1033 as relevant. Upstream candidate references: https://github.com/trycua/cua/tree/main/libs/cua-driver and https://github.com/agent-sh/computer-use-linux (pin and inspect in A).
 
-Resume: A documentary feasibility completed through #1211 (I355). B contract delivered in #1214 and C host delivered in #1218. D mock helper delivered in #1219. I359 selects F on merge of #1222. Review Linux dependency and platform decisions before native implementation. E activates through I360 on merge of #1224. G–I and #1189 carrier/delivery gates remain open.
+At the original checkpoint, the feasibility study in A had passed through #1211 (I355). B contract delivered in #1214 and C host delivered in #1218. D mock helper delivered in #1219. I359 selects F on merge of #1222. Review Linux dependency and platform decisions before native implementation. E activates through I360 on merge of #1224. G–I and #1189 carrier/delivery gates remain open.
 
 ## State/Status Owners
 
-This owner is authoritative for the domain Epic; child owner documents will be created or reconciled before selection, not by editing the Epic claim into a child claim. PLUGIN-002 is authoritative for carrier/installation/cutover and release; WEB-007 owns browser-specific functional scope. No implementation is marked complete. Product Backlog, Board, issue register and #1192 mirror these owners. User direction on 2026-12-06 selects the development ordering and extraction approach, not an exception to dependency/security/ADR/release policy.
+This file owns the Epic. Execution and claim history belong to each child owner. The original intake gave PLUGIN-002 the distribution work and WEB-007 the Browser work. The [current handoff](#host-acceptance-on-2026-12-23) records the revised responsibilities. The Product Backlog, Board, issue register and #1192 mirror these owners. The development order selected on 2026-12-06 preserves the dependency, security, ADR and release requirements.
 
 ## Required Reads
 

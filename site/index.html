@@ -3,14 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Talos — A safety-first local coding agent for Rust developers</title>
-    <meta
-      name="description"
-      content="Talos is a Rust-native local coding agent with a safety-first runtime, explicit permissions, runtime Skills, MCP/RPC integration, and an embeddable runtime facade. Open source under Apache-2.0."
-    />
+    <title>Talos — An open-source coding agent for your terminal</title>
+    <meta name="description" content="Explore code, review Git changes, edit files and run tests in your terminal. Choose a model and decide which actions Talos can take." />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
     <script defer src="assets/site.js"></script>
@@ -20,176 +15,89 @@
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
         <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">Home</a>
-          <a href="install.html" data-nav-slug="install">Install</a>
-          <a href="docs.html" data-nav-slug="docs">Documentation</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a>
-          <a href="safety.html" data-nav-slug="safety">Safety</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a>
-          <a href="releases.html" data-nav-slug="releases">Releases</a>
-          <a href="zh/index.html">中文</a>
+          <a href="index.html" aria-current="page">Home</a>
+          <a href="install.html">Install</a>
+          <a href="docs.html">Guide</a>
+          <a href="capabilities.html">Features</a>
+          <a href="safety.html">Safety</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="releases.html">Releases</a>
         </nav>
+        <a class="talos-locale" href="zh/index.html" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <section class="talos-hero">
-        <p class="talos-hero__eyebrow">v0.12.0-preview.3 preview</p>
-        <h1>A safety-first local coding agent, written in Rust.</h1>
-        <p class="talos-hero__tagline">
-          Talos is a Rust-native local coding agent for developers who want a
-          runtime they can inspect, extend, and operate from their own machine.
-          It ships an interactive TUI, explicit permissions, runtime Skills,
-          MCP/RPC integration, and an embeddable runtime facade &mdash; with
-          the default core kept local and auditable.
-        </p>
-        <div class="talos-hero__cta">
-          <a class="talos-button talos-button--primary" href="install.html">
-            Install Talos
-          </a>
-          <a
-            class="talos-button talos-button--secondary"
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-          >
-            View on GitHub
-          </a>
+        <div>
+          <p class="talos-hero__eyebrow">Talos · Open source · Rust</p>
+          <h1>A coding agent for your terminal</h1>
+          <p class="talos-hero__tagline">Open Talos in your repository. Choose a model, trace a bug across files and review the fix before running tests.</p>
+          <div class="talos-hero__cta">
+            <a href="install.html" class="talos-button talos-button--primary">Install Talos</a>
+            <a href="docs.html#quick-start" class="talos-button talos-button--secondary">Quick start</a>
+          </div>
+          <p class="talos-platforms">macOS · Linux · Windows &nbsp; <a href="https://github.com/wjhuang88/talos">GitHub ↗</a></p>
         </div>
+        <figure class="talos-example">
+          <figcaption>Example · Review a change</figcaption>
+          <div><span>$</span> <code>talos</code></div>
+          <div><span>›</span> Read the staged diff. Which behavior changed? Cite the files. Leave them untouched.</div>
+          <div><span>›</span> Which test covers this change? Show me the command to run it.</div>
+        </figure>
       </section>
 
       <section>
-        <h2>Highlights</h2>
+        <h2>Three ways to start</h2>
         <div class="talos-cards">
-          <article class="talos-card">
-            <h3>Local-first by default</h3>
-            <p>
-              Interactive TUI, inline mode, and print mode for scripts and smoke
-              tests. No remote service required to start.
-            </p>
-          </article>
-          <article class="talos-card">
-            <h3>Explicit permission boundaries</h3>
-            <p>
-              File writes, deletes, Git writes, shell execution, network
-              actions, and MCP tools all route through the permission pipeline.
-            </p>
-          </article>
-          <article class="talos-card">
-            <h3>Rust-native core</h3>
-            <p>
-              Workspace-oriented crates with minimal runtime assumptions.
-              No Node.js or Python runtime is required to run Talos.
-            </p>
-          </article>
-          <article class="talos-card">
-            <h3>Embeddable runtime facade</h3>
-            <p>
-              The <code>talos-runtime</code> crate lets Rust projects construct
-              a safe in-process agent runtime without depending on Talos
-              CLI/TUI crates.
-            </p>
-          </article>
-          <article class="talos-card">
-            <h3>Durable sessions and memory</h3>
-            <p>
-              SQLite-backed session history, search, branch/fork support,
-              semantic memory consolidation, and retention previews.
-            </p>
-          </article>
-          <article class="talos-card">
-            <h3>Extensible surface</h3>
-            <p>
-              MCP stdio tools, hooks, JSON-RPC, project-governance status, and
-              explicit local read-only WASM packages. Add Rust or Python from GitHub Releases
-              for future sessions. Both languages can run together.
-            </p>
-          </article>
+          <div class="talos-card">
+            <h3>Trace a change</h3>
+            <p>Find where an option is parsed, which functions use it and which tests cover it. Follow file paths back to the source.</p>
+            <a href="capabilities.html#tools">Explore the tools →</a>
+          </div>
+          <div class="talos-card">
+            <h3>Fix a failing test</h3>
+            <p>Start with a failing case, review the proposed edit and run just the test that reproduces the bug.</p>
+            <a href="docs.html#quick-start">Run a test →</a>
+          </div>
+          <div class="talos-card">
+            <h3>Pick up where you left off</h3>
+            <p>Reopen the last chat with <code>talos --continue</code>. Fork a conversation to weigh a different approach.</p>
+            <a href="docs.html#sessions">Manage sessions →</a>
+          </div>
         </div>
       </section>
 
       <section>
-        <h2>Preview features</h2>
-        <p>
-          <span class="talos-pill talos-pill--shipped">Available in v0.12.0-preview.3</span>
-          TUI, inline, and print execution modes; parameterless provider/model
-          pickers, compatible-provider registration and model discovery; explicit
-          local image attachments for confirmed vision-capable models; local provider
-          configuration with masked secrets; built-in coding tools with permission gating;
-          session storage, search, cleanup, maintenance, memory consolidation,
-          and exploration ingestion; runtime Skills from
-          <code>.talos/skills/</code>, <code>~/.talos/skills/</code>, and
-          inherited parent <code>.talos/skills/</code>, plus shared
-          <code>~/.agents/skills/</code> discovery enabled by default; MCP stdio tools and
-          JSON-RPC infrastructure; explicit local read-only WASM packages
-          selected with <code>--plugin DIRECTORY</code>; and the initial
-          <code>talos-runtime</code> embeddable facade.
-        </p>
-        <p>
-          <span class="talos-pill talos-pill--research">Not shipped yet</span>
-          A stable 1.0 SDK guarantee for the embeddable runtime facade,
-          broader dotagents compatibility beyond shared Skills discovery,
-          remote web control, browser automation, web approvals and web
-          write/action routes, unattended plugin installation, automatic activation,
-          write-capable plugins and a plugin marketplace, PDF/Office document extraction
-          beyond the current web/fetch foundations, and remote or P2P session
-          control. See the <a href="roadmap.html">Roadmap</a> for the
-          full shipped / planned / research split.
-        </p>
+        <h2>Make it work with your project</h2>
+        <dl class="talos-paths">
+          <dt><a href="docs.html#models">Choose a model</a></dt>
+          <dd>Connect OpenAI, Anthropic or a compatible gateway. A remote model may receive your prompts, project excerpts and tool results.</dd>
+          <dt><a href="safety.html#permissions">Review permissions</a></dt>
+          <dd>Talos runs locally. Check the command, file path or network destination when it asks for approval.</dd>
+          <dt><a href="capabilities.html#skills">Reuse your workflow</a></dt>
+          <dd>Save a review checklist as a Skill, or <a href="capabilities.html#mcp">connect an MCP server</a> to give Talos access to tools your team already uses.</dd>
+        </dl>
       </section>
 
-      <section>
-        <h2>Where to go next</h2>
-        <ul>
-          <li>
-            <a href="docs.html">Documentation</a> &mdash; one place to learn
-            setup, operation, extensions, boundaries, and troubleshooting.
-          </li>
-          <li>
-            <a href="install.html">Install</a> &mdash; pick the install path
-            for your platform and verify the archive layout.
-          </li>
-          <li>
-            <a href="capabilities.html">Capabilities</a> &mdash; the built-in
-            tools, slash commands, Skills, and MCP integration.
-          </li>
-          <li>
-            <a href="safety.html">Safety</a> &mdash; the permission posture,
-            the sandbox boundary, and the secret-masking boundary.
-          </li>
-          <li>
-            <a href="releases.html">Releases</a> &mdash; the preview,
-            download verification, and the link to the
-            full release history on GitHub.
-          </li>
-        </ul>
+      <section class="talos-callout talos-callout--info">
+        <h2>Which version should I install?</h2>
+        <p>Start with <a href="install.html#stable">stable v0.11.7</a>, the installer default. To drop images into a message, download language packages or try Computer, <a href="install.html#preview">install v0.12.0-preview.5</a>.</p>
+        <p><a href="releases.html">Compare releases</a> &nbsp;·&nbsp; <a href="install.html#source">Build from main</a></p>
       </section>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >Source docs</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
         </div>
       </div>
     </footer>

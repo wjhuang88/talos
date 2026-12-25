@@ -9,6 +9,7 @@ mod read_auto;
 mod sandbox_command_binding;
 mod save_url_auto;
 mod search_disposition;
+mod session_computer;
 mod todo_auto;
 mod tool_failures;
 mod write_auto;
@@ -563,6 +564,7 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                 crate::prepared_execution::OriginalArguments::Browser(
                     talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
                 ),
+                None,
             )
             .await;
         assert_eq!(first.output.result.is_error, denied);
@@ -577,6 +579,7 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                         talos_core::tool::BrowserRawArguments::parse_original("{}")
                             .expect("arguments"),
                     ),
+                    None,
                 )
                 .await;
             assert!(replay.output.result.is_error);

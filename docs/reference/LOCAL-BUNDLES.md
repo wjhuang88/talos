@@ -1,6 +1,6 @@
 # Manage local Bundles offline
 
-Use Talos v0.12.0-preview.3 before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
+Use Talos v0.12.0-preview.5 before or after [single-language download](LANGUAGE-DOWNLOAD.md) or [offline installation](OFFLINE-BUNDLES.md). The v0.11.7 release predates discovery and policy editing. The following commands work before model setup.
 
 ```sh
 talos bundle list
@@ -35,12 +35,14 @@ Either command works independently. Both print the same report for the same byte
 
 The commands reject a different target, final symlink, wrong suffix, inconsistent executable header or damaged payload. A failure returns nonzero without a success report. Check the build and [manifest](../decisions/136-native-tbnd-inspection.md#manifest) before retrying. Use the [Kit guide](../../crates/talos-plugin-testkit/README.md#inspect-a-native-archive) for the target list and limits. Static checks cannot establish publisher trust or runtime compatibility. Native packages cannot be installed with the language installer. Inspection bypasses the store and works offline before model setup.
 
+The [Computer session](COMPUTER.md) in this preview accepts one trusted local package on Linux, Windows x64 MSVC and both Mac architectures. The standalone command requires the matching package, an independent digest and an application PID. In TUI chat, `/computer enable` also offers a [matching Linux download](COMPUTER.md#linux-downloads) on x86_64 and ARM64 musl and on x86_64 GNU. Inspection, storage and download leave Computer disabled. Choose an application, confirm setup and approve each operation separately.
+
 To keep an archive from a signed repository, follow [Store a native Bundle](OFFLINE-BUNDLES.md#store-a-native-bundle).
 Only `inspect-native` lets you specify a different target. Installation chooses the running build automatically.
 
 ## Check recorded helper messages
 
-Use `talos bundle check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.3. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
+Use `talos bundle check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.5. Follow the [recording example](HELPER-PROTOCOL.md) to compare the same bytes with the standalone Kit. A missing reply after a request yields `helper reply indeterminate`. Preserve the original evidence and investigate the outcome before any further action. This command only reads the named recording.
 
 ## Read the report
 
@@ -107,7 +109,7 @@ the task. Close or switch tasks to release the pinned versions and choose again.
 
 ## Choose an installed language
 
-Use v0.12.0-preview.3 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
+Use v0.12.0-preview.5 or a source build with a trusted clock, private local storage, working advisory locks and atomic rename. Install the [single-language packages](LANGUAGE-DOWNLOAD.md#use-github-releases) first. Run these read-only commands for the languages you want. They need no model, network or repository checkout.
 
 ```sh
 talos bundle session rust

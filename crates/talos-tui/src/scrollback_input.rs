@@ -140,26 +140,27 @@ pub(crate) fn build_input_text_with_max_height(
     let total_rows = content_rows.max(cursor_row.saturating_add(1));
     let visible_rows = total_rows.saturating_sub(scroll_offset).min(max_height) as usize;
     let mut visual_lines = Vec::with_capacity(total_rows as usize);
-    let mut current_line = String::new();
+    let mut start = 0;
     let mut used = 0u16;
 
-    for ch in buffer.chars() {
+    for (i, ch) in buffer.char_indices() {
         if ch == '\n' {
-            visual_lines.push(std::mem::take(&mut current_line));
+            visual_lines.push(start..i);
+            start = i + 1;
             used = 0;
             continue;
         }
 
         let char_width = UnicodeWidthChar::width(ch).unwrap_or(0) as u16;
         if used.saturating_add(char_width) > width && used > 0 {
-            visual_lines.push(std::mem::take(&mut current_line));
+            visual_lines.push(start..i);
+            start = i;
             used = 0;
         }
-        current_line.push(ch);
         used = used.saturating_add(char_width);
     }
-    visual_lines.push(current_line);
-    visual_lines.resize(total_rows as usize, String::new());
+    visual_lines.push(start..buffer.len());
+    visual_lines.resize(total_rows as usize, buffer.len()..buffer.len());
 
     let mut lines = Vec::with_capacity(visible_rows);
     for (line_index, line) in visual_lines
@@ -175,7 +176,22 @@ pub(crate) fn build_input_text_with_max_height(
         } else {
             Span::raw(prefix)
         };
-        lines.push(Line::from(vec![prefix_span, Span::raw(line)]));
+        let mut spans = vec![prefix_span];
+        for (piece, marked) in
+            crate::inline_images::runs(&buffer[line.clone()], line.start, state.image_ranges())
+        {
+            spans.push(if marked {
+                Span::styled(
+                    piece.to_owned(),
+                    Style::default()
+                        .fg(semantic::PREFIX_USER)
+                        .add_modifier(ratatui::style::Modifier::BOLD),
+                )
+            } else {
+                Span::raw(piece.to_owned())
+            });
+        }
+        lines.push(Line::from(spans));
     }
 
     Text::from(lines)

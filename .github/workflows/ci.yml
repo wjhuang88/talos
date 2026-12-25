@@ -41,6 +41,7 @@ jobs:
       full_validation: ${{ steps.classify.outputs.full_validation }}
       reason: ${{ steps.classify.outputs.reason }}
       checkpoint_fixture: ${{ steps.classify.outputs.checkpoint_fixture }}
+      computer_host: ${{ steps.classify.outputs.computer_host }}
 
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +75,20 @@ jobs:
           if git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- Cargo.toml Cargo.lock rust-toolchain.toml .cargo \
               crates/ .github/workflows/ci.yml; then
             echo "checkpoint_fixture=compact" >> "${GITHUB_OUTPUT}"
+          fi
+
+          # Exercise the installed Computer host only for relevant PRs. Do
+          # not download or run prebuilt executables from another workflow.
+          if ! git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- \
+              Cargo.toml Cargo.lock rust-toolchain.toml .cargo .github/workflows/ci.yml \
+              scripts/accept_computer_host.py crates/talos-{cli,tools,plugin}/Cargo.toml \
+              crates/talos-cli/src/{computer.rs,computer,session_transition.rs,tui_runtime_builder.rs,tui_bridge/bundles.rs} \
+              crates/talos-cli/src/{bundle.rs,bundle/computer.rs,bundle/transport.rs,bundle/transport,diagnostics.rs} \
+              crates/talos-cli/tests/computer_entry.rs crates/talos-tools/tests/computer_musl.rs \
+              crates/talos-{agent,core,tui}/src/{computer*,session_computer*} \
+              crates/talos-tools/src/{computer_host.rs,computer_host,process_boundary.rs,process_boundary/computer.rs} \
+              crates/talos-plugin/src/archive{.rs,/}; then
+            echo "computer_host=true" >> "$GITHUB_OUTPUT"
           fi
 
           classifier="$(mktemp)"
@@ -223,6 +238,164 @@ jobs:
       - name: Dependency audit parity (offline)
         if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
         run: bash scripts/test_dependency_audit.sh
+
+  computer-host:
+    name: Computer host (${{ matrix.target }})
+    needs: [governance, classify-changes]
+    if: needs.classify-changes.outputs.computer_host == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc }
+          - { runner: macos-15, target: aarch64-apple-darwin }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      SOURCE: '90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - name: Check isolated feature and install the host
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p talos-tools --no-default-features --features computer-helper --lib -- computer_host:: process_boundary::computer:: process_boundary::native_inventory::
+          cargo test --locked -p talos-plugin --features archive --lib archive::native
+          cargo test --locked -p talos-cli --bin talos computer
+          cargo test --locked -p talos-cli --test computer_entry
+          cargo install --debug --locked --path crates/talos-cli --target-dir target --root target/installed --bin talos
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Provide a disposable Windows test terminal
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'pywinpty==3.1.2 --hash=sha256:980af688956fe78c87882682732e6eea45aa0b8d10a9628812e95878264d5204' > "$RUNNER_TEMP/terminal.txt"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/terminal.txt"
+      - uses: actions/checkout@v4
+        with:
+          repository: wjhuang88/talos-plugins
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+          path: target/computer-producer
+      - name: Build the pinned peer and exercise private no-device sessions
+        env:
+          # The pinned producer compares cargo tree output with a plain-text notice inventory.
+          CARGO_TERM_COLOR: never
+          COMPUTER_TARGET: ${{ matrix.target }}
+        run: python -B scripts/accept_computer_host.py
+
+  computer-linux:
+    name: Computer download (${{ matrix.target }})
+    needs: [governance, classify-changes]
+    if: needs.classify-changes.outputs.computer_host == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      COMPUTER_TARGET: ${{ matrix.target }}
+      SOURCE: 'ae68a51c2d2ead362f6be0d9b8b3b11dab55cda1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          save-if: false
+      - name: Install Linux target compiler
+        run: sudo apt-get update && sudo apt-get install -y musl-tools pkg-config dbus-daemon
+      - name: Verify host diagnostics and a release attachment as data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)-unknown-linux-musl" = "$COMPUTER_TARGET"
+          export "CC_${COMPUTER_TARGET//-/_}=musl-gcc"
+          asset="talos-computer-0.1.0-$COMPUTER_TARGET.tbnd"
+          export TALOS_TEST_COMPUTER_TBND="$RUNNER_TEMP/$asset"
+          curl --fail --silent --show-error --location --max-redirs 1 --proto '=https' \
+            --max-time 45 --max-filesize 1500000 --output "$TALOS_TEST_COMPUTER_TBND" \
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.1.0-linux-musl/$asset"
+          sha256sum "$TALOS_TEST_COMPUTER_TBND"
+          cargo test --locked --target "$COMPUTER_TARGET" -p talos-cli --test computer_entry
+          cargo test --locked --target "$COMPUTER_TARGET" -p talos-cli --features plugin-acceptance \
+            --bin talos -- bundle::computer:: bundle::transport::tests::github::computer:: \
+            --color never | tee "$RUNNER_TEMP/computer-download.log"
+          grep -F 'real_computer_asset_through_release_redirect_and_offline_reuse ... ok' "$RUNNER_TEMP/computer-download.log"
+      - uses: actions/checkout@v4
+        with:
+          repository: wjhuang88/talos-plugins
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+          path: target/computer-producer
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Rebuild the pinned musl helper locally for the GNU consumer
+        working-directory: target/computer-producer
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          python -B scripts/test_computer_fixture.py "$COMPUTER_TARGET" --session
+          helper="computer/target/$COMPUTER_TARGET/release/talos-computer-helper"
+          cargo run --locked -p talos-plugin-package -- computer "$COMPUTER_TARGET" \
+            "$helper" "$RUNNER_TEMP/local-computer.tbnd"
+          sha256sum "$RUNNER_TEMP/local-computer.tbnd"
+      - name: Select the local build from GNU and supervise a private no-device session
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p talos-plugin --features archive --lib archive::native::
+          export TALOS_TEST_LOCAL_COMPUTER_TBND="$RUNNER_TEMP/local-computer.tbnd"
+          cargo test --locked -p talos-tools --no-default-features \
+            --features computer-helper,plugin-acceptance --test computer_musl \
+            --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/computer-test.jsonl"
+          # The embedding process must start without inheritable runner or build descriptors.
+          dbus-run-session -- python -B - "$RUNNER_TEMP/computer-test.jsonl" <<'PY' | tee "$RUNNER_TEMP/computer-gnu.log"
+          import json, subprocess, sys
+          with open(sys.argv[1]) as records:
+              test, = (row["executable"] for row in map(json.loads, records)
+                       if row["reason"] == "compiler-artifact" and row["target"]["kind"] == ["test"]
+                       and row["target"]["name"] == "computer_musl")
+          subprocess.run([test, "--nocapture", "--color", "never"], check=True,
+                         close_fds=True, stdin=subprocess.DEVNULL, timeout=90)
+          PY
+          grep -F "PASS $(uname -m)-unknown-linux-gnu selected $COMPUTER_TARGET " "$RUNNER_TEMP/computer-gnu.log"
 
   macos-plugins:
     name: macOS language plugins

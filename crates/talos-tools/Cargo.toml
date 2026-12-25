@@ -9,6 +9,7 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
+computer-helper = ["computer", "dep:windows-sys", "dep:objc2-core-graphics", "dep:objc2-core-foundation", "tokio/fs", "dep:libc", "dep:talos-sandbox", "tokio/io-util", "tokio/process", "tokio/rt", "dep:talos-plugin", "dep:tempfile", "dep:uuid", "dep:rustix", "rustix/process"]
 computer = ["dep:image", "dep:tokio-util", "tokio/macros", "tokio/sync", "tokio/time"]
 windows-shell-test-observer = ["shell"]
 project-management = ["dep:talos-conversation", "dep:talos-permission", "dep:talos-sandbox", "dep:tokio-util", "dep:windows-sys", "tokio/rt", "tokio/macros", "tokio/time", "tokio/fs", "tokio/io-util", "tokio/process"]
@@ -72,13 +73,15 @@ coding = [
 ]
 
 [dependencies]
+talos-plugin = { version = "0.12.0-preview.5", path = "../talos-plugin", features = ["archive"], optional = true }
+tempfile = { version = "3", optional = true }
 rmcp = { version = "=3.15.0", default-features = false, optional = true }
-talos-conversation = { version = "0.12.0-preview.3", path = "../talos-conversation", optional = true }
+talos-conversation = { version = "0.12.0-preview.5", path = "../talos-conversation", optional = true }
 tokio-util = { version = "0.7.19", features = ["rt"], optional = true }
-talos-core = { version = "0.12.0-preview.3", path = "../talos-core" }
-talos-permission = { version = "0.12.0-preview.3", path = "../talos-permission", optional = true }
-talos-text = { version = "0.12.0-preview.3", path = "../talos-text" }
-talos-sandbox = { version = "0.12.0-preview.3", path = "../talos-sandbox", optional = true }
+talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }
+talos-permission = { version = "0.12.0-preview.5", path = "../talos-permission", optional = true }
+talos-text = { version = "0.12.0-preview.5", path = "../talos-text" }
+talos-sandbox = { version = "0.12.0-preview.5", path = "../talos-sandbox", optional = true }
 async-trait = "0.1.92"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
@@ -114,6 +117,10 @@ cap-std = { version = "4.0.3", default-features = false, optional = true }
 rustix = { version = "1.1.4", features = ["fs"], optional = true }
 libc = { version = "0.2", optional = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["std", "CGSession"], optional = true }
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFDictionary", "CFNumber", "CFString"], optional = true }
+
 [target.'cfg(windows)'.dependencies]
 same-file = { version = "=1.0.6", optional = true }
 windows-sys = { version = "0.61.2", optional = true, features = [
@@ -124,14 +131,19 @@ windows-sys = { version = "0.61.2", optional = true, features = [
     "Win32_System_IO",
     "Win32_System_JobObjects",
     "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
 ] }
 
 [dev-dependencies]
 gix-attributes = { version = "=0.37.1", default-features = false }
 jsonschema = { version = "0.58.6", default-features = false }
-talos-plugin = { version = "0.12.0-preview.3", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
-talos-permission = { version = "0.12.0-preview.3", path = "../talos-permission" }
+talos-plugin = { version = "0.12.0-preview.5", path = "../talos-plugin", features = ["wasm", "code-intelligence"] }
+talos-permission = { version = "0.12.0-preview.5", path = "../talos-permission" }
 tempfile = "3"
 tokio = { version = "1.53.1", features = ["fs", "macros", "rt", "rt-multi-thread", "test-util"] }
 rcgen = { version = "0.14.5", default-features = false, features = ["crypto", "pem", "ring"] }
@@ -140,6 +152,10 @@ tokio-rustls = "0.26.4"
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_ProcessSnapshotting", "Win32_UI_WindowsAndMessaging"] }
+
+[[test]]
+name = "computer_musl"
+required-features = ["computer-helper", "plugin-acceptance"]
 
 [[test]]
 name = "installed_language_plugins"

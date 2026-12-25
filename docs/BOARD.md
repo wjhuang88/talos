@@ -1,3 +1,17 @@
+[COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
+
+[OHOS-001](backlog/active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](backlog/active/OHOS-001-build-support.md#required-reads).
+
+[TOOL-032](backlog/active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](iterations/I419-command-utf8.md) · In Progress / Claimed on merge of #1520. [Required reads](backlog/active/TOOL-032-windows-powershell-output.md#required-reads).
+
+[TOOL-033](backlog/active/TOOL-033-utf8-capture-boundaries.md) / [#1517](https://github.com/wjhuang88/talos/issues/1517) · UTF-8 at shell and exec capture boundaries. [I419](iterations/I419-command-utf8.md) · In Progress / Claimed on merge of #1520. [Required reads](backlog/active/TOOL-033-utf8-capture-boundaries.md#required-reads).
+
+[COMPUTER-004](backlog/active/COMPUTER-004-musl-download.md) / [#1496](https://github.com/wjhuang88/talos/issues/1496) · [I415](iterations/I415-computer-musl.md) is **Complete** in [#1498](https://github.com/wjhuang88/talos/pull/1498) at [`e3a2384b`](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). Request the matching Linux musl package with `/computer enable`. [Required reads](backlog/active/COMPUTER-004-musl-download.md#required-reads).
+
+[COMPUTER-003](backlog/active/COMPUTER-003-platform-host.md) / [#1492](https://github.com/wjhuang88/talos/issues/1492) · [I413](iterations/I413-computer-platforms.md) is **Complete** in [#1494](https://github.com/wjhuang88/talos/pull/1494) at [`83d4262f`](https://github.com/wjhuang88/talos/commit/83d4262f34b5f5420d242d95e79df95a6f90d1c6). Select a local Computer package on Windows or macOS in CLI and TUI. [Required reads](backlog/active/COMPUTER-003-platform-host.md#required-reads).
+
+[COMPUTER-002](backlog/active/COMPUTER-002-tui-session.md) / [#1486](https://github.com/wjhuang88/talos/issues/1486) · [I412](iterations/I412-tui-computer.md) is **Complete** for Linux x86_64 GNU in [#1490](https://github.com/wjhuang88/talos/pull/1490) at [`78570d5a`](https://github.com/wjhuang88/talos/commit/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e). Choose a Linux application and approve Computer operations in ordinary TUI chat. [Required reads](backlog/active/COMPUTER-002-tui-session.md#required-reads).
+
 [SESSION-012](backlog/active/SESSION-012-reopen-parallel-tools.md) / [#1463](https://github.com/wjhuang88/talos/issues/1463) is **Complete** in [I408](iterations/I408-reopen-parallel-tools.md). [#1468](https://github.com/wjhuang88/talos/pull/1468) merged at [`2b3e3724`](https://github.com/wjhuang88/talos/commit/2b3e37245361d02818120a70f8d81fbd94fe1cd3). Reopened sessions retain recorded calls and results without replay.
 
 [I390](iterations/I390-rmcp-upgrade.md) completed in [#1397](https://github.com/wjhuang88/talos/pull/1397) at `bae81dce` under claim #1395. The workspace and both external fixtures use rmcp 3.15.0.
@@ -5,6 +19,14 @@
 [PROVIDER-009](backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / [#1427](https://github.com/wjhuang88/talos/issues/1427) is **Complete** in [I402](iterations/I402-chat-tool-identity.md#acceptance-on-2026-12-21). [#1440](https://github.com/wjhuang88/talos/pull/1440) merged at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929). Chat Completions preserves tool IDs and names across empty continuations.
 
 [SEARCH-001-M](backlog/active/SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392) is in Intake and unclaimed under #624. Reuse #1189 for delivery. No provider or network authorization.
+
+[SEARCH-001-M2-A](backlog/active/SEARCH-001-M2-A-offline-contract.md) / [I414](iterations/I414-search-offline-contract.md) completed offline Search contract verification under [#1392](https://github.com/wjhuang88/talos/issues/1392). Implemented in [#1499](https://github.com/wjhuang88/talos/pull/1499). No live delegation.
+
+[SEARCH-001-M2-B](backlog/active/SEARCH-001-M2-B-offline-wasm.md) / [I416](iterations/I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open.
+
+[SEARCH-001-M2-C](backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](iterations/I417-search-offline-observation.md) investigates independent external-effect observation under [#1392](https://github.com/wjhuang88/talos/issues/1392). Effective on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509). No live delegation.
+
+[SEARCH-001-M1](backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 
 [TOOL-031](backlog/active/TOOL-031-redirect-confirmation.md) / [#1389](https://github.com/wjhuang88/talos/issues/1389) is **Complete** in [#1404](https://github.com/wjhuang88/talos/pull/1404) at [`79dbe4e6`](https://github.com/wjhuang88/talos/commit/79dbe4e6ebc1bdd1d5d2f9dde4a73a7f5934f31e). Each ordinary tool HTTP 302 requires a fresh user decision. Official package downloads keep their own policy. [I391 verification](iterations/I391-confirm-http-redirect.md#acceptance-on-2026-12-18).
 
@@ -52,7 +74,11 @@
 
 [I381](iterations/I381-tool-failure-feedback.md) / [AGENT-005](backlog/active/AGENT-005-deterministic-tool-failures.md) / #1346 completed in [#1352](https://github.com/wjhuang88/talos/pull/1352) at `121567a2`. The threshold result explains the failure and the model can recover in the same turn.
 
-[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / #1277 — Intake / Unclaimed.
+[WORKSPACE-001](backlog/active/WORKSPACE-001.md) / #1487 — Intake / Unclaimed.
+
+[DESKTOP-EXTRACT-001](backlog/active/DESKTOP-EXTRACT-001.md) / #1479 — Intake / Unclaimed.
+
+[TUI-063 inline attachment markers](backlog/active/TUI-063-inline-attachment-markers.md) / [#1277](https://github.com/wjhuang88/talos/issues/1277) is **Complete** in [I410](iterations/I410-inline-attachment-markers.md). [#1482](https://github.com/wjhuang88/talos/pull/1482) merged at [`2a11183f`](https://github.com/wjhuang88/talos/commit/2a11183fa318713ff6ca6fc4070b706466d29750). The TUI keeps text and numbered images in order. Reopening a session restores the labels only.
 
 ## v0.11.7 / #1252
 
@@ -62,7 +88,7 @@
 
 [I356 desktop executor contract](backlog/active/COMPUTER-001-B-domain-contract.md) — COMPUTER-001-B complete; implementation merged in #1214.
 
-## COMPUTER-001 / #1192 and PLUGIN-002 / #1189 — parallel intake
+## COMPUTER-001 / #1192 — managed computer use
 
 [PLUGIN-002-C](backlog/active/PLUGIN-002-C-language-archive.md) / I365 completed #1291 (257f805c8) for offline portable language ZIP validation under #1189.
 
@@ -92,7 +118,7 @@
 
 [PLUGIN-002-B Test Kit binary distribution](backlog/active/PLUGIN-002-B-testkit-distribution.md) is Complete at `bd9248f79`. [v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) includes five verified Kit binaries. [Plugin CI](https://github.com/wjhuang88/talos-plugins/actions/runs/50249060028) passed with the pinned Linux Kit. See I406 for the later migration.
 
-[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192): Intake / Unclaimed. [A feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md): Complete in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) is **Complete** for [direct language delivery and source transfer](backlog/active/PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22). Real Computer integration and device acceptance remain with #1192. Publisher trust is deferred to #1447 and platform selection to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
+[Computer owner](backlog/active/COMPUTER-001-managed-computer-use.md) / [#1192](https://github.com/wjhuang88/talos/issues/1192) is **Complete** for the agreed Linux host scope. [H](backlog/active/COMPUTER-001-H-managed-session.md) / [I411](iterations/I411-computer-session.md) completed in [#1483](https://github.com/wjhuang88/talos/pull/1483) at `0d67b7ae`. The installed CLI passed isolated Linux interaction and recovery checks. A Rust application exercised the backend in process. [Feasibility](backlog/active/COMPUTER-001-A-upstream-feasibility.md) completed in I355 (#1211). [PLUGIN-002](backlog/active/PLUGIN-002-official-bundle-delivery.md) / [#1189](https://github.com/wjhuang88/talos/issues/1189) is **Complete** for [direct language delivery and source transfer](backlog/active/PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22). Formal release and new macOS and Windows device acceptance belong to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). Publisher trust is deferred to #1447 and platform selection to [plugin #81](https://github.com/wjhuang88/talos-plugins/issues/81).
 
 ## HOST-TRUST-001 / #1154 — external native-program trust research
 
@@ -270,9 +296,9 @@ is a proposal, not an activated repair. Owner statuses and manual/native residua
 
 [STORE-002](backlog/active/STORE-002-storage-capability-contracts.md) / [I328](iterations/I328-store-002-default-local-composition.md) / [#670](https://github.com/wjhuang88/talos/issues/670): governance #955 effective; [implementation #956](https://github.com/wjhuang88/talos/pull/956) merged **Completion Commit `a28c1cccebad71eb5785d149129a640ceec3d098`**, [exact-head CI #4339](https://github.com/wjhuang88/talos/actions/runs/44040504951) **8/8 Success**, independent API/protected review and merge CAS. **I328 E Complete / Closed**, released E owner; opt-in local-default Session/Pending/Todo/Memory/Evolution/Exploration selection only. No Host/SDK/default/SQL/schema/format change. Parent #670 stays **Open for F**, not fully Complete; #897 E2/E3 requires a separate effective Host implementation claim, not implicitly activated.
 
-## I409 / ARCH-035 E4 — cross-host acceptance
+## I409 / ARCH-035 E4 — Complete / Closed
 
-[I409](iterations/I409-arch-035-e4-cross-host-acceptance.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I409 E4 Active / Claimed under #1466 on merge only. Cross-host acceptance for #897. Keep #897 open until verified closeout.
+[I409](iterations/I409-arch-035-e4-cross-host-acceptance.md) / [#897](https://github.com/wjhuang88/talos/issues/897). I409 E4 and ARCH-035 Complete / Closed at `dd681309` (#1474). No dependent activation or Desktop extraction.
 
 ## I407 / ARCH-035 E3b — Complete / Closed
 
@@ -476,7 +502,8 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 | I297 Provider default retry and dispatch window / PROVIDER-007 | Complete / Closed | [I297](iterations/I297-provider-default-retry-and-dispatch-window.md) / [PROVIDER-007](backlog/active/PROVIDER-007-default-retry-and-dispatch-window.md) | #694 merged as `97b29bd8`; defaults 300/5 with explicit overrides preserved. Six CI jobs, independent Agent review and CAS passed; no publication. |
 | v0.10.0 consolidation and publication | Complete / Released | [Release task](tasks/2026-09-20-v0100-publication.md) | Completion Commit `227d735f`; tag `v0.10.0`; GitHub workflow `35520769399` published five verified archives; 21 registry-enabled crates published after GitHub. |
 | v0.10.1 publication | Complete / Released | [Release task](tasks/2026-09-22-v0101-publication.md) | Completion Commit `ab71e02a`; tag `v0.10.1`; GitHub workflow `35692271800` succeeded; five archive checksums verified; 21 crates published and externally retrieved through Cargo. Yanked transitive dependency warning retained in owner. |
-| v0.12.0-preview.4 | Active / Claimed #1470 | [REL-0120-P4](tasks/2026-12-22-v0120-preview4.md) | Publish the preview on GitHub and crates.io and verify #1463 against both delivery paths. |
+| v0.12.0-preview.5 | Complete / Closed | [REL-0120-P5](tasks/2026-12-24-v0120-preview5.md) | Completion Commit `bcc02b959`. Verified 16 [GitHub prerelease](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) files and 22 crates. Both Linux x86_64 installs passed image and Computer checks. Stable stays at v0.11.7. |
+| v0.12.0-preview.4 | Complete / Closed | [REL-0120-P4](tasks/2026-12-22-v0120-preview4.md) | Completion Commit `c6d4d1d3f`. Verified 16 [GitHub prerelease](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.4) assets and 22 crates. Both installations restored preview.2 and preview.3 sessions for #1463. Stable stays at v0.11.7. |
 | v0.12.0-preview.3 | Complete / Closed | [REL-0120-P3](tasks/2026-12-22-v0120-preview3.md) | Completion Commit `3b85aaff4`. Verified all 16 [GitHub prerelease](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.3) assets and 22 crates. Rust and Python direct downloads passed on both installation paths. Stable stays at v0.11.7. |
 | v0.12.0-preview.2 | Complete / Closed | [REL-0120](tasks/2026-12-18-v0120-preview.md) | Completion Commit `bd9248f79`. [GitHub prerelease](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) verified on run `50236132740` with 16 assets. All 22 crates verified. Stable stays at v0.11.7. This preview predates the I406 direct commands. |
 | v0.11.0 publication | Complete / Released | [Release task](tasks/2026-11-30-v0110-publication.md) | Completion Commit `8956bb523`. Five verified GitHub archives and 21 published crates. |
@@ -565,7 +592,7 @@ PR #682 merged as `a3a4753d6e42123e33ead1d7e6f769a96f85f37e`, with final accepta
 | Steering Follow-up Sequence | P1; I206/TUI-048 Complete / Closed; I207 Complete / Closed; I208 Complete / Closed | [task](tasks/2026-08-17-steering-follow-up-sequence.md) / [TUI-048](backlog/active/TUI-048-steering-esc-activation.md) / [I206](iterations/I206-tui048-steering-esc-activation.md) / [TUI-049](backlog/active/TUI-049-steering-wrap-padding.md) / [TUI-050](backlog/active/TUI-050-steering-insertion-boundary.md) | PR #411 and I207 closeout PR #485 are merged; I208 claim/activation PR #487 merged as `75ca8057`; implementation #489 merged as `442d143b`. Legacy ledger superseded by the 2026-09-04 serial plan. |
 | `/delete` Cleanup-Failure Actionability | P1 Open follow-up | [Issue #136](https://github.com/wjhuang88/talos/issues/136) / [ADR-056](decisions/056-transactional-steering-submission-boundary.md) | Add exact executable retry and maintenance guidance while preserving accepted transcript-last cleanup, retryability and no-false-success behavior. |
 | Storage Topology And Runtime Ownership | P0 Intake | [DATA-002](backlog/active/DATA-002-storage-topology-and-runtime-ownership.md) / [Issue #141](https://github.com/wjhuang88/talos/issues/141) | ADR and ownership/handoff refinement before any implementation selection. |
-| Behavior-Preserving Host Composition | P1 Active / Claimed I409 E4, E3b Complete | [ARCH-035](backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [Issue #897](https://github.com/wjhuang88/talos/issues/897) | Prerequisite to production ServerHost integration: equivalently reuse STORE-002 contracts across CLI/SDK/Desktop/Server without changing existing storage behavior. |
+| Behavior-Preserving Host Composition | P1 Complete / Closed I409 E4 | [ARCH-035](backlog/active/ARCH-035-behavior-preserving-host-composition.md) / [Issue #897](https://github.com/wjhuang88/talos/issues/897) | Prerequisite to production ServerHost integration: equivalently reuse STORE-002 contracts across CLI/SDK/Desktop/Server without changing existing storage behavior. |
 | Serve/Connect Protocol Adapter Architecture | P1 Intake | [SERVER-001](backlog/active/SERVER-001-serve-connect-protocol-adapters.md) / [Issue #142](https://github.com/wjhuang88/talos/issues/142) | Single-runtime and protocol dependency refinement before implementation selection. |
 | RTK-Derived Semantic Shell Output Filters | P1 Intake | [TOOL-025](backlog/active/TOOL-025-rtk-derived-semantic-output-filters.md) / [Issue #143](https://github.com/wjhuang88/talos/issues/143) | Source/provenance and behavior-boundary review before implementation selection. |
 | Utility Model Role And Bounded Routing | P2 Intake | [MODEL-012](backlog/active/MODEL-012-utility-model-role-and-bounded-routing.md) / [Issue #146](https://github.com/wjhuang88/talos/issues/146) | ADR, compatibility, routing, TUI, and evaluation refinement before implementation selection. |
@@ -674,13 +701,13 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd7177125`) reached main.
 
 [I358 standalone desktop helper](backlog/active/COMPUTER-001-D-standalone-helper.md) — COMPUTER-001-D / #1192, complete via #1219 (mock helper).
-[I359 Linux desktop backend](backlog/active/COMPUTER-001-F-linux-backend.md) — COMPUTER-001-F / #1192. Linux focus-race replay merged in #1263; see the measured support matrix.
+[I359 Linux desktop backend](backlog/active/COMPUTER-001-F-linux-backend.md) — COMPUTER-001-F / #1192. Complete. Linux AT-SPI inventory and focus-race checks in #1239 and #1263.
 
-[I360 Windows and macOS desktop backend](backlog/active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192. Standalone AX and UIA helpers merged in #1264.
+[I360 Windows and macOS desktop backend](backlog/active/COMPUTER-001-E-cua-backend.md) — COMPUTER-001-E / #1192. Complete. Standalone Windows and macOS results in #1264 and #1266. The standalone helper exited during real Windows logoff in #1267.
 
 [I361 operator-selected native Git trust study](iterations/I361-operator-selected-native-git.md) — HOST-TRUST-002 / #1241, activation via #1245. Complete / Closed upon owner-first closeout publication; #1248 merged; Completion Commit `0feec6746e0bd9d252e550bf1b0fe653958d3102`; CI #5537; maintainer accepted documentary research only, A retained, B production NOT APPROVED; #919 Open.
 
-[I362 Explicit computer executor composition](backlog/active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192. Application entry points merged in #1260; installed native dispatch awaits #1189.
+[I362 Explicit computer executor composition](backlog/active/COMPUTER-001-G-product-composition.md) — COMPUTER-001-G / #1192. Complete. Explicit entry points in #1260 and installed Linux interaction in #1483.
 
 ## I363 legacy Git command approval
 

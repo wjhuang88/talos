@@ -33,6 +33,22 @@ pub(super) struct Client {
 }
 
 impl Client {
+    #[cfg(target_os = "linux")]
+    pub(super) async fn computer_asset(
+        mut self,
+        release: super::computer::Release,
+    ) -> Result<Vec<u8>, Error> {
+        self.release = Some(release.base.to_owned());
+        self.fetch(
+            release.base,
+            &format!("targets/{}", release.asset),
+            release.size,
+        )
+        .await?
+        .filter(|b| b.len() == release.size)
+        .ok_or(Error::Response)
+    }
+
     pub(super) fn configure(
         &mut self,
         (primary, alternate): (&str, Option<&str>),

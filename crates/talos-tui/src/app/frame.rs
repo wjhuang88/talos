@@ -104,7 +104,7 @@ impl Tui {
 
     pub(super) fn draw_frame(&mut self) -> io::Result<()> {
         let _draw_metric = crate::render_metrics::measure(crate::render_metrics::Stage::Draw);
-        if self.language.draw(&mut self.terminal)? {
+        if self.computer.draw(&mut self.terminal)? || self.language.draw(&mut self.terminal)? {
             return Ok(());
         }
         let screen_size = self.terminal.size()?;

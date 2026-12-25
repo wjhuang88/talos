@@ -143,6 +143,7 @@ pub struct Tui {
     observed_approval: Option<crate::observed_approval::ObservedResponder>,
     user_input_tx: Option<mpsc::UnboundedSender<UserInput>>,
     language: crate::language::Panel,
+    computer: crate::computer::Panel,
     /// Logical output awaiting the next application-owned transcript commit.
     pending_transcript: Vec<TranscriptBlock>,
     transcript: TranscriptStore,
@@ -261,6 +262,7 @@ impl Tui {
             observed_approval_rx: None,
             observed_approval: None,
             language: Default::default(),
+            computer: Default::default(),
             user_input_tx: None,
             pending_transcript: Vec::new(),
             transcript: TranscriptStore::default(),
@@ -319,6 +321,7 @@ impl Tui {
             observed_approval_rx: None,
             observed_approval: None,
             language: Default::default(),
+            computer: Default::default(),
             user_input_tx,
             pending_transcript: Vec::new(),
             transcript: TranscriptStore::default(),
@@ -369,6 +372,18 @@ impl Tui {
     ) {
         self.retire_observed_approvals();
         self.observed_approval_rx = Some(rx);
+    }
+
+    /// Attach a private command handler and the receiver for one-use Computer requests.
+    /// The bool supplied to the handler indicates a busy conversation.
+    pub fn set_computer_handler(
+        &mut self,
+        handler: impl FnMut(&str, bool) -> crate::computer::Request + Send + 'static,
+        operations: mpsc::Receiver<crate::computer::Operation>,
+    ) {
+        self.computer.close();
+        self.computer.handler = Some(Box::new(handler));
+        self.computer.operations = Some(operations);
     }
 
     /// Attach the local language handler. Its channel never carries chat messages.
@@ -502,6 +517,10 @@ impl Tui {
                     for call in &calls {
                         self.handle_ui_output(UiOutput::ToolCall(call.clone()));
                     }
+                }
+                Message::Multimodal { parts } => {
+                    let (text, markers) = talos_core::message::inline_image_summary("", parts);
+                    self.handle_ui_output(UiOutput::UserImages { text, markers });
                 }
                 Message::User { content } => {
                     self.handle_ui_output(UiOutput::Content(ContentOutput::Block {
@@ -698,7 +717,7 @@ impl Tui {
             Stream(Option<String>),
             ApprovalClosed,
             Highlight(Option<crate::app_stream::HighlightUpdate>),
-            Language,
+            Private,
             Queued,
             Git(Option<crate::git_snapshot_worker::ScanResult>),
             GitChanged(Option<crate::git_watch::State>),
@@ -706,15 +725,17 @@ impl Tui {
         let mut output_open = true;
         loop {
             dirty |= self.retire_closed_approval();
-            if self.language.active()
+            if (self.language.active() || self.computer.active())
                 && (self.state.should_exit
                     || !matches!(self.state.approval_state, ApprovalState::Hidden)
                     || self.state.slash_menu.is_open)
             {
                 if self.state.should_exit {
                     self.language.close();
+                    self.computer.close();
                 } else {
                     self.language.interrupt();
+                    self.computer.interrupt();
                 }
                 dirty = true;
             }
@@ -852,7 +873,8 @@ impl Tui {
                     }
                 } => Wake::Git(result),
                 _ = scheduling::wait_until(deadline) => Wake::Deadline,
-                _ = self.language.changed() => Wake::Language,
+                _ = self.language.changed() => Wake::Private,
+                _ = self.computer.changed(), if !self.language.active() => Wake::Private,
                 update = self.stream_render.next_highlight() => Wake::Highlight(update),
                 event = event_stream.next() => Wake::Input(event),
                 output = ui_output_rx.recv(), if output_open && !queued => Wake::Output(output),
@@ -984,9 +1006,9 @@ impl Tui {
                             .as_ref()
                             .map(|_| self.history_scroll.clone());
                         git_refresh_requested |= matches!(event, Event::FocusGained);
-                        let private = self.language.active();
+                        let private = self.language.active() || self.computer.active();
                         let exit = self.handle_input_event(&event);
-                        if private && !self.language.active() {
+                        if private && !self.language.active() && !self.computer.active() {
                             // Discard the rest of this private batch before returning to chat.
                             break;
                         }
@@ -1089,7 +1111,7 @@ impl Tui {
                         dirty |= self.transcript.highlight(update);
                     }
                 }
-                Wake::Language => {
+                Wake::Private => {
                     dirty = true;
                     stream_frame_deadline = None;
                 }
@@ -1128,18 +1150,24 @@ fn submit_input_message(
     stream_render: &mut StreamRenderState,
     user_input_tx: Option<&mpsc::UnboundedSender<UserInput>>,
 ) -> bool {
-    let input = state.input_submit();
-    if input.is_empty() {
+    if state.input_buffer.is_empty() {
         return false;
     }
 
-    let Some(tx) = user_input_tx else {
-        return false;
+    let input = match state.submission() {
+        Ok(input) => input,
+        Err(message) => {
+            state.image_error(message);
+            return false;
+        }
     };
-
-    if tx.send(UserInput::Message(input)).is_err() {
+    if user_input_tx.is_none_or(|tx| tx.send(input).is_err()) {
+        if state.has_images() {
+            state.image_error("Cannot send images. Host unavailable.");
+        }
         return false;
     }
+    state.input_submit();
 
     // Clear stale preview state from any prior cancellation/resume only after a
     // new user message has actually been accepted for dispatch (TUI-028).

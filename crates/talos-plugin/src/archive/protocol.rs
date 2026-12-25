@@ -1,4 +1,5 @@
-//! Offline validation of recorded helper exchanges (ADR-146).
+//! Shared decoding for offline recordings and live Computer exchanges (ADR-146, ADR-155).
+pub(super) mod computer;
 
 use super::native::{read_local, valid_capability};
 use schemars::JsonSchema;
@@ -96,13 +97,23 @@ fn valid_payload(text: &str) -> bool {
     (1..=16 * 1024).contains(&text.len())
 }
 
+fn valid_nonce(nonce: &str) -> bool {
+    nonce.len() == 32
+        && nonce.as_bytes() != [b'0'; 32]
+        && nonce.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+}
+
+fn schema() -> Result<jsonschema::Validator, ProtocolError> {
+    let schema = serde_json::to_value(schemars::schema_for!(Frame)).map_err(|_| Invalid)?;
+    jsonschema::validator_for(&schema).map_err(|_| Invalid)
+}
+
 fn inspect(
     mut bytes: &[u8],
     capability: &str,
     check: &dyn Fn() -> Result<(), ProtocolError>,
 ) -> Result<String, ProtocolError> {
-    let schema = serde_json::to_value(schemars::schema_for!(Frame)).map_err(|_| Invalid)?;
-    let validator = jsonschema::validator_for(&schema).map_err(|_| Invalid)?;
+    let validator = schema()?;
     let mut next = |limit, failure| {
         check()?;
         let frame = decode(&mut bytes, limit, &validator);
@@ -112,12 +123,7 @@ fn inspect(
     let Frame::Hello(hello) = next(HANDSHAKE, Invalid)? else {
         return Err(Invalid);
     };
-    let nonce = hello.session.as_bytes();
-    if !hello.agrees(capability, MAX_FRAME)
-        || nonce.len() != 32
-        || nonce == [b'0'; 32]
-        || !nonce.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    {
+    if !hello.agrees(capability, MAX_FRAME) || !valid_nonce(&hello.session) {
         return Err(Invalid);
     }
     let Frame::Ready(ready) = next(HANDSHAKE, Invalid)? else {

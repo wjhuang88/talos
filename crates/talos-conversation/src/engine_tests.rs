@@ -3522,6 +3522,47 @@ fn prepared_submission_stops_before_incompatible_preview_and_binds_attachments()
 }
 
 #[test]
+fn inline_images_project_the_queued_item_even_after_the_composer_changes() {
+    use talos_core::message::ContentPart;
+    use talos_core::submission::{MAX_SUBMISSION_ITEM_BYTES, SubmissionKind};
+    let mut engine = new_engine();
+    push_test_attachment(&mut engine, "hidden.png", 7);
+    let image = engine.pending_image_attachments.remove(0);
+    let tail = |text: &str| ContentPart::Text {
+        text: text.to_owned(),
+    };
+    let (accepted, _) = engine.enqueue_structured_steering(
+        "a".repeat(MAX_SUBMISSION_ITEM_BYTES),
+        SubmissionKind::UserTurn,
+        vec![image.clone(), tail("文")],
+    );
+    assert!(!accepted && !engine.has_steering());
+    let (accepted, _) = engine.enqueue_structured_steering(
+        "看".into(),
+        SubmissionKind::UserTurn,
+        vec![image.clone(), tail("和"), image, tail("[Image #1]")],
+    );
+    assert!(accepted);
+    let expected = "看[Image #1]和[Image #2][Image #1]";
+    assert_eq!(engine.steering_queue_snapshot().entries[0].text, expected);
+    let queued = engine.prepare_steering_submission().expect("prepared");
+    assert!(queued.validate().is_ok());
+    push_test_attachment(&mut engine, "later.png", 12);
+    assert!(engine.commit_prepared_steering(&queued.id));
+    let UiOutput::UserImages { text, markers } = engine.start_submission_item(&queued.items[0])
+    else {
+        panic!("expected submitted images")
+    };
+    assert_eq!(text, expected);
+    assert_eq!(markers, [3..13, 16..26]);
+    assert_eq!(engine.pending_image_attachments.len(), 1);
+    assert_eq!(
+        engine.messages.last().expect("message").content,
+        format!("{expected}\n")
+    );
+}
+
+#[test]
 fn transactional_queue_fixed_seed_stress_has_no_loss_or_reordering() {
     let mut engine = new_engine();
     let mut expected = Vec::<String>::new();

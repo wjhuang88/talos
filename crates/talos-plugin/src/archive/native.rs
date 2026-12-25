@@ -1,4 +1,4 @@
-//! Static native TBND inspection (ADR-136). No installed or executable value escapes.
+//! Static native inspection (ADR-136) and explicit local Computer selection (ADR-155).
 
 use super::{
     ArchiveError, Asset, Failure, MAX_ARCHIVE_BYTES, PLATFORMS, Result, container, parse_manifest,
@@ -156,7 +156,7 @@ pub(super) fn read_local<E>(
 type Platform = (&'static str, &'static str, &'static str, &'static str);
 
 fn inspect(bytes: &[u8], platform: Platform, check: &dyn Fn() -> Result<()>) -> Result<String> {
-    let manifest = validate(bytes, platform, check, &|_| true)?;
+    let manifest = validate(bytes, platform, check, &|_| true, executable::matches)?.manifest;
     let mut hash = Sha256::new();
     for chunk in bytes.chunks(64 * 1024) {
         check()?;
@@ -192,7 +192,7 @@ pub(crate) fn read_native(
         .iter()
         .find(|p| p.3 == target)
         .ok_or_else(|| ArchiveError::unsupported("unsupported native target".into()))?;
-    let manifest = validate(bytes, platform, &check, reserve)?;
+    let manifest = validate(bytes, platform, &check, reserve, executable::matches)?.manifest;
     if manifest.bundle.id != id || manifest.bundle.version != version {
         return Err(ArchiveError::invalid(
             "native release identity mismatch".into(),
@@ -201,12 +201,184 @@ pub(crate) fn read_native(
     Ok(manifest.components.into_iter().map(|c| c.id).collect())
 }
 
+struct Verified {
+    manifest: Manifest,
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
+fn computer_platform(os: &str, arch: &str, abi: &str) -> Option<Platform> {
+    // Static inspection also supports Windows arm64. No session build is
+    // qualified for that build target.
+    if os == "windows" && arch != "x86_64" {
+        return None;
+    }
+    PLATFORMS
+        .iter()
+        .copied()
+        .find(|p| (p.0, p.1, p.2) == (os, arch, abi))
+}
+
+fn build_platform() -> Option<Platform> {
+    let abi = if cfg!(target_env = "gnu") {
+        "gnu"
+    } else if cfg!(target_env = "musl") {
+        "musl"
+    } else if cfg!(target_env = "msvc") {
+        "msvc"
+    } else if cfg!(all(target_os = "macos", target_env = "")) {
+        ""
+    } else {
+        return None;
+    };
+    computer_platform(std::env::consts::OS, std::env::consts::ARCH, abi)
+}
+
+/// Exact local Computer target for this Talos build, independent of downloads,
+/// OS permissions or device availability. Never infer it from the input file.
+pub fn computer_target() -> Option<&'static str> {
+    build_platform().map(|p| p.3)
+}
+
+/// Expected package for one explicit local Computer selection (ADR-159).
+/// Never derive this choice from a package, model or workspace.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ComputerPackageTarget {
+    /// Require the exact build target, including its ABI.
+    #[default]
+    Host,
+    /// Require a same-CPU static musl helper on 64-bit little-endian Linux GNU.
+    /// This selects a separate executable only. There is no fallback to GNU.
+    StaticMusl,
+}
+
+impl ComputerPackageTarget {
+    fn resolve(self, host: Platform) -> Option<Platform> {
+        match (self, host) {
+            (Self::Host, _) => Some(host),
+            (Self::StaticMusl, ("linux", arch @ ("x86_64" | "aarch64"), "gnu", _))
+                if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
+            {
+                computer_platform("linux", arch, "musl")
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Checked local Computer image. The target check grants no execution rights.
+#[non_exhaustive]
+pub struct ComputerPackage {
+    /// Actual host build, independent of the file.
+    pub host_target: &'static str,
+    /// Target checked against the bundle, component and executable.
+    pub package_target: &'static str,
+    /// Exact executable bytes covered by validation.
+    pub executable: Vec<u8>,
+}
+
+/// Return only the checked executable from an operator-selected local Computer
+/// TBND. The caller must independently trust the build, stable local directory
+/// and lowercase SHA-256 of the entire file. This grants no execution rights.
+/// Never use this API for discovery, automatic activation or publisher trust.
+pub fn read_computer_package(
+    path: &Path,
+    sha256: &str,
+    cancelled: impl Fn() -> bool,
+) -> Result<Vec<u8>> {
+    read_computer_package_for(path, sha256, ComputerPackageTarget::Host, cancelled)
+        .map(|package| package.executable)
+}
+
+/// Check one trusted local Computer package for an explicit host-selected target.
+///
+/// The caller must apply the same path, build trust and whole-file digest
+/// requirements as [read_computer_package]. Static ELF checks cannot establish
+/// publisher identity or prove which libc was used to build the program.
+pub fn read_computer_package_for(
+    path: &Path,
+    sha256: &str,
+    target: ComputerPackageTarget,
+    cancelled: impl Fn() -> bool,
+) -> Result<ComputerPackage> {
+    let start = Instant::now();
+    let limit = crate::ResolutionLimits::default().timeout;
+    let check = || {
+        if cancelled() || start.elapsed() >= limit {
+            return Err(ArchiveError(
+                "Computer package validation interrupted".into(),
+                Failure::Cancelled,
+            ));
+        }
+        Ok(())
+    };
+    let invalid = || ArchiveError::invalid("expected the selected local Computer package".into());
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check()?;
+        let host = build_platform()
+            .ok_or_else(|| ArchiveError::unsupported("unsupported Computer platform".into()))?;
+        let platform = target.resolve(host).ok_or_else(|| {
+            ArchiveError::unsupported("unsupported Computer package target".into())
+        })?;
+        let check_image = match target {
+            ComputerPackageTarget::Host => executable::matches,
+            ComputerPackageTarget::StaticMusl => executable::static_musl,
+        };
+        if !path.is_absolute()
+            || path.extension().is_none_or(|s| s != "tbnd")
+            || sha256.len() != 64
+            || !sha256.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+        {
+            return Err(invalid());
+        }
+        let bytes = read_local(path, MAX_ARCHIVE_BYTES, invalid_file, &check)?;
+        let mut hash = Sha256::new();
+        for chunk in bytes.chunks(64 * 1024) {
+            check()?;
+            hash.update(chunk);
+        }
+        if format!("{:x}", hash.finalize()) != sha256 {
+            return Err(invalid());
+        }
+        let Verified {
+            manifest,
+            mut files,
+        } = validate(&bytes, platform, &check, &|_| true, check_image)?;
+        let [component] = manifest.components.as_slice() else {
+            return Err(invalid());
+        };
+        if manifest.bundle.id != "talos-computer"
+            || manifest.bundle.version != "0.1.0"
+            || manifest.bundle.host_protocol_max != 1
+            || component.id != manifest.bundle.id
+            || component.capability != "computer"
+            || component.capability_version != "1.0.0"
+            || component.abi != 1
+            || !component.resources.is_empty()
+            || files.len() != 3
+            || ["assets/license", "assets/third-party-notices.txt"]
+                .iter()
+                .any(|name| files.get(*name).is_none_or(Vec::is_empty))
+        {
+            return Err(invalid());
+        }
+        check()?;
+        Ok(ComputerPackage {
+            host_target: host.3,
+            package_target: platform.3,
+            executable: files.remove(&component.entry).ok_or_else(invalid)?,
+        })
+    }))
+    .map_err(|_| invalid())?
+}
+
 fn validate(
     bytes: &[u8],
     platform: Platform,
     check: &dyn Fn() -> Result<()>,
     reserve: &dyn Fn(usize) -> bool,
-) -> Result<Manifest> {
+    check_image: fn(&[u8], Platform) -> bool,
+) -> Result<Verified> {
     let (text, frame) = container::split(bytes)?;
     let manifest: Manifest = parse_manifest(text)?;
     check()?;
@@ -232,14 +404,14 @@ fn validate(
     let files = container::read_entries(entries, text.len(), frame, check)?;
     for (name, data) in &files {
         check()?;
-        if name.starts_with("plugins/") && !executable::matches(data, platform) {
+        if name.starts_with("plugins/") && !check_image(data, platform) {
             return Err(ArchiveError::invalid(format!(
                 "{name}: invalid executable or target mismatch"
             )));
         }
     }
     check()?;
-    Ok(manifest)
+    Ok(Verified { manifest, files })
 }
 
 impl Manifest {

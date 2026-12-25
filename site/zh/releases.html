@@ -3,158 +3,100 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>发布 — Talos</title>
-    <meta
-      name="description"
-      content="Talos 当前 release、完整发布历史链接，以及维护者发布后更新清单。"
-    />
+    <title>版本与升级 — Talos</title>
+    <meta name="description" content="对照 Talos 稳定版、预览版和 main 源码，了解下载、兼容性、升级与回退步骤。" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
     <link rel="stylesheet" href="../assets/styles.css" />
     <script defer src="../assets/site.js"></script>
   </head>
   <body data-page="releases">
-    <a class="talos-skip" href="#main">跳转到正文</a>
+    <a class="talos-skip" href="#main">跳到正文</a>
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="../assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
-        <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">首页</a>
-          <a href="install.html" data-nav-slug="install">安装</a>
-          <a href="docs.html" data-nav-slug="docs">文档</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">能力</a>
-          <a href="safety.html" data-nav-slug="safety">安全</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">路线图</a>
-          <a href="releases.html" data-nav-slug="releases">发布</a>
-          <a href="../releases.html">EN</a>
+        <nav class="talos-nav" aria-label="主导航">
+          <a href="index.html">首页</a>
+          <a href="install.html">安装</a>
+          <a href="docs.html">指南</a>
+          <a href="capabilities.html">功能</a>
+          <a href="safety.html">安全</a>
+          <a href="roadmap.html">路线图</a>
+          <a href="releases.html" aria-current="page">版本</a>
         </nav>
+        <a class="talos-locale" href="../releases.html" lang="en" hreflang="en">English</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>发布</h1>
-        <p>安装器默认选择<a href="https://github.com/wjhuang88/talos/releases/latest">最新稳定版</a>。
-          试用预览版需要指定完整标签。</p>
+        <h1>版本与升级</h1>
+        <p>运行 <code>talos --version</code> 确认当前版本。安装器默认选择最新稳定版。试用预览版时，请指定完整标签。</p>
       </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="本页目录">
+          <strong>本页目录</strong>
+          <a href="#stable">稳定版</a>
+          <a href="#preview">预览版</a>
+          <a href="#source">源码构建 · main</a>
+          <a href="#upgrade">升级前的准备</a>
+          <a href="#rollback">回退到稳定版</a>
+        </nav>
+        <div class="talos-article">
+          <section id="stable">
+            <h2>稳定版 · v0.11.7</h2>
+            <p>适合日常编程。可在终端中持续对话或单次提问，选择模型服务商，使用 Git 和文件工具，恢复会话，并接入 Skills 和 MCP。</p>
+            <p>稳定版可用 <code>/attach</code> 给支持视觉输入的模型发送图片。若要在一句话中指定插图位置，请使用预览版。</p>
+            <p><a href="install.html#stable">安装稳定版</a> · <a href="https://github.com/wjhuang88/talos/releases/tag/v0.11.7">下载文件</a></p>
+          </section>
 
-      <section>
-        <h2>v0.12.0-preview.3 预览版</h2>
-        <p>用 <code>talos bundle add rust</code> 或 <code>talos bundle add python</code>
-          从 GitHub Releases 下载所选语言。下次启动时离线检查本地文件。直接下载不验证发布者身份，普通启动不会下载插件。</p>
-        <p>Chat Completions 现在会在参数续片带有空占位时保留已有的工具调用 ID 和名称。
-          CLI 和 Plugin Test Kit 支持离线检查辅助程序的消息记录。</p>
-        <p>试用前请备份配置、会话和插件存储。请先阅读
-          <a href="https://github.com/wjhuang88/talos/blob/main/docs/releases/v0.12.0-preview.3.md">兼容性和回退说明</a>，
-          在 <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a> 确认文件已发布后，
-          按<a href="install.html">安装指南</a>选择预览版。</p>
-      </section>
+          <section id="preview">
+            <h2>预览版 · v0.12.0-preview.5</h2>
+            <p>试用前请备份个人数据，并确认平台和所选模型支持需要的功能。</p>
+            <ul>
+              <li><strong>图文混排</strong>　在光标处拖入本地图片或粘贴路径。<a href="capabilities.html#images">图片标记</a>按草稿顺序编号。重新打开历史记录只显示标记，不会重新读取原文件。</li>
+              <li><strong>本机应用控制</strong>　选择一个应用，逐次批准文本替换操作。请先<a href="capabilities.html#computer">确认对应平台的辅助程序</a>，Windows 和 macOS 需要可信的本地包。</li>
+              <li><strong>语言包</strong>　可以单独下载 <a href="capabilities.html#languages">Rust 和 Python 语言包</a>。直接下载不验证发布者身份。</li>
+            </ul>
+            <div class="talos-callout talos-callout--info"><p>并行工具结果乱序返回时，终端可能在结果旁显示错误的工具名。重复执行修改前，请先检查文件或应用的实际状态。</p></div>
+            <p><a href="install.html#preview">安装此预览版</a> · <a href="https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5">下载文件</a> · <a href="https://github.com/wjhuang88/talos/blob/v0.12.0-preview.5/docs/releases/v0.12.0-preview.5.md">兼容性说明</a></p>
+          </section>
 
-      <section>
-        <h2>Release tag 方案</h2>
-        <p>
-          发布标签触发 GitHub 工作流，分别在 Linux、macOS 和 Windows 上构建对应平台的文件。
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>通道</th>
-              <th>Tag 模式</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>稳定版</td>
-              <td><code>v0.1.0</code></td>
-            </tr>
-            <tr>
-              <td>预发布</td>
-              <td>
-                <code>v0.1.0-alpha.1</code>, <code>v0.1.0-beta.1</code>,
-                <code>v0.1.0-rc.1</code>, <code>v0.12.0-preview.3</code>,
-                <code>v0.1.0-dev.1</code>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p>
-          完整构建矩阵见
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/.github/workflows/release.yml"
-            rel="noopener"
-            >release workflow</a
-          >。
-        </p>
-      </section>
+          <section id="source">
+            <h2>源码构建 · main</h2>
+            <p><a href="https://github.com/wjhuang88/talos/tree/main">main 分支</a>可能已经合入打标签之后的改动，即使版本号尚未变化。从源码构建时，请在对应仓库里运行 <code>git rev-parse --short HEAD</code>，反馈问题时附上提交号。</p>
+            <p><a href="install.html#source">从源码构建 CLI</a> · <a href="roadmap.html">产品路线图</a></p>
+          </section>
 
-      <section>
-        <h2>如何核对下载</h2>
-        <p>请将下载文件的 SHA-256 与同一版本的 <code>checksum.sha256</code> 比对。
-          每个 Test Kit 都附有同名 JSON，记录构建目标、版本和源码提交。
-          GitHub Releases 和 crates.io 分别发布，请单独核实可用版本。</p>
-      </section>
+          <section id="upgrade">
+            <h2>升级前的准备</h2>
+            <ol>
+              <li>完成待处理的请求并退出 Talos。备份 <code>~/.talos/</code> 和单独配置的扩展包存储。试用预览版前，请保留一份与原版本兼容的数据。</li>
+              <li>沿用原安装方式。手动下载时，使用同一版本的 <code>checksum.sha256</code> <a href="install.html#manual">核对压缩包的 SHA-256</a>。Plugin Test Kit 是供扩展包作者使用的独立工具。</li>
+              <li>再次运行 <code>talos --version</code>。如果仍显示旧版，请<a href="install.html#verify">核对程序路径</a>。GitHub 和 crates.io 的发布时间可能不同。</li>
+            </ol>
+          </section>
 
-      <section>
-        <h2>公共 README</h2>
-        <p>
-          仓库根目录包含本站交叉引用的规范用户/开发者 README：
-        </p>
-        <ul>
-          <li>
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/README.md"
-              rel="noopener"
-              >README.md</a
-            >
-            &mdash; 英文用户与开发者 README。
-          </li>
-          <li>
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/README.zh-CN.md"
-              rel="noopener"
-              >README.zh-CN.md</a
-            >
-            &mdash; 用户与开发者 README 的中文翻译。
-          </li>
-        </ul>
-        <p>
-          如果你发现本站与根目录 README 存在冲突，在差异修复前以根 README 为准。
-          失败重试策略见
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/tasks/2026-06-29-delegable-product-site-docs-two-month-plan.md"
-            rel="noopener"
-            >可委派两个月计划</a
-          >。
-        </p>
-      </section>
+          <section id="rollback">
+            <h2>回退到稳定版</h2>
+            <p>先完成排队中的图文提交，清空未发送的草稿。若已启用本机应用控制，运行 <code>/computer disable</code>。如果写入缺少回执，先检查应用并确认辅助程序已退出，再按<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">恢复步骤</a>处理。</p>
+            <p>清除 <code>TALOS_VERSION</code> 并重新运行<a href="install.html#stable">默认安装命令</a>。需要指定历史版本时，请在<a href="https://github.com/wjhuang88/talos/releases">完整发布记录</a>中核对文件并使用完整标签。</p>
+            <div class="talos-callout talos-callout--warn"><p>重新安装只替换程序，无法撤销对文件、应用或配置的修改。旧客户端可能读不出新数据。必要时请使用此前备份的兼容数据。</p></div>
+          </section>
+        </div>
+      </div>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >源文档</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.zh-CN.md">源码使用指南</a>
+          <a href="https://github.com/wjhuang88/talos/issues">反馈问题</a>
         </div>
       </div>
     </footer>

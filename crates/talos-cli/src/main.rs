@@ -17,6 +17,7 @@ mod background_projection;
 mod bundle;
 mod clipboard_image;
 mod colors;
+mod computer;
 #[cfg(test)]
 #[path = "computer_entry_tests.rs"]
 mod computer_entry;
@@ -106,6 +107,11 @@ pub(crate) enum TalosCommand {
     Bundle {
         #[command(subcommand)]
         command: bundle::BundleCommand,
+    },
+    /// Start or reconcile an explicitly authorized Computer session.
+    Computer {
+        #[command(subcommand)]
+        command: computer::ComputerCommand,
     },
     /// Local storage visibility and maintenance.
     Storage {
@@ -443,6 +449,14 @@ async fn run_cli() -> Result<()> {
     // Subcommand dispatch (takes priority over flat flags)
     if let Some(TalosCommand::Bundle { command }) = &cli.command {
         return bundle::run(command.clone()).await;
+    }
+
+    if let Some(TalosCommand::Computer { command }) = &cli.command {
+        // Do not silently discard --mock or route to a different provider.
+        if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("computer")) {
+            anyhow::bail!("Computer sessions reject top-level options. Start with talos computer");
+        }
+        return computer::run(command.clone()).await;
     }
 
     if let Some(TalosCommand::Init { non_interactive }) = &cli.command {

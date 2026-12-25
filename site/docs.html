@@ -1,16 +1,220 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Documentation — Talos</title><meta name="description" content="Install, configure, operate, extend, and troubleshoot Talos v0.12.0-preview.3." /><meta name="color-scheme" content="light dark" /><link rel="icon" type="image/svg+xml" href="assets/favicon.svg" /><link rel="stylesheet" href="assets/styles.css" /><script defer src="assets/site.js"></script></head>
-<body data-page="docs"><a class="talos-skip" href="#main">Skip to content</a><header class="talos-header"><div class="talos-header__inner"><a class="talos-brand" href="index.html"><span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span><span class="talos-brand__name">TALOS</span></a><nav class="talos-nav" aria-label="Primary"><a href="index.html" data-nav-slug="home">Home</a><a href="install.html" data-nav-slug="install">Install</a><a href="docs.html" data-nav-slug="docs">Documentation</a><a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a><a href="safety.html" data-nav-slug="safety">Safety</a><a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a><a href="releases.html" data-nav-slug="releases">Releases</a><a href="zh/docs.html" lang="zh-CN">中文</a></nav></div></header>
-<main id="main" class="talos-main"><header class="talos-lead"><h1>Documentation</h1><p>Guide to <strong>v0.12.0-preview.3</strong>. Installers default to stable. <a href="install.html">Pin the full tag</a> to try the preview. Talos is a local coding agent: review tool actions and keep credentials under your control.</p></header>
-<nav class="talos-callout talos-callout--info" aria-label="Documentation sections"><strong>On this page</strong><ul><li><a href="#quick-start">Quick start</a></li><li><a href="#configuration">Configuration and credentials</a></li><li><a href="#models">Providers, models, and variants</a></li><li><a href="#modes">Modes, composer, and commands</a></li><li><a href="#tools">Tools and permissions</a></li><li><a href="#sessions">Sessions, storage, and memory</a></li><li><a href="#extensions">Skills, MCP, and plugins</a></li><li><a href="#safety">Safety boundaries</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ul></nav>
-<section id="quick-start"><h2>Quick start</h2><p>Use the supported installer on macOS or Linux, then start Talos. Windows x86_64 users can use the PowerShell installer. See <a href="install.html">Install</a> for archives, platform support, and source builds.</p><div class="talos-codeblock"><pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh</code></pre></div><p>On a first run without a configured model, the TUI opens its model picker. In CI or another non-interactive context, use <code>talos --no-init -p "summarize this repo"</code>.</p></section>
-<section id="configuration"><h2>Configuration and credentials</h2><p>Talos reads <code>~/.talos/config.toml</code>. You may use an inline <code>api_key</code>, an <code>api_key_env</code> environment-variable name, or <code>${ENV_VAR}</code> substitution. Inline keys are persisted but masked in configuration displays and diagnostic surfaces; keep the file private.</p><p>Use <code>talos config list</code>, <code>talos config get model</code>, and <code>talos config set model claude-sonnet-4-20250514</code> to manage configuration. The <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/config.reference.toml" rel="noopener">configuration reference</a> lists provider, MCP, dashboard, logging, and reasoning settings. Never commit a key to a project configuration.</p></section>
-<section id="models"><h2>Providers, models, and variants</h2><p>Built-in provider defaults include Anthropic and OpenAI; compatible providers can be configured with a protocol, base URL, model, and credentials. The <code>/model</code> picker groups recent models and providers, then models, then a variant picker only when the chosen model declares variants.</p><p>Reasoning-capable catalog entries can expose a named reasoning effort. A selected variant is stored with the provider and model; unknown or unsupported variants safely fall back with a diagnostic. Use the picker rather than inventing provider request JSON.</p></section>
-<section id="modes"><h2>Modes, composer, and commands</h2><p>Talos supports an interactive TUI, inline prompts, and print mode for scripting. The TUI composer wraps display-width-aware text, including CJK characters. Use <kbd>Shift</kbd>+<kbd>Enter</kbd> for a newline on terminals supporting enhanced keyboard reporting; <kbd>Ctrl</kbd>+<kbd>J</kbd> is the portable newline fallback. Plain <kbd>Enter</kbd> sends the prompt.</p><p>Type <code>/</code> to open available commands. Common entry points include <code>/model</code>, <code>/connect</code>, <code>/auto</code>, <code>/help</code>, configuration and session commands; command availability follows the live runtime.</p><p><strong>Auto assistance:</strong> enabled by default as a bounded model-first review for eligible shell requests. Ambiguous, failed, timed-out, or write-sensitive cases remain in the human approval path. Use <code>/auto on</code> or <code>/auto off</code> for the session; it never overrides an explicit deny or grants headless/embedded authority.</p></section>
-<section id="tools"><h2>Tools and permissions</h2><p>Talos includes file, directory, search, edit, shell, code-intelligence, Git, HTTP, and web-search tools. Read-only actions may proceed under the configured policy; writes, deletes, Git writes, shell execution, network actions, and MCP tools pass through the permission pipeline.</p><p>Inspect the requested action before approving it. The <a href="capabilities.html">Capabilities</a> page lists the user-facing tool surface; the <a href="safety.html">Safety</a> page explains the boundary.</p></section>
-<section id="sessions"><h2>Sessions, storage, and memory</h2><p>Local SQLite-backed sessions support history, search, cleanup, maintenance, export, and branch/fork workflows. Memory consolidation and exploration ingestion are local features; they are not a remote knowledge service. Use session commands in the TUI to inspect the commands available in your build.</p></section>
-<section id="extensions"><h2>Skills, MCP, and plugins</h2><p>Runtime Skills are discovered from project <code>.talos/skills/</code>, user <code>~/.talos/skills/</code>, and inherited parent project skill directories. Activate only the Skill material relevant to your task.</p><p>MCP servers support stdio, legacy SSE, and Streamable HTTP transports and remain subject to permissions. Local read-only WASM packages can be loaded explicitly with repeatable <code>--plugin DIRECTORY</code>. Use <code>talos bundle add rust</code> or <code>talos bundle add python</code> to <a href="install.html">download a language</a> from GitHub Releases for future CLI and TUI sessions. This path does not verify the publisher. Inspect local files with <code>talos bundle list</code>. Skip saved languages once with <code>--no-saved-languages</code>.</p></section>
-<section id="safety"><h2>Safety boundaries</h2><p>Talos is not a remote multi-user service, browser automation surface, web approval route, autonomous background daemon, or a stable 1.0 SDK. It does not bypass permission checks for write-capable tools. The optional dashboard is local and read-only by default. The CLI archives exclude Desktop.</p><p>See <a href="safety.html">Safety</a> for secrets, permissions, sandbox posture, and the precise non-goals. See <a href="roadmap.html">Roadmap</a> for the shipped/planned/research split.</p></section>
-<section id="troubleshooting"><h2>Troubleshooting</h2><ul><li><strong>No model or credential:</strong> start the TUI and use the picker, or check <code>talos config list</code>; keys should display as <code>***</code>.</li><li><strong>Terminal cannot distinguish Shift+Enter:</strong> use <kbd>Ctrl</kbd>+<kbd>J</kbd>, or run outside a terminal multiplexer with enhanced keyboard reporting enabled.</li><li><strong>Installer or archive problem:</strong> confirm your platform is listed on <a href="install.html">Install</a>, then use the current GitHub Release asset.</li><li><strong>Need more detail:</strong> read the root <a href="https://github.com/wjhuang88/talos/blob/main/README.md" rel="noopener">README</a>, inspect <code>talos --help</code>, or file an issue with command output after removing secrets.</li></ul></section>
-<section><h2>Release and support</h2><p>See <a href="releases.html">Releases</a> for the current tag and GitHub release history. Talos remains pre-1.0; verify behavior against the installed version before depending on APIs, command surfaces, or storage formats.</p></section></main>
-<footer class="talos-footer"><div class="talos-footer__inner"><div>&copy; <span data-site-year>2026</span> The Talos Authors. Licensed under <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Apache License 2.0</a>.</div><div><a href="https://github.com/wjhuang88/talos" rel="noopener">github.com/wjhuang88/talos</a></div></div></footer></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Using Talos — Talos</title>
+    <meta name="description" content="Start a session, connect a model, run a focused test, resume work and troubleshoot your Talos installation." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+    <script defer src="assets/site.js"></script>
+  </head>
+  <body data-page="docs">
+    <a class="talos-skip" href="#main">Skip to content</a>
+    <header class="talos-header">
+      <div class="talos-header__inner">
+        <a class="talos-brand" href="index.html">
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
+          <span class="talos-brand__name">TALOS</span>
+        </a>
+        <nav class="talos-nav" aria-label="Primary">
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+          <a href="docs.html" aria-current="page">Guide</a>
+          <a href="capabilities.html">Features</a>
+          <a href="safety.html">Safety</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="releases.html">Releases</a>
+        </nav>
+        <a class="talos-locale" href="zh/docs.html" lang="zh-CN" hreflang="zh-CN">中文</a>
+      </div>
+    </header>
+
+    <main id="main" class="talos-main">
+      <header class="talos-lead">
+        <h1>Using Talos</h1>
+        <p>Follow one test from discovery to verification. Start with the <a href="install.html">stable CLI</a> and access to a model. Steps marked Preview use <a href="install.html#preview">v0.12.0-preview.5</a>.</p>
+      </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#quick-start">Run your first test</a>
+          <a href="#configuration">Set up credentials</a>
+          <a href="#models">Select a model or gateway</a>
+          <a href="#modes">Terminal modes and input</a>
+          <a href="#tools">Review a tool request</a>
+          <a href="#sessions">Continue a conversation</a>
+          <a href="#extensions">Add project tools</a>
+          <a href="#safety">Before sharing results</a>
+          <a href="#troubleshooting">Troubleshooting</a>
+        </nav>
+        <div class="talos-article">
+          <section id="quick-start">
+            <h2>Run your first test</h2>
+            <h3>1. Open a project</h3>
+            <p>Choose a project you trust that already has tests. Open a terminal at its root and start Talos.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos</code></pre>
+            </div>
+            <p>If no model is configured, select one and follow the credential prompts. You can reopen setup with <code>talos init</code> from your shell. Before sending private code, <a href="safety.html#data">check what your provider may receive</a>.</p>
+            <h3>2. Ask how to run one test</h3>
+            <p>Try this in the conversation. Look for a real test name, its source file and the project’s own test command.</p>
+            <blockquote><p>Read the README and build configuration. Find a small unit test. Show me the file, what it checks and how to run it on its own. Don’t edit files or run commands yet.</p></blockquote>
+            <h3>3. Check the result</h3>
+            <blockquote><p>Run just that test. Report the exact command, the number of tests that ran and any failure. Stop before changing files.</p></blockquote>
+            <p>When prompted, check the directory and command. A successful exit with zero tests can mean the filter missed the test. Ask for the correct filter before proceeding. If a tool is missing, check the project’s setup instructions.</p>
+            <p>If the test fails, ask for a diagnosis, review a proposed edit and rerun the same test. Inspect <code>git status</code> and <code>git diff</code> yourself before committing.</p>
+          </section>
+
+          <section id="configuration">
+            <h2>Set up credentials</h2>
+            <p>In Talos, enter <code>/connect</code> to choose a provider. Set the provider’s credential in the environment that starts Talos, or follow the setup prompts. Restart the CLI after changing the environment.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">Service</th><th scope="col">Environment variable</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">OpenAI</th><td><code>OPENAI_API_KEY</code></td></tr>
+                <tr><th scope="row">Anthropic</th><td><code>ANTHROPIC_API_KEY</code></td></tr>
+                <tr><th scope="row">Custom gateway</th><td>Set <code>api_key_env</code> to your variable name.</td></tr>
+              </tbody>
+            </table>
+            <p>Talos reads <code>~/.talos/config.toml</code>. Inline keys are saved in this file. Keep credentials out of source control. To inspect the saved model and masked configuration, run these commands in your shell.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos config get model
+talos config list</code></pre>
+            </div>
+          </section>
+
+          <section id="models">
+            <h2>Select a model or gateway</h2>
+            <p>Use <code>/model</code> to choose a provider, model and, if offered, a variant such as a reasoning level. Both <code>/connect</code> and <code>/model</code> take no arguments. Check <code>/status</code> for the active model and token usage.</p>
+            <p>Browse the built-in catalog from your shell. Your provider determines which models your account can actually use.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --available-models
+talos --available-models --available-models-filter anthropic</code></pre>
+            </div>
+            <details>
+              <summary>Configure an OpenAI-compatible gateway</summary>
+              <p>In <code>~/.talos/config.toml</code>, update the top-level provider and model, then add the provider table. Replace both instances of <code>your-model</code>, the URL and the token limits. Set <code>MY_GATEWAY_API_KEY</code> in your environment.</p>
+              <div class="talos-codeblock">
+                <pre><code>provider = "my-gateway"
+model = "your-model"
+
+[providers.my-gateway]
+protocol = "openai-chat"
+base_url = "https://gateway.example.com/v1"
+api_key_env = "MY_GATEWAY_API_KEY"
+
+[providers.my-gateway.models."your-model"]
+context_limit = 32768
+output_limit = 4096</code></pre>
+              </div>
+              <p>Use <code>openai-chat</code> for Chat Completions, <code>openai-responses</code> for Responses or <code>anthropic-messages</code> for Anthropic Messages. The endpoint must support the selected protocol.</p>
+            </details>
+            <p>See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/config.reference.toml">configuration reference</a> and <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/PROVIDER-PROTOCOLS.md">provider guide</a> for model-specific endpoints and credentials.</p>
+          </section>
+
+          <section id="modes">
+            <h2>Terminal modes and input</h2>
+            <table>
+              <thead>
+                <tr><th scope="col">In your shell</th><th scope="col">What happens</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>talos</code></th><td>Start a full interactive session.</td></tr>
+                <tr><th scope="row"><code>talos --inline</code></th><td>Chat in the terminal’s normal scrollback.</td></tr>
+                <tr><th scope="row"><code>talos -p "…"</code></th><td>Stream one response to standard output and exit.</td></tr>
+              </tbody>
+            </table>
+            <p>Once your credentials work, use <code>--no-init</code> to skip the setup wizard in a script. The model can still incur charges.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --no-init -p "Summarize the staged diff. Which changes lack tests?"</code></pre>
+            </div>
+            <p>In the interactive editor, <code>Enter</code> sends, <code>Ctrl+J</code> adds a line and <code>Esc</code> interrupts a running turn. <code>Shift+Enter</code> also adds a line if the terminal reports it separately. Type <code>/</code> to see commands.</p>
+            <p>For screenshots, choose a model that supports image input and use <code>/attach screenshot.png</code>. In the preview you can also <a href="capabilities.html#images">drop a picture between words</a>.</p>
+          </section>
+
+          <section id="tools">
+            <h2>Review a tool request</h2>
+            <p>Ask for a specific outcome. For a new feature, try one focused change first.</p>
+            <blockquote><p>Add a regression test for an empty input. Change only the test file, run that test and show me the diff.</p></blockquote>
+            <p>Check the proposed paths and commands. If they reach beyond the task, decline and narrow the request. A permission can cover multiple actions. See <a href="safety.html#review">command preflight and Auto</a> for how to review a scope.</p>
+          </section>
+
+          <section id="sessions">
+            <h2>Continue a conversation</h2>
+            <p>Talos stores conversation logs locally and uses SQLite to index sessions. Reopen the original project directory and run <code>talos --continue</code> for the most recent conversation, or <code>talos --resume</code> to choose one.</p>
+            <ul>
+              <li><code>/fork</code> copies the conversation so you can try another solution. Both chats use the same working directory. Changes in one are visible to the other.</li>
+              <li><code>/compact</code> reduces the context sent to the model and preserves the original history. Use <code>/new</code> to start over.</li>
+              <li><code>/export notes.md</code> saves a transcript after permission checks. Inspect it for private information before sharing.</li>
+            </ul>
+            <details>
+              <summary>Inspect local storage and memory</summary>
+              <p>To back up your conversations, close Talos and copy the entire <code>~/.talos/</code> directory, including the files under <code>sessions/</code>. The SQLite index alone cannot restore a conversation. Protect the copy as carefully as your original credentials.</p>
+              <p>Inspect local storage and memory statistics from your terminal.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos storage status
+talos memory status</code></pre>
+              </div>
+              <p>Preview which sessions match a 30-day age limit. This command leaves the data in place. Adding <code>--apply</code> deletes matching sessions. Review the list and keep a backup first.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos storage cleanup --max-age-days 30</code></pre>
+              </div>
+            </details>
+          </section>
+
+          <section id="extensions">
+            <h2>Add project tools</h2>
+            <ul>
+              <li><a href="capabilities.html#skills">Write a Skill</a> to reuse your team’s review checklist.</li>
+              <li><a href="capabilities.html#mcp">Connect an MCP server</a> to query a documentation service or another tool.</li>
+              <li><a href="capabilities.html#languages">Add a language package</a> for Rust or Python highlighting and symbol queries in the preview.</li>
+              <li><a href="capabilities.html#computer">Try Computer</a> in the preview to replace text in one selected app.</li>
+            </ul>
+          </section>
+
+          <section id="safety">
+            <h2>Before sharing results</h2>
+            <p>A remote model can receive file excerpts, screenshots and tool output. Review the <a href="safety.html">privacy and permissions guide</a> before working with sensitive data. Keep local dashboard tokens, credentials and private code out of bug reports.</p>
+            <p><a href="safety.html#dashboard">Control dashboard access on a shared computer</a></p>
+          </section>
+
+          <section id="troubleshooting">
+            <h2>Troubleshooting</h2>
+            <details>
+              <summary>Talos is missing or a command is unknown</summary>
+              <p>Run <code>talos --version</code> and <code>talos --help</code>. <a href="install.html#verify">Check the executable path</a> if you installed multiple versions. Commands for Computer and language downloads need the preview or a current source build.</p>
+            </details>
+            <details>
+              <summary>The model returns an authentication error</summary>
+              <p>Check the account’s model access, the selected provider in <code>/model</code> and the credential environment variable in the launching terminal. For a gateway, confirm the API path and protocol.</p>
+            </details>
+            <details>
+              <summary>A script stops at a permission check</summary>
+              <p>Start <code>talos</code> interactively to review the action. Skipping initialization does not grant permissions.</p>
+            </details>
+            <details>
+              <summary>An image path appears as text</summary>
+              <p>Use <code>/attach</code> with the actual path and confirm the pending image with <code>/attachments</code>. Typing an image marker by hand does not attach a file.</p>
+            </details>
+            <p>Still stuck? <a href="https://github.com/wjhuang88/talos/issues">Report the problem</a> with your OS, Talos version, reproduction steps and redacted error message.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="talos-footer">
+      <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
+        <div>
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

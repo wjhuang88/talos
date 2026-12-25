@@ -1,5 +1,11 @@
 //! Host-side limits for model-visible desktop metadata.
 
+#[cfg(all(
+    feature = "computer-helper",
+    any(target_os = "linux", target_os = "macos", windows)
+))]
+pub mod local;
+
 use std::sync::Arc;
 use talos_core::computer::{
     ComputerExecutor, ComputerFailure, ComputerRequest, ComputerRequestError, ComputerSuccess,
@@ -14,6 +20,11 @@ use tokio_util::sync::CancellationToken;
 /// Shared dispatch and quarantine state owned by a managed desktop backend.
 /// Backend handles for the same desktop must refer to the same state.
 pub struct DesktopDispatch {
+    #[cfg(all(
+        feature = "computer-helper",
+        any(target_os = "linux", target_os = "macos", windows)
+    ))]
+    journal: Option<(Arc<local::Profile>, CancellationToken)>,
     state: Mutex<DispatchState>,
 }
 
@@ -25,6 +36,11 @@ struct DispatchState {
 impl Default for DesktopDispatch {
     fn default() -> Self {
         Self {
+            #[cfg(all(
+                feature = "computer-helper",
+                any(target_os = "linux", target_os = "macos", windows)
+            ))]
+            journal: None,
             state: Mutex::new(DispatchState {
                 ready: true,
                 pixel: None,
@@ -44,6 +60,26 @@ pub trait ManagedComputerExecutor: ComputerExecutor {
     /// and uncertain effects must return their typed error and terminate selection.
     fn supports_semantic(&self, _operation: &ComputerOperation) -> Result<bool, ComputerFailure> {
         Ok(false)
+    }
+
+    /// Dispatch under the host's exact grant. Implementations that perform
+    /// asynchronous setup can check the grant again just before delivery.
+    /// The host still propagates timeout and revocation through cancellation.
+    fn execute_admitted(
+        &self,
+        request: ComputerRequest,
+        cancellation: CancellationToken,
+        _expires: Instant,
+        _revoked: CancellationToken,
+    ) -> std::pin::Pin<
+        Box<
+            dyn Future<Output = Result<talos_core::computer::ComputerOutput, ComputerFailure>>
+                + Send
+                + '_,
+        >,
+    > {
+        // Preserve construction-time revocation before the host polls the task.
+        self.execute_managed(request, cancellation)
     }
 
     /// Stop issuing effects when signalled. Return only after cleanup; report
@@ -74,9 +110,16 @@ impl ComputerGrant {
 }
 
 /// Trusted host policy consulted immediately before a desktop operation.
+#[async_trait::async_trait]
 pub trait ComputerPermissionResolver: Send + Sync {
     /// Decide access to the exact immutable request including its target and payload.
     fn take_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant>;
+
+    /// Request a fresh interactive grant if the host needs asynchronous input.
+    /// Existing synchronous policies continue to use their one-use resolver.
+    async fn request_grant(&self, request: &ComputerRequest) -> Option<ComputerGrant> {
+        self.take_grant(request)
+    }
 
     /// Explicit consent to disclose pixels for this exact observation to the model.
     fn allows_image_disclosure(&self, _request: &ComputerRequest) -> bool {
@@ -171,6 +214,20 @@ impl ComputerHost {
         Ok(self.executor.as_ref())
     }
 
+    async fn grant(
+        &self,
+        request: &ComputerRequest,
+        deadline: Instant,
+        stop: &CancellationToken,
+    ) -> Result<ComputerGrant, ComputerHostError> {
+        tokio::select! {
+            biased;
+            () = stop.cancelled()=> Err(ComputerHostError::Revoked),
+            () = sleep_until(deadline)=> Err(ComputerHostError::Expired),
+            grant=self.permissions.request_grant(request)=>grant.filter(|g| &g.request==request).ok_or(ComputerHostError::Denied),
+        }
+    }
+
     /// Prepare a one-use invocation from original bytes without dispatching it.
     pub fn prepare(
         &self,
@@ -213,11 +270,15 @@ impl PreparedComputerRequest<'_> {
         if Instant::now() >= self.deadline {
             return Err(ComputerHostError::Expired);
         }
-        let grant = self
-            .grant
-            .or_else(|| self.host.permissions.take_grant(&self.request))
-            .filter(|grant| grant.request == self.request)
-            .ok_or(ComputerHostError::Denied)?;
+        let grant = match self.grant {
+            Some(grant) if grant.request == self.request => grant,
+            Some(_) => return Err(ComputerHostError::Denied),
+            None => {
+                self.host
+                    .grant(&self.request, self.deadline, &self.revocation)
+                    .await?
+            }
+        };
         let deadline = self.deadline.min(grant.expires);
         let mut state = tokio::select! {
             biased;
@@ -274,7 +335,12 @@ impl PreparedComputerRequest<'_> {
         let cancellation = self.revocation.child_token();
         let _cancel_on_drop = cancellation.clone().drop_guard();
         state.ready = false;
-        let execution = executor.execute_managed(self.request.clone(), cancellation.clone());
+        let execution = executor.execute_admitted(
+            self.request.clone(),
+            cancellation.clone(),
+            deadline,
+            grant.revoked.clone(),
+        );
         tokio::pin!(execution);
         let mut started = false;
         let result = tokio::select! {
@@ -303,6 +369,19 @@ impl PreparedComputerRequest<'_> {
         };
         state.ready = true;
         let output = receipt.map_err(ComputerHostError::Execution)?;
+        // A positive native receipt has handed responsibility to the host.
+        // Keep the end signal armed until projection and durable settlement
+        // both succeed. The supervisor waits for this dispatch lock.
+        #[cfg(all(
+            feature = "computer-helper",
+            any(target_os = "linux", target_os = "macos", windows)
+        ))]
+        let pending_write = executor
+            .desktop_dispatch()
+            .journal
+            .as_ref()
+            .filter(|_| matches!(&operation, ComputerOperation::SetValue { .. }))
+            .map(|(profile, ended)| (profile, ended.clone().drop_guard()));
         if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
             || Instant::now() >= deadline
         {
@@ -343,6 +422,21 @@ impl PreparedComputerRequest<'_> {
             }
             state.pixel = Some((observation.clone(), *width, *height));
         }
+        // A native writer persists pending before dispatch. Only an admitted,
+        // matched and projected receipt settles it. Losing this future leaves
+        // the record intact for independent operator reconciliation.
+        #[cfg(all(
+            feature = "computer-helper",
+            any(target_os = "linux", target_os = "macos", windows)
+        ))]
+        if let Some((profile, ended)) = pending_write {
+            check_authority()
+                .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?;
+            profile
+                .settle()
+                .map_err(|_| ComputerHostError::Execution(ComputerFailure::Indeterminate))?;
+            ended.disarm();
+        }
         Ok(projected)
     }
 }
@@ -355,6 +449,11 @@ pub struct ManagedComputerTool {
 }
 
 impl ManagedComputerTool {
+    /// The exact original-argument schema, independent of a live selection.
+    pub fn request_schema() -> serde_json::Value {
+        schemars::schema_for!(ComputerRequest).to_value()
+    }
+
     /// Bind a host without probing or starting a desktop.
     pub fn new(
         host: Arc<ComputerHost>,
@@ -383,7 +482,7 @@ impl AgentTool for ManagedComputerTool {
         "Host-authorized desktop observation and interaction"
     }
     fn parameters(&self) -> serde_json::Value {
-        schemars::schema_for!(ComputerRequest).to_value()
+        Self::request_schema()
     }
     fn requires_original_invocation(&self) -> bool {
         true
@@ -436,14 +535,15 @@ impl PreparedToolInvocation for DesktopInvocation {
         }
         let grant = self
             .host
-            .permissions
-            .take_grant(&self.request)
-            .filter(|grant| {
-                grant.request == self.request
-                    && !grant.revoked.is_cancelled()
-                    && Instant::now() < grant.expires
-            })
-            .ok_or(PreparedInvocationError::Denied)?;
+            .grant(&self.request, self.deadline, &self.session)
+            .await
+            .map_err(|_| PreparedInvocationError::Denied)?;
+        if grant.revoked.is_cancelled()
+            || self.session.is_cancelled()
+            || Instant::now() >= self.deadline.min(grant.expires)
+        {
+            return Err(PreparedInvocationError::Denied);
+        }
         Ok(Box::new(AuthorizedDesktop {
             invocation: *self,
             grant,

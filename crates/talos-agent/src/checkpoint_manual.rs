@@ -63,7 +63,13 @@ impl Agent {
                 .resolve_tool_protocol_for_definitions(self.tool_protocol, &definitions)
                 .await;
             let (mut messages, _) = self
-                .build_provider_messages_with_protocol(String::new(), history, &context, protocol)
+                .build_provider_messages_with_protocol(
+                    String::new(),
+                    history,
+                    &context,
+                    protocol,
+                    &definitions,
+                )
                 .await
                 .map_err(|_| ())?;
             // Prompt assembly's synthetic input is never a transcript entry or summary source.

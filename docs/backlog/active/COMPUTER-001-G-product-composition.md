@@ -1,12 +1,14 @@
 # COMPUTER-001-G Product composition
 
-Status: Active
+Status: Complete
+
+Completion Commit: 3e4666db71f3fd9716303dc20e6c6fb8305d3ee3
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex |
 | Work Slice | I362 explicit computer executor composition and provider-to-host conformance |
@@ -14,9 +16,9 @@ Status: Active
 | Source Issue | #1192 |
 | Governance Claim PR | #1246 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer requests design and development closure for #1192. |
+| Authorization Evidence | Claim #1246 took effect on main. The maintainer accepted the revised #1192 scope on 2026-12-23 and assigned formal release and new Windows and macOS interaction checks to [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7983281789). |
 | Implementation PR | #1249 (provider ingress), #1251 (SDK and default registries), #1250 (semantic observation), #1253 (CLI diagnostics), #1255 (SDK interruption), #1257 (accessibility selection), #1260 (application entry points) |
-| Last Updated | 2026-12-10 |
+| Last Updated | 2026-12-23 |
 | Handoff / Release Condition | Record independently reviewed product-entry tests and native and E2E residuals. |
 
 Source: #1192. Parent: [Managed Computer Use](COMPUTER-001-managed-computer-use.md).
@@ -48,3 +50,7 @@ SDK interruption tests reached main in `63e845a1d` (#1255). After dispatch and S
 ## Post-merge acceptance, 2026-12-11
 
 The macOS host suite passed 10 instrumented-executor tests at `6a902359e`, including at-most-once dispatch and quarantine after a lost cleanup receipt. The Windows device reproduced a completed write without a caller receipt. Once #1189 supplies the trusted carrier, G/H must reproduce the interruption through an installed application, independently read the target and count dispatches across reconnect. I owns clean-install three-platform acceptance against published artifacts. [Host suite](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7612050323) · [Carrier handoff](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7591964538)
+
+## Host scope on 2026-12-23
+
+The explicit injection path and original provider ingress are accepted with the [I411 live consumer](../../iterations/I411-computer-session.md#acceptance-on-2026-12-23) at `0d67b7ae99e1594670087718ac096201abc9e12f`. A locally installed CLI in a fresh profile exposed only Computer to a loopback model. The manual path lost a reply after an actual GTK change. Independent readback and a D-Bus method counter verified one dispatch across restart and manual reconciliation. TUI and Desktop retain explicit injection. There is no default executor or general native loader.

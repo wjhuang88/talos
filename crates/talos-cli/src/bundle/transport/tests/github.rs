@@ -739,3 +739,157 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
     assert!(!dir.with_file_name("bundles").exists());
     Ok(())
 }
+
+#[cfg(all(
+    target_os = "linux",
+    any(
+        all(target_env = "gnu", target_arch = "x86_64"),
+        all(
+            target_env = "musl",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )
+    )
+))]
+mod computer {
+    use super::*;
+    use crate::bundle::computer::current;
+
+    fn expected_path() -> String {
+        let target = talos_plugin::archive::computer_target().expect("qualified host");
+        let suffix = if cfg!(target_env = "musl") {
+            "-linux-musl"
+        } else {
+            ""
+        };
+        format!(
+            "/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.1.0{suffix}/talos-computer-0.1.0-{target}.tbnd"
+        )
+    }
+
+    #[tokio::test]
+    async fn rejects_bad_asset_before_publication_and_never_switches_origin() -> Result<()> {
+        let release = current().expect("qualified host");
+        for message in [
+            server::ok(&vec![0; release.size]),
+            server::ok(&vec![0; release.size + 1]),
+            server::ok(&[0]),
+            response(&Files::new(), &expected_path()),
+            redirect("https://example.org/asset"),
+            redirect(&format!(
+                "https://{CDN}/github-production-release-asset/1/test?{PRIVATE}"
+            )),
+        ] {
+            let tmp = tempfile::tempdir()?;
+            let root = tmp.path();
+            let repo = Server::at("github.com", move |_| message.clone()).await?;
+            let cdn = Server::at(CDN, |_| server::ok(&[])).await?;
+            assert!(release.cached(root)?.is_none());
+            let error = release
+                .download(root, pair(&repo, &cdn), CancellationToken::new())
+                .await
+                .unwrap_err();
+            assert!(!format!("{error:#}").contains(PRIVATE));
+            assert_eq!(
+                repo.take().iter().map(|r| r.0.as_str()).collect::<Vec<_>>(),
+                [expected_path()]
+            );
+            assert!(cdn.take().is_empty());
+            assert!(release.cached(root)?.is_none());
+            assert!(fs::read_dir(root)?.next().is_none());
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_stalled_release_asset_leaves_no_cache_entry() -> Result<()> {
+        let release = current().expect("qualified host");
+        let tmp = tempfile::tempdir()?;
+        let repo = Server::at("github.com", |_| {
+            redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}"))
+        })
+        .await?;
+        let cdn = Server::at(CDN, |_| Vec::new()).await?;
+        let cancel = CancellationToken::new();
+        let pending = release.download(tmp.path(), pair(&repo, &cdn), cancel.clone());
+        let (result, stopped) = tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::join!(pending, async {
+                cdn.wait_for("GET /github-production-release-asset/")
+                    .await?;
+                cancel.cancel();
+                Ok::<_, anyhow::Error>(())
+            })
+        })
+        .await?;
+        stopped?;
+        assert_eq!(result.expect_err("cancelled").to_string(), "cancelled");
+        assert_eq!(repo.take(), [(expected_path(), 0)]);
+        assert_eq!(cdn.take(), [(format!("{ASSET}?{PRIVATE}"), 0)]);
+        assert!(fs::read_dir(tmp.path())?.next().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn suspicious_cache_is_not_a_miss() -> Result<()> {
+        let release = current().expect("qualified host");
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let file = root.join(release.asset);
+        fs::write(&file, vec![0; release.size])?;
+        assert_ne!(hash(&fs::read(&file)?), release.sha256);
+        assert!(release.cached(root).is_err());
+        fs::remove_file(&file)?;
+        std::os::unix::fs::symlink(root.join("absent"), &file)?;
+        assert!(release.cached(root).is_err());
+        Ok(())
+    }
+
+    #[cfg(feature = "plugin-acceptance")]
+    #[tokio::test]
+    async fn real_computer_asset_through_release_redirect_and_offline_reuse() -> Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let release = current().expect("qualified host");
+        let bytes = fs::read(std::env::var("TALOS_TEST_COMPUTER_TBND")?)?;
+        assert_eq!(bytes.len(), release.size);
+        assert_eq!(hash(&bytes), release.sha256);
+        let repo = Server::at("github.com", |_| {
+            redirect(&format!("https://{CDN}{ASSET}?{PRIVATE}"))
+        })
+        .await?;
+        let cdn = Server::at(CDN, move |_| server::ok(&bytes)).await?;
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        assert!(
+            release
+                .download(root, pair(&repo, &cdn), cancel)
+                .await
+                .is_err()
+        );
+        assert!(repo.take().is_empty());
+        let file = release
+            .download(root, pair(&repo, &cdn), CancellationToken::new())
+            .await?;
+        assert_eq!(file, root.join(release.asset));
+        assert_eq!(file.metadata()?.mode() & 0o077, 0);
+        assert_eq!(file.metadata()?.nlink(), 1);
+        assert_eq!(release.cached(root)?, Some(file.clone()));
+        assert_eq!(repo.take(), [(expected_path(), 0)]);
+        assert_eq!(cdn.take(), [(format!("{ASSET}?{PRIVATE}"), release.size)]);
+        let alias = root.join("linked.tbnd");
+        fs::hard_link(&file, &alias)?;
+        assert!(release.cached(root).is_err());
+        fs::remove_file(alias)?;
+        fs::write(&file, vec![1; release.size])?;
+        assert!(release.cached(root).is_err());
+        assert!(
+            release
+                .download(root, pair(&repo, &cdn), CancellationToken::new())
+                .await
+                .is_err()
+        );
+        assert_eq!(fs::read(&file)?, vec![1; release.size]);
+        assert!(repo.take().is_empty() && cdn.take().is_empty());
+        Ok(())
+    }
+}

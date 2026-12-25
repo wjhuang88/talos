@@ -93,6 +93,37 @@ impl SystemPromptBuilder {
         }
     }
 
+    // Only patch session-dependent entries on this request's clone. Keep
+    // static descriptions (including caller overrides) and their cache intact.
+    // The sealed definitions, not a second liveness probe, decide membership.
+    pub(crate) fn sync_session_computer(
+        &mut self,
+        registry: &talos_core::tool::ToolRegistry,
+        definitions: &[talos_core::provider::ToolDefinition],
+    ) -> bool {
+        let Some(tool) = registry
+            .get("computer")
+            .filter(|t| t.session_computer().is_some())
+        else {
+            return false;
+        };
+        let old = self.tools.iter().position(|t| t.name == "computer");
+        let new = definitions.iter().find(|t| t.name == "computer");
+        match (old, new) {
+            (None, Some(def)) => self.tools.push(ToolDescription {
+                name: def.name.clone(),
+                description: def.description.clone(),
+                parameters: def.parameters.clone(),
+                family: tool.family(),
+            }),
+            (Some(index), None) => {
+                self.tools.remove(index);
+            }
+            _ => return false,
+        }
+        true
+    }
+
     pub fn with_strict_tool_format(mut self) -> Self {
         self.tool_call_format = TOOL_CALLING_STRICT;
         self

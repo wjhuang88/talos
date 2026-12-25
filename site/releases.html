@@ -3,14 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Releases — Talos</title>
-    <meta
-      name="description"
-      content="The current Talos release, the link to the full release history, and the post-release update checklist for maintainers."
-    />
+    <title>Releases and upgrades — Talos</title>
+    <meta name="description" content="Compare stable, preview and main builds of Talos. Check downloads, compatibility and rollback steps." />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
     <script defer src="assets/site.js"></script>
@@ -20,146 +15,88 @@
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
         <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">Home</a>
-          <a href="install.html" data-nav-slug="install">Install</a>
-          <a href="docs.html" data-nav-slug="docs">Documentation</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a>
-          <a href="safety.html" data-nav-slug="safety">Safety</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a>
-          <a href="releases.html" data-nav-slug="releases">Releases</a>
-          <a href="zh/releases.html">中文</a>
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+          <a href="docs.html">Guide</a>
+          <a href="capabilities.html">Features</a>
+          <a href="safety.html">Safety</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="releases.html" aria-current="page">Releases</a>
         </nav>
+        <a class="talos-locale" href="zh/releases.html" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Releases</h1>
-        <p>The installer selects the <a href="https://github.com/wjhuang88/talos/releases/latest">latest stable release</a>
-          by default. To try a preview, specify its full tag.</p>
+        <h1>Releases and upgrades</h1>
+        <p>Run <code>talos --version</code> to check your CLI. Default installers follow the latest stable release. Use a full tag to try a preview.</p>
       </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#stable">Stable</a>
+          <a href="#preview">Preview</a>
+          <a href="#source">Source builds · main</a>
+          <a href="#upgrade">Before upgrading</a>
+          <a href="#rollback">Return to stable</a>
+        </nav>
+        <div class="talos-article">
+          <section id="stable">
+            <h2>Stable · v0.11.7</h2>
+            <p>Choose stable for everyday coding tasks. It supports terminal conversations, one-shot prompts, provider selection, Git and file tools, session history, Skills and MCP.</p>
+            <p>For images, use <code>/attach</code> with a supported model. To insert an image at a specific point in a sentence, use the preview.</p>
+            <p><a href="install.html#stable">Install stable</a> · <a href="https://github.com/wjhuang88/talos/releases/tag/v0.11.7">Release files</a></p>
+          </section>
 
-      <section>
-        <h2>v0.12.0-preview.3</h2>
-        <p>Use <code>talos bundle add rust</code> or <code>talos bundle add python</code>
-          to download one language from GitHub Releases. The next session checks local files offline.
-          This path does not verify the publisher. Startup downloads no plugins.</p>
-        <p>Chat Completions preserves tool IDs and names when later fragments contain empty placeholders.
-          The CLI and Plugin Test Kit can check recorded helper exchanges offline.</p>
-        <p>Back up your configuration, sessions and bundle store. Read the
-          <a href="https://github.com/wjhuang88/talos/blob/main/docs/releases/v0.12.0-preview.3.md">compatibility and rollback notes</a>.
-          Check <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
-          for published assets before using the <a href="install.html">preview install commands</a>.</p>
-      </section>
+          <section id="preview">
+            <h2>Preview · v0.12.0-preview.5</h2>
+            <p>Try these additions after backing up your profile. Check that the platform and model you use support the feature.</p>
+            <ul>
+              <li><strong>Images in context.</strong> Drop a local image at the cursor or paste its path. <a href="capabilities.html#images">Image markers</a> follow the order of the draft. Reopening history shows labels without reading the original files again.</li>
+              <li><strong>Computer.</strong> Replace text in one application with approval for each operation. <a href="capabilities.html#computer">Check helper availability</a> first. Windows and macOS require trusted local packages.</li>
+              <li><strong>Language packages.</strong> Download <a href="capabilities.html#languages">Rust and Python support</a> separately. Direct downloads do not verify the publisher’s identity.</li>
+            </ul>
+            <div class="talos-callout talos-callout--info"><p>If parallel tool results arrive out of order, the terminal may display an incorrect tool name beside a result. Check actual file or application state before repeating a change.</p></div>
+            <p><a href="install.html#preview">Install this preview</a> · <a href="https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5">Release files</a> · <a href="https://github.com/wjhuang88/talos/blob/v0.12.0-preview.5/docs/releases/v0.12.0-preview.5.md">Compatibility notes</a></p>
+          </section>
 
-      <section>
-        <h2>Release tag scheme</h2>
-        <p>
-          Release tags drive the GitHub release workflow. The workflow builds
-          artifacts on native Linux, macOS and Windows runners.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Channel</th>
-              <th>Tag pattern</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Stable</td>
-              <td><code>v0.1.0</code></td>
-            </tr>
-            <tr>
-              <td>Pre-release</td>
-              <td>
-                <code>v0.1.0-alpha.1</code>, <code>v0.1.0-beta.1</code>,
-                <code>v0.1.0-rc.1</code>, <code>v0.12.0-preview.3</code>,
-                <code>v0.1.0-dev.1</code>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p>
-          See the
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/.github/workflows/release.yml"
-            rel="noopener"
-            >release workflow</a
-          >
-          for the full build matrix.
-        </p>
-      </section>
+          <section id="source">
+            <h2>Source builds · main</h2>
+            <p>The <a href="https://github.com/wjhuang88/talos/tree/main">main branch</a> can contain changes merged after the last tag even when the version string is unchanged. If you built from source, run <code>git rev-parse --short HEAD</code> in that checkout and include the commit when reporting a problem.</p>
+            <p><a href="install.html#source">Build the CLI from source</a> · <a href="roadmap.html">Product roadmap</a></p>
+          </section>
 
-      <section>
-        <h2>Verify downloads</h2>
-        <p>Compare each file’s SHA-256 with <code>checksum.sha256</code> from the same release.
-          Each Test Kit has a matching JSON record with its target, version and source commit.
-          Check crates.io separately for registry availability.</p>
-      </section>
+          <section id="upgrade">
+            <h2>Before upgrading</h2>
+            <ol>
+              <li>Finish pending requests and exit Talos. Back up <code>~/.talos/</code> and any separately configured bundle store. Keep a compatible copy of your data before testing a preview.</li>
+              <li>Use the same installation method as before. For manual downloads, <a href="install.html#manual">compare the archive’s SHA-256</a> against <code>checksum.sha256</code> from that release. The Plugin Test Kit is a separate tool for package authors.</li>
+              <li>Check <code>talos --version</code> again. If it still shows an older version, <a href="install.html#verify">check the executable path</a>. GitHub releases and crates.io packages can appear at different times.</li>
+            </ol>
+          </section>
 
-      <section>
-        <h2>Public READMEs</h2>
-        <p>
-          The repository root carries the canonical user and developer READMEs
-          that this site cross-references:
-        </p>
-        <ul>
-          <li>
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/README.md"
-              rel="noopener"
-              >README.md</a
-            >
-            &mdash; English user and developer README.
-          </li>
-          <li>
-            <a
-              href="https://github.com/wjhuang88/talos/blob/main/README.zh-CN.md"
-              rel="noopener"
-              >README.zh-CN.md</a
-            >
-            &mdash; Chinese translation of the user and developer README.
-          </li>
-        </ul>
-        <p>
-          If you find a contradiction between this site and the root READMEs,
-          the root READMEs win until the discrepancy is resolved. See the
-          <a
-            href="https://github.com/wjhuang88/talos/blob/main/docs/tasks/2026-06-29-delegable-product-site-docs-two-month-plan.md"
-            rel="noopener"
-            >delegable two-month plan</a
-          >
-          for the failure-retry policy.
-        </p>
-      </section>
+          <section id="rollback">
+            <h2>Return to stable</h2>
+            <p>First, finish queued image submissions, clear unsent drafts and run <code>/computer disable</code> if Computer is enabled. If a write result is missing, check the application and confirm the helper has exited before following the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">recovery steps</a>.</p>
+            <p>Unset <code>TALOS_VERSION</code> and rerun the <a href="install.html#stable">default installer</a>. For a specific older release, check its files in the <a href="https://github.com/wjhuang88/talos/releases">full release history</a> and use the exact tag.</p>
+            <div class="talos-callout talos-callout--warn"><p>Reinstalling replaces the program. It cannot undo changes to your files, app or settings. Older clients may reject newer data. Use your matching backup if needed.</p></div>
+          </section>
+        </div>
+      </div>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >Source docs</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
         </div>
       </div>
     </footer>

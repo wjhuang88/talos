@@ -1,6 +1,8 @@
 # I362 Explicit computer executor composition
 
-Status: Active upon claim merge
+Status: Complete
+
+Completion Commit: 3e4666db71f3fd9716303dc20e6c6fb8305d3ee3
 
 [COMPUTER-001-G](../backlog/active/COMPUTER-001-G-product-composition.md) owns the injectable host and product entry-point acceptance. Start implementation after the claim reaches main. Deliver a real provider-format tool round through Agent and an explicitly injected host, plus configuration and diagnostic documentation for SDK and application callers.
 
@@ -13,3 +15,7 @@ Validation requires both governance validators for activation. For implementatio
 ## Post-merge acceptance, 2026-12-11
 
 Application entry points merged in #1260; installed native dispatch awaits #1189. See the [Story evidence and remaining acceptance](../backlog/active/COMPUTER-001-G-product-composition.md#post-merge-acceptance-2026-12-11).
+
+## Host scope on 2026-12-23
+
+The installed CLI now exercises [the live Linux session](I411-computer-session.md#acceptance-on-2026-12-23) under #1483. Provider input, explicit SDK injection and interrupted writes passed. See the Story for the separate injected tests and limits. [Story closeout](../backlog/active/COMPUTER-001-G-product-composition.md#host-scope-on-2026-12-23).

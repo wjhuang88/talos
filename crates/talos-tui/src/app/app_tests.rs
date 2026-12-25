@@ -6766,3 +6766,338 @@ async fn saved_highlights_do_not_run_during_replay_or_recolor_a_retired_stream()
         assert_eq!(tui.transcript.edit_revision() != revision, active);
     }
 }
+
+#[test]
+fn inline_images_anchor_across_edits_and_submit_real_positions_only() {
+    use talos_conversation::{ImagePlacement, UiOutput};
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    tui.state.input_paste("对比。");
+    tui.handle_input_event(&key_press(KeyCode::Left));
+    let mut drop_image = |tui: &mut crate::app::Tui, name: &str| {
+        tui.handle_input_event(&Event::Paste(name.to_owned()));
+        let UserInput::DropImage { id, path } = rx.try_recv().expect("request") else {
+            panic!("not an image")
+        };
+        assert_eq!(path, name);
+        id
+    };
+    let a = drop_image(&mut tui, "a.png");
+    tui.handle_input_event(&key_press(KeyCode::Char('和')));
+    let b = drop_image(&mut tui, "b.JPG");
+    tui.handle_input_event(&key_press(KeyCode::Left));
+    tui.handle_input_event(&key_press(KeyCode::Left));
+    let c = drop_image(&mut tui, "a.png");
+    assert_ne!(c, a);
+    tui.handle_ui_output(UiOutput::ImageDrop {
+        id: b,
+        attached: true,
+    });
+    tui.handle_ui_output(UiOutput::ImageDrop {
+        id: a,
+        attached: true,
+    });
+    tui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(rx.try_recv().is_err(), "never send during validation");
+    tui.handle_ui_output(UiOutput::ImageDrop {
+        id: c,
+        attached: true,
+    });
+    assert_eq!(
+        tui.state.input_buffer,
+        "对比[Image #1][Image #2]和[Image #3]。"
+    );
+    tui.handle_input_event(&key_press(KeyCode::Backspace));
+    assert_eq!(rx.try_recv().expect("remove"), UserInput::RemoveImage(c));
+    assert_eq!(tui.state.input_buffer, "对比[Image #1]和[Image #2]。");
+    tui.handle_input_event(&Event::Paste(" [Image #1] ".to_string()));
+    let component = crate::scrollback_input::build_input_text(&tui.state, 8);
+    let colored: String = component
+        .lines
+        .iter()
+        .flat_map(|line| line.spans.iter().skip(1)) // omit the composer prompt
+        .filter(|s| s.style.fg == Some(semantic::PREFIX_USER))
+        .inspect(|s| {
+            assert!(
+                s.style
+                    .add_modifier
+                    .contains(ratatui::style::Modifier::BOLD)
+            )
+        })
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert_eq!(colored, "[Image #1][Image #2]");
+    tui.handle_input_event(&key_press(KeyCode::Enter));
+    assert_eq!(
+        rx.try_recv().expect("submit"),
+        UserInput::SubmitImages {
+            text: "对比 [Image #1] 和。".into(),
+            images: vec![
+                ImagePlacement {
+                    id: a,
+                    offset: "对比".len()
+                },
+                ImagePlacement {
+                    id: b,
+                    offset: "对比 [Image #1] 和".len()
+                }
+            ]
+        }
+    );
+    assert!(rx.try_recv().is_err());
+    assert!(tui.state.input_buffer.is_empty());
+}
+
+#[test]
+fn inline_images_delete_cancel_and_rejection_cannot_reappear() {
+    use talos_conversation::UiOutput;
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    for action in ["failure", "delete", "clear"] {
+        tui.state.input_paste("e\u{301}");
+        tui.handle_input_event(&Event::Paste("screen.png".into()));
+        let UserInput::DropImage { id, .. } = rx.try_recv().expect("drop") else {
+            panic!("drop")
+        };
+        tui.state.input_paste("文");
+        match action {
+            "failure" => tui.handle_ui_output(UiOutput::ImageDrop {
+                id,
+                attached: false,
+            }),
+            "delete" => {
+                tui.handle_input_event(&key_press(KeyCode::Left));
+                tui.handle_input_event(&key_press(KeyCode::Left));
+                tui.handle_input_event(&key_press(KeyCode::Delete))
+            }
+            _ => tui.handle_input_event(&key_press_with_modifiers(
+                KeyCode::Char('c'),
+                KeyModifiers::CONTROL,
+            )),
+        };
+        if action != "failure" {
+            assert_eq!(rx.try_recv().expect("discard"), UserInput::RemoveImage(id));
+        }
+        tui.handle_ui_output(UiOutput::ImageDrop { id, attached: true });
+        assert_eq!(
+            tui.state.input_buffer,
+            if action == "clear" { "" } else { "e\u{301}文" }
+        );
+        tui.state.input_clear();
+    }
+}
+
+#[test]
+fn inline_images_refuse_a_network_drop_without_inserting_or_requesting_any_path() {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    tui.state.input_paste("keep");
+    tui.handle_input_event(&Event::Paste(r"local.png /\server\image.png".into()));
+    assert_eq!(tui.state.input_buffer, "keep");
+    assert!(!tui.state.has_images());
+    assert!(rx.try_recv().is_err());
+    let tip = tui.state.tip.as_ref().expect("visible refusal");
+    assert!(tip.text.contains("Invalid local image path"));
+    assert!(!tip.text.contains("server"));
+}
+
+#[test]
+fn inline_images_do_not_capture_prose_commands_credentials_or_approvals() {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    for text in [
+        "look at /tmp/one.png",
+        "https://example.org/x.png",
+        "/attach /tmp/one.png",
+        "[Image #1]",
+    ] {
+        tui.handle_input_event(&Event::Paste(text.into()));
+        assert_eq!(tui.state.input_buffer, text);
+        tui.state.input_clear();
+    }
+    tui.state.input_paste("/attach ");
+    tui.handle_input_event(&Event::Paste("one.png".into()));
+    assert_eq!(tui.state.input_buffer, "/attach one.png");
+    tui.state.input_clear();
+    tui.state.open_credential_input("openai", None, false, None);
+    tui.handle_input_event(&Event::Paste("secret.png".into()));
+    assert_eq!(tui.state.slash_menu.credential_buffer, "secret.png");
+    tui.state.credential_cancel();
+    tui.state.slash_menu = crate::panel_state::BottomPanelState::open_provider_wizard();
+    tui.handle_input_event(&Event::Paste("wizard.png".into()));
+    tui.state.wizard_cancel();
+    tui.state.activate_approval("file", "path");
+    tui.handle_input_event(&Event::Paste("unwanted.png".into()));
+    assert!(rx.try_recv().is_err());
+    assert!(tui.state.input_buffer.is_empty());
+}
+
+#[test]
+fn inline_images_restore_only_the_unsent_draft_and_never_overwrite_new_input() {
+    use talos_conversation::{ImagePlacement, UiOutput};
+    for next in ["", "new input"] {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+        tui.state.input_paste("你");
+        tui.handle_input_event(&Event::Paste("a.png b.png".into()));
+        for _ in 0..2 {
+            let UserInput::DropImage { id, .. } = rx.try_recv().expect("request") else {
+                panic!("drop")
+            };
+            tui.handle_ui_output(UiOutput::ImageDrop { id, attached: true });
+        }
+        tui.state.input_paste("好");
+        tui.handle_input_event(&key_press(KeyCode::Enter));
+        let UserInput::SubmitImages { text, images } = rx.try_recv().expect("send") else {
+            panic!("send")
+        };
+        assert_eq!(text, "你好");
+        assert_eq!(tui.state.input_history, ["你好"]);
+        let survivor = ImagePlacement {
+            id: images[1].id,
+            offset: "你".len(),
+        };
+        tui.state.input_paste(next);
+        tui.handle_ui_output(UiOutput::RestoreImageDraft {
+            text,
+            images: vec![survivor],
+        });
+        if next.is_empty() {
+            assert_eq!(tui.state.input_buffer, "你[Image #1]好");
+            assert_eq!(
+                tui.state.submission(),
+                Ok(UserInput::SubmitImages {
+                    text: "你好".into(),
+                    images: vec![survivor],
+                })
+            );
+        } else {
+            assert_eq!(tui.state.input_buffer, next);
+            assert_eq!(
+                rx.try_recv().expect("retired"),
+                UserInput::RemoveImage(survivor.id)
+            );
+        }
+    }
+}
+
+#[test]
+fn inline_images_history_keeps_only_real_ranges_highlighted_and_inert() {
+    use talos_core::message::ContentPart;
+    let image = ContentPart::Image {
+        path: "private.png".into(),
+        mime: "image/png".into(),
+        byte_count: 1,
+        content_digest: Default::default(),
+    };
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), None);
+    tui.hydrate_history(&[Message::Multimodal {
+        parts: vec![
+            image.clone(),
+            ContentPart::Text {
+                text: "[Image #1]\r\n正文".into(),
+            },
+            image,
+        ],
+    }]);
+    let lines = tui
+        .pending_transcript
+        .iter()
+        .filter_map(|block| match block {
+            TranscriptBlock::StyledLine(line) if !line.text.trim().is_empty() => Some(line),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].text.trim(), "> [Image #1][Image #1]");
+    assert_eq!(lines[1].text.trim(), "正文[Image #2]");
+    assert_eq!(lines[0].segments[2].fg, None);
+    for segment in [&lines[0].segments[1], &lines[1].segments[2]] {
+        assert_eq!(segment.fg, to_crossterm_color(semantic::PREFIX_USER));
+        assert!(segment.attrs.bold);
+    }
+    assert!(!tui.state.has_images());
+}
+
+#[test]
+fn inline_images_enforce_the_limit_and_protect_graphemes_history_and_unsent_input() {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    tui.state.record_history("previous");
+    tui.handle_input_event(&Event::Paste("one.png one.png one.png one.png".into()));
+    for _ in 0..4 {
+        let UserInput::DropImage { id, .. } = rx.try_recv().expect("valid drop") else {
+            panic!("drop")
+        };
+        tui.handle_ui_output(talos_conversation::UiOutput::ImageDrop { id, attached: true });
+    }
+    tui.handle_input_event(&Event::Paste("extra.png".into()));
+    assert!(
+        tui.state
+            .tip
+            .as_ref()
+            .is_some_and(|tip| tip.text.contains("limit"))
+    );
+    tui.handle_input_event(&Event::Paste("\u{301}".into()));
+    tui.handle_input_event(&key_press(KeyCode::Backspace));
+    tui.handle_input_event(&key_press(KeyCode::Up));
+    assert!(rx.try_recv().is_err());
+    let before = "[Image #1][Image #2][Image #3][Image #4]";
+    assert_eq!(tui.state.input_buffer, before);
+    drop(rx);
+    tui.handle_input_event(&key_press(KeyCode::Enter));
+    assert_eq!(tui.state.input_buffer, before);
+    assert!(tui.state.has_images());
+}
+
+#[test]
+fn computer_command_never_enters_chat_or_recall_even_with_paste_or_images() {
+    use crate::computer::Request;
+    let (tx, mut chat) = mpsc::unbounded_channel();
+    let mut ui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    let (commands, mut events) = mpsc::unbounded_channel();
+    ui.set_computer_handler(
+        move |args, busy| {
+            commands.send((args.to_owned(), busy)).expect("local");
+            Request {
+                pages: mpsc::unbounded_channel().1,
+                current: Box::new(|| true),
+                cancel: Box::new(|| {}),
+            }
+        },
+        mpsc::channel(1).1,
+    );
+    for c in "/computer".chars() {
+        ui.handle_input_event(&key_press(KeyCode::Char(c)));
+    }
+    ui.handle_input_event(&key_press(KeyCode::Tab));
+    assert_eq!(ui.state.input_buffer, "/computer ");
+    ui.handle_input_event(&crossterm::event::Event::Paste(
+        "enable digest /private/path".into(),
+    ));
+    ui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(ui.computer.active());
+    assert!(ui.state.input_buffer.is_empty());
+    assert_eq!(
+        events.try_recv().expect("command"),
+        ("enable digest /private/path".to_owned(), false)
+    );
+    ui.handle_input_event(&key_press(KeyCode::Esc));
+    ui.state.status.is_processing = true;
+    ui.handle_input_event(&crossterm::event::Event::Paste("/computer disable".into()));
+    ui.handle_input_event(&key_press(KeyCode::Enter));
+    assert_eq!(
+        events.try_recv().expect("stop"),
+        ("disable".to_owned(), true)
+    );
+    ui.handle_input_event(&key_press(KeyCode::Esc));
+    let id = ui.state.begin_image().expect("image");
+    ui.state.finish_image(id, true);
+    ui.state
+        .input_append_str("/computer enable digest /private/path");
+    ui.handle_input_event(&key_press(KeyCode::Enter));
+    assert!(events.try_recv().is_err());
+    assert!(ui.state.has_images());
+    assert!(ui.state.input_history.is_empty());
+    assert!(chat.try_recv().is_err());
+}

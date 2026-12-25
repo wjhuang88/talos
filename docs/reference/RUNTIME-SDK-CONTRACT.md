@@ -150,6 +150,77 @@ An embedding host supplies the original transport bytes to `AgentTool::prepare_c
 cargo test --locked -p talos-tools --no-default-features --features computer --lib computer_host::tests
 ```
 
+<a id="local-computer-sessions-on-linux"></a>
+
+### Local Computer sessions
+
+Enable `talos-tools/computer-helper` for `computer_host::local`. Follow the [operator procedure](COMPUTER.md) and [ADR-155](../decisions/155-computer-session.md). The existing `computer` feature remains sufficient for dependency injection. [ADR-158](../decisions/158-computer-platforms.md) covers Windows x64 MSVC and both Mac architectures alongside Linux. `talos_plugin::archive::computer_target()` reports the exact supported local target or `None`. It makes no release, publisher or device claim.
+
+1. Await `LocalComputer::select(home, package, digest, pid)` using trusted operator inputs. It checks the bytes and takes an exclusive profile lock. Keep a stable local home, control descriptor inheritance across the entire process and prevent concurrent changes to these inputs. Linux rejects unexpected inheritable descriptors. macOS checks a bounded descriptor list and marks extra descriptors close-on-exec in the child. Neither alters the parent's descriptor flags. Give Tokio exclusive ownership of child reaping. Never enable automatic SIGCHLD reaping or wait for this child elsewhere. On Windows the host restricts inherited handles and assigns the suspended process to a private Job before resuming it. The helper has the user's OS privileges.
+2. Obtain explicit consent to run that build for that PID before calling `selection.host(permissions)`. Keep the selection alive. Supply a fresh exact grant through `take_grant` or the new async `request_grant`. The latter delegates to `take_grant` by default. Use `ComputerHost::prepare` with original bytes, a finite deadline and a session cancellation token, or register a `ManagedComputerTool`. Only an authorized invocation starts the process. The default `execute_admitted` preserves existing managed executors. The local backend additionally checks revocation and expiry through delivery.
+3. Stop the session, drop tool and host references, and await `selection.shutdown()` before stopping Tokio. Drop alone requests termination without confirming it. If a write is uncertain, call `Reconciliation::pending(home)` and keep the returned lock during an independent check of both process exit and application state. Only then call `confirm()`. Never replay the operation.
+
+Only call `LocalApplication::candidates()` in response to an explicit local picker request. Run this bounded but synchronous query off the UI thread. Do not export its results. Keep the selected snapshot or one from `LocalApplication::inspect(pid)` in an `Arc` through `LocalComputer::select_application`. Talos retains the Linux procfs directory, Windows process handle or Darwin start identity. It rechecks the executable, owner and applicable OS session. Call `live()` after review. An observed loss permanently revokes the selection, even if the desktop returns. The local backend checks again before dispatch. The executable name and PID alone cannot establish accessibility ownership. Watch `revoked()` while awaiting setup or approval and `ended()` for terminal dispatch. On either signal or cancellation, revoke access and always call `shutdown()`. For a fixed staging, launch or handshake diagnostic, call `LocalComputer::startup_error()` before shutdown. Keep it out of model receipts. Only shutdown confirms cleanup. `Reconciliation::needs_recovery(home)` checks the record without creating files or granting permission.
+
+[ADR-156](../decisions/156-tui-computer.md) adds a session proxy for ordinary TUI chat. Static tools retain the default `AgentTool::session_computer()` result of `None`. A Computer proxy always returns `Some` with an empty weak reference while disabled and a weak reference to an original-argument tool while selected. The Agent binds that instance to the turn and refreshes both system text and native tool definitions for new turns. Revocation must cancel the selected tool immediately, including any outstanding grants. Keep the proxy's projections safe for earlier calls after revocation. An embedding that injects its own tool keeps control of the binding.
+
+A trusted embedding application can instead link the [producer's Rust session](https://github.com/wjhuang88/talos-plugins/blob/main/computer/README.md#embed-the-backend-in-rust) on a dedicated thread. It shares the application's privileges and failure domain. That application owns approval, serialization, cancellation, durability and recovery. Use the supervised path when forced termination is required.
+
+#### A static musl helper for a GNU application
+
+A GTK or WebKitGTK application can keep its Linux GNU build and supervise
+a local static musl helper in a separate process. This API requires Talos
+source after `0.12.0-preview.5`. Enable `computer-helper` on `talos-tools`.
+Pass the exact application snapshot reviewed by the operator.
+
+```rust
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+use talos_tools::computer_host::local::{
+    ComputerPackageTarget, LocalApplication, LocalComputer, SelectionError,
+};
+
+pub async fn select_musl(
+    home: &Path,
+    package: PathBuf,
+    digest: String,
+    reviewed_app: Arc<LocalApplication>,
+) -> Result<LocalComputer, SelectionError> {
+    LocalComputer::select_application_for(
+        home,
+        package,
+        digest,
+        reviewed_app,
+        ComputerPackageTarget::StaticMusl,
+    )
+    .await
+}
+```
+
+On success show `selection.host_target()` and `selection.package_target()`
+alongside the digest and application before requesting consent. For example,
+an `aarch64-unknown-linux-gnu` process can select only
+`aarch64-unknown-linux-musl` in this mode. Follow the grant and shutdown
+steps above, including shutdown if the operator declines. This selection
+holds the checked bytes and does not start the helper.
+
+For inspection alone, enable `talos-plugin/archive` and call
+`talos_plugin::archive::read_computer_package_for(&path, &digest, ComputerPackageTarget::StaticMusl, || false)`.
+The result exposes `host_target`, `package_target` and `executable`. Use
+the supervised API for execution. Both entry points require a trusted
+local build and a separately verified whole-file SHA-256.
+
+[ADR-159](../decisions/159-computer-gnu-musl.md) limits this choice to
+little-endian 64-bit Linux GNU on x86_64 and aarch64. Talos requires
+the same CPU, a matching musl target and a static ELF image. A static PIE
+may relocate itself. A program interpreter or declared shared object
+dependency fails validation. These checks cannot prove which libc was
+used or authenticate a publisher. No alternate target is tried.
+`ComputerPackageTarget::Host`, `read_computer_package`, `select` and
+`select_application` retain exact matching.
+
 ### I316 process input migration (next minor only)
 
 The direct `talos-tools` public structs `BashInput`, `ExecInput` and `ExecStep`
@@ -181,6 +252,31 @@ so custom implementations need only one direct Talos dependency. These additive 
 not included in published v0.10.0. Origin-crate paths remain compatible; optional built-in
 providers may still come from `talos-provider`. Unlisted lower-level APIs retain their own
 support boundaries. See [I280 migration](I280-RUNTIME-FACADE-MIGRATION.md).
+
+### Durable sessions and local dependencies
+
+Use `RuntimeBuilder::durable_session(session)` to supply an existing durable
+binding. Leaving the builder unbound does not select a persistent session.
+With `talos-runtime/local-storage`, the optional
+`durable_session_from_custom_local_profile(&profile, external_id)` method
+uses the profile's custom session manager to create or open the ID, then
+delegates to the same durable binding. It returns a Session error on failure.
+For an existing-only resume, first resolve the binding without creation and
+handle absence explicitly. The custom manager does not perform the default
+manager's startup reconciliation.
+
+Reopening restores persisted messages and tool results. It does not replay
+completed writes or restore authorization grants. Apply current permission
+policy to new requests. In particular, a new runtime starts with an empty
+grant store even when it uses the same transcript.
+
+The feature controls access to local composition helpers. The default runtime
+still depends on `talos-session`, which uses bundled SQLite through `rusqlite`.
+The local profile does not require a separate database server. Neither an
+unbound session nor disabling the feature establishes a SQLite-free binary.
+For the resolved normal dependency graph on the current native target, run
+`cargo tree --locked -p talos-runtime --edges normal` with and without
+`--features local-storage`. This reports Cargo resolution, not final linker output.
 
 ### Builder and Handle (defined in `talos-runtime`)
 

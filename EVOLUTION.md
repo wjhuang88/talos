@@ -5,6 +5,54 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-25 - Launch the embedding test with private descriptors
+
+- The [I418 GNU jobs](docs/iterations/I418-computer-gnu-musl.md#native-validation-follow-up) built matching helpers but both hosts refused startup at the Linux descriptor check.
+- A single extra inheritable descriptor in the test launcher reproduced this refusal locally. The hosted logs did not identify the descriptor.
+- Build the test with Cargo, select its unique test executable from the compiler messages, then start it with extra descriptors closed. Leave the host check intact.
+- The [native jobs](.github/workflows/ci.yml) require an actual grant, exchange and confirmed cleanup. To check the launcher locally, keep an extra descriptor open in the parent and verify both the host refusal on inheritance and success with isolation.
+
+## 2026-12-24 - Verify both the producing command and the installed terminal
+
+- [I413](docs/iterations/I413-computer-platforms.md#native-validation-follow-up) passed local and cross-target checks. The native Windows job could not match the package notices and the first Mac CLI stopped before the approval prompt.
+- Forced Cargo color decorated a duplicate marker read as plain text. Limit color to human output. Darwin can reject the controlling terminal's event registration. Keep the nonblocking descriptor and a cancellable read without a background task.
+- The [native CI job](.github/workflows/ci.yml) builds the fixed producer with plain output, then drives the installed CLI and TUI. The [cancellation test](crates/talos-cli/src/computer/session/tests.rs) checks that a dropped prompt leaves the next answer untouched.
+- On both Macs the second run reached a confirmed request but reported only Unsupported. A direct exchange cannot validate how the host launches a child. Preserve the host step privately. The [descriptor test](crates/talos-tools/src/computer_host/local/peer.rs) checks for EOF while the child is still running, so ordinary exit cannot mask a leaked writer.
+- Both Mac hosts then reached TUI disable but timed out on exit. A PTY monitor that stops reading after the final command can block its own child. The [installed session check](scripts/accept_computer_host.py) keeps draining until exit or terminal closure. Require the expected process status even after EOF and keep the original deadline.
+
+## 2026-12-24 - Verify the receiving host during a platform handoff
+
+- The maintainer caught a circular dependency. The producer needed a matching Talos host before doing the Windows and macOS device checks assigned to it.
+- The [Linux acceptance](docs/iterations/I412-tui-computer.md) covered the existing desktop path. Assigning additional device tests to the producer left the consumer changes unowned.
+- [I413](docs/iterations/I413-computer-platforms.md) owns local selection and supervision before publication. For each target, agree on the exact protocol, source, digest and a no-device handshake first. Record interactive acceptance and publication separately with the producer.
+
+## 2026-12-23 - Release the Linux profile lock at the last owner
+
+- Trigger: The [I412](docs/iterations/I412-tui-computer.md) recovery test sometimes saw a busy profile immediately after the old owner exited.
+- Symptom: Reopening the record could fail only when tests ran concurrently.
+- Root cause: [Linux file locks](https://man7.org/linux/man-pages/man2/flock.2.html) follow the open file description. Another thread can fork before close and retain a duplicate until exec.
+- Fix: Explicitly unlock the record when the last in-process owner drops, as in the runtime lease.
+- Prevention: Keep a duplicate descriptor open across release. Reacquire the lock immediately and verify that closing the old duplicate cannot release the new lock.
+- Promoted to rule/check: [Computer profile regression](crates/talos-tools/src/computer_host/local/profile.rs).
+
+## 2026-12-23 - Reject network drops before checking image extensions
+
+- Trigger: The [Windows workspace run](https://github.com/wjhuang88/talos/actions/runs/51262061971/attempts/1) for #1277 rejected the parser test for a mixed-separator path.
+- Symptom: The input fell through to ordinary text and could enter the prompt.
+- Root cause: [Rust 1.99 on Windows](https://github.com/rust-lang/rust/blob/1.99.0/library/std/src/sys/path/windows_prefix.rs) parses both leading separators and the server and share as a UNC prefix. An image-like share name has no separate file name for `Path::extension`.
+- Fix: Check the two leading separators and the network path spelling before asking the platform for a file extension.
+- Prevention: Exercise both slash directions, quoted names, a local and remote pair and ordinary comments. Verify that the editor emits a refusal without inserting a path or requesting a file.
+- Promoted to rule/check: [Path recognition](crates/talos-tui/src/inline_images.rs) and [composer tests](crates/talos-tui/src/app/app_tests.rs).
+
+## 2026-12-23 - Test the next message after a failed attachment
+
+- Trigger: During [#1277](https://github.com/wjhuang88/talos/issues/1277) review, the original session command queue was full.
+- Symptom: A fresh text submission on the replacement route included an older image message.
+- Root cause: The first send released its reservation for retry after the editor had cleared its image identities.
+- Fix: Reserve the original sender before enqueue. On a matching refusal, return the text to the editor and require images to be attached again. Keep ambiguous receipts frozen for reconciliation.
+- Prevention: Replace the sender, submit plain text and inspect the exact items and attachments delivered.
+- Promoted to rule/check: [Bridge tests](crates/talos-cli/src/tui_bridge/inline_images/tests.rs) cover a full sender, refusals and replacement with the same generation.
+
 ## 2026-12-22 - Compare restored history with the saved messages
 
 - Trigger: [#1463](https://github.com/wjhuang88/talos/issues/1463) reversed the sizes of two tool inputs.
@@ -413,6 +461,10 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Release the Linux profile lock at the last owner](#2026-12-23---release-the-linux-profile-lock-at-the-last-owner) (I412).
+
+- [Test the next message after a failed attachment](#2026-12-23---test-the-next-message-after-a-failed-attachment) (I410).
+
 - [Compare restored history with the saved messages](#2026-12-22---compare-restored-history-with-the-saved-messages) (I408).
 
 - [Move focus when a private decision replaces Send](#2026-12-18---move-focus-when-a-private-decision-replaces-send) (I394).
@@ -525,6 +577,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 | 67 | Parser compatibility | Verify the exact helper replacement set before defining entity-decoding fixtures | I293 / Instant Answer |
 | 71 | Config | Materializing connection defaults must preserve omitted protocol intent | I306 / #748 |
 | 72 | Build | Independent worktrees need independent Cargo target directories | I306 / #748 |
+| 73 | CI | Start the GNU embedding test with private descriptors | I418 / #1512 |
 
 | 67 | Permissions | 一次性授权消费也必须非阻塞；外层异步超时无法抢占同步锁等待 | I300 |
 | 68 | Agent execution | 工具可用性以实际调用结果为准，不把列表呈现差异当作不可用证据 | I300 |

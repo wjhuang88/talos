@@ -1,10 +1,11 @@
 # ARCH-035: Behavior-Preserving Domain Persistence And Host Composition Decoupling
 
+Status: Complete
+
 | Field | Value |
 |---|---|
 | Story ID | ARCH-035 |
 | Source Issue | [#897](https://github.com/wjhuang88/talos/issues/897) |
-| Status | Active / Claimed — I409 E4, #897 Open |
 | Priority | P1 — blocking architectural prerequisite for SERVER-001 / SERVER-001-C implementation |
 | Type | Architecture / Runtime Composition / Equivalence Migration |
 | Selected Iteration | [I409](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) — cross-host acceptance |
@@ -19,7 +20,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | ARCH-035 E4 only. Cross-host conformance tests, dependency audit, public contract documentation and acceptance evidence for #897. |
@@ -27,14 +28,18 @@
 | Source Issue | #897 |
 | Governance Claim PR | #1466 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | [#1466](https://github.com/wjhuang88/talos/pull/1466) proposes atomic activation after #1465. Effective only on main after independent review, CI, CAS and the maintainer’s merge decision. |
-| Implementation PR | None |
-| Last Updated | 2026-12-22 |
-| Handoff / Release Condition | Require all #897 gates, independent API and security review, native exact-head evidence and owner-first closeout. Keep unresolved cases open. No Server work or Desktop extraction. |
+| Authorization Evidence | #1466 activated E4 at `a4e9ac0d`. Maintainer decisions and exact-head evidence are recorded in #1467, #1471 and #1474. |
+| Implementation PR | #1467 grant lifetime, #1471 integrated replay, #1474 dependency and storage checks |
+| Last Updated | 2026-12-23 |
+| Handoff / Release Condition | E4 delivered. Synchronize #897 after merge. Separate decisions remain required for Server and Desktop extraction. |
 
-## I409 E4 scope — 2026-12-22
+## I409 E4 acceptance — 2026-12-23
 
-I409 E4 Active / Claimed under #1466 on merge only. Cross-host acceptance for #897. Keep #897 open until verified closeout. The [I409 plan](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) governs final verification. STORE-002 A–F closed under #1207. Historical references to pending #670 work are superseded. Preserve #1463 ownership under I408. No production migration, Server activation or Desktop split.
+Completion Commit: dd6813099600c525086cf223555e174a80cd5d43
+
+The [final matrix](../../iterations/I409-arch-035-e4-cross-host-acceptance.md#final-acceptance-matrix-for-897--2026-12-23) maps all eleven Issue gates to evidence and limitations. CI #6133 passed after a same-head macOS retry. Earlier partial handoffs are historical.
+
+I409 E4 and ARCH-035 Complete / Closed at `dd681309` (#1474). No dependent activation or Desktop extraction. The [I409 plan](../../iterations/I409-arch-035-e4-cross-host-acceptance.md) governs final verification. STORE-002 A–F closed under #1207. Historical references to pending #670 work are superseded. I408 closed #1463. No production migration, Server activation or Desktop split.
 
 ## I407 Desktop acceptance — 2026-12-22
 
@@ -88,17 +93,17 @@ The E0/E1 architecture slice may be separately accepted while #670 implementatio
 
 ## Acceptance criteria
 
-- [ ] Source-path matrix states what is core/domain semantics, what is capability contract, what is local implementation, and what is host composition.
-- [ ] Accepted ADR defines API/trait placement and keeps `talos-core` lightweight.
-- [ ] Full #670 capability contract coverage is consumed via its owner; no second storage provider hierarchy or duplicated local implementation.
-- [ ] Existing CLI/TUI and supported embedded SDK behavior is unchanged; eligible Desktop integrations are characterized and migrated only within their existing authority/compatibility limits.
-- [ ] `RuntimeBuilder::durable_session` remains source compatible or an independently reviewed migration is recorded; injected profiles use the same domain execution path.
-- [ ] No storage-specific code moves into `talos-tui`, no independent `talos-server` persistence/Agent/Session engine.
-- [ ] Existing SQLite schema/SQL/FTS5 ranking, TLOG/JSONL format/paths, migration, transaction and recovery ordering are unchanged.
-- [ ] Idempotent submission, terminal settlement, lost-ack, generation fencing, Session ownership and permissions are not weakened or converted to generic CRUD.
-- [ ] Error, cancellation, privacy/redaction, unsupported capability, concurrency and restart behaviors have explicit before/after tests.
-- [ ] Current local adapter remains default and requires no external DB; no unproven SQLite-free compiled dependency closure claim.
-- [ ] Code/review/CI tests pass at an exact commit head, and Completion Commit references an already-existing implementation SHA; owner/Board/Issues synchronized.
+- [x] Source-path matrix states what is core/domain semantics, what is capability contract, what is local implementation, and what is host composition.
+- [x] Accepted ADR defines API/trait placement and keeps `talos-core` lightweight.
+- [x] Full #670 capability contract coverage is consumed via its owner; no second storage provider hierarchy or duplicated local implementation.
+- [x] Existing CLI/TUI and supported embedded SDK behavior is unchanged; eligible Desktop integrations are characterized and migrated only within their existing authority/compatibility limits.
+- [x] `RuntimeBuilder::durable_session` remains source compatible or an independently reviewed migration is recorded; injected profiles use the same domain execution path.
+- [x] No storage-specific code moves into `talos-tui`, no independent `talos-server` persistence/Agent/Session engine.
+- [x] Existing SQLite schema/SQL/FTS5 ranking, TLOG/JSONL format/paths, migration, transaction and recovery ordering are unchanged.
+- [x] Idempotent submission, terminal settlement, lost-ack, generation fencing, Session ownership and permissions are not weakened or converted to generic CRUD.
+- [x] Error, cancellation, privacy/redaction, unsupported capability, concurrency and restart behaviors have explicit before/after tests.
+- [x] Current local adapter remains default and requires no external DB; no unproven SQLite-free compiled dependency closure claim.
+- [x] Code/review/CI tests pass at an exact commit head, and Completion Commit references an already-existing implementation SHA; owner/Board/Issues synchronized.
 
 ## Explicit exclusions
 

@@ -15,7 +15,7 @@ separately distributed asset and must not be counted as a default parser footpri
 
 ## Inspect this build
 
-Use Talos v0.12.0-preview.3 to check local support before choosing a package.
+Use Talos v0.12.0-preview.5 to check local support before choosing a package.
 
 ```sh
 talos diagnostics languages

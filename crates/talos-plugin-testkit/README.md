@@ -1,6 +1,6 @@
 # Talos Plugin Test Kit
 
-Get the standalone executable from the [v0.12.0-preview.3 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.3) or use `cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'` once available on crates.io. To build from a checkout, run `cargo build --locked -p talos-plugin-testkit`. Run it from any directory with a schema 1 language Bundle directory or a portable `.tbnd` file. Each successful check prints the Bundle identity, version and digest. Diagnostics go to stderr and failures return a nonzero exit status.
+Get the standalone executable from the [v0.12.0-preview.5 release](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) or use `cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.5'` once available on crates.io. To build from a checkout, run `cargo build --locked -p talos-plugin-testkit`. Run it from any directory with a schema 1 language Bundle directory or a portable `.tbnd` file. Each successful check prints the Bundle identity, version and digest. Diagnostics go to stderr and failures return a nonzero exit status.
 
 ```sh
 talos-plugin-testkit validate path/to/bundle
@@ -20,7 +20,7 @@ The reader checks every entry, canonical paths, host protocol 1, language capabi
 
 ## Cancel a language probe
 
-With v0.12.0-preview.3, use `test --cancel-after-ms N PATH` on either input type. The previous preview predates this option. Use ASCII decimal milliseconds from 0 through 499. Run the first example on an intact package and the second on a test guest whose `talos_language_run` loops.
+With v0.12.0-preview.5, use `test --cancel-after-ms N PATH` on either input type. This option first shipped in v0.12.0-preview.3. Use ASCII decimal milliseconds from 0 through 499. Run the first example on an intact package and the second on a test guest whose `talos_language_run` loops.
 
 ```sh
 talos-plugin-testkit test --cancel-after-ms 0 path/to/talos-language-rust-1.0.0-portable.tbnd
@@ -66,7 +66,7 @@ The reader checks a little-endian header, CPU and file-backed executable entry. 
 
 ## Check a recorded exchange
 
-Use `talos-plugin-testkit check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.3. The [example and protocol limits](../../docs/reference/HELPER-PROTOCOL.md) apply to both the standalone Kit and Talos. Supply one regular local file of at most 1 MiB. The check reports request, result and error counts after an orderly stop. It never launches a helper. A missing reply leaves the outcome indeterminate and returns a nonzero status.
+Use `talos-plugin-testkit check-protocol --capability test.computer exchange.bin` with v0.12.0-preview.5. The [example and protocol limits](../../docs/reference/HELPER-PROTOCOL.md) apply to both the standalone Kit and Talos. Supply one regular local file of at most 1 MiB. The check reports request, result and error counts after an orderly stop. It never launches a helper. A missing reply leaves the outcome indeterminate and returns a nonzero status.
 
 ## Release binaries
 
@@ -86,7 +86,7 @@ printf '%s  %s\n' "$EXPECTED_SHA256" "$binary" | sha256sum --check - &&
   "./$binary" verify path/to/bundle
 ```
 
-On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. Require `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`, `language_abi` equal to `[1, 2]` and, for v0.12.0-preview.3, `commands` equal to `["validate", "test", "verify", "inspect-native", "check-protocol"]`. The [previous preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) has the original four commands `["validate", "test", "verify", "inspect-native"]`. Use the reviewed record for the selected binary. The published v0.11.7 release predates the standalone Kit.
+On macOS use `shasum -a 256` and on Windows use `Get-FileHash -Algorithm SHA256` to compare the executable with the pinned digest. Require `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`, `language_abi` equal to `[1, 2]` and, for v0.12.0-preview.3 through v0.12.0-preview.5, `commands` equal to `["validate", "test", "verify", "inspect-native", "check-protocol"]`. The [v0.12.0-preview.2 Kit](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) has the original four commands `["validate", "test", "verify", "inspect-native"]`. Use the reviewed record for the selected binary. The published v0.11.7 release predates the standalone Kit.
 
 Before upload, [qualification](../../scripts/package_plugin_testkit.py) exercises the language cases and builds a native probe on each target. It uses the Kit's own bytes as a helper, two distinct copies as a request CLI and a session service, and a sample license. The Kit inspects these files without running them. It must report each path, size and digest with the declared roles and lifetimes. It must reject a different target, a wrong digest for any file and either swapped lifetime. The three language commands must also reject this native archive. The same binary must report one result and one error for the two-call recording, treat a lost reply or a timeout with a late reply as indeterminate, and reject missing shutdown.
 

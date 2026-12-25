@@ -3,14 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Install Talos</title>
-    <meta
-      name="description"
-      content="Install Talos on macOS, Linux, or Windows. Download a release archive, or use the official shell and PowerShell installers."
-    />
+    <title>Install Talos — Talos</title>
+    <meta name="description" content="Install the Talos CLI on macOS, Linux or Windows. Verify your setup, pin a preview, build from main, upgrade or uninstall." />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
     <script defer src="assets/site.js"></script>
@@ -20,261 +15,173 @@
     <header class="talos-header">
       <div class="talos-header__inner">
         <a class="talos-brand" href="index.html">
-          <span class="talos-brand__mark" aria-hidden="true">&#x2B21;</span>
+          <img src="assets/favicon.svg" width="26" height="26" alt="" />
           <span class="talos-brand__name">TALOS</span>
         </a>
         <nav class="talos-nav" aria-label="Primary">
-          <a href="index.html" data-nav-slug="home">Home</a>
-          <a href="install.html" data-nav-slug="install">Install</a>
-          <a href="docs.html" data-nav-slug="docs">Documentation</a>
-          <a href="capabilities.html" data-nav-slug="capabilities">Capabilities</a>
-          <a href="safety.html" data-nav-slug="safety">Safety</a>
-          <a href="roadmap.html" data-nav-slug="roadmap">Roadmap</a>
-          <a href="releases.html" data-nav-slug="releases">Releases</a>
-          <a href="zh/install.html">中文</a>
+          <a href="index.html">Home</a>
+          <a href="install.html" aria-current="page">Install</a>
+          <a href="docs.html">Guide</a>
+          <a href="capabilities.html">Features</a>
+          <a href="safety.html">Safety</a>
+          <a href="roadmap.html">Roadmap</a>
+          <a href="releases.html">Releases</a>
         </nav>
+        <a class="talos-locale" href="zh/install.html" lang="zh-CN" hreflang="zh-CN">中文</a>
       </div>
     </header>
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Install</h1>
-        <p>The default installer selects the latest stable release. To try
-          <code>v0.12.0-preview.3</code>, check for your platform on
-          <a href="https://github.com/wjhuang88/talos/releases">GitHub Releases</a>
-          and pin the full tag as shown below. Older scripts can select previews automatically.</p>
+        <h1>Install Talos</h1>
+        <p>For everyday use, choose the stable release. For inline images, downloadable language packages and Computer, <a href="#preview">pin the preview</a>. To follow the latest code, <a href="#source">build from main</a>.</p>
       </header>
+      <div class="talos-guide">
+        <nav class="talos-contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#stable">Install the stable CLI</a>
+          <a href="#verify">Verify the installation</a>
+          <a href="#preview">Install a specific preview</a>
+          <a href="#manual">Manual downloads</a>
+          <a href="#source">Cargo and source builds</a>
+          <a href="#update">Update or uninstall</a>
+        </nav>
+        <div class="talos-article">
+          <section id="stable">
+            <h2>Install the stable CLI</h2>
+            <p>With <code>TALOS_VERSION</code> unset, these scripts download the <a href="https://github.com/wjhuang88/talos/releases/latest">latest stable release</a> (currently v0.11.7). Choose the command for your system. You can also <a href="#manual">install an archive manually</a>.</p>
+            <h3>macOS and Linux</h3>
+            <div class="talos-codeblock">
+              <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh</code></pre>
+            </div>
+            <h3>Windows x86_64 · PowerShell</h3>
+            <div class="talos-codeblock">
+              <pre><code>iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)</code></pre>
+            </div>
+            <p>These commands execute a downloaded script. Review the <a href="https://github.com/wjhuang88/talos/blob/main/install/install.sh">shell script</a> or <a href="https://github.com/wjhuang88/talos/blob/main/install/install.ps1">PowerShell script</a> first if required by your organization.</p>
+          </section>
 
-      <section>
-        <h2>Download a release</h2>
-        <p>Install the latest stable release on macOS or Linux:</p>
-        <div class="talos-codeblock">
-          <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh | sh</code></pre>
-        </div>
-        <p>Install the latest stable Windows x86_64 release from PowerShell:</p>
-        <div class="talos-codeblock">
-          <pre><code>iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)</code></pre>
-        </div>
-        <h3>Install or roll back to a specific release</h3>
-        <p>
-          Use the complete Git tag shown on
-          <a href="https://github.com/wjhuang88/talos/releases" rel="noopener"
-            >GitHub Releases</a
-          >. For macOS or Linux:
-        </p>
-        <div class="talos-codeblock">
-          <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
-  | TALOS_VERSION=v0.12.0-preview.3 sh
+          <section id="verify">
+            <h2>Verify the installation</h2>
+            <p>Run these in a new terminal. The first command prints the installed version. The second uses a local mock provider so you can check the CLI without an API key.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --version
+talos -p --mock "/mock-request summarize this repository"</code></pre>
+            </div>
+            <p>If your shell cannot find <code>talos</code>, add the directory below to your <code>PATH</code> and reopen the terminal. Use the lookup command to check which executable runs.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">System</th><th scope="col">Default directory and lookup command</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">macOS / Linux</th><td><code>~/.talos/bin</code><br /><code>command -v talos</code></td></tr>
+                <tr><th scope="row">Windows</th><td><code>%USERPROFILE%\.talos\bin</code><br /><code>where.exe talos</code></td></tr>
+              </tbody>
+            </table>
+            <p>Next, open a trusted project directory and <a href="docs.html#quick-start">run your first session</a>. Set up a model provider before asking about your code.</p>
+          </section>
+
+          <section id="preview">
+            <h2>Install a specific preview</h2>
+            <div class="talos-callout talos-callout--warn"><p>Back up <code>~/.talos/</code> and any separate bundle store first. Changing <code>TALOS_INSTALL_DIR</code> changes only the executable location. Clients sharing a store can read or update the same data.</p></div>
+            <p>These examples request <a href="https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5">v0.12.0-preview.5</a>. Verify the platform archive is available before switching. The installer stops if it cannot find the requested asset.</p>
+            <h3>macOS and Linux</h3>
+            <div class="talos-codeblock">
+              <pre><code>curl -fsSL https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.sh \
+  | TALOS_VERSION=v0.12.0-preview.5 sh
 ~/.talos/bin/talos --version</code></pre>
-        </div>
-        <p>For Windows x86_64 PowerShell:</p>
-        <div class="talos-codeblock">
-          <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.3'
-iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
-&amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
-Remove-Item Env:TALOS_VERSION</code></pre>
-        </div>
-        <p>
-          Back up <code>~/.talos</code> and any separate bundle store first.
-          <code>TALOS_INSTALL_DIR</code> changes only the executable location.
-          Use a separate test store because older clients can reject new policies,
-          saved language choices or native records. Reinstalling does not roll back
-          configuration or session data. To restore the newest stable release,
-          clear <code>TALOS_VERSION</code> and run the default command again.
-          A missing tag or platform archive stops installation.
-        </p>
-        <p>
-          Installers live under <code>install/</code> in the repository because
-          they are user-facing release entrypoints. Development and governance
-          scripts live under <code>scripts/</code>; the old
-          <code>scripts/install.*</code> paths are intentionally not kept
-          after the pre-1.0 installer layout cleanup.
-        </p>
+            </div>
+            <h3>Windows x86_64 · PowerShell</h3>
+            <div class="talos-codeblock">
+              <pre><code>$env:TALOS_VERSION = 'v0.12.0-preview.5'
+try {
+  iex (irm https://raw.githubusercontent.com/wjhuang88/talos/main/install/install.ps1)
+  &amp; "$env:USERPROFILE\.talos\bin\talos.exe" --version
+} finally {
+  Remove-Item Env:TALOS_VERSION
+}</code></pre>
+            </div>
+            <p>Language packages are separate. See how to <a href="capabilities.html#languages">add Rust or Python</a> after installation.</p>
+          </section>
 
-        <h3>Or download an archive</h3>
-        <p>
-          Download the archive for your platform from
-          <a
-            href="https://github.com/wjhuang88/talos/releases"
-            rel="noopener"
-            >GitHub Releases</a
-          >, then unpack it:
-        </p>
-        <div class="talos-codeblock">
-          <pre><code>tar -xzf talos-aarch64-darwin.tar.gz
-chmod +x talos
-./talos --help</code></pre>
-        </div>
+          <section id="manual">
+            <h2>Manual downloads</h2>
+            <p>Open the <a href="https://github.com/wjhuang88/talos/releases/latest">stable release</a> or <a href="https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5">preview release</a>. Download one CLI archive and its release’s <code>checksum.sha256</code>.</p>
+            <table>
+              <thead>
+                <tr><th scope="col">Platform</th><th scope="col">CLI archive</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">macOS · Apple Silicon</th><td><code>talos-aarch64-darwin.tar.gz</code></td></tr>
+                <tr><th scope="row">macOS · Intel</th><td><code>talos-x86_64-darwin.tar.gz</code></td></tr>
+                <tr><th scope="row">Linux · x86_64</th><td><code>talos-x86_64-linux.tar.gz</code></td></tr>
+                <tr><th scope="row">Linux · ARM64</th><td><code>talos-aarch64-linux.tar.gz</code></td></tr>
+                <tr><th scope="row">Windows · x86_64</th><td><code>talos-x86_64-windows.zip</code></td></tr>
+              </tbody>
+            </table>
+            <p>Compare the SHA-256 hash with the matching filename in the checksum file. Stop if they differ. The scripts check the hash when the required tools and checksum are available.</p>
+            <details>
+              <summary>How to calculate the hash</summary>
+              <p>Run the command for your system in the download directory. Replace the filename if needed.</p>
+              <h3>macOS</h3>
+              <div class="talos-codeblock">
+                <pre><code>shasum -a 256 talos-aarch64-darwin.tar.gz</code></pre>
+              </div>
+              <h3>Linux</h3>
+              <div class="talos-codeblock">
+                <pre><code>sha256sum talos-x86_64-linux.tar.gz</code></pre>
+              </div>
+              <h3>Windows · PowerShell</h3>
+              <div class="talos-codeblock">
+                <pre><code>Get-FileHash .\talos-x86_64-windows.zip -Algorithm SHA256</code></pre>
+              </div>
+            </details>
+            <p>Extract the archive and put <code>talos</code> or <code>talos.exe</code> in a directory on your <code>PATH</code>. On macOS and Linux, use <code>chmod +x talos</code> if the file needs execute permission. Then <a href="#verify">verify the installation</a>.</p>
+          </section>
 
-        <h3>Published archive names</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Platform</th>
-              <th>Archive</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Linux x86_64</td>
-              <td><code>talos-x86_64-linux.tar.gz</code></td>
-            </tr>
-            <tr>
-              <td>Linux ARM64</td>
-              <td><code>talos-aarch64-linux.tar.gz</code></td>
-            </tr>
-            <tr>
-              <td>macOS Intel</td>
-              <td><code>talos-x86_64-darwin.tar.gz</code></td>
-            </tr>
-            <tr>
-              <td>macOS Apple Silicon</td>
-              <td><code>talos-aarch64-darwin.tar.gz</code></td>
-            </tr>
-            <tr>
-              <td>Windows x86_64</td>
-              <td><code>talos-x86_64-windows.zip</code></td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="talos-callout talos-callout--info">
-          <p>
-            <strong>Note:</strong> Windows ARM64 artifacts are not published
-            yet. The Windows installer script also refuses to run on ARM64
-            until a published artifact is available.
-          </p>
-        </div>
-      </section>
+          <section id="source">
+            <h2>Cargo and source builds</h2>
+            <h3>Install from crates.io</h3>
+            <p>If you have Rust and the platform build tools, install the latest stable version available on <a href="https://crates.io/crates/talos-cli">crates.io</a>. Cargo usually places it in <code>~/.cargo/bin</code>.</p>
+            <div class="talos-codeblock">
+              <pre><code>cargo install talos-cli --bin talos --locked</code></pre>
+            </div>
+            <details>
+              <summary>Pin a Cargo version</summary>
+              <p>Check that the version is published on crates.io. GitHub and Cargo packages can appear at different times.</p>
+              <div class="talos-codeblock">
+                <pre><code>cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.5'</code></pre>
+              </div>
+            </details>
+            <h3>Build the main branch</h3>
+            <p>The workspace declares Rust 1.96 as the minimum. For this checkout, <a href="https://github.com/wjhuang88/talos/blob/main/rust-toolchain.toml">rust-toolchain.toml</a> selects Rust 1.99.0 through <a href="https://rustup.rs/">rustup</a>. Use the pinned compiler, Git and your platform’s build tools.</p>
+            <div class="talos-codeblock">
+              <pre><code>git clone --branch main https://github.com/wjhuang88/talos.git
+cd talos
+cargo build --locked --release -p talos-cli</code></pre>
+            </div>
+            <p>Run <code>./target/release/talos --version</code> or <code>.\target\release\talos.exe --version</code> on Windows. Use that executable explicitly if you also have a packaged release.</p>
+          </section>
 
-      <section>
-        <h2>First-run setup</h2>
-        <p>
-          When you start Talos without a model configured, the TUI opens with
-          a model picker instead of failing. Choose a model to get started. If
-          the provider needs credentials, Talos shows instructions for setting
-          the API key.
-        </p>
-        <p>To skip the wizard in CI or non-interactive environments:</p>
-        <div class="talos-codeblock">
-          <pre><code>talos --no-init -p "summarize this repo"</code></pre>
+          <section id="update">
+            <h2>Update or uninstall</h2>
+            <ul>
+              <li><strong>Upgrade.</strong> Close Talos, repeat the original install command and check <code>talos --version</code>. If you installed manually, replace only the executable.</li>
+              <li><strong>Return to stable.</strong> Follow the <a href="releases.html#rollback">rollback checklist</a>, clear <code>TALOS_VERSION</code> and rerun the default installer to restore the newest stable release. It replaces the executable only.</li>
+              <li><strong>Uninstall.</strong> For a script or archive install, locate and remove only the Talos executable. For Cargo, use <code>cargo uninstall talos-cli</code>. Keep your profile if you may need the settings or conversations again.</li>
+            </ul>
+          </section>
         </div>
-      </section>
-
-      <section>
-        <h2>Configuration management</h2>
-        <p>
-          View and edit configuration without hand-editing TOML. Secrets are
-          masked in every display surface; see the
-          <a href="safety.html">Safety page</a> for the full secret-masking
-          boundary.
-        </p>
-        <div class="talos-codeblock">
-          <pre><code>talos --config-list                          # print all settings (secrets masked)
-talos --config-get model                     # get a single value
-talos --config-set model=claude-sonnet-4-20250514  # set and persist
-talos --config-set providers.anthropic.api_key_env=ANTHROPIC_API_KEY</code></pre>
-        </div>
-      </section>
-
-      <section>
-        <h2>Install with Cargo</h2>
-        <p>This command installs the latest stable version on crates.io.
-          Local builds require platform build tools.
-          The repository pins Rust 1.99.0.</p>
-        <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked
-talos --version</code></pre></div>
-        <p>To install the preview, first confirm the version on <a href="https://crates.io/crates/talos-cli">crates.io</a>. The second command installs the optional Plugin Test Kit.</p>
-        <div class="talos-codeblock"><pre><code>cargo install talos-cli --bin talos --locked --version '=0.12.0-preview.3'
-cargo install talos-plugin-testkit --locked --version '=0.12.0-preview.3'</code></pre></div>
-        <p>Cargo installs into <code>~/.cargo/bin</code> by default. Ensure it is on PATH; use <code>where.exe talos</code> on Windows or <code>command -v talos</code> on Unix if another installation is selected.</p>
-      </section>
-      <section>
-        <h2>Build from source</h2>
-        <p>Requirements:</p>
-        <ul>
-          <li>Rust 1.96 or newer</li>
-          <li>Cargo</li>
-        </ul>
-        <div class="talos-codeblock">
-          <pre><code>cargo build --locked --release -p talos-cli
-./target/release/talos --help</code></pre>
-        </div>
-        <p>To build all release artifacts locally:</p>
-        <div class="talos-codeblock">
-          <pre><code>./build.sh</code></pre>
-        </div>
-        <p>
-          The multi-platform build writes archives and checksums to
-          <code>dist/</code>.
-        </p>
-        <div class="talos-callout talos-callout--info">
-          <p>
-            <strong>Cargo install status:</strong>
-            <code>cargo install talos-cli --bin talos --locked</code> installs
-            the latest available registry version;
-            check <code>cargo info talos-cli</code> before pinning a newer version.
-            A GitHub tag alone does not confirm registry availability.
-            For local source testing, use
-            <code>cargo install --path crates/talos-cli --bin talos --locked</code>.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2>On-demand and offline language bundles</h2>
-        <p>Run either <code>add</code> command or both. Each downloads one portable 0.3.0 package from GitHub Releases for future sessions. Startup downloads no language packages.</p>
-        <div class="talos-codeblock"><pre><code>talos bundle add rust
-talos bundle add python
-talos bundle list</code></pre></div>
-        <p>Restart Talos. The CLI and TUI check local files offline and load each WASM guest on first use. No Python interpreter is needed. Use <code>--no-saved-languages</code> to skip them once or <code>talos bundle remove python</code> to remove one direct download.</p>
-        <p><strong>Direct downloads do not verify the publisher.</strong> The guest can receive matching source code. Use a private profile and keep system CA certificates available for HTTPS. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">download guide</a>.</p>
-        <p>For the separate signed workflow, use <code>talos bundle download --help</code> to review the options. Offline installation accepts signed <code>.tbnd</code> files. Rebuild older ZIP candidates and use a fresh test directory. Run <code>talos bundle verify</code>, <code>install</code>, <code>status</code> and <code>rollback</code>. Authenticate the root fingerprint separately and review each approval. Installation leaves bundles inactive. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/OFFLINE-BUNDLES.md">offline installation guide</a>.</p>
-        <p>Run <code>talos bundle list</code> to inspect direct and managed packages offline. In the TUI, <code>/plugins</code> shows the current session. The Settings panel in Desktop live mode lists only managed packages. See the <a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LOCAL-BUNDLES.md">discovery and exclusion guide</a>.</p>
-      </section>
-
-      <section>
-        <h2>Verify your install</h2>
-        <p>
-          After install, run a one-shot prompt in print mode to confirm the
-          binary works end-to-end:
-        </p>
-        <div class="talos-codeblock">
-          <pre><code>talos -p --mock "/mock-request summarize this repository"</code></pre>
-        </div>
-        <p>
-          The mock provider gives a deterministic local response without
-          touching a network provider. It is the same command the TUI smoke
-          tests use to verify the runtime path before connecting to a real
-          model.
-        </p>
-        <p>
-          The full release history is on the
-          <a href="releases.html">Releases page</a>.
-        </p>
-      </section>
+      </div>
     </main>
 
     <footer class="talos-footer">
       <div class="talos-footer__inner">
+        <span>&copy; <span data-site-year>2026</span> The Talos Authors · <a href="https://github.com/wjhuang88/talos/blob/main/LICENSE">Apache 2.0</a></span>
         <div>
-          &copy; <span data-site-year>2026</span> The Talos Authors. Licensed
-          under the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener"
-            >Apache License 2.0</a
-          >.
-        </div>
-        <div>
-          <a
-            href="https://github.com/wjhuang88/talos"
-            rel="noopener"
-            >github.com/wjhuang88/talos</a
-          >
-          &middot;
-          <a
-            href="https://github.com/wjhuang88/talos/tree/main/docs"
-            rel="noopener"
-            >Source docs</a
-          >
+          <a href="https://github.com/wjhuang88/talos">GitHub</a>
+          <a href="https://github.com/wjhuang88/talos/blob/main/README.md">Source guide</a>
+          <a href="https://github.com/wjhuang88/talos/issues">Report an issue</a>
         </div>
       </div>
     </footer>

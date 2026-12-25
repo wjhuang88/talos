@@ -1,6 +1,6 @@
 //! Built-in agent tools for Talos.
 //!
-//! This crate provides implementations of the [`AgentTool`] trait for common
+//! This crate provides implementations of the [`AgentTool`](talos_core::tool::AgentTool) trait for common
 //! agent operations such as shell command execution, file operations, and
 //! AST-aware symbol queries.
 //!
@@ -20,6 +20,11 @@
 //! - `network`: fetch, HTTP, browser-page, and web-search tools.
 //! - `image`: validated image reading; also enables `file-read`.
 //! - `code-intelligence`: symbol tools backed by tree-sitter grammars.
+//! - `computer`: host admission for explicitly supplied desktop executors.
+//! - `computer-helper`: supervise a local Computer process on Linux, Windows and macOS.
+//!   Selection matches the host by default. A Linux GNU host on x86_64 or aarch64
+//!   can request a same-CPU static musl executable via
+//!   `computer_host::local::LocalComputer::select_application_for`.
 //! - `coding`: all capability features used by the Talos CLI product.
 //!
 //! Cargo features control which code and dependencies are compiled. They never
@@ -78,7 +83,11 @@ pub mod image_validation;
 #[cfg(any(
     feature = "shell",
     feature = "git",
-    all(windows, feature = "project-management")
+    all(windows, feature = "project-management"),
+    all(
+        any(target_os = "linux", target_os = "macos", windows),
+        feature = "computer-helper"
+    )
 ))]
 mod process_boundary;
 #[cfg(feature = "shell")]
