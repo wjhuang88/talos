@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>安装 Talos — Talos</title>
-    <meta name="description" content="在 macOS、Linux 或 Windows 上安装并验证 Talos，指定预览版、从源码构建、升级或卸载。" />
+    <meta name="description" content="在 macOS、Linux 或 Windows 上安装 Talos，打开交互界面并试用免密钥对话。了解预览版、源码构建、升级和卸载。" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
     <link rel="stylesheet" href="../assets/styles.css" />
@@ -40,7 +40,7 @@
         <nav class="talos-contents" aria-label="本页目录">
           <strong>本页目录</strong>
           <a href="#stable">安装稳定版</a>
-          <a href="#verify">验证安装</a>
+          <a href="#verify">首次打开交互界面</a>
           <a href="#preview">安装指定预览版</a>
           <a href="#manual">手动下载</a>
           <a href="#source">Cargo 与源码构建</a>
@@ -62,23 +62,37 @@
           </section>
 
           <section id="verify">
-            <h2>验证安装</h2>
-            <p>打开新终端，运行以下命令。第一条显示安装版本，第二条通过本机模拟服务验证命令行程序，无需 API 密钥。</p>
+            <h2>首次打开交互界面</h2>
+            <p>在可信项目目录里打开一个新终端。先用 <code>talos --version</code> 核对版本，再启动终端交互界面（TUI）。</p>
             <div class="talos-codeblock">
-              <pre><code>talos --version
-talos -p --mock "/mock-request summarize this repository"</code></pre>
+              <pre><code>talos</code></pre>
             </div>
-            <p>如果找不到 <code>talos</code>，请将下表中的安装目录加入 <code>PATH</code>，再重新打开终端。使用查询命令可以确认实际运行的程序路径。</p>
-            <table>
-              <thead>
-                <tr><th scope="col">系统</th><th scope="col">默认目录与查询命令</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row">macOS / Linux</th><td><code>~/.talos/bin</code><br /><code>command -v talos</code></td></tr>
-                <tr><th scope="row">Windows</th><td><code>%USERPROFILE%\.talos\bin</code><br /><code>where.exe talos</code></td></tr>
-              </tbody>
-            </table>
-            <p>接下来，进入一个可信的项目目录，<a href="docs.html#quick-start">开始第一次对话</a>。在向模型提问前，先完成模型服务配置。</p>
+            <ol>
+              <li>若已打开模型列表，先按 <kbd>Esc</kbd> 关闭。在 <code>&gt;</code> 后输入 <code>/help</code> 并回车，确认能看到命令列表。</li>
+              <li>用 <code>/connect</code> 连接服务商，再用 <code>/model</code> 选模型。输入 <code>/status</code> 核对当前模型名称。</li>
+              <li>按照<a href="docs.html#quick-start">交互终端指南</a>试着查找一条测试，或输入 <code>/quit</code> 退出。</li>
+            </ol>
+            <p>还没有 API 密钥？可以先<a href="docs.html#practice">用内置模拟模型练习提问和恢复对话</a>。</p>
+            <details>
+              <summary>可选步骤 · 在命令行预览模型请求</summary>
+              <p>退出 Talos 后，在终端运行以下命令。你会看到 <samp>Request preview</samp> 和 JSON 格式的请求内容。此命令不会调用模型，输出可能包含项目上下文，分享前请检查。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos -p --mock "/mock-request summarize this repository"</code></pre>
+              </div>
+            </details>
+            <details>
+              <summary>找不到程序或启动了错误的版本</summary>
+              <p>如果找不到 <code>talos</code>，请将下表中的安装目录加入 <code>PATH</code>，再重新打开终端。使用查询命令可以确认实际运行的程序路径。</p>
+              <table>
+                <thead>
+                  <tr><th scope="col">系统</th><th scope="col">默认目录与查询命令</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">macOS / Linux</th><td><code>~/.talos/bin</code><br /><code>command -v talos</code></td></tr>
+                  <tr><th scope="row">Windows</th><td><code>%USERPROFILE%\.talos\bin</code><br /><code>where.exe talos</code></td></tr>
+                </tbody>
+              </table>
+            </details>
           </section>
 
           <section id="preview">
@@ -136,7 +150,7 @@ try {
                 <pre><code>Get-FileHash .\talos-x86_64-windows.zip -Algorithm SHA256</code></pre>
               </div>
             </details>
-            <p>解压后将 <code>talos</code> 或 <code>talos.exe</code> 放入 <code>PATH</code> 中的目录。macOS 和 Linux 下如缺少执行权限，可运行 <code>chmod +x talos</code>。最后<a href="#verify">验证安装</a>。</p>
+            <p>解压后将 <code>talos</code> 或 <code>talos.exe</code> 放入 <code>PATH</code> 中的目录。macOS 和 Linux 下如缺少执行权限，可运行 <code>chmod +x talos</code>。最后，<a href="#verify">启动 Talos 验证安装</a>。</p>
           </section>
 
           <section id="source">

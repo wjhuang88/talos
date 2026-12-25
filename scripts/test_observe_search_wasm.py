@@ -11,7 +11,7 @@ import subprocess
 from observe_search_wasm import (
     CASES, InvalidObservation, classify, ipv4_route_count, observe_traces, run_trace, verify_case_output,
     parse_membership, membership_snapshot, provenance_candidates, provenance_row, redacted_provenance_summary,
-    observe_with_provenance,
+    observe_with_provenance, reviewed_quota_read,
 )
 
 
@@ -556,6 +556,86 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(ipv4_route_count(header + "\nlo 00000000 00000000 0001 0 0 0 00000000 0 0 0\n"), 1)
         with self.assertRaisesRegex(InvalidObservation, "invalid-ipv4-route-table"):
             ipv4_route_count("unknown text")
+
+    def test_reviewed_quota_read_exact_shapes(self):
+        candidates = provenance_candidates("/a/b", "/a/b", 17)
+        cpu = "/sys/fs/cgroup/a/b/cpu.max"
+        ancestor = "/sys/fs/cgroup/a/cpu.max"
+        for name, args, result in (
+            ("openat", 'AT_FDCWD, "/proc/self/cgroup", O_RDONLY|O_CLOEXEC', '4</proc/17/cgroup>'),
+            ("openat", f'AT_FDCWD, "{cpu}", O_RDONLY|O_CLOEXEC', f'5<{cpu}>'),
+            ("openat", f'AT_FDCWD, "{ancestor}", O_RDONLY|O_CLOEXEC', '-1 ENOENT (Missing)'),
+            ("statx", '4</proc/17/cgroup>, "", AT_EMPTY_PATH, STATX_SIZE, {}', "0"),
+            ("statx", 'AT_FDCWD, "/sys/fs/cgroup/a/b/cgroup.controllers", 0, STATX_BASIC_STATS, {}', "0"),
+            ("read", '4</proc/17/cgroup>, ""..., 128', "32"),
+            ("read", f'5<{cpu}>, "", 128', "0"),
+            ("lseek", f'5<{ancestor}>, 0, SEEK_CUR', "0"),
+        ):
+            with self.subTest(name=name, args=args):
+                self.assertTrue(reviewed_quota_read(name, args, result, candidates))
+                self.assertFalse(reviewed_quota_read(name, args, result, None))
+
+    def test_reviewed_quota_read_near_misses(self):
+        candidates = provenance_candidates("/a/b", "/a/b", 17)
+        cpu = "/sys/fs/cgroup/a/b/cpu.max"
+        for name, args, result in (
+            ("openat", 'AT_FDCWD, "/proc/self/cgroup", O_RDONLY|O_CLOEXEC', '4</proc/18/cgroup>'),
+            ("openat", 'AT_FDCWD, "/proc/self/cgroup", O_RDONLY|O_CLOEXEC', '4</proc/self/cgroup>'),
+            ("openat", 'AT_FDCWD, "/proc/17/cgroup", O_RDONLY|O_CLOEXEC', '4</proc/17/cgroup>'),
+            ("openat", 'AT_FDCWD, "/proc/self/cgroup", O_RDONLY|O_CLOEXEC', '-1 EACCES (Denied)'),
+            ("openat", f'AT_FDCWD, "{cpu}", O_RDONLY', f'5<{cpu}>'),
+            ("openat", f'AT_FDCWD, "{cpu}", O_RDONLY|O_CLOEXEC|O_NONBLOCK', f'5<{cpu}>'),
+            ("openat", f'AT_FDCWD, "{cpu}", O_WRONLY|O_CLOEXEC', '-1 EACCES (Denied)'),
+            ("openat", f'AT_FDCWD, "{cpu}", O_RDONLY|O_CLOEXEC', '5</sys/fs/cgroup/a/cpu.max>'),
+            ("openat", f'AT_FDCWD, "{cpu}", O_RDONLY|O_CLOEXEC', f'5<{cpu} (deleted)>'),
+            ("openat", 'AT_FDCWD, "/sys/fs/cgroup/a/c/cpu.max", O_RDONLY|O_CLOEXEC', '-1 ENOENT (Missing)'),
+            ("openat", 'AT_FDCWD, "/sys/fs/cgroup/a/b/../cpu.max", O_RDONLY|O_CLOEXEC', '-1 ENOENT (Missing)'),
+            ("openat", 'AT_FDCWD, "cpu.max", O_RDONLY|O_CLOEXEC', f'5<{cpu}>'),
+            ("openat2", f'AT_FDCWD, "{cpu}", {{flags=O_RDONLY|O_CLOEXEC, resolve=0}}, 24', f'5<{cpu}>'),
+            ("statx", '4</proc/17/cgroup>, "", AT_EMPTY_PATH|0x8000, STATX_SIZE, {}', "0"),
+            ("statx", '4</proc/17/cgroup>, "", 0, STATX_SIZE, {}', "0"),
+            ("statx", '4</proc/17/cgroup>, "", AT_EMPTY_PATH, 0x8000, {}', "0"),
+            ("statx", '4</proc/17/cgroup>, "", AT_EMPTY_PATH, STATX_SIZE, {}', '-1 EACCES (Denied)'),
+            ("statx", 'AT_FDCWD, "/sys/fs/cgroup/a/cgroup.controllers", 0, STATX_BASIC_STATS, {}', "0"),
+            ("statx", f'AT_FDCWD, "{cpu}", 0, STATX_SIZE, {{}}', "0"),
+            ("read", '4</proc/18/cgroup>, ""..., 128', "32"),
+            ("read", f'5<{cpu}>, ""..., 1', "2"),
+            ("read", f'5<{cpu}>, ""..., 128', '-1 EACCES (Denied)'),
+            ("read", f'5<{cpu}>, "private", 128', "7"),
+            ("lseek", f'5<{cpu}>, 0, SEEK_HOLE', "0"),
+            ("lseek", f'5<{cpu}>, 0, SEEK_CUR', '-1 ESPIPE (Denied)'),
+            ("readv", f'5<{cpu}>, [], 1', "0"),
+            ("write", f'5<{cpu}>, ""..., 1', "1"),
+        ):
+            with self.subTest(name=name, args=args):
+                self.assertFalse(reviewed_quota_read(name, args, result, candidates))
+
+    def test_quota_disposition_preserves_original_receipt_and_residual(self):
+        path = self.root / "trace.1"
+        cpu = "/sys/fs/cgroup/a/cpu.max"
+        good = f'openat(AT_FDCWD, "{cpu}", O_RDONLY|O_CLOEXEC) = 5<{cpu}>\n'
+        bad = ('openat(AT_FDCWD, "/sys/fs/cgroup/other/cpu.max", O_RDONLY|O_CLOEXEC) = -1 ENOENT (Missing)\n'
+               'socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = -1 EPERM (Denied)\n')
+        for events, unresolved in ((good, {}), (good + bad, {"openat:unclassified": 1, "socket:network-attempt": 1})):
+            path.write_text(self.entry + events + self.end)
+            raw = observe_traces([path], self.binary)
+            observed = observe_with_provenance([path], self.binary, before="/a", after="/a", named_case=CASES[0])
+            self.assertEqual({key: observed[key] for key in raw}, raw)
+            self.assertEqual(observed["fixed_fixture_quota_disposition"],
+                             {"reviewed": {"openat:unclassified": 1}, "unresolved": unresolved})
+            self.assertNotIn(cpu, json.dumps(observed))
+            plain = observe_with_provenance([path], self.binary, before="/a", after="/a")
+            self.assertNotIn("fixed_fixture_quota_disposition", plain)
+            self.assertEqual(plain["unexpected_syscalls"], raw["unexpected_syscalls"])
+        for before, after in ((None, "/a"), ("/a", "/b")):
+            with self.assertRaisesRegex(InvalidObservation, "provenance-replay-invalid"):
+                observe_with_provenance([path], self.binary, before=before, after=after, named_case=CASES[0])
+        for kwargs in ({"named_case": "unreviewed"}, {"named_case": CASES[0], "control": True}):
+            with self.assertRaisesRegex(InvalidObservation, "invalid-quota-disposition-scope"):
+                observe_with_provenance([path], self.binary, before="/a", after="/a", **kwargs)
+        with self.assertRaisesRegex(InvalidObservation, "invalid-quota-disposition-command"):
+            run_trace("wrong", [self.binary, "--exact", CASES[0], "--test-threads=1"], self.root,
+                      named_case=CASES[0])
 
     def test_named_case_and_count(self):
         case = CASES[0]

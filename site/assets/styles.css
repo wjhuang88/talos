@@ -254,8 +254,19 @@ body:lang(zh) {
 }
 
 /* Commands, examples and reference tables */
+.talos-main kbd {
+  display: inline-block;
+  padding: 0.08em 0.38em;
+  font: 600 0.88em/1.35 var(--talos-font-mono);
+  border: 1px solid var(--talos-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--talos-bg);
+  white-space: nowrap;
+}
 .talos-main code,
-.talos-main pre {
+.talos-main pre,
+.talos-main samp {
   font-family: var(--talos-font-mono);
   font-size: 0.9em;
 }
@@ -268,6 +279,7 @@ body:lang(zh) {
 }
 .talos-codeblock {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   align-items: flex-start;
   padding: 0.65rem 0.75rem 0.65rem 1rem;
@@ -332,7 +344,7 @@ body:lang(zh) {
 /* Home page */
 .talos-hero {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   align-items: center;
   gap: 3.5rem;
   padding: 1.5rem 0 3rem;
@@ -399,36 +411,159 @@ body:lang(zh) {
 .talos-button:focus-visible {
   outline-offset: 4px;
 }
-.talos-example {
+/* Native radio buttons keep the walkthrough usable without JavaScript. */
+.talos-demo {
   margin: 0;
-  padding: 0 1.6rem 1.5rem;
-  background: #162b40;
-  color: #eff5fb;
+  overflow: hidden;
   border: 1px solid #365067;
   border-radius: 12px;
+  background: #12273b;
+  color: #eff5fb;
   box-shadow: 0 12px 28px rgba(19, 44, 72, 0.12);
-  font-family: var(--talos-font-mono);
-  font-size: 0.95rem;
 }
-.talos-example figcaption {
-  padding: 1rem 0;
-  color: #a8c4dd;
-  border-bottom: 1px solid #365067;
-  font: 500 0.9rem var(--talos-font-sans);
+.talos-demo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  padding: 0.85rem 1.25rem;
+  color: #b4cbe0;
+  font-size: 0.83rem;
 }
-.talos-example div {
+.talos-demo figcaption strong {
+  color: #8be2d7;
+  font: 600 0.95rem var(--talos-font-mono);
+}
+.talos-scenes {
+  position: relative;
   display: grid;
-  grid-template-columns: 1.5rem 1fr;
-  margin-top: 1.15rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-.talos-example span {
+.talos-scenes input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.talos-scenes label {
+  display: grid;
+  place-items: center;
+  background: #1b354d;
+  color: #c4d8ec;
+  font-size: 0.92rem;
+  min-height: 2.8rem;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.talos-scenes label:hover {
+  background: #284963;
+}
+.talos-scenes input:checked + label {
+  color: #fff;
+  font-weight: 650;
+  background: #284963;
+  border-color: #8be2d7;
+}
+.talos-scenes input:focus-visible + label {
+  outline: 3px solid #ffd988;
+  outline-offset: -4px;
+}
+.talos-scene {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+}
+.talos-scenes input:checked + label + .talos-scene {
+  visibility: visible;
+}
+.talos-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 1.25rem 1.35rem 0.8rem;
+  gap: 0.72rem;
+}
+.talos-excerpt {
+  border: 1px solid #365067;
+  border-radius: var(--talos-radius);
+  background: #12273b;
+  color: #eff5fb;
+  margin: 1rem 0 1.25rem;
+  padding-block: 1rem;
+}
+.talos-screen samp {
+  font: 0.9rem/1.5 var(--talos-font-mono);
+}
+.talos-screen .talos-screen__logo {
+  white-space: pre;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  color: #8be2d7;
+}
+.talos-input,
+.talos-reply {
+  position: relative;
+  padding-left: 1.4em;
+}
+.talos-input::before,
+.talos-reply::before {
+  color: #8be2d7;
+  position: absolute;
+  left: 0;
+  content: ">";
   font-weight: bold;
-  color: #87ded4;
 }
-.talos-main .talos-example code {
-  background: none;
-  font-size: 1em;
-  padding: 0;
+.talos-reply::before {
+  content: "•";
+  color: #96caff;
+}
+.talos-screen b {
+  color: #b1d8ff;
+  font-weight: normal;
+}
+.talos-choice {
+  padding: 0.18rem 0.55rem;
+  background: #2e506b;
+}
+.talos-warning {
+  color: #ffda91;
+}
+.talos-success {
+  color: #a5e8ab;
+}
+.talos-cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.15em;
+  vertical-align: -0.16em;
+  background: #8be2d7;
+}
+.talos-screen .talos-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid #365067;
+  color: #8be2d7;
+  font-size: 0.82rem;
+}
+.talos-status span,
+.talos-system {
+  color: #b4cbe0;
+}
+.talos-scene p {
+  margin: 0;
+  padding: 0.9rem 1.35rem;
+  background: var(--talos-bg-subtle);
+  color: var(--talos-fg);
+  font-size: 0.92rem;
+}
+.talos-scene p strong {
+  font-family: var(--talos-font-mono);
 }
 .talos-cards {
   display: grid;
@@ -580,9 +715,14 @@ body:lang(zh) {
   .talos-hero__tagline {
     font-size: 1rem;
   }
-  .talos-example {
-    padding-inline: 1.15rem;
-    font-size: 0.87rem;
+  .talos-demo figcaption,
+  .talos-screen,
+  .talos-scene p {
+    padding-inline: 0.9rem;
+  }
+  .talos-screen samp,
+  .talos-scenes label {
+    font-size: 0.83rem;
   }
   .talos-paths dt {
     padding-bottom: 0.25rem;
@@ -592,7 +732,6 @@ body:lang(zh) {
     border: 0;
   }
   .talos-codeblock {
-    flex-direction: column;
     gap: 0.2rem;
   }
   .talos-codeblock__copy {

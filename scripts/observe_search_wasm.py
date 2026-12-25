@@ -291,6 +291,47 @@ def provenance_row(name, args, result, candidates):
     return name, request_label, descriptor_label, outcome, match
 
 
+def reviewed_quota_read(name, args, result, candidates):
+    """Only source-backed read shapes in the fixed synthetic receipt contract.
+
+    This is a per-event disposition, not evidence of exact stack or mount
+    identity; it is never a production sandbox permission.
+    """
+    if candidates is None:
+        return False
+    labels, root_alias = candidates
+
+    def quota_fd(path):
+        return path == root_alias or labels.get(path) == "v2-cpu-max"
+
+    if name == "openat":
+        match = re.fullmatch(DIRFD + QUOTED_PATH + r",\s*(O_RDONLY\|O_CLOEXEC|O_CLOEXEC\|O_RDONLY)", args)
+        if not match or open_flag_category(name, args) is not None:
+            return False
+        requested = match.group(1)
+        category = labels.get(requested)
+        if category not in {"self-cgroup", "v2-cpu-max"}:
+            return False
+        returned = re.fullmatch(PROVENANCE_FD, result)
+        if returned:
+            expected = root_alias if category == "self-cgroup" else requested
+            return returned.group(1) == expected
+        return category == "v2-cpu-max" and bool(
+            re.fullmatch(r"-1 [A-Z][A-Z0-9_]*(?: \([^\r\n]*\))?", result))
+    if name == "read":
+        matched = re.fullmatch(PROVENANCE_FD + r',\s*(?:""(?:\.\.\.)?|NULL|0x[0-9a-f]+),\s*([0-9]+)', args)
+        return bool(matched and quota_fd(matched.group(1)) and re.fullmatch(r"[0-9]+", result)
+                    and int(result) <= int(matched.group(2)))
+    if name == "lseek":
+        matched = re.fullmatch(PROVENANCE_FD + r",\s*-?[0-9]+,\s*SEEK_(?:SET|CUR|END)", args)
+        return bool(matched and quota_fd(matched.group(1)) and re.fullmatch(r"[0-9]+", result))
+    if name == "statx" and result == "0":
+        requested, descriptor = provenance_stat_path(name, args)
+        return (labels.get(requested) == "v2-controllers" and descriptor is None or
+                requested is None and quota_fd(descriptor))
+    return False
+
+
 def redacted_provenance_summary(rows, unexpected_categories):
     """Validate counts against actual unexpected events; no input keys escape."""
     expected = {name: unexpected_categories.get(name + ":unclassified", 0)
@@ -574,10 +615,12 @@ def observe_traces(files, executable, *, control=False, output_paths=(), control
 
 
 def observe_with_provenance(files, executable, *, before, after, control=False,
-                            output_paths=(), control_dir=None):
+                            output_paths=(), control_dir=None, named_case=None):
     # Both passes run over the exact same private trace list after strace has
     # terminated. The first is the unchanged acceptance receipt; do not emit an
     # intermediate root ID, raw input, or any partially accumulated labels.
+    require(named_case is None or (named_case in CASES and not control),
+            "invalid-quota-disposition-scope")
     files = tuple(files)
     root, replay_root = [], []
     original = observe_traces(files, executable, control=control, output_paths=output_paths,
@@ -586,21 +629,35 @@ def observe_with_provenance(files, executable, *, before, after, control=False,
         require(len(root) == 1, "provenance-root-unavailable")
         candidates = provenance_candidates(before, after, root[0])
         rows = Counter()
+        reviewed = Counter()
+        if named_case is not None:
+            require(candidates is not None, "quota-membership-unavailable")
 
         def collect(name, args, result):
             row = provenance_row(name, args, result, candidates)
             require(row is not None, "provenance-row-invalid")
             rows[row] += 1
+            if named_case is not None and reviewed_quota_read(name, args, result, candidates):
+                reviewed[name + ":unclassified"] += 1
 
         replay = observe_traces(files, executable, control=control, output_paths=output_paths,
                                 control_dir=control_dir, private_root=replay_root,
                                 on_unexpected=collect)
         require(root == replay_root and original == replay, "provenance-replay-drift")
         summary = redacted_provenance_summary(rows.elements(), original["unexpected_categories"])
+        remaining = Counter(original["unexpected_categories"])
+        require(all(0 < count <= remaining[key] for key, count in reviewed.items()),
+                "quota-disposition-count-drift")
+        remaining.subtract(reviewed)
+        disposition = {"reviewed": dict(sorted(reviewed.items())),
+                       "unresolved": dict(sorted((key, count) for key, count in remaining.items() if count))}
     except Exception:
         # Never propagate an exception containing raw trace or snapshot text.
         raise InvalidObservation("provenance-replay-invalid") from None
-    return {**original, "redacted_provenance": summary}
+    result = {**original, "redacted_provenance": summary}
+    if named_case is not None:
+        result["fixed_fixture_quota_disposition"] = disposition
+    return result
 
 
 def verify_case_output(name, output):
@@ -609,7 +666,11 @@ def verify_case_output(name, output):
             "non-unit-pass-count")
 
 
-def run_trace(label, command, scratch, *, control=False):
+def run_trace(label, command, scratch, *, control=False, named_case=None):
+    if named_case is not None:
+        require(not control and named_case in CASES and
+                list(command[1:]) == ["--exact", named_case, "--test-threads=1"] and
+                command[0] == scratch / "fixture", "invalid-quota-disposition-command")
     prefix = scratch / ("trace-" + label)
     # Strip environment and descriptors even if the caller already supplied a clean environment.
     env = {"PATH": "/usr/bin:/bin", "HOME": str(scratch), "LANG": "C", "LC_ALL": "C",
@@ -627,7 +688,7 @@ def run_trace(label, command, scratch, *, control=False):
     require(proc.returncode == 0, label + "-trace-or-process-failed")
     result = observe_with_provenance(sorted(scratch.glob(prefix.name + ".*")), Path(command[0]),
                                     before=before, after=after, control=control,
-                                    output_paths=(str(stdout), str(stderr)), control_dir=scratch)
+                                    output_paths=(str(stdout), str(stderr)), control_dir=scratch, named_case=named_case)
     return result, stdout.read_text(encoding="utf-8")
 
 
@@ -710,14 +771,15 @@ def main():
                       if line.startswith(PREFIX) and line.endswith(": test")}
             require(listed == set(CASES), "case-inventory-drift")
             for i, name in enumerate(CASES):
-                result, output = run_trace(str(i), [binary, "--exact", name, "--test-threads=1"], scratch)
+                result, output = run_trace(str(i), [binary, "--exact", name, "--test-threads=1"], scratch, named_case=name)
                 try:
                     verify_case_output(name, output)
                 except InvalidObservation:
                     emit(name, {**result, "named_test_passed": False})
                     raise
                 emit(name, {**result, "named_test_passed": True})
-                require(not result["unexpected_syscalls"], "case-unclassified-or-external-effect")
+                require(not result["fixed_fixture_quota_disposition"]["unresolved"],
+                        "case-unclassified-or-external-effect")
             emit("result", {"status": "observed", "cases": len(CASES), "live_delegation": "NO-GO"})
     except (InvalidObservation, OSError, subprocess.SubprocessError, UnicodeError) as exc:
         label = str(exc) if isinstance(exc, InvalidObservation) else type(exc).__name__

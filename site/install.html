@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Install Talos — Talos</title>
-    <meta name="description" content="Install the Talos CLI on macOS, Linux or Windows. Verify your setup, pin a preview, build from main, upgrade or uninstall." />
+    <meta name="description" content="Install Talos on macOS, Linux or Windows and open your first TUI session. Try it without a key, select a preview, build from source or upgrade." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
@@ -39,8 +39,8 @@
       <div class="talos-guide">
         <nav class="talos-contents" aria-label="On this page">
           <strong>On this page</strong>
-          <a href="#stable">Install the stable CLI</a>
-          <a href="#verify">Verify the installation</a>
+          <a href="#stable">Install the stable release</a>
+          <a href="#verify">Open the TUI</a>
           <a href="#preview">Install a specific preview</a>
           <a href="#manual">Manual downloads</a>
           <a href="#source">Cargo and source builds</a>
@@ -48,7 +48,7 @@
         </nav>
         <div class="talos-article">
           <section id="stable">
-            <h2>Install the stable CLI</h2>
+            <h2>Install the stable release</h2>
             <p>With <code>TALOS_VERSION</code> unset, these scripts download the <a href="https://github.com/wjhuang88/talos/releases/latest">latest stable release</a> (currently v0.11.7). Choose the command for your system. You can also <a href="#manual">install an archive manually</a>.</p>
             <h3>macOS and Linux</h3>
             <div class="talos-codeblock">
@@ -62,23 +62,37 @@
           </section>
 
           <section id="verify">
-            <h2>Verify the installation</h2>
-            <p>Run these in a new terminal. The first command prints the installed version. The second uses a local mock provider so you can check the CLI without an API key.</p>
+            <h2>Open the TUI</h2>
+            <p>Open a new terminal in a project you trust. Check your version with <code>talos --version</code>, then start the interactive terminal interface (TUI).</p>
             <div class="talos-codeblock">
-              <pre><code>talos --version
-talos -p --mock "/mock-request summarize this repository"</code></pre>
+              <pre><code>talos</code></pre>
             </div>
-            <p>If your shell cannot find <code>talos</code>, add the directory below to your <code>PATH</code> and reopen the terminal. Use the lookup command to check which executable runs.</p>
-            <table>
-              <thead>
-                <tr><th scope="col">System</th><th scope="col">Default directory and lookup command</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row">macOS / Linux</th><td><code>~/.talos/bin</code><br /><code>command -v talos</code></td></tr>
-                <tr><th scope="row">Windows</th><td><code>%USERPROFILE%\.talos\bin</code><br /><code>where.exe talos</code></td></tr>
-              </tbody>
-            </table>
-            <p>Next, open a trusted project directory and <a href="docs.html#quick-start">run your first session</a>. Set up a model provider before asking about your code.</p>
+            <ol>
+              <li>If a model picker is open, close it with <kbd>Esc</kbd>. At the <code>&gt;</code> prompt, enter <code>/help</code> to check that the command list appears.</li>
+              <li>Use <code>/connect</code> to add a provider, then <code>/model</code> to choose a model. Confirm its name with <code>/status</code>.</li>
+              <li>Follow the <a href="docs.html#quick-start">TUI guide</a> to ask about a test, or use <code>/quit</code> to exit.</li>
+            </ol>
+            <p>No API key yet? <a href="docs.html#practice">Try a conversation with the built-in mock model</a> and practice reopening it.</p>
+            <details>
+              <summary>Optional CLI check for the model request</summary>
+              <p>After exiting Talos, run this in your shell. Look for <samp>Request preview</samp> and a JSON request. This command makes no model call. The output can include project context, so check it before sharing.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos -p --mock "/mock-request summarize this repository"</code></pre>
+              </div>
+            </details>
+            <details>
+              <summary>Troubleshoot the executable path</summary>
+              <p>If your shell cannot find <code>talos</code>, add the directory below to your <code>PATH</code> and reopen the terminal. Use the lookup command to check which executable runs.</p>
+              <table>
+                <thead>
+                  <tr><th scope="col">System</th><th scope="col">Default directory and lookup command</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">macOS / Linux</th><td><code>~/.talos/bin</code><br /><code>command -v talos</code></td></tr>
+                  <tr><th scope="row">Windows</th><td><code>%USERPROFILE%\.talos\bin</code><br /><code>where.exe talos</code></td></tr>
+                </tbody>
+              </table>
+            </details>
           </section>
 
           <section id="preview">

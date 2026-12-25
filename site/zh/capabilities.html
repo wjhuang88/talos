@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>功能与命令速查 — Talos</title>
-    <meta name="description" content="查看 Talos 内置工具、对话命令、图片输入、Skills、MCP、语言包和本机应用控制的用法。" />
+    <title>TUI 快捷键、命令与工具 — Talos</title>
+    <meta name="description" content="查询 Talos 的 TUI 快捷键和斜杠命令，学习添加图片、查看工具、使用 Skills 和 MCP，以及试用语言包和本机应用控制。" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
     <link rel="stylesheet" href="../assets/styles.css" />
@@ -33,14 +33,15 @@
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>功能与命令速查</h1>
+        <h1>TUI 快捷键、命令与工具</h1>
         <p>直接描述想完成的任务，用斜杠命令控制会话或查看设置。标有“预览版”的功能需要 <a href="install.html#preview">v0.12.0-preview.5</a> 或当前源码构建版。</p>
       </header>
       <div class="talos-guide">
         <nav class="talos-contents" aria-label="本页目录">
           <strong>本页目录</strong>
-          <a href="#tools">内置工具</a>
+          <a href="#shortcuts">TUI 快捷键</a>
           <a href="#commands">对话命令</a>
+          <a href="#tools">内置工具</a>
           <a href="#images">图片与截图</a>
           <a href="#skills">Skills</a>
           <a href="#mcp">MCP 服务</a>
@@ -49,30 +50,30 @@
           <a href="#integrations">其他集成</a>
         </nav>
         <div class="talos-article">
-          <section id="tools">
-            <h2>内置工具</h2>
-            <p>Talos 会按请求选择工具。可用工具取决于模型、平台和权限。收到操作请求时，可以用下表核对工具名称。</p>
+          <section id="shortcuts">
+            <h2>TUI 快捷键</h2>
+            <p>在项目目录启动 <code>talos</code>。看到 <code>&gt;</code> 后，直接输入问题或按 <kbd>/</kbd> 打开菜单。初次使用可以跟着<a href="docs.html#quick-start">交互终端指南</a>操作。</p>
             <table>
               <thead>
-                <tr><th scope="col">任务</th><th scope="col">提问示例与相关工具</th></tr>
+                <tr><th scope="col">按键</th><th scope="col">用途</th></tr>
               </thead>
               <tbody>
-                <tr><th scope="row">文件</th><td>找出这个目录下的配置文件。<br /><code>ls</code> <code>tree</code> <code>glob</code> <code>read</code> <code>stat</code></td></tr>
-                <tr><th scope="row">搜索</th><td>这条报错来自哪段代码？<br /><code>grep</code> <code>find_symbol</code> <code>find_references</code></td></tr>
-                <tr><th scope="row">代码</th><td>列出这个模块的函数和导入项。<br /><code>list_symbols</code> <code>list_imports</code></td></tr>
-                <tr><th scope="row">编辑</th><td>更新示例，展示修改前后的差异。<br /><code>edit</code> <code>write</code> <code>delete</code> <code>diff</code></td></tr>
-                <tr><th scope="row">Git</th><td>对比我的改动和上次提交。<br /><code>git_status</code> <code>git_diff</code> <code>git_log</code> <code>git_show</code></td></tr>
-                <tr><th scope="row">测试</th><td>运行这条测试，解释失败原因。<br /><code>exec</code> <code>bash</code> <code>powershell</code></td></tr>
-                <tr><th scope="row">文档</th><td>从这个本地 JSON 文件中提取配置。<br /><code>document_extract</code></td></tr>
-                <tr><th scope="row">网络</th><td>找到这个选项的官方文档。<br /><code>web_search</code> <code>fetch_url</code> <code>save_url</code> <code>http_request</code></td></tr>
+                <tr><th scope="row"><kbd>Enter</kbd></th><td>菜单关闭时发送当前消息。</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+J</kbd></th><td>在输入框换行。部分终端也支持 <kbd>Shift+Enter</kbd>。</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+A</kbd><br /><kbd>Ctrl+E</kbd></th><td>跳到当前行的开头或末尾。</td></tr>
+                <tr><th scope="row"><kbd>↑</kbd><br /><kbd>↓</kbd></th><td>在菜单里移动。菜单关闭且没有待发送图片时，向上找回之前的输入，向下回到草稿。</td></tr>
+                <tr><th scope="row"><kbd>Tab</kbd></th><td>在斜杠菜单中补全高亮的命令，暂不执行。</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+C</kbd></th><td>没有打开面板时，清空已输入的草稿。</td></tr>
+                <tr><th scope="row"><kbd>Page Up</kbd><br /><kbd>Page Down</kbd></th><td>翻看对话记录。展开授权详情后可用这两个键翻页。</td></tr>
+                <tr><th scope="row"><kbd>Ctrl+End</kbd><br /><kbd>Ctrl+↓</kbd></th><td>回到最新输出。</td></tr>
+                <tr><th scope="row"><kbd>Esc</kbd></th><td>关闭当前菜单，在工具授权框中拒绝请求。无面板时请求中断当前任务，保留已完成的操作。</td></tr>
               </tbody>
             </table>
-            <p>Git 工具还可切换分支、暂存、提交、拉取或推送改动。终端命令使用本机环境。批准操作前，请了解<a href="safety.html#permissions">权限规则</a>。</p>
           </section>
 
           <section id="commands">
             <h2>对话命令</h2>
-            <p>在交互界面输入 /，用方向键浏览命令，按 Enter 或 Tab 补全，按 Esc 关闭菜单。</p>
+            <p>在空输入框按 <kbd>/</kbd>，再输入命令名筛选。看到 <samp>Enter to run</samp> 时，回车直接执行。看到 <samp>Enter to complete</samp> 时，回车只补全命令名，按需填写参数后再按 <kbd>Enter</kbd>。</p>
             <h3>模型与控制</h3>
             <table>
               <thead>
@@ -112,11 +113,32 @@
               <tbody>
                 <tr><th scope="row"><code>/skills</code></th><td>列出已发现的 Skill 和当前激活项。</td></tr>
                 <tr><th scope="row"><code>/mcp</code></th><td>查看服务状态和工具来源。</td></tr>
-                <tr><th scope="row"><code>/plugins</code></th><td>查看已加载的插件和扩展包诊断信息。</td></tr>
+                <tr><th scope="row"><code>/plugins</code></th><td>查看已加载的插件。预览版还会显示本地扩展包的诊断信息。</td></tr>
                 <tr><th scope="row"><code>/hooks</code></th><td>检查已配置的钩子路径，不执行钩子。</td></tr>
                 <tr><th scope="row"><code>/agile status</code> · <code>/validate</code></th><td>对使用 Talos 项目规范的仓库，查看项目状态或检查项目记录。</td></tr>
               </tbody>
             </table>
+          </section>
+
+          <section id="tools">
+            <h2>内置工具</h2>
+            <p>Talos 会按请求选择工具。可用工具取决于模型、平台和权限。收到操作请求时，可以用下表核对工具名称。</p>
+            <table>
+              <thead>
+                <tr><th scope="col">任务</th><th scope="col">提问示例与相关工具</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">文件</th><td>找出这个目录下的配置文件。<br /><code>ls</code> <code>tree</code> <code>glob</code> <code>read</code> <code>stat</code></td></tr>
+                <tr><th scope="row">搜索</th><td>这条报错来自哪段代码？<br /><code>grep</code> <code>find_symbol</code> <code>find_references</code></td></tr>
+                <tr><th scope="row">代码</th><td>列出这个模块的函数和导入项。<br /><code>list_symbols</code> <code>list_imports</code></td></tr>
+                <tr><th scope="row">编辑</th><td>更新示例，展示修改前后的差异。<br /><code>edit</code> <code>write</code> <code>delete</code> <code>diff</code></td></tr>
+                <tr><th scope="row">Git</th><td>对比我的改动和上次提交。<br /><code>git_status</code> <code>git_diff</code> <code>git_log</code> <code>git_show</code></td></tr>
+                <tr><th scope="row">测试</th><td>运行这条测试，解释失败原因。<br /><code>exec</code> <code>bash</code> <code>powershell</code></td></tr>
+                <tr><th scope="row">文档</th><td>从这个本地 JSON 文件中提取配置。<br /><code>document_extract</code></td></tr>
+                <tr><th scope="row">网络</th><td>找到这个选项的官方文档。<br /><code>web_search</code> <code>fetch_url</code> <code>save_url</code> <code>http_request</code></td></tr>
+              </tbody>
+            </table>
+            <p>Git 工具还可切换分支、暂存、提交、拉取或推送改动。终端命令使用本机环境。批准操作前，请了解<a href="safety.html#permissions">权限规则</a>。</p>
           </section>
 
           <section id="images">
@@ -128,13 +150,16 @@
               </thead>
               <tbody>
                 <tr><th scope="row"><code>/attach &lt;path&gt;</code></th><td>把本地图片加入下一条消息。</td></tr>
-                <tr><th scope="row"><code>/paste-image</code></th><td>添加剪贴板图片。也可尝试 Ctrl+V 或 Alt+V。</td></tr>
+                <tr><th scope="row"><code>/paste-image</code></th><td>添加剪贴板图片。也可尝试 <kbd>Ctrl+V</kbd> 或 <kbd>Alt+V</kbd>。</td></tr>
                 <tr><th scope="row"><code>/attachments</code> · <code>/imgs</code></th><td>列出待发送的图片。</td></tr>
                 <tr><th scope="row"><code>/detach 1</code> · <code>/detach all</code></th><td>移除第一张图片或清空待发送列表。</td></tr>
               </tbody>
             </table>
-            <p><strong>预览版</strong>　在 <code>talos --tui</code> 中拖入图片，或单独粘贴图片路径。等光标处出现 <code>[Image #1]</code> 再发送。调整顺序或删除图片后会重新编号。手动输入标记无法添加图片。</p>
-            <blockquote><p>对照两张截图，找出窄屏下被截断的标签，再定位渲染它的组件。</p></blockquote>
+            <p><strong>预览版</strong>　在输入框的文字之间拖入图片，或单独粘贴图片路径。等光标处出现 <code>[Image #1]</code> 再发送。调整顺序或删除图片后会重新编号。手动输入标记无法添加图片。</p>
+            <div class="talos-screen talos-excerpt">
+              <samp class="talos-input">对比 <b>[Image #1]</b> 和 <b>[Image #2]</b>。<br />窄屏里被截断的标签是哪个组件渲染的？<span class="talos-cursor"></span></samp>
+            </div>
+            <p>要移除行内图片，把光标放在标记后面，按 <kbd>Backspace</kbd>。通过 <code>/attach</code> 添加的图片可以在<a href="docs.html#images">待发送列表</a>里核对。</p>
           </section>
 
           <section id="skills">
@@ -192,16 +217,25 @@ auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
 
           <section id="languages">
             <h2>语言包和插件</h2>
-            <p><strong>预览版</strong>　用 <code>talos diagnostics languages</code> 离线查看可用的语法分析器。选择下面对应的命令添加 Rust 或 Python 支持。两个语言包可同时使用。</p>
+            <p><strong>预览版</strong>　提交 <code>/language rust</code> 或 <code>/language python</code>，查看当前会话使用的语法分析器和本地语言包的安装状态。打开面板不联网，按 <kbd>Esc</kbd> 关闭。</p>
             <div class="talos-callout talos-callout--warn"><p>直接下载会检查包结构和兼容性，不验证发布者身份。语言模块能处理匹配的源码。安装前请确认来源可信。</p></div>
-            <div class="talos-codeblock">
-              <pre><code>talos bundle add rust</code></pre>
-            </div>
-            <div class="talos-codeblock">
-              <pre><code>talos bundle add python</code></pre>
-            </div>
-            <p>用 <code>talos bundle list</code> 检查本地包。重启后输入 <code>/language rust</code> 或 <code>/language python</code> 查看当前选择。首次高亮或查询符号时才会加载对应模块。</p>
-            <p>用 <code>talos --no-saved-languages</code> 在本次启动时跳过已保存的语言选择。用 <code>talos bundle remove python</code> 移除直接下载的 Python 包。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">语言包指南</a>。</p>
+            <ol>
+              <li>若面板提供下载选项，先核对版本和 GitHub 地址。已有内置语法支持时，可按提示用 <kbd>E</kbd> 查看外部包。</li>
+              <li>用 <kbd>Page Down</kbd> 读完下载说明。要安装时，手动输入面板显示的六位数字，再按 <kbd>Enter</kbd>。语言包将在新会话中生效。按 <kbd>Esc</kbd> 可跳过。</li>
+              <li>安装后重启 Talos，再打开语言面板检查选择。之前跳过的下载可以用 <code>/language rust retry</code> 或 <code>/language python retry</code> 重新查看。</li>
+            </ol>
+            <details>
+              <summary>从命令行安装和管理语言包</summary>
+              <p>用 <code>talos diagnostics languages</code> 离线查看可用的语法分析器。按需选择对应命令，Rust 和 Python 语言包可同时使用。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos bundle add rust</code></pre>
+              </div>
+              <div class="talos-codeblock">
+                <pre><code>talos bundle add python</code></pre>
+              </div>
+              <p>用 <code>talos bundle list</code> 检查本地包。重启后输入 <code>/language rust</code> 或 <code>/language python</code> 查看当前选择。首次高亮或查询符号时才会加载对应模块。</p>
+              <p>用 <code>talos --no-saved-languages</code> 在本次启动时跳过已保存的语言选择。用 <code>talos bundle remove python</code> 移除直接下载的 Python 包。详见<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/LANGUAGE-DOWNLOAD.md">语言包指南</a>。</p>
+            </details>
             <h3>本地插件</h3>
             <p>用 <code>talos --plugin /path/to/package</code> 在本次启动加载可信的只读 WebAssembly 工具包。需要多个包时可以重复该参数。启动后用 <code>/plugins</code> 查看加载情况。</p>
             <details>
@@ -213,6 +247,7 @@ auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
           <section id="computer">
             <h2>本机应用控制 · 预览版</h2>
             <p>Computer 可以替换所选应用中一个可编辑控件的全部文字，默认关闭。请先用空白测试文档试用。原生辅助程序以你的系统权限运行。</p>
+            <p>先在 TUI 中输入 <code>/computer status</code> 查看当前会话的状态。启用前，在系统终端运行以下命令，确认 Talos 的构建目标。</p>
             <div class="talos-codeblock">
               <pre><code>talos diagnostics computer</code></pre>
             </div>
@@ -226,9 +261,10 @@ auth_token_env = "TEAM_DOCS_TOKEN"</code></pre>
               </tbody>
             </table>
             <ol>
-              <li>选择应用，确认前核对可执行文件路径和进程 ID。</li>
-              <li>每项操作都需单独批准。模型只收到引用和回执，无法通过该工具获取截图或读回文字。请在应用中自行检查结果。</li>
-              <li>用 <code>/computer status</code> 查看状态，用 <code>/computer disable</code> 停止访问。写入没有回执时，请先检查应用实际状态，再按<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">恢复说明</a>处理，避免重复操作。</li>
+              <li>在 Talos 中输入上表中适用的启用命令，再按进程名或进程 ID 筛选。用 <kbd>↑</kbd> <kbd>↓</kbd> 选择进程，按 <kbd>Enter</kbd> 核对路径、进程 ID 和包信息。确认后在结果页按 <kbd>Esc</kbd> 回到对话。</li>
+              <li>保持测试应用可见，输入“把测试应用里唯一可编辑的文本框内容替换为 Hello。目标不明确就停止。”</li>
+              <li>每项操作都要单独确认。用 <kbd>Page Down</kbd> 读完各页，手动输入面板显示的六位数字并按 <kbd>Enter</kbd> 批准，或按 <kbd>Esc</kbd> 拒绝。模型只收到引用和回执，无法通过该工具获取截图或读回文字。请在应用中自行核对结果。</li>
+              <li>用 <code>/computer disable</code> 停止访问。写入没有回执时，请先检查应用实际状态，再按<a href="https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md#recover-after-interruption">恢复说明</a>处理，避免重复操作。</li>
             </ol>
           </section>
 

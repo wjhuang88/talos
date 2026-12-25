@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Talos 使用指南 — Talos</title>
-    <meta name="description" content="在 Talos 中配置模型、运行一条测试、检查改动、恢复工作并排查常见问题。" />
+    <title>Talos 交互终端指南</title>
+    <meta name="description" content="跟着 Talos 交互界面学习选择模型、编辑多行问题、查看工具授权、运行测试和恢复项目对话。" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
     <link rel="stylesheet" href="../assets/styles.css" />
@@ -33,70 +33,101 @@
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Talos 使用指南</h1>
-        <p>从找到一条测试开始，试着运行它并验证结果。请先<a href="install.html">安装稳定版</a>，准备好可用的模型服务。标有“预览版”的步骤使用 <a href="install.html#preview">v0.12.0-preview.5</a>。</p>
+        <h1>Talos 交互终端指南</h1>
+        <p>从第一次提问到检查测试命令，再回到上次的对话。请先<a href="install.html">安装稳定版</a>。标有“预览版”的步骤使用 <a href="install.html#preview">v0.12.0-preview.5</a>。</p>
       </header>
       <div class="talos-guide">
         <nav class="talos-contents" aria-label="本页目录">
           <strong>本页目录</strong>
-          <a href="#quick-start">运行第一条测试</a>
-          <a href="#configuration">配置凭据</a>
-          <a href="#models">选择模型或网关</a>
-          <a href="#modes">终端模式与输入</a>
-          <a href="#tools">审查工具请求</a>
-          <a href="#sessions">继续上次的对话</a>
+          <a href="#quick-start">打开交互界面</a>
+          <a href="#practice">免密钥练习</a>
+          <a href="#configuration">连接模型服务</a>
+          <a href="#models">切换模型</a>
+          <a href="#modes">输入和发送问题</a>
+          <a href="#tools">检查并运行测试</a>
+          <a href="#sessions">恢复和保存对话</a>
+          <a href="#images">带上截图提问</a>
           <a href="#extensions">扩展项目能力</a>
           <a href="#safety">分享结果前</a>
+          <a href="#shell">终端命令与脚本</a>
           <a href="#troubleshooting">常见问题</a>
         </nav>
         <div class="talos-article">
           <section id="quick-start">
-            <h2>运行第一条测试</h2>
-            <h3>1. 打开项目</h3>
-            <p>选择一个可信且已有测试的项目，在项目根目录打开终端并启动 Talos。</p>
+            <h2>打开交互界面</h2>
+            <p>选一个可信、已有测试的项目，在项目根目录打开终端，运行以下命令。</p>
             <div class="talos-codeblock">
               <pre><code>talos</code></pre>
             </div>
-            <p>首次启动时，如果还没有配置模型，请选择模型并按提示设置凭据。以后可以在终端运行 <code>talos init</code> 重新打开向导。发送私有代码前，请先<a href="safety.html#data">确认模型服务商能收到哪些数据</a>。</p>
-            <h3>2. 让 Talos 找到一条测试</h3>
-            <p>把下面这段话发给 Talos。核对回答中是否有具体的测试名、文件路径和项目使用的测试命令。</p>
-            <blockquote><p>阅读 README 和构建配置，找到一条小型单元测试。告诉我它在哪个文件、验证什么行为、怎样单独运行。先不要改文件，也不要执行命令。</p></blockquote>
-            <h3>3. 运行并核对结果</h3>
-            <blockquote><p>只运行这条测试。告诉我实际执行的命令、运行了几条测试、是否失败。先不要改文件。</p></blockquote>
-            <p>收到授权请求时，请核对目录和命令。即使命令成功退出，运行了零条测试也可能是过滤条件没有匹配。请先确认过滤条件。若缺少工具，先查项目的环境搭建说明。</p>
-            <p>若测试失败，让 Talos 分析原因，审查它建议的修改，再运行同一条测试。提交前请自行检查 <code>git status</code> 和 <code>git diff</code>。</p>
+            <p>在终端交互界面（TUI）中，<code>&gt;</code> 上方是对话记录，底部状态栏显示模型和工作目录。提问和以 <code>/</code> 开头的命令都输入在 <code>&gt;</code> 后面。</p>
+            <p>初次启动若出现模型列表，可直接选择已配置的模型。若提示 <samp>No matches</samp>，按 <kbd>Esc</kbd> 关闭列表，再<a href="#configuration">连接模型服务</a>。配置完成后就可以<a href="#modes">直接提问</a>。</p>
+            <p>还没有密钥？可以先<a href="#practice">用模拟模型练习</a>。</p>
+            <h3>试试斜杠菜单</h3>
+            <p>在空输入框里按 <kbd>/</kbd>，继续输入可以筛选命令，也可以按 <kbd>↑</kbd> <kbd>↓</kbd> 移动。看高亮行右侧的提示，就知道回车会做什么。</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-input">/mo<span class="talos-cursor"></span></samp>
+              <samp class="talos-choice">/model — Enter to run</samp>
+            </div>
+            <ul>
+              <li><strong>Enter to run</strong> 表示直接执行。输入 <code>/mo</code> 后按 <kbd>Enter</kbd> 打开模型列表，按 <kbd>Esc</kbd> 关闭。</li>
+              <li><strong>Enter to complete</strong> 表示先补全。输入 <code>/res</code> 后按 <kbd>Enter</kbd> 填入 <code>/resume</code>。再按一次 <kbd>Enter</kbd> 打开会话列表，也可以先补上序号。</li>
+            </ul>
+            <p>只想补全命令时，输入 <code>/sta</code>，按 <kbd>Tab</kbd>。看到完整的 <code>/status</code> 后再按 <kbd>Enter</kbd>。用 <code>/help</code> 查看<a href="capabilities.html#commands">命令列表</a>。</p>
+          </section>
+
+          <section id="practice">
+            <h2>免密钥练习</h2>
+            <p>没有模型账号也可以使用内置模拟模型。若已启动 Talos，请先关闭菜单并输入 <code>/quit</code> 退出。然后在终端里运行以下命令。</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --mock</code></pre>
+            </div>
+            <ol>
+              <li>输入 <samp>Hello Talos</samp>，按 <kbd>Ctrl+J</kbd> 换行，再写一句话并按 <kbd>Enter</kbd>。回复会以 <samp>I'm a mock LLM</samp> 开头。</li>
+              <li>输入 <code>/new</code> 新建对话。键入 <code>/res</code> 后按两次 <kbd>Enter</kbd>，在列表里选中刚才的对话，按 <kbd>Enter</kbd> 恢复。你会重新看到那两行文字。</li>
+            </ol>
+            <p>这条消息会收到固定回复。要分析项目代码，请用 <code>/quit</code> 退出，再运行 <code>talos</code> 连接真实模型。</p>
           </section>
 
           <section id="configuration">
-            <h2>配置凭据</h2>
-            <p>在对话里输入 <code>/connect</code> 选择服务商。可以在启动 Talos 的环境中设置凭据，也可以按向导提示操作。更改环境变量后请重启 CLI。</p>
-            <table>
-              <thead>
-                <tr><th scope="col">服务</th><th scope="col">环境变量</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row">OpenAI</th><td><code>OPENAI_API_KEY</code></td></tr>
-                <tr><th scope="row">Anthropic</th><td><code>ANTHROPIC_API_KEY</code></td></tr>
-                <tr><th scope="row">自定义网关</th><td>用 <code>api_key_env</code> 指定变量名。</td></tr>
-              </tbody>
-            </table>
-            <p>Talos 读取 <code>~/.talos/config.toml</code>。直接填写的密钥会保存在文件中，请勿将其提交到版本库。在终端运行以下命令，可查看已保存的模型和脱敏配置。</p>
-            <div class="talos-codeblock">
-              <pre><code>talos config get model
+            <h2>连接模型服务</h2>
+            <ol>
+              <li>输入 <code>/connect</code>。键入服务商名称进行筛选，核对高亮行的名称和接口地址。搜索结果可能包含其他网关，也可能仍选中 <samp>Add custom provider</samp>。</li>
+              <li>按 <kbd>↑</kbd> <kbd>↓</kbd> 选中服务商，再按 <kbd>Enter</kbd>。只在凭据输入框填写密钥，切勿发到对话里。按 <kbd>Enter</kbd> 确认。若提示填写 <samp>Base URL</samp>，请输入服务商的接口地址。</li>
+            </ol>
+            <p>如果使用自建网关，在第一个菜单选择 <samp>Add custom provider</samp>。先填写简称，用 <kbd>↑</kbd> <kbd>↓</kbd> 选择协议，再依次填写接口地址和密钥。在最后一屏核对信息，按 <kbd>Enter</kbd> 保存，或按 <kbd>Esc</kbd> 取消。</p>
+            <p>密钥可能保存在 <code>~/.talos/config.toml</code>，请妥善保管，避免提交到仓库。发送代码前先<a href="safety.html#data">确认服务商会收到哪些数据</a>。</p>
+            <details>
+              <summary>使用环境变量或检查已保存的设置</summary>
+              <p>在启动 Talos 的终端设置对应变量。修改后请重启 Talos。</p>
+              <table>
+                <thead>
+                  <tr><th scope="col">服务</th><th scope="col">环境变量</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">OpenAI</th><td><code>OPENAI_API_KEY</code></td></tr>
+                  <tr><th scope="row">Anthropic</th><td><code>ANTHROPIC_API_KEY</code></td></tr>
+                  <tr><th scope="row">自定义网关</th><td>用 <code>api_key_env</code> 指定变量名。</td></tr>
+                </tbody>
+              </table>
+              <p>在终端中运行以下命令，查看保存的模型和脱敏配置。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos config get model
 talos config list</code></pre>
-            </div>
+              </div>
+            </details>
           </section>
 
           <section id="models">
-            <h2>选择模型或网关</h2>
-            <p>输入 <code>/model</code> 依次选择服务商和模型。如果模型提供推理强度等选项，可继续选择变体。<code>/connect</code> 和 <code>/model</code> 都无需参数。用 <code>/status</code> 查看当前模型和 Token 用量。</p>
-            <p>在终端查询内置模型目录。账号实际能调用的模型由服务商决定。</p>
-            <div class="talos-codeblock">
-              <pre><code>talos --available-models
-talos --available-models --available-models-filter anthropic</code></pre>
+            <h2>切换模型</h2>
+            <p>直接输入 <code>/model</code>。有最近用过的模型时，可在 <samp>Recent</samp> 中选择，也可以从 <samp>Providers</samp> 进入服务商列表。用 <kbd>↑</kbd> <kbd>↓</kbd> 和 <kbd>Enter</kbd> 选择模型。若出现变体列表，再选择推理强度等选项。</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp>Provider: paperplane<br />Select a model (or press Esc to cancel)</samp>
+              <samp class="talos-choice">▶ demo-model &nbsp; paperplane &nbsp; 32K &nbsp; openai-chat (Configured)</samp>
             </div>
+            <p>示例中的服务商是 <samp>paperplane</samp>，选中的模型是 <samp>demo-model</samp>。</p>
+            <p>看到 <samp>Setup required</samp> 时，按 <kbd>Esc</kbd> 退出列表，用 <code>/connect</code> 检查服务商凭据。选好后看底部状态栏，再用 <code>/status</code> 核对模型名和 Token 用量。实际可调用的模型取决于账号权限。</p>
             <details>
-              <summary>配置兼容 OpenAI 的网关</summary>
+              <summary>通过 TOML 配置兼容 OpenAI 的网关</summary>
               <p>在 <code>~/.talos/config.toml</code> 中更新顶层的服务商和模型字段，再添加服务商配置段。替换两处 <code>your-model</code>、接口地址和 Token 上限。请在环境中设置 <code>MY_GATEWAY_API_KEY</code>。</p>
               <div class="talos-codeblock">
                 <pre><code>provider = "my-gateway"
@@ -117,40 +148,48 @@ output_limit = 4096</code></pre>
           </section>
 
           <section id="modes">
-            <h2>终端模式与输入</h2>
-            <table>
-              <thead>
-                <tr><th scope="col">终端命令</th><th scope="col">用途</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row"><code>talos</code></th><td>开始交互式对话。</td></tr>
-                <tr><th scope="row"><code>talos --inline</code></th><td>在终端中直接对话，保留滚动历史。</td></tr>
-                <tr><th scope="row"><code>talos -p "…"</code></th><td>将单次回答输出到标准输出，随后退出。</td></tr>
-              </tbody>
-            </table>
-            <p>配置好凭据后，可在脚本中用 <code>--no-init</code> 跳过设置向导。模型调用仍可能产生费用。</p>
-            <div class="talos-codeblock">
-              <pre><code>talos --no-init -p "总结已暂存的改动，指出哪些变化还缺少测试。"</code></pre>
+            <h2>输入和发送问题</h2>
+            <p>在空输入框里输入第一行，按 <kbd>Ctrl+J</kbd> 换行。写完第二行再按 <kbd>Enter</kbd>，两行会一起发送。终端能识别组合键时，也可以用 <kbd>Shift+Enter</kbd> 换行。</p>
+            <div class="talos-screen talos-excerpt">
+              <samp class="talos-input">找一条小型单元测试，告诉我它在哪个文件、验证什么行为。<br />怎样单独运行它？先不要改文件，也不要执行命令。<span class="talos-cursor"></span></samp>
             </div>
-            <p>在交互界面中，按 <code>Enter</code> 发送，按 <code>Ctrl+J</code> 换行，按 <code>Esc</code> 中断当前任务。终端支持区分按键时也可用 <code>Shift+Enter</code> 换行。输入 <code>/</code> 查看命令。</p>
-            <p>需要分析截图时，先选择支持图片输入的模型，再用 <code>/attach screenshot.png</code> 添加图片。预览版还支持<a href="capabilities.html#images">在文字间拖入图片</a>。</p>
+            <p>核对回答里的测试名、文件路径和项目使用的测试命令。如果回答不够具体，可以追问“这个测试定义在第几行？”</p>
+            <p>用 <kbd>Page Up</kbd> 和 <kbd>Page Down</kbd> 翻看上下文，按 <kbd>Ctrl+End</kbd> 回到最新回复。编辑和找回草稿的按键见<a href="capabilities.html#shortcuts">快捷键速查</a>。</p>
           </section>
 
           <section id="tools">
-            <h2>审查工具请求</h2>
-            <p>把预期结果说清楚。比如为新功能补测试时，可以先限定改动范围。</p>
-            <blockquote><p>为空输入补一条回归测试。只修改测试文件，运行这条测试，再给我看代码差异。</p></blockquote>
-            <p>检查目标路径和命令。如果超过预期范围，请拒绝并说明限制。一次授权可能覆盖后续操作。查看<a href="safety.html#review">命令预检和 Auto 辅助</a>了解如何检查授权范围。</p>
+            <h2>检查并运行测试</h2>
+            <p>在同一个输入框里继续追问。</p>
+            <blockquote><p>只运行这条测试。告诉我实际执行的命令、运行了几条测试、是否失败。先不要改文件。</p></blockquote>
+            <p>若出现授权请求，请检查工作目录和命令。以下节选以 Rust 项目为例，测试名以你的项目为准。</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-warning">⚠ bash: command: cargo test empty_input</samp>
+              <samp>Permission scope summary [d] details<br />[1] approve<br />[2] review full scope first<br />[3] deny</samp>
+            </div>
+            <p>按 <kbd>d</kbd> 查看详情。按 <kbd>1</kbd> 只允许这一次，或按 <kbd>3</kbd> 拒绝，再请 Talos 缩小执行范围。考虑选项 <kbd>2</kbd> 前请先读完<a href="safety.html#review">完整授权范围</a>。</p>
+            <h3>看懂工具返回的结果</h3>
+            <p>如果允许执行，在输出里核对命令、测试名和运行数量。这个 Rust 示例里，过滤条件匹配了 1 条测试。</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-success">✓ approved: bash</samp>
+              <samp>→ bash, command: cargo test empty_input<br />running 1 test<br />test parser::empty_input ... ok<br />test result: ok. 1 passed; 0 failed …<br />[exit 0]</samp>
+            </div>
+            <ul>
+              <li>如果目标显示 <samp>running 0 tests</samp>，请 Talos 核对测试名和过滤条件。即使退出码为零，也可能没有跑到这条测试。</li>
+              <li>测试失败时，追问“哪条断言失败了？先给我看预期值和实际值，再提出修改建议。”检查改动后，重新运行同一条测试。</li>
+              <li>如果你拒绝了授权，<samp>Permission denied</samp> 表示这条命令没有执行。可以在原对话里补充要求，例如“只给我看命令，先不要执行。”</li>
+            </ul>
+            <p>没有面板打开时，按 <kbd>Esc</kbd> 可以请求中断正在执行的任务。已完成的改动会保留，继续之前请检查文件差异。</p>
           </section>
 
           <section id="sessions">
-            <h2>继续上次的对话</h2>
-            <p>Talos 在本机保存会话日志，使用 SQLite 建立索引。回到原项目目录，运行 <code>talos --continue</code> 继续最近一次对话，或运行 <code>talos --resume</code> 选择会话。</p>
+            <h2>恢复和保存对话</h2>
+            <p>试着输入 <code>/new</code> 开始新对话，看到 <samp>New session started</samp> 就说明已切换，原来的对话仍保留在本机。想切回去时，在同一个项目里提交 <code>/resume</code>，根据时间和消息数辨认会话，用 <kbd>↑</kbd> <kbd>↓</kbd> 选中它，再按 <kbd>Enter</kbd> 恢复。也可以用 <code>/resume 1</code> 打开列表第一项。</p>
             <ul>
-              <li><code>/fork</code> 复制对话历史，方便探索另一个方案。两个会话共享工作目录，一边修改的文件在另一边也可见。</li>
-              <li><code>/compact</code> 压缩发给模型的上下文并保留原始历史。想重新开始可以用 <code>/new</code>。</li>
-              <li><code>/export notes.md</code> 通过权限检查后导出对话。分享前请检查是否含有私密信息。</li>
+              <li>用 <code>/fork</code> 复制对话，尝试另一种思路。两段对话共享工作目录，一边改过的文件在另一边也能看到。</li>
+              <li>用 <code>/compact</code> 压缩发给模型的上下文，保留原始对话记录。</li>
+              <li>用 <code>/copy last</code> 复制最近一次回答，或用 <code>/export notes.md</code> 在通过权限检查后导出对话。分享前请先检查内容。</li>
             </ul>
+            <p>输入 <code>/quit</code> 退出。下次从原项目目录打开 Talos，就能查找这个项目的对话。</p>
             <details>
               <summary>查看本地存储和记忆</summary>
               <p>备份对话时，请先退出 Talos，复制完整的 <code>~/.talos/</code> 目录，包括 <code>sessions/</code> 下的文件。仅备份 SQLite 索引无法恢复对话。备份可能含有凭据，请妥善保管。</p>
@@ -164,6 +203,18 @@ talos memory status</code></pre>
                 <pre><code>talos storage cleanup --max-age-days 30</code></pre>
               </div>
             </details>
+          </section>
+
+          <section id="images">
+            <h2>带上截图提问</h2>
+            <p>先用 <code>/model</code> 选择支持图片的模型，并遮住截图里的敏感信息。用 <code>/attach screenshot.png</code> 添加本地文件，把文件名换成图片的实际路径。也可以用 <code>/paste-image</code> 添加剪贴板里的图片。</p>
+            <p>输入 <code>/attachments</code> 核对文件名和编号。下面的例子中，有 1 张 PNG 图片将随下一条消息发送。</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-system"># [System] Pending image attachments (1):<br />&nbsp; [System] &nbsp; [1] screenshot.png (123 bytes, image/png)</samp>
+            </div>
+            <p>选错时可用 <code>/detach 1</code> 移除第一张图。确认列表无误后，输入问题并按 <kbd>Enter</kbd> 发送。</p>
+            <blockquote><p>这张截图里的按钮文字被截断了。它是哪个组件渲染的？帮我找到相关的样式规则。</p></blockquote>
+            <p>预览版还可以<a href="capabilities.html#images">在文字之间拖入图片</a>，用 <code>[Image #1]</code> 确认插入位置。</p>
           </section>
 
           <section id="extensions">
@@ -182,8 +233,45 @@ talos memory status</code></pre>
             <p><a href="safety.html#dashboard">管理共享电脑上的只读面板</a></p>
           </section>
 
+          <section id="shell">
+            <h2>终端命令与脚本</h2>
+            <details>
+              <summary>从终端启动会话或在脚本中输出单次回答</summary>
+              <table>
+                <thead>
+                  <tr><th scope="col">终端命令</th><th scope="col">用途</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row"><code>talos</code> · <code>talos --tui</code></th><td>开始交互式对话。</td></tr>
+                  <tr><th scope="row"><code>talos --continue</code> · <code>talos --resume</code></th><td>继续最近的对话，或在当前项目中选择会话。</td></tr>
+                  <tr><th scope="row"><code>talos --inline</code></th><td>在终端中直接对话，保留滚动历史。</td></tr>
+                  <tr><th scope="row"><code>talos -p "…"</code></th><td>将单次回答输出到标准输出，随后退出。</td></tr>
+                </tbody>
+              </table>
+              <p>配置好凭据后，可在脚本中用 <code>--no-init</code> 跳过设置向导。模型调用仍可能产生费用。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos --no-init -p "总结已暂存的改动，指出哪些变化还缺少测试。"</code></pre>
+              </div>
+            </details>
+            <details>
+              <summary>在终端中查询内置模型目录</summary>
+              <div class="talos-codeblock">
+                <pre><code>talos --available-models
+talos --available-models --available-models-filter anthropic</code></pre>
+              </div>
+            </details>
+          </section>
+
           <section id="troubleshooting">
             <h2>常见问题</h2>
+            <details>
+              <summary>在 /resume 里找不到之前的对话</summary>
+              <p>列表只显示当前工作区内其他有内容的会话。先核对状态栏里的目录。如果打开了别的目录，用 <code>/quit</code> 退出，回到原来的项目目录再启动 Talos。</p>
+            </details>
+            <details>
+              <summary>按了回车，命令还留在输入框里</summary>
+              <p>标有 <samp>Enter to complete</samp> 的命令会等你填写参数。按需补充参数，再按一次 <kbd>Enter</kbd>。若想取消，菜单仍打开时先按 <kbd>Esc</kbd> 关闭它。输入框里还有文字时，按 <kbd>Ctrl+C</kbd> 清空草稿。</p>
+            </details>
             <details>
               <summary>找不到 Talos 或某条命令</summary>
               <p>运行 <code>talos --version</code> 和 <code>talos --help</code>。如果装了多个版本，请<a href="install.html#verify">核对程序路径</a>。本机应用控制和语言包下载命令需要预览版或当前源码构建版。</p>

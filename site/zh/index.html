@@ -36,37 +36,95 @@
         <div>
           <p class="talos-hero__eyebrow">Talos · 开源 · Rust</p>
           <h1>在终端里读代码、<br />改文件、跑测试</h1>
-          <p class="talos-hero__tagline">Talos 是一款开源编程助手。你选择模型，让它在项目里追踪问题，检查改动后再运行测试。</p>
+          <p class="talos-hero__tagline">在项目目录启动 <code>talos</code>，用 <code>/model</code> 选择模型。让 Talos 找出能复现问题的测试，核对命令后再决定是否执行。</p>
           <div class="talos-hero__cta">
             <a href="install.html" class="talos-button talos-button--primary">安装 Talos</a>
-            <a href="docs.html#quick-start" class="talos-button talos-button--secondary">快速上手</a>
+            <a href="docs.html#quick-start" class="talos-button talos-button--secondary">TUI 操作指南</a>
           </div>
           <p class="talos-platforms">macOS · Linux · Windows &nbsp; <a href="https://github.com/wjhuang88/talos">GitHub ↗</a></p>
         </div>
-        <figure class="talos-example">
-          <figcaption>示例 · 审查改动</figcaption>
-          <div><span>$</span> <code>talos</code></div>
-          <div><span>›</span> 阅读已暂存的改动。哪些行为发生了变化？请给出文件路径，先不要修改文件。</div>
-          <div><span>›</span> 哪条测试能覆盖这次改动？怎么单独运行它？</div>
+        <figure class="talos-demo">
+          <figcaption id="demo-title"><strong>Talos TUI</strong> 会话示例 · 模拟回复</figcaption>
+          <div class="talos-scenes" role="radiogroup" aria-labelledby="demo-title">
+            <input type="radio" name="demo" id="demo-model" aria-describedby="tip-model" />
+            <label for="demo-model">选模型</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-screen__logo" aria-hidden="true">  _____ _    _    ___  ___
+ |_   _/ \  | |  / _ \/ __|
+   | || _ \ | |_| (_) \__ \
+   |_||_/ \_|___|\___/|___/</samp>
+                <samp class="talos-input">/mo<span class="talos-cursor"></span></samp>
+                <samp class="talos-choice" lang="en">/model — Enter to run</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-model">输入 <strong>/mo</strong>，按 <kbd>Enter</kbd> 打开模型列表。用 <kbd>↑</kbd> <kbd>↓</kbd> 移动，按 <kbd>Enter</kbd> 选择。</p>
+            </div>
+            <input type="radio" name="demo" id="demo-ask" aria-describedby="tip-ask" checked />
+            <label for="demo-ask">提问</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-input">找到覆盖空输入的测试。<br />告诉我文件路径和单独运行它的命令。</samp>
+                <samp class="talos-reply">测试 <b>empty_input</b> 在 <b>src/parser.rs</b> 中。<br />运行 <b>cargo test empty_input</b> 即可验证。</samp>
+                <samp class="talos-input">只运行这条测试。<span class="talos-cursor"></span></samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-ask">按 <kbd>Ctrl+J</kbd> 换行，按 <kbd>Enter</kbd> 发送。核对测试名和路径后，在同一段对话里追问。</p>
+            </div>
+            <input type="radio" name="demo" id="demo-review" aria-describedby="tip-review" />
+            <label for="demo-review">授权</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-input">只运行这条测试。</samp>
+                <samp class="talos-warning" lang="en">⚠ bash: command: cargo test empty_input</samp>
+                <samp lang="en">Permission scope summary [d] details<br />[1] approve<br />[2] review full scope first<br />[3] deny</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-review">按 <kbd>d</kbd> 核对授权范围。这里按 <kbd>1</kbd> 允许执行一次。如果命令不符合预期，按 <kbd>3</kbd> 拒绝。</p>
+            </div>
+            <input type="radio" name="demo" id="demo-result" aria-describedby="tip-result" />
+            <label for="demo-result">结果</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-success" lang="en">✓ approved: bash</samp>
+                <samp lang="en">→ bash, command: cargo test empty_input</samp>
+                <samp lang="en">running 1 test<br />test parser::empty_input ... ok<br />test result: ok. 1 passed; 0 failed …<br />[exit 0]</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-result">核对测试名和数量。示例项目里执行了 1 条测试，结果通过。按 <kbd>Page Up</kbd> 可回看之前的输出。</p>
+            </div>
+            <input type="radio" name="demo" id="demo-resume" aria-describedby="tip-resume" />
+            <label for="demo-resume">恢复</label>
+            <div class="talos-scene">
+              <div class="talos-screen">
+                <samp class="talos-reply">1 条测试通过，没有失败的测试。</samp>
+                <samp class="talos-system" lang="en"># [System] New session started. Previous session preserved.</samp>
+                <samp class="talos-input">/res<span class="talos-cursor"></span></samp>
+                <samp class="talos-choice" lang="en">/resume [session-id] — Enter to complete</samp>
+                <samp class="talos-status">⬡ demo-model <span>▸ paperplane</span></samp>
+              </div>
+              <p id="tip-resume">用 <strong>/new</strong> 新建对话后，输入 <strong>/res</strong> 并按两次 <kbd>Enter</kbd>。用 <kbd>↑</kbd> <kbd>↓</kbd> 找到刚才的会话，按 <kbd>Enter</kbd> 恢复。</p>
+            </div>
+          </div>
         </figure>
       </section>
 
       <section>
-        <h2>从手头的任务开始</h2>
+        <h2>在对话里试一试</h2>
         <div class="talos-cards">
           <div class="talos-card">
             <h3>读懂一次改动</h3>
-            <p>查找配置项的解析位置、使用它的函数和对应的测试，回到源码逐一核对。</p>
+            <p>“对比暂存区和上一次提交。哪些行为变了？请列出文件和对应的测试，先不要改动。”</p>
             <a href="capabilities.html#tools">查看内置工具 →</a>
           </div>
           <div class="talos-card">
             <h3>定位测试失败原因</h3>
-            <p>先用一条测试复现问题，检查修改建议，再单独运行这条测试验证修复。</p>
-            <a href="docs.html#quick-start">运行第一条测试 →</a>
+            <p>“解释这条失败的断言。预期值和实际值差在哪里？给我看最小的修复方案。”</p>
+            <a href="docs.html#tools">检查测试命令 →</a>
           </div>
           <div class="talos-card">
             <h3>继续上次的工作</h3>
-            <p>用 <code>talos --continue</code> 恢复对话，也可以复制当前会话尝试另一个方案。</p>
+            <p>输入 <code>/resume</code> 找回本项目的对话。想换个思路时，用 <code>/fork</code> 复制一份对话再继续。</p>
             <a href="docs.html#sessions">管理会话 →</a>
           </div>
         </div>

@@ -41,7 +41,7 @@
           <strong>本页目录</strong>
           <a href="#data">数据会发往哪里</a>
           <a href="#permissions">何时需要授权</a>
-          <a href="#review">检查一条命令</a>
+          <a href="#review">在 TUI 中检查授权</a>
           <a href="#credentials">保护凭据</a>
           <a href="#extensions">扩展和本机应用</a>
           <a href="#dashboard">本机只读面板</a>
@@ -81,13 +81,24 @@
           </section>
 
           <section id="review">
-            <h2>检查一条命令</h2>
-            <p>以 Rust 项目为例，可以在兼容 POSIX 的终端中预览测试命令涉及的授权范围。预检不会运行测试，也不会授予权限。</p>
-            <div class="talos-codeblock">
-              <pre><code>talos permissions preflight --operation 'bash={"command":"cargo test"}'</code></pre>
-            </div>
+            <h2>在 TUI 中检查授权</h2>
+            <p>看到 <samp>Permission scope summary</samp> 时，先检查高亮选项，按 <kbd>Enter</kbd> 会直接确认它。例如，你要求只跑一条测试，就要确认命令里包含对应的测试名。</p>
+            <ol>
+              <li>按 <kbd>d</kbd> 展开详情，用 <kbd>Page Down</kbd> 和 <kbd>Page Up</kbd> 翻页。核对命令、文件路径、网络目标和授权有效期。</li>
+              <li>按 <kbd>1</kbd> 只允许本次操作，按 <kbd>3</kbd> 或 <kbd>Esc</kbd> 拒绝。也可以用 <kbd>↑</kbd> <kbd>↓</kbd> 选择，再按 <kbd>Enter</kbd> 确认。</li>
+              <li>选项 <kbd>2</kbd> 可能覆盖后续请求。看到 <samp>review full scope first</samp> 时，先读完所有详情再决定。若范围标明 <samp>Invocation-only</samp>，即使选项显示 <samp>always approve</samp>，也只授权这一次调用。</li>
+            </ol>
+            <p>没有面板打开时，按 <kbd>Esc</kbd> 可以请求中断任务。已经完成的改动会保留，请用 <code>git status</code> 和 <code>git diff</code> 检查。<a href="capabilities.html#computer">本机应用控制</a>使用单独的确认流程。</p>
+            <h3>何时由 Auto 辅助判断</h3>
             <p>输入 <code>/auto</code> 查看默认开启的 Auto 辅助。它可以使用模型评估符合条件的终端命令。判断不明、超时或涉及写入时，仍需人工审核。明确拒绝的规则始终有效。用 <code>/auto off</code> 关闭本次会话的辅助判断，或用 <code>/auto on</code> 重新开启。</p>
-            <p>脚本无法获得必要授权时，操作会被拒绝。请回到交互模式重试。按 <code>Esc</code> 可以中断当前任务，已经执行的操作仍然生效。随后用 <code>git status</code> 和 <code>git diff</code> 检查改动。</p>
+            <details>
+              <summary>从命令行预览授权范围</summary>
+              <p>以 Rust 项目为例，可以在兼容 POSIX 的终端中预览测试命令涉及的授权范围。预检不会运行测试，也不会授予权限。</p>
+              <div class="talos-codeblock">
+                <pre><code>talos permissions preflight --operation 'bash={"command":"cargo test"}'</code></pre>
+              </div>
+              <p>脚本无法获得必要授权时，操作会被拒绝。请回到交互界面审核请求。</p>
+            </details>
           </section>
 
           <section id="credentials">

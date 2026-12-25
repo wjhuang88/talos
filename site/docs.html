@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Using Talos — Talos</title>
-    <meta name="description" content="Start a session, connect a model, run a focused test, resume work and troubleshoot your Talos installation." />
+    <title>Using the Talos TUI</title>
+    <meta name="description" content="Learn the Talos terminal interface. Choose a model, edit a multiline prompt, review tool requests and resume a project conversation." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/styles.css" />
@@ -33,70 +33,101 @@
 
     <main id="main" class="talos-main">
       <header class="talos-lead">
-        <h1>Using Talos</h1>
-        <p>Follow one test from discovery to verification. Start with the <a href="install.html">stable CLI</a> and access to a model. Steps marked Preview use <a href="install.html#preview">v0.12.0-preview.5</a>.</p>
+        <h1>Using the Talos TUI</h1>
+        <p>Follow a test from the first question to the approval prompt, then reopen your chat. Start with the <a href="install.html">stable release</a>. Steps marked Preview use <a href="install.html#preview">v0.12.0-preview.5</a>.</p>
       </header>
       <div class="talos-guide">
         <nav class="talos-contents" aria-label="On this page">
           <strong>On this page</strong>
-          <a href="#quick-start">Run your first test</a>
-          <a href="#configuration">Set up credentials</a>
-          <a href="#models">Select a model or gateway</a>
-          <a href="#modes">Terminal modes and input</a>
-          <a href="#tools">Review a tool request</a>
-          <a href="#sessions">Continue a conversation</a>
+          <a href="#quick-start">Open the TUI</a>
+          <a href="#practice">Try it without a key</a>
+          <a href="#configuration">Connect a provider</a>
+          <a href="#models">Choose a model</a>
+          <a href="#modes">Write your first message</a>
+          <a href="#tools">Review and run a test</a>
+          <a href="#sessions">Resume a conversation</a>
+          <a href="#images">Ask about a screenshot</a>
           <a href="#extensions">Add project tools</a>
           <a href="#safety">Before sharing results</a>
+          <a href="#shell">Shell and scripts</a>
           <a href="#troubleshooting">Troubleshooting</a>
         </nav>
         <div class="talos-article">
           <section id="quick-start">
-            <h2>Run your first test</h2>
-            <h3>1. Open a project</h3>
-            <p>Choose a project you trust that already has tests. Open a terminal at its root and start Talos.</p>
+            <h2>Open the TUI</h2>
+            <p>Open a terminal in a trusted project that has tests. Start Talos with one command.</p>
             <div class="talos-codeblock">
               <pre><code>talos</code></pre>
             </div>
-            <p>If no model is configured, select one and follow the credential prompts. You can reopen setup with <code>talos init</code> from your shell. Before sending private code, <a href="safety.html#data">check what your provider may receive</a>.</p>
-            <h3>2. Ask how to run one test</h3>
-            <p>Try this in the conversation. Look for a real test name, its source file and the project’s own test command.</p>
-            <blockquote><p>Read the README and build configuration. Find a small unit test. Show me the file, what it checks and how to run it on its own. Don’t edit files or run commands yet.</p></blockquote>
-            <h3>3. Check the result</h3>
-            <blockquote><p>Run just that test. Report the exact command, the number of tests that ran and any failure. Stop before changing files.</p></blockquote>
-            <p>When prompted, check the directory and command. A successful exit with zero tests can mean the filter missed the test. Ask for the correct filter before proceeding. If a tool is missing, check the project’s setup instructions.</p>
-            <p>If the test fails, ask for a diagnosis, review a proposed edit and rerun the same test. Inspect <code>git status</code> and <code>git diff</code> yourself before committing.</p>
+            <p>In the terminal user interface (TUI), the conversation appears above the <code>&gt;</code> prompt. The bottom bar shows the model and working directory. Enter commands starting with <code>/</code> at that prompt.</p>
+            <p>If the model picker opens, choose a configured model. If it says <samp>No matches</samp>, press <kbd>Esc</kbd> to close the picker and <a href="#configuration">connect a provider</a>. Once connected, <a href="#modes">ask about your project</a>.</p>
+            <p>No credentials yet? <a href="#practice">Try the editor with a mock model</a>.</p>
+            <h3>Try the slash menu</h3>
+            <p>In an empty prompt, type <kbd>/</kbd>. Keep typing to filter, or move with <kbd>↑</kbd> <kbd>↓</kbd>. Look at the hint beside the highlighted command.</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-input">/mo<span class="talos-cursor"></span></samp>
+              <samp class="talos-choice">/model — Enter to run</samp>
+            </div>
+            <ul>
+              <li><strong>Enter to run</strong> — Type <code>/mo</code> and press <kbd>Enter</kbd> to open the model picker. Press <kbd>Esc</kbd> to close it.</li>
+              <li><strong>Enter to complete</strong> — Type <code>/res</code> and press <kbd>Enter</kbd> to insert <code>/resume</code>. Press <kbd>Enter</kbd> again to list sessions, or add a session number first.</li>
+            </ul>
+            <p>To fill in a command without running it, try <code>/sta</code> then <kbd>Tab</kbd>. Check that the prompt reads <code>/status</code>, then press <kbd>Enter</kbd>. Use <code>/help</code> for the <a href="capabilities.html#commands">command list</a>.</p>
+          </section>
+
+          <section id="practice">
+            <h2>Try the TUI without an API key</h2>
+            <p>You can practice with the built-in mock model. If Talos is already open, close any menu and exit with <code>/quit</code>. Then run this in your terminal.</p>
+            <div class="talos-codeblock">
+              <pre><code>talos --mock</code></pre>
+            </div>
+            <ol>
+              <li>Type <samp>Hello Talos</samp>, press <kbd>Ctrl+J</kbd>, add a second line and press <kbd>Enter</kbd>. Look for a reply starting with <samp>I'm a mock LLM</samp>.</li>
+              <li>Enter <code>/new</code> for a new chat. Type <code>/res</code> and press <kbd>Enter</kbd> twice. Select the previous chat in the list and press <kbd>Enter</kbd> to see your two lines again.</li>
+            </ol>
+            <p>The mock model gives a fixed reply to this prompt. To work with your code, exit with <code>/quit</code>, restart with <code>talos</code> and connect a model provider.</p>
           </section>
 
           <section id="configuration">
-            <h2>Set up credentials</h2>
-            <p>In Talos, enter <code>/connect</code> to choose a provider. Set the provider’s credential in the environment that starts Talos, or follow the setup prompts. Restart the CLI after changing the environment.</p>
-            <table>
-              <thead>
-                <tr><th scope="col">Service</th><th scope="col">Environment variable</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row">OpenAI</th><td><code>OPENAI_API_KEY</code></td></tr>
-                <tr><th scope="row">Anthropic</th><td><code>ANTHROPIC_API_KEY</code></td></tr>
-                <tr><th scope="row">Custom gateway</th><td>Set <code>api_key_env</code> to your variable name.</td></tr>
-              </tbody>
-            </table>
-            <p>Talos reads <code>~/.talos/config.toml</code>. Inline keys are saved in this file. Keep credentials out of source control. To inspect the saved model and masked configuration, run these commands in your shell.</p>
-            <div class="talos-codeblock">
-              <pre><code>talos config get model
+            <h2>Connect a provider</h2>
+            <ol>
+              <li>Enter <code>/connect</code>. Type the provider’s name to filter the list. Check the highlighted name and API address. A search can also match gateways or leave <samp>Add custom provider</samp> selected.</li>
+              <li>Move to your provider with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd>. Enter a key only in the credential prompt, never in chat. Confirm with <kbd>Enter</kbd>. If prompted for a base URL, enter the provider’s API address.</li>
+            </ol>
+            <p>For your own gateway, select <samp>Add custom provider</samp> in the first menu. Enter a short name, choose the protocol with <kbd>↑</kbd> <kbd>↓</kbd>, then fill in the base URL and key. Check the final screen before pressing <kbd>Enter</kbd> to save. Press <kbd>Esc</kbd> to cancel.</p>
+            <p>Talos can store keys in <code>~/.talos/config.toml</code>. Keep this file private. Before sharing code, <a href="safety.html#data">check what your provider may receive</a>.</p>
+            <details>
+              <summary>Use environment variables or check saved settings</summary>
+              <p>Set the variable in the shell that starts Talos. Restart Talos after changing it.</p>
+              <table>
+                <thead>
+                  <tr><th scope="col">Service</th><th scope="col">Environment variable</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">OpenAI</th><td><code>OPENAI_API_KEY</code></td></tr>
+                  <tr><th scope="row">Anthropic</th><td><code>ANTHROPIC_API_KEY</code></td></tr>
+                  <tr><th scope="row">Custom gateway</th><td>Set <code>api_key_env</code> to your variable name.</td></tr>
+                </tbody>
+              </table>
+              <p>Run these commands in your shell to see the saved model and masked settings.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos config get model
 talos config list</code></pre>
-            </div>
+              </div>
+            </details>
           </section>
 
           <section id="models">
-            <h2>Select a model or gateway</h2>
-            <p>Use <code>/model</code> to choose a provider, model and, if offered, a variant such as a reasoning level. Both <code>/connect</code> and <code>/model</code> take no arguments. Check <code>/status</code> for the active model and token usage.</p>
-            <p>Browse the built-in catalog from your shell. Your provider determines which models your account can actually use.</p>
-            <div class="talos-codeblock">
-              <pre><code>talos --available-models
-talos --available-models --available-models-filter anthropic</code></pre>
+            <h2>Choose a model</h2>
+            <p>Enter <code>/model</code> without arguments. Choose a recent model under <samp>Recent</samp> or open a provider under <samp>Providers</samp>. Use <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd> to choose a model and, if offered, a variant such as a reasoning level.</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp>Provider: paperplane<br />Select a model (or press Esc to cancel)</samp>
+              <samp class="talos-choice">▶ demo-model &nbsp; paperplane &nbsp; 32K &nbsp; openai-chat (Configured)</samp>
             </div>
+            <p>In this example, the provider is <samp>paperplane</samp> and the highlighted model is <samp>demo-model</samp>.</p>
+            <p>If you see <samp>Setup required</samp>, press <kbd>Esc</kbd> and check the provider’s credentials with <code>/connect</code>. After selection, compare the status bar with <code>/status</code>, which also shows token usage. Your account determines which models you can call.</p>
             <details>
-              <summary>Configure an OpenAI-compatible gateway</summary>
+              <summary>Configure an OpenAI-compatible gateway in TOML</summary>
               <p>In <code>~/.talos/config.toml</code>, update the top-level provider and model, then add the provider table. Replace both instances of <code>your-model</code>, the URL and the token limits. Set <code>MY_GATEWAY_API_KEY</code> in your environment.</p>
               <div class="talos-codeblock">
                 <pre><code>provider = "my-gateway"
@@ -117,40 +148,48 @@ output_limit = 4096</code></pre>
           </section>
 
           <section id="modes">
-            <h2>Terminal modes and input</h2>
-            <table>
-              <thead>
-                <tr><th scope="col">In your shell</th><th scope="col">What happens</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row"><code>talos</code></th><td>Start a full interactive session.</td></tr>
-                <tr><th scope="row"><code>talos --inline</code></th><td>Chat in the terminal’s normal scrollback.</td></tr>
-                <tr><th scope="row"><code>talos -p "…"</code></th><td>Stream one response to standard output and exit.</td></tr>
-              </tbody>
-            </table>
-            <p>Once your credentials work, use <code>--no-init</code> to skip the setup wizard in a script. The model can still incur charges.</p>
-            <div class="talos-codeblock">
-              <pre><code>talos --no-init -p "Summarize the staged diff. Which changes lack tests?"</code></pre>
+            <h2>Write your first message</h2>
+            <p>At the empty prompt, type the first line below. Press <kbd>Ctrl+J</kbd> to add the second line, then <kbd>Enter</kbd> to send both lines together. <kbd>Shift+Enter</kbd> also works in terminals that distinguish it.</p>
+            <div class="talos-screen talos-excerpt">
+              <samp class="talos-input">Find a small unit test in this project. Show its file and what it checks.<br />How can I run just that test? Don’t edit files or run commands yet.<span class="talos-cursor"></span></samp>
             </div>
-            <p>In the interactive editor, <code>Enter</code> sends, <code>Ctrl+J</code> adds a line and <code>Esc</code> interrupts a running turn. <code>Shift+Enter</code> also adds a line if the terminal reports it separately. Type <code>/</code> to see commands.</p>
-            <p>For screenshots, choose a model that supports image input and use <code>/attach screenshot.png</code>. In the preview you can also <a href="capabilities.html#images">drop a picture between words</a>.</p>
+            <p>Look for a test name, a file you can open and a command that matches the project’s test runner. If the reply is vague, ask “Which line defines the test?”</p>
+            <p>Use <kbd>Page Up</kbd> and <kbd>Page Down</kbd> to read earlier output. Jump to the newest response with <kbd>Ctrl+End</kbd>. See the <a href="capabilities.html#shortcuts">keyboard reference</a> for editing and recalling a draft.</p>
           </section>
 
           <section id="tools">
-            <h2>Review a tool request</h2>
-            <p>Ask for a specific outcome. For a new feature, try one focused change first.</p>
-            <blockquote><p>Add a regression test for an empty input. Change only the test file, run that test and show me the diff.</p></blockquote>
-            <p>Check the proposed paths and commands. If they reach beyond the task, decline and narrow the request. A permission can cover multiple actions. See <a href="safety.html#review">command preflight and Auto</a> for how to review a scope.</p>
+            <h2>Review and run a test</h2>
+            <p>Stay in the same conversation and ask a follow-up.</p>
+            <blockquote><p>Run only that test. Show me the exact command, how many tests ran and any failure. Stop before changing files.</p></blockquote>
+            <p>If a permission request appears, check the working directory and command. Here’s an excerpt from a Rust example. The test name will depend on your project.</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-warning">⚠ bash: command: cargo test empty_input</samp>
+              <samp>Permission scope summary [d] details<br />[1] approve<br />[2] review full scope first<br />[3] deny</samp>
+            </div>
+            <p>Press <kbd>d</kbd> for details. Press <kbd>1</kbd> to approve once, or <kbd>3</kbd> to decline and ask for a narrower command. Read the <a href="safety.html#review">full scope</a> before considering option <kbd>2</kbd>.</p>
+            <h3>Read the result</h3>
+            <p>If you approve the request, look for the command, test name and count in the output. In this Rust example, the filter matched one test.</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-success">✓ approved: bash</samp>
+              <samp>→ bash, command: cargo test empty_input<br />running 1 test<br />test parser::empty_input ... ok<br />test result: ok. 1 passed; 0 failed …<br />[exit 0]</samp>
+            </div>
+            <ul>
+              <li>If you see <samp>running 0 tests</samp> for the target, ask Talos to check the test name and filter. A successful exit alone does not tell you whether your test ran.</li>
+              <li>If the test fails, ask “Which assertion failed? Show the expected and actual values before proposing a fix.” Review the edit and rerun that test.</li>
+              <li>If you declined, <samp>Permission denied</samp> means this command did not run. Explain the limit in the same conversation, for example “Show me the command only.”</li>
+            </ul>
+            <p>To interrupt a running turn with no panel open, press <kbd>Esc</kbd>. Completed changes remain. Review the diff before continuing.</p>
           </section>
 
           <section id="sessions">
-            <h2>Continue a conversation</h2>
-            <p>Talos stores conversation logs locally and uses SQLite to index sessions. Reopen the original project directory and run <code>talos --continue</code> for the most recent conversation, or <code>talos --resume</code> to choose one.</p>
+            <h2>Resume a conversation</h2>
+            <p>Try <code>/new</code> to open a new chat. Talos preserves the previous conversation and prints <samp>New session started</samp>. To go back, submit <code>/resume</code> in the same project. Identify the chat by its time and message count. Select it with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd> to reopen it. You can also use <code>/resume 1</code> for the first result.</p>
             <ul>
-              <li><code>/fork</code> copies the conversation so you can try another solution. Both chats use the same working directory. Changes in one are visible to the other.</li>
-              <li><code>/compact</code> reduces the context sent to the model and preserves the original history. Use <code>/new</code> to start over.</li>
-              <li><code>/export notes.md</code> saves a transcript after permission checks. Inspect it for private information before sharing.</li>
+              <li><code>/fork</code> copies the conversation so you can try another approach. Both chats share the same files.</li>
+              <li><code>/compact</code> reduces the context sent to the model while preserving the original history.</li>
+              <li>Use <code>/copy last</code> to copy the latest answer or <code>/export notes.md</code> to save a transcript after permission checks. Review it before sharing.</li>
             </ul>
+            <p>Exit with <code>/quit</code>. Next time, open Talos in the original project directory to find its conversations.</p>
             <details>
               <summary>Inspect local storage and memory</summary>
               <p>To back up your conversations, close Talos and copy the entire <code>~/.talos/</code> directory, including the files under <code>sessions/</code>. The SQLite index alone cannot restore a conversation. Protect the copy as carefully as your original credentials.</p>
@@ -164,6 +203,18 @@ talos memory status</code></pre>
                 <pre><code>talos storage cleanup --max-age-days 30</code></pre>
               </div>
             </details>
+          </section>
+
+          <section id="images">
+            <h2>Ask about a screenshot</h2>
+            <p>Select a model that accepts images with <code>/model</code>. Remove sensitive details from the screenshot, then enter <code>/attach screenshot.png</code> using the actual path, or use <code>/paste-image</code> for the clipboard.</p>
+            <p>Type <code>/attachments</code> to check the filename and number before sending. In this example, one PNG is waiting to go with the next message.</p>
+            <div class="talos-screen talos-excerpt" lang="en">
+              <samp class="talos-system"># [System] Pending image attachments (1):<br />&nbsp; [System] &nbsp; [1] screenshot.png (123 bytes, image/png)</samp>
+            </div>
+            <p>Wrong file? Use <code>/detach 1</code> to remove the first image. Once the list is correct, type your question and press <kbd>Enter</kbd>.</p>
+            <blockquote><p>The button label is cut off on this screen. Which component renders it? Show me the relevant style rule.</p></blockquote>
+            <p>In the preview you can also <a href="capabilities.html#images">drop images between words</a> and check the position of <code>[Image #1]</code> before sending.</p>
           </section>
 
           <section id="extensions">
@@ -182,8 +233,45 @@ talos memory status</code></pre>
             <p><a href="safety.html#dashboard">Control dashboard access on a shared computer</a></p>
           </section>
 
+          <section id="shell">
+            <h2>Shell and scripts</h2>
+            <details>
+              <summary>Start a session or print one answer from a script</summary>
+              <table>
+                <thead>
+                  <tr><th scope="col">In your shell</th><th scope="col">What happens</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row"><code>talos</code> · <code>talos --tui</code></th><td>Start a full interactive session.</td></tr>
+                  <tr><th scope="row"><code>talos --continue</code> · <code>talos --resume</code></th><td>Continue the latest chat or choose a session in the current project.</td></tr>
+                  <tr><th scope="row"><code>talos --inline</code></th><td>Chat in the terminal’s normal scrollback.</td></tr>
+                  <tr><th scope="row"><code>talos -p "…"</code></th><td>Stream one response to standard output and exit.</td></tr>
+                </tbody>
+              </table>
+              <p>Once your credentials work, use <code>--no-init</code> to skip the setup wizard in a script. The model can still incur charges.</p>
+              <div class="talos-codeblock">
+                <pre><code>talos --no-init -p "Summarize the staged diff. Which changes lack tests?"</code></pre>
+              </div>
+            </details>
+            <details>
+              <summary>List models from the built-in catalog</summary>
+              <div class="talos-codeblock">
+                <pre><code>talos --available-models
+talos --available-models --available-models-filter anthropic</code></pre>
+              </div>
+            </details>
+          </section>
+
           <section id="troubleshooting">
             <h2>Troubleshooting</h2>
+            <details>
+              <summary>My conversation is missing from /resume</summary>
+              <p>The picker lists other nonempty sessions in the current workspace. Check the directory in the status bar. If you opened another folder, exit with <code>/quit</code> and launch Talos in the original one.</p>
+            </details>
+            <details>
+              <summary>I pressed Enter and the command stayed in the prompt</summary>
+              <p>Commands marked <samp>Enter to complete</samp> wait for arguments. Add any arguments, then press <kbd>Enter</kbd> again. To cancel, press <kbd>Esc</kbd> if the menu is still open. Use <kbd>Ctrl+C</kbd> to clear any text left in the prompt.</p>
+            </details>
             <details>
               <summary>Talos is missing or a command is unknown</summary>
               <p>Run <code>talos --version</code> and <code>talos --help</code>. <a href="install.html#verify">Check the executable path</a> if you installed multiple versions. Commands for Computer and language downloads need the preview or a current source build.</p>
