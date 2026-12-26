@@ -26,10 +26,12 @@ See [CI routing](../sop/TESTING.md#pull-request-ci-routing) for planned skips an
 | Standalone Plugin Test Kit | [Kit workflow](../../.github/workflows/plugin-testkit.yml) builds and verifies the standalone executable on the five release targets. | Selected PRs after successful governance, or a call from Release. |
 
 Two Ubuntu jobs aggregate the results. `Format + Check + Clippy + Test` requires
-the macOS preflight and, for full validation, the Linux language bundle checks
-and macOS Desktop. `Windows Rust workspace` requires the applicable Windows jobs.
-The gates, governance, change classification, remote reconciliation and Windows
-installer fixture provide no additional crate-level execution coverage.
+successful classification, the Windows installer fixture, the selected Computer
+and Kit matrices and either Ubuntu documentation checks or macOS preflight.
+Full validation also requires the Linux language checks and both macOS and
+Linux Desktop. On that route, `Windows Rust workspace` requires both the Windows
+workspace and Desktop jobs. Summaries, governance, classification, reconciliation
+and the installer fixture provide no additional crate-level execution coverage.
 
 ## Workspace crate and feature map
 
@@ -72,7 +74,7 @@ target-selected code, not both sides of those conditional branches on one runner
 ## Conditional coverage and exclusions
 
 - Reduced validation skips the Rust workspace, Desktop and language-plugin suites. The Windows
-  installer fixture still runs after successful governance. A skipped suite supplies no pass.
+  installer fixture still runs after successful governance and classification. A skipped suite supplies no pass.
 - The [running-shell cleanup tests](../../crates/talos-desktop/src/runtime_host/cancellation_tests.rs)
   compile for Linux and macOS. macOS CI requires native sandbox availability. On Linux these
   tests can return early if the sandbox is unavailable. Check actual execution separately.
