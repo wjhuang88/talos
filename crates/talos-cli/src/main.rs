@@ -109,11 +109,6 @@ pub(crate) enum TalosCommand {
         #[command(subcommand)]
         command: bundle::BundleCommand,
     },
-    /// Run an explicitly selected, isolated Browser fixture.
-    Browser {
-        #[command(subcommand)]
-        command: browser::BrowserCommand,
-    },
     /// Start or reconcile an explicitly authorized Computer session.
     Computer {
         #[command(subcommand)]
@@ -427,11 +422,17 @@ async fn main() -> std::process::ExitCode {
     use std::io::Write;
     use std::process::{ExitCode, Termination};
 
-    let cli = Cli::parse();
-    let browser = matches!(cli.command, Some(TalosCommand::Browser { .. }));
+    // Preserve the existing positional prompt "browser", including options
+    // after the prompt. Only an explicit session or help needs the extra grammar.
+    let (cli, browser) = browser::parse(std::env::args_os()).unwrap_or_else(|error| error.exit());
+    let is_browser = browser.is_some();
+    let result = match browser {
+        Some(command) => browser::run(command).await,
+        None => run_cli(cli).await,
+    };
     // Keep helper diagnostics bounded even when anyhow captures a backtrace.
-    match run_cli(cli).await {
-        Err(error) if browser || error.is::<talos_plugin::archive::ProtocolError>() => {
+    match result {
+        Err(error) if is_browser || error.is::<talos_plugin::archive::ProtocolError>() => {
             let _ = writeln!(std::io::stderr().lock(), "Error: {error}");
             ExitCode::FAILURE
         }
@@ -456,13 +457,6 @@ async fn run_cli(cli: Cli) -> Result<()> {
     // Subcommand dispatch (takes priority over flat flags)
     if let Some(TalosCommand::Bundle { command }) = &cli.command {
         return bundle::run(command.clone()).await;
-    }
-
-    if let Some(TalosCommand::Browser { command }) = &cli.command {
-        if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("browser")) {
-            anyhow::bail!("Browser sessions reject top-level options. Start with talos browser");
-        }
-        return browser::run(command.clone()).await;
     }
 
     if let Some(TalosCommand::Computer { command }) = &cli.command {

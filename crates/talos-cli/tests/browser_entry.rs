@@ -62,3 +62,28 @@ fn help_names_the_local_inputs_and_no_automatic_entry_points() {
         assert!(!help.contains(flag));
     }
 }
+
+#[test]
+fn browser_is_still_an_ordinary_print_prompt() {
+    for args in [
+        ["--mock", "-p", "browser"],
+        ["browser", "--mock", "-p"],
+        ["--mock", "browser", "--print"],
+    ] {
+        let root = tempfile::tempdir().expect("home");
+        let result = Command::new(env!("CARGO_BIN_EXE_talos"))
+            .env("HOME", root.path())
+            .env("USERPROFILE", root.path())
+            .current_dir(root.path())
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run");
+        assert!(
+            result.status.success(),
+            "{args:?} {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(String::from_utf8_lossy(&result.stdout).contains("mock LLM"));
+    }
+}
