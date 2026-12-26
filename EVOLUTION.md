@@ -26,6 +26,15 @@ repeating known mistakes.
 - Build the test with Cargo, select its unique test executable from the compiler messages, then start it with extra descriptors closed. Leave the host check intact.
 - The [native jobs](.github/workflows/ci.yml) require an actual grant, exchange and confirmed cleanup. To check the launcher locally, keep an extra descriptor open in the parent and verify both the host refusal on inheritance and success with isolation.
 
+## 2026-12-26 - Check CI prerequisites against the workflow and its tests
+
+- The maintainer confirmed that failed Issue-owner reconciliation must stop dependent tests.
+- The September guidance still called this job advisory after [the November change](https://github.com/wjhuang88/talos/commit/29c80490fad2ab84247e0f06eb058bf2a4a77550) made it mandatory.
+- Keep ownership of unrelated repairs separate from the decision to start native jobs. Check the
+  [workflow](.github/workflows/ci.yml) and its [routing tests](scripts/test_ci_change_classifier.py)
+  before classifying a skipped job. Follow [ADR-071](docs/decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26)
+  and the [testing SOP](docs/sop/TESTING.md#pull-request-ci-routing) when updating the dependency.
+
 ## 2026-12-24 - Verify both the producing command and the installed terminal
 
 - [I413](docs/iterations/I413-computer-platforms.md#native-validation-follow-up) passed local and cross-target checks. The native Windows job could not match the package notices and the first Mac CLI stopped before the approval prompt.
@@ -480,6 +489,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - [Release the Linux profile lock at the last owner](#2026-12-23---release-the-linux-profile-lock-at-the-last-owner) (I412).
 
 - [Test the next message after a failed attachment](#2026-12-23---test-the-next-message-after-a-failed-attachment) (I410).
+
+- [Check CI prerequisites against the workflow and its tests](#2026-12-26---check-ci-prerequisites-against-the-workflow-and-its-tests) (ADR-071).
 
 - [Compare restored history with the saved messages](#2026-12-22---compare-restored-history-with-the-saved-messages) (I408).
 
@@ -1612,6 +1623,8 @@ Keep path-drift/digest guards and image-presence/no-path-leak assertions intact.
   `scripts/validate_delivery_workflow.py`, and `scripts/fixtures/delivery-workflow-cases.json`.
 
 ## 2026-09-03 - Global reconciliation must not block unrelated implementation
+
+> Historical guidance. The [December clarification](#2026-12-26---check-ci-prerequisites-against-the-workflow-and-its-tests) supersedes the advisory CI rule.
 
 - Trigger: I244's converged implementation candidate was blocked by unrelated Issue registration;
   the separate reconciliation PR then forced a rebase and invalidated relevant exact-head evidence.

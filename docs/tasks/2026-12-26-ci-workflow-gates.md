@@ -1,6 +1,6 @@
 # CI workflow gates
 
-Status: In Progress
+Status: Review
 
 Keep failed prerequisites from running dependent tests. Preserve the native
 platform checks and reduce repeated work on documentation and SDK changes.
@@ -39,6 +39,21 @@ Use a separate checkout and one implementation PR. If a step fails, retain
 the example, fix and rerun it before continuing. Record any blocked check
 and the next command here. Revert through a reviewed PR if necessary.
 
+## Candidate validation
+
+The candidate keeps the reconciliation and governance dependencies. Windows
+normal steps now require prior success. The SDK verifier checks the named
+subset on each platform. Linux retains its session tests and language checks.
+The target classifier selects the optional matrices and Ubuntu documentation
+route. Only a verified full PR may supply release evidence.
+
+Use the [routing and fixture checks](../sop/TESTING.md#pull-request-ci-routing),
+project governance, collaboration validation and `./scripts/release_preflight.sh`.
+Review the five-platform CLI and Kit contract against the plugin repository.
+Use synthetic inputs for maintenance, publication and deployment checks. Verify
+the resulting job set and independent review on the implementation PR. Close
+with the existing merge commit and the PR number after validation.
+
 ## Collaboration Claim
 
 | Field | Value |
@@ -53,7 +68,7 @@ and the next command here. Revert through a reviewed PR if necessary.
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requires independent agent review and passing CI before merge. The shared account records the merge decision separately. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-26 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Record the merged checks and evidence here or hand off the remaining checks explicitly. |
 
 Assignment takes effect only when [#1524](https://github.com/wjhuang88/talos/pull/1524) reaches main.

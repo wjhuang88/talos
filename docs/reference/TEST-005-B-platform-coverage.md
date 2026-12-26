@@ -1,25 +1,29 @@
 # TEST-005-B native platform coverage
 
-This document maps the 23 Cargo workspace members to declared features and the native CI lanes
-that compile or execute them. It describes configured coverage separately from execution observed
-in [#1090](https://github.com/wjhuang88/talos/pull/1090). A green workspace job is evidence that
-the configured command completed on that runner; it is not evidence that every platform-specific
-branch or assertion in every crate was exercised.
+The configuration below maps the 24 [workspace members](../../Cargo.toml) and their declared
+features to native CI jobs as of 2026-12-26. The [#1090 run](https://github.com/wjhuang88/talos/pull/1090)
+is historical evidence for that revision. A successful job confirms only the commands and
+assertions selected on that runner.
 
 ## Platform lanes
 
 The source of configured commands and conditions is
 [.github/workflows/ci.yml](../../.github/workflows/ci.yml). CI installs the pinned Rust 1.99.0
-toolchain for its native validation jobs.
+toolchain for its native validation jobs. In this workflow, failed Issue-owner reconciliation
+skips project governance. Dependent native jobs require successful governance on both routes.
+See [CI routing](../sop/TESTING.md#pull-request-ci-routing) for planned skips and retries.
 
 | Lane | Native coverage and configured commands | Applicability |
 |---|---|---|
-| macOS workspace preflight | `./scripts/release_preflight.sh` runs workspace formatting, check, Clippy, and tests, plus project validation. The lane also explicitly checks, lints, and tests `talos-runtime --features local-storage`, runs selected `talos-session` permission-denial coverage, CLI/TUI acceptance, and the dependency audit. | Full validation path; omitted when the trusted change classifier selects reduced documentation validation. |
-| Windows workspace validation | `cargo fmt --all -- --check`; `cargo check --workspace --locked`; `cargo clippy --workspace --locked -- -D warnings`; `cargo test --workspace --locked --no-fail-fast -- --nocapture`. Adds selected `talos-tools` tests for `project-management` and `git`, Windows PowerShell/process tests, `talos-runtime --features shared-composition`, `talos-mcp` prepared Git pull coverage, and a CLI mock smoke. | Full validation path; omitted for reduced documentation validation. |
-| Linux Desktop explicit feature | Installs native display/font libraries and Bubblewrap; runs `cargo test -p talos-sandbox --features bwrap_installed --locked`, then Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; this is not a Linux workspace-wide build or test lane. |
+| macOS workspace preflight | On the full route, `./scripts/release_preflight.sh --after-ci-governance` runs workspace formatting, check, Clippy and tests. The job also exercises `talos-runtime --features local-storage`, session permissions, CLI/TUI acceptance and dependency auditing. | Full validation. The reduced route uses Ubuntu for documentation checks. Both routes check workflow inventory and whitespace. |
+| Windows workspace validation | `cargo fmt --all -- --check`; `cargo check --workspace --locked`; `cargo clippy --workspace --locked -- -D warnings`; `cargo test --workspace --locked -- --nocapture`. Adds selected `talos-tools` tests for `project-management` and `git`, Windows PowerShell/process tests, `talos-runtime --features shared-composition`, `talos-mcp` prepared Git pull coverage, and a CLI mock smoke. | Full validation path; omitted for reduced documentation validation. |
+| Linux Desktop explicit feature | Installs display and font libraries and Bubblewrap. Runs `talos-sandbox` tests with `bwrap_installed`, session lease tests, SDK checks and `talos-desktop` Clippy and tests with `desktop-ui`. | Full validation. Limited to the selected packages and features. |
 | macOS Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Windows Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Linux language bundle host checks | `scripts/validate_language_plugins.sh` downloads both pinned GitHub Release language packages with the built CLI into a disposable profile, checks direct CLI and TUI use, verifies guests with `talos-plugin` features `wasm` and `wasm,code-intelligence`, and runs installed-plugin tests for TUI, tools, and CLI with `plugin-acceptance`. | Full validation only. The dedicated suite now runs on Linux. |
+| Named SDK and storage acceptance | [Shared verifier](../../scripts/validate_i334_sdk_acceptance.py) checks named runtime, replay, session and memory tests, including `local-storage`. | Full route in macOS preflight, Windows workspace and Linux Desktop. |
+| Computer host and download | Windows x64 and both Mac architectures install the CLI and exercise a pinned helper without device access. Linux x64 and ARM64 test musl downloads and a locally built helper with a GNU host. | Selected PR paths only. A full workspace run alone does not establish this coverage. |
+| Standalone Plugin Test Kit | [Kit workflow](../../.github/workflows/plugin-testkit.yml) builds and verifies the standalone executable on the five release targets. | Selected PRs after successful governance, or a call from Release. |
 
 Two Ubuntu jobs aggregate the results. `Format + Check + Clippy + Test` requires
 the macOS preflight and, for full validation, the Linux language bundle checks
@@ -36,7 +40,7 @@ Linux has no equivalent workspace-wide lane in the current workflow.
 | Workspace crate | Declared features | Applicable native platform lanes |
 |---|---|---|
 | `talos-agent` | — | macOS and Windows workspace lanes |
-| `talos-cli` | `plugin-acceptance` | macOS and Windows workspace lanes plus Linux language-plugin acceptance with `plugin-acceptance` |
+| `talos-cli` | `plugin-acceptance` | macOS and Windows workspace lanes. Linux language acceptance and selected Linux Computer download tests use `plugin-acceptance`. Selected Computer PRs also run CLI entry tests on all five targets. |
 | `talos-config` | — | macOS and Windows workspace lanes |
 | `talos-conversation` | — | macOS and Windows workspace lanes |
 | `talos-core` | — | macOS and Windows workspace lanes |
@@ -45,19 +49,20 @@ Linux has no equivalent workspace-wide lane in the current workflow.
 | `talos-evolution` | — | macOS and Windows workspace lanes |
 | `talos-exploration` | — | macOS and Windows workspace lanes |
 | `talos-mcp` | — | macOS and Windows workspace lanes; Windows prepared Git pull test |
-| `talos-memory` | — | macOS and Windows workspace lanes |
+| `talos-memory` | — | macOS and Windows workspace lanes. Named storage tests on Linux, macOS and Windows. |
 | `talos-models` | — | macOS and Windows workspace lanes; retained as a workspace member but marked quarantined from the production dependency graph in `Cargo.toml` |
 | `talos-permission` | — | macOS and Windows workspace lanes |
-| `talos-plugin` | `code-intelligence`, `wasm` | macOS and Windows workspace lanes plus Linux guest verification with `wasm` and `wasm,code-intelligence` |
+| `talos-plugin` | `archive`, `code-intelligence`, `publisher-review`, `signed-bundles`, `wasm` | macOS and Windows workspace lanes. Linux guest verification enables `wasm` and `wasm,code-intelligence`. Selected Computer jobs test `archive`. |
+| `talos-plugin-testkit` | — | macOS and Windows workspace lanes. Five-target standalone Kit builds in the separate workflow. |
 | `talos-provider` | — | macOS and Windows workspace lanes |
 | `talos-rpc` | — | macOS and Windows workspace lanes |
-| `talos-runtime` | `default` (empty), `language-provider`, `local-storage`, `shared-composition` | macOS and Windows workspace lanes; macOS explicitly validates `local-storage`; Windows explicitly tests `shared-composition` |
+| `talos-runtime` | `bundle-discovery`, `default` (empty), `language-provider`, `local-storage`, `managed-languages`, `shared-composition` | macOS and Windows workspace lanes. Named `local-storage` tests on all three systems. Windows also tests `shared-composition`. |
 | `talos-sandbox` | `bwrap_installed` | macOS and Windows workspace lanes; Linux explicitly enables `bwrap_installed` with Bubblewrap installed |
-| `talos-session` | `archive-compress-zstd`, `default` (`archive-compress-zstd`) | macOS and Windows workspace lanes |
+| `talos-session` | `archive-compress-zstd`, `default` (`archive-compress-zstd`) | macOS and Windows workspace lanes. Named replay and storage tests on all three systems. Linux also runs `runtime_lease::`. |
 | `talos-skill` | — | macOS and Windows workspace lanes |
-| `talos-text` | `code-intelligence`, `wasm-provider` | macOS and Windows workspace lanes plus Linux language bundle checks with the related `talos-plugin` features |
-| `talos-tools` | `code-intelligence`, `coding`, `default` (`file-read`, `search`), `document`, `file-read`, `file-write`, `git`, `image`, `network`, `plugin-acceptance`, `project-management`, `search-integration-test`, `shell` | macOS and Windows workspace lanes, Linux plugin acceptance and explicit Windows tests for `project-management` and `git` |
-| `talos-tui` | `plugin-acceptance` | macOS and Windows workspace lanes plus Linux installed-language-plugin acceptance |
+| `talos-text` | `code-intelligence`, `wasm-provider` | macOS and Windows workspace lanes; Linux language-plugin verification enables the related `talos-plugin` features |
+| `talos-tools` | `code-intelligence`, `coding`, `computer`, `computer-helper`, `default` (`file-read`, `search`), `document`, `file-read`, `file-write`, `git`, `image`, `network`, `plugin-acceptance`, `project-management`, `search-integration-test`, `shell`, `windows-shell-test-observer` | macOS and Windows workspace lanes. Linux language acceptance. Windows explicitly tests `project-management`, `git` and `shell`. Selected Computer jobs use `computer-helper` and the Linux host test also uses `plugin-acceptance`. |
+| `talos-tui` | `plugin-acceptance` | macOS and Windows workspace lanes; Linux installed-language-plugin acceptance |
 
 Cargo target-specific dependencies further constrain code by platform: `talos-sandbox` uses
 `cfg(unix)` dependencies and a macOS-specific dependency; `talos-session` and `talos-tools` declare
@@ -66,10 +71,11 @@ target-selected code, not both sides of those conditional branches on one runner
 
 ## Conditional coverage and exclusions
 
-- The trusted CI change classifier can choose reduced documentation validation. In that case the
-  macOS preflight job runs only its reduced site/installer/classifier checks instead of full
-  workspace validation, while workspace, Desktop, Windows, and language-plugin validation steps
-  are skipped. A skipped lane is not execution evidence.
+- Reduced validation skips the Rust workspace, Desktop and language-plugin suites. The Windows
+  installer fixture still runs after successful governance. A skipped suite supplies no pass.
+- The [running-shell cleanup tests](../../crates/talos-desktop/src/runtime_host/cancellation_tests.rs)
+  compile for Linux and macOS. macOS CI requires native sandbox availability. On Linux these
+  tests can return early if the sandbox is unavailable. Check actual execution separately.
 - `talos-desktop` declares `visual-test`, but the listed native lanes explicitly select
   `desktop-ui`; they do not enable `visual-test`.
 - `bwrap_installed` is exercised only in the Linux Desktop lane, after Bubblewrap is installed. The
@@ -78,8 +84,8 @@ target-selected code, not both sides of those conditional branches on one runner
   `full`, it runs `session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor`
   separately and passes `--skip` for that same test in the workspace run; when `compact`, it does
   not run the separate full-fixture invocation.
-- Several Windows workflow steps are PR-specific (for example I324 probes) or diagnostic-only
-  (the Linux diagnostic is restricted to PR #735). They are not general workspace coverage.
+- Normal Windows steps require prior success. The WAL probe follows an attempted workspace
+  test even after failure. The failure log upload applies to a failed test step.
 - `cargo fetch --locked` and the dependency audit inspect dependency resolution; fetching optional
   dependencies is not equivalent to compiling or testing each optional feature.
 - Workspace checks use configured/default feature resolution. The explicit feature lanes above

@@ -182,22 +182,80 @@ scripts/assess_project_scale.sh .
 
 ## Pull Request CI Routing
 
-Pull requests containing only `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `AGENTS.md`, Markdown
-beneath `docs/` (including SOPs), `crates/talos-plugin/README.md`, HTML beneath
-`site/` (including `site/zh/`), workflow YAML, or the plain-text `.agent-governance/manifest.yaml` use the reduced
-documentation route. That route keeps whitespace,
-public-site, governance, Collaboration Claim, remote Issue-owner, and Windows installer checks,
-while the Unix and Windows Rust workspace steps are skipped.
+[Talos CI](../../.github/workflows/ci.yml) starts change classification and remote Issue-owner
+reconciliation in parallel on pull requests and pushes to `main`. Both validation routes use
+the same prerequisites.
 
-Every other path or change type uses full validation. This includes Rust and Cargo files,
+1. `remote-governance-reconciliation` checks open Issues, owner records and synchronization
+   comments. A failure skips `governance` even when another work slice owns the repair.
+2. `governance` validates project governance and collaboration claims. The dependent jobs,
+   including the Windows installer fixture, require both governance and classification to
+   succeed. An uncertain diff or missing proof selects full validation within the classifier.
+   If the classification job itself fails, dependent tests stay skipped.
+3. Read the first failing prerequisite before interpreting downstream results. The macOS and
+   Windows summary jobs can still report failure when a dependency was skipped. A skipped
+   test provides no execution evidence. After a fix, check the required jobs on the current head.
+
+A failed step in the Windows workspace blocks subsequent tests and builds. Independent
+matrices keep their platform results. The Windows test step records when it starts the
+workspace command. Only then can the WAL probe run, even on failure. The observer stops
+in the test step's cleanup block. The summary jobs report skipped or failed prerequisites.
+See [ADR-071](../decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26).
+
+The reduced PR route accepts only additions or modifications to regular UTF-8 text on the
+[allowlist](../../scripts/classify_ci_changes.py). It covers `README.md`, `README.zh-CN.md`,
+`CHANGELOG.md`, `EVOLUTION.md`, `AGENTS.md`, Markdown under `docs/`, `crates/talos-plugin/README.md`,
+HTML under `site/` and `.agent-governance/manifest.yaml`. Ubuntu checks the workflow inventory,
+whitespace, site, installers, routing, reports, evidence and governance. The native Windows
+installer fixture still runs. Workflow edits require full validation and a checksum-pinned
+[actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) check on Ubuntu.
+A missing download or checksum mismatch blocks dependent checks.
+
+The trusted base also selects the Computer and [Test Kit](../../.github/workflows/plugin-testkit.yml)
+matrices for PRs. Each depends on governance. The Kit workflow has one caller per event, either
+CI for relevant PRs or Release for a selected tag. Missing selection data requests both matrices.
+The stable **Format + Check + Clippy + Test** summary checks the selected matrices, Linux Desktop,
+language, preflight, macOS Desktop and the Windows installer. **Windows Rust workspace** checks
+the two Windows Rust jobs on the full route.
+
+For a single merge or squash to `main`, [PR evidence](../../scripts/verified_pr_ci.py) must match
+the repository, PR, head tree, base, CI workflow, completed run and required successful jobs.
+The previous tip must be the first parent. A reduced PR can qualify only when the previous
+policy confirms the entire push contains allowlisted Markdown additions or edits. A retry uses
+its own job results. For a carried classifier, check its matching execution and runner-generated
+PR source log within the same run. Missing proof, direct pushes and multi-merge pushes select full
+validation. Release can reuse only full PR evidence.
+
+Every other PR path or change type uses full validation. This includes Rust and Cargo files,
 scripts (including site installers and JavaScript), stylesheets, schemas, fixtures, generated or binary assets, mixed code/document changes,
 renames, copies, deletions, type changes, and any missing or malformed comparison input. The
 workflow loads `scripts/classify_ci_changes.py` from the pull request base commit so a change cannot
-relax its own route. Reproduce the classifier fixture matrix with:
+relax its own route. Run the classifier fixtures with the following command.
 
 ```bash
 python3 scripts/test_ci_change_classifier.py
+python3 scripts/test_ci_workflows.py
+python3 scripts/test_verified_pr_ci.py
+python3 scripts/test_ci_quality.py
+python3 scripts/test_governance_documents.py
+python3 scripts/test_actions_maintenance.py
+python3 scripts/test_release_artifacts.py
 ```
+
+### Maintenance and publication checks
+
+[Actions Maintenance](../../.github/workflows/actions-maintenance.yml) retains retry archives
+and daily comparisons. Manual dispatch on `main` defaults to a read-only preview. Only an explicit
+`dry_run=false` on main permits removing completed, unreferenced runs of the retired Windows
+installer trial. Check the preview before applying. Current workflows, unknown paths, earlier
+CI failures and repository evidence remain available.
+
+[Pages](../../.github/workflows/pages.yml) validates the site before upload.
+[Release](../../.github/workflows/release.yml) keeps downloads separate and verifies five
+nonempty CLI archives and their single executable before generating checksums. When selected,
+the Kit requires all five binary and record pairs plus their existing qualification checks.
+Run these tests with fixtures. Publication and the manual cancelled-tag recovery procedure
+require separate authorization.
 
 ## Rules
 
