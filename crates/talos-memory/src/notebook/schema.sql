@@ -8,3 +8,15 @@ CREATE TABLE pages(
 CREATE INDEX directory ON pages(book,id);
 CREATE TABLE requests(book TEXT NOT NULL, request TEXT NOT NULL, PRIMARY KEY(book,request)) STRICT;
 CREATE TABLE retired(book TEXT PRIMARY KEY CHECK(book<>'')) STRICT;
+CREATE TABLE legacy(
+    origin TEXT PRIMARY KEY, fingerprint TEXT, page TEXT UNIQUE,
+    state TEXT NOT NULL CHECK(state IN ('pending','excluded','imported','forgotten'))
+) STRICT;
+CREATE TRIGGER forget_on_delete AFTER DELETE ON pages
+BEGIN
+  UPDATE legacy SET state='forgotten',fingerprint=NULL,page=NULL WHERE page=old.id;
+END;
+CREATE TRIGGER forget_on_update AFTER UPDATE OF body,title ON pages
+BEGIN
+  UPDATE legacy SET state='forgotten',fingerprint=NULL,page=NULL WHERE page=old.id;
+END;

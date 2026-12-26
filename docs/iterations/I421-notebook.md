@@ -93,3 +93,10 @@ after replacing test unwraps. Resolve only the parent directory of the
 database to accommodate macOS /var while retaining NOFOLLOW on the leaf.
 Next verify v1–v3 handling before any host cutover. The maintainer also
 authorized at most 30 configured-model requests with synthetic data only.
+
+## Migration checkpoint
+
+Page operations landed locally in 50416de72. The migration candidate passed
+85 locked memory tests, including WAL byte preservation, and all-target
+memory Clippy. Next integrate the permission-bound host path. No personal
+database was opened for migration.

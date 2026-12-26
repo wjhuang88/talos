@@ -399,3 +399,162 @@ fn quota_and_fault_rollback_include_request_receipts() {
         MAX_PAGES as i64
     );
 }
+
+fn legacy(n: &Notebook, version: i64) -> Connection {
+    let db = Connection::open(n.root.join("memory.db")).expect("legacy source");
+    let schema = include_str!("legacy_fixture.sql");
+    let schema = if version == 1 {
+        schema.split("-- v2").next().expect("v1")
+    } else if version == 2 {
+        schema.split("-- v3").next().expect("v2")
+    } else {
+        schema
+    };
+    db.execute_batch(schema).expect("legacy schema");
+    db.execute("INSERT INTO schema_version VALUES (?1)", [version])
+        .expect("legacy version");
+    for (id, body) in [
+        ("a", "Always reply in Chinese"),
+        ("b", "my password is unsafe"),
+    ] {
+        let sum = hex::encode(Sha256::digest(format!("Preference|{body}")));
+        db.execute("INSERT INTO memory_items VALUES(?1,'semantic','Preference',?2,?3,0.8,'2026-01-01T00:00:00Z','2026-01-01T00:00:01Z',NULL,NULL)",params![id,body,sum]).expect("insert old row");
+    }
+    db.execute("INSERT INTO evidence_links VALUES('e','a','session','unknown:entry:0','2026-01-01T00:00:00Z')",[]).expect("evidence");
+    db
+}
+fn pending_handle(n: &Notebook) -> String {
+    n.pending(None).expect("review")[0]
+        .as_str()
+        .expect("handle")
+        .to_owned()
+}
+
+#[test]
+fn historical_versions_are_preserved_and_never_promoted_or_resurrected() {
+    for version in 1..=3 {
+        let dir = tempfile::tempdir().expect("fixture");
+        let n = Notebook::new(dir.path(), Some(Uuid::new_v4()));
+        drop(legacy(&n, version));
+        let path = n.root.join("memory.db");
+        let before = std::fs::read(&path).expect("original");
+        n.enable().expect("classify");
+        n.enable().expect("repeat");
+        let report = n.status().expect("status").migration;
+        assert_eq!(
+            (
+                report.total,
+                report.excluded,
+                report.pending,
+                report.imported
+            ),
+            (2, 1, 1, 0)
+        );
+        let model = access(&n);
+        assert_eq!(
+            model
+                .execute(&search(Global, "Chinese"), "read", &[])
+                .expect("search")["pages"],
+            json!([])
+        );
+        let handle = pending_handle(&n);
+        let item = n.inspect_legacy(&handle).expect("inspect");
+        assert_eq!(item["id"], "a");
+        assert!(matches!(
+            n.adopt_legacy(&handle, Global, "wrong"),
+            Err(Error::Source)
+        ));
+        let adopted = n
+            .adopt_legacy(&handle, Global, "Always reply in Chinese")
+            .expect("confirmed");
+        let id = adopted["id"].as_str().expect("id");
+        assert_eq!(
+            n.manage(&read(Global, id)).expect("read")["created_at"],
+            item["created_at"]
+        );
+        assert_eq!(n.status().expect("status").migration.imported, 1);
+        n.manage(&delete(Global, id, 1)).expect("forget");
+        n.disable().expect("disable");
+        n.enable().expect("reenable");
+        assert_eq!(n.status().expect("status").migration.forgotten, 1);
+        assert!(matches!(
+            n.adopt_legacy(&handle, Global, "Always reply in Chinese"),
+            Err(Error::Missing)
+        ));
+        assert_eq!(n.pending(None).expect("pending"), json!([]));
+        assert_eq!(std::fs::read(&path).expect("still there"), before);
+        let after = std::fs::read(n.path()).expect("notebook");
+        assert!(!String::from_utf8_lossy(&after).contains("Always reply in Chinese"));
+    }
+}
+
+#[test]
+fn incomplete_snapshot_rolls_back_and_retries_without_partial_ledger() {
+    let dir = tempfile::tempdir().expect("fixture");
+    let n = Notebook::new(dir.path(), None);
+    let db = legacy(&n, 3);
+    db.execute("UPDATE memory_items SET kind='invalid' WHERE id='b'", [])
+        .expect("malformed row");
+    assert!(n.enable().is_err());
+    assert!(n.bind().is_err());
+    db.execute("UPDATE memory_items SET kind='semantic' WHERE id='b'", [])
+        .expect("repair fixture");
+    n.enable().expect("retry");
+    assert_eq!(n.status().expect("counts").migration.total, 2);
+    let handle = pending_handle(&n);
+    db.execute(
+        "UPDATE memory_items SET content='replacement' WHERE id='a'",
+        [],
+    )
+    .expect("stale");
+    assert!(matches!(n.inspect_legacy(&handle), Err(Error::Conflict)));
+    n.dismiss_legacy(&handle).expect("decline");
+    assert!(matches!(n.inspect_legacy(&handle), Err(Error::Missing)));
+    assert_eq!(n.status().expect("count").migration.forgotten, 1);
+}
+
+#[test]
+fn wal_reader_sees_committed_rows_and_fences_a_second_writer() {
+    let dir = tempfile::tempdir().expect("fixture");
+    let n = Notebook::new(dir.path(), None);
+    let db = legacy(&n, 3);
+    db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; BEGIN IMMEDIATE; DELETE FROM memory_items WHERE id='b'").expect("writer");
+    assert!(n.enable().is_err());
+    db.execute_batch("COMMIT; PRAGMA busy_timeout=1")
+        .expect("commit");
+    let before = std::fs::read(n.root.join("memory.db")).expect("db");
+    let wal = std::fs::read(n.root.join("memory.db-wal")).expect("wal");
+    {
+        let _snapshot = legacy::Snapshot::acquire(&n.root)
+            .expect("snapshot")
+            .expect("present");
+        assert!(db.execute_batch("BEGIN IMMEDIATE").is_err());
+    }
+    n.enable().expect("retry");
+    let report = n.status().expect("count").migration;
+    assert_eq!((report.total, report.pending), (1, 1));
+    assert_eq!(std::fs::read(n.root.join("memory.db")).expect("db"), before);
+    assert_eq!(
+        std::fs::read(n.root.join("memory.db-wal")).expect("wal"),
+        wal
+    );
+}
+
+#[test]
+fn future_or_broken_source_does_not_activate_or_rewrite() {
+    for version in [4, 0, 2] {
+        let dir = tempfile::tempdir().expect("fixture");
+        let n = Notebook::new(dir.path(), None);
+        let db = legacy(&n, version);
+        if version == 2 {
+            db.execute_batch("DROP TABLE evidence_links")
+                .expect("broken fixture");
+        }
+        drop(db);
+        let path = n.root.join("memory.db");
+        let before = std::fs::read(&path).expect("before");
+        assert!(n.enable().is_err());
+        assert!(n.bind().is_err());
+        assert_eq!(std::fs::read(path).expect("after"), before);
+    }
+}

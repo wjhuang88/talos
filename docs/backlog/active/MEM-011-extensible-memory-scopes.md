@@ -102,3 +102,13 @@ Do not present this Story as shipped while it remains Refinement.
 ### Residual Destination
 
 Scope-aware ranking, sharing UX, and policy activation require separately selected follow-up Stories.
+
+## Local migration checkpoint
+
+The legacy formats do not establish both role and intended scope. Classify
+suitable rows as pending and require an explicit owner confirmation of the
+exact body and destination. Use a separate SQLite writer reservation while a
+read-only snapshot scans the source. The reservation executes no data changes
+and disables last-close checkpointing. Without a reservation fail closed.
+The v1–v3 fixtures verify counts, private inspection, WAL readback, contention,
+conflict, failed import rollback, retry, dismissal and no resurrection.

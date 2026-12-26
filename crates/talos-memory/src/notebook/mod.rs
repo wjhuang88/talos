@@ -10,7 +10,9 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 use uuid::Uuid;
 
+mod legacy;
 mod pages;
+pub use legacy::Migration;
 #[cfg(test)]
 mod tests;
 
@@ -186,6 +188,8 @@ pub struct Status {
     pub global: i64,
     /// Number of pages in the current session, if bound.
     pub session: i64,
+    /// Snapshot counts from the one-time legacy transition.
+    pub migration: Migration,
 }
 
 /// A private profile. Selecting a root does no I/O.
@@ -230,7 +234,17 @@ fn open(path: &Path, write: bool) -> Result<Connection> {
             return Err(Error::Storage);
         }
     }
-    let db = Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    let mut db = Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    db.set_db_config(
+        rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+        true,
+    )?;
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    db.progress_handler(1000, Some(move || std::time::Instant::now() >= until))?;
+    db.set_limit(
+        rusqlite::limits::Limit::SQLITE_LIMIT_LENGTH,
+        8 * 1024 * 1024,
+    )?;
     db.busy_timeout(Duration::from_millis(500))?;
     db.execute_batch(
         "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;",
@@ -298,13 +312,17 @@ impl Notebook {
             let mut db = open(&self.path(), false)?;
             let tx = db.transaction()?;
             let enabled = epoch(&tx)?.is_some();
-            let (global,session)=tx.query_row(
-                "SELECT count(*) FILTER(WHERE book=''),count(*) FILTER(WHERE book=?1) FROM pages WHERE book IN ('',?1)",
-                [self.session.map(|id|id.to_string())], |r|Ok((r.get(0)?,r.get(1)?)))?;
+            let (global, session) = tx.query_row(
+                "SELECT count(*) FILTER(WHERE book=''),count(*) FILTER(WHERE book=?1)
+                 FROM pages WHERE book IN ('',?1)",
+                [self.session.map(|id| id.to_string())],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
             Ok(Status {
                 enabled,
                 global,
                 session,
+                migration: legacy::counts(&tx)?,
             })
         })
     }
@@ -341,12 +359,17 @@ impl Notebook {
             }
             let mut db = open(&self.path(), true)?;
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let snapshot;
             if identity(&tx)? == (0, 0)
                 && tx.query_row("SELECT count(*) FROM sqlite_schema", [], |r| {
                     r.get::<_, i64>(0)
                 })? == 0
             {
+                snapshot = legacy::Snapshot::acquire(&self.root)?;
                 tx.execute_batch(include_str!("schema.sql"))?;
+                if let Some(source) = &snapshot {
+                    source.reconcile(&tx)?;
+                }
                 tx.pragma_update(None, "application_id", APPLICATION)?;
                 tx.pragma_update(None, "user_version", SCHEMA)?;
             }
