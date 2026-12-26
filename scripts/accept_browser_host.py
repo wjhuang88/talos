@@ -356,6 +356,42 @@ def interrupted(args, package):
     print("PASS disconnect before approval, Ctrl+C in flight, bounded cleanup", flush=True)
 
 
+def parent_death(args, package):
+    with Console(args.cli, package, DIGESTS["normal"], args.chromium) as c:
+        c.setup()
+        discover(c)
+        # Record only this fixture's descendants. The helper owns a new
+        # session, so hanging up the terminal alone would not stop it.
+        seen = set()
+        pending = [c.helper]
+        while pending:
+            pid = pending.pop()
+            if pid in seen:
+                continue
+            seen.add(pid)
+            try:
+                pending.extend(children(pid))
+            except (FileNotFoundError, ProcessLookupError):
+                pass
+        require(len(seen) > 2, "expected a running browser subtree")
+        stage = c.stage.lstat()
+        require(stage.st_uid == os.getuid() and not any(c.stage.iterdir()), "private staging")
+        # The PTY child is ours and has not been reaped. Do not signal its group.
+        os.kill(c.pid, signal.SIGKILL)
+        _, status = os.waitpid(c.pid, 0)
+        c.pid = None
+        require(os.waitstatus_to_exitcode(status) == -signal.SIGKILL, "expected abrupt CLI exit")
+        eventually(lambda: not any(Path(f"/proc/{p}").exists() for p in seen),
+                   "descendants survived parent death")
+        require(not any(Path(c.home.name).iterdir()), "unexpected home residue")
+        if c.stage.exists():
+            require(os.path.samestat(stage, c.stage.lstat()), "staging identity changed")
+            c.stage.rmdir()  # Only this run's verified empty directory.
+            print("PASS parent death, sampled processes gone, reconciled empty staging", flush=True)
+        else:
+            print("PASS parent death, sampled processes and staging gone", flush=True)
+
+
 def expiration(args, package):
     command = (args.cli, package, DIGESTS["normal"], args.chromium)
     with Console(*command) as idle, Console(*command) as waiting:
@@ -401,6 +437,7 @@ def main():
             else:
                 fault_round(c, variant)
     interrupted(args, packages["normal"])
+    parent_death(args, packages["normal"])
     if args.check_timeouts:
         expiration(args, packages["normal"])
 
