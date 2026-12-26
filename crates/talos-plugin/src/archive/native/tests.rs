@@ -598,3 +598,67 @@ fn pin_and_validate_exactly_one_local_computer_image() {
     }
     assert_eq!(selected, binary);
 }
+
+#[test]
+fn browser_selection_pins_one_static_helper_and_its_notices() {
+    let target = computer_platform("linux", "x86_64", "musl").expect("known target");
+    let dir = tempfile::tempdir().expect("test directory");
+    let path = dir.path().join("local.tbnd");
+    let publish = |text: &str, contents: &[u8]| {
+        let bytes = tbnd(text, contents);
+        std::fs::write(&path, &bytes).expect("test fixture");
+        format!("{:x}", Sha256::digest(&bytes))
+    };
+    let read = |hash: &str| read_browser_package(&path, hash, || false);
+    let browser = |text: String| {
+        text.replace("computer", "browser")
+            .replace("1.0.0", "2.0.0")
+    };
+    let pie = static_pie(target);
+    let (text, contents) = computer_fixture(target, &pie);
+    assert!(read(&publish(&text, &contents)).is_err());
+    let text = browser(text);
+    let hash = publish(&text, &contents);
+    let supported = cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64",
+        any(target_env = "gnu", target_env = "musl")
+    ));
+    if !supported {
+        assert!(read(&hash).is_err());
+        return;
+    }
+    assert_eq!(read(&hash).expect("browser image"), pie);
+    assert!(read_computer_package(&path, &hash, || false).is_err());
+    assert!(
+        read_computer_package_for(&path, &hash, ComputerPackageTarget::StaticMusl, || false)
+            .is_err()
+    );
+    assert!(read_browser_package(&path, &hash, || true).is_err());
+    assert!(read(&"0".repeat(64)).is_err());
+    assert!(read(&hash.to_ascii_uppercase()).is_err());
+    for (from, to) in [
+        ("talos-browser", "other-browser"),
+        ("0.1.0", "0.1.1"),
+        ("2.0.0", "1.0.0"),
+        ("capability=\"browser\"", "capability=\"computer\""),
+        ("host_protocol_min=1", "host_protocol_min=0"),
+        ("host_protocol_max=1", "host_protocol_max=2"),
+        ("abi=1", "abi=2"),
+        ("assets/license", "assets/other"),
+        ("notices.txt", "notices.md"),
+        (target.3, "aarch64-unknown-linux-musl"),
+        (target.3, "x86_64-unknown-linux-gnu"),
+    ] {
+        assert!(text.contains(from));
+        assert!(
+            read(&publish(&text.replace(from, to), &contents)).is_err(),
+            "{from}"
+        );
+    }
+    let mut dynamic = pie;
+    dynamic[208] = 1;
+    let (text, contents) = computer_fixture(target, &dynamic);
+    assert!(read(&publish(&browser(text), &contents)).is_err());
+}

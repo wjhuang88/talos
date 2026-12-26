@@ -1,6 +1,6 @@
 [I421](iterations/I421-notebook.md) · [MEM-012](backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · In Progress / Claimed on merge of #1525. [Pages](backlog/active/MEM-012-B-pages.md) and [hosts](backlog/active/MEM-012-C-hosts.md) share the [ADR-161](decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
 
-[WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md) · In Progress / Claimed on merge of #1523. Verify an explicitly selected Linux Browser session. [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
+[WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md) · Review / Claimed under #1523. Verified local frame clicks, refusal and shutdown on Linux x86_64 GNU and musl in [#1526](https://github.com/wjhuang88/talos/pull/1526). [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
 
 [CI workflow gates](tasks/2026-12-26-ci-workflow-gates.md) · In Progress on merge of #1524. Preserve prerequisite failures and validate workflow routing and artifacts.
 

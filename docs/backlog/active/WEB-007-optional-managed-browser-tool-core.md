@@ -80,7 +80,8 @@ The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ow
 [WEB-007-G](WEB-007-G-browser-session.md) and
 [I420](../../iterations/I420-browser-session.md) select the Talos side of
 a five-operation session under [ADR-160](../../decisions/160-browser-session.md).
-The [claim](https://github.com/wjhuang88/talos/pull/1523) takes effect
-only on main. Keep the parent in intake for the remaining scope.
+The [claim](https://github.com/wjhuang88/talos/pull/1523) is effective.
+The [installed host](../../iterations/I420-browser-session.md#installed-evidence)
+is in Review. Keep the parent in intake for the remaining scope.
 [Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9) retains
 the real backend, package and independent browser evidence.
