@@ -364,6 +364,10 @@ impl PermissionSessionState {
         context: &PermissionContext,
         plan_identity: &talos_core::tool::PreparedPlanIdentity,
     ) -> Result<AdmittedInvocation, GrantError> {
+        // PendingAuthority::Once alone does not prove a live human response.
+        if plan_identity.requires_human_once() {
+            return Err(GrantError::AdmissionInvalidated);
+        }
         let mut proof = self.try_admit_invocation(pending, request, context)?;
         proof.plan_identity = Some(plan_identity.clone());
         Ok(proof)
@@ -1300,6 +1304,78 @@ mod tests {
             admit()
                 .consume_for(&PermissionRequest::native("git_pull", &facets, &input))
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn i363_human_once_rejects_every_ordinary_admission_source() {
+        use talos_core::tool::PreparedPlanIdentity;
+        let state = PermissionSessionState::new(PermissionEngine::new());
+        let context = context();
+        let input = json!({});
+        let restricted = PreparedPlanIdentity::new_human_once();
+        let clone = restricted.clone();
+        assert!(clone.requires_human_once());
+        assert!(restricted.same_plan(&clone));
+        assert!(!restricted.same_plan(&PreparedPlanIdentity::new_human_once()));
+        let standard = PreparedPlanIdentity::new();
+        assert!(!standard.requires_human_once());
+        let reads = [ToolPermissionFacet::new(ToolNature::Read)];
+        let read = PermissionRequest::native("read", &reads, &input);
+        let allowed = || {
+            state
+                .prepare_authorized(&read, &context)
+                .expect("policy")
+                .expect("read allowed")
+        };
+        assert!(matches!(
+            state.try_admit_prepared_invocation(allowed(), &read, &context, &clone),
+            Err(GrantError::AdmissionInvalidated)
+        ));
+        let proof = state
+            .try_admit_prepared_invocation(allowed(), &read, &context, &standard)
+            .expect("standard proof");
+        assert!(matches!(
+            proof.consume_for_prepared(&read, &restricted),
+            Err(GrantError::AdmissionInvalidated)
+        ));
+
+        let root = tempfile::tempdir().expect("tempdir");
+        let target = root.path().join("target.txt");
+        std::fs::write(&target, b"test").expect("fixture");
+        let state = PermissionSessionState::new(PermissionEngine::with_workspace_root(
+            root.path().to_path_buf(),
+        ));
+        let facets = [path_facet(ToolNature::Write, &target)];
+        let input = json!({"path": target});
+        let request = PermissionRequest::native("write", &facets, &input);
+        let reject = |pending| {
+            assert!(matches!(
+                state.try_admit_prepared_invocation(pending, &request, &context, &restricted),
+                Err(GrantError::AdmissionInvalidated)
+            ));
+        };
+        let once = state
+            .propose(&request, &context, GrantScope::Once)
+            .expect("once proposal");
+        reject(
+            state
+                .approve_once(once, &request, &context)
+                .expect("ordinary once"),
+        );
+        let session = state
+            .propose(&request, &context, GrantScope::Session)
+            .expect("session proposal");
+        reject(
+            state
+                .approve_session(session, &request, &context, GrantSource::InteractiveHuman)
+                .expect("session"),
+        );
+        reject(
+            state
+                .prepare_authorized(&request, &context)
+                .expect("evaluation")
+                .expect("cached grant"),
         );
     }
 
