@@ -126,7 +126,7 @@ impl BrowserRequest {
         {
             return Err(BrowserRequestError::UnsupportedVersion);
         }
-        Self::validate(arguments.fields().clone()).ok_or(BrowserRequestError::Invalid)
+        Self::validate(arguments).ok_or(BrowserRequestError::Invalid)
     }
 
     /// Returns the exact admitted operation vocabulary.
@@ -144,19 +144,13 @@ impl BrowserRequest {
         &self.command
     }
 
-    fn validate(mut fields: BTreeMap<String, Value>) -> Option<Self> {
-        // JSON Schema integer describes mathematical values, including 2.0 and 2e0.
-        // Normalize bounded integral numbers once before constructing the typed command.
+    fn validate(arguments: &BrowserRawArguments) -> Option<Self> {
+        let mut fields = arguments.fields().clone();
+        // JSON Schema integers include 2.0 and 2e0. Never infer integrality
+        // from the rounded Value used for provider replay.
         for field in ["protocolVersion", "amount", "milliseconds"] {
             if let Some(value) = fields.get_mut(field) {
-                let number = value.as_f64()?;
-                if !number.is_finite()
-                    || number.fract() != 0.0
-                    || !(0.0..=30000.0).contains(&number)
-                {
-                    return None;
-                }
-                *value = Value::from(number as u64);
+                *value = Value::from(arguments.exact_u64(field)?);
             }
         }
         if fields.get("protocolVersion")?.as_u64()? != 2 {
@@ -436,6 +430,32 @@ mod tests {
             r#"{"protocolVersion":2,"operation":"open","tabRef":"t","url":null}"#,
         ] {
             assert!(BrowserRequest::parse_raw(raw).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn original_numbers_must_be_exact_integers_before_normalization() {
+        for version in [
+            "2.0000000000000001",
+            "1.99999999999999999",
+            "20000000000000001e-16",
+        ] {
+            let raw = format!(r#"{{"protocol\u0056ersion":{version},"operation":"tab-list"}}"#);
+            assert!(BrowserRequest::parse_raw(&raw).is_err(), "{version}");
+        }
+        for raw in [
+            r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":30000.0000000000001}"#,
+            r#"{"protocolVersion":2,"operation":"scroll","tabRef":"t","frameRef":"f","direction":"down","amount":4.9999999999999999999e3}"#,
+        ] {
+            assert!(BrowserRequest::parse_raw(raw).is_err());
+        }
+        for version in ["2.0", "2e0", "0.00200E+3", "2000000000000000000000000e-24"] {
+            let raw = format!(
+                r#"{{"protocolVersion":{version},"operation":"wait-milliseconds","milliseconds":3.000e4}}"#
+            );
+            let request = BrowserRequest::parse_raw(&raw).expect("integral");
+            assert_eq!(request.fields()["protocolVersion"], 2);
+            assert_eq!(request.fields()["milliseconds"], 30000);
         }
     }
 

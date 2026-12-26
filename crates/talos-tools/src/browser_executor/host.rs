@@ -634,6 +634,8 @@ mod tests {
         for raw in [
             r#"{"protocolVersion":1,"operation":"wait-milliseconds","milliseconds":1}"#,
             r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":0}"#,
+            r#"{"protocolVersion":2.0000000000000001,"operation":"wait-milliseconds","milliseconds":1}"#,
+            r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":1.00000000000000001}"#,
             r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":1,"extra":true}"#,
         ] {
             let arguments = BrowserRawArguments::parse_original(raw).expect("valid syntax");

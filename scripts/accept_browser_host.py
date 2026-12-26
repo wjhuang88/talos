@@ -283,6 +283,8 @@ def counters(c, frames, expected):
 def normal_round(c):
     before = io_count(c.helper)
     for text in ['{"operation":"tab-list","protocolVersion":1}',
+                 '{"operation":"tab-list","protocolVersion":2.0000000000000001}',
+                 '{"operation":"tab-list","protocolVersion":1.99999999999999999}',
                  r'{"operation":"tab-list","oper\u0061tion":"tab-list","protocolVersion":2}',
                  '{"protocolVersion":2,"operation":"tab-new"}',
                  '{"protocolVersion":2,"operation":"open","url":"private-marker"}',
