@@ -137,7 +137,11 @@ impl BrowserLifecycle {
 
     /// Validates the issuing domain, registry membership, expiry and lifecycle.
     pub fn validate(&self, ticket: &BrowserInvocationTicket) -> Result<(), BrowserTicketError> {
-        self.validate_at(ticket, Instant::now())
+        let now = Instant::now();
+        // Permit tests to advance past a real ticket deadline without sleeping.
+        #[cfg(test)]
+        let now = now.max(tokio::time::Instant::now().into_std());
+        self.validate_at(ticket, now)
     }
 
     fn validate_at(

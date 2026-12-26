@@ -335,16 +335,18 @@ impl LocalBrowser {
             .await;
         guard.returned = true;
         drop(guard);
-        // Host validation and projection are inside the same operation budget.
-        // An interrupt during the last poll must suppress an apparently valid result.
-        if result.is_ok() && (self.cancel.is_cancelled() || Instant::now() >= deadline) {
-            self.end();
-            return Err(BrowserHostError::Indeterminate);
-        }
-        if self.host.executor.peer.is_none()
+        // A ticket can expire before delegation while the operation clock
+        // also runs out. End the peer even on a confirmed rejection, keeping
+        // that rejection distinct from a late result after possible execution.
+        let interrupted = self.cancel.is_cancelled() || Instant::now() >= deadline;
+        if interrupted
+            || self.host.executor.peer.is_none()
             || matches!(result, Err(BrowserHostError::Indeterminate))
         {
             self.end();
+        }
+        if interrupted && result.is_ok() {
+            return Err(BrowserHostError::Indeterminate);
         }
         result
     }

@@ -465,6 +465,48 @@ async fn dropping_at_the_cooperative_yield_before_delegation_ends_the_session() 
     session.shutdown().await.expect("confirmed abort");
 }
 
+#[tokio::test]
+async fn expiry_during_a_delayed_first_poll_ends_the_peer_before_shutdown() {
+    let (mut session, witness) = session("empty").await;
+    let (invocation, resource) = session.prepare(LIST).expect("admit");
+    let grant = ExactBrowserPermissionEvaluator::for_resource(resource.clone())
+        .evaluate(&resource)
+        .expect("grant");
+    tokio::time::pause();
+    // The ticket has 20s left when the 30s operation budget starts.
+    tokio::time::advance(Duration::from_secs(100)).await;
+    let mut call = Box::pin(session.execute_prepared(invocation, grant));
+    while tokio::task::coop::has_budget_remaining() {
+        tokio::task::consume_budget().await;
+    }
+    std::future::poll_fn(|cx| {
+        assert!(call.as_mut().poll(cx).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    tokio::time::advance(Duration::from_secs(31)).await;
+    let result = call.await;
+    tokio::time::resume();
+    assert!(matches!(
+        result,
+        Err(BrowserHostError::Rejected {
+            code: BrowserFailureCode::AdmissionExpired,
+            ..
+        })
+    ));
+    assert_eq!(session.host.executor.requests, 0);
+    assert!(
+        session.host.executor.peer.is_none(),
+        "retained a live helper"
+    );
+    cleanup(session.reaped.clone())
+        .await
+        .expect("reaped before shutdown");
+    witness.cleaned();
+    assert!(session.prepare(LIST).is_err());
+    session.shutdown().await.expect("confirmed abort");
+}
+
 #[test]
 fn ignored_or_unknown_sigchld_is_not_a_safe_launch_environment() {
     assert!(retains_children("SigIgn:\t0000000000001000\n"));
