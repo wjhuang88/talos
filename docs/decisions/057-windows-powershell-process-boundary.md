@@ -119,8 +119,8 @@ The original high-severity reusable-template finding was corrected with the expl
 
 ## I419 amendment for redirected text on 2026-12-26
 
-Proposed for [#1516](https://github.com/wjhuang88/talos/issues/1516).
-Effective on the reviewed implementation merge with the [I419 native checks](../iterations/I419-command-utf8.md).
+Accepted for [#1516](https://github.com/wjhuang88/talos/issues/1516) in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`.
+See the [I419 native checks](../iterations/I419-command-utf8.md#verified-merge).
 The original process decision above records the I170 invocation.
 
 Keep one Windows PowerShell 5.1 process with the same four options. In the

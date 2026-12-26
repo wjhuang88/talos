@@ -58,10 +58,10 @@ not supersede WEB-005 or reserve an implementation owner.
 ## Frame-Aware Child Intake
 
 [WEB-007-F](WEB-007-F-frame-aware-contract.md) owns #618 / #520 Request B frame identity,
-origin permission, stale-reference boundaries and shared acceptance fixtures. I295 proposes an
-Active / Claimed state in #669, ineffective until merge; ADR-086 remains Proposed until governance
-acceptance. Process carrier and native-browser delivery must consume the accepted contract rather
-than invent their own frame authorization. Parent #452 V1 is not silently expanded by this child.
+origin permission, stale-reference boundaries and shared acceptance fixtures. [#669](https://github.com/wjhuang88/talos/pull/669)
+established I295 and [ADR-086](../../decisions/086-frame-aware-browser-invocation-boundary.md).
+Process transport and browser delivery must use the accepted contract for frame
+authorization. The parent V1 scope stays open.
 
 ## External host example
 
@@ -74,3 +74,13 @@ leaves V1, process transport, real browser qualification and the receiving
 ## Interactive executor handoff
 
 The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ownership-on-2026-12-16) transfers the requirements to talos-plugins #9. Select the backend and implement the official executor there in a separate iteration. WEB-007 retains host compatibility, frame and origin authorization, cancellation, projection and integrated browser acceptance. Keep [read-only retrieval](../../../crates/talos-tools/src/browser_page.rs) under #508. Neither that connector nor the external example supplies the interactive backend.
+
+## Local package handoff on 2026-12-26
+
+[WEB-007-G](WEB-007-G-browser-session.md) and
+[I420](../../iterations/I420-browser-session.md) select the Talos side of
+a five-operation session under [ADR-160](../../decisions/160-browser-session.md).
+The [claim](https://github.com/wjhuang88/talos/pull/1523) takes effect
+only on main. Keep the parent in intake for the remaining scope.
+[Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9) retains
+the real backend, package and independent browser evidence.

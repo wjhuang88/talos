@@ -1,6 +1,6 @@
 # TOOL-032 Windows PowerShell 5.1 diagnostic encoding
 
-Status: Review
+Status: Complete
 
 Source: [GitHub Issue #1516](https://github.com/wjhuang88/talos/issues/1516)
 
@@ -15,7 +15,7 @@ Product Story · No parent · [I419](../../iterations/I419-command-utf8.md)
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-032 capture and correct Windows PowerShell 5.1 foreground text encoding for redirected stdout and stderr |
@@ -23,8 +23,8 @@ Product Story · No parent · [I419](../../iterations/I419-command-utf8.md)
 | Source Issue | #1516 |
 | Governance Claim PR | #1520 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested delivery of #1516 and #1517 and delegated verified merges. Require independent technical, API and security review for the command and sandbox boundaries. Record the decision separately under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | The [independent reviews](https://github.com/wjhuang88/talos/pull/1522#issuecomment-8084955105) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1522#issuecomment-8084969837) cover `d22575dc9` on main. All 12 applicable checks passed. |
+| Implementation PR | #1522 |
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Require same-host native byte comparisons, actual CLI behavior, preserved approvals, parent environment, exit status and cleanup. |
 
@@ -84,5 +84,23 @@ parser failure, stderr on success and nonzero exits. It also checks EOF,
 a short delivery, oversized and NUL input, a single write and cleanup.
 The [CLI test](../../../crates/talos-cli/tests/responses_agent.rs) requires
 the original approval text, separate read approvals and a single execution.
-Native Windows results and review remain required. Never infer the original
-machine's encoding or the cause of its exit from the hosted sample.
+The candidate required native Windows results and independent review.
+See the [verified merge](#verified-merge) for both.
+
+## Verified merge
+
+Completion Commit: af1c393f618d1d6a8cfa0c7f8e1dbaca10d68c5a
+
+[#1522](https://github.com/wjhuang88/talos/pull/1522) passed the [Windows walkthrough](https://github.com/wjhuang88/talos/actions/runs/51888436529/job/160425234367) on a console-less host.
+The control reported PowerShell, stdout and stderr as `5.1 / 437 / 437`.
+For `所在位置` and `行:1 字符: 32` its two byte sequences in hexadecimal were
+`3f3f3f3f` and `3f3a31203f3f3a203332`.
+The candidate reported `5.1 / 65001 / 65001` and matched both UTF-8 sequences
+exactly without a BOM. The native UTF-8 child, Chinese path, warnings,
+explicit byte writes, nonzero exits, single execution and Job cleanup
+passed. See the [CLI evidence](../../iterations/I419-command-utf8.md#verified-merge).
+
+This establishes the foreground writer behavior on that runner. The
+reporter's code page and cause of the nonzero exit remain unknown. A
+program that writes bytes directly or sets its own encoding still
+controls those bytes.

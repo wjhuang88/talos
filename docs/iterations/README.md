@@ -1,4 +1,6 @@
-[I419](I419-command-utf8.md) / [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) / [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) · #1516 and #1517. Review / Claimed under #1520. Check redirected Windows text and retained UTF-8 byte ranges.
+[I420](I420-browser-session.md) / [WEB-007-G](../backlog/active/WEB-007-G-browser-session.md) · #452. Active / Claimed on merge of #1523. Verify a local Browser action and cleanup.
+
+[I419](I419-command-utf8.md) / [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) / [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) · #1516 and #1517. **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. Verified redirected Windows text and retained UTF-8 byte ranges.
 
 [I418](I418-computer-gnu-musl.md) / [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](../backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
