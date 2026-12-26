@@ -15,7 +15,7 @@ use talos_tools::browser_executor::{
 use tokio::{
     io::unix::AsyncFd,
     signal::unix::{SignalKind, signal},
-    time::timeout,
+    time::{Instant, timeout_at},
 };
 use tokio_util::sync::CancellationToken;
 
@@ -67,6 +67,16 @@ impl Terminal {
             .to_owned())
     }
 
+    async fn timed_line(&self, prompt: &str, expired: &'static str) -> Result<String> {
+        let deadline = Instant::now() + INTERACTION;
+        let input = timeout_at(deadline, self.line(prompt))
+            .await
+            .context(expired)?;
+        // Tokio polls ready input first, even on a late wake after suspension.
+        ensure!(Instant::now() < deadline, "{expired}");
+        input
+    }
+
     async fn confirm(&self, details: &str) -> Result<bool> {
         let nonce = std::panic::catch_unwind(uuid::Uuid::new_v4)
             .map_err(|_| anyhow::anyhow!("Browser confirmation unavailable"))?
@@ -75,9 +85,9 @@ impl Terminal {
         let code = &nonce[..8];
         let prompt =
             format!("{details}\nType {code} to approve once, or press Enter to decline > ");
-        Ok(timeout(INTERACTION, self.line(&prompt))
-            .await
-            .context("Browser confirmation expired")??
+        Ok(self
+            .timed_line(&prompt, "Browser confirmation expired")
+            .await?
             == code)
     }
 
@@ -141,7 +151,7 @@ async fn interact(tty: &Terminal, session: &mut LocalBrowser) -> Result<()> {
         let line = tokio::select! {
             biased;
             _ = session.disconnected() => bail!("Browser disconnected or interrupted"),
-            input = timeout(INTERACTION,tty.line("browser > ")) => input.context("Browser session idle timeout")??,
+            input = tty.timed_line("browser > ", "Browser session idle timeout") => input?,
         };
         if line == "quit" {
             return Ok(());

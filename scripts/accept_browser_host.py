@@ -67,7 +67,7 @@ def check_display(text):
 
 
 class Console:
-    def __init__(self, cli, package, digest, chromium, *, auto_reap=False):
+    def __init__(self, cli, package, digest, chromium, *, auto_reap=False, inherit_fd=False):
         self.home = tempfile.TemporaryDirectory()
         self.buffer = b""
         self.helper = self.stage = None
@@ -83,6 +83,8 @@ class Console:
                 signal.signal(signal.SIGCHLD, signal.SIG_IGN)
             os.chdir(self.home.name)
             os.closerange(3, os.sysconf("SC_OPEN_MAX"))
+            if inherit_fd:
+                os.dup2(os.open(os.devnull, os.O_RDONLY), 9, inheritable=True)
             os.execve(cli, [cli, "browser", "session", "--bundle", package, "--sha256",
                             digest, "--chromium", chromium],
                       {"HOME": self.home.name, "TMPDIR": self.home.name,
@@ -235,6 +237,11 @@ def setup_checks(args, normal):
             message = c.expect(b"Error: Browser requires exclusive child ownership", seconds=6)
             require(b"Browser ready" not in message, "auto-reaping accepted")
             c.finish(False)
+        with Console(args.cli, file, digest, args.chromium, inherit_fd=True) as c:
+            c.approve()
+            message = c.expect(b"Error: Browser requires private file descriptors", seconds=6)
+            require(b"Browser ready" not in message, "inherited descriptor accepted")
+            c.finish(False)
         for scenario in ("mismatch", "withdrawn", "link", "unsupported"):
             if scenario == "withdrawn":
                 file.unlink()
@@ -251,7 +258,8 @@ def setup_checks(args, normal):
         with Console(args.cli, file, digest, args.chromium) as c:
             c.setup()
             c.quit()
-    print("PASS decline, auto-reaping refusal, digest mismatch, withdrawal, link, bad system path, restore, idle stop", flush=True)
+    print("PASS decline, auto-reaping and inherited descriptor refusal, digest mismatch, "
+          "withdrawal, link, bad system path, restore, idle stop", flush=True)
 
 
 def discover(c):
@@ -403,25 +411,59 @@ def parent_death(args, package):
 
 def expiration(args, package):
     command = (args.cli, package, DIGESTS["normal"], args.chromium)
-    with Console(*command) as idle, Console(*command) as waiting:
+    with (Console(*command) as idle, Console(*command) as waiting,
+          Console(*command) as setup, Console(*command) as queued,
+          Console(*command) as approving):
+        # Hold these PTY children across the deadline with valid terminal
+        # input ready. Only the test's own unreaped children receive signals.
+        setup_code = setup.challenge()
+        queued.setup()
+        approving.setup()
+        approving.command("tab-list")
+        operation_code = approving.challenge("tab-list")
+        delayed = (setup, queued, approving)
         idle.setup()
         waiting.setup()
         waiting.command("tab-list")
         waiting.challenge("tab-list")
         started = time.monotonic()
-        result = json.loads(waiting.expect(b"\n", seconds=128))
+        try:
+            for child in delayed:
+                os.kill(child.pid, signal.SIGSTOP)
+                status = Path(f"/proc/{child.pid}/status")
+                eventually(lambda: "State:\tT" in status.read_text(), "CLI did not stop")
+            setup.send(setup_code)
+            queued.command("tab-list")
+            approving.send(operation_code)
+            result = json.loads(waiting.expect(b"\n", seconds=128))
+        finally:
+            for child in delayed:
+                if child.pid:
+                    os.kill(child.pid, signal.SIGCONT)
         require(119 <= time.monotonic() - started <= 127 and result["outcome"] == "notExecuted"
                 and result["code"] == "AdmissionExpired", "expired grant")
         waiting.expect(b"Browser confirmation expired")
         waiting.finish(False)
         idle.expect(b"Browser session idle timeout", seconds=6)
         idle.finish(False)
-    print("PASS 120s admission expiry and idle timeout without dispatch, bounded cleanup", flush=True)
+        text = setup.expect(b"Browser confirmation expired", seconds=6)
+        require(b"Browser ready" not in text, "late setup accepted")
+        setup.finish(False)
+        text = queued.expect(b"Browser session idle timeout", seconds=6)
+        require(CONFIRM not in text, "late line reached approval")
+        queued.finish(False)
+        failure = json.loads(approving.expect(b"\n", seconds=6))
+        require(failure["code"] == "AdmissionExpired" and failure["outcome"] == "notExecuted",
+                "late operation accepted")
+        approving.expect(b"Browser confirmation expired", seconds=6)
+        approving.finish(False)
+    print("PASS 120s approval and idle timeout, delayed setup, idle and approval, bounded cleanup",
+          flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-timeouts", action="store_true", help="also wait for both 120s limits")
+    parser.add_argument("--check-timeouts", action="store_true", help="also check unanswered and queued input over 120s")
     parser.add_argument("cli", type=Path)
     parser.add_argument("build", type=Path)
     parser.add_argument("chromium", choices=["/opt/google/chrome/chrome", "/usr/lib/chromium/chromium"])
