@@ -5,6 +5,12 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-27 - Check late input and cleanup before shutdown
+
+- [I420](docs/iterations/I420-browser-session.md#deadline-and-cleanup-verification) reproduced two timing cases missed by tests that waited for an unanswered prompt or explicitly shut down a session.
+- [Tokio 1.53.1](https://docs.rs/tokio/1.53.1/src/tokio/time/timeout.rs.html#207-225) can deliver ready input on the first poll after a deadline. Check the absolute deadline again when accepting a line. The [terminal test](scripts/accept_browser_host.py) queues input during suspension for setup, idle and approval.
+- A rejection can coincide with an operation timeout. Preserve the confirmed refusal and end the session. The [combined expiry test](crates/talos-tools/src/browser_executor/local/peer/tests.rs) checks zero dispatch, process exit and staging removal before explicit shutdown can mask a missed cleanup.
+
 ## 2026-12-26 - Check the first poll and the original number before dispatch
 
 - In [I420](docs/iterations/I420-browser-session.md), an exhausted Tokio 1.53.1 [cooperative budget](https://docs.rs/tokio/1.53.1/tokio/task/coop/) let `select!` yield before the first executor poll. Dropping that future left the helper running. The [regression](crates/talos-tools/src/browser_executor/local/peer/tests.rs) now checks process exit and staging cleanup before shutdown. Guard the whole invocation and check approval expiry at delegation and at the write.

@@ -20,7 +20,7 @@ Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
 | Implementation PR | #1526 |
-| Last Updated | 2026-12-26 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
 
 [Claim #1523](https://github.com/wjhuang88/talos/pull/1523) activated this work on main at `6e26c9214370f602351a81ccf82480dbf876e22e`.
@@ -154,3 +154,19 @@ numeric signals and returns an unconfirmed cleanup result. Keep the
 in force. The revised Linux workspace preflight passed with 6,396 tests.
 Remain in Review until the corrected revision passes independent review,
 all applicable CI and integration. The parent remains open.
+
+## Deadline corrections on 2026-12-27
+
+The [second review](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8097360045)
+found that the earlier cleanup check included explicit shutdown.
+The [new checks](../../iterations/I420-browser-session.md#deadline-and-cleanup-verification)
+on `e8293fff5` and `03766930e` distinguish refusal from cleanup.
+When admission and operation time both expire, the helper stops and
+staging disappears before explicit shutdown, without dispatch. Setup,
+idle input and operation approval all expire even if a valid line is
+queued while the CLI is suspended. The same four packages passed the
+installed host checks on Linux x86_64 GNU and the producer reported
+independent GNU and musl results. The Linux workspace preflight passed
+with 6,397 tests. Retain the producer's one terminal test failure before
+dispatch for comparison if it recurs. Keep the child in Review pending
+fresh review, CI and integration of these changes.

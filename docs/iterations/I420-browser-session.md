@@ -23,7 +23,7 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
 | Implementation PR | #1526 |
-| Last Updated | 2026-12-26 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
 
 [Claim #1523](https://github.com/wjhuang88/talos/pull/1523) activated this work on main at `6e26c9214370f602351a81ccf82480dbf876e22e`.
@@ -403,3 +403,106 @@ I324 child fixture exercised by its parent. Workspace check, strict
 Clippy, the Runtime SDK fixtures and external SQLite check passed.
 Next require fresh reviews, CI and a separate integration decision
 for this revision. Keep #452 open.
+
+## Deadline and cleanup verification
+
+On 2026-12-27 the [second review](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8097360045)
+qualified the earlier cleanup result. On `0b4dbfff0` a delayed call wrote
+no request, but the helper was still running five seconds after expiry.
+Explicit shutdown in the original test masked that distinction. The
+previous [CI](https://github.com/wjhuang88/talos/actions/runs/51967936436)
+and [Test Kit](https://github.com/wjhuang88/talos/actions/runs/51967936338)
+passed on that head. They do not cover the following corrections.
+
+- In `e8293fff5`, [the session](../../crates/talos-tools/src/browser_executor/local.rs)
+  ends on operation timeout even if the host has already rejected the
+  call. The [regression](../../crates/talos-tools/src/browser_executor/local/peer/tests.rs)
+  starts a 30-second call with 20 seconds left on the ticket and delays
+  the first delegation by 31 seconds. It checks `AdmissionExpired`, zero
+  requests, no live helper, removal of staging and refusal of further
+  use **before** calling `shutdown`. The old code failed the live-helper
+  assertion. An independent read-only review approved the session blob
+  `9de62a5089f85f9990c8234ee31c4ca8564eee9b` before its sole inventory
+  update. All 16 fingerprints matched and the three inventory tests passed.
+- In `03766930e`, [terminal input](../../crates/talos-cli/src/browser/session.rs)
+  must arrive and be accepted before the same monotonic deadline.
+  [Tokio 1.53.1](https://docs.rs/tokio/1.53.1/src/tokio/time/timeout.rs.html#207-225)
+  can return ready input first on a late poll. The previous setup prompt
+  missed the expected expiry on resumption. The [PTY test](../../scripts/accept_browser_host.py)
+  now queues valid input while three test CLIs are suspended. After
+  120 seconds all three refuse the delayed input. Setup never reaches
+  ready, the idle command produces no challenge and approval returns
+  `AdmissionExpired/notExecuted`. An inherited descriptor also prevents
+  startup.
+
+Use source `03766930e50794390fd42015d494ce637a9952ac`, Rust 1.99.0,
+the [same host and four archives](#installed-evidence) and
+`CARGO_PROFILE_DEV_DEBUG=0`. Install immediately after the locked build.
+
+| Installation | SHA-256 |
+|---|---|
+| Talos GNU CLI | `03c9ac730d9a0967e62a5c050f9db911adbcdb7033484b53de51c44f9ae5373b` |
+| Talos Test Kit | `c778c3f45da378bc5138ef22392942a8fe2e58e095f9ba6c91af4d133d37bd59` |
+| Producer GNU CLI | `58f535af8bd7a0af13264f6978089b0b0e08bbc8cd2908fbf2bc5f0904d82cc6` |
+| Producer musl CLI | `1cbf905af6b25bc082acb27d011b181b90ebc88431e0ba2c13bd10d1e471ab8d` |
+
+The initial comparison failed because the CLI entry tests had replaced
+the debug binary. The test installation matched Cargo's other binary
+at SHA-256 `cc9653973ed82242c528abf89ed57666029935510f8f8f2fb87a0461d170b8e9`.
+Cargo fingerprints showed the [test dependency](../../crates/talos-cli/Cargo.toml)
+`tokio-rustls` 0.26.4 with extra `default` and `logging` features.
+The table uses the subsequent standard build. Both inspectors matched
+on all four packages. The complete host PTY with `--check-timeouts`
+passed again, including both unanswered prompts, all three suspended
+prompts, the 32-call limit and cleanup. All nine [#191](https://github.com/wjhuang88/talos-plugins/pull/191)
+scenarios passed on that same installation. Use absolute paths and
+`WITNESS` at `422e3e48d95651f0abab91f56bbb434b309bad69`.
+
+```sh
+python3 -B "$WITNESS/browser/qualification/installed.py" "$B5" \
+  --talos "$BIN/talos" --chromium /opt/google/chrome/chrome \
+  --talos-sha256 03c9ac730d9a0967e62a5c050f9db911adbcdb7033484b53de51c44f9ae5373b
+```
+
+The producer used the [#192 installation commands](https://github.com/wjhuang88/talos-plugins/blob/8918df43e484b3a1f9187bd2421e4f68e19ea300/docs/tasks/browser-extraction.md#independent-cli-installation)
+on the corrected Talos source. The driver and Browser sources were
+unchanged from #191. The producer reported nine scenarios, 19 numeric
+and ten additional cases, forced exits, descriptor refusal and the
+host PTY passing on both builds. After 121 seconds, setup did not open
+the package. Their external GNU Rust caller observed no request write,
+automatic cleanup before shutdown and no further use after expiry.
+The abrupt-exit and unconfirmed-cleanup limits still apply.
+
+The producer also tested copies of the standard GNU CLI and Kit above.
+In one run the [original driver](https://github.com/wjhuang88/talos/blob/03766930e50794390fd42015d494ce637a9952ac/scripts/accept_browser_host.py#L118-L121)
+reported an unexpected terminal end after setup confirmation while
+waiting for the first prompt in an interruption case. No operation had
+been sent in that session. The message covered a read error, EOF or a
+buffer limit. The log contained no CLI exit status, so the cause is
+unknown. The producer reported 400 successful zero-operation setup and
+exit cycles and a passing rerun of the unchanged suite. On the Talos side
+both full `--check-timeouts` runs and five further runs without the
+optional wait passed. Retain the observation on #452 and
+[plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9).
+
+In `1b597db2a` the host PTY reports each cause separately and observes
+the CLI exit status when available. Local checks simulated all three
+errors, checked the absence of buffer contents and confirmed that the
+test could still reap its child after inspecting the status. With that
+driver, the standard GNU installation passed the full timeout run again.
+The four static comparisons and nine producer scenarios also passed.
+The runtime, lockfile and acceptance conditions were unchanged.
+
+Locked local checks passed for 95 Browser tests, the five Browser and
+Computer entry tests, the positional prompt regression, focused strict
+Clippy and the I295 examples and Runtime tests. The Windows MSVC check
+with tests passed again. It checks compilation only.
+
+Linux `./scripts/release_preflight.sh` passed in 18m06s under the
+same limits with no OOM. The 178 unfiltered summaries contained
+6,397 passes, zero failures and the existing I324 child run separately
+by its parent. Workspace check, strict Clippy, the external Runtime
+fixtures and SQLite consumer passed. The two existing Search claim
+warnings remain. Next check this candidate against main, obtain fresh
+independent technical, API and safety reviews and CI, and record the
+integration decision separately. Keep #452 open.

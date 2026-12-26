@@ -172,8 +172,11 @@ For example, to test the cross-origin child follow these steps.
 
 A new snapshot supersedes the previous one in just that frame.
 Wrong-frame, stale, reused, malformed and unsupported requests receive
-no challenge. There are at most 32 dispatches. Each approval and idle
-prompt lasts at most 120 seconds. A request has at most 30 seconds.
+no challenge. There are at most 32 dispatches. Setup, each approval and
+each idle prompt expire after 120 seconds. If you suspend the terminal
+and resume it after the deadline, queued input is rejected. A request
+has at most 30 seconds. A request timeout ends the session even when
+the approval also expires.
 Ctrl+C interrupts the session. A changed document can produce
 `ContextUnavailable` with `notExecuted`. If the outcome is `unknown`,
 the click may have happened. **Do not retry it.**
