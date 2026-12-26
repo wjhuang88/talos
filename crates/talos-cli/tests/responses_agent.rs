@@ -1,4 +1,4 @@
-//! Full print-mode Agent round against a controlled Responses endpoint, including image/tool replay.
+//! Real CLI turns against controlled endpoints, including image replay and command continuation.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -554,4 +554,230 @@ fn textual_tool_round_through_real_agent(mode: &str) {
     assert!(replay.contains("<tool_result id=call_read"));
     assert!(replay.contains("RESPONSES-READ-RESULT"));
     assert!(!replay.contains("function_call_output"));
+}
+
+// Exercise the real permission prompt and the model-facing report. A read
+// must use the original approval context without running the command again.
+#[tokio::test]
+async fn shell_utf8_preview_and_continuation_through_real_cli() {
+    tokio::time::timeout(Duration::from_secs(60), shell_round())
+        .await
+        .expect("bounded REPL test");
+}
+
+async fn shell_round() {
+    use serde_json::{Value, json};
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+
+    async fn until(stream: &mut (impl AsyncRead + Unpin), marker: &str) -> String {
+        let mut bytes = Vec::new();
+        let mut buf = [0; 4096];
+        loop {
+            let count = stream.read(&mut buf).await.expect("read REPL");
+            assert!(count > 0 && bytes.len() < 65536, "missing {marker}");
+            bytes.extend_from_slice(&buf[..count]);
+            if bytes
+                .windows(marker.len())
+                .any(|part| part == marker.as_bytes())
+            {
+                return String::from_utf8(bytes).expect("UTF-8 REPL");
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    let (shell, source) = (
+        "powershell",
+        "[IO.File]::AppendAllText('runs','x'); [Console]::Out.Write(('中' * 400000)); [Console]::Error.Write('错误')",
+    );
+    #[cfg(not(windows))]
+    let (shell, source) = ("bash", "printf x >> runs; cat source; printf '错误' >&2");
+    let home = tempfile::tempdir().expect("isolated home");
+    let work = home.path().join("workspace");
+    let config = home.path().join(".talos");
+    std::fs::create_dir(&work).expect("workspace");
+    std::fs::create_dir(&config).expect("config");
+    #[cfg(not(windows))]
+    std::fs::write(work.join("source"), "中".repeat(400000)).expect("UTF-8 input");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("loopback");
+    let address = listener.local_addr().expect("endpoint");
+    std::fs::write(
+        config.join("config.toml"),
+        format!(
+            r#"provider = "fixture"
+model = "test-model"
+[providers.fixture]
+protocol = "openai-chat"
+base_url = "http://{address}/v1"
+api_key = "test-key"
+[auto]
+enabled = false
+"#
+        ),
+    )
+    .expect("fixture provider");
+
+    let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_talos"));
+    #[cfg(windows)]
+    command.creation_flags(0x0000_0008); // DETACHED_PROCESS, no parent console.
+    let mut cli = command
+        .kill_on_drop(true)
+        .args(["--repl", "--no-init", "--no-context", "--workspace"])
+        .arg(&work)
+        .current_dir(&work)
+        .env_clear()
+        .envs(
+            [
+                "PATH",
+                "SystemRoot",
+                "WINDIR",
+                "COMSPEC",
+                "PATHEXT",
+                "TEMP",
+                "TMP",
+                "TMPDIR",
+            ]
+            .into_iter()
+            .filter_map(|key| std::env::var_os(key).map(|value| (key, value))),
+        )
+        .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("NO_PROXY", "127.0.0.1,localhost")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("real talos binary");
+    let mut stdin = cli.stdin.take().expect("REPL input");
+    let mut stdout = cli.stdout.take().expect("REPL output");
+    let mut stderr = cli.stderr.take().expect("REPL approvals");
+    until(&mut stdout, "> ").await;
+    stdin.write_all(b"check UTF-8\n").await.expect("start turn");
+    let mut expected = String::new();
+    let mut offset = 0;
+    let mut handle = Value::Null;
+    for round in 0..=5 {
+        let (socket, _) = listener.accept().await.expect("request");
+        let (mut socket, request) = tokio::task::spawn_blocking(move || {
+            let mut socket = socket.into_std().expect("request stream");
+            let request = read_request_at(&mut socket, "/v1/chat/completions");
+            (socket, request)
+        })
+        .await
+        .expect("read model request");
+        let last = request["messages"]
+            .as_array()
+            .expect("messages")
+            .last()
+            .expect("message");
+        let (name, args) = if round == 0 {
+            assert_eq!(last["role"], "user");
+            (shell, json!({"command": source}))
+        } else {
+            assert_eq!(last["role"], "tool");
+            let text = last["content"].as_str().expect("tool result");
+            assert!(
+                text.len() <= 4000 && !text.contains(char::REPLACEMENT_CHARACTER),
+                "{text}"
+            );
+            let (body, mut next) = if round == 5 {
+                (text, Value::Null)
+            } else {
+                let (body, footer) = text
+                    .rsplit_once("\n[This turn only: read_command_output ")
+                    .expect("continuation");
+                (
+                    body,
+                    serde_json::from_str(footer.strip_suffix(']').expect("footer end"))
+                        .expect("read arguments"),
+                )
+            };
+            if round == 1 {
+                assert!(body.contains("stdout [151428 bytes lost during capture]:\n中"));
+                assert!(body.contains("stderr:\n错误"));
+                assert_eq!(next["offset"], 0);
+                handle = next["output"].clone();
+                assert!(handle.is_string());
+            } else {
+                let (header, page) = body.split_once('\n').expect("page header");
+                if round == 2 {
+                    assert!(page.starts_with(&format!("$ {source}\n")));
+                    let label = "stdout (1200000 bytes):\n";
+                    let start = page.find(label).expect("raw byte count") + label.len();
+                    // Each 524288-byte half contains 174762 whole characters.
+                    let half = "中".repeat(174762);
+                    expected = format!(
+                        "{}{half}\n[stdout truncated at 1048576 bytes] \
+                             [151428 bytes lost during capture]\n{half}\n\nstderr (6 bytes):\n错误\n[exit 0]",
+                        &page[..start]
+                    );
+                }
+                assert!(!page.is_empty());
+                let end = offset + page.len();
+                assert_eq!(
+                    header,
+                    format!(
+                        "[Retained UTF-8 bytes {offset}..{end} of {}]",
+                        expected.len()
+                    )
+                );
+                assert_eq!(page, &expected[offset..end]);
+                println!("I419 {shell} {header}");
+                if round == 5 {
+                    assert_eq!(end, expected.len());
+                } else {
+                    assert_eq!(next["output"], handle);
+                    assert_eq!(next["offset"], end);
+                    // Seek just before the gap, follow its next offset,
+                    // then seek just before stderr for the last page.
+                    offset = match round {
+                        2 => expected.find("\n[stdout truncated").expect("gap") - 30,
+                        3 => end,
+                        _ => expected.find("\n\nstderr (6 bytes)").expect("tail") - 30,
+                    };
+                    next["offset"] = json!(offset);
+                }
+            }
+            ("read_command_output", next)
+        };
+        let (delta, finish) = if round == 5 {
+            (json!({"content":"I419-DONE"}), "stop")
+        } else {
+            (
+                json!({"tool_calls":[{"index":0,"id":format!("call_{round}"),"type":"function",
+                    "function":{"name":name,"arguments":args.to_string()}}]}),
+                "tool_calls",
+            )
+        };
+        let first = json!({"choices":[{"index":0,"delta":delta,"finish_reason":null}]});
+        let last = json!({"choices":[{"index":0,"delta":{},"finish_reason":finish}]});
+        let data = format!("data: {first}\n\ndata: {last}\n\ndata: [DONE]\n\n");
+        socket
+            .set_write_timeout(Some(Duration::from_secs(5)))
+            .expect("reply deadline");
+        write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{data}", data.len()).expect("model reply");
+        drop(socket);
+        if round < 5 {
+            let prompt = until(&mut stderr, "[3] Deny").await;
+            assert!(
+                prompt.contains(source) && !prompt.contains("$pipeline.Invoke"),
+                "{prompt}"
+            );
+            assert_eq!(
+                prompt.contains("Read retained command output only"),
+                round > 0
+            );
+            stdin.write_all(b"1\n").await.expect("approve once");
+        }
+    }
+    until(&mut stdout, "I419-DONE\n> ").await;
+    assert_eq!(
+        std::fs::read(work.join("runs")).expect("execution marker"),
+        b"x"
+    );
+    // The line REPL waits for two console interrupts even after stdin EOF.
+    cli.kill().await.expect("stop idle test REPL and reap it");
 }

@@ -70,6 +70,18 @@ After setup, every push to `main` that changes files under `site/` triggers
   third-party scripts).
 - Anything that requires a build tool, package manager, or framework.
 
+## Updating the shared stylesheet
+
+Browsers can keep a cached stylesheet longer than the HTML. After editing
+`site/assets/styles.css`, run this from the repository root and use the first
+number as the `?v=` value in every stylesheet link in both languages.
+
+```sh
+tr -d '\r' < site/assets/styles.css | cksum
+```
+
+`sh scripts/validate_public_site.sh` checks every page against that value.
+
 ## Updating the site after a release
 
 For each release, check the latest stable tag and the latest preview separately.

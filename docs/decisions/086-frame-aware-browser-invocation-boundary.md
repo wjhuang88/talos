@@ -2,9 +2,11 @@
 
 ## Status
 
-Proposed for WEB-007-F / #618. Maintainer direction and independent Agent-role design review
-support this boundary; it has no production or implementation acceptance effect until the
-governance candidate is merged. I295 owns implementation evidence.
+Accepted for the optional v2 host contract in [#669](https://github.com/wjhuang88/talos/pull/669).
+[I295](../iterations/I295-web007f-frame-aware-browser-contract.md#owner-first-closeout-2026-10-09)
+records the merged implementation [#683](https://github.com/wjhuang88/talos/pull/683)
+at `06a5f6e6`. [ADR-160](160-browser-session.md) separately limits the
+live local process adapter.
 
 ## Context
 

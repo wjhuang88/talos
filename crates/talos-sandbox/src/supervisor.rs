@@ -373,6 +373,7 @@ pub(crate) async fn execute_with_start_evidence(
         None,
     )
     .await
+    .map(crate::CapturedCommand::into_output)
 }
 
 pub(crate) struct Capture {
@@ -390,7 +391,7 @@ pub(crate) async fn execute_with_capture(
     output_limit: usize,
     input: Option<Vec<u8>>,
     capture: Option<Capture>,
-) -> Result<Output, OwnedCommandFailure> {
+) -> Result<crate::CapturedCommand, OwnedCommandFailure> {
     let started = tokio::time::Instant::now();
     let mut receipt = cleanup.register().map_err(|source| OwnedCommandFailure {
         start_state: CommandStartState::NotStarted,
@@ -501,7 +502,9 @@ async fn supervise_limited(
     deadline: Duration,
     output_limit: usize,
 ) -> (Result<Output, SandboxError>, Option<String>) {
-    supervise_limited_with_input(owner, cancel, deadline, output_limit, None, None).await
+    let (result, cleanup) =
+        supervise_limited_with_input(owner, cancel, deadline, output_limit, None, None).await;
+    (result.map(crate::CapturedCommand::into_output), cleanup)
 }
 
 async fn supervise_limited_with_input(
@@ -511,7 +514,7 @@ async fn supervise_limited_with_input(
     output_limit: usize,
     input: Option<Vec<u8>>,
     capture: Option<Capture>,
-) -> (Result<Output, SandboxError>, Option<String>) {
+) -> (Result<crate::CapturedCommand, SandboxError>, Option<String>) {
     let stdin = owner.child.stdin.take();
     let input = async move {
         if let Some(input) = input {
@@ -571,7 +574,7 @@ async fn supervise_io(
     stdout: impl AsyncRead + Unpin,
     stderr: impl AsyncRead + Unpin,
 ) -> (Result<Output, SandboxError>, Option<String>) {
-    supervise_io_limited(
+    let (result, cleanup) = supervise_io_limited(
         owner,
         cancel,
         deadline,
@@ -580,7 +583,8 @@ async fn supervise_io(
         async { Ok(()) },
         None,
     )
-    .await
+    .await;
+    (result.map(crate::CapturedCommand::into_output), cleanup)
 }
 
 async fn supervise_io_limited(
@@ -591,7 +595,7 @@ async fn supervise_io_limited(
     output_limit: usize,
     input: impl std::future::Future<Output = io::Result<()>>,
     capture: Option<Capture>,
-) -> (Result<Output, SandboxError>, Option<String>) {
+) -> (Result<crate::CapturedCommand, SandboxError>, Option<String>) {
     tokio::pin!(input);
     let mut input_done = false;
     let mut timed_out = false;
@@ -687,16 +691,12 @@ async fn supervise_io_limited(
     match cleanup {
         Ok(Ok(status)) => {
             let result = match reason {
-                Some(_) if capture.is_some() && timed_out => Ok(Output {
+                Some(reason) if capture.is_none() || !timed_out => Err(failed(reason)),
+                _ => Ok(crate::CapturedCommand {
                     status,
-                    stdout: out.into_bytes(),
-                    stderr: err.into_bytes(),
-                }),
-                Some(reason) => Err(failed(reason)),
-                None => Ok(Output {
-                    status,
-                    stdout: out.into_bytes(),
-                    stderr: err.into_bytes(),
+                    stdout: out.finish(),
+                    stderr: err.finish(),
+                    timed_out,
                 }),
             };
             (result, None)

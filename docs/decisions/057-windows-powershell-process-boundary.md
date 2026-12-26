@@ -116,3 +116,37 @@ The original high-severity reusable-template finding was corrected with the expl
 - Descendant process-tree supervision remains a separate TOOL-024/process-runtime concern.
 - Revisit if PowerShell 7 becomes bundled or required, Windows Job Object hardening is accepted, the permission pipeline gains a reviewed PowerShell parser, or supported Windows images no longer provide Windows PowerShell.
 - A future shell-selection setting requires a new decision because it changes presented tool identity, permission resources and reproducibility.
+
+## I419 amendment for redirected text on 2026-12-26
+
+Accepted for [#1516](https://github.com/wjhuang88/talos/issues/1516) in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`.
+See the [I419 native checks](../iterations/I419-command-utf8.md#verified-merge).
+The original process decision above records the I170 invocation.
+
+Keep one Windows PowerShell 5.1 process with the same four options. In the
+foreground tool only, `-Command` receives a [fixed bootstrap](../../crates/talos-tools/src/process_boundary/foreground.ps1)
+with the expected UTF-16 unit count. Validate the original command line first.
+Deliver the approved source separately through the existing finite input pipe.
+Read through EOF as strict UTF-8 and require the exact length. The command
+receives no further input. Use the original source for approval, history and
+the displayed report. Process argument inspection now shows the bootstrap.
+
+Set the child's redirected text writers to BOM-free UTF-8 with automatic
+flushing. The [Framework implementation](https://github.com/microsoft/referencesource/blob/main/mscorlib/system/console.cs)
+can change a shared console code page when setting `Console.OutputEncoding`.
+[`$OutputEncoding`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding?view=powershell-5.1)
+governs data sent to native programs. Leave both alone. A program writing bytes
+directly or taking over the writers controls its own encoding.
+
+Require FullLanguage and the same language mode in a separate runspace on
+the same host. This keeps setup variables out of the command. A nested script
+block can report success after a failing native program. Use a top-level
+pipeline with history enabled to retain the command's final `$?`, stream
+through `Out-Default` and preserve explicit host exits. Compare the adjacent
+PowerShell 6 [ConsoleHost](https://github.com/PowerShell/PowerShell/blob/v6.0.0/src/Microsoft.PowerShell.ConsoleHost/host/msh/Executor.cs)
+and [pipeline implementation](https://github.com/PowerShell/PowerShell/blob/v6.0.0/src/System.Management.Automation/engine/hostifaces/LocalPipeline.cs).
+The [Windows test](../../crates/talos-tools/src/process_boundary/windows_launch_command_tests.rs)
+checks the actual 5.1 behavior. Preparation failures stop before execution.
+No retry, language policy change, new executable, background change or
+relaxation of the supervised Job, deadline or permission rules. Revert the
+foreground adapter through review if compatible execution cannot be maintained.

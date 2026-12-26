@@ -277,6 +277,12 @@ talos permissions preflight --operation 'bash={"command":"cargo test"}'
 
 用 `talos --version` 和 `talos --help` 核对实际运行的版本。macOS 和 Linux 可运行 `command -v talos`，Windows 可运行 `where.exe talos`。本地编译版和安装脚本下载的稳定版可能同时存在。
 
+**命令输出为什么会被截断或出现乱码？**
+
+前台 shell 和 `exec` 会标明省略的原始字节数，包括截断处未保留完整的 UTF-8 字符。如果预览提示可以续读，可在同一轮让 Talos 继续查看。每次续读都会重新检查权限，只读取保留的报告，不会重跑命令，也无法恢复已丢弃的内容。
+
+Windows 前台 `powershell` 工具用 UTF-8 输出重定向的 PowerShell 文本。如果受限语言模式等原因导致无法设置输出，Talos 会在执行命令前停止。请尽量让外部程序直接输出 UTF-8。原始二进制数据、其他编码或自行替换输出方式的程序仍可能产生乱码。判断命令是否成功时请查看退出码，标准错误里也可能只有提示信息。
+
 **服务商为什么拒绝请求？**
 
 用 `talos config get model` 查看配置中的模型，再用 `/status` 核对当前会话。确认启动 Talos 的终端能读取凭据、账号有模型权限，且网关地址与协议匹配。提交问题时请勿粘贴完整配置。

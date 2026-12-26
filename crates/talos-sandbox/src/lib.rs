@@ -44,7 +44,10 @@ use async_trait::async_trait;
 use thiserror::Error;
 
 mod command_stream;
-pub use command_stream::{CommandStep, CommandStream, observe_command_steps, record_command_steps};
+pub use command_stream::{
+    CapturedCommand, CapturedStream, CommandStep, CommandStream, observe_command_steps,
+    record_command_steps,
+};
 
 pub mod hardening;
 
@@ -158,6 +161,7 @@ impl OwnedCommandOperation {
             }),
         )
         .await
+        .map(CapturedCommand::into_output)
     }
 
     /// Capture diagnostic head and tail in the existing per-stream budget.
@@ -173,6 +177,29 @@ impl OwnedCommandOperation {
         capture: std::sync::Arc<CommandCapture>,
         pipe_stdout: bool,
     ) -> Result<std::process::Output, OwnedCommandFailure> {
+        self.execute_diagnostic_streams(
+            command,
+            deadline,
+            output_limit,
+            input,
+            capture,
+            pipe_stdout,
+        )
+        .await
+        .map(CapturedCommand::into_output)
+    }
+
+    /// Like [Self::execute_diagnostic], preserving UTF-8 cut evidence for display.
+    /// Use [CapturedStream::bytes] for the raw prefix of a pipeline producer.
+    pub async fn execute_diagnostic_streams(
+        &self,
+        command: std::process::Command,
+        deadline: std::time::Duration,
+        output_limit: usize,
+        input: Option<Vec<u8>>,
+        capture: std::sync::Arc<CommandCapture>,
+        pipe_stdout: bool,
+    ) -> Result<CapturedCommand, OwnedCommandFailure> {
         supervisor::execute_with_capture(
             command,
             self.cleanup.clone(),
@@ -417,20 +444,19 @@ async fn sandbox_command(
     )
     .await
     .map_err(|e| e.source)?;
-    let render = |bytes: &[u8], total: usize| {
-        if total <= bytes.len() {
-            return String::from_utf8_lossy(bytes).into_owned();
+    let render = |stream: &CapturedStream| {
+        let (head, tail, lost) = stream.text_parts();
+        if lost == 0 {
+            return String::from_utf8_lossy(head).into_owned();
         }
-        let (head, tail) = bytes.split_at(bytes.len().div_ceil(2));
         format!(
-            "[{} bytes lost during capture]\n{}\n[capture gap]\n{}",
-            total - bytes.len(),
+            "[{lost} bytes lost during capture]\n{}\n[capture gap]\n{}",
             String::from_utf8_lossy(head),
             String::from_utf8_lossy(tail)
         )
     };
-    let stdout = render(&output.stdout, counts.stdout_bytes.load(Ordering::SeqCst));
-    let stderr = render(&output.stderr, counts.stderr_bytes.load(Ordering::SeqCst));
+    let stdout = render(&output.stdout);
+    let stderr = render(&output.stderr);
     let denied = denial.load(Ordering::Acquire);
     let timed_out = counts.timed_out.load(Ordering::SeqCst);
     if denied || timed_out {
@@ -1136,6 +1162,27 @@ mod tests {
             let content = std::fs::read_to_string(&test_file).expect("operation should succeed");
             assert_eq!(content.trim(), "hello");
         }
+    }
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+#[tokio::test]
+async fn sandbox_rendering_counts_only_source_bytes_at_each_gap() {
+    let dir = tempfile::tempdir().expect("workspace");
+    std::fs::write(dir.path().join("out"), "中".repeat(400_000)).expect("stdout fixture");
+    std::fs::write(dir.path().join("err"), "a🚀".repeat(230_000)).expect("stderr fixture");
+    let mut command = std::process::Command::new("sh");
+    command
+        .current_dir(dir.path())
+        .args(["-c", "cat out; cat err >&2; exit 7"]);
+    let result = sandbox_command(command, Default::default(), ())
+        .await
+        .expect("diagnostics");
+    assert_eq!(result.exit_code, 7);
+    for (text, lost) in [(result.stdout, 151428), (result.stderr, 101429)] {
+        assert!(text.starts_with(&format!("[{lost} bytes lost during capture]\n")));
+        assert!(text.contains("\n[capture gap]\n"));
+        assert!(!text.contains('�'));
     }
 }
 

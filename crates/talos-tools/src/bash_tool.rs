@@ -103,48 +103,46 @@ impl ShellOutputLine {
 }
 
 #[cfg(any(unix, windows))]
-fn append_stream(output: &mut String, name: &str, bytes: &[u8], total: usize) {
+fn append_stream(output: &mut String, name: &str, stream: &talos_sandbox::CapturedStream) -> usize {
     let mut lines = ShellOutputLine::default();
-    if total > bytes.len() {
-        let (head, tail) = bytes.split_at(bytes.len().div_ceil(2));
-        lines.push(head, output);
-        lines.flush(output);
+    let (head, tail, lost) = stream.text_parts();
+    lines.push(head, output);
+    lines.flush(output);
+    if lost > 0 {
         output.push_str(&format!(
-            "[{name} truncated at {} bytes] [{} bytes lost during capture]\n",
-            bytes.len(),
-            total - bytes.len()
+            "[{name} truncated at {} bytes] [{lost} bytes lost during capture]\n",
+            stream.bytes().len()
         ));
         lines.push(tail, output);
-    } else {
-        lines.push(bytes, output);
+        lines.flush(output);
     }
-    lines.flush(output);
+    lost
 }
 
 #[cfg(any(unix, windows))]
 fn render_shell(
     command: &str,
     evidence: &str,
-    captured: std::process::Output,
-    totals: [usize; 2],
-    timed_out: bool,
+    captured: talos_sandbox::CapturedCommand,
     memory: crate::process_memory::ProcessMemoryPolicy,
 ) -> ToolResult {
+    let timed_out = captured.timed_out;
     let mut output = format!("$ {command}\n{evidence}\n");
-    let label_streams = output.len() + captured.stdout.len() + captured.stderr.len() > 3000;
+    let label_streams =
+        output.len() + captured.stdout.bytes().len() + captured.stderr.bytes().len() > 3000;
     // The shell adds its memory annotation before the two streams. Use the
     // actual annotation size so multiline commands cannot affect our ranges.
     let offset = memory.describe().len() + 1;
-    let mut append = |name: &str, bytes: &[u8], total| {
+    let mut append = |name: &str, stream: &talos_sandbox::CapturedStream| {
         if label_streams {
-            output.push_str(&format!("\n{name} ({total} bytes):\n"));
+            output.push_str(&format!("\n{name} ({} bytes):\n", stream.total_bytes()));
         }
         let start = output.len();
-        append_stream(&mut output, name, bytes, total);
-        (start + offset)..(output.len() + offset)
+        let lost = append_stream(&mut output, name, stream);
+        ((start + offset)..(output.len() + offset), lost)
     };
-    let stdout = append("stdout", &captured.stdout, totals[0]);
-    let stderr = append("stderr", &captured.stderr, totals[1]);
+    let (stdout, out_lost) = append("stdout", &captured.stdout);
+    let (stderr, err_lost) = append("stderr", &captured.stderr);
     let code = captured.status.code().unwrap_or(-1);
     talos_sandbox::record_command_steps(vec![talos_sandbox::CommandStep {
         pipe: None,
@@ -153,10 +151,7 @@ fn render_shell(
         timed_out,
         stdout,
         stderr,
-        lost: [
-            totals[0].saturating_sub(captured.stdout.len()),
-            totals[1].saturating_sub(captured.stderr.len()),
-        ],
+        lost: [out_lost, err_lost],
     }]);
     if timed_out {
         output.push_str("[timeout]");
@@ -331,16 +326,15 @@ impl BashTool {
                     ));
                 }
             };
-        let capture = std::sync::Arc::new(talos_sandbox::CommandCapture::default());
         let result = self
             .executor
             .operation()
-            .execute_diagnostic(
+            .execute_diagnostic_streams(
                 cmd.into_std(),
                 timeout_duration,
                 STREAM_LIMIT,
                 None,
-                capture.clone(),
+                Default::default(),
                 false,
             )
             .await;
@@ -348,18 +342,7 @@ impl BashTool {
             Ok(result) => result,
             Err(error) => return ToolResult::error(format!("failed to execute shell: {error}")),
         };
-        use std::sync::atomic::Ordering;
-        render_shell(
-            command,
-            &evidence.describe(),
-            result,
-            [
-                capture.stdout_bytes.load(Ordering::SeqCst),
-                capture.stderr_bytes.load(Ordering::SeqCst),
-            ],
-            capture.timed_out.load(Ordering::SeqCst),
-            memory,
-        )
+        render_shell(command, &evidence.describe(), result, memory)
     }
 
     #[cfg(not(any(unix, windows)))]
@@ -499,25 +482,14 @@ impl BashTool {
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> ToolResult {
         const STREAM_LIMIT: usize = 1024 * 1024;
-        let args = vec![
-            "-NoLogo".to_owned(),
-            "-NoProfile".to_owned(),
-            "-NonInteractive".to_owned(),
-            "-Command".to_owned(),
-            command.to_owned(),
-        ];
         let result = self
             .executor
             .operation()
-            .execute_tool_command(
-                "powershell.exe",
-                &args,
+            .execute_powershell(
+                command,
                 &self.working_dir,
-                &std::collections::BTreeMap::new(),
-                None,
                 timeout_duration,
                 STREAM_LIMIT,
-                false,
                 memory,
             )
             .await;
@@ -533,9 +505,7 @@ impl BashTool {
         render_shell(
             command,
             "memory child evidence: Windows Job configured before resume",
-            result.output,
-            [result.stdout_total, result.stderr_total],
-            result.timed_out,
+            result,
             memory,
         )
     }
@@ -1328,6 +1298,65 @@ mod tests {
             .memory_limit_mib,
             Some(65536)
         );
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn shell_truncation_drops_only_split_scalars_and_preserves_bad_bytes() {
+        let source = "中".repeat(400_000);
+        for limit in [source.len(), 1_048_576] {
+            let mut stream = talos_sandbox::CommandStream::new(limit, false);
+            for chunk in source.as_bytes().chunks(4193) {
+                stream.push(chunk);
+            }
+            let mut text = String::new();
+            let lost = append_stream(&mut text, "stdout", &stream.finish());
+            assert!(!text.contains('�'));
+            if limit == source.len() {
+                assert_eq!(lost, 0);
+                assert_eq!(text.trim_end(), source);
+            } else {
+                let part = "中".repeat(174_762);
+                assert_eq!(lost, 151_428);
+                assert_eq!(
+                    text,
+                    format!(
+                        "{part}\n[stdout truncated at 1048576 bytes] [151428 bytes lost during capture]\n{part}\n"
+                    )
+                );
+            }
+        }
+        let mut stream = talos_sandbox::CommandStream::new(8, false);
+        stream.push(b"x\r\n\xe4!gap!\xadE\r\n");
+        let mut text = String::new();
+        assert_eq!(append_stream(&mut text, "stderr", &stream.finish()), 5);
+        assert_eq!(
+            text,
+            "x\n�\n[stderr truncated at 8 bytes] [5 bytes lost during capture]\n�E\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn shell_step_ranges_follow_normalized_lines_and_utf8_loss() {
+        let dir = tempfile::tempdir().expect("workspace");
+        std::fs::write(dir.path().join("out"), "中".repeat(400_000)).expect("stdout");
+        let tool = BashTool::new(dir.path().to_owned());
+        let (result, steps) = talos_sandbox::observe_command_steps(tool.execute(
+            serde_json::json!({"command":"cat out\nprintf '错误\\r\\n结束' >&2; exit 7"}),
+        ))
+        .await;
+        assert!(result.is_error);
+        assert_eq!(steps.len(), 1);
+        let step = &steps[0];
+        assert_eq!(step.lost, [151_428, 0]);
+        assert_eq!(step.exit_code, Some(7));
+        let out = &result.content[step.stdout.clone()];
+        assert_eq!(out.matches('中').count(), 349_524);
+        assert!(out.starts_with('中') && out.ends_with("中\n"));
+        assert!(out.contains("[151428 bytes lost during capture]"));
+        assert_eq!(&result.content[step.stderr.clone()], "错误\n结束\n");
+        assert!(!result.content.contains('�'));
     }
 
     #[test]

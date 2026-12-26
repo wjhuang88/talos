@@ -100,9 +100,9 @@ async fn job_memory_policy_denies_real_allocation() {
         )
         .await
         .expect("allocation probe starts");
-    assert!(result.output.status.success(), "{:?}", result.output);
+    assert!(result.status.success(), "{result:?}");
     assert!(
-        String::from_utf8_lossy(&result.output.stdout)
+        String::from_utf8_lossy(result.stdout.bytes())
             .contains("windows-bounded-allocation-denied")
     );
     owner.seal();
@@ -145,19 +145,22 @@ async fn tool_memory_adapter_preserves_truncation_and_timeout_output() {
             .expect("owned command result");
         assert_eq!(result.timed_out, timed_out);
         if timed_out {
-            assert_eq!(result.output.stdout, b"started");
-            assert_eq!(result.stdout_total, 7);
+            assert_eq!(result.stdout.bytes(), b"started");
+            assert_eq!(result.stdout.total_bytes(), 7);
         } else {
-            assert!(result.output.status.success());
+            assert!(result.status.success());
             assert_eq!(
-                result.output.stdout,
+                result.stdout.bytes(),
                 [vec![b'x'; 28], b"OUT!".to_vec()].concat()
             );
             assert_eq!(
-                result.output.stderr,
+                result.stderr.bytes(),
                 [vec![b'y'; 28], b"ERR!".to_vec()].concat()
             );
-            assert_eq!((result.stdout_total, result.stderr_total), (4096, 2048));
+            assert_eq!(
+                (result.stdout.total_bytes(), result.stderr.total_bytes()),
+                (4096, 2048)
+            );
         }
         owner.seal();
         owner

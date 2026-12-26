@@ -34,7 +34,7 @@ class ClassifierTests(unittest.TestCase):
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(
             encoding="utf-8"
         )
-        preflight = workflow.split("\n  preflight:\n", 1)[1].split("\n  macos-plugins:\n", 1)[0]
+        preflight = workflow.split("\n  preflight:\n", 1)[1].split("\n  language-consumers:\n", 1)[0]
         self.assertIn("needs: [governance, classify-changes]", preflight)
         self.assertIn("needs.governance.result == 'success'", preflight)
         self.assertIn(
@@ -55,20 +55,28 @@ class ClassifierTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", jobs["remote-governance-reconciliation"])
         for validator in ("validate_project_governance.sh", "validate_collaboration_claims.sh"):
             self.assertIn(validator, jobs["governance"])
-        for name in ("preflight", "macos-plugins", "macos-desktop", "windows-workspace", "windows-desktop", "linux-desktop"):
+        for name in ("preflight", "language-consumers", "macos-desktop", "windows-workspace", "windows-desktop", "linux-desktop"):
             self.assertIn("needs: [governance, classify-changes]", jobs[name])
             self.assertIn("!cancelled() && needs.governance.result == 'success'", jobs[name])
         self.assertIn("needs: governance", jobs["windows-installer-fixture"])
 
-    def test_macos_gate_requires_both_parallel_suites_for_full_validation(self) -> None:
+    def test_gate_requires_linux_language_consumers_and_macos_desktop_for_full_validation(self) -> None:
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()
-        for job in ("macos-plugins", "macos-desktop"):
+        for job in ("language-consumers", "macos-desktop"):
             block = workflow.split(f"\n  {job}:\n", 1)[1].split("\n\n  ", 1)[0]
             self.assertIn("needs: [governance, classify-changes]", block)
             self.assertIn("needs.classify-changes.outputs.full_validation != 'false'", block)
+        host = workflow.split("\n  language-consumers:\n", 1)[1].split("\n  macos-desktop:", 1)[0]
+        self.assertIn("runs-on: ubuntu-latest", host)
+        self.assertIn("run: bash scripts/validate_language_plugins.sh", host)
+        name = "Linux language bundle host checks"
+        self.assertIn(f"name: {name}", host)
+        evidence = Path(__file__).with_name("verified_pr_ci.py").read_text()
+        self.assertIn(f'"{name}"', evidence)
         gate = workflow.split("\n  macos-gate:\n", 1)[1].split("\n  windows-rust:", 1)[0]
-        self.assertIn("needs: [classify-changes, preflight, macos-plugins, macos-desktop]", gate)
+        self.assertIn("needs: [classify-changes, preflight, language-consumers, macos-desktop]", gate)
         self.assertIn('test "$PREFLIGHT" = success', gate)
+        self.assertIn("needs.language-consumers.result", gate)
         self.assertIn('test "$PLUGINS" = "$expected"', gate)
         self.assertIn('test "$DESKTOP" = "$expected"', gate)
 

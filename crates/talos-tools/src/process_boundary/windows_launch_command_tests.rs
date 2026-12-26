@@ -22,6 +22,11 @@ async fn console_visibility_in_command_hosts() {
     // SAFETY: no arguments, inspect only the borrowed console window (ADR-134).
     let console = unsafe { GetConsoleWindow() };
     match std::env::var(STAGE).as_deref() {
+        Ok("utf8") => {
+            println!("原生输出");
+            eprintln!("原生错误");
+            return;
+        }
         Ok("child") => {
             // SAFETY: a non-null borrowed window handle is queried only here.
             assert!(console.is_null() || unsafe { IsWindowVisible(console) } == 0);
@@ -62,7 +67,9 @@ async fn console_visibility_in_command_hosts() {
                 .expect("host timeout")
                 .expect("start isolated host");
             assert!(output.status.success(), "{output:?}");
-            assert!(String::from_utf8_lossy(&output.stdout).contains("console-host-ok"));
+            let log = String::from_utf8_lossy(&output.stdout);
+            assert!(log.contains("console-host-ok") && log.contains("I419 candidate"));
+            print!("{log}");
             return;
         }
     }
@@ -76,6 +83,9 @@ async fn console_visibility_in_command_hosts() {
     assert!(result.content.contains("console-child-out"));
     assert!(result.content.contains("console-child-err"));
     assert!(result.content.contains("exit_code: 0"));
+
+    redirected_powershell_bytes(&executable, TEST).await;
+    assert_eq!(std::env::var(STAGE).as_deref(), Ok("host"));
 
     let shell = crate::BashTool::new(cwd.clone())
         .execute(serde_json::json!({
@@ -119,6 +129,149 @@ async fn console_visibility_in_command_hosts() {
     assert!(String::from_utf8_lossy(&out).contains("console-child-out"));
     assert!(String::from_utf8_lossy(&err).contains("console-child-err"));
     println!("console-host-ok");
+}
+
+// Run the original invocation first. Do not infer the reporter's code page
+// from this runner. Only synthetic bytes and writer metadata go to CI.
+#[cfg(feature = "shell")]
+async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
+    use talos_core::tool::{ToolCleanupOwner, ToolCleanupReceipt};
+    use windows_foreground::{CommandStartState, OwnedCommandExecutor};
+
+    let root = tempfile::tempdir().expect("workspace");
+    let cwd = root.path().join("中文目录");
+    std::fs::create_dir(&cwd).expect("Chinese path");
+    let owner = OwnedCommandExecutor::default();
+    let op = owner.operation();
+    let timeout = std::time::Duration::from_secs(15);
+    let plain = async |source: &str, input| {
+        let args = [
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            source,
+        ]
+        .map(str::to_owned);
+        op.execute_tool_command(
+            "powershell.exe",
+            &args,
+            &cwd,
+            &Default::default(),
+            input,
+            timeout,
+            16384,
+            false,
+            Default::default(),
+        )
+        .await
+        .expect("PowerShell control")
+    };
+    let run = async |source: &str, exit: i32| {
+        let result = op
+            .execute_powershell(source, &cwd, timeout, 16384, Default::default())
+            .await
+            .expect("foreground PowerShell");
+        assert!(
+            !result.timed_out && result.status.code() == Some(exit),
+            "{source}: {result:?}"
+        );
+        (
+            String::from_utf8(result.stdout.bytes().to_vec()).expect("UTF-8 stdout"),
+            String::from_utf8(result.stderr.bytes().to_vec()).expect("UTF-8 stderr"),
+        )
+    };
+    const PROBE: &str = r#"[Console]::Out.WriteLine(('{0}|{1}|{2}' -f $PSVersionTable.PSVersion.ToString(2),[Console]::Out.Encoding.CodePage,[Console]::Error.Encoding.CodePage)); [Console]::Out.Write('所在位置'); [Console]::Error.Write('行:1 字符: 32')"#;
+    let control = plain(PROBE, None).await;
+    assert!(
+        control.status.success() && !control.timed_out,
+        "{control:?}"
+    );
+    let mut lines = control.stdout.bytes().splitn(2, |b| *b == b'\n');
+    let meta = lines.next().expect("control header");
+    let bytes = lines.next().expect("control sample");
+    let meta = std::str::from_utf8(meta)
+        .expect("ASCII writer information")
+        .trim_end();
+    println!(
+        "I419 control ps|out|err={meta} stdout={bytes:02x?} stderr={:02x?}",
+        control.stderr.bytes()
+    );
+    assert!(meta.starts_with("5.1|"), "{meta}");
+    let (out, err) = run(PROBE, 0).await;
+    assert_eq!(out, "5.1|65001|65001\r\n所在位置");
+    assert_eq!(err, "行:1 字符: 32");
+    println!(
+        "I419 candidate ps|out|err=5.1|65001|65001 stdout={:02x?} stderr={:02x?}",
+        out.split_once('\n').expect("candidate header").1.as_bytes(),
+        err.as_bytes()
+    );
+
+    let (out, err) = run(r#"Write-Output (Split-Path -Leaf (Get-Location).Path); Write-Warning '警告'; Write-Error '错误'; exit 7"#, 7).await;
+    assert!(out.contains("中文目录") && out.contains("警告"), "{out}");
+    assert!(err.contains("错误"), "{err}");
+    let (out, err) = run(r#"$b = [Text.Encoding]::UTF8.GetBytes('显式编码🙂'); [Console]::OpenStandardOutput().Write($b,0,$b.Length); [Console]::Error.Write('诊断'); if ([Console]::OpenStandardInput().ReadByte() -ne -1) { exit 8 }"#, 0).await;
+    assert_eq!((out.as_str(), err.as_str()), ("显式编码🙂", "诊断"));
+
+    // The producer controls explicit binary writes. Never transcode them as GBK.
+    let raw = op.execute_powershell(
+        "$b = [byte[]](0xcb,0xf9,0xd4,0xda); [Console]::OpenStandardError().Write($b,0,$b.Length)",
+        &cwd, timeout, 16384, Default::default(),
+    ).await.expect("explicit bytes");
+    assert!(raw.status.success() && raw.stdout.bytes().is_empty());
+    assert_eq!(raw.stderr.bytes(), &[0xcb, 0xf9, 0xd4, 0xda]);
+
+    let path = executable
+        .to_str()
+        .expect("executable path")
+        .replace('\'', "''");
+    let native =
+        format!("$env:TALOS_I384_CONSOLE_TEST='utf8'; & '{path}' --exact '{test}' --nocapture");
+    let (out, err) = run(&native, 0).await;
+    assert!(
+        out.contains("原生输出") && err.contains("原生错误"),
+        "{out} / {err}"
+    );
+    println!("I419 native UTF-8 stdout and stderr verified");
+    run("cmd.exe /d /c exit 9", 1).await;
+    run("cmd.exe /d /c exit 9; exit $LASTEXITCODE", 9).await;
+    run("Write-Error '允许'; exit 0", 0).await;
+    run("Write-Error '失败'", 1).await;
+    let (_, err) = run("throw '终止'", 1).await;
+    assert!(
+        err.contains("throw '终止'") && !err.contains("$pipeline.Invoke"),
+        "{err}"
+    );
+    let write = "[IO.File]::AppendAllText('runs','x')";
+    let (_, err) = run(&format!("{write}; Write-Output '中文'; ("), 1).await;
+    assert!(
+        !err.is_empty() && !err.contains("$pipeline.Invoke"),
+        "{err}"
+    );
+    let incomplete = include_str!("foreground.ps1").replace("__UNITS__", "100");
+    let rejected = plain(&incomplete, Some(write.as_bytes().to_vec())).await;
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(rejected.stderr.bytes()).contains("Incomplete PowerShell command")
+    );
+    for invalid in [
+        format!("{write}\0"),
+        format!("{write}; #{}", "中".repeat(32767)),
+    ] {
+        let error = op
+            .execute_powershell(&invalid, &cwd, timeout, 16384, Default::default())
+            .await
+            .expect_err("original command-line admission");
+        assert_eq!(error.start_state, CommandStartState::NotStarted);
+    }
+    assert!(!cwd.join("runs").exists());
+    run(&format!("{write}; #{}", "中".repeat(16000)), 0).await;
+    assert_eq!(
+        std::fs::read(cwd.join("runs")).expect("execution count"),
+        b"x"
+    );
+    owner.seal();
+    owner.wait(timeout).await.expect("foreground cleanup");
 }
 
 #[tokio::test]

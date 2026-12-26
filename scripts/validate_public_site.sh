@@ -213,11 +213,13 @@ if grep -rEn 'url\([\"'\'']?https?://' "$site_root/assets" 2>/dev/null >/dev/nul
   log_error "site/assets has url() pointing at an external host; not allowed"
 fi
 
-# 6. Guardrail: every page must include the shared header assets
+# 6. A new page must not reuse the previous deployment's cached stylesheet.
+# Ignore checkout line endings so the URL is identical on all platforms.
+css_version=$(tr -d '\r' < "$site_root/assets/styles.css" | cksum | awk '{print $1}')
 for html in $(find "$site_root" -name '*.html' -type f | sort); do
   rel=${html#"$site_root"/}
-  if ! grep -q 'assets/styles.css' "$html" && ! grep -q '../assets/styles.css' "$html"; then
-    log_error "site/$rel is missing shared stylesheet reference"
+  if [ -z "$css_version" ] || ! grep -Fq "assets/styles.css?v=$css_version\"" "$html"; then
+    log_error "site/$rel must reference assets/styles.css?v=$css_version"
   fi
   if ! grep -q 'assets/site.js' "$html" && ! grep -q '../assets/site.js' "$html"; then
     log_warn "site/$rel is missing shared site.js reference (allowed only on 404)"

@@ -1,0 +1,108 @@
+# WEB-007-G Local Browser package session
+
+Status: In Progress
+
+Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
+· Parent [WEB-007](WEB-007-optional-managed-browser-tool-core.md)
+· [I420](../../iterations/I420-browser-session.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | WEB-007-G select a local Linux x86_64 Browser helper and supervise the five isolated v2 operations behind exact grants |
+| Claimed At | 2026-12-26 |
+| Source Issue | #452 |
+| Governance Claim PR | #1523 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-26 |
+| Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
+
+Ownership and activation take effect only on merge of [#1523](https://github.com/wjhuang88/talos/pull/1523) to main.
+
+## Goal and boundary
+
+An operator can install an explicitly selected local Browser package
+for one terminal session, inspect its synthetic frame tree, approve a
+click and read the selected counter. A host developer can use the same
+adapter behind the existing v2 admission and permission boundary.
+[ADR-160](../../decisions/160-browser-session.md) specifies the local
+trust assumptions, package, framing, authority and failure behavior.
+
+Use `talos-plugin` for verification and framing, `talos-tools` for
+the optional `browser-helper` feature and process lifetime, and `talos-cli` for
+operator setup and exact confirmation. No new third-party crate.
+The [plugin team](https://github.com/wjhuang88/talos-plugins/issues/9)
+owns Chromium, the isolated test site, the CDP adapter, request and
+effect counts, package construction, licensing and release decisions.
+The [B1–B3 experiment](https://github.com/wjhuang88/talos-plugins/pull/185)
+establishes no installed-host acceptance. Require the five-operation
+B5 build and integrated B6 evidence before closure.
+
+Keep the [I295 contract](../../iterations/I295-web007f-frame-aware-browser-contract.md),
+independent consumer and [read-only connector](../../../crates/talos-tools/src/browser_page.rs)
+intact. No new default tools, v1 compatibility, signed store, download,
+credential handling, real sites, remote debugging endpoint, screenshot,
+arbitrary navigation, persistent profile, TUI or release work. The
+other 16 v2 operations remain unavailable through this adapter. Track
+the broader requirements and any unresolved host acceptance on #452.
+
+## Acceptance
+
+1. Given a trusted Linux x86_64 installation, a regular local TBND and
+   a separately checked digest, when the operator confirms setup, then
+   only the checked static helper runs for this session. Decline, bad
+   path, wrong package, unsupported platform, digest or image mismatch
+   must not launch it. Removing the package prevents a new session.
+   Restoring it requires fresh consent.
+2. Given the resulting host, when a caller sends original v2 JSON,
+   then malformed, duplicate, unavailable, known stale and cross-frame
+   inputs produce zero approval prompts and zero dispatches. Check the existing
+   default denial and one-shot evaluator. Setup confers no operation
+   approval. Require a fresh exact grant for each valid dispatch. Test
+   ticket expiry, disconnect during approval and the 32-call limit.
+3. Given approved discovery, when the operator takes a fresh snapshot
+   and clicks the button, then only that frame's counter advances by
+   one. Check top, same-origin and cross-origin frames. Reject another
+   frame's tuple, the old tuple after a new snapshot, a repeated click
+   with the same tuple and any attempt to confuse equal frame names.
+   Verify that the new tuple works and other frames retain theirs.
+   Check denials by independent reads and correlate with producer-side
+   guard, actual click and request counts.
+4. Given a live exchange, when the document changes, the channel fails,
+   a message is malformed or the operator interrupts a request, then
+   verify zero clicks on the replacement document. A change after the
+   host check may reach the helper. Require its check before any effect.
+   Never repeat an uncertain click. Verify bounded teardown after
+   normal exit, zero requests, refusal, cancellation, dropped futures,
+   lost reply and process failure. Check the process group, browser
+   namespace and private staging path. Distinguish parent death and
+   unconfirmed cleanup. Reject oversized, mismatched and late responses.
+   Keep private references, diagnostics, page data and credentials out
+   of display and persistence. The explicit local view may show only
+   the fixed fixture vocabulary, origins, host references and counters.
+5. Exercise the real binary, both governance validators and locked
+   workspace checks as specified in [I420](../../iterations/I420-browser-session.md).
+   Update the English and Chinese README and the Browser host guide.
+   Record both revisions, package digest, native environment, commands,
+   observations, cleanup and limits here and in #452. Leave this Story
+   in Review while the installed evidence or review is outstanding.
+
+## Required reads
+
+- [Frame-aware admission](../../decisions/086-frame-aware-browser-invocation-boundary.md),
+  [contract](../../proposals/WEB-007-F-frame-aware-browser-contract.md)
+  and [external consumer](../../reference/I295-BROWSER-HOST-MIGRATION.md).
+- [Session decision](../../decisions/160-browser-session.md),
+  [recorded protocol](../../decisions/146-helper-protocol.md),
+  [static ELF](../../decisions/159-computer-gnu-musl.md)
+  and [process ownership](../../decisions/155-computer-session.md).
+- [Host trust research](HOST-TRUST-001-external-native-program-trust.md),
+  [WEB-005](WEB-005-browser-session-continuity-research.md),
+  [TOOL-014](TOOL-014-conditional-tool-backends.md) and
+  [producer B1–B6](https://github.com/wjhuang88/talos-plugins/blob/28dd973b32b965fa3e15c9c3b8abd99fc5e0a7d7/docs/backlog/active/browser.md).
