@@ -67,7 +67,7 @@ def check_display(text):
 
 
 class Console:
-    def __init__(self, cli, package, digest, chromium):
+    def __init__(self, cli, package, digest, chromium, *, auto_reap=False):
         self.home = tempfile.TemporaryDirectory()
         self.buffer = b""
         self.helper = self.stage = None
@@ -79,6 +79,8 @@ class Console:
             attrs = termios.tcgetattr(0)
             attrs[3] &= ~termios.ECHO
             termios.tcsetattr(0, termios.TCSANOW, attrs)
+            if auto_reap:
+                signal.signal(signal.SIGCHLD, signal.SIG_IGN)
             os.chdir(self.home.name)
             os.closerange(3, os.sysconf("SC_OPEN_MAX"))
             os.execve(cli, [cli, "browser", "session", "--bundle", package, "--sha256",
@@ -228,6 +230,11 @@ def setup_checks(args, normal):
             c.approve(False)
             c.expect(b"setup declined")
             c.finish()
+        with Console(args.cli, file, digest, args.chromium, auto_reap=True) as c:
+            c.approve()
+            message = c.expect(b"Error: Browser requires exclusive child ownership", seconds=6)
+            require(b"Browser ready" not in message, "auto-reaping accepted")
+            c.finish(False)
         for scenario in ("mismatch", "withdrawn", "link", "unsupported"):
             if scenario == "withdrawn":
                 file.unlink()
@@ -244,7 +251,7 @@ def setup_checks(args, normal):
         with Console(args.cli, file, digest, args.chromium) as c:
             c.setup()
             c.quit()
-    print("PASS decline, digest mismatch, withdrawal, link, bad system path, restore, idle stop", flush=True)
+    print("PASS decline, auto-reaping refusal, digest mismatch, withdrawal, link, bad system path, restore, idle stop", flush=True)
 
 
 def discover(c):

@@ -44,6 +44,9 @@ pub enum SessionError {
     /// The embedding process could pass unrelated descriptors to its helper.
     #[error("Browser requires private file descriptors")]
     Descriptors,
+    /// The host cannot safely retain an unreaped child through group termination.
+    #[error("Browser requires exclusive child ownership. Disable automatic SIGCHLD reaping")]
+    ChildOwnership,
     /// Selection, private staging or the bounded handshake failed.
     #[error("Browser helper startup failed or was interrupted")]
     Startup,
@@ -62,6 +65,7 @@ struct Executor {
     peer: Option<Peer>,
     requests: u8,
     deadline: Instant,
+    approval_deadline: std::time::Instant,
 }
 
 #[async_trait::async_trait]
@@ -104,7 +108,20 @@ impl Executor {
         }))
         .ok()?;
         self.requests += 1;
-        let reply = peer.request(&payload, deadline).await?;
+        let reply = match peer
+            .request(&payload, deadline, self.approval_deadline)
+            .await
+        {
+            Ok(reply) => reply,
+            Err(peer::RequestError::Expired) => {
+                return Some(BrowserOutput::Failure {
+                    operation: Some(request.operation()),
+                    code: BrowserFailureCode::AdmissionExpired,
+                    outcome: BrowserOutcome::NotExecuted,
+                });
+            }
+            Err(peer::RequestError::Exchange) => return None,
+        };
         let output = self.fixture.project(request.command(), reply, context)?;
         if Instant::now() >= deadline {
             return None;
@@ -127,6 +144,21 @@ pub struct LocalBrowser {
     cancel: CancellationToken,
 }
 
+// The host can yield before the executor has taken the peer. Cover that
+// interval too, including unwinding and cancellation by the caller.
+struct InFlight<'a> {
+    session: &'a mut LocalBrowser,
+    returned: bool,
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        if !self.returned {
+            self.session.end();
+        }
+    }
+}
+
 async fn contained<T>(future: impl Future<Output = T>) -> Option<T> {
     tokio::pin!(future);
     poll_fn(
@@ -143,8 +175,9 @@ impl LocalBrowser {
     ///
     /// Trust the operator-controlled local directory, the independently checked
     /// native build and the system installation. No concurrent inheritable file
-    /// descriptors or external child reapers are permitted. Keep the runtime
-    /// alive through shutdown. Cancellation ends the whole session.
+    /// descriptors or external child reapers are permitted. Keep SIGCHLD
+    /// disposition stable without SIG_IGN or SA_NOCLDWAIT through shutdown.
+    /// Keep the runtime alive through shutdown. Cancellation ends the session.
     pub async fn select(
         bundle: &Path,
         sha256: &str,
@@ -192,6 +225,7 @@ impl LocalBrowser {
                 peer: Some(peer),
                 requests: 0,
                 deadline,
+                approval_deadline: std::time::Instant::now(),
             }))
         };
         let result = tokio::select! {
@@ -289,10 +323,18 @@ impl LocalBrowser {
         self.check()?;
         let deadline = Instant::now() + REQUEST;
         self.host.executor.deadline = deadline;
-        let result = self
+        self.host.executor.approval_deadline = authorization.resource().binding.expires_at();
+        let mut guard = InFlight {
+            session: self,
+            returned: false,
+        };
+        let result = guard
+            .session
             .host
-            .execute_prepared(invocation, authorization, self.cancel.cancelled())
+            .execute_prepared(invocation, authorization, guard.session.cancel.cancelled())
             .await;
+        guard.returned = true;
+        drop(guard);
         // Host validation and projection are inside the same operation budget.
         // An interrupt during the last poll must suppress an apparently valid result.
         if result.is_ok() && (self.cancel.is_cancelled() || Instant::now() >= deadline) {

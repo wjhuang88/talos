@@ -253,6 +253,11 @@ impl PartialEq for InvocationBinding {
 impl Eq for InvocationBinding {}
 
 impl InvocationBinding {
+    #[cfg(all(feature = "browser-helper", target_os = "linux"))]
+    pub(super) fn expires_at(&self) -> Instant {
+        self.expires_at
+    }
+
     pub(crate) fn is_live(&self) -> bool {
         self.live.load(Ordering::Acquire) && Instant::now() < self.expires_at
     }

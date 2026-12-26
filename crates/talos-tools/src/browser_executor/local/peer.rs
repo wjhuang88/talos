@@ -4,7 +4,7 @@ use crate::process_boundary::{
     apply_browser_hardening, isolate_terminal_input, private_descriptors, signal_process_group,
 };
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+use rustix::process::{Pid, WaitId, WaitIdOptions, WaitIdStatus, waitid};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
@@ -15,7 +15,7 @@ use std::{
 };
 use talos_plugin::archive::{BrowserProtocol, BrowserReply};
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::AsyncReadExt,
     process::{ChildStdin, ChildStdout, Command},
     sync::watch,
     time::{Instant, timeout, timeout_at},
@@ -58,10 +58,22 @@ pub(super) fn installation(chromium: &Path) -> Option<()> {
     system_image(Path::new("/usr/bin/bwrap"))
 }
 
+// Linux preserves an ignored SIGCHLD across exec. Check it without changing
+// the process-wide disposition. Embedders must also exclude SA_NOCLDWAIT
+// and competing waiters, neither of which is reported by SigIgn.
+fn retains_children(status: &str) -> bool {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("SigIgn:"))
+        .and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok())
+        .is_some_and(|ignored| ignored & (1u64 << (libc::SIGCHLD - 1)) == 0)
+}
+
 // Own staging before the first write and the child before any pipe registration.
 // Tokio 1.53.1 Command::spawn builds its async handles after the OS spawn.
 struct Owner {
     child: Option<Child>,
+    ownership_lost: bool,
     directory: Option<tempfile::TempDir>,
     reaped: watch::Sender<Option<bool>>,
     worker: std::sync::mpsc::SyncSender<Cleanup>,
@@ -87,10 +99,47 @@ impl Owner {
             })?;
         Ok(Self {
             child: None,
+            ownership_lost: false,
             directory: None,
             reaped,
             worker,
         })
+    }
+
+    fn observe(&mut self) -> rustix::io::Result<Option<WaitIdStatus>> {
+        let child = self.child.as_ref().ok_or(rustix::io::Errno::CHILD)?;
+        let id = Pid::from_child(child);
+        let flags = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG;
+        rustix::io::retry_on_intr(|| waitid(WaitId::Pid(id), flags)).inspect_err(|_| {
+            // ECHILD or any unconfirmed identity permanently disarms both
+            // signalling and reaping, including the Drop path.
+            self.ownership_lost = true;
+            self.child.take();
+        })
+    }
+
+    fn reap_success(&mut self) -> Option<()> {
+        // Transfer the leader out before the sole reaping call. Even when
+        // the wait fails, Drop must never try a numeric signal afterwards.
+        let mut child = self.child.take()?;
+        self.ownership_lost = true;
+        let status = child.try_wait().ok()??;
+        self.ownership_lost = false;
+        status.success().then_some(())
+    }
+
+    fn terminate_with(&mut self, signal: impl FnOnce(i32) -> bool) -> bool {
+        if self.child.is_none() {
+            return !self.ownership_lost;
+        }
+        if self.observe().is_err() {
+            return false;
+        }
+        // The session leader belongs to this group. Keep it unreaped until
+        // the final group signal, then pass it only to the cleanup worker.
+        self.child
+            .as_ref()
+            .is_some_and(|leader| signal(Pid::from_child(leader).as_raw_pid()))
     }
 
     fn register(mut self, wire: BrowserProtocol) -> Result<Peer, SessionError> {
@@ -107,6 +156,11 @@ impl Owner {
             output,
         })
     }
+}
+
+pub(super) enum RequestError {
+    Expired,
+    Exchange,
 }
 
 pub(super) struct Peer {
@@ -130,6 +184,11 @@ impl Peer {
             let mut owner = Owner::new(reaped)?;
             if cancel.is_cancelled() || Instant::now() >= deadline {
                 return Err(Startup);
+            }
+            if !fs::read_to_string("/proc/self/status")
+                .is_ok_and(|status| retains_children(&status))
+            {
+                return Err(SessionError::ChildOwnership);
             }
             let wire = BrowserProtocol::new(uuid::Uuid::new_v4().simple().to_string())
                 .map_err(|_| Startup)?;
@@ -206,16 +265,32 @@ impl Peer {
         }
     }
 
-    async fn exchange(&mut self, frame: &[u8], deadline: Instant) -> Option<Vec<u8>> {
-        if !self.idle() || Instant::now() >= deadline {
-            return None;
+    fn send(
+        &self,
+        frame: &[u8],
+        deadline: Instant,
+        approval: Option<std::time::Instant>,
+    ) -> Result<(), RequestError> {
+        // All five fixed requests, hello and stop fit one atomic write on a
+        // Linux pipe. ChildStdin::from_std sets O_NONBLOCK. Never queue or
+        // retry a write after the final identity and approval checks.
+        if frame.len() > libc::PIPE_BUF || !self.idle() {
+            return Err(RequestError::Exchange);
         }
-        let input = self.input.as_mut()?;
+        let input = self.input.as_ref().ok_or(RequestError::Exchange)?;
+        if approval.is_some_and(|expires| std::time::Instant::now() >= expires) {
+            return Err(RequestError::Expired);
+        }
+        if Instant::now() >= deadline || rustix::io::write(input, frame) != Ok(frame.len()) {
+            return Err(RequestError::Exchange);
+        }
+        Ok(())
+    }
+
+    async fn receive(&mut self, deadline: Instant) -> Option<Vec<u8>> {
         let output = &mut self.output;
         let limit = self.wire.limit();
         timeout_at(deadline, async {
-            input.write_all(frame).await.ok()?;
-            input.flush().await.ok()?;
             let size = output.read_u32().await.ok()? as usize;
             if !(1..=limit).contains(&size) {
                 return None;
@@ -231,7 +306,8 @@ impl Peer {
 
     pub(super) async fn start(&mut self, deadline: Instant) -> Option<()> {
         let hello = self.wire.hello().ok()?;
-        let data = self.exchange(&hello, deadline).await?;
+        self.send(&hello, deadline, None).ok()?;
+        let data = self.receive(deadline).await?;
         self.wire.ready(&data).ok()?;
         (self.idle() && Instant::now() < deadline).then_some(())
     }
@@ -240,42 +316,42 @@ impl Peer {
         &mut self,
         payload: &str,
         deadline: Instant,
-    ) -> Option<BrowserReply> {
+        approval: std::time::Instant,
+    ) -> Result<BrowserReply, RequestError> {
+        use RequestError::Exchange;
         let remaining = deadline
             .saturating_duration_since(Instant::now())
             .as_millis();
         let frame = self
             .wire
-            .request(payload, u32::try_from(remaining).ok()?)
-            .ok()?;
-        let data = self.exchange(&frame, deadline).await?;
-        let reply = self.wire.reply(&data).ok()?;
+            .request(payload, u32::try_from(remaining).map_err(|_| Exchange)?)
+            .map_err(|_| Exchange)?;
+        self.send(&frame, deadline, Some(approval))?;
+        let data = self.receive(deadline).await.ok_or(Exchange)?;
+        let reply = self.wire.reply(&data).map_err(|_| Exchange)?;
         // Terminal errors may coincide with EOF. Never accept an extra frame.
         let out = &self.output;
         let mut pipe = [PollFd::new(out, PollFlags::IN)];
-        poll(&mut pipe, Some(&Timespec::default())).ok()?;
+        poll(&mut pipe, Some(&Timespec::default())).map_err(|_| Exchange)?;
         let events = pipe[0].revents();
         (events.is_empty() || (events == PollFlags::HUP && matches!(reply, BrowserReply::Error(_))))
             .then_some(reply)
+            .ok_or(Exchange)
     }
 
     pub(super) async fn finish(mut self) -> Option<()> {
         let deadline = Instant::now() + PHASE;
         timeout_at(deadline, async {
             let stop = self.wire.stop().ok()?;
-            let data = self.exchange(&stop, deadline).await?;
+            self.send(&stop, deadline, None).ok()?;
+            let data = self.receive(deadline).await?;
             self.wire.stopped(&data).ok()?;
             self.input.take();
             if self.output.read(&mut [0]).await.ok()? != 0 {
                 return None;
             }
-            // Observe exit without reaping. Any failure must still be able to
-            // terminate the owned group while the leader pins its numeric PID.
-            let child = self.owner.child.as_mut()?;
-            let pid = Pid::from_child(child);
             loop {
-                let flags = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG;
-                if let Some(status) = waitid(WaitId::Pid(pid), flags).ok()? {
+                if let Some(status) = self.owner.observe().ok()? {
                     if status.exit_status() != Some(0) || Instant::now() >= deadline {
                         return None;
                     }
@@ -283,9 +359,7 @@ impl Peer {
                 }
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
-            let status = child.try_wait().ok()??;
-            self.owner.child.take();
-            status.success().then_some(())
+            self.owner.reap_success()
         })
         .await
         .ok()?
@@ -294,17 +368,11 @@ impl Peer {
 
 impl Drop for Owner {
     fn drop(&mut self) {
-        let mut child = self.child.take();
-        let mut signalled = true;
-        if let Some(leader) = &mut child {
-            let id = Pid::from_child(leader);
-            signalled = signal_process_group(id.as_raw_pid(), libc::SIGKILL).is_ok();
-            let _ = leader.kill();
-        }
+        let signalled = self.terminate_with(|id| signal_process_group(id, libc::SIGKILL).is_ok());
         // Exactly one send to a reserved slot, including on registration errors.
         // No task allocation, blocking wait or directory traversal during Drop.
         let job = Cleanup {
-            child,
+            child: self.child.take(),
             directory: self.directory.take(),
             signalled,
         };

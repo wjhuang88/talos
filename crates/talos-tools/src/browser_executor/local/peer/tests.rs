@@ -137,6 +137,7 @@ async fn session(mode: &str) -> (LocalBrowser, Witness) {
         peer: Some(peer),
         requests: 0,
         deadline: Instant::now(),
+        approval_deadline: std::time::Instant::now(),
     });
     (
         LocalBrowser {
@@ -156,6 +157,7 @@ async fn no_authority_from_setup_denial_wrong_resource_or_lost_ingress() {
         r#"{"protocolVersion":2,"operation":"tab-new"}"#,
         r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":1}"#,
         r#"{"protocolVersion":1,"operation":"tab-list"}"#,
+        r#"{"protocolVersion":2.0000000000000001,"operation":"tab-list"}"#,
         r#"{"protocolVersion":2,"operation":"tab-list","oper\u0061tion":"tab-list"}"#,
         r#"{"protocolVersion":2,"operation":"frame-tree","tabRef":"stale"}"#,
     ] {
@@ -323,10 +325,11 @@ async fn a_single_request_deadline_covers_receipt_and_missing_cleanup_is_reporte
     assert!(
         peer.request(
             &json!({"domain":BROWSER_EXECUTOR_V2,"command":{"operation":"tab-list"}}).to_string(),
-            deadline
+            deadline,
+            deadline.into_std()
         )
         .await
-        .is_none()
+        .is_err()
     );
     assert!(Instant::now() >= deadline);
     drop(peer);
@@ -430,4 +433,100 @@ async fn staging_and_registration_failures_keep_a_cleanup_owner() {
             assert!(!Path::new(&format!("/proc/{pid}")).exists());
         }
     }
+}
+
+#[tokio::test]
+async fn dropping_at_the_cooperative_yield_before_delegation_ends_the_session() {
+    let (mut session, witness) = session("empty").await;
+    let (invocation, resource) = session.prepare(LIST).expect("admit");
+    let grant = ExactBrowserPermissionEvaluator::for_resource(resource.clone())
+        .evaluate(&resource)
+        .expect("grant");
+    let mut call = Box::pin(session.execute_prepared(invocation, grant));
+    while tokio::task::coop::has_budget_remaining() {
+        tokio::task::consume_budget().await;
+    }
+    std::future::poll_fn(|cx| {
+        assert!(call.as_mut().poll(cx).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    drop(call);
+    assert!(
+        session.host.executor.peer.is_none(),
+        "retained a live helper"
+    );
+    assert_eq!(session.host.executor.requests, 0);
+    cleanup(session.reaped.clone())
+        .await
+        .expect("reaped before shutdown");
+    witness.cleaned();
+    assert!(session.prepare(LIST).is_err());
+    session.shutdown().await.expect("confirmed abort");
+}
+
+#[test]
+fn ignored_or_unknown_sigchld_is_not_a_safe_launch_environment() {
+    assert!(retains_children("SigIgn:\t0000000000001000\n"));
+    assert!(!retains_children("SigIgn:\t0000000000011000\n"));
+    assert!(!retains_children("SigIgn: invalid"));
+    assert!(!retains_children("SigCgt: 0000000000000000"));
+}
+
+#[tokio::test]
+async fn prior_reap_permanently_disarms_signals_and_reports_cleanup_loss() {
+    for observe_first in [true, false] {
+        let (mut peer, witness) = child("empty");
+        let rx = peer.owner.reaped.subscribe();
+        peer.input.take();
+        // Simulate a competing waiter with a child from this test alone.
+        let child = peer.owner.child.as_mut().expect("child");
+        timeout(PHASE, async {
+            while child.try_wait().expect("prior wait").is_none() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("child exit");
+        if observe_first {
+            assert!(matches!(
+                peer.owner.observe(),
+                Err(rustix::io::Errno::CHILD)
+            ));
+        }
+        assert!(
+            !peer
+                .owner
+                .terminate_with(|_| panic!("signalled a reaped group"))
+        );
+        assert!(peer.owner.child.is_none());
+        drop(peer);
+        assert_eq!(cleanup(rx).await, Err(SessionError::Cleanup));
+        witness.cleaned();
+    }
+}
+
+#[tokio::test]
+async fn expired_approval_and_oversized_writes_send_no_bytes() {
+    let (mut peer, witness) = child("empty");
+    let deadline = Instant::now() + PHASE;
+    peer.start(deadline).await.expect("ready");
+    let rx = peer.owner.reaped.subscribe();
+    assert!(matches!(
+        peer.send(b"no", deadline, Some(std::time::Instant::now())),
+        Err(RequestError::Expired)
+    ));
+    assert!(matches!(
+        peer.send(
+            &[0; libc::PIPE_BUF + 1],
+            deadline,
+            Some(deadline.into_std())
+        ),
+        Err(RequestError::Exchange)
+    ));
+    peer.finish()
+        .await
+        .expect("only the stop frame was received");
+    cleanup(rx).await.expect("reap");
+    witness.cleaned();
 }
