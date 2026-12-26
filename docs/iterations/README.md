@@ -1,3 +1,5 @@
+[I421](I421-notebook.md) · [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · In Progress / Claimed on merge of #1525. [Pages](../backlog/active/MEM-012-B-pages.md) and [hosts](../backlog/active/MEM-012-C-hosts.md) share the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](../backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
+
 [I420](I420-browser-session.md) / [WEB-007-G](../backlog/active/WEB-007-G-browser-session.md) · #452. Active / Claimed on merge of #1523. Verify a local Browser action and cleanup.
 
 [I419](I419-command-utf8.md) / [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) / [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) · #1516 and #1517. **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. Verified redirected Windows text and retained UTF-8 byte ranges.

@@ -1,5 +1,7 @@
 # ADR-046: Surprise-Selected Memory Admission
 
+> [ADR-161](161-model-managed-notebook.md) supersedes the production cognitive memory direction on merge of #1525. Retain this historical decision and its evidence.
+
 ## Status
 
 Accepted for architecture (2026-07-16). Implementation is not activated; MEM-009 remains in
