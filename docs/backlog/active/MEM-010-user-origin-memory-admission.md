@@ -5,27 +5,29 @@
 | Story ID | MEM-010 |
 | Type | Memory / Security Bug Story |
 | Priority | P0 |
-| Status | Ready — narrow admission correction; pending iteration selection |
+| Status | In Progress |
 | Source | [GitHub Issue #114](https://github.com/wjhuang88/talos/issues/114) |
-| Selected Iteration | None |
+| Selected Iteration | [I421](../../iterations/I421-notebook.md) |
 | Depends On | MEM-001 foundation; complementary to MEM-011 scope architecture |
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | Restrict pre-cutover global extraction to original users and verify mixed-role evidence |
+| Claimed At | 2026-12-26 |
 | Source Issue | #114 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1525 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
 | Implementation PR | Not started |
-| Last Updated | 2026-08-01 |
-| Handoff / Release Condition | Establish an effective claim and select an iteration before implementation. |
+| Last Updated | 2026-12-26 |
+| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+
+Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
 
 ## Identity / Goal / Value
 
@@ -65,7 +67,7 @@ This is a bounded security correction and can be selected directly after baselin
 ## User-Facing Documentation
 
 Update user or SDK documentation only when observable behavior or a public integration contract changes.
-Do not present this Story as shipped while it remains Ready.
+Document the transition and remaining legacy rows under [ADR-161](../../decisions/161-model-managed-notebook.md). Retain test evidence before the extractor is retired.
 
 ## Required Reads
 

@@ -4,7 +4,7 @@
 |-------|-------|
 | Story ID | MEM-008 |
 | Priority | P2 |
-| Status | Research — injection policy decided |
+| Status | Historical research — future injection superseded by [ADR-161](../../decisions/161-model-managed-notebook.md) |
 | Depends On | MEM-001; MEM-006 |
 | Relates To | MEM-004; MEM-005; MEM-007; TOOL-014 |
 | Blocks | Associative recall; memory activation graph; optional associative memory prompt injection |
