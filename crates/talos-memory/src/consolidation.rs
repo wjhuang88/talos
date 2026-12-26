@@ -345,10 +345,7 @@ impl EpisodeExtractor for RuleBasedExtractor {
             if episode.content.len() < 10 {
                 continue;
             }
-            if episode.role == "system" || episode.role == "tool" {
-                continue;
-            }
-            if episode.role != "user" && episode.role != "assistant" {
+            if episode.role != "user" {
                 continue;
             }
             // Credential-shaped content is a hard safety rejection independent
@@ -593,6 +590,94 @@ mod tests {
                 "This is a longer user message that should get medium confidence because it exceeds fifty characters in length",
             ),
         ]
+    }
+
+    #[test]
+    fn global_memory_requires_an_original_user_even_before_limit_and_dedup() {
+        let mut store = MemoryStore::open_memory().expect("fixture");
+        let extractor = RuleBasedExtractor::with_max_candidates(2);
+        let config = ConsolidationConfig {
+            enabled: true,
+            max_candidates_per_session: 2,
+        };
+        let mut entries = [
+            "remember",
+            "always",
+            "never",
+            "note",
+            "important",
+            "correction",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, word)| {
+            make_episode(
+                "s",
+                "generated",
+                i,
+                "assistant",
+                &format!("{word} to use Rust for every new project and all infrastructure"),
+            )
+        })
+        .collect::<Vec<_>>();
+        let report = consolidate_episodes(&mut store, &entries, &extractor, &config)
+            .expect("assistant only");
+        assert_eq!(
+            (
+                report.candidates_extracted,
+                report.inserted,
+                report.evidence_links_created
+            ),
+            (0, 0, 0)
+        );
+
+        entries.extend([
+            make_episode("s", "sys", 6, "system", "always use Rust in the system"),
+            make_episode("s", "out", 7, "tool", "important Rust result"),
+            make_episode("s", "unknown", 8, "other", "remember this Rust result"),
+            make_episode(
+                "s",
+                "filtered",
+                9,
+                "user",
+                "never reveal the password to the Rust compiler",
+            ),
+            make_episode(
+                "s",
+                "u",
+                10,
+                "user",
+                "remember to use Rust for every new project and all infrastructure",
+            ),
+            make_episode("s", "v", 11, "user", "No, please use the Rust formatter"),
+        ]);
+        let report =
+            consolidate_episodes(&mut store, &entries, &extractor, &config).expect("mixed");
+        assert_eq!(
+            (
+                report.candidates_extracted,
+                report.inserted,
+                report.evidence_links_created
+            ),
+            (2, 2, 2)
+        );
+        let mut refs = store
+            .retrieve("Rust", 10)
+            .expect("results")
+            .into_iter()
+            .flat_map(|item| item.evidence.into_iter().map(|link| link.source_ref))
+            .collect::<Vec<_>>();
+        refs.sort();
+        assert_eq!(refs, ["s:u:10", "s:v:11"]);
+        let report =
+            consolidate_episodes(&mut store, &entries, &extractor, &config).expect("repeat");
+        assert_eq!((report.inserted, report.duplicates_skipped), (0, 2));
+        assert_eq!(
+            RuleBasedExtractor::with_max_candidates(1)
+                .extract(&entries)
+                .len(),
+            1
+        );
     }
 
     #[test]
