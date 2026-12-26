@@ -28,6 +28,7 @@ jobs:
   gate:
     name: Release preflight
     runs-on: macos-15
+    timeout-minutes: 75
     permissions:
       contents: read
       actions: read
@@ -122,6 +123,7 @@ jobs:
     name: Build macOS ARM64
     needs: gate
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -135,19 +137,20 @@ jobs:
       - name: Build
         run: cargo build --locked --release --target aarch64-apple-darwin -p talos-cli
       - name: Package
-        run: |
-          cd target/aarch64-apple-darwin/release
-          tar -czf talos-aarch64-darwin.tar.gz talos
+        working-directory: target/aarch64-apple-darwin/release
+        run: tar -czf talos-aarch64-darwin.tar.gz talos
       - uses: actions/upload-artifact@v4
         with:
           name: talos-aarch64-darwin
           path: target/aarch64-apple-darwin/release/talos-aarch64-darwin.tar.gz
+          if-no-files-found: error
 
   # ── macOS x86_64 ────────────────────────────────────────────────────────
   build-macos-intel:
     name: Build macOS x86_64
     needs: gate
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -162,19 +165,20 @@ jobs:
       - name: Build
         run: cargo build --locked --release --target x86_64-apple-darwin -p talos-cli
       - name: Package
-        run: |
-          cd target/x86_64-apple-darwin/release
-          tar -czf talos-x86_64-darwin.tar.gz talos
+        working-directory: target/x86_64-apple-darwin/release
+        run: tar -czf talos-x86_64-darwin.tar.gz talos
       - uses: actions/upload-artifact@v4
         with:
           name: talos-x86_64-darwin
           path: target/x86_64-apple-darwin/release/talos-x86_64-darwin.tar.gz
+          if-no-files-found: error
 
   # ── Linux x86_64 musl ───────────────────────────────────────────────────
   build-linux-x86:
     name: Build Linux x86_64 (musl)
     needs: gate
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -193,19 +197,20 @@ jobs:
           CC_x86_64_unknown_linux_musl: musl-gcc
         run: cargo build --locked --release --target x86_64-unknown-linux-musl -p talos-cli
       - name: Package
-        run: |
-          cd target/x86_64-unknown-linux-musl/release
-          tar -czf talos-x86_64-linux.tar.gz talos
+        working-directory: target/x86_64-unknown-linux-musl/release
+        run: tar -czf talos-x86_64-linux.tar.gz talos
       - uses: actions/upload-artifact@v4
         with:
           name: talos-x86_64-linux
           path: target/x86_64-unknown-linux-musl/release/talos-x86_64-linux.tar.gz
+          if-no-files-found: error
 
   # ── Linux ARM64 musl ────────────────────────────────────────────────────
   build-linux-arm:
     name: Build Linux ARM64 (musl)
     needs: gate
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -224,19 +229,20 @@ jobs:
           CC_aarch64_unknown_linux_musl: musl-gcc
         run: cargo build --locked --release --target aarch64-unknown-linux-musl -p talos-cli
       - name: Package
-        run: |
-          cd target/aarch64-unknown-linux-musl/release
-          tar -czf talos-aarch64-linux.tar.gz talos
+        working-directory: target/aarch64-unknown-linux-musl/release
+        run: tar -czf talos-aarch64-linux.tar.gz talos
       - uses: actions/upload-artifact@v4
         with:
           name: talos-aarch64-linux
           path: target/aarch64-unknown-linux-musl/release/talos-aarch64-linux.tar.gz
+          if-no-files-found: error
 
   # ── Windows x86_64 ──────────────────────────────────────────────────────
   build-windows:
     name: Build Windows x86_64
     needs: gate
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -251,13 +257,13 @@ jobs:
         run: cargo build --locked --release -p talos-cli
       - name: Package
         shell: pwsh
-        run: |
-          cd target/release
-          Compress-Archive -Path talos.exe -DestinationPath talos-x86_64-windows.zip
+        working-directory: target/release
+        run: Compress-Archive -Path talos.exe -DestinationPath talos-x86_64-windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: talos-x86_64-windows
           path: target/release/talos-x86_64-windows.zip
+          if-no-files-found: error
 
   build-testkit:
     if: needs.gate.outputs.kit == 'true'
@@ -283,17 +289,28 @@ jobs:
        (needs.gate.outputs.kit == 'false' && needs.build-testkit.result == 'skipped'))
     needs: [gate, build-macos-arm, build-macos-intel, build-linux-x86, build-linux-arm, build-windows, build-testkit]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.gate.outputs.commit }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
-          path: dist
-          merge-multiple: true
+          path: downloads
+          merge-multiple: false
+
+      - name: Require all five CLI archives and the selected Kit files
+        env:
+          HAS_KIT: ${{ needs.gate.outputs.kit }}
+        run: |
+          set -euo pipefail
+          # Recovery may target a release that predates the staging script.
+          git show "$GITHUB_WORKFLOW_SHA:scripts/stage_release_artifacts.py" > "$RUNNER_TEMP/stage_release_artifacts.py"
+          python3 -I "$RUNNER_TEMP/stage_release_artifacts.py" downloads dist --kit "$HAS_KIT"
 
       - name: Verify downloaded Test Kit binaries
         if: needs.gate.outputs.kit == 'true'
@@ -302,8 +319,8 @@ jobs:
         run: python3 scripts/verify_plugin_testkit_release.py dist "${RELEASE_TAG#v}" "$SOURCE_COMMIT"
 
       - name: Generate checksum
+        working-directory: dist
         run: |
-          cd dist
           sha256sum talos-* > checksum.sha256
           echo "=== Artifacts ==="
           ls -lh
