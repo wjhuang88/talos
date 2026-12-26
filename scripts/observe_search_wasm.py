@@ -489,6 +489,51 @@ EFFECT_KEYS = ("memfd_create:unclassified", "mmap:unclassified",
 MEMFD_SHAPE = r"[0-9]+</memfd:[A-Za-z0-9_.-]{1,249}(?: \(deleted\))?>"
 
 
+# strace v6.8 src/util.c prints "(deleted)" AFTER the closing bracket.
+# Parse separately from the historical labels. Never use this for admission.
+EFFECT_FD = r"([0-9]+(?:<[^<>\r\n]+>(?:\(deleted\))?)?)"
+
+
+def effect_details(key, args, result):
+    fd = None
+    detail = "unknown"
+    if key == EFFECT_KEYS[0]:
+        match = re.fullmatch(EFFECT_FD, result)
+        if match:
+            fd = match[1]
+            detail = "fd-returned"
+    elif key == EFFECT_KEYS[1]:
+        match = re.fullmatch(r"(?:NULL|0x[0-9a-f]+), [0-9]+, PROT_[A-Z_]+(?:\|PROT_[A-Z_]+)*, "
+                             r"(MAP_PRIVATE|MAP_SHARED)(?:\|MAP_FIXED)?, " + EFFECT_FD +
+                             r", (?:0|0x[0-9a-f]+)", args)
+        if match:
+            fd = match[2]
+            detail = "private" if match[1] == "MAP_PRIVATE" else "shared"
+    elif key == EFFECT_KEYS[2]:
+        match = re.fullmatch(EFFECT_FD + r", (F_GET_SEALS|F_ADD_SEALS, F_SEAL_[A-Z_]+(?:\|F_SEAL_[A-Z_]+)*)", args)
+        if match:
+            fd = match[1]
+            detail = "get-seals" if match[2] == "F_GET_SEALS" else "add-seals"
+    elif key == EFFECT_KEYS[3]:
+        match = re.fullmatch(EFFECT_FD + r', ""(?:\.\.\.)?, ([0-9]{1,20})', args)
+        if match:
+            fd = match[1]
+            if re.fullmatch(r"[0-9]{1,20}", result):
+                if int(result) == int(match[2]):
+                    detail = "full-write"
+                elif int(result) < int(match[2]):
+                    detail = "short-write"
+    if fd is None:
+        return "unknown", detail
+    if fd.isdecimal():
+        return "bare", detail
+    if re.fullmatch(r"[0-9]+</memfd:wasm-memory-image>\(deleted\)", fd):
+        return "image-label-external-marker", detail
+    if re.fullmatch(r"[0-9]+</memfd:[A-Za-z0-9_.-]{1,249}>(?:\(deleted\))?", fd):
+        return "memfd-label", detail
+    return "other-annotation", detail
+
+
 def effect_shape(key, args, result):
     """Lexical telemetry only. No descriptor identity or acceptance inference."""
     denied = re.fullmatch(r"-1 [A-Z][A-Z0-9_]*(?: \([^\r\n]*\))?", result)
@@ -680,7 +725,7 @@ def observe_with_provenance(files, executable, *, before, after, control=False,
         effects = Counter()
 
         def collect_effect(key, args, result):
-            effects[(key, *effect_shape(key, args, result))] += 1
+            effects[(key, *effect_shape(key, args, result), *effect_details(key, args, result))] += 1
 
         def collect(name, args, result):
             row = provenance_row(name, args, result, candidates)
@@ -712,8 +757,8 @@ def observe_with_provenance(files, executable, *, before, after, control=False,
         result["fixed_fixture_quota_disposition"] = disposition
         if effects:
             result["unresolved_effect_shapes"] = [
-                dict(category=k, shape=s, outcome=o, count=n)
-                for (k, s, o), n in sorted(effects.items())]
+                dict(category=k, shape=s, outcome=o, annotation=a, detail=d, count=n)
+                for (k, s, o, a, d), n in sorted(effects.items())]
     return result
 
 

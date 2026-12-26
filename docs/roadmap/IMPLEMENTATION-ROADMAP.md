@@ -1,5 +1,12 @@
 # Talos Implementation Roadmap
 
+## Notebook transition
+
+[I421](../iterations/I421-notebook.md) selects [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md)
+under #475 with #114 and #116. [ADR-161](../decisions/161-model-managed-notebook.md)
+replaces future cognitive injection, automatic admission and Reflection work.
+Preserve completed evidence and separate context, checkpoint and session plans.
+
 ## Design Principle
 
 Each iteration is a **vertical slice**: it adds end-to-end functionality and produces a runnable,

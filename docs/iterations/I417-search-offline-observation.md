@@ -108,3 +108,7 @@ Implemented only that wiring: original parse has optional private root output af
 ### I417 unresolved effects diagnostic (2026-12-26)
 
 [CI #6256](https://github.com/wjhuang88/talos/actions/runs/51817919603/job/160199269326) at c27922cb passed controls, inventory and the first observation. The second assertion passed but 2 memfd_create, 4 mmap, 4 fcntl and 2 write events remained unresolved after quota disposition. Five cases did not run. Independent design and implementation review cleared only isolated diagnostic execution. All 44 local synthetic tests passed. Keep I417 active and live delegation NO-GO. Review fresh evidence before any disposition change. Full CI, seven qualifying observations, independent review and CAS remain pending.
+
+### I417 descriptor telemetry follow-up (2026-12-27)
+
+[CI #6268](https://github.com/wjhuang88/talos/actions/runs/51913223431/job/160504241784) on e7b48e9a passed the other 17 jobs. The second case still had 12 unresolved events. Two creation calls had sealable flags, but the previous patterns could not identify their returned descriptors. Preserve prior counts and add fixed annotation and operation labels only. Independent design and exact script review cleared isolated diagnostic execution only. Local parser regressions passed 46/46. Keep the original stop rule, live delegation NO-GO and I417 active pending fresh evidence, review, CI and CAS.

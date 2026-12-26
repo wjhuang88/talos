@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [161 Model-managed notebook](161-model-managed-notebook.md) | Accepted on merge of #1525 | [I421](../iterations/I421-notebook.md) retires the cognitive path and preserves session truth and legacy data. |
 | [160: Local Browser session](160-browser-session.md) | Accepted on merge of #1523 | [I420](../iterations/I420-browser-session.md) limits the explicitly selected Browser package to five isolated operations. |
 | [159: Linux GNU helper selection](159-computer-gnu-musl.md) | Accepted on merge of #1513 | [I418](../iterations/I418-computer-gnu-musl.md) adds explicit static musl selection to the embedding API. |
 | [158: Computer platforms](158-computer-platforms.md) | Accepted in #1493 | [I413](../iterations/I413-computer-platforms.md) extends the managed local session to Windows and macOS. |

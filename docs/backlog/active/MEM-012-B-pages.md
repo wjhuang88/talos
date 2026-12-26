@@ -1,0 +1,44 @@
+# MEM-012-B Bounded notebook operations
+
+Status: In Progress
+
+Product Story · [Parent MEM-012](MEM-012-evolving-memory-experience.md)
+· [#475](https://github.com/wjhuang88/talos/issues/475)
+· [I421](../../iterations/I421-notebook.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | Implement the scoped page store, source checks, concurrency and lifecycle controls |
+| Claimed At | 2026-12-26 |
+| Source Issue | #475 |
+| Governance Claim PR | #1525 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-26 |
+| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+
+Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
+
+## Acceptance
+
+Exercise list, literal search, read, write and delete against a private
+SQLite profile. Verify two users with two sessions each, stale writes,
+duplicate invocation, limits, paging, Unicode, corruption, interruption,
+disabled access, source exclusion, restart and session erasure. No graph
+or ranking. MEM-011 owns legacy classification. Publish the page contract
+and limits in the SDK migration guide.
+
+## Required Reads
+
+- [Execution order and validation](../../iterations/I421-notebook.md)
+- [Contract and exclusions](../../decisions/161-model-managed-notebook.md)
+
+## Residual Destination
+
+Keep unverified acceptance here and in I421 with the next executable check.

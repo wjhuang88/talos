@@ -48,6 +48,35 @@ class ObserverTests(unittest.TestCase):
                          {"write-memfd-shape", "private-memfd-shape", "add-seals-memfd-shape", "sealable-create"})
         self.assertNotRegex(json.dumps(got), "PRIVATE|746|98765|abcd")
 
+    def test_external_marker_telemetry_only(self):
+        fd = "817</memfd:wasm-memory-image>(deleted)"
+        events = (f'memfd_create(""..., MFD_CLOEXEC|MFD_ALLOW_SEALING) = {fd}\n'
+                  f'write({fd}, ""..., 8192) = 8192\n'
+                  f'fcntl({fd}, F_ADD_SEALS, F_SEAL_WRITE|F_SEAL_SEAL) = 0\n'
+                  f'fcntl({fd}, F_GET_SEALS) = 0xf (seals F_SEAL_SEAL|F_SEAL_WRITE)\n'
+                  f'mmap(NULL, 8192, PROT_READ, MAP_PRIVATE|MAP_FIXED, {fd}, 0) = 0xabcd\n')
+        path = self.root / "trace.1"
+        raw = self.receipt(events)
+        got = observe_with_provenance([path], self.binary, before="/a", after="/a", named_case=CASES[1])
+        self.assertEqual(got["fixed_fixture_quota_disposition"]["unresolved"], raw["unexpected_categories"])
+        rows = got["unresolved_effect_shapes"]
+        self.assertEqual(sum(row["count"] for row in rows), 5)
+        self.assertEqual({row["annotation"] for row in rows}, {"image-label-external-marker"})
+        self.assertEqual({row["detail"] for row in rows},
+                         {"fd-returned", "full-write", "add-seals", "get-seals", "private"})
+        self.assertNotRegex(json.dumps(got), "wasm-memory-image|817|8192|abcd")
+
+    def test_effect_detail_boundaries(self):
+        from observe_search_wasm import effect_details, EFFECT_KEYS
+        for fd in ("1</memfd:x>(deleted)junk", "1</memfd:x", "1</tmp/<x>>", "1</memfd:x>..."):
+            self.assertEqual(effect_details(EFFECT_KEYS[2], fd + ", F_GET_SEALS", "0"), ("unknown", "unknown"))
+        self.assertEqual(effect_details(EFFECT_KEYS[3], '4, ""..., 12', "3"), ("bare", "short-write"))
+        self.assertEqual(effect_details(EFFECT_KEYS[3], '4, "F_GET_SEALS", 11', "11"), ("unknown", "unknown"))
+        self.assertEqual(effect_details(EFFECT_KEYS[2], "4</tmp/PRIVATE>, F_GET_SEALS", "0"),
+                         ("other-annotation", "get-seals"))
+        self.assertEqual(effect_details(EFFECT_KEYS[1], "NULL, 1, PROT_READ, MAP_SHARED, 4</memfd:x>, 0", "0x1"),
+                         ("memfd-label", "shared"))
+
     def test_effect_near_misses(self):
         from observe_search_wasm import effect_shape, EFFECT_KEYS
         for fd in ("4</tmp/memfd:name>", "4</memfd:x>junk", "4</memfd:x/y>"):
