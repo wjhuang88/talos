@@ -1,5 +1,7 @@
 # ADR-016: Layered Agent Memory Architecture
 
+> [ADR-161](161-model-managed-notebook.md) supersedes the production cognitive memory direction on merge of #1525. Retain this historical decision and its evidence.
+
 - **Status**: Accepted for architecture; implementation phased
 - **Date**: 2026-06-05
 - **Iteration**: I019
