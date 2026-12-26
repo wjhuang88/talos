@@ -2003,3 +2003,85 @@ fn empty_tui_shutdown_preserves_nonempty_unparseable_transcripts() {
         );
     }
 }
+
+#[test]
+fn session_page_before_first_chat_stays_recoverable_on_tui_shutdown() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let profile = talos_runtime::local_storage::LocalStorageProfile::under_home_dir(dir.path());
+    let manager = profile.custom_session_manager();
+    let session = manager
+        .defer_create_session("project", "/workspace")
+        .expect("defer");
+    let control = |text| {
+        crate::memory_cli::local(manager.sessions_dir(), &(&session).into(), dir.path(), text)
+    };
+    let save = r#"{"action":"write","scope":"session","content":"pending task"}"#;
+    assert!(control(save).contains("disabled"));
+    assert!(!session.file_path.exists());
+    assert!(control("enable").contains("enabled"));
+    assert!(control(save).contains("revision"));
+    assert!(session.file_path.exists());
+    assert_eq!(
+        std::fs::metadata(&session.file_path).expect("file").len(),
+        0
+    );
+    assert!(control("disable").contains("false"));
+    cleanup_empty_tui_session(&manager, &session).expect("cleanup");
+    let reopened = manager.get_session(&session.id).expect("still visible");
+    assert!(
+        crate::memory_cli::local(
+            manager.sessions_dir(),
+            &(&reopened).into(),
+            dir.path(),
+            "list session"
+        )
+        .contains("pending task")
+    );
+    manager.delete_session(&session.id).expect("delete");
+    assert_eq!(
+        profile
+            .notebook(Some(session.id))
+            .status()
+            .expect("status")
+            .session,
+        0
+    );
+}
+
+#[test]
+fn notebook_controls_only_accept_the_managers_session_and_directory() {
+    use talos_runtime::local_storage::LocalStorageProfile;
+    let dir = tempfile::tempdir().expect("private profile");
+    let other = tempfile::tempdir().expect("different profile");
+    let profile = LocalStorageProfile::under_home_dir(dir.path());
+    let alien = LocalStorageProfile::under_home_dir(other.path());
+    let mut session = alien
+        .custom_session_manager()
+        .defer_create_session("project", "/workspace")
+        .expect("defer");
+    let control = |s: &talos_session::Session| {
+        crate::memory_cli::local(&profile.sessions_dir(), &s.into(), dir.path(), "enable")
+    };
+    assert!(control(&session).contains("unavailable"));
+    let id = session.id;
+    for path in [
+        format!("../{id}.tlog"),
+        format!("bad/../../{id}.tlog"),
+        "folder/other.tlog".into(),
+    ] {
+        session.file_path = profile.sessions_dir().join(path);
+        assert!(control(&session).contains("unavailable"));
+    }
+    #[cfg(unix)]
+    {
+        std::fs::create_dir_all(profile.sessions_dir()).expect("root");
+        std::os::unix::fs::symlink(other.path(), profile.sessions_dir().join("alias"))
+            .expect("alias");
+        session.file_path = profile
+            .sessions_dir()
+            .join("alias")
+            .join(format!("{id}.tlog"));
+        assert!(control(&session).contains("unavailable"));
+    }
+    assert!(!profile.notebook_db().exists() && !alien.notebook_db().exists());
+}

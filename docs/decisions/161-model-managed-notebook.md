@@ -104,6 +104,39 @@ or migrate the external fixture with explicit documentation. No generic
 storage layer or new runtime dependency. Validate both external clients and
 the minimal SDK feature set.
 
+## SDK storage composition clarified on 2026-12-27
+
+The maintainer requires an SDK consumer to replace the implementation under
+[STORE-002](../backlog/active/STORE-002-storage-capability-contracts.md).
+Keep the operational interface in `talos-memory`. Replace the old unscoped
+`MemoryPersistence` with the principal-bound `NotebookStore` and its
+revocable `NotebookPersistence` grant. Keep public request and result types
+independent of SQLite. Share input validation, provenance checks and result
+bounds across stores. Leave transaction guarantees and retirement with the
+implementation that owns the data.
+
+Expose this binding through the [SDK facade](../reference/RUNTIME-SDK-CONTRACT.md#replace-the-notebook-store-in-an-sdk-host)
+under an explicit `notebook` feature. `local-storage` selects the bundled
+implementation for existing product hosts. No default SDK expansion, SQL
+abstraction, second production store, database migration between arbitrary
+adapters or cross-domain registry is introduced. Use the independently
+resolved external client to demonstrate replacement and denial before
+dispatch. Local SQLite inspection and old-database migration remain local.
+
+### First activation and session deletion
+
+Session deletion must fence future writes even before initial consent.
+The local adapter publishes a complete disabled database without replacing
+an existing file. The SQLite feature uses the workspace's existing
+`tempfile` library for same-directory staging and no-clobber publication.
+No new host service is required. Only explicit enable can classify a
+legacy source and grant access. These changes commit together. A failed
+classification preserves retirement records and leaves deletion available.
+For the bundled SQLite VFS, verify both handles with
+[SQLITE_FCNTL_HAS_MOVED](https://sqlite.org/c3ref/c_fcntl_begin_atomic_write.html#sqlitefcntlhasmoved)
+on Unix. On Windows, SQLite opens database handles with read and write
+sharing only. Keep the reservation through commit in both cases.
+
 ## Source inventory at b02d3bb3edd24128176b4844646c8c00214bd8ac
 
 | Owner and path under crates | Existing surface and required disposition |

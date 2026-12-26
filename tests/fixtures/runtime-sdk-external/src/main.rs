@@ -9,6 +9,8 @@ mod api_surface;
 #[cfg(feature = "local-storage")]
 mod local_storage;
 mod network;
+#[cfg(feature = "notebook")]
+mod notebook;
 mod provider;
 mod safety;
 use provider::FixtureProvider as MockProvider;
@@ -425,6 +427,8 @@ async fn run() -> Result<()> {
     run_durable_session().await?;
     #[cfg(feature = "local-storage")]
     local_storage::verify().await?;
+    #[cfg(feature = "notebook")]
+    notebook::verify().await?;
     #[cfg(feature = "coding")]
     run_coding_preset().await?;
     validate_fallback_policies();

@@ -490,9 +490,21 @@ pub struct RecoveryScanResume {
     pub receipt: RecoveryScanReceipt,
 }
 
+#[derive(Clone, Default)]
+struct Retirement(Option<crate::manager::SessionRetirement>);
+
+impl std::fmt::Debug for Retirement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Retirement")
+            .field(&self.0.is_some())
+            .finish()
+    }
+}
+
 /// A UUID-backed durable session bound to an opaque host external ID.
 #[derive(Debug, Clone)]
 pub struct DurableSession {
+    retirement: Retirement,
     recovery_owner: Arc<()>,
     external_id: String,
     session: Session,
@@ -1038,11 +1050,9 @@ impl DurableSession {
                 Arc::new(crate::CompactTextSessionStore),
             );
             bind_durable_root_branch(&mut session);
-            Ok(Self::new(
-                external_id.to_owned(),
-                session,
-                self.bindings_path.clone(),
-            ))
+            let mut child = Self::new(external_id.to_owned(), session, self.bindings_path.clone());
+            child.retirement = self.retirement.clone();
+            Ok(child)
         })
     }
 
@@ -1238,6 +1248,7 @@ impl DurableSession {
         bindings_path: std::path::PathBuf,
     ) -> Self {
         Self {
+            retirement: Retirement::default(),
             recovery_owner: Arc::new(()),
             external_id,
             session,
@@ -1638,16 +1649,28 @@ impl DurableSession {
         Ok(())
     }
 
+    /// Bind an authenticated host's idempotent private-state cleanup to this
+    /// handle, its clones and subsequent forks. The callback must use the supplied
+    /// session ID. Reinstall it on independent reopen.
+    #[must_use]
+    pub fn with_retirement(mut self, retirement: crate::SessionRetirement) -> Self {
+        self.retirement = Retirement(Some(retirement));
+        self
+    }
+
     /// Deletes the TLOG and its external-ID binding.
     pub fn delete(self) -> Result<(), SessionError> {
+        if let Some(retire) = &self.retirement.0 {
+            retire(self.id())?;
+        }
         if self.session.file_path.exists() {
             fs::remove_file(&self.session.file_path)?;
         }
         let connection = open_bindings(&self.bindings_path)?;
         connection
             .execute(
-                "DELETE FROM durable_bindings WHERE external_id = ?1",
-                params![self.external_id],
+                "DELETE FROM durable_bindings WHERE external_id = ?1 AND session_id = ?2",
+                params![self.external_id, self.id().to_string()],
             )
             .map_err(sql_error)?;
         Ok(())

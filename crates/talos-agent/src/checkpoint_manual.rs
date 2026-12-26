@@ -62,9 +62,9 @@ impl Agent {
             let protocol = self
                 .resolve_tool_protocol_for_definitions(self.tool_protocol, &definitions)
                 .await;
-            let (mut messages, _) = self
+            let (messages, _) = self
                 .build_provider_messages_with_protocol(
-                    String::new(),
+                    Vec::new(),
                     history,
                     &context,
                     protocol,
@@ -72,8 +72,6 @@ impl Agent {
                 )
                 .await
                 .map_err(|_| ())?;
-            // Prompt assembly's synthetic input is never a transcript entry or summary source.
-            messages.pop();
             let mut plan = self
                 .observe_provider_request_plan(
                     &context,

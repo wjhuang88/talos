@@ -198,11 +198,13 @@ fn cleanup_lease(
 
 pub(crate) fn cleanup_session_with_index(
     transcript: &Path,
+    retire: impl FnOnce() -> Result<(), SessionError>,
     remove_index: impl FnOnce() -> Result<(), SessionError>,
 ) -> Result<SessionArtifactCleanupReport, SessionError> {
     let set = SessionArtifactSet::for_transcript(transcript)?;
     let _lease = cleanup_lease(transcript, &set.sidecars())?;
     let _identity = crate::identity_custody::retire_registered_transcript(transcript)?;
+    retire()?;
     let mut report = remove_paths(&set.sidecars())?;
     remove_index()?;
     report.merge(remove_paths(&[set.transcript])?);

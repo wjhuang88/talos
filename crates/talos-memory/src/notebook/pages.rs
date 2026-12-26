@@ -1,14 +1,4 @@
 use super::*;
-use serde_json::{Value, json};
-
-pub(super) fn digest(parts: &[&str]) -> String {
-    let mut hash = Sha256::new();
-    for part in parts {
-        hash.update((part.len() as u64).to_be_bytes());
-        hash.update(part.as_bytes());
-    }
-    hex::encode(hash.finalize())
-}
 
 fn directory(
     db: &Connection,
@@ -16,13 +6,8 @@ fn directory(
     query: Option<&str>,
     cursor: Option<&str>,
     limit: Option<usize>,
-) -> Result<Value> {
+) -> Result<NotebookResult> {
     let limit = limit.unwrap_or(MAX_RESULTS);
-    if !(1..=MAX_RESULTS).contains(&limit)
-        || query.is_some_and(|q| q.trim().is_empty() || q.len() > 256 || q.contains('\0'))
-    {
-        return Err(Error::Invalid);
-    }
     let owner: String = db.query_row("SELECT profile FROM consent WHERE singleton=1", [], |r| {
         r.get(0)
     })?;
@@ -48,45 +33,32 @@ fn directory(
         let id: String = row.get(0)?;
         let title: String = row.get(1)?;
         let revision: i64 = row.get(2)?;
-        let mut item = json!({"id":id,"title":title,"revision":revision});
-        if query.is_some() {
-            item["excerpt"] = Value::String(row.get(3)?)
-        }
-        Ok(item)
+        Ok(PageSummary {
+            id,
+            title,
+            revision,
+            excerpt: row.get(3)?,
+        })
     })?;
     let mut entries = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     let next = if entries.len() > limit {
         entries.pop();
-        entries.last().and_then(|x| x["id"].as_str()).map(key)
+        entries.last().map(|x| key(&x.id))
     } else {
         None
     };
-    Ok(json!({"pages":entries,"next_cursor":next}))
-}
-
-pub(super) fn safe(text: &str) -> bool {
-    let lower = text.to_ascii_lowercase();
-    !text.trim().is_empty()
-        && !text
-            .chars()
-            .any(|c| c.is_control() && !matches!(c, '\n' | '\t' | '\r'))
-        && !lower
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
-            .any(|word| word.starts_with("sk-") && word.len() > 10)
-        && !crate::is_sensitive_content(text)
-        && ![
-            "<system", "<tool", "<|", "api-key", "api key", "ghp_", "密码", "密钥", "令牌",
-        ]
-        .iter()
-        .any(|s| lower.contains(s))
+    Ok(NotebookResult::Directory {
+        pages: entries,
+        next_cursor: next,
+    })
 }
 
 pub(super) fn apply(
     db: &Connection,
     book: &str,
     action: &Action,
-    original: Option<&[String]>,
-) -> Result<Value> {
+    model: bool,
+) -> Result<NotebookResult> {
     match action {
         Action::List { limit, cursor, .. } => directory(db, book, None, cursor.as_deref(), *limit),
         Action::Search {
@@ -105,10 +77,14 @@ pub(super) fn apply(
                     let revision: i64 = r.get(2)?;
                     let created_at: String = r.get(3)?;
                     let updated_at: String = r.get(4)?;
-                    Ok(
-                        json!({"id":id,"title":title,"content":content,"revision":revision,
-                    "created_at":created_at,"updated_at":updated_at}),
-                    )
+                    Ok(NotebookResult::Page {
+                        id: id.clone(),
+                        title,
+                        content,
+                        revision,
+                        created_at,
+                        updated_at,
+                    })
                 },
             )
             .optional()?
@@ -129,7 +105,9 @@ pub(super) fn apply(
             if removed != 1 {
                 return Err(Error::Conflict);
             }
-            Ok(json!({"deleted":id}))
+            Ok(NotebookResult::Deleted {
+                deleted: id.clone(),
+            })
         }
         Action::Write {
             title,
@@ -138,39 +116,11 @@ pub(super) fn apply(
             expected_revision,
             ..
         } => {
-            if content.len() > MAX_BODY
-                || title
-                    .as_ref()
-                    .is_some_and(|v| v.len() > MAX_TITLE || v.contains(['\n', '\r']))
-                || id.is_some() != expected_revision.is_some()
-            {
-                return Err(Error::Invalid);
-            }
-            let title = title.clone().unwrap_or_else(|| {
-                content
-                    .trim()
-                    .lines()
-                    .next()
-                    .unwrap_or_default()
-                    .chars()
-                    .take(40)
-                    .collect()
-            });
-            if !safe(&title) || !safe(content) {
-                return Err(Error::Source);
-            }
-            let source = match original {
-                Some(text) if book.is_empty() => {
-                    if !text
-                        .iter()
-                        .any(|t| t.contains(content) && content.contains(&title) && safe(t))
-                    {
-                        return Err(Error::Source);
-                    }
-                    "user-quote"
-                }
-                Some(_) => "model-task",
-                None => "owner",
+            let title = title.as_deref().ok_or(Error::Invalid)?;
+            let source = match (model, book.is_empty()) {
+                (true, true) => "user-quote",
+                (true, false) => "model-task",
+                (false, _) => "owner",
             };
             let next = match (id, expected_revision) {
                 (Some(id), Some(expected)) if revision(db, book, id)? == *expected => {
@@ -223,7 +173,7 @@ pub(super) fn apply(
                     return Err(Error::Conflict);
                 }
             }
-            Ok(json!({"id":id,"revision":next}))
+            Ok(NotebookResult::Written { id, revision: next })
         }
     }
 }

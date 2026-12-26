@@ -17,8 +17,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::prompt::{ActivatedSkillContext, ContextFile, SystemPromptBuilder, ToolDescription};
 use crate::{
-    Agent, MemoryProviderCallback, RequestBudgetSpec, SandboxFallbackHandler,
-    SandboxFallbackPolicy, TodoSectionProviderCallback, prompt,
+    Agent, RequestBudgetSpec, SandboxFallbackHandler, SandboxFallbackPolicy,
+    TodoSectionProviderCallback, prompt,
 };
 
 impl Agent {
@@ -116,7 +116,6 @@ impl Agent {
             enforce_tool_presentation_policy: false,
             tool_presentation_policy: ToolPresentationPolicy::full(),
             cached_stable_prefix: std::sync::Mutex::new(None),
-            memory_provider: None,
             todo_section_provider: None,
             provider_key: None,
             model_id: None,
@@ -250,6 +249,7 @@ impl Agent {
 
         let prompt_builder = SystemPromptBuilder::new()
             .with_workspace_info(format!("Workspace root: {}", workspace_root.display()))
+            .with_notebook_binding(tools.is_builtin_instance("memory"))
             .with_tools(descriptions.clone());
 
         let permission_pipeline = permission_engine.map(|engine| {
@@ -281,7 +281,6 @@ impl Agent {
             enforce_tool_presentation_policy: true,
             tool_presentation_policy,
             cached_stable_prefix: std::sync::Mutex::new(None),
-            memory_provider: None,
             todo_section_provider: None,
             provider_key: None,
             model_id: None,
@@ -327,14 +326,6 @@ impl Agent {
     #[must_use]
     pub fn request_budget_spec(&self) -> RequestBudgetSpec {
         self.request_budget_spec
-    }
-
-    /// Sets a memory provider callback for injecting memory into the system prompt.
-    ///
-    /// The callback receives the user's query and returns an optional formatted
-    /// memory section string. When `None` is returned, no memory is injected.
-    pub fn set_memory_provider(&mut self, provider: Arc<MemoryProviderCallback>) {
-        self.memory_provider = Some(provider);
     }
 
     /// Sets a callback for injecting bounded active session todos into the dynamic prompt suffix.

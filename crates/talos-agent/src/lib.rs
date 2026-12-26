@@ -72,6 +72,31 @@ pub mod context;
 pub mod evaluator;
 mod helpers;
 pub mod permission_pipeline;
+
+tokio::task_local! {
+    static NOTEBOOK_TURN: (String, Vec<String>);
+    static NOTEBOOK_PREPARATION: ();
+}
+
+/// Current-turn user text for the trusted notebook, unavailable to observers outside dispatch.
+/// Excludes earlier history, system messages, tool replies and provider-generated text.
+pub fn notebook_submission() -> Option<(String, Vec<String>)> {
+    NOTEBOOK_PREPARATION.try_with(|()| ()).ok()?;
+    let id = permission_pipeline::REVIEW_CALL_ID
+        .try_with(Clone::clone)
+        .ok()?;
+    if id.is_empty() {
+        return None;
+    }
+    NOTEBOOK_TURN
+        .try_with(|(submission, items)| {
+            (
+                format!("{}:{submission}{id}", submission.len()),
+                items.clone(),
+            )
+        })
+        .ok()
+}
 mod persistence_snapshot;
 mod private_replay;
 pub mod prompt;
@@ -296,8 +321,6 @@ pub trait SandboxFallbackHandler: Send + Sync {
     async fn request_fallback(&self, context: SandboxFallbackContext) -> SandboxFallbackDecision;
 }
 
-// Callback type for memory prompt injection.
-type MemoryProviderCallback = dyn Fn(&str) -> Option<String> + Send + Sync;
 // Callback type for bounded session todo prompt injection.
 type TodoSectionProviderCallback = dyn Fn() -> Option<String> + Send + Sync;
 
@@ -369,8 +392,6 @@ pub struct Agent {
     /// Cached stable prefix (Identity + Tools + Skills) computed once and
     /// reused across turns. Invalidated when tools, skills, or identity change.
     cached_stable_prefix: std::sync::Mutex<Option<String>>,
-    /// Optional memory provider callback for injecting memory into prompts.
-    memory_provider: Option<Arc<MemoryProviderCallback>>,
     /// Optional provider callback for injecting bounded active session todos.
     todo_section_provider: Option<Arc<TodoSectionProviderCallback>>,
     /// Config provider key for reasoning origin stamping and replay gating.
@@ -608,10 +629,6 @@ impl Agent {
         .await
     }
 
-    /// Runs one actor turn from an ordered structured submission.
-    ///
-    /// Each item remains a distinct persisted user message. Text projection is
-    /// used only for memory lookup; it is never the authoritative transcript.
     /// Estimates the initial provider request produced for a structured
     /// session submission, including dynamic prompt sections, workspace
     /// context, native tool definitions, multimodal inputs, and an output
@@ -623,13 +640,11 @@ impl Agent {
         items: &[talos_core::session::SubmissionItem],
         history: Vec<Message>,
     ) -> AgentResult<u32> {
-        let (memory_query, input_messages) = Self::structured_session_inputs(items);
+        let input_messages = Self::structured_session_inputs(items);
         let hook_ctx = HookContext::new(TurnId::new(), self.workspace_root.clone());
-        let (mut messages, _) = self
-            .build_provider_messages(memory_query, history, &hook_ctx)
+        let (messages, _) = self
+            .build_provider_messages(input_messages, history, &hook_ctx)
             .await?;
-        messages.pop();
-        messages.extend(input_messages);
 
         let (_, mut tool_definitions, _) =
             describe_presented_tools(&self.tools, &self.tool_presentation_policy);
@@ -681,7 +696,13 @@ impl Agent {
         let turn_id = TurnId::new();
         let hook_ctx = HookContext::new(turn_id, self.workspace_root.clone());
         let (messages, _) = self
-            .build_provider_messages(user_message, history, &hook_ctx)
+            .build_provider_messages(
+                vec![Message::User {
+                    content: user_message,
+                }],
+                history,
+                &hook_ctx,
+            )
             .await?;
 
         Ok(self.provider.request_preview(&messages).map(|preview| {
@@ -693,14 +714,14 @@ impl Agent {
 
     async fn build_provider_messages(
         &self,
-        user_message: String,
+        input_messages: Vec<Message>,
         history: Vec<Message>,
         hook_ctx: &HookContext,
     ) -> AgentResult<(Vec<Message>, usize)> {
         let (_, definitions, _) =
             describe_presented_tools(&self.tools, &self.tool_presentation_policy);
         self.build_provider_messages_with_protocol(
-            user_message,
+            input_messages,
             history,
             hook_ctx,
             self.tool_protocol,
@@ -711,20 +732,13 @@ impl Agent {
 
     pub(crate) async fn build_provider_messages_with_protocol(
         &self,
-        user_message: String,
+        input_messages: Vec<Message>,
         history: Vec<Message>,
         hook_ctx: &HookContext,
         protocol: talos_core::tool::ToolProtocol,
         definitions: &[talos_core::provider::ToolDefinition],
     ) -> AgentResult<(Vec<Message>, usize)> {
-        let mut prompt_builder = if let Some(ref mem_provider) = self.memory_provider {
-            let memory_section = mem_provider(&user_message);
-            self.prompt_builder
-                .clone()
-                .with_memory_section(memory_section)
-        } else {
-            self.prompt_builder.clone()
-        };
+        let mut prompt_builder = self.prompt_builder.clone();
         prompt_builder = prompt_builder.with_tool_format(match protocol {
             talos_core::tool::ToolProtocol::TalosStrict => prompt::TOOL_CALLING_STRICT,
             talos_core::tool::ToolProtocol::Compat => prompt::TOOL_CALLING_FORMAT,
@@ -789,41 +803,7 @@ impl Agent {
 
         let persist_start = messages.len();
 
-        messages.push(Message::User {
-            content: user_message,
-        });
-
-        Ok((messages, persist_start))
-    }
-
-    /// Like `build_provider_messages` but pushes `Message::Multimodal`
-    /// instead of `Message::User` when attachments are present.
-    #[allow(dead_code)]
-    async fn build_provider_messages_with_attachments(
-        &self,
-        user_message: String,
-        history: Vec<Message>,
-        hook_ctx: &HookContext,
-        attachments: Vec<talos_core::message::ContentPart>,
-    ) -> AgentResult<(Vec<Message>, usize)> {
-        let (mut messages, persist_start) = self
-            .build_provider_messages(user_message, history, hook_ctx)
-            .await?;
-
-        if let Some(Message::User { content: _ }) = messages.last() {
-            let mut parts = Vec::new();
-            if let Some(Message::User { content }) = messages.last_mut()
-                && !content.is_empty()
-            {
-                parts.push(talos_core::message::ContentPart::Text {
-                    text: content.clone(),
-                });
-            }
-            parts.extend(attachments);
-            if let Some(last) = messages.last_mut() {
-                *last = Message::Multimodal { parts };
-            }
-        }
+        messages.extend(input_messages);
 
         Ok((messages, persist_start))
     }
@@ -842,31 +822,28 @@ impl Agent {
         let input_messages = if let Some(atts) = attachments {
             let mut parts = Vec::with_capacity(atts.len() + 1);
             if !user_message.is_empty() {
-                parts.push(talos_core::message::ContentPart::Text {
-                    text: user_message.clone(),
-                });
+                parts.push(talos_core::message::ContentPart::Text { text: user_message });
             }
             parts.extend(atts);
             vec![Message::Multimodal { parts }]
         } else {
             vec![Message::User {
-                content: user_message.clone(),
+                content: user_message,
             }]
         };
-        self.run_inner_with_messages(user_message, input_messages, history, event_tx, None)
+        self.run_inner_with_messages(input_messages, history, event_tx, None)
             .await
     }
 
     async fn run_inner_with_messages(
         &self,
-        memory_query: String,
         input_messages: Vec<Message>,
         history: Vec<Message>,
         event_tx: Option<mpsc::UnboundedSender<AgentEvent>>,
         request_context_limit: Option<u32>,
     ) -> (AgentResult<String>, Vec<Message>) {
         let prepared = match self
-            .prepare_turn_start(memory_query, input_messages, history, request_context_limit)
+            .prepare_turn_start(input_messages, history, request_context_limit)
             .await
         {
             Ok(prepared) => prepared,
@@ -898,8 +875,15 @@ impl Agent {
                         .map(|pipeline| pipeline.state()),
                 )
             });
+        let mut prepared = prepared;
+        let original = std::mem::take(&mut prepared.notebook_input);
+        let execution_id = uuid::Uuid::new_v4();
+        let submission_id = prepared
+            .notebook_submission_id
+            .take()
+            .unwrap_or_else(|| execution_id.to_string());
         let run = persistence_snapshot::RECOVERY_EXECUTION.scope(
-            uuid::Uuid::new_v4(),
+            execution_id,
             self.run_prepared_inner_scoped(
                 prepared,
                 event_tx,
@@ -908,6 +892,7 @@ impl Agent {
                 boundary_ack_tx,
             ),
         );
+        let run = NOTEBOOK_TURN.scope((submission_id, original), run);
         let run = command_output::OUTPUTS.scope(Default::default(), run);
         if let Some(execution) = checkpoint_execution {
             checkpoint_tools::EXECUTION.scope(execution, run).await
@@ -925,6 +910,8 @@ impl Agent {
         boundary_ack_tx: Option<mpsc::UnboundedSender<SteeringBoundaryAcknowledgement>>,
     ) -> (AgentResult<String>, Vec<Message>) {
         let PreparedSessionTurn {
+            notebook_input: _,
+            notebook_submission_id: _,
             hook_ctx,
             mut messages,
             persist_start,
@@ -2240,7 +2227,7 @@ impl Agent {
                     // New steering input creates a different request and must be observed.
                     boundary_observed_plan = None;
                     boundary_observation_error = None;
-                    let (_, injected_messages) = Self::structured_session_inputs(&batch.items);
+                    let injected_messages = Self::structured_session_inputs(&batch.items);
                     messages.extend(injected_messages);
                     if let Some(snapshot_tx) = &snapshot_tx {
                         let _ = snapshot_tx.send(self.persistence_snapshot(

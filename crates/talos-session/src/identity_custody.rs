@@ -920,7 +920,8 @@ mod tests {
             assert_eq!(store.read_entries(&head).expect("active read").len(), 1);
             let before = std::fs::read(&head).expect("original bytes");
             assert!(
-                crate::artifacts::cleanup_session_with_index(&head, || Err(invalid())).is_err()
+                crate::artifacts::cleanup_session_with_index(&head, || Ok(()), || Err(invalid()))
+                    .is_err()
             );
             assert!(store.read_entries(&head).is_err());
             assert!(store.append_entry(&head, &entry).is_err());
@@ -945,7 +946,8 @@ mod tests {
                 .is_err()
             );
             assert_eq!(std::fs::read(&head).expect("retained bytes"), before);
-            crate::artifacts::cleanup_session_with_index(&head, || Ok(())).expect("retry");
+            crate::artifacts::cleanup_session_with_index(&head, || Ok(()), || Ok(()))
+                .expect("retry");
             assert!(store.append_entry(&head, &entry).is_err());
             assert!(store.replace_entries_atomically(&head, &[]).is_err());
             assert!(
@@ -991,13 +993,16 @@ mod tests {
         let database = root.path().join("history-bindings.sqlite");
         let incarnation = reserve_session_identity(&database, id).expect("reserve");
         std::fs::write(&head, b"preserved head").expect("head");
-        assert!(crate::artifacts::cleanup_session_with_index(&head, || Err(invalid())).is_err());
+        assert!(
+            crate::artifacts::cleanup_session_with_index(&head, || Ok(()), || Err(invalid()))
+                .is_err()
+        );
         assert_eq!(
             std::fs::read(&head).expect("head remains"),
             b"preserved head"
         );
         assert!(require_active_session_identity(&database, id, incarnation).is_err());
-        crate::artifacts::cleanup_session_with_index(&head, || Ok(())).expect("retry");
+        crate::artifacts::cleanup_session_with_index(&head, || Ok(()), || Ok(())).expect("retry");
         assert!(!head.exists());
         assert!(reserve_session_identity(&database, id).is_err());
     }

@@ -64,7 +64,8 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
     let workspace_root = resolve_workspace_root(&cli)?;
 
     let session_manager =
-        talos_session::SessionManager::new().context("failed to initialize session manager")?;
+        talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+            .context("failed to initialize session manager")?;
     let display_name = workspace_display_name(&workspace_root);
     let workspace_root_str = canonical_workspace_root(&workspace_root);
     let mut session = resolve_session_for_workspace(
@@ -170,6 +171,7 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
                     )
                 })
                 .unwrap_or(fallback);
+            crate::mode_runtime::register_notebook(&mut registry, Some(session.id), &workspace_root)?;
             let mut agent = Agent::with_security_and_hooks(
                 provider,
                 registry,
@@ -202,7 +204,6 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
             let runtime_skills =
                 discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
             apply_runtime_skills(&mut agent, &runtime_skills);
-            maybe_set_memory_provider(&mut agent, &config);
             set_todo_prompt_provider(&mut agent, &session_manager, &session);
 
             if !cli.no_context {
@@ -258,6 +259,7 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
                     terminal_approval_rx,
                 ),
             };
+            current.set_notebook_workspace(&workspace_root);
             let next = current.run().await;
             scheduler_cancel.cancel();
             let _ = sched_join.await;

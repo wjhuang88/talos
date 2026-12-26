@@ -174,6 +174,7 @@ pub struct Tui {
     visible_processing_animation: bool,
     stream_count: usize,
     session_id: Option<String>,
+    notebook: Option<Box<dyn Fn(String) + Send>>,
     last_char_time: Option<Instant>,
     last_image_paste: Option<Instant>,
     clipboard_paste_pending: bool,
@@ -293,6 +294,7 @@ impl Tui {
             visible_processing_animation: false,
             stream_count: 0,
             session_id: None,
+            notebook: None,
             last_char_time: None,
             last_image_paste: None,
             clipboard_paste_pending: false,
@@ -352,6 +354,7 @@ impl Tui {
             visible_processing_animation: false,
             stream_count: 0,
             session_id: None,
+            notebook: None,
             last_char_time: None,
             last_image_paste: None,
             clipboard_paste_pending: false,
@@ -363,6 +366,11 @@ impl Tui {
             approval_preview_fully_visible: true,
             deferred_reconnecting_status: None,
         }
+    }
+
+    /// Route local notebook controls to the current host, outside chat and input history.
+    pub fn set_notebook_handler(&mut self, handler: impl Fn(String) + Send + 'static) {
+        self.notebook = Some(Box::new(handler));
     }
 
     /// Attaches the optional typed approval transport; legacy outputs remain supported.

@@ -1,7 +1,9 @@
 //! Isolated read-only legacy snapshot and owner-only disposition ledger.
 //! The legacy formats never recorded both author and intended scope.
+use super::sqlite::*;
 use super::*;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 /// Reconciled dispositions. The original data remains under the owner's control.
 #[derive(Default, Debug, Serialize, JsonSchema)]
@@ -77,9 +79,6 @@ fn validate(db: &Connection) -> Result<i64> {
             "source_id,target_id,relation_type,weight,created_at,last_reinforced_at",
         ),
     ] {
-        if version < min {
-            continue;
-        }
         let kind: Option<String> = db
             .query_row(
                 "SELECT type FROM sqlite_schema WHERE name=?1",
@@ -87,6 +86,12 @@ fn validate(db: &Connection) -> Result<i64> {
                 |r| r.get(0),
             )
             .optional()?;
+        if version < min {
+            if kind.is_some() {
+                return Err(Error::Schema);
+            }
+            continue;
+        }
         let names: Option<String> = db.query_row(
             "SELECT group_concat(name,',') FROM pragma_table_info(?1)",
             [table],
@@ -117,29 +122,67 @@ fn validate(db: &Connection) -> Result<i64> {
 /// SQLITE_OPEN_READ_ONLY connection. Never open the old store or copy WAL.
 pub(super) struct Snapshot {
     reader: Connection,
-    _reservation: Connection,
+    version: i64,
+    reservation: Connection,
 }
 
 impl Snapshot {
-    pub(super) fn acquire(root: &Path) -> Result<Option<Self>> {
-        let path = root.join("memory.db");
-        match std::fs::symlink_metadata(&path) {
+    pub(super) fn acquire(path: &Path, allow_read: bool) -> Result<Option<Self>> {
+        match std::fs::symlink_metadata(path) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(_) => return Err(Error::Storage),
+            Ok(_) if !allow_read => return Err(Error::LegacyDenied),
             Ok(_) => {}
         }
-        let guard = open(&path, true)?;
+        let guard = open(path, true)?;
         guard.execute_batch("BEGIN IMMEDIATE; PRAGMA query_only=ON;")?;
-        let reader = open(&path, false)?;
+        Self::from_reservation(path, guard).map(Some)
+    }
+
+    pub(super) fn from_reservation(path: &Path, reservation: Connection) -> Result<Self> {
+        let reader = open(path, false)?;
         reader.execute_batch("BEGIN; PRAGMA query_only=ON;")?;
-        validate(&reader)?;
-        Ok(Some(Self {
+        let mut snapshot = Self {
             reader,
-            _reservation: guard,
-        }))
+            reservation,
+            version: 0,
+        };
+        snapshot.verify()?;
+        snapshot.version = validate(&snapshot.reader)?;
+        Ok(snapshot)
+    }
+
+    // The Unix VFS compares each open file's device and inode with the
+    // pathname. The bundled Windows VFS opens without FILE_SHARE_DELETE.
+    pub(super) fn verify(&self) -> Result<()> {
+        for db in [&self.reservation, &self.reader] {
+            #[cfg(unix)]
+            {
+                let mut moved = -1;
+                db.file_control(
+                    rusqlite::DEFAULT_NAME,
+                    rusqlite::FileControl::HasMoved(&mut moved),
+                )?;
+                if moved != 0 {
+                    return Err(Error::Conflict);
+                }
+            }
+            if db.is_autocommit() {
+                return Err(Error::Storage);
+            }
+        }
+        Ok(())
+    }
+
+    fn handle(&self, profile: &str, id: &str) -> String {
+        digest(&["memory.db", &self.version.to_string(), profile, id])
     }
 
     pub(super) fn reconcile(&self, db: &Connection) -> Result<()> {
+        let profile: String =
+            db.query_row("SELECT profile FROM consent WHERE singleton=1", [], |r| {
+                r.get(0)
+            })?;
         let mut scan = self.reader.prepare(
             "SELECT id,kind,key,content,content_hash,created_at,last_reinforced,
             contradiction_ref IS NOT NULL FROM memory_items ORDER BY id",
@@ -160,32 +203,34 @@ impl Snapshot {
                 || id.len() > 512
                 || !matches!(kind.as_str(), "semantic" | "procedural")
                 || checksum != hex::encode(Sha256::digest(format!("{title}|{body}")))
-                || chrono::DateTime::parse_from_rfc3339(&created).is_err()
-                || chrono::DateTime::parse_from_rfc3339(&updated).is_err()
+                || !storage_contracts::valid_timestamp(&created)
+                || !storage_contracts::valid_timestamp(&updated)
             {
                 return Err(Error::Schema);
             }
-            let state = if !pages::safe(&id)
+            let state = if !safe(&id)
                 || body.len() > MAX_BODY
                 || title.len() > MAX_TITLE
-                || !pages::safe(&body)
-                || !pages::safe(&title)
+                || !safe(&body)
+                || !safe(&title)
                 || title.contains(['\n', '\r'])
             {
                 "excluded"
             } else {
                 "pending"
             };
-            let key = hex::encode(Sha256::digest(id.as_bytes()));
-            let fingerprint = pages::digest(&[
-                &id,
-                &kind,
-                &title,
-                &body,
-                &created,
-                &updated,
-                if conflict { "conflict" } else { "single" },
-            ]);
+            let key = self.handle(&profile, &id);
+            let fingerprint = (state == "pending").then(|| {
+                digest(&[
+                    &id,
+                    &kind,
+                    &title,
+                    &body,
+                    &created,
+                    &updated,
+                    if conflict { "conflict" } else { "single" },
+                ])
+            });
             db.execute(
                 "INSERT INTO legacy(origin,fingerprint,state) VALUES(?1,?2,?3)",
                 params![key, fingerprint, state],
@@ -220,8 +265,9 @@ impl Notebook {
         protect(|| {
             let db = open(&self.path(), false)?;
             check(&db)?;
-            let source = Snapshot::acquire(&self.root)?.ok_or(Error::Missing)?;
-            let entry = legacy_entry(&db, &source.reader, handle)?;
+            let source = Snapshot::acquire(&self.legacy_path(), true)?.ok_or(Error::Missing)?;
+            let entry = legacy_entry(&db, &source, handle)?;
+            source.verify()?;
             Ok(
                 json!({"id":entry.id,"title":entry.title,"content":entry.body,"created_at":entry.created,
                 "updated_at":entry.updated,"conflict":entry.conflict}),
@@ -262,8 +308,8 @@ impl Notebook {
             {
                 return Err(Error::Session);
             }
-            let source = Snapshot::acquire(&self.root)?.ok_or(Error::Missing)?;
-            let row = legacy_entry(&tx, &source.reader, handle)?;
+            let source = Snapshot::acquire(&self.legacy_path(), true)?.ok_or(Error::Missing)?;
+            let row = legacy_entry(&tx, &source, handle)?;
             if row.body != confirmed {
                 return Err(Error::Source);
             }
@@ -274,7 +320,9 @@ impl Notebook {
                 title: None,
                 content: row.body,
             };
-            let result = pages::apply(&tx, &book, &action, None)?;
+            let action = storage_contracts::validated(&action, None)?;
+            let result = serde_json::to_value(pages::apply(&tx, &book, &action, false)?)
+                .map_err(|_| Error::Storage)?;
             let page = result["id"].as_str().ok_or(Error::Storage)?;
             tx.execute(
                 "UPDATE pages SET source='owner-confirmed',created=?1,updated=?2 WHERE id=?3",
@@ -284,6 +332,7 @@ impl Notebook {
                 "UPDATE legacy SET state='imported',page=?1 WHERE origin=?2",
                 params![page, handle],
             )?;
+            source.verify()?;
             tx.commit()?;
             Ok(result)
         })
@@ -298,7 +347,11 @@ struct Entry {
     updated: String,
     conflict: bool,
 }
-fn legacy_entry(db: &Connection, source: &Connection, handle: &str) -> Result<Entry> {
+fn legacy_entry(db: &Connection, source: &Snapshot, handle: &str) -> Result<Entry> {
+    let profile: String =
+        db.query_row("SELECT profile FROM consent WHERE singleton=1", [], |r| {
+            r.get(0)
+        })?;
     let expected: String = db
         .query_row(
             "SELECT fingerprint FROM legacy WHERE origin=?1 AND state='pending'",
@@ -307,14 +360,14 @@ fn legacy_entry(db: &Connection, source: &Connection, handle: &str) -> Result<En
         )
         .optional()?
         .ok_or(Error::Missing)?;
-    let mut stmt = source.prepare(
+    let mut stmt = source.reader.prepare(
         "SELECT id,kind,key,content,created_at,last_reinforced,
-         contradiction_ref IS NOT NULL FROM memory_items",
+         contradiction_ref IS NOT NULL,content_hash FROM memory_items",
     )?;
     let mut rows = stmt.query([])?;
     while let Some(r) = rows.next()? {
         let id: String = r.get(0)?;
-        if hex::encode(Sha256::digest(id.as_bytes())) != handle {
+        if source.handle(&profile, &id) != handle {
             continue;
         }
         let kind: String = r.get(1)?;
@@ -326,19 +379,21 @@ fn legacy_entry(db: &Connection, source: &Connection, handle: &str) -> Result<En
             updated: r.get(5)?,
             conflict: r.get(6)?,
         };
-        if expected
-            != pages::digest(&[
-                &entry.id,
-                &kind,
-                &entry.title,
-                &entry.body,
-                &entry.created,
-                &entry.updated,
-                if entry.conflict { "conflict" } else { "single" },
-            ])
-            || !pages::safe(&entry.body)
-            || !pages::safe(&entry.title)
-            || !pages::safe(&entry.id)
+        let checksum: String = r.get(7)?;
+        if checksum != hex::encode(Sha256::digest(format!("{}|{}", entry.title, entry.body)))
+            || expected
+                != digest(&[
+                    &entry.id,
+                    &kind,
+                    &entry.title,
+                    &entry.body,
+                    &entry.created,
+                    &entry.updated,
+                    if entry.conflict { "conflict" } else { "single" },
+                ])
+            || !safe(&entry.body)
+            || !safe(&entry.title)
+            || !safe(&entry.id)
         {
             return Err(Error::Conflict);
         }

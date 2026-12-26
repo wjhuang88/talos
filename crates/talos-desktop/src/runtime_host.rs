@@ -108,7 +108,9 @@ impl PendingOutput {
 
 fn output_bytes(output: &RuntimeOutput) -> usize {
     match output {
-        RuntimeOutput::Text(text) | RuntimeOutput::Error(text) => text.len(),
+        RuntimeOutput::Notebook(text) | RuntimeOutput::Text(text) | RuntimeOutput::Error(text) => {
+            text.len()
+        }
         RuntimeOutput::ToolStarted { call_id, name } => call_id.len() + name.len(),
         RuntimeOutput::ToolRequestContext {
             call_id,
@@ -202,6 +204,8 @@ pub(crate) enum WorkProjectionState {
 /// Presentation-safe projection of an authoritative Runtime event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RuntimeOutput {
+    /// Explicit local owner response, never part of a model turn.
+    Notebook(String),
     /// Local language review and lifecycle, excluded from logs and history.
     Language(languages::Update),
     /// Configuration projection notice; does not alter authoritative history.
@@ -1080,6 +1084,13 @@ impl RuntimeHost {
             }),
             None,
             choices,
+            talos_session::SessionManager::default_sessions_dir()
+                .ok()
+                .and_then(|dir| {
+                    dir.parent()
+                        .filter(|root| root.is_absolute())
+                        .map(talos_runtime::local_storage::LocalStorageProfile::under_talos_root)
+                }),
             #[cfg(test)]
             None,
         )
@@ -1112,6 +1123,7 @@ impl RuntimeHost {
             evaluation_harness,
             Vec::new(),
             None,
+            None,
         )
     }
 
@@ -1123,6 +1135,7 @@ impl RuntimeHost {
         durable_identity: Option<DurableBinding>,
         evaluation_harness: Option<EvaluationHarness>,
         choices: Vec<Language>,
+        notebook_profile: Option<talos_runtime::local_storage::LocalStorageProfile>,
         #[cfg(test)] observer: Option<Arc<dyn talos_plugin::HookHandler>>,
     ) -> Result<Self, String> {
         // This test observer must not replace a durable session's artifact hooks.
@@ -1211,6 +1224,17 @@ impl RuntimeHost {
                                 Ok(session) => session,
                                 Err(error) => return RuntimeOutput::Error(error),
                             };
+                            let durable_session = match (durable_session, &notebook_profile) {
+                                (Some(session), Some(profile)) => match profile.bind_notebook_session(session) {
+                                    Ok(session) => Some(session),
+                                    Err(_) => return RuntimeOutput::Error("Cannot bind notebook to this task".into()),
+                                },
+                                (session, _) => session,
+                            };
+                            let notebook = notebook_profile.as_ref().and_then(|profile| {
+                                let notes = profile.notebook_for_durable(durable_session.as_ref()?).ok()?;
+                                Some(NotebookControl { notes, root: profile.talos_root().to_owned(), workspace: workspace_root.clone() })
+                            });
                             let history = match durable_session.as_ref()
                                 .map(|session| session.transcript(None, 200))
                                 .transpose()
@@ -1301,6 +1325,9 @@ impl RuntimeHost {
                                 }
                                 builder = builder.hook_registry(Arc::new(hooks));
                             }
+                            if let Some(profile) = notebook_profile {
+                                builder = builder.notebook_profile(profile);
+                            }
                             let builder = match durable_session {
                                 Some(session) => builder.durable_session(session),
                                 None => builder,
@@ -1348,6 +1375,7 @@ impl RuntimeHost {
                                         handle,
                                         Some(approval),
                                         work_source,
+                                        notebook,
                                         evidence_source,
                                         artifact_registry,
                                         evaluation_service,
@@ -1438,6 +1466,24 @@ async fn prepare_host_startup<T>(
     }
 }
 
+#[derive(Clone)]
+struct NotebookControl {
+    notes: talos_runtime::notebook::Notebook,
+    root: PathBuf,
+    workspace: PathBuf,
+}
+
+impl NotebookControl {
+    fn handle(&self, command: &str) -> Result<String, String> {
+        use talos_runtime::notebook::{manage, owner_input, owner_policy};
+        let policy = owner_policy(&self.root, &self.workspace)?;
+        let action = owner_input(command)?;
+        let response = manage(&self.notes, &policy, action)?;
+        serde_json::to_string_pretty(&response)
+            .map_err(|_| "Cannot display notebook response".into())
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_host(
     mut queued: std::collections::VecDeque<RuntimeCommand>,
@@ -1446,6 +1492,7 @@ async fn run_host(
     mut handle: RuntimeHandle,
     approval: Option<Arc<DesktopApprovalHandler>>,
     work_source: Option<(PathBuf, uuid::Uuid)>,
+    notebook: Option<NotebookControl>,
     evidence_source: Option<Arc<talos_runtime::RuntimeEvaluationEvidenceSource>>,
     artifact_registry: Option<
         Arc<talos_runtime::evaluation_artifacts::RuntimeArtifactEvidenceRegistry>,
@@ -1509,6 +1556,16 @@ async fn run_host(
                 }
             } => {
                 match command {
+                    Some(RuntimeCommand::Submit(message)) if message.split_whitespace().next() == Some("/memory") => {
+                        let control = notebook.clone();
+                        let response = tokio::task::spawn_blocking(move || {
+                            let control = control.ok_or_else(|| "Notebook unavailable for this task".to_string())?;
+                            control.handle(message.trim()["/memory".len()..].trim())
+                        }).await.unwrap_or_else(|_| Err("Notebook unavailable".into())).unwrap_or_else(|err| err);
+                        if pending.push(RuntimeOutput::Notebook(response)).is_err() {
+                            return overflow_host(handle).await;
+                        }
+                    }
                     Some(RuntimeCommand::Submit(message)) => {
                         drop(evaluation.take());
                         if pending.push(RuntimeOutput::EvaluationUnavailable {
@@ -1542,6 +1599,11 @@ async fn run_host(
                     }
                     Some(RuntimeCommand::ApprovalResponse { request_id, choice }) => {
                         let _ = approval.resolve(request_id, choice).await;
+                    }
+                    Some(RuntimeCommand::Evaluate(goal)) if goal.split_whitespace().next() == Some("/memory") => {
+                        if pending.push(RuntimeOutput::EvaluationUnavailable {reason:"Local controls cannot be evaluated".into()}).is_err() {
+                            return overflow_host(handle).await;
+                        }
                     }
                     Some(RuntimeCommand::Evaluate(goal)) => {
                         if evaluation.is_some() {
@@ -1898,6 +1960,10 @@ mod auto_tests;
 
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod cancellation_tests;
+
+#[cfg(test)]
+#[path = "../../../tests/fixtures/notebook_scenario.rs"]
+mod notebook_scenario;
 
 #[cfg(test)]
 mod tests {
@@ -2574,6 +2640,145 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn desktop_notebook_shared_scenario() {
+        let workspace = TestWorkspace::new();
+        let home = TestWorkspace::new();
+        let profile = talos_runtime::local_storage::LocalStorageProfile::under_home_dir(&home.0);
+        profile.notebook(None).enable().expect("opt in");
+        let storage = workspace.0.join(".talos/desktop-sessions");
+        super::notebook_scenario::exercise(
+            &profile,
+            || {
+                talos_session::DurableSession::open_existing(&storage, "alpha")
+                    .expect("lookup")
+                    .expect("alpha")
+                    .session()
+                    .clone()
+            },
+            async |name, provider, text| {
+                let mode = if talos_session::DurableSession::open_existing(&storage, name)
+                    .expect("lookup")
+                    .is_some()
+                {
+                    DurableOpenMode::Existing
+                } else {
+                    DurableOpenMode::Create
+                };
+                let mut host = RuntimeHost::start_with_evaluation_observed(
+                    move || Ok((provider, 128_000, false, None)),
+                    workspace.0.clone(),
+                    Some(DurableBinding {
+                        computer: None,
+                        root: storage.clone(),
+                        external_id: name.into(),
+                        mode,
+                    }),
+                    None,
+                    Vec::new(),
+                    Some(profile.clone()),
+                    None,
+                )
+                .expect("start");
+                host.try_send(RuntimeCommand::Submit(text.into()))
+                    .expect("submit");
+                tokio::time::timeout(std::time::Duration::from_secs(20), async {
+                    loop {
+                        match host.recv().await.expect("desktop output") {
+                            RuntimeOutput::ApprovalRequested { request_id, .. } => {
+                                host.try_send(RuntimeCommand::ApprovalResponse {
+                                    request_id,
+                                    choice: ApprovalChoice::ApproveOnce,
+                                })
+                                .expect("approve");
+                            }
+                            RuntimeOutput::Completed { status } => {
+                                assert_eq!(status, TerminalStatus::Success);
+                                break;
+                            }
+                            RuntimeOutput::Error(error) => panic!("host error {error}"),
+                            _ => {}
+                        }
+                    }
+                    host.try_send(RuntimeCommand::Shutdown).expect("stop");
+                    while !matches!(host.recv().await, Some(RuntimeOutput::Stopped) | None) {}
+                })
+                .await
+                .expect("desktop turn");
+            },
+        )
+        .await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn notebook_management_is_local_and_never_creates_a_model_turn() {
+        let workspace = TestWorkspace::new();
+        let home = TestWorkspace::new();
+        let profile = talos_runtime::local_storage::LocalStorageProfile::under_home_dir(&home.0);
+        let storage = workspace.0.join(".talos/desktop-sessions");
+        let provider = Arc::new(MockProvider::new().with_response("never consumed"));
+        let configured = provider.clone();
+        let mut host = RuntimeHost::start_with_evaluation_observed(
+            move || Ok((configured, 128_000, false, None)),
+            workspace.0.clone(),
+            Some(DurableBinding {
+                computer: None,
+                root: storage.clone(),
+                external_id: "private-task".into(),
+                mode: DurableOpenMode::Create,
+            }),
+            None,
+            Vec::new(),
+            Some(profile.clone()),
+            None,
+        )
+        .expect("host");
+        for (command, expected) in [
+            ("enable", "enabled"),
+            (
+                r#"{"action":"write","scope":"session","content":"desktop private"}"#,
+                "revision",
+            ),
+            ("list session", "desktop private"),
+            ("disable", "false"),
+        ] {
+            host.try_send(RuntimeCommand::Submit(format!("/memory {command}")))
+                .expect("send");
+            tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                loop {
+                    match host.recv().await.expect("host output") {
+                        RuntimeOutput::Notebook(text) => {
+                            assert!(text.contains(expected), "{text}");
+                            break;
+                        }
+                        RuntimeOutput::Error(error) => panic!("host failed {error}"),
+                        RuntimeOutput::Completed { .. } => panic!("unexpected model turn"),
+                        _ => {}
+                    }
+                }
+            })
+            .await
+            .expect("control response");
+        }
+        host.try_send(RuntimeCommand::Shutdown).expect("stop");
+        while !matches!(host.recv().await, Some(RuntimeOutput::Stopped) | None) {}
+        assert_eq!(provider.queue_len(), 1);
+        let durable = talos_session::DurableSession::open_existing(&storage, "private-task")
+            .expect("open")
+            .expect("bound");
+        assert!(durable.transcript(None, 10).expect("transcript").is_empty());
+        let status = profile
+            .notebook_for_durable(&durable)
+            .expect("local notes")
+            .status()
+            .expect("counts");
+        assert_eq!(
+            (status.enabled, status.session, status.global),
+            (false, 1, 0)
+        );
+        assert!(!workspace.0.join(".talos/notebook.db").exists());
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn opening_a_missing_existing_session_does_not_create_a_binding() {
         let workspace = TestWorkspace::new();
         let storage = workspace.0.join(".talos").join("desktop-sessions");
@@ -3163,6 +3368,7 @@ mod tests {
                 outputs,
                 handle,
                 Some(approval),
+                None,
                 None,
                 Some(source),
                 Some(evaluation_registry),
@@ -4853,6 +5059,7 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
             ),
         )
         .await
@@ -4881,6 +5088,7 @@ mod tests {
                 command_rx,
                 outputs,
                 handle,
+                None,
                 None,
                 None,
                 None,

@@ -118,7 +118,7 @@ pub(crate) enum TalosCommand {
         #[command(subcommand)]
         command: storage::StorageCommand,
     },
-    /// Memory operations.
+    /// Manage the opt-in global and session notebook.
     Memory {
         #[command(subcommand)]
         command: memory_cli::MemoryCommand,

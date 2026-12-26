@@ -55,8 +55,13 @@ pub struct SessionCleanupReport {
     pub bytes_removed: u64,
 }
 
+/// Host-provided retirement of private state belonging solely to a durable
+/// identity. It must be idempotent. Failure keeps the transcript discoverable.
+pub type SessionRetirement = Arc<dyn Fn(Uuid) -> Result<(), SessionError> + Send + Sync>;
+
 /// Manages sessions on disk.
 pub struct SessionManager {
+    retirement: Option<SessionRetirement>,
     pub(crate) sessions_dir: PathBuf,
     index: Arc<Mutex<Option<SessionIndex>>>,
     store: Arc<dyn SessionStore>,
@@ -74,6 +79,7 @@ impl std::fmt::Debug for SessionManager {
 impl Clone for SessionManager {
     fn clone(&self) -> Self {
         Self {
+            retirement: self.retirement.clone(),
             sessions_dir: self.sessions_dir.clone(),
             index: Arc::clone(&self.index),
             store: Arc::clone(&self.store),
@@ -88,6 +94,7 @@ impl SessionManager {
         let dir = Self::default_sessions_dir()?;
         let manager = Self {
             sessions_dir: dir,
+            retirement: None,
             index: Arc::new(Mutex::new(None)),
             store: Arc::new(CompactTextSessionStore),
             jsonl_store: Arc::new(JsonlSessionStore),
@@ -229,9 +236,26 @@ impl SessionManager {
     pub fn with_dir(sessions_dir: PathBuf) -> Self {
         Self {
             sessions_dir,
+            retirement: None,
             index: Arc::new(Mutex::new(None)),
             store: Arc::new(CompactTextSessionStore),
             jsonl_store: Arc::new(JsonlSessionStore),
+        }
+    }
+
+    /// Bind cleanup for an authenticated host profile. No path is read from a
+    /// transcript, tool argument or workspace to select the profile.
+    #[must_use]
+    pub fn with_retirement(mut self, retirement: SessionRetirement) -> Self {
+        self.retirement = Some(retirement);
+        self
+    }
+
+    fn bind_retirement(&self, session: DurableSession) -> DurableSession {
+        if let Some(retire) = &self.retirement {
+            session.with_retirement(retire.clone())
+        } else {
+            session
         }
     }
 
@@ -244,6 +268,7 @@ impl SessionManager {
         external_id: &str,
     ) -> Result<DurableSession, SessionError> {
         crate::durable::create_or_open(&self.sessions_dir, external_id)
+            .map(|s| self.bind_retirement(s))
     }
 
     /// Looks up a durable session by its host logical ID without creating one.
@@ -252,6 +277,7 @@ impl SessionManager {
         external_id: &str,
     ) -> Result<Option<DurableSession>, SessionError> {
         crate::durable::get_by_external_id(&self.sessions_dir, external_id)
+            .map(|opened| opened.map(|s| self.bind_retirement(s)))
     }
 
     /// Returns whether a UUID-backed session exists without accepting a path.
@@ -763,24 +789,33 @@ impl SessionManager {
         id: &Uuid,
         transcript_path: &Path,
     ) -> Result<SessionArtifactCleanupReport, SessionError> {
-        crate::artifacts::cleanup_session_with_index(transcript_path, || {
-            crate::durable::remove_binding_for_session(&self.sessions_dir, id)?;
-            let mut guard =
-                self.get_or_create_index()
-                    .map_err(|error| SessionError::IndexCleanup {
-                        session_id: *id,
-                        message: error.to_string(),
+        crate::artifacts::cleanup_session_with_index(
+            transcript_path,
+            || {
+                if let Some(retire) = &self.retirement {
+                    retire(*id)?;
+                }
+                Ok(())
+            },
+            || {
+                crate::durable::remove_binding_for_session(&self.sessions_dir, id)?;
+                let mut guard =
+                    self.get_or_create_index()
+                        .map_err(|error| SessionError::IndexCleanup {
+                            session_id: *id,
+                            message: error.to_string(),
+                        })?;
+                if let Some(index) = guard.as_mut() {
+                    index.delete_session(&id.to_string()).map_err(|error| {
+                        SessionError::IndexCleanup {
+                            session_id: *id,
+                            message: error.to_string(),
+                        }
                     })?;
-            if let Some(index) = guard.as_mut() {
-                index.delete_session(&id.to_string()).map_err(|error| {
-                    SessionError::IndexCleanup {
-                        session_id: *id,
-                        message: error.to_string(),
-                    }
-                })?;
-            }
-            Ok(())
-        })
+                }
+                Ok(())
+            },
+        )
     }
 
     /// Discover and remove safe transcript-less pending SQLite artifacts.
@@ -1000,6 +1035,7 @@ impl Default for SessionManager {
             .unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().into_owned());
         Self {
             sessions_dir: PathBuf::from(home).join(".talos").join("sessions"),
+            retirement: None,
             index: Arc::new(Mutex::new(None)),
             store: Arc::new(CompactTextSessionStore),
             jsonl_store: Arc::new(JsonlSessionStore),

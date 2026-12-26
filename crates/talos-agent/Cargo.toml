@@ -14,7 +14,6 @@ talos-permission = { version = "0.12.0-preview.5", path = "../talos-permission" 
 talos-sandbox = { version = "0.12.0-preview.5", path = "../talos-sandbox" }
 talos-skill = { version = "0.12.0-preview.5", path = "../talos-skill" }
 talos-plugin = { version = "0.12.0-preview.5", path = "../talos-plugin" }
-talos-memory = { version = "0.12.0-preview.5", path = "../talos-memory" }
 talos-session = { version = "0.12.0-preview.5", path = "../talos-session" }
 async-trait = "0.1.92"
 cap-std = { version = "4.0.3", default-features = false }

@@ -1508,7 +1508,7 @@ api_key_env = "ANTHROPIC_API_KEY"
         assert_eq!(status.index_db_bytes, 0);
         assert_eq!(status.logs_bytes, 0);
         assert_eq!(status.cache_bytes, 0);
-        assert!(!status.memory_db_exists);
+        assert!(!status.notebook_db_exists);
     }
 
     #[test]

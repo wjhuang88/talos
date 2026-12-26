@@ -656,9 +656,12 @@ impl RuntimeFinalizer for BackgroundJobsRuntimeFinalizer {
 pub mod composition;
 
 /// Optional, explicit STORE-002 E composition of current local domain stores.
-/// Does not rewire RuntimeBuilder or product hosts.
+/// The notebook is enabled only through explicit host and owner opt-in.
 #[cfg(feature = "local-storage")]
 pub mod local_storage;
+/// Opt-in notebook domain contracts and permission-bound tool.
+#[cfg(feature = "notebook")]
+pub mod notebook;
 
 pub use talos_agent::auto_resolver::{AutoDecisionReport, AutoRiskClass};
 
@@ -1282,6 +1285,8 @@ pub struct RuntimeBuilder {
     hook_registry: Option<Arc<HookRegistry>>,
     skill_index: Vec<SkillIndex>,
     skill_read_skills: Vec<Skill>,
+    #[cfg(feature = "notebook")]
+    notebook: Option<notebook::Backend>,
     durable_session: Option<(DurableSession, PersistencePolicy)>,
     shutdown_finalizers: Vec<Arc<dyn RuntimeFinalizer>>,
     #[cfg(feature = "managed-languages")]
@@ -1366,6 +1371,8 @@ impl RuntimeBuilder {
             hook_registry: None,
             skill_index: Vec::new(),
             skill_read_skills: Vec::new(),
+            #[cfg(feature = "notebook")]
+            notebook: None,
             durable_session: None,
             shutdown_finalizers: Vec::new(),
             #[cfg(feature = "managed-languages")]
@@ -1610,6 +1617,29 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn append_prompt(mut self, prompt: impl Into<String>) -> Self {
         self.append_prompt = Some(prompt.into());
+        self
+    }
+
+    /// Opt this host into the private notebook selected by its authenticated profile.
+    /// The user must separately enable the store. Only a durable binding has a session book.
+    #[cfg(feature = "local-storage")]
+    #[must_use]
+    pub fn notebook_profile(mut self, profile: local_storage::LocalStorageProfile) -> Self {
+        self.notebook = Some(notebook::Backend::Local(profile));
+        self
+    }
+
+    /// Select a trusted store private to one authenticated principal. This
+    /// replaces any previous notebook selection. No local database is opened
+    /// on failure or disable. Runtime derives the session namespace, checks
+    /// evidence and enforces permission admission for every implementation.
+    /// Use [notebook::session_manager] with the same store for durable sessions.
+    /// The host supplies owner controls, backend-specific authorization and
+    /// bounded I/O. This method does not grant consent.
+    #[cfg(feature = "notebook")]
+    #[must_use]
+    pub fn notebook_store(mut self, store: Arc<dyn notebook::NotebookStore>) -> Self {
+        self.notebook = Some(notebook::Backend::Host(store));
         self
     }
 
@@ -1873,6 +1903,20 @@ impl RuntimeBuilder {
                 .map(RuntimeToolRegistration::Builtin),
         );
         let (registry, owners) = register_runtime_tools(tools)?;
+        #[cfg(feature = "notebook")]
+        let registry = {
+            let mut registry = registry;
+            if let Some(backend) = &self.notebook {
+                backend
+                    .register(
+                        &mut registry,
+                        self.durable_session.as_ref().map(|(s, _)| s),
+                        &self.workspace_root,
+                    )
+                    .map_err(|e| RuntimeError::Agent(AgentError::ToolError(e)))?;
+            }
+            registry
+        };
         if !owners.is_empty() {
             self.shutdown_finalizers
                 .push(Arc::new(ToolCleanupRuntimeFinalizer {
@@ -2694,7 +2738,7 @@ mod tests {
         assert_eq!(bound.id(), direct.id());
         assert_eq!(bound.file_path(), direct.file_path());
         assert!(
-            !profile.memory_db().exists()
+            !profile.notebook_db().exists()
                 && !profile.exploration_db().exists()
                 && !sessions_root.join("todos.sqlite").exists(),
             "host session selection must not eagerly open optional stores"
@@ -2756,7 +2800,7 @@ mod tests {
             "selected SDK binding must use the existing durable transcript"
         );
         assert!(
-            !profile.memory_db().exists()
+            !profile.notebook_db().exists()
                 && !profile.exploration_db().exists()
                 && !profile.sessions_dir().join("todos.sqlite").exists(),
             "durable Session selection must not eagerly open optional databases"
@@ -2796,6 +2840,11 @@ mod tests {
                 &self,
                 messages: &[Message],
             ) -> ProviderResult<tokio::sync::mpsc::Receiver<AgentEvent>> {
+                assert!(
+                    !serde_json::to_string(messages)
+                        .expect("messages")
+                        .contains("checkpoint-private-marker")
+                );
                 let summary = messages.first().and_then(|message| match message {
                     Message::User { content }
                         if content.starts_with("Produce only a JSON checkpoint") =>
@@ -2835,6 +2884,22 @@ mod tests {
         let root = tempfile::tempdir().expect("root");
         let durable = talos_session::DurableSession::open_or_create(root.path(), "large-emergency")
             .expect("create");
+        #[cfg(feature = "local-storage")]
+        let notes = {
+            let profile = local_storage::LocalStorageProfile::under_home_dir(root.path());
+            let notes = profile.notebook_for_durable(&durable).expect("notebook");
+            notes.enable().expect("opt in");
+            notes
+                .manage(&notebook::Action::Write {
+                    scope: notebook::Scope::Session,
+                    id: None,
+                    expected_revision: None,
+                    title: None,
+                    content: "checkpoint-private-marker".into(),
+                })
+                .expect("task state");
+            notes
+        };
         let mut raw: Vec<_> = (0..20)
             .flat_map(|i| {
                 [
@@ -2871,6 +2936,10 @@ mod tests {
             .workspace_root(root.path())
             .model_context_limit(128_000)
             .durable_session(reopened);
+        #[cfg(feature = "local-storage")]
+        let builder = builder.notebook_profile(local_storage::LocalStorageProfile::under_home_dir(
+            root.path(),
+        ));
         #[cfg(unix)]
         let mut runtime = builder
             .build_cancellable(tokio_util::sync::CancellationToken::new())
@@ -2889,6 +2958,22 @@ mod tests {
         assert!(
             matches!(status, talos_core::session::TurnCompletionStatus::Success { final_text, .. } if final_text == "continued after emergency")
         );
+        #[cfg(feature = "local-storage")]
+        {
+            let grant = notes.bind().expect("unchanged profile").expect("consent");
+            let listing = grant
+                .execute(
+                    &notebook::Action::List {
+                        scope: notebook::Scope::Session,
+                        limit: None,
+                        cursor: None,
+                    },
+                    "post-compact",
+                    &[],
+                )
+                .expect("lookup");
+            assert_eq!(listing["pages"][0]["title"], "checkpoint-private-marker");
+        }
         runtime.shutdown().await.expect("shutdown");
         assert!(model.summaries.load(Ordering::SeqCst) > 1);
         assert_eq!(model.normal.load(Ordering::SeqCst), 1);
@@ -5562,7 +5647,7 @@ mod tests {
                     assert!(!results[0].content.contains("recorded:"));
                 }
                 assert!(
-                    !profile.memory_db().exists()
+                    !profile.notebook_db().exists()
                         && !profile.exploration_db().exists()
                         && !profile.sessions_dir().join("todos.sqlite").exists()
                 );

@@ -190,6 +190,22 @@ output_limit = 4096
 | `/help` | 查看可用命令 |
 | `/quit` | 退出 Talos |
 
+### 让 Talos 跨会话记住偏好
+
+笔记本默认关闭。首次启用前，请先退出旧版 Talos 进程。
+
+```sh
+talos memory status
+talos memory enable
+talos memory list
+```
+
+新开会话，告诉 Talos“请记住，我喜欢简短的报告”。在第二个会话里询问报告偏好。当前模型自行决定何时读写笔记，操作可能需要你批准。全局笔记属于当前用户的本地配置目录。会话笔记只在同一个持久会话中可见，恢复会话或压缩上下文后仍然保留。
+
+在交互终端或桌面端输入 `/memory status` 或 `/memory list session`，可以直接在本机查看笔记。执行 `talos memory disable` 可撤销模型访问权限，并保留已有笔记。删除笔记不会清除聊天记录、旧库和备份。编辑、彻底遗忘或升级旧版前，请阅读[笔记本操作与迁移说明](docs/reference/NOTEBOOK.md)。
+
+SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_store` [接入自己的笔记本存储](docs/reference/RUNTIME-SDK-CONTRACT.md#replace-the-notebook-store-in-an-sdk-host)。本地实现使用 SQLite。
+
 ### 带着截图提问
 
 选择支持图片输入的模型，输入 `/attach screenshot.png`。用 `/attachments` 检查待发送列表，或用 `/detach 1` 移除第一张图。图片会随下一条消息发送，请提前裁掉敏感信息。

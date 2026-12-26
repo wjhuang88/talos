@@ -36,7 +36,7 @@ fn explicit_public_sdk_local_host_selector_reuses_domain_session_and_legacy_api(
             .is_file()
     );
     assert!(
-        !profile.memory_db().exists()
+        !profile.notebook_db().exists()
             && !profile.exploration_db().exists()
             && !profile.sessions_dir().join("todos.sqlite").exists(),
         "explicit durable binding must not eagerly open optional domain databases"

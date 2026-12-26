@@ -278,6 +278,100 @@ For the resolved normal dependency graph on the current native target, run
 `cargo tree --locked -p talos-runtime --edges normal` with and without
 `--features local-storage`. This reports Cargo resolution, not final linker output.
 
+### Opt-in local notebook from the next incompatible release
+
+With `local-storage`, select a private `LocalStorageProfile` for the
+authenticated principal. Keep one root per user, outside untrusted projects.
+Use `profile.custom_session_manager().create_or_open_session(external_id)`
+or the corresponding existing-only open. If a host stores sessions elsewhere,
+call `profile.bind_notebook_session(session)` for **every** independent open
+and use `profile.notebook_for_durable(&session)` to manage that book.
+External stores are distinguished by their canonical directory and durable
+UUID. Moving a store changes that identity. The low-level Session constructor
+has no knowledge of the host's profile and cannot clean up notebook pages.
+
+Require an explicit owner action before calling
+`notebook::manage(&notes, &policy, OwnerCommand::Enable)`. Construct a
+fresh runtime with `.notebook_profile(profile).durable_session(session)`.
+Keep the provider, workspace and permission handler explicit. A profile
+without a durable session supports global operations only. The SDK's
+`local-storage` feature and durable session selection alone grant no access.
+See the [independent client](../../tests/fixtures/runtime-sdk-external/src/local_storage.rs).
+A server must authenticate the user before resolving either binding.
+
+The runtime reserves `memory` on this path. Its JSON operations, limits,
+permissions and migration from the old API are documented in the
+[notebook guide](NOTEBOOK.md). Do not expose the owner API, the session
+manager or a raw file/SQL interface as model tools. Use a registered tool
+through normal Agent dispatch. Direct execution without a prepared admission
+fails. The host must invoke retirement on session deletion and surface a
+cleanup error for retry. A fork has its own book. No grant transfers on reopen.
+
+### Replace the notebook store in an SDK host
+
+Enable `talos-runtime/notebook` for the model tool and the domain contracts
+alone. This path does not select the SQLite notebook, Evolution or Exploration.
+Session still has its own SQLite dependency. The `local-storage` feature
+includes `notebook` and adds the bundled local implementation and owner UI
+helpers. Both builder methods select a single backend. The last selection
+wins. No implicit fallback runs if the selected store refuses a binding.
+
+Use an existing private directory for session transcripts. In this example
+the host has already authenticated the user, obtained their store and
+configured its model and permissions on `builder`.
+
+```rust
+use std::{path::Path, sync::Arc};
+use talos_runtime::{RuntimeBuilder, SessionError, notebook::{self, NotebookStore}};
+
+fn bind(
+    builder: RuntimeBuilder,
+    directory: &Path,
+    account: Arc<dyn NotebookStore>,
+    task: &str,
+) -> Result<RuntimeBuilder, SessionError> {
+    let sessions = notebook::session_manager(directory, account.clone())?;
+    let session = sessions.create_or_open_session(task)?;
+    Ok(builder.durable_session(session).notebook_store(account))
+}
+```
+
+For owner inspection and editing on a replacement store, use
+`notebook::session_key(&session)?` before moving the durable handle into
+the builder. This is the same opaque key the runtime passes to `bind`
+and the session manager passes to `retire_session`. Keep the key private.
+The SDK re-exports the domain types under `talos_runtime::notebook`.
+The [independent replacement client](../../tests/fixtures/runtime-sdk-external/src/notebook.rs)
+implements both traits and exercises all five operations with only one
+direct Talos dependency. Its one-page in-memory books are test fixtures.
+Run the client from the repository root.
+
+```sh
+cargo run --locked --manifest-path tests/fixtures/runtime-sdk-external/Cargo.toml --features notebook
+```
+
+| Owner | Contract |
+|---|---|
+| Host | Keep one store per authenticated principal. Use the same store and session directory for open, resume, fork and deletion. Supply inspect, edit, export, consent and erasure controls for your backend. Enforce backend-specific access and network policy. |
+| Runtime | Derive a session key from the canonical transcript directory and UUID. Without a durable session, only global actions are available. Use the same prepared permission checks for both implementations. Custom storage uses the tool name and read/write nature. Only the local adapter has a database path and profile policy file. Workspace denials remain in force. |
+| `NotebookStore` | Return `Ok(None)` when off. Bind a fresh revocable grant to the supplied identity, without reading pages or creating data. On retirement, revoke and erase that session before removing its transcript. Failure must be retryable. |
+| `Access` | Check operation shape, session availability, content bounds, sensitive patterns and original-user evidence. Derive the title and opaque receipt key. Validate the typed result against the operation before model delivery. |
+| `NotebookPersistence` | Handle `NotebookRequest` and return `NotebookResult` or a closed `Error`. Recheck consent, session retirement, quota and revision atomically. Commit the page and mutation receipt together. Reject replay. Restrict the book before search and pagination. Honor cancellation before commit and bound blocking work. |
+
+The SDK passes the validated action and a receipt key to storage. The original
+user turn, local path and provider call ID stay outside the request. The store
+is trusted code in the host process. Runtime cannot guarantee transactional
+behavior, privacy or timely cancellation inside a third-party implementation.
+Implement literal search with ASCII case folding across title and body.
+Retire a session even if consent has never been granted. A later opt-in
+must not permit writes through a saved copy of the retired session ID.
+The local implementation may create a disabled store for this purpose.
+Use [the page limits](NOTEBOOK.md#authority-and-limits) for each adapter.
+Disabling removes discovery on a fresh runtime. Stale grants must reject work
+even if the owner re-enables the account. Changing the selected implementation
+does not copy data or transfer grants. Retain the original store for its own
+erasure and migration obligations.
+
 ### Builder and Handle (defined in `talos-runtime`)
 
 | Type | Role | Stability |

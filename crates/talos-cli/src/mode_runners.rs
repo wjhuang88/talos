@@ -38,8 +38,7 @@ use crate::logging::init_logger;
 use crate::mcp_runtime::McpSessionRuntime;
 pub(crate) use crate::mode_runtime::apply_session_model_to_config;
 use crate::mode_runtime::{
-    apply_mcp_fixture_config, maybe_set_memory_provider, session_metadata_for_model,
-    set_todo_prompt_provider,
+    apply_mcp_fixture_config, session_metadata_for_model, set_todo_prompt_provider,
 };
 use crate::model_lifecycle::{
     RebuildSessionParams, build_model_picker_data, provider_setup_target_model,
@@ -167,7 +166,7 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
     let mcp_approval = Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
         talos_permission::PermissionEngine::with_workspace_root(workspace_root.to_path_buf()),
     )));
-    let (registry, sched_pending, plugins) =
+    let (mut registry, sched_pending, plugins) =
         crate::mode_print::configured_registry::build_cli_tool_registry(
             Vec::new(),
             workspace_root.clone(),
@@ -181,6 +180,7 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
     let runtime_skills = discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     let permission_engine =
         talos_permission::PermissionEngine::with_workspace_root(workspace_root.clone());
+    crate::mode_runtime::register_notebook(&mut registry, None, &workspace_root)?;
     let mut agent = Agent::with_security_and_hooks(
         build_provider(&config, &api_key, cli.mock)?,
         registry,
@@ -205,7 +205,6 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
     crate::mode_runtime::set_request_budget_spec(&mut agent, &config);
     plugins.publish(&mut agent);
     apply_runtime_skills(&mut agent, &runtime_skills);
-    maybe_set_memory_provider(&mut agent, &config);
 
     let (model_context_limit, _) = config.resolve_model_limits();
     let session_config = SessionConfig {
@@ -293,7 +292,8 @@ pub(crate) async fn run_tui_mode(
 
     let workspace_root = resolve_workspace_root(&cli)?;
     let session_manager =
-        talos_session::SessionManager::new().context("failed to initialize session manager")?;
+        talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+            .context("failed to initialize session manager")?;
     let display_name = workspace_display_name(&workspace_root);
     let workspace_root_str = canonical_workspace_root(&workspace_root);
     let session = resolve_session_for_workspace(
@@ -372,6 +372,12 @@ pub(crate) async fn run_tui_mode(
 
     let hooks = build_hook_registry(true);
     apply_mcp_fixture_config(&mut config, &cli);
+    let notebook_profile = talos_runtime::local_storage::LocalStorageProfile::under_talos_root(
+        session_manager
+            .sessions_dir()
+            .parent()
+            .context("missing private profile")?,
+    );
     let runtime_builder = TuiRuntimeBuilder::new(
         hooks.clone(),
         workspace_root.to_path_buf(),
@@ -381,6 +387,7 @@ pub(crate) async fn run_tui_mode(
         !cli.no_context,
         cli.mock,
     )
+    .with_notebook_profile(notebook_profile.clone())
     .with_session_languages(cli.session_languages.clone())
     .with_computer(computer.clone())
     .with_auto_control(auto_control.clone())
@@ -394,6 +401,7 @@ pub(crate) async fn run_tui_mode(
         !cli.no_context,
         mock_for_startup,
     )
+    .with_notebook_profile(notebook_profile.clone())
     .with_session_languages(cli.session_languages.clone())
     .with_computer(computer)
     .with_auto_control(auto_control.clone())
@@ -676,6 +684,40 @@ pub(crate) async fn run_tui_mode(
     tui.set_ui_output_rx(ui_output_rx);
     tui.set_observed_approval_rx(observed_approval_rx);
     tui.set_user_input_tx(user_input_tx.clone());
+    let current = session_watch_rx.clone();
+    let display = ui_output_tx.clone();
+    let notebook_workspace = workspace_root.clone();
+    let (commands, mut requests) =
+        mpsc::channel::<(talos_runtime::notebook::OwnerSession, String)>(4);
+    let notebook_worker = tokio::spawn(async move {
+        while let Some((session, text)) = requests.recv().await {
+            let id = session.id();
+            let workspace = notebook_workspace.clone();
+            let sessions_dir = notebook_profile.sessions_dir();
+            let result = tokio::task::spawn_blocking(move || {
+                crate::memory_cli::local(&sessions_dir, &session, &workspace, &text)
+            })
+            .await
+            .unwrap_or_else(|_| "Notebook unavailable".into());
+            if current.borrow().id == id {
+                send_stream(&display, MessageSource::System, format!("{result}\n"));
+            }
+        }
+    });
+    let current = session_watch_rx.clone();
+    let display = ui_output_tx.clone();
+    tui.set_notebook_handler(move |text| {
+        if commands
+            .try_send(((&*current.borrow()).into(), text))
+            .is_err()
+        {
+            send_stream(
+                &display,
+                MessageSource::Error,
+                "Notebook busy, please retry.\n".into(),
+            );
+        }
+    });
     crate::computer::attach(&mut tui, sq_tx_watch_tx.clone(), ui_output_tx.clone());
     tui.set_language_handler(crate::bundle::interactive::handler(sq_tx_watch_tx));
     tui.set_model_name(config.model.clone());
@@ -775,9 +817,12 @@ pub(crate) async fn run_tui_mode(
     }
 
     let tui_result = tui.run().await;
+    drop(tui);
+    let notebook_result = notebook_worker.await;
     let active_session = transition.lock().await.shutdown().await;
     let cleanup_result = cleanup_empty_tui_session(&session_manager, &active_session);
     tui_result?;
+    notebook_result.context("local notebook worker failed")?;
     cleanup_result
 }
 
@@ -838,6 +883,23 @@ fn cleanup_empty_tui_session(
             .context("failed to inspect the active Session transcript during TUI shutdown")?
             .len();
         if transcript_bytes > 0 {
+            return Ok(());
+        }
+    }
+    // Local management can create a session page with no transcript events.
+    // Keep that identity discoverable even after the owner disables memory.
+    if let Some(root) = session_manager.sessions_dir().parent() {
+        let notes = talos_runtime::notebook::Notebook::new(root, Some(session.id));
+        if notes
+            .status()
+            .context("cannot verify session notebook before cleanup")?
+            .session
+            > 0
+        {
+            session
+                .clone()
+                .ensure_persisted()
+                .context("cannot retain session identity")?;
             return Ok(());
         }
     }

@@ -59,10 +59,38 @@ pub(crate) async fn verify() -> Result<()> {
     );
     assert!(profile.sessions_dir().join("durable-bindings.sqlite").is_file());
     assert!(
-        !profile.memory_db().exists()
+        !profile.notebook_db().exists()
             && !profile.exploration_db().exists()
             && !profile.sessions_dir().join("todos.sqlite").exists(),
         "SDK Session selection must not eagerly open optional databases"
     );
+    let notes = profile.notebook(Some(session_id));
+    notes.enable()?;
+    let input = serde_json::json!({
+        "action":"write","scope":"global","content":"Prefer tiny tables"
+    });
+    let provider = FixtureProvider::new()
+        .with_tool_call("memory", input)
+        .with_response("recorded");
+    let mut runtime = RuntimeBuilder::new()
+        .provider(Arc::new(provider))
+        .workspace_root(home.path())
+        .notebook_profile(profile.clone())
+        .durable_session(reopened)
+        .permission_rule(talos_runtime::PermissionRule::new(
+            "memory",
+            None,
+            talos_runtime::PermissionDecision::Allow,
+        ))
+        .build_async().await?;
+    runtime.submit("Prefer tiny tables").await?;
+    assert!(matches!(
+        collect_until_turn_completed(&mut runtime).await,
+        Some(RuntimeTurnCompletionStatus::Success { .. })
+    ));
+    runtime.shutdown().await?;
+    assert_eq!(notes.status()?.global, 1);
+    notes.disable()?;
+    assert!(notes.bind()?.is_none());
     Ok(())
 }

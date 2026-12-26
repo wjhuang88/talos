@@ -1,5 +1,8 @@
-CREATE TABLE consent(singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch TEXT, profile TEXT NOT NULL) STRICT;
-INSERT INTO consent VALUES(1,NULL,hex(randomblob(16)));
+CREATE TABLE consent(
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch TEXT, profile TEXT NOT NULL,
+    classified INTEGER NOT NULL CHECK(classified IN (0,1) AND (classified=1 OR epoch IS NULL))
+) STRICT;
+INSERT INTO consent VALUES(1,NULL,hex(randomblob(16)),0);
 CREATE TABLE pages(
     book TEXT NOT NULL, id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
     revision INTEGER NOT NULL CHECK(revision>0), created TEXT NOT NULL, updated TEXT NOT NULL,

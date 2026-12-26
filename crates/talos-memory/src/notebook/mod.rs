@@ -1,19 +1,32 @@
 //! The notebook contains no transcript, prompt or authorization data.
-//! Each profile root must be private to one authenticated principal.
-use std::path::{Path, PathBuf};
-use std::time::Duration;
-
-use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
+//! Each store must be private to one authenticated principal.
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use thiserror::Error;
 use uuid::Uuid;
 
+mod storage_contracts;
+pub use storage_contracts::*;
+#[cfg(feature = "sqlite")]
+use storage_contracts::{digest, safe};
+
+#[cfg(feature = "sqlite")]
+use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
+#[cfg(feature = "sqlite")]
+use std::path::{Path, PathBuf};
+#[cfg(feature = "sqlite")]
+use std::time::Duration;
+#[cfg(feature = "sqlite")]
 mod legacy;
+#[cfg(feature = "sqlite")]
 mod pages;
+#[cfg(feature = "sqlite")]
+mod sqlite;
+#[cfg(feature = "sqlite")]
 pub use legacy::Migration;
-#[cfg(test)]
+#[cfg(feature = "sqlite")]
+pub use sqlite::{Notebook, Status};
+#[cfg(all(test, feature = "sqlite"))]
 mod tests;
 
 /// Maximum UTF-8 body bytes, small enough to return a complete page.
@@ -22,11 +35,10 @@ pub const MAX_BODY: usize = 8192;
 pub const MAX_TITLE: usize = 160;
 /// Maximum result count per directory or search page.
 pub const MAX_RESULTS: usize = 10;
-const MAX_PAGES: usize = 256;
-const MAX_BYTES: usize = 1024 * 1024;
-const SCHEMA: i64 = 1;
-const APPLICATION: i64 = 0x544e4231;
-
+/// Maximum page count per book.
+pub const MAX_PAGES: usize = 256;
+/// Maximum combined title and body bytes per book.
+pub const MAX_BYTES: usize = 1024 * 1024;
 /// Safe error vocabulary. Never forward SQLite diagnostics or note text.
 #[derive(Debug, Error)]
 pub enum Error {
@@ -51,6 +63,12 @@ pub enum Error {
     /// A user must explicitly free space.
     #[error("notebook quota reached")]
     Quota,
+    /// Work was abandoned before the transaction committed.
+    #[error("notebook operation cancelled")]
+    Cancelled,
+    /// The host denied reading an existing legacy database on first activation.
+    #[error("notebook operation denied by policy")]
+    LegacyDenied,
     /// Storage cannot be safely accessed.
     #[error("notebook unavailable; check integrity, permissions and busy writers")]
     Storage,
@@ -59,13 +77,7 @@ pub enum Error {
     Schema,
 }
 
-impl From<rusqlite::Error> for Error {
-    fn from(_: rusqlite::Error) -> Self {
-        Self::Storage
-    }
-}
-
-type Result<T> = std::result::Result<T, Error>;
+pub(super) type Result<T> = std::result::Result<T, Error>;
 
 /// The two model-visible scopes. Profile and session identities are never arguments.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
@@ -179,324 +191,26 @@ impl Action {
     }
 }
 
-/// Metadata available without reading titles or creating a database.
-#[derive(Debug, Default, Serialize, JsonSchema)]
-pub struct Status {
-    /// Whether the user explicitly enabled model access.
-    pub enabled: bool,
-    /// Number of global pages.
-    pub global: i64,
-    /// Number of pages in the current session, if bound.
-    pub session: i64,
-    /// Snapshot counts from the one-time legacy transition.
-    pub migration: Migration,
-}
-
-/// A private profile. Selecting a root does no I/O.
-#[derive(Clone)]
-pub struct Notebook {
-    root: PathBuf,
-    session: Option<Uuid>,
-}
-
-/// An immutable snapshot of consent, valid only until revoked.
-#[derive(Clone)]
-pub struct Access {
-    notebook: Notebook,
-    epoch: String,
-}
-
 fn protect<T>(operation: impl FnOnce() -> Result<T>) -> Result<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(operation)).unwrap_or(Err(Error::Storage))
 }
 
-fn open(path: &Path, write: bool) -> Result<Connection> {
-    let mode = if write {
-        OpenFlags::SQLITE_OPEN_READ_WRITE
-    } else {
-        OpenFlags::SQLITE_OPEN_READ_ONLY
-    };
-    // Resolve host aliases such as macOS /var only above the database leaf.
-    let parent = path
-        .parent()
-        .ok_or(Error::Storage)?
-        .canonicalize()
-        .map_err(|_| Error::Storage)?;
-    let path = parent.join(path.file_name().ok_or(Error::Storage)?);
-    let meta = std::fs::symlink_metadata(&path).map_err(|_| Error::Storage)?;
-    if !meta.is_file() {
-        return Err(Error::Storage);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if meta.nlink() != 1 {
-            return Err(Error::Storage);
+/// JSON schema for the model tool. No paths, principals, session IDs or provenance fields.
+pub fn parameters() -> serde_json::Value {
+    // Common provider tool dialect. The tagged Action remains the authoritative
+    // decoder and rejects fields from other operations as well as unknown ones.
+    serde_json::json!({
+        "type":"object", "additionalProperties":false, "required":["action","scope"],
+        "properties":{
+            "action":{"type":"string","enum":["list","search","read","write","delete"]},
+            "scope":{"type":"string","enum":["global","session"]},
+            "query":{"type":"string","description":"Required literal substring for search, 1-256 UTF-8 bytes."},
+            "cursor":{"type":"string","description":"Use next_cursor for the same book and query."},
+            "limit":{"type":"integer","minimum":1,"maximum":MAX_RESULTS},
+            "id":{"type":"string","description":"Page ID for read, replacement or delete. Omit when creating."},
+            "expected_revision":{"type":"integer","minimum":1,"description":"Current revision required with id for replacement or delete."},
+            "title":{"type":"string","description":"Optional short heading. Omit for global quotes."},
+            "content":{"type":"string","description":"Full Markdown for write, at most 8192 UTF-8 bytes."}
         }
-    }
-    let mut db = Connection::open_with_flags(path, mode | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
-    db.set_db_config(
-        rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
-        true,
-    )?;
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    db.progress_handler(1000, Some(move || std::time::Instant::now() >= until))?;
-    db.set_limit(
-        rusqlite::limits::Limit::SQLITE_LIMIT_LENGTH,
-        8 * 1024 * 1024,
-    )?;
-    db.busy_timeout(Duration::from_millis(500))?;
-    db.execute_batch(
-        "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;",
-    )?;
-    Ok(db)
-}
-
-fn identity(db: &Connection) -> Result<(i64, i64)> {
-    Ok((
-        db.query_row("PRAGMA application_id", [], |row| row.get(0))?,
-        db.query_row("PRAGMA user_version", [], |row| row.get(0))?,
-    ))
-}
-
-fn check(db: &Connection) -> Result<()> {
-    if identity(db)? != (APPLICATION, SCHEMA) {
-        return Err(Error::Schema);
-    }
-    Ok(())
-}
-
-fn epoch(db: &Connection) -> Result<Option<String>> {
-    check(db)?;
-    Ok(
-        db.query_row("SELECT epoch FROM consent WHERE singleton=1", [], |row| {
-            row.get(0)
-        })?,
-    )
-}
-
-impl Notebook {
-    /// Select a trusted user-specific profile. Supply the actual durable ID, if present.
-    pub fn new(root: impl Into<PathBuf>, session: Option<Uuid>) -> Self {
-        Self {
-            root: root.into(),
-            session,
-        }
-    }
-
-    fn path(&self) -> PathBuf {
-        self.root.join("notebook.db")
-    }
-
-    fn book(&self, scope: Scope) -> Result<String> {
-        match scope {
-            Scope::Global => Ok(String::new()),
-            Scope::Session => self
-                .session
-                .filter(|id| !id.is_nil())
-                .map(|id| id.to_string())
-                .ok_or(Error::Session),
-        }
-    }
-
-    fn exists(&self) -> Result<bool> {
-        self.path().try_exists().map_err(|_| Error::Storage)
-    }
-
-    /// Inspect only this binding. Never initialize or upgrade storage.
-    pub fn status(&self) -> Result<Status> {
-        protect(|| {
-            if !self.exists()? {
-                return Ok(Status::default());
-            }
-            let mut db = open(&self.path(), false)?;
-            let tx = db.transaction()?;
-            let enabled = epoch(&tx)?.is_some();
-            let (global, session) = tx.query_row(
-                "SELECT count(*) FILTER(WHERE book=''),count(*) FILTER(WHERE book=?1)
-                 FROM pages WHERE book IN ('',?1)",
-                [self.session.map(|id| id.to_string())],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )?;
-            Ok(Status {
-                enabled,
-                global,
-                session,
-                migration: legacy::counts(&tx)?,
-            })
-        })
-    }
-
-    /// Capture current consent without reading or creating any notes.
-    pub fn bind(&self) -> Result<Option<Access>> {
-        protect(|| {
-            if !self.exists()? {
-                return Ok(None);
-            }
-            let db = open(&self.path(), false)?;
-            Ok(epoch(&db)?.map(|epoch| Access {
-                notebook: self.clone(),
-                epoch,
-            }))
-        })
-    }
-
-    /// Explicit owner opt-in. Initialization and activation are one transaction.
-    pub fn enable(&self) -> Result<()> {
-        protect(|| {
-            std::fs::create_dir_all(&self.root).map_err(|_| Error::Storage)?;
-            let mut file = std::fs::OpenOptions::new();
-            file.write(true).create_new(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                file.mode(0o600);
-            }
-            if let Err(err) = file.open(self.path())
-                && err.kind() != std::io::ErrorKind::AlreadyExists
-            {
-                return Err(Error::Storage);
-            }
-            let mut db = open(&self.path(), true)?;
-            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let snapshot;
-            if identity(&tx)? == (0, 0)
-                && tx.query_row("SELECT count(*) FROM sqlite_schema", [], |r| {
-                    r.get::<_, i64>(0)
-                })? == 0
-            {
-                snapshot = legacy::Snapshot::acquire(&self.root)?;
-                tx.execute_batch(include_str!("schema.sql"))?;
-                if let Some(source) = &snapshot {
-                    source.reconcile(&tx)?;
-                }
-                tx.pragma_update(None, "application_id", APPLICATION)?;
-                tx.pragma_update(None, "user_version", SCHEMA)?;
-            }
-            check(&tx)?;
-            tx.execute(
-                "UPDATE consent SET epoch=coalesce(epoch,?1) WHERE singleton=1",
-                [Uuid::new_v4().to_string()],
-            )?;
-            tx.commit()?;
-            Ok(())
-        })
-    }
-
-    /// Revoke all existing model handles across processes, including pending approvals.
-    pub fn disable(&self) -> Result<()> {
-        protect(|| {
-            if !self.exists()? {
-                return Ok(());
-            }
-            let db = open(&self.path(), true)?;
-            check(&db)?;
-            db.execute("UPDATE consent SET epoch=NULL WHERE singleton=1", [])?;
-            Ok(())
-        })
-    }
-
-    /// Retire a durable session before deleting its transcript. Safe to retry.
-    pub fn retire_session(&self) -> Result<()> {
-        protect(|| {
-            let book = self.book(Scope::Session)?;
-            if !self.exists()? {
-                return Ok(());
-            }
-            let mut db = open(&self.path(), true)?;
-            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            check(&tx)?;
-            tx.execute("INSERT OR IGNORE INTO retired(book) VALUES(?1)", [&book])?;
-            tx.execute("DELETE FROM pages WHERE book=?1", [&book])?;
-            tx.execute("DELETE FROM requests WHERE book=?1", [&book])?;
-            tx.commit()?;
-            Ok(())
-        })
-    }
-
-    /// Direct owner management. Inspection and explicit deletion remain possible while disabled.
-    /// Only trusted hosts may call this after an explicit user action.
-    pub fn manage(&self, action: &Action) -> Result<serde_json::Value> {
-        self.apply(action, None)
-    }
-
-    fn apply(
-        &self,
-        action: &Action,
-        model: Option<(&str, &str, &[String])>,
-    ) -> Result<serde_json::Value> {
-        protect(|| {
-            let book = self.book(action.scope())?;
-            if !self.exists()? {
-                return Err(Error::Disabled);
-            }
-            if let Action::Read { id, .. }
-            | Action::Delete { id, .. }
-            | Action::Write { id: Some(id), .. } = action
-                && (id.len() != 36 || Uuid::parse_str(id).is_err())
-            {
-                return Err(Error::Invalid);
-            }
-            let mut db = open(&self.path(), action.mutates())?;
-            let tx = db.transaction_with_behavior(if action.mutates() {
-                TransactionBehavior::Immediate
-            } else {
-                TransactionBehavior::Deferred
-            })?;
-            let current = epoch(&tx)?;
-            if let Some((bound, ..)) = model {
-                if current.as_deref() != Some(bound) {
-                    return Err(Error::Disabled);
-                }
-            } else if current.is_none() && matches!(action, Action::Write { .. }) {
-                return Err(Error::Disabled);
-            }
-            if let Some(id) = self.session
-                && tx
-                    .prepare("SELECT 1 FROM retired WHERE book=?1")?
-                    .exists([id.to_string()])?
-            {
-                return Err(Error::Session);
-            }
-            if action.mutates()
-                && let Some((_, call, _)) = model
-            {
-                if call.is_empty() || call.len() > 512 {
-                    return Err(Error::Invalid);
-                }
-                let request = hex::encode(Sha256::digest(call.as_bytes()));
-                if tx.query_row(
-                    "SELECT count(*) FROM requests WHERE book=?1",
-                    [&book],
-                    |row| row.get::<_, i64>(0),
-                )? >= 100_000
-                {
-                    return Err(Error::Quota);
-                }
-                if tx.execute(
-                    "INSERT OR IGNORE INTO requests(book,request) VALUES(?1,?2)",
-                    params![book, request],
-                )? == 0
-                {
-                    return Err(Error::Conflict);
-                }
-            }
-            let value = pages::apply(&tx, &book, action, model.map(|(_, _, text)| text))?;
-            tx.commit()?;
-            Ok(value)
-        })
-    }
-}
-
-impl Access {
-    /// Execute after authorization, with a trusted invocation ID and original current-turn user text.
-    pub fn execute(
-        &self,
-        action: &Action,
-        call: &str,
-        original: &[String],
-    ) -> Result<serde_json::Value> {
-        self.notebook
-            .apply(action, Some((&self.epoch, call, original)))
-    }
+    })
 }

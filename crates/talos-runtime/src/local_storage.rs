@@ -2,20 +2,19 @@
 //!
 //! The profile is *selection*, not an eager database factory or a new provider
 //! hierarchy. Its methods delegate to the same concrete domain stores and
-//! constructors already used by Talos; no production host opts in implicitly.
+//! constructors already used by Talos. The host binds an authenticated profile.
 //! In particular, default Session startup reconciliation and custom-directory
 //! construction have intentionally different semantics.
 //!
-//! ARCH-035 owns future RuntimeBuilder/CLI/Desktop/SDK/Server consumption. This
-//! module introduces no Host injection, cross-resource transaction, storage
-//! migration, or executable vector/embedding/object/rerank backend.
+//! Notebook cleanup is idempotent and precedes transcript removal. Session
+//! startup, indexing, transcript and compaction stay with the Session owner.
 
 use std::path::{Path, PathBuf};
 
 use talos_core::storage_capability::StorageCapabilityKind;
 use talos_evolution::{EvolutionResult, store::KnowledgeStore};
 use talos_exploration::{ExplorationError, ExplorationStore};
-use talos_memory::{MemoryStore, MemoryStoreError};
+use talos_memory::notebook::Notebook;
 use talos_session::{
     PendingSubmissionStore, Session, SessionError, SessionManager, TodoError, TodoRepository,
 };
@@ -67,9 +66,9 @@ impl LocalStorageProfile {
         self.talos_root.join("sessions")
     }
 
-    /// Current semantic-memory SQLite file.
-    pub fn memory_db(&self) -> PathBuf {
-        self.talos_root.join("memory.db")
+    /// Profile-private notebook database.
+    pub fn notebook_db(&self) -> PathBuf {
+        self.talos_root.join("notebook.db")
     }
 
     /// Current exploration SQLite/FTS5 file.
@@ -98,13 +97,20 @@ impl LocalStorageProfile {
     ///
     /// This is deliberately separate from the custom-directory selector.
     pub fn default_session_manager() -> Result<SessionManager, SessionError> {
-        SessionManager::new()
+        let manager = SessionManager::new()?;
+        let root = manager
+            .sessions_dir()
+            .parent()
+            .filter(|p| p.is_absolute())
+            .ok_or_else(|| SessionError::DurableTurn("missing private profile".into()))?;
+        let retire = Self::under_talos_root(root).session_retirement();
+        Ok(manager.with_retirement(retire))
     }
 
     /// Use the existing custom Session constructor **without** startup
     /// index/orphan-sidecar reconciliation or implicit directory creation.
     pub fn custom_session_manager(&self) -> SessionManager {
-        SessionManager::with_dir(self.sessions_dir())
+        SessionManager::with_dir(self.sessions_dir()).with_retirement(self.session_retirement())
     }
 
     /// Retain the session-owned pending receipt and generation-fence storage.
@@ -120,22 +126,53 @@ impl LocalStorageProfile {
         self.custom_session_manager().todo_repository()
     }
 
-    /// Open the semantic-memory database only if it already exists.
-    ///
-    /// Read/prompt injection must not create a missing memory store. An
-    /// existing but unreadable/corrupt database still returns its typed error.
-    pub fn memory_if_exists(&self) -> Result<Option<MemoryStore>, MemoryStoreError> {
-        let path = self.memory_db();
-        if !path.exists() {
-            return Ok(None);
-        }
-        MemoryStore::open(path).map(Some)
+    /// Bind retirement to the same private profile as the session manager.
+    pub fn session_retirement(&self) -> talos_session::SessionRetirement {
+        let profile = self.clone();
+        std::sync::Arc::new(move |id| {
+            profile
+                .notebook(Some(id))
+                .retire_session()
+                .map_err(|err| SessionError::DurableTurn(err.to_string()))
+        })
     }
 
-    /// Explicit opt-in write/consolidation path; preserves the existing
-    /// `MemoryStore::open` parent-directory and migration behavior.
-    pub fn memory_for_write(&self) -> Result<MemoryStore, MemoryStoreError> {
-        MemoryStore::open(self.memory_db())
+    /// A host may keep its durable transcripts outside the profile (Desktop).
+    /// Namespace such UUIDs by their actual store so a copied workspace or a
+    /// coincident UUID can neither read nor retire a different session's pages.
+    pub fn notebook_for_durable(
+        &self,
+        session: &talos_session::DurableSession,
+    ) -> Result<Notebook, SessionError> {
+        Ok(self.notebook_at_root(&crate::notebook::durable_root(session)?, session.id()))
+    }
+
+    fn notebook_at_root(&self, root: &Path, mut id: uuid::Uuid) -> Notebook {
+        if self.sessions_dir().canonicalize().ok().as_deref() != Some(root) {
+            id = crate::notebook::external_session_id(root, id);
+        }
+        self.notebook(Some(id))
+    }
+
+    /// Bind deletion on an externally stored durable session. Forks retain
+    /// this store binding but supply their own ID. Rebind independent opens.
+    pub fn bind_notebook_session(
+        &self,
+        session: talos_session::DurableSession,
+    ) -> Result<talos_session::DurableSession, SessionError> {
+        let root = crate::notebook::durable_root(&session)?;
+        let profile = self.clone();
+        Ok(session.with_retirement(std::sync::Arc::new(move |id| {
+            profile
+                .notebook_at_root(&root, id)
+                .retire_session()
+                .map_err(|e| SessionError::DurableTurn(e.to_string()))
+        })))
+    }
+
+    /// Bind a user management handle without creating or activating storage.
+    pub fn notebook(&self, session: Option<uuid::Uuid>) -> Notebook {
+        Notebook::new(&self.talos_root, session)
     }
 
     /// Read/query exploration only if its database is already initialized.
@@ -183,7 +220,6 @@ mod tests {
     use super::*;
     use talos_evolution::KnowledgePersistence;
     use talos_exploration::ExplorationPersistence;
-    use talos_memory::MemoryPersistence;
 
     #[test]
     fn selecting_defaults_and_read_only_missing_stores_creates_nothing() {
@@ -192,7 +228,7 @@ mod tests {
         let root = dir.path().join(".talos");
         assert_eq!(profile.talos_root(), root);
         assert_eq!(profile.sessions_dir(), root.join("sessions"));
-        assert_eq!(profile.memory_db(), root.join("memory.db"));
+        assert_eq!(profile.notebook_db(), root.join("notebook.db"));
         assert_eq!(profile.exploration_db(), root.join("exploration.db"));
         assert_eq!(
             profile.evolution_hook_db(),
@@ -204,7 +240,13 @@ mod tests {
 
         let sessions = profile.custom_session_manager();
         assert_eq!(sessions.sessions_dir(), profile.sessions_dir());
-        assert!(profile.memory_if_exists().expect("memory gate").is_none());
+        assert!(
+            profile
+                .notebook(None)
+                .bind()
+                .expect("notebook gate")
+                .is_none()
+        );
         assert!(
             profile
                 .exploration_if_exists()
@@ -227,11 +269,11 @@ mod tests {
     fn corrupt_existing_stores_preserve_domain_errors_and_bytes() {
         let dir = tempfile::tempdir().expect("tempdir");
         let profile = LocalStorageProfile::under_home_dir(dir.path());
-        std::fs::create_dir_all(profile.memory_db().parent().expect("database directory"))
+        std::fs::create_dir_all(profile.notebook_db().parent().expect("database directory"))
             .expect("create fixture directory");
         let corrupt = [0xab; 4096];
         for path in [
-            profile.memory_db(),
+            profile.notebook_db(),
             profile.exploration_db(),
             profile.learned_index_db(),
         ] {
@@ -246,15 +288,7 @@ mod tests {
             assert_eq!(direct.to_string(), selected.to_string());
         }
 
-        check(
-            MemoryStore::open(profile.memory_db())
-                .err()
-                .expect("direct memory error"),
-            profile
-                .memory_if_exists()
-                .err()
-                .expect("selected memory error"),
-        );
+        assert!(profile.notebook(None).bind().is_err());
         check(
             ExplorationStore::open(profile.exploration_db())
                 .err()
@@ -274,7 +308,7 @@ mod tests {
                 .expect("selected knowledge error"),
         );
         for path in [
-            profile.memory_db(),
+            profile.notebook_db(),
             profile.exploration_db(),
             profile.learned_index_db(),
         ] {
@@ -363,15 +397,10 @@ mod tests {
     fn explicit_local_stores_delegate_to_existing_domain_traits() {
         let dir = tempfile::tempdir().expect("tempdir");
         let profile = LocalStorageProfile::under_home_dir(dir.path());
-        let memory = profile.memory_for_write().expect("explicit memory open");
-        let memory_ops: &dyn MemoryPersistence = &memory;
-        assert_eq!(memory_ops.count().expect("memory count"), 0);
-        assert!(
-            profile
-                .memory_if_exists()
-                .expect("existing memory")
-                .is_some()
-        );
+        let notes = profile.notebook(None);
+        notes.enable().expect("enable notebook");
+        assert!(notes.bind().expect("notebook").is_some());
+        assert_eq!(notes.status().expect("status").global, 0);
 
         let exploration = profile
             .exploration_for_ingest()

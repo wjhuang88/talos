@@ -19,8 +19,8 @@ use crate::approval::ApprovalPrompt;
 use crate::background_projection::format_background_terminal;
 use crate::mcp_runtime::McpSessionRuntime;
 use crate::mode_runtime::{
-    apply_mcp_fixture_config, maybe_set_memory_provider, request_preview_payload,
-    session_metadata_for_model, set_todo_prompt_provider,
+    apply_mcp_fixture_config, request_preview_payload, session_metadata_for_model,
+    set_todo_prompt_provider,
 };
 use crate::provider_setup::{build_provider, parse_provider};
 use crate::session_setup::{
@@ -86,7 +86,8 @@ pub(crate) async fn run_inline_mode(
         .await?;
 
     let session_manager =
-        talos_session::SessionManager::new().context("failed to initialize session manager")?;
+        talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+            .context("failed to initialize session manager")?;
     let display_name = workspace_display_name(&workspace_root);
     let workspace_root_str = canonical_workspace_root(&workspace_root);
     let session = resolve_session_for_workspace(
@@ -111,6 +112,7 @@ pub(crate) async fn run_inline_mode(
         permission_state.clone(),
     )
     .map_err(anyhow::Error::msg)?;
+    crate::mode_runtime::register_notebook(&mut registry, Some(session.id), &workspace_root)?;
     let mut agent = Agent::with_security_and_hooks(
         provider,
         registry,
@@ -134,7 +136,6 @@ pub(crate) async fn run_inline_mode(
     let mut runtime_skills =
         discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     apply_runtime_skills(&mut agent, &runtime_skills);
-    maybe_set_memory_provider(&mut agent, &config);
 
     if !cli.no_context {
         let context = ContextLoader::new(workspace_root.to_path_buf())
@@ -208,6 +209,18 @@ pub(crate) async fn run_inline_mode(
 
         let input = line.trim();
         if input.is_empty() {
+            continue;
+        }
+        if input.split_whitespace().next() == Some("/memory") {
+            println!(
+                "{}",
+                crate::memory_cli::local(
+                    session_manager.sessions_dir(),
+                    &(&session).into(),
+                    &workspace_root,
+                    input["/memory".len()..].trim()
+                )
+            );
             continue;
         }
         if input == "/quit" || input == "/exit" {
