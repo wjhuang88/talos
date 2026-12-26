@@ -122,3 +122,50 @@ profile composition. [PROMPT-001](../backlog/active/PROMPT-001-prompt-authority-
 supplies prompt authority. Neither closed owner is reopened. Verify the final
 symbol and dependency diff before closure. No unclassified live reference may
 remain.
+
+## Public symbol and table disposition
+
+This is the migration key for the exports of talos-memory/src/lib.rs at
+the baseline above. Rows naming store operations also cover the corresponding
+MemoryPersistence methods and the concrete delegation in storage_contracts.rs.
+MEM-012-B owns the live page operations. MEM-011 alone owns legacy reads.
+No external implementer should add a graph or scoring adapter.
+
+| Source | Symbol or contract | Successor or removal |
+|---|---|---|
+| consolidation.rs | SessionEpisode, MemoryCandidate, EpisodeExtractor::extract, RuleBasedExtractor::{new, with_max_candidates, default} | Remove after MEM-010. Current model chooses page writes. TLOG stays independent. |
+| consolidation.rs | AdmissionReason, AdmissionDecision, evaluate_admission, ConsolidationConfig, ConsolidationReport, consolidate_episodes | Retire without replacement. Keep is_sensitive_content as a safety check of both fields and migration input. |
+| entities.rs, types.rs | extract_entities, Entity, EntityKind | Remove extraction and linking. No page taxonomy. |
+| graph.rs, store.rs | GraphNode, GraphEdge, graph_upsert_node, graph_upsert_edge, graph_get_node | Remove graph writes and lookup. Source-only historical data. |
+| graph.rs, store.rs | AssociationResult, graph_recall | Remove expansion, weights and ranking. No automatic substitute. |
+| prompt.rs | MemoryPromptConfig, format_memory_prompt | Remove formatting. MEM-012-C delivers static guidance solely for a bound tool. |
+| store.rs, storage_contracts.rs | MemoryStore::{open, open_memory}, MemoryPersistence | Replace with scoped notebook access and isolated test profiles. No legacy schema initialization. |
+| types.rs, store.rs | MemoryItem, MemoryKind, insert | Replace with create or conditional page replacement. Keep stable page ID and revision. No confidence, contradiction or reinforcement state. |
+| types.rs, store.rs | EvidenceLink, insert_evidence | Replace detached evidence writes with minimal provenance in the same page transaction. A legacy link is only an inspection reference. |
+| types.rs, store.rs | RetrievalResult, retrieve, get | Use bounded explicit literal search and scope-bound read by ID, with no access bookkeeping. |
+| storage_contracts.rs | MemoryStore implementation of talos_core::storage_capability::LexicalSearch::search_text | Retire this unscoped adapter. Other consumers retain the core trait. |
+| types.rs, store.rs | MemoryStatus, memory_status, count | Replace with owner-only status and scoped counts. No model-wide count. |
+| types.rs, store.rs | RetentionCandidate, RetentionPolicy, retention_candidates | Retire score and age selection. Explicit revision-checked deletion only. |
+| store.rs | checkpoint_truncate, vacuum | Restrict maintenance to the live notebook. Never run against the source. |
+| types.rs | MemoryStoreError including Database | Preserve SQLite error conversion tested by sqlite-api-external or migrate this fixture with the incompatible release. No raw source text in tool errors. |
+| talos-agent/src/configuration.rs and lib.rs | Agent::set_memory_provider, memory_provider, MemoryProviderCallback | Remove registration, state and execution. Preserve advisory authority tests, replace prompt/assets.rs MEMORY_PROMPT placeholder with active tool guidance. |
+| talos-cli/src/mode_runtime.rs | maybe_set_memory_provider and set_memory_provider_for_path | Delete both and the cached store. Migrate all five call sites listed above. |
+| talos-runtime/src/local_storage.rs | LocalStorageProfile::{memory_db, memory_if_exists, memory_for_write} | Move consumers to a notebook location, read without creation and explicit enable. Restrict old location to inspection. |
+| talos-config/src/types.rs | Config::memory_prompt, MemoryPromptConfig::{enabled, max_items, max_chars} | Retire public field and re-export. Parse old input inertly, never derive write access. |
+| talos-cli/src/memory_cli.rs | MemoryCommand::{Consolidate, Retention, Status}, run_memory_command | Reject the first two with guidance. Route status and user controls to the shared notebook. |
+
+| Source table | Read-only import disposition |
+|---|---|
+| schema_version | Validate exactly one supported version. Never update it. |
+| memory_items | Reconcile each ID once. Preserve timestamps and content identity for verified imports. Reject prohibited material and quarantine uncertainty or conflicts. |
+| evidence_links | Check references against the source. Preserve links there, use only verified minimal references on a page. |
+| memory_fts and SQLite shadow tables | Ignore for recall and migration. No live query or index copy. |
+| entities, memory_entities | Preserve v2+ source associations only. No notebook counterpart. |
+| memory_graph_nodes, memory_graph_edges | Preserve v3 source topology only. No notebook traversal, import or score. |
+
+Also remove SystemPromptBuilder::with_memory_section and memory_section
+from talos-agent/src/prompt/builder.rs. Retire the memory_query plumbing
+in structured input, previews and ordinary turn preparation. Retain
+PromptContributionSource::Memory for advisory authority diagnostics in
+prompt/sections.rs. Do not use it to inject any page. Update the re-export
+in prompt.rs with the static guidance and exercise both preview paths.
