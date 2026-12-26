@@ -1,3 +1,5 @@
+[WEB-007-G](active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](../iterations/I420-browser-session.md) · In Progress / Claimed on merge of #1523. Verify an explicitly selected Linux Browser session. [Required reads](active/WEB-007-G-browser-session.md#required-reads).
+
 [COMPUTER-005](active/COMPUTER-005-gnu-musl-helper.md) / [I418](../iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
 [OHOS-001](active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](active/OHOS-001-build-support.md#required-reads).
