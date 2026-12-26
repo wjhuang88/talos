@@ -108,6 +108,18 @@ class Console:
         os.close(self.fd)
         self.home.cleanup()
 
+    def terminal_failure(self, marker, reason):
+        # Preserve the child for __exit__ and never include the terminal buffer.
+        try:
+            status = os.waitid(os.P_PID, self.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+        except OSError:
+            status = None
+        child = "CLI exit not observed"
+        if status is not None:
+            kind = "exit" if status.si_code == os.CLD_EXITED else "signal"
+            child = f"CLI {kind} {status.si_status}"
+        return RuntimeError(f"{reason} before {marker!r} ({child})")
+
     def expect(self, marker, seconds=35):
         deadline = time.monotonic() + seconds
         while marker not in self.buffer:
@@ -116,9 +128,12 @@ class Console:
                     f"timeout waiting for {marker!r}")
             try:
                 block = os.read(self.fd, 16384)
-            except OSError:
-                block = b""
-            require(block and len(self.buffer) < 65536, f"unexpected terminal end before {marker!r}")
+            except OSError as error:
+                raise self.terminal_failure(marker, f"terminal read failed with errno {error.errno}") from None
+            if not block:
+                raise self.terminal_failure(marker, "terminal EOF")
+            if len(self.buffer) >= 65536:
+                raise self.terminal_failure(marker, "terminal buffer limit reached")
             self.buffer += block.replace(b"\r", b"")
         text, self.buffer = self.buffer.split(marker, 1)
         check_display(text)
