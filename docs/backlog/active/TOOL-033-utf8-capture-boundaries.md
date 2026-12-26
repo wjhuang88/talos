@@ -1,6 +1,6 @@
 # TOOL-033 UTF-8 boundaries in truncated command output
 
-Status: In Progress
+Status: Review
 
 Source: [GitHub Issue #1517](https://github.com/wjhuang88/talos/issues/1517)
 
@@ -26,10 +26,10 @@ Product Story · No parent · [I419](../../iterations/I419-command-utf8.md)
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer requested delivery of #1516 and #1517 and delegated verified merges. Require independent technical, API and security review for the command and sandbox boundaries. Record the decision separately under the shared account. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-25 |
+| Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Confirm intact code points, exact omission counts, unchanged pipeline bytes and correct page offsets. |
 
-Ownership and activation take effect only on merge of [#1520](https://github.com/wjhuang88/talos/pull/1520) to main.
+[#1520](https://github.com/wjhuang88/talos/pull/1520) established ownership and activation on main at `b3cc93ff6`.
 
 ## Acceptance
 
@@ -56,3 +56,21 @@ Review the [report](https://github.com/wjhuang88/talos/issues/1517),
 [ADR-132](../../decisions/132-tool-output-continuation.md),
 [shell rendering](../../../crates/talos-tools/src/bash_tool.rs) and
 [exec rendering](../../../crates/talos-tools/src/exec_tool.rs).
+
+## Candidate on 2026-12-26
+
+The [capture buffer](../../../crates/talos-sandbox/src/command_stream.rs)
+keeps at most three omitted bytes beside each cut. It excludes a fragment
+from diagnostics only when the adjacent bytes establish a valid code point.
+The raw prefix passed to a downstream process stays unchanged. Malformed
+input remains visible. Shell and exec use the same boundaries for rendered
+ranges and byte loss.
+
+A local Linux CLI run over 400,000 copies of `中` changed the loss report
+from 151,424 to 151,428 bytes. Each 524,288-byte half displays 174,762
+whole characters. The [CLI test](../../../crates/talos-cli/tests/responses_agent.rs)
+checks the first page, both sides of the omission, the next page and the
+final stderr and status against the expected UTF-8 bytes. Tool previews
+and reads stay within 4,000 bytes. The marker file contains a single
+write. See [I419](../../iterations/I419-command-utf8.md) for the remaining
+cross-platform checks and review.

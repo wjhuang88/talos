@@ -277,6 +277,12 @@ talos permissions preflight --operation 'bash={"command":"cargo test"}'
 
 Compare `talos --version` and `talos --help` with the version you intended to run. Use `command -v talos` on macOS or Linux, or `where.exe talos` on Windows, to find other installations. A local build and the stable installer can coexist.
 
+**Why is command output truncated or garbled?**
+
+For long shell and `exec` results, Talos counts omitted source bytes, including any partial UTF-8 character at a cut. When a continuation is available, ask Talos to read more in the same turn. Each read checks permissions again and uses the retained report without rerunning the command. It cannot recover discarded bytes.
+
+On Windows, the foreground `powershell` tool uses UTF-8 for redirected PowerShell text. It stops before running the command if it cannot prepare the writers, including in restricted language modes. Set native tools to emit UTF-8 when possible. Raw bytes, other encodings and programs that replace the writers can still produce replacement characters. Check the exit code separately from stderr.
+
 **Why does the provider reject my request?**
 
 Check `talos config get model` and compare it with the active model in `/status`. Verify that the launching shell has the credential, that the account has model access, and that the gateway URL matches the protocol. Avoid posting your full config in a bug report.

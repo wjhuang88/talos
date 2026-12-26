@@ -150,24 +150,12 @@ impl ToolCleanupReceipt for CleanupReceipt {
 struct CancelOnDrop(Option<oneshot::Sender<()>>);
 
 #[derive(Default)]
-struct CapturedStream {
-    bytes: talos_sandbox::CommandStream,
-    total: usize,
-}
-#[derive(Default)]
 struct ToolCapture {
     #[cfg(feature = "windows-shell-test-observer")]
     stage: Option<Arc<std::sync::atomic::AtomicU8>>,
-    stdout: Mutex<CapturedStream>,
-    stderr: Mutex<CapturedStream>,
+    stdout: Mutex<talos_sandbox::CommandStream>,
+    stderr: Mutex<talos_sandbox::CommandStream>,
     timed_out: std::sync::atomic::AtomicBool,
-}
-#[cfg(feature = "shell")]
-pub(crate) struct ToolCommandOutput {
-    pub(crate) output: Output,
-    pub(crate) stdout_total: usize,
-    pub(crate) stderr_total: usize,
-    pub(crate) timed_out: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,9 +194,46 @@ impl Drop for CancelOnDrop {
 }
 
 impl OwnedCommandOperation {
+    /// Keep the original command-line admission even though the approved
+    /// source travels separately from the fixed UTF-8 setup on a finite pipe.
+    #[cfg(feature = "shell")]
+    pub(crate) async fn execute_powershell(
+        &self,
+        source: &str,
+        cwd: &std::path::Path,
+        deadline: Duration,
+        limit: usize,
+        memory: crate::process_memory::ProcessMemoryPolicy,
+    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
+        use std::os::windows::ffi::OsStrExt;
+
+        let program = super::resolve_windows_program("powershell.exe")?;
+        let options = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"];
+        let mut original: Vec<Vec<u16>> = vec![program.as_os_str().encode_wide().collect()];
+        original.extend(options.map(|option| option.encode_utf16().collect()));
+        let units: Vec<_> = source.encode_utf16().take(32_767).collect();
+        let len = units.len();
+        original.push(units);
+        super::windows_command_line::encode(&original)?;
+
+        let mut command = Self::tool_command(program, cwd, &Default::default())?;
+        command
+            .args(options)
+            .arg(include_str!("foreground.ps1").replace("__UNITS__", &len.to_string()));
+        self.execute_captured(
+            command,
+            Some(source.as_bytes().to_vec()),
+            deadline,
+            limit,
+            false,
+            memory,
+        )
+        .await
+    }
+
     /// Adapt shell-tool argv and inherited environment to the existing owned launcher.
     #[cfg(feature = "shell")]
-    // Keep each launch bound explicit at this adapter; both callers already resolve them.
+    // Keep each launch bound explicit at this adapter.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn execute_tool_command(
         &self,
@@ -221,10 +246,22 @@ impl OwnedCommandOperation {
         limit: usize,
         pipe_stdout: bool,
         memory: crate::process_memory::ProcessMemoryPolicy,
-    ) -> Result<ToolCommandOutput, CommandFailure> {
+    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
         let executable = super::resolve_windows_program(program)?;
+        let mut command = Self::tool_command(executable, cwd, environment)?;
+        command.args(args);
+        self.execute_captured(command, input, deadline, limit, pipe_stdout, memory)
+            .await
+    }
+
+    #[cfg(feature = "shell")]
+    fn tool_command(
+        executable: std::path::PathBuf,
+        cwd: &std::path::Path,
+        environment: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Command, CommandFailure> {
         let mut command = Command::new(executable);
-        command.args(args).current_dir(cwd).env_clear();
+        command.current_dir(cwd).env_clear();
         // Check overrides before Windows compares the keys or merges aliases.
         super::windows_environment::validate_overrides(environment)?;
         let dangerous = talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names();
@@ -237,17 +274,26 @@ impl OwnedCommandOperation {
             }
         }
         command.envs(environment);
+        Ok(command)
+    }
+
+    #[cfg(feature = "shell")]
+    async fn execute_captured(
+        &self,
+        command: Command,
+        input: Option<Vec<u8>>,
+        deadline: Duration,
+        limit: usize,
+        pipe_stdout: bool,
+        memory: crate::process_memory::ProcessMemoryPolicy,
+    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
         let capture = Arc::new(ToolCapture {
             #[cfg(feature = "windows-shell-test-observer")]
-            stage: crate::windows_shell_test_observer::for_workspace(cwd),
-            stdout: Mutex::new(CapturedStream {
-                bytes: talos_sandbox::CommandStream::new(limit, pipe_stdout),
-                total: 0,
-            }),
-            stderr: Mutex::new(CapturedStream {
-                bytes: talos_sandbox::CommandStream::new(limit, false),
-                total: 0,
-            }),
+            stage: command
+                .get_current_dir()
+                .and_then(crate::windows_shell_test_observer::for_workspace),
+            stdout: Mutex::new(talos_sandbox::CommandStream::new(limit, pipe_stdout)),
+            stderr: Mutex::new(talos_sandbox::CommandStream::new(limit, false)),
             ..Default::default()
         });
         let output = self
@@ -260,20 +306,15 @@ impl OwnedCommandOperation {
                 Some(capture.clone()),
             )
             .await?;
-        let stdout_total = capture
-            .stdout
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .total;
-        let stderr_total = capture
-            .stderr
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .total;
-        Ok(ToolCommandOutput {
-            output,
-            stdout_total,
-            stderr_total,
+        // The Job and all pipe workers have finished. Keep boundary evidence
+        // alongside the original bytes until each diagnostic is rendered.
+        let finish = |stream: &Mutex<talos_sandbox::CommandStream>| {
+            std::mem::take(&mut *stream.lock().unwrap_or_else(|e| e.into_inner())).finish()
+        };
+        Ok(talos_sandbox::CapturedCommand {
+            status: output.status,
+            stdout: finish(&capture.stdout),
+            stderr: finish(&capture.stderr),
             timed_out: capture.timed_out.load(std::sync::atomic::Ordering::SeqCst),
         })
     }
@@ -380,7 +421,7 @@ impl OwnedCommandOperation {
             environment,
             input.is_some(),
         )?;
-        // Only execute_tool_command supplies ToolCapture. Git and validation
+        // Only execute_captured supplies ToolCapture. Git and validation
         // also redirect streams, but retain their default console behavior.
         command.non_interactive_tool = capture.is_some();
         command.memory_bytes = memory_bytes;
@@ -441,9 +482,10 @@ async fn read(
             } else {
                 &capture.stderr
             };
-            let mut stream = stream.lock().unwrap_or_else(|e| e.into_inner());
-            stream.total = stream.total.saturating_add(count);
-            stream.bytes.push(&buffer[..count]);
+            stream
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(&buffer[..count]);
             continue;
         }
         remaining
@@ -567,7 +609,7 @@ async fn supervise(
             stderr,
         })
     };
-    let mut result: Result<Output, String> = tokio::select! {
+    let result: Result<Output, String> = tokio::select! {
         _ = &mut cancel => Err("Windows foreground execution cancelled".into()),
         result = tokio::time::timeout_at(deadline, collect) => match result {
             Ok(result) => result,
@@ -584,24 +626,6 @@ async fn supervise(
     let stdout_closed = finish_io(&mut stdout, stdout_joined, cleanup_deadline).await;
     let stderr_closed = finish_io(&mut stderr, stderr_joined, cleanup_deadline).await;
     let writer_closed = finish_io(&mut writer, writer_joined, cleanup_deadline).await;
-    if let (Some(capture), Ok(output)) = (&capture, &mut result) {
-        output.stdout = std::mem::take(
-            &mut capture
-                .stdout
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .bytes,
-        )
-        .into_bytes();
-        output.stderr = std::mem::take(
-            &mut capture
-                .stderr
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .bytes,
-        )
-        .into_bytes();
-    }
     if cleanup_error.is_some() || !stdout_closed || !stderr_closed || !writer_closed {
         // Preserve the failed boundary and execution outcome: an unconfirmed
         // pipe worker and an unconfirmed Job need different investigations.
