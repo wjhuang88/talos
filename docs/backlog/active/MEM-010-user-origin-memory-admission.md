@@ -86,3 +86,9 @@ Document the transition and remaining legacy rows under [ADR-161](../../decision
 ## Residual Destination
 
 Auditing or deleting existing assistant-derived rows requires a separate migration/inspection Story.
+
+## Local candidate
+
+Commit e010f650c rejects non-user episodes before ranking or deduplication.
+The five-role probe and all 72 memory tests passed. Existing databases may
+still contain old assistant rows. Keep this open through removal and review.

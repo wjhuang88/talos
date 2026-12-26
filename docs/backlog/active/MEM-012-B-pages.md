@@ -42,3 +42,9 @@ and limits in the SDK migration guide.
 ## Residual Destination
 
 Keep unverified acceptance here and in I421 with the next executable check.
+
+## Local candidate
+
+Scoped SQLite transactions, revocable consent, bounded Unicode navigation,
+CAS and replay rejection passed focused tests. Integration with the host,
+the legacy reader and final validation remains outstanding.

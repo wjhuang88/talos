@@ -44,3 +44,6 @@ pub use types::{
     Entity, EntityKind, EvidenceLink, MemoryItem, MemoryKind, MemoryStatus, MemoryStoreError,
     RetentionCandidate, RetentionPolicy, RetrievalResult,
 };
+
+/// Profile-bound global and session notebooks.
+pub mod notebook;

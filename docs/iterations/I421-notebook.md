@@ -79,3 +79,17 @@ and outstanding risks here and on the owning Story. Resume from the first
 incomplete item after verifying main, authorization and evidence. Synchronize
 the indexes, Board, matrix and Issues after owners. Completion requires
 existing implementation SHAs and separate closeout.
+
+## Local execution on 2026-12-26
+
+Claim #1525 merged at 9d43a1bb5 after independent review 8095435768
+and CI 51961706513. Use feat/i421-model-notebook. A five-role probe
+on the baseline admitted assistant and user. At e010f650c it admitted
+only user. The locked memory suite passed 72 tests. Existing rows were
+untouched. With the new page operations, 81 tests passed including
+separate profile roots, stale consent, concurrent updates, restart,
+literal Unicode search, aliases and transactional rollback. Clippy passed
+after replacing test unwraps. Resolve only the parent directory of the
+database to accommodate macOS /var while retaining NOFOLLOW on the leaf.
+Next verify v1–v3 handling before any host cutover. The maintainer also
+authorized at most 30 configured-model requests with synthetic data only.
