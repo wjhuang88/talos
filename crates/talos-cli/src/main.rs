@@ -14,6 +14,7 @@
 
 mod approval;
 mod background_projection;
+mod browser;
 mod bundle;
 mod clipboard_image;
 mod colors;
@@ -107,6 +108,11 @@ pub(crate) enum TalosCommand {
     Bundle {
         #[command(subcommand)]
         command: bundle::BundleCommand,
+    },
+    /// Run an explicitly selected, isolated Browser fixture.
+    Browser {
+        #[command(subcommand)]
+        command: browser::BrowserCommand,
     },
     /// Start or reconcile an explicitly authorized Computer session.
     Computer {
@@ -421,9 +427,11 @@ async fn main() -> std::process::ExitCode {
     use std::io::Write;
     use std::process::{ExitCode, Termination};
 
-    // Keep recording diagnostics bounded even when anyhow captures a backtrace.
-    match run_cli().await {
-        Err(error) if error.is::<talos_plugin::archive::ProtocolError>() => {
+    let cli = Cli::parse();
+    let browser = matches!(cli.command, Some(TalosCommand::Browser { .. }));
+    // Keep helper diagnostics bounded even when anyhow captures a backtrace.
+    match run_cli(cli).await {
+        Err(error) if browser || error.is::<talos_plugin::archive::ProtocolError>() => {
             let _ = writeln!(std::io::stderr().lock(), "Error: {error}");
             ExitCode::FAILURE
         }
@@ -431,8 +439,7 @@ async fn main() -> std::process::ExitCode {
     }
 }
 
-async fn run_cli() -> Result<()> {
-    let cli = Cli::parse();
+async fn run_cli(cli: Cli) -> Result<()> {
     let choices = &cli.session_languages.choices;
     if choices.len() > 2 || (choices.len() == 2 && choices[0].0 == choices[1].0) {
         anyhow::bail!("choose each installed language at most once");
@@ -449,6 +456,13 @@ async fn run_cli() -> Result<()> {
     // Subcommand dispatch (takes priority over flat flags)
     if let Some(TalosCommand::Bundle { command }) = &cli.command {
         return bundle::run(command.clone()).await;
+    }
+
+    if let Some(TalosCommand::Browser { command }) = &cli.command {
+        if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("browser")) {
+            anyhow::bail!("Browser sessions reject top-level options. Start with talos browser");
+        }
+        return browser::run(command.clone()).await;
     }
 
     if let Some(TalosCommand::Computer { command }) = &cli.command {
