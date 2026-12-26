@@ -41,11 +41,7 @@ def _is_allowlisted_document(path: str) -> bool:
         return True
     if path.startswith("docs/") and path.endswith(".md"):
         return True
-    if path.startswith("site/") and path.endswith(".html"):
-        return True
-    if path == ".github/workflows/ci.yml":
-        return False
-    return path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
+    return path.startswith("site/") and path.endswith(".html")
 
 
 def classify_name_status(payload: bytes) -> Classification:
@@ -163,6 +159,53 @@ def classify_repository(repo: Path, base_sha: str, head_sha: str) -> Classificat
     return blob_result or result
 
 
+KIT_INPUTS = {
+    "scripts/package_plugin_testkit.py", "scripts/plugin_testkit_required.sh",
+    "scripts/test_plugin_testkit_release.py", "scripts/verify_plugin_testkit_release.py",
+    "scripts/stage_release_artifacts.py", ".github/workflows/plugin-testkit.yml",
+    ".github/workflows/release.yml",
+}
+COMPUTER_INPUTS = {
+    "scripts/accept_computer_host.py", "crates/talos-cli/src/session_transition.rs",
+    "crates/talos-cli/src/tui_runtime_builder.rs", "crates/talos-cli/src/tui_bridge/bundles.rs",
+    "crates/talos-cli/src/bundle.rs", "crates/talos-cli/src/diagnostics.rs",
+    "crates/talos-tools/src/process_boundary.rs",
+}
+
+
+def extra_checks(paths: list[str]) -> dict[str, bool]:
+    """Choose the optional PR matrices using both sides of a rename."""
+    common = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci.yml",
+              "scripts/classify_ci_changes.py", "scripts/test_ci_change_classifier.py"}
+    all_checks = not paths or any(path in common or path.startswith(".cargo/") for path in paths)
+    kit = any(path in KIT_INPUTS or path.startswith((
+        "crates/talos-core/", "crates/talos-permission/", "crates/talos-text/",
+        "crates/talos-plugin/", "crates/talos-plugin-testkit/")) for path in paths)
+    computer = any(path in COMPUTER_INPUTS or (
+        path.startswith("crates/") and ("computer" in path or path.endswith("/Cargo.toml")
+        or path.startswith(("crates/talos-tools/src/process_boundary/native_inventory",
+                            "crates/talos-cli/src/bundle/transport", "crates/talos-plugin/src/archive"))))
+        for path in paths)
+    return {"testkit": all_checks or kit, "computer_host": all_checks or computer,
+            "checkpoint_full": all_checks or any(path.startswith("crates/") for path in paths)}
+
+
+def selected_checks(repo: Path, base: str, head: str) -> dict[str, bool]:
+    if SHA_PATTERN.fullmatch(base) and SHA_PATTERN.fullmatch(head):
+        try:
+            raw = subprocess.check_output(
+                ["git", "-C", str(repo), "diff", "--no-renames", "--name-only", "-z", f"{base}...{head}"],
+                timeout=30,
+            )
+            if raw.endswith(b"\0"):
+                paths = raw[:-1].decode().split("\0")
+                if all(path and path.isprintable() and "\\" not in path for path in paths):
+                    return extra_checks(paths)
+        except (OSError, UnicodeError, subprocess.SubprocessError):
+            pass
+    return extra_checks([])
+
+
 def _write_github_output(path: Path, result: Classification) -> None:
     safe_reason = result.reason.replace("\r", " ").replace("\n", " ")
     with path.open("a", encoding="utf-8") as output:
@@ -183,6 +226,12 @@ def main() -> int:
     result = classify_repository(args.repo, args.base, args.head)
     if args.github_output is not None:
         _write_github_output(args.github_output, result)
+        checks = selected_checks(args.repo, args.base, args.head)
+        with args.github_output.open("a", encoding="utf-8") as output:
+            fixture = "full" if checks.pop("checkpoint_full") else "compact"
+            print(f"checkpoint_fixture={fixture}", file=output)
+            for name, selected in checks.items():
+                print(f"{name}={str(selected).lower()}", file=output)
     route = "full" if result.full_validation else "reduced"
     print(f"CI change classification: {route} ({result.reason})")
     return 0
