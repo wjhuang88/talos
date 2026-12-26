@@ -20,6 +20,7 @@
 //! - `network`: fetch, HTTP, browser-page, and web-search tools.
 //! - `image`: validated image reading; also enables `file-read`.
 //! - `code-intelligence`: symbol tools backed by tree-sitter grammars.
+//! - `browser-helper`: explicitly select one isolated Browser fixture on Linux x86_64.
 //! - `computer`: host admission for explicitly supplied desktop executors.
 //! - `computer-helper`: supervise a local Computer process on Linux, Windows and macOS.
 //!   Selection matches the host by default. A Linux GNU host on x86_64 or aarch64
@@ -84,6 +85,7 @@ pub mod image_validation;
     feature = "shell",
     feature = "git",
     all(windows, feature = "project-management"),
+    all(target_os = "linux", feature = "browser-helper"),
     all(
         any(target_os = "linux", target_os = "macos", windows),
         feature = "computer-helper"

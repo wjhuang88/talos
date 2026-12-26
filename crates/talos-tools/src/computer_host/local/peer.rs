@@ -6,9 +6,11 @@ use crate::process_boundary::computer::Child;
 use crate::process_boundary::{
     apply_process_hardening, isolate_terminal_input, signal_process_group,
 };
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+use std::io;
 #[cfg(unix)]
 use std::{
-    fs, io,
+    fs,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
     process::Stdio,
 };
@@ -24,30 +26,6 @@ use tokio::{
 
 const CLEANUP: Duration = Duration::from_secs(1);
 type Result<T> = std::result::Result<T, ()>;
-
-/// Check the existing embedding process before spawning. Embedders must not
-/// concurrently introduce inheritable descriptors during this operation.
-#[cfg(target_os = "linux")]
-fn private_descriptors() -> io::Result<()> {
-    for entry in fs::read_dir("/proc/self/fdinfo")? {
-        let entry = entry?;
-        if matches!(entry.file_name().as_encoded_bytes(), b"0" | b"1" | b"2") {
-            continue;
-        }
-        let info = match fs::read_to_string(entry.path()) {
-            Ok(info) => info,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error),
-        };
-        let flags = info
-            .lines()
-            .find_map(|line| u32::from_str_radix(line.strip_prefix("flags:")?.trim(), 8).ok());
-        if flags.is_none_or(|flags| flags & libc::O_CLOEXEC as u32 == 0) {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-    }
-    Ok(())
-}
 
 #[cfg(target_os = "macos")]
 fn protect_descriptors(command: &mut Command) -> io::Result<()> {
@@ -182,7 +160,8 @@ impl Peer {
             isolate_terminal_input(&mut command, true);
             apply_process_hardening(&mut command);
             #[cfg(target_os = "linux")]
-            private_descriptors().map_err(|_| "Computer requires private file descriptors.")?;
+            crate::process_boundary::private_descriptors()
+                .map_err(|_| "Computer requires private file descriptors.")?;
             if !target.app.live() {
                 return Err("The selected application or session changed before startup.");
             }

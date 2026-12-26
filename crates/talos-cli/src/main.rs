@@ -14,6 +14,7 @@
 
 mod approval;
 mod background_projection;
+mod browser;
 mod bundle;
 mod clipboard_image;
 mod colors;
@@ -421,9 +422,17 @@ async fn main() -> std::process::ExitCode {
     use std::io::Write;
     use std::process::{ExitCode, Termination};
 
-    // Keep recording diagnostics bounded even when anyhow captures a backtrace.
-    match run_cli().await {
-        Err(error) if error.is::<talos_plugin::archive::ProtocolError>() => {
+    // Preserve the existing positional prompt "browser", including options
+    // after the prompt. Only an explicit session or help needs the extra grammar.
+    let (cli, browser) = browser::parse(std::env::args_os()).unwrap_or_else(|error| error.exit());
+    let is_browser = browser.is_some();
+    let result = match browser {
+        Some(command) => browser::run(command).await,
+        None => run_cli(cli).await,
+    };
+    // Keep helper diagnostics bounded even when anyhow captures a backtrace.
+    match result {
+        Err(error) if is_browser || error.is::<talos_plugin::archive::ProtocolError>() => {
             let _ = writeln!(std::io::stderr().lock(), "Error: {error}");
             ExitCode::FAILURE
         }
@@ -431,8 +440,7 @@ async fn main() -> std::process::ExitCode {
     }
 }
 
-async fn run_cli() -> Result<()> {
-    let cli = Cli::parse();
+async fn run_cli(cli: Cli) -> Result<()> {
     let choices = &cli.session_languages.choices;
     if choices.len() > 2 || (choices.len() == 2 && choices[0].0 == choices[1].0) {
         anyhow::bail!("choose each installed language at most once");
