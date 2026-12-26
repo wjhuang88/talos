@@ -91,8 +91,8 @@ impl ResponsesStreamState {
             "response.output_item.done" => self.output_item_done(event),
             "response.completed" => self.completed(event),
             "response.incomplete" => self.incomplete(event),
-            "response.failed" => self.response_error(event, event_type),
-            "error" => self.top_level_error(event),
+            "response.failed" => self.terminal_error("OpenAI Responses response.failed"),
+            "error" => self.terminal_error("OpenAI Responses error"),
             _ => Vec::new(),
         }
     }
@@ -268,8 +268,10 @@ impl ResponsesStreamState {
             return self.finish_success(StopReason::MaxTokens, response_usage(response));
         }
 
-        let detail = reason.unwrap_or("unknown reason");
-        self.terminal_error(format!("OpenAI Responses response.incomplete: {detail}"))
+        self.terminal_error(match reason {
+            Some("content_filter") => "OpenAI Responses response.incomplete: content_filter",
+            _ => "OpenAI Responses response.incomplete",
+        })
     }
 
     fn finish_success(
@@ -285,24 +287,6 @@ impl ResponsesStreamState {
         }
         outputs.push(agent(AgentEvent::TurnEnd { stop_reason, usage }));
         outputs
-    }
-
-    fn response_error(&mut self, event: &Value, event_type: &str) -> Vec<ResponsesStreamOutput> {
-        let response = event.get("response").unwrap_or(event);
-        let message = nested_error_message(response).unwrap_or_else(|| event_type.to_string());
-        self.terminal_error(format!("OpenAI Responses {event_type}: {message}"))
-    }
-
-    fn top_level_error(&mut self, event: &Value) -> Vec<ResponsesStreamOutput> {
-        let message = nested_error_message(event)
-            .or_else(|| {
-                event
-                    .get("message")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            })
-            .unwrap_or_else(|| "unknown streaming error".to_string());
-        self.terminal_error(format!("OpenAI Responses error: {message}"))
     }
 
     fn terminal_error(&mut self, message: impl Into<String>) -> Vec<ResponsesStreamOutput> {
@@ -386,18 +370,6 @@ fn u32_field(value: &Value, field: &str) -> u32 {
         .and_then(Value::as_u64)
         .map(|value| u32::try_from(value).unwrap_or(u32::MAX))
         .unwrap_or_default()
-}
-
-fn nested_error_message(value: &Value) -> Option<String> {
-    value
-        .get("error")
-        .and_then(|error| {
-            error
-                .get("message")
-                .and_then(Value::as_str)
-                .or_else(|| error.as_str())
-        })
-        .map(str::to_string)
 }
 
 #[cfg(test)]
@@ -640,6 +612,34 @@ mod tests {
             AgentEvent::Error { message } if message.contains("before a terminal event")
         ));
         assert!(state.finish_eof().is_empty());
+    }
+
+    #[test]
+    fn responses_stream_error_discards_upstream_diagnostics() {
+        for (event, expected) in [
+            (
+                json!({"type":"response.failed","response":{"error":{"message":"fixture-only"}}}),
+                "OpenAI Responses response.failed",
+            ),
+            (
+                json!({"type":"error","message":"fixture-only"}),
+                "OpenAI Responses error",
+            ),
+            (
+                json!({"type":"error","error":"fixture-only"}),
+                "OpenAI Responses error",
+            ),
+            (
+                json!({"type":"response.incomplete","response":{"incomplete_details":{"reason":"fixture-only"}}}),
+                "OpenAI Responses response.incomplete",
+            ),
+        ] {
+            let mut state = ResponsesStreamState::new();
+            assert!(
+                matches!(single_agent(state.apply(&event)), AgentEvent::Error { message } if message == expected)
+            );
+            assert!(state.finish_eof().is_empty());
+        }
     }
 
     #[test]
