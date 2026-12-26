@@ -29,6 +29,45 @@ class ObserverTests(unittest.TestCase):
         path.write_text(self.entry + events + (self.end if end else ""))
         return observe_traces([path], self.binary)
 
+    def test_effect_shapes_stay_unresolved_and_private(self):
+        fd = "746</memfd:PRIVATE (deleted)>"
+        events = (f'memfd_create(""..., MFD_CLOEXEC|MFD_ALLOW_SEALING) = {fd}\n'
+                  f'write({fd}, ""..., 98765) = 98765\n'
+                  f'fcntl({fd}, F_ADD_SEALS, F_SEAL_WRITE|F_SEAL_SEAL) = 0\n'
+                  f'mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, {fd}, 0) = 0xabcd\n')
+        path = self.root / "trace.1"
+        path.write_text(self.entry + events + self.end)
+        raw = observe_traces([path], self.binary)
+        kwargs = dict(before="/a", after="/a")
+        plain = observe_with_provenance([path], self.binary, **kwargs)
+        self.assertNotIn("unresolved_effect_shapes", plain)
+        got = observe_with_provenance([path], self.binary, named_case=CASES[1], **kwargs)
+        self.assertEqual({k: got[k] for k in raw}, raw)
+        self.assertEqual(got["fixed_fixture_quota_disposition"]["unresolved"], raw["unexpected_categories"])
+        self.assertEqual({r["shape"] for r in got["unresolved_effect_shapes"]},
+                         {"write-memfd-shape", "private-memfd-shape", "add-seals-memfd-shape", "sealable-create"})
+        self.assertNotRegex(json.dumps(got), "PRIVATE|746|98765|abcd")
+
+    def test_effect_near_misses(self):
+        from observe_search_wasm import effect_shape, EFFECT_KEYS
+        for fd in ("4</tmp/memfd:name>", "4</memfd:x>junk", "4</memfd:x/y>"):
+            self.assertEqual(effect_shape(EFFECT_KEYS[3], f'{fd}, ""..., 9', "-1 EPERM (PRIVATE)"),
+                             ("unknown", "denied"))
+        self.assertEqual(effect_shape(EFFECT_KEYS[3], '4</memfd:x>, ""..., 9', "3"),
+                         ("write-memfd-shape", "partial"))
+
+    def test_effect_count_drift(self):
+        path = self.root / "trace.1"
+        path.write_text(self.entry + 'memfd_create(""..., 0) = -1 EPERM (PRIVATE)\n' + self.end)
+
+        def drop(*args, **kwargs):
+            kwargs.pop("on_effect", None)
+            return observe_traces(*args, **kwargs)
+
+        with patch("observe_search_wasm.observe_traces", side_effect=drop):
+            with self.assertRaisesRegex(InvalidObservation, "^provenance-replay-invalid$"):
+                observe_with_provenance([path], self.binary, before="/a", after="/a", named_case=CASES[1])
+
     def test_rejects_missing_trace_and_truncated_exit(self):
         with self.assertRaises(InvalidObservation):
             observe_traces([], self.binary)

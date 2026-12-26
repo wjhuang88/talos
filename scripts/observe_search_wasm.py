@@ -484,8 +484,50 @@ def classify(name, args, executable, count, output_paths=(), result=None, contro
     return "unclassified"
 
 
+EFFECT_KEYS = ("memfd_create:unclassified", "mmap:unclassified",
+               "fcntl:unsafe-fd-control", "write:filesystem-mutation")
+MEMFD_SHAPE = r"[0-9]+</memfd:[A-Za-z0-9_.-]{1,249}(?: \(deleted\))?>"
+
+
+def effect_shape(key, args, result):
+    """Lexical telemetry only. No descriptor identity or acceptance inference."""
+    denied = re.fullmatch(r"-1 [A-Z][A-Z0-9_]*(?: \([^\r\n]*\))?", result)
+    outcome = "denied" if denied else "unknown"
+    operation = "unknown"
+    if key == EFFECT_KEYS[0]:
+        if re.fullmatch(MEMFD_SHAPE, result):
+            outcome = "returned-memfd-shape"
+        if re.fullmatch(r'""\.\.\., MFD_CLOEXEC\|MFD_ALLOW_SEALING', args):
+            operation = "sealable-create"
+    elif key == EFFECT_KEYS[1]:
+        match = re.fullmatch(r"(?:NULL|0x[0-9a-f]+), [0-9]+, PROT_[A-Z_]+(?:\|PROT_[A-Z_]+)*, "
+                             r"(MAP_PRIVATE|MAP_SHARED)(?:\|MAP_FIXED)?, " + MEMFD_SHAPE +
+                             r", (?:0|0x[0-9a-f]+)", args)
+        if match:
+            operation = "private-memfd-shape" if match[1] == "MAP_PRIVATE" else "shared-memfd-shape"
+        if re.fullmatch(r"0x[0-9a-f]+", result):
+            outcome = "mapped"
+    elif key == EFFECT_KEYS[2]:
+        if re.fullmatch(MEMFD_SHAPE + r", F_ADD_SEALS, F_SEAL_[A-Z_]+(?:\|F_SEAL_[A-Z_]+)*", args):
+            operation = "add-seals-memfd-shape"
+        elif re.fullmatch(MEMFD_SHAPE + r", F_GET_SEALS", args):
+            operation = "get-seals-memfd-shape"
+        if re.fullmatch(r"[0-9]+(?: \(seals [A-Z_|]+\))?", result):
+            outcome = "returned"
+    elif key == EFFECT_KEYS[3]:
+        match = re.fullmatch(MEMFD_SHAPE + r', "(?:[^"\\\r\n]|\\.)*"(?:\.\.\.)?, ([0-9]{1,20})', args)
+        if match:
+            operation = "write-memfd-shape"
+            if re.fullmatch(r"[0-9]{1,20}", result):
+                if int(result) == int(match[1]):
+                    outcome = "complete"
+                elif int(result) < int(match[1]):
+                    outcome = "partial"
+    return operation, outcome
+
+
 def observe_traces(files, executable, *, control=False, output_paths=(), control_dir=None,
-                   private_root=None, on_unexpected=None):
+                   private_root=None, on_unexpected=None, on_effect=None):
     require(bool(files), "missing-trace")
     require(len(files) <= 128, "too-many-tracees")
     counts = Counter()
@@ -604,6 +646,8 @@ def observe_traces(files, executable, *, control=False, output_paths=(), control
                 unexpected_categories[f"{name}:{category}"] += 1
                 if on_unexpected is not None and category == "unclassified" and name in PROVENANCE_CALLS:
                     on_unexpected(name, args, result)
+                if on_effect is not None and f"{name}:{category}" in EFFECT_KEYS:
+                    on_effect(f"{name}:{category}", args, result)
         require(ended and pending is None, "missing-normal-trace-exit")
     require(total > 0 and counts["initial-exec"] == 1 and initial_tid is not None, "missing-initial-exec")
     require(initial_tid not in children and tids == children | {initial_tid}, "incomplete-tracee-inventory")
@@ -633,6 +677,11 @@ def observe_with_provenance(files, executable, *, before, after, control=False,
         if named_case is not None:
             require(candidates is not None, "quota-membership-unavailable")
 
+        effects = Counter()
+
+        def collect_effect(key, args, result):
+            effects[(key, *effect_shape(key, args, result))] += 1
+
         def collect(name, args, result):
             row = provenance_row(name, args, result, candidates)
             require(row is not None, "provenance-row-invalid")
@@ -642,7 +691,7 @@ def observe_with_provenance(files, executable, *, before, after, control=False,
 
         replay = observe_traces(files, executable, control=control, output_paths=output_paths,
                                 control_dir=control_dir, private_root=replay_root,
-                                on_unexpected=collect)
+                                on_unexpected=collect, on_effect=collect_effect if named_case is not None else None)
         require(root == replay_root and original == replay, "provenance-replay-drift")
         summary = redacted_provenance_summary(rows.elements(), original["unexpected_categories"])
         remaining = Counter(original["unexpected_categories"])
@@ -651,12 +700,20 @@ def observe_with_provenance(files, executable, *, before, after, control=False,
         remaining.subtract(reviewed)
         disposition = {"reviewed": dict(sorted(reviewed.items())),
                        "unresolved": dict(sorted((key, count) for key, count in remaining.items() if count))}
+        if named_case is not None:
+            for key in EFFECT_KEYS:
+                require(sum(n for row, n in effects.items() if row[0] == key) == remaining[key],
+                        "effect-count-drift")
     except Exception:
         # Never propagate an exception containing raw trace or snapshot text.
         raise InvalidObservation("provenance-replay-invalid") from None
     result = {**original, "redacted_provenance": summary}
     if named_case is not None:
         result["fixed_fixture_quota_disposition"] = disposition
+        if effects:
+            result["unresolved_effect_shapes"] = [
+                dict(category=k, shape=s, outcome=o, count=n)
+                for (k, s, o), n in sorted(effects.items())]
     return result
 
 
