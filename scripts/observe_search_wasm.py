@@ -510,10 +510,22 @@ def effect_details(key, args, result):
             fd = match[2]
             detail = "private" if match[1] == "MAP_PRIVATE" else "shared"
     elif key == EFFECT_KEYS[2]:
-        match = re.fullmatch(EFFECT_FD + r", (F_GET_SEALS|F_ADD_SEALS, F_SEAL_[A-Z_]+(?:\|F_SEAL_[A-Z_]+)*)", args)
+        match = re.fullmatch(EFFECT_FD + r", (F_GETFD|F_GETFL|F_GET_SEALS|F_ADD_SEALS, F_SEAL_[A-Z_]+(?:\|F_SEAL_[A-Z_]+)*)", args)
         if match:
             fd = match[1]
-            detail = "get-seals" if match[2] == "F_GET_SEALS" else "add-seals"
+            command = match[2]
+            if command == "F_GETFD":
+                detail = "getfd-cloexec" if result == "0x1 (flags FD_CLOEXEC)" else "getfd-other"
+            elif command == "F_GETFL":
+                detail = "getfl"
+            elif command == "F_GET_SEALS":
+                detail = "get-seals"
+            else:
+                seals = command.removeprefix("F_ADD_SEALS, ").split("|")
+                expected = {"F_SEAL_GROW", "F_SEAL_SHRINK", "F_SEAL_WRITE", "F_SEAL_SEAL"}
+                detail = "add-seals"
+                if result == "0" and len(seals) == 4 and set(seals) == expected:
+                    detail = "four-seals-returned-zero"
     elif key == EFFECT_KEYS[3]:
         match = re.fullmatch(EFFECT_FD + r', ""(?:\.\.\.)?, ([0-9]{1,20})', args)
         if match:

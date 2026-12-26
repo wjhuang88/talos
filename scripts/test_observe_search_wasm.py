@@ -66,6 +66,35 @@ class ObserverTests(unittest.TestCase):
                          {"fd-returned", "full-write", "add-seals", "get-seals", "private"})
         self.assertNotRegex(json.dumps(got), "wasm-memory-image|817|8192|abcd")
 
+    def test_fcntl_diagnostics_never_dispose(self):
+        fd = "817</memfd:wasm-memory-image>(deleted)"
+        seals = "F_SEAL_SEAL|F_SEAL_SHRINK|F_SEAL_GROW|F_SEAL_WRITE"
+        events = (f"fcntl({fd}, F_GETFD) = 0x1 (flags FD_CLOEXEC)\n"
+                  f"fcntl({fd}, F_ADD_SEALS, {seals}) = 0\n")
+        raw = self.receipt(events)
+        got = observe_with_provenance([self.root / "trace.1"], self.binary,
+                                      before="/a", after="/a", named_case=CASES[1])
+        self.assertEqual(got["fixed_fixture_quota_disposition"]["unresolved"], {"fcntl:unsafe-fd-control": 2})
+        self.assertEqual({k: got[k] for k in raw}, raw)
+        self.assertEqual({r["detail"] for r in got["unresolved_effect_shapes"]},
+                         {"four-seals-returned-zero", "getfd-cloexec"})
+        self.assertNotRegex(json.dumps(got), "817|wasm-memory-image|F_SEAL|FD_CLOEXEC")
+
+    def test_fcntl_diagnostic_near_misses(self):
+        from observe_search_wasm import EFFECT_KEYS, effect_details
+        def detail(command, result):
+            return effect_details(EFFECT_KEYS[2], "3</memfd:x>(deleted), " + command, result)[1]
+        result = "0x1 (flags FD_CLOEXEC)"
+        self.assertEqual(detail("F_GETFL", result), "getfl")
+        self.assertEqual(detail("F_GETFD", result + " extra"), "getfd-other")
+        for cmd in ("F_GETFDX", "F_SETFD, F_GETFD", 'F_SETFL, "F_GETFD"'):
+            self.assertEqual(detail(cmd, result), "unknown")
+        base = "F_ADD_SEALS, F_SEAL_WRITE|F_SEAL_SHRINK|F_SEAL_GROW"
+        full = base + "|F_SEAL_SEAL"
+        for cmd in (base, full + "|F_SEAL_WRITE", full + "|F_SEAL_EXEC", base + "|F_SEAL_WRITE"):
+            self.assertEqual(detail(cmd, "0"), "add-seals")
+        self.assertEqual(detail(full, "-1 EPERM (Denied)"), "add-seals")
+
     def test_effect_detail_boundaries(self):
         from observe_search_wasm import effect_details, EFFECT_KEYS
         for fd in ("1</memfd:x>(deleted)junk", "1</memfd:x", "1</tmp/<x>>", "1</memfd:x>..."):

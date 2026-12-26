@@ -112,3 +112,7 @@ Implemented only that wiring: original parse has optional private root output af
 ### I417 descriptor telemetry follow-up (2026-12-27)
 
 [CI #6268](https://github.com/wjhuang88/talos/actions/runs/51913223431/job/160504241784) on e7b48e9a passed the other 17 jobs. The second case still had 12 unresolved events. Two creation calls had sealable flags, but the previous patterns could not identify their returned descriptors. Preserve prior counts and add fixed annotation and operation labels only. Independent design and exact script review cleared isolated diagnostic execution only. Local parser regressions passed 46/46. Keep the original stop rule, live delegation NO-GO and I417 active pending fresh evidence, review, CI and CAS.
+
+### I417 fcntl diagnostic (2026-12-27)
+
+[CI #6279](https://github.com/wjhuang88/talos/actions/runs/51981654831/job/160720966901) retained all 12 unresolved events in case two. Ten had the image marker and two fcntl calls remained unidentified. Compare exact F_GETFD / F_GETFL forms and distinguish a zero return for exactly four requested seals. See [strace 6.8](https://github.com/strace/strace/blob/v6.8/src/fcntl.c) and [Wasmtime 48.0.1](https://github.com/bytecodealliance/wasmtime/blob/v48.0.1/crates/wasmtime/src/runtime/vm/sys/unix/vm.rs). Labels cannot establish descriptor continuity. Local tests passed 48/48. No change to CI orchestration, acceptance or live delegation NO-GO. I417 remains active pending evidence and independent review.
