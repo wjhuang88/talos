@@ -34,7 +34,7 @@ class ReleaseAssets(unittest.TestCase):
             package(self.source / name / next(iter(members)))
 
     def reject(self, kit=False):
-        with self.assertRaises((OSError, ValueError, tarfile.TarError, zipfile.BadZipFile)):
+        with self.assertRaises((EOFError, OSError, ValueError, tarfile.TarError, zipfile.BadZipFile)):
             stage(self.source, self.dest, kit)
         self.assertFalse(self.dest.exists())
 
@@ -64,6 +64,24 @@ class ReleaseAssets(unittest.TestCase):
                 package(path, filename="wrong")
                 self.reject()
                 package(path)
+        stage(self.source, self.dest, False)
+        self.assertEqual({p.name for p in self.dest.iterdir()}, set(CLI.values()))
+
+    def test_reject_truncated_or_corrupt_gzip_before_staging(self):
+        archives = list(self.source.glob("*/*.tar.gz"))
+        self.assertEqual(len(archives), 4)
+        for path in archives:
+            original = path.read_bytes()
+            for kind in ("truncated", "crc", "size"):
+                with self.subTest(asset=path.name, damage=kind):
+                    data = bytearray(original)
+                    if kind == "truncated":
+                        del data[-8:]
+                    else:
+                        data[-8 if kind == "crc" else -4] ^= 1
+                    path.write_bytes(data)
+                    self.reject()
+                    path.write_bytes(original)
         stage(self.source, self.dest, False)
         self.assertEqual({p.name for p in self.dest.iterdir()}, set(CLI.values()))
 

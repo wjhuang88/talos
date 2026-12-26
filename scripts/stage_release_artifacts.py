@@ -1,5 +1,6 @@
 """Validate separate Actions downloads before any file enters the release directory."""
 import argparse
+import gzip
 from pathlib import Path
 import shutil
 import stat
@@ -43,10 +44,14 @@ def check_cli(path):
             if archive.testzip() is not None:
                 raise ValueError(f"corrupt CLI in {path.name}")
     else:
-        with tarfile.open(path, "r:gz") as archive:
-            member, = archive
-            if member.name != "talos" or not member.isreg() or not member.size or not member.mode & 0o111:
-                raise ValueError(f"invalid CLI in {path.name}")
+        with gzip.open(path, "rb") as stream:
+            with tarfile.open(fileobj=stream, mode="r:") as archive:
+                member, = archive
+                if member.name != "talos" or not member.isreg() or not member.size or not member.mode & 0o111:
+                    raise ValueError(f"invalid CLI in {path.name}")
+            # Tar stops at its end marker. Read to gzip EOF to check the CRC and size.
+            while stream.read(1024 * 1024):
+                pass
 
 
 def stage(source, dest, kit):
