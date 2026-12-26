@@ -1,6 +1,6 @@
 # TOOL-033 UTF-8 boundaries in truncated command output
 
-Status: Review
+Status: Complete
 
 Source: [GitHub Issue #1517](https://github.com/wjhuang88/talos/issues/1517)
 
@@ -16,7 +16,7 @@ Product Story · No parent · [I419](../../iterations/I419-command-utf8.md)
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-033 render UTF-8 safely at bounded shell and exec capture gaps and verify source loss, rendered ranges and continuation |
@@ -24,8 +24,8 @@ Product Story · No parent · [I419](../../iterations/I419-command-utf8.md)
 | Source Issue | #1517 |
 | Governance Claim PR | #1520 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested delivery of #1516 and #1517 and delegated verified merges. Require independent technical, API and security review for the command and sandbox boundaries. Record the decision separately under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | The [independent reviews](https://github.com/wjhuang88/talos/pull/1522#issuecomment-8084955105) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1522#issuecomment-8084969837) cover `d22575dc9` on main. All 12 applicable checks passed. |
+| Implementation PR | #1522 |
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Confirm intact code points, exact omission counts, unchanged pipeline bytes and correct page offsets. |
 
@@ -72,5 +72,20 @@ whole characters. The [CLI test](../../../crates/talos-cli/tests/responses_agent
 checks the first page, both sides of the omission, the next page and the
 final stderr and status against the expected UTF-8 bytes. Tool previews
 and reads stay within 4,000 bytes. The marker file contains a single
-write. See [I419](../../iterations/I419-command-utf8.md) for the remaining
-cross-platform checks and review.
+write. See [I419](../../iterations/I419-command-utf8.md#verified-merge) for the
+cross-platform results.
+
+## Verified merge
+
+Completion Commit: af1c393f618d1d6a8cfa0c7f8e1dbaca10d68c5a
+
+[#1522](https://github.com/wjhuang88/talos/pull/1522) preserved 349,524 complete characters and reported 151,428
+omitted bytes for the 1,200,000-byte sample. A separate local comparison
+covered 706,680 capture cases. Malformed source bytes still produce a
+replacement character. The [Windows CLI](https://github.com/wjhuang88/talos/actions/runs/51888436529/job/160425234367) and
+[macOS preflight](https://github.com/wjhuang88/talos/actions/runs/51888436529/job/160435863968) passed the real command and continuation test.
+
+The [Linux terminal runs](../../iterations/I419-command-utf8.md#verified-merge)
+verified both the unmodified raw pipeline prefix and the shorter text
+projection. A denied page or an invalid offset did not execute the
+command again. Output budgets did not change.

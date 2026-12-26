@@ -1,6 +1,6 @@
 # I419 Preserve command text through capture and display
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-25
 > Planned objective: Preserve valid UTF-8 in redirected PowerShell text and bounded shell and exec diagnostics.
 > MVP deliverable: A Talos CLI run showing Chinese output and error text, intact truncated text, correct byte loss and usable continuation.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I419 validate command text from the foreground shell and exec through the CLI and bounded model output |
@@ -17,8 +17,8 @@
 | Source Issue | #1516 and #1517 |
 | Governance Claim PR | #1520 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested delivery of #1516 and #1517 and delegated verified merges. Require independent technical, API and security review for the command and sandbox boundaries. Record the decision separately under the shared account. |
-| Implementation PR | Not started |
+| Authorization Evidence | The [independent reviews](https://github.com/wjhuang88/talos/pull/1522#issuecomment-8084955105) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1522#issuecomment-8084969837) cover `d22575dc9` on main. All 12 applicable checks passed. |
+| Implementation PR | #1522 |
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Close each Story against its own acceptance and merged implementation evidence. |
 
@@ -87,8 +87,43 @@ UTF-8 character or replayed the command. A local comparison of 43 commands
 on PowerShell 7.7.1 matched the unwrapped exit codes. That comparison
 cannot establish Windows PowerShell 5.1 behavior.
 
-Run both governance checks, the locked workspace preflight, MSVC checks
-including tests and native CI. Review the same-host Windows byte evidence
-and the actual CLI round before acceptance. Require independent technical,
-API and security review of the submitted commit. Both issues remain open
-until the merged implementation and evidence are recorded.
+The candidate required both governance checks, the locked workspace
+preflight, MSVC checks including tests, native CI, a same-host Windows
+comparison, a real CLI round and independent technical, API and security
+review. Keep both issues open until their evidence reaches main.
+
+## Verified merge
+
+Completion Commit: af1c393f618d1d6a8cfa0c7f8e1dbaca10d68c5a
+
+[#1522](https://github.com/wjhuang88/talos/pull/1522) merged `d22575dc9452a403b3f01793ff97cf5227e836fb` on 2026-12-26.
+Both parents and tree `6dfad9aca9229ea5d48a872e69a2c1991f443c51` matched
+the pre-merge calculation. The [workflow](https://github.com/wjhuang88/talos/actions/runs/51888436529)
+passed 12 applicable checks on attempt 2. Linux locked
+preflight passed 6,364 unfiltered tests. The pinned MSVC cross-checks
+included tests. Both governance checks passed with two prior Search warnings.
+
+- [Windows](https://github.com/wjhuang88/talos/actions/runs/51888436529/job/160425234367) recorded the same-host 5.1 control and UTF-8
+  candidate in [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md#verified-merge).
+  The normal exit and direct-child timeout walkthrough passed.
+  `shell_utf8_preview_and_continuation_through_real_cli` approved one
+  command and four reads. The byte ranges were
+  `0..3742`, `524602..528346`, `528346..532090`, `1048960..1049025` of 1,049,025.
+  The marker showed one execution. Each tool preview stayed within
+  4,000 bytes. The OpenAI adapter can prepend its existing error label.
+- In a private Linux TUI, `exec cat source` omitted 9,234 of 42,000
+  source bytes. Three authorized reads matched the rendered report.
+  In a separate `cat source | wc -c` pipeline the consumer received all
+  32,768 captured bytes. The display retained 32,766 whole-character
+  bytes. See [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md#verified-merge).
+- The [first macOS attempt](https://github.com/wjhuang88/talos/actions/runs/51888436529/job/160425234358)
+  passed the CLI test and later failed the unchanged durable fork
+  recovery assertion. Zero intents retired after lock drop where one
+  was expected. The isolated Linux test and [macOS rerun](https://github.com/wjhuang88/talos/actions/runs/51888436529/job/160435863968)
+  passed. The log does not distinguish lock contention from a storage
+  error. Keep the [existing diagnostic follow-up](../tasks/2026-11-08-tool-routing-guidance.md#remote-verification-and-residual)
+  with session recovery. No assertions or deadlines changed.
+
+Separate the measured writer encoding, raw capture and rendered report
+when diagnosing future output issues. Revert the affected change through
+review for a regression. No background or release behavior changed.
