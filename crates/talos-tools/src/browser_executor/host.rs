@@ -149,7 +149,7 @@ impl BrowserLifecycleHandle {
 pub struct BrowserHost<E: BrowserExecutor> {
     identity: Arc<()>,
     context: BrowserContext,
-    executor: E,
+    pub(super) executor: E,
     generation: Arc<AtomicU64>,
     synchronized_generation: u64,
     changed: Arc<tokio::sync::Notify>,

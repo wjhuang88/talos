@@ -1,4 +1,4 @@
-//! Shared non-interactive process boundary for command tools.
+//! Shared process boundary for command tools and explicitly selected helpers.
 
 #[cfg(unix)]
 mod memory_evidence;
@@ -23,6 +23,7 @@ pub(crate) mod computer;
 
 #[cfg(any(
     all(feature = "shell", not(windows)),
+    all(target_os = "linux", feature = "browser-helper"),
     all(
         any(target_os = "linux", target_os = "macos"),
         feature = "computer-helper"
@@ -58,6 +59,34 @@ use talos_core::background_job::{
     BackgroundOutputStream, BackgroundProcessEvent, BackgroundProcessExit, LaunchedBackgroundJob,
 };
 
+/// Check the existing embedding process before spawning. Embedders must not
+/// concurrently introduce inheritable descriptors during this operation.
+#[cfg(all(
+    target_os = "linux",
+    any(feature = "computer-helper", feature = "browser-helper")
+))]
+pub(crate) fn private_descriptors() -> std::io::Result<()> {
+    use std::{fs, io};
+    for entry in fs::read_dir("/proc/self/fdinfo")? {
+        let entry = entry?;
+        if matches!(entry.file_name().as_encoded_bytes(), b"0" | b"1" | b"2") {
+            continue;
+        }
+        let info = match fs::read_to_string(entry.path()) {
+            Ok(info) => info,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        let flags = info
+            .lines()
+            .find_map(|line| u32::from_str_radix(line.strip_prefix("flags:")?.trim(), 8).ok());
+        if flags.is_none_or(|flags| flags & libc::O_CLOEXEC as u32 == 0) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+    }
+    Ok(())
+}
+
 /// Prevents a foreground tool child from competing with Talos for terminal input.
 ///
 /// Pipeline callers may explicitly request a piped stdin. Every other child receives EOF. On
@@ -65,6 +94,7 @@ use talos_core::background_job::{
 /// opening Talos's controlling terminal through `/dev/tty`.
 #[cfg(any(
     all(feature = "shell", not(windows)),
+    all(target_os = "linux", feature = "browser-helper"),
     all(
         any(target_os = "linux", target_os = "macos"),
         feature = "computer-helper"
@@ -105,7 +135,7 @@ pub(crate) fn isolate_terminal_input(cmd: &mut Command, pipe_stdin: bool) {
     )
 ))]
 pub(crate) fn apply_process_hardening(cmd: &mut Command) {
-    apply_resource_hardening(cmd, 2_u64 * 1024 * 1024 * 1024, false, None);
+    apply_resource_hardening(cmd, Some(2_u64 * 1024 * 1024 * 1024), false, None);
 }
 
 #[cfg(all(unix, feature = "shell", test))]
@@ -113,7 +143,7 @@ pub(crate) fn apply_memory_hardening(
     cmd: &mut Command,
     policy: crate::process_memory::ProcessMemoryPolicy,
 ) {
-    apply_resource_hardening(cmd, policy.bytes(), policy.is_explicit(), None);
+    apply_resource_hardening(cmd, Some(policy.bytes()), policy.is_explicit(), None);
 }
 
 #[cfg(all(unix, feature = "shell"))]
@@ -124,22 +154,39 @@ pub(crate) fn apply_memory_hardening_with_evidence(
     // Caller must retain this reader until synchronous spawn returns, then collect
     // evidence and drop Command. In particular, macOS send requires a live peer.
     let (reader, writer) = memory_evidence::MemoryEvidence::prepare()?;
-    apply_resource_hardening(cmd, policy.bytes(), policy.is_explicit(), Some(writer));
+    apply_resource_hardening(
+        cmd,
+        Some(policy.bytes()),
+        policy.is_explicit(),
+        Some(writer),
+    );
     Ok(reader)
+}
+
+/// ADR-160. The fixed renderer inherits both address-space limits unchanged.
+/// No command, policy field or Computer helper can select this path.
+#[cfg(all(target_os = "linux", feature = "browser-helper"))]
+pub(crate) fn apply_browser_hardening(cmd: &mut Command) {
+    apply_resource_hardening(cmd, None, false, None);
 }
 
 #[cfg(unix)]
 fn apply_resource_hardening(
     cmd: &mut Command,
-    memory_bytes: u64,
+    memory_bytes: Option<u64>,
     explicit: bool,
     evidence: Option<std::os::unix::net::UnixStream>,
 ) {
-    let c_names: Vec<std::ffi::CString> =
+    // Browser already supplies a closed environment. Avoid any post-fork
+    // environment mutation in that path (ADR-160).
+    let c_names: Vec<std::ffi::CString> = if memory_bytes.is_some() {
         talos_sandbox::hardening::ProcessHardening::dangerous_env_var_names()
             .into_iter()
             .map(|name| std::ffi::CString::new(name).expect("valid environment variable name"))
-            .collect();
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     // SAFETY: this closure runs post-fork/pre-exec and performs only the ADR-007-authorized,
     // async-signal-safe environment and rlimit operations. ADR-098 additionally permits
@@ -157,8 +204,13 @@ fn apply_resource_hardening(
                 };
                 // Some Unix targets reject one of these advisory limits (for example
                 // RLIMIT_AS on macOS); preserve the existing best-effort foreground behavior.
-                let _ = libc::setrlimit(resource, &rlim as *const _);
+                if libc::setrlimit(resource, &rlim as *const _) != 0 && memory_bytes.is_none() {
+                    return Err(std::io::Error::last_os_error());
+                }
             }
+            let Some(memory_bytes) = memory_bytes else {
+                return Ok(());
+            };
             let mut inherited = libc::rlimit {
                 rlim_cur: 0,
                 rlim_max: 0,
@@ -262,6 +314,7 @@ impl BackgroundProcessControl for UnixProcessGroupControl {
 
 #[cfg(any(
     all(unix, feature = "shell"),
+    all(target_os = "linux", feature = "browser-helper"),
     all(
         any(target_os = "linux", target_os = "macos"),
         feature = "computer-helper"

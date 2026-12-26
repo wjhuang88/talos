@@ -9,6 +9,7 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [features]
+browser-helper = ["network", "dep:jsonschema", "dep:libc", "dep:rustix", "rustix/event", "rustix/process", "dep:talos-plugin", "dep:talos-sandbox", "dep:tempfile", "dep:tokio-util", "tokio/io-util", "tokio/process", "tokio/rt"]
 computer-helper = ["computer", "dep:windows-sys", "dep:objc2-core-graphics", "dep:objc2-core-foundation", "tokio/fs", "dep:libc", "dep:talos-sandbox", "tokio/io-util", "tokio/process", "tokio/rt", "dep:talos-plugin", "dep:tempfile", "dep:uuid", "dep:rustix", "rustix/process"]
 computer = ["dep:image", "dep:tokio-util", "tokio/macros", "tokio/sync", "tokio/time"]
 windows-shell-test-observer = ["shell"]
@@ -73,6 +74,7 @@ coding = [
 ]
 
 [dependencies]
+jsonschema = { version = "0.58.6", default-features = false, optional = true }
 talos-plugin = { version = "0.12.0-preview.5", path = "../talos-plugin", features = ["archive"], optional = true }
 tempfile = { version = "3", optional = true }
 rmcp = { version = "=3.15.0", default-features = false, optional = true }

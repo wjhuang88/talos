@@ -10,7 +10,7 @@ use super::{
 /// Exact browser permission resource derived only from trusted host state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserPermissionResource {
-    binding: super::ticket::InvocationBinding,
+    pub(super) binding: super::ticket::InvocationBinding,
     /// Exact operation being authorized.
     pub operation: BrowserOperation,
     /// Exact operation-family target, including independently verified origins where required.
