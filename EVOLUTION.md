@@ -5,6 +5,18 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-26 - Test null values separately from missing keys
+
+- The first [Browser fixture](docs/iterations/I420-browser-session.md) frame tree passed Serde and failed schema validation. Its root has a required parent field whose value is null.
+- With schemars 1.2.2, `#[schemars(required)]` removed the null branch of the optional type. Generating the field schema with `Option::<T>::json_schema` preserves that branch. The matching Serde field still requires the key.
+- The [fixture tests](crates/talos-tools/src/browser_executor/local/fixture/tests.rs) now check both the valid null and the missing key for each parent and for the nullable failure operation.
+
+## 2026-12-26 - Own the child before registering async pipes
+
+- [I420](docs/iterations/I420-browser-session.md) review found two late failure points. Tokio 1.53.1 can fail during [pipe registration](https://docs.rs/tokio/1.53.1/src/tokio/process/unix/mod.rs.html) after OS spawn. Starting a [blocking worker](https://docs.rs/tokio/1.53.1/src/tokio/runtime/blocking/pool.rs.html) in a destructor can panic if the system cannot create a thread.
+- The [Browser peer](crates/talos-tools/src/browser_executor/local/peer.rs) reserves cleanup capacity before staging, holds the standard child through async registration and signals the group before reaping on abort.
+- The [ownership tests](crates/talos-tools/src/browser_executor/local/peer/tests.rs) cover failed registration, a lost cleanup receiver, input-only disconnect and abnormal exit. Require a separate cleanup receipt before reporting success.
+
 ## 2026-12-26 - Check command bytes before decoding
 
 - [I419](docs/iterations/I419-command-utf8.md) found two ways to get garbled text. A writer can emit a different encoding even for short output. Bounded capture can cut perfectly valid UTF-8.

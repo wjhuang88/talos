@@ -1,6 +1,6 @@
 # WEB-007-G Local Browser package session
 
-Status: In Progress
+Status: Review
 
 Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 · Parent [WEB-007](WEB-007-optional-managed-browser-tool-core.md)
@@ -23,7 +23,7 @@ Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
 
-Ownership and activation take effect only on merge of [#1523](https://github.com/wjhuang88/talos/pull/1523) to main.
+[Claim #1523](https://github.com/wjhuang88/talos/pull/1523) activated this work on main at `6e26c9214370f602351a81ccf82480dbf876e22e`.
 
 ## Goal and boundary
 
@@ -106,3 +106,29 @@ the broader requirements and any unresolved host acceptance on #452.
   [WEB-005](WEB-005-browser-session-continuity-research.md),
   [TOOL-014](TOOL-014-conditional-tool-backends.md) and
   [producer B1–B6](https://github.com/wjhuang88/talos-plugins/blob/28dd973b32b965fa3e15c9c3b8abd99fc5e0a7d7/docs/backlog/active/browser.md).
+
+## Installed candidate on 2026-12-26
+
+[Host verification](../../../crates/talos-plugin/src/archive/native.rs) at
+`8916c8ff3`, the [adapter](../../../crates/talos-tools/src/browser_executor/local.rs)
+at `0768f6a02` and the [CLI](../../../crates/talos-cli/src/browser/session.rs)
+at `4c64e865319ad130322d2b19d2503f45991f95db` implement the opt-in route.
+The [producer](https://github.com/wjhuang88/talos-plugins/commit/a6564cfe1b9aa87a63021e5eb7950aa9cee9db9a)
+supplied the backend. The regular TBND SHA-256 is
+`3acdfc651254bed054868e5444893be3ca4b8c434533ccd2e1ea27d38dc637a7`.
+See [I420 installed evidence](../../iterations/I420-browser-session.md#installed-evidence)
+for the four digests, exact host commands, versions, checks and limitations.
+
+Using the [terminal sequence](../../reference/I295-BROWSER-HOST-MIGRATION.md#click-and-verify)
+on Linux x86_64 GNU with Chrome 159.0.8154.112, refusal left every counter at
+zero. Approving the cross-origin child, its sibling and the root in that order
+advanced only the selected counter each time. Wrong-frame and consumed
+references produced no request. The three fault builds distinguished a
+replaced or changed-origin document from a lost click reply. Termination
+and staging cleanup were observed on controlled paths. After abrupt CLI
+death only a verified empty staging directory needed removal. The
+[producer checks](../../iterations/I420-browser-session.md#independent-installed-checks)
+covered the running image, private pipes, namespaces and profile unmount.
+Local workspace preflight passed. Keep this Story in Review for exact
+candidate CI, independent reviews and integration. Keep broader browser use
+under #452.

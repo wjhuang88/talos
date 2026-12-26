@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [160: Local Browser session](160-browser-session.md) | Accepted on merge of #1523 | [I420](../iterations/I420-browser-session.md) limits the explicitly selected Browser package to five isolated operations. |
+| [160: Local Browser session](160-browser-session.md) | Accepted / #1523 | [I420](../iterations/I420-browser-session.md#installed-evidence) verifies five isolated operations through an explicitly selected [local Browser package](../reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session). |
 | [159: Linux GNU helper selection](159-computer-gnu-musl.md) | Accepted on merge of #1513 | [I418](../iterations/I418-computer-gnu-musl.md) adds explicit static musl selection to the embedding API. |
 | [158: Computer platforms](158-computer-platforms.md) | Accepted in #1493 | [I413](../iterations/I413-computer-platforms.md) extends the managed local session to Windows and macOS. |
 | [156: TUI Computer](156-tui-computer.md) | Accepted in #1488 | [I412](../iterations/I412-tui-computer.md) limits acquisition and execution to an explicitly selected session. |

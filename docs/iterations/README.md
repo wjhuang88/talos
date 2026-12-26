@@ -1,4 +1,4 @@
-[I420](I420-browser-session.md) / [WEB-007-G](../backlog/active/WEB-007-G-browser-session.md) · #452. Active / Claimed on merge of #1523. Verify a local Browser action and cleanup.
+[I420](I420-browser-session.md) / [WEB-007-G](../backlog/active/WEB-007-G-browser-session.md) · #452. Review / Claimed under #1523. [Installed Browser actions and cleanup](I420-browser-session.md#installed-evidence) verified locally.
 
 [I419](I419-command-utf8.md) / [TOOL-032](../backlog/active/TOOL-032-windows-powershell-output.md) / [TOOL-033](../backlog/active/TOOL-033-utf8-capture-boundaries.md) · #1516 and #1517. **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. Verified redirected Windows text and retained UTF-8 byte ranges.
 
