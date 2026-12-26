@@ -22,7 +22,7 @@
 | Governance Claim PR | #1523 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1526 |
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
 
@@ -295,3 +295,111 @@ At main `b02d3bb3e` the #1524 documentation claim preserved both owner
 blobs. Keep the notebook claim and other actors separate. Next obtain
 independent technical, security and API reviews and CI for the exact
 candidate before a separate merge decision. Keep #452 open.
+
+### Revised installed candidate
+
+The [first reviews](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8093001859)
+requested changes at `e09a9e490`. The first [macOS run](https://github.com/wjhuang88/talos/actions/runs/51935467647/job/160575119757)
+also reported `Busy` in the existing signed uninstall test. The log
+does not identify a lock holder. [#1445](https://github.com/wjhuang88/talos/pull/1445)
+owns the separate signed store work. Keep the initial results above as
+historical evidence. The following verification uses the revision in
+[#1526](https://github.com/wjhuang88/talos/pull/1526).
+
+- The original host accepted `2.0000000000000001` as v2. With
+  `69bd20320`, the [original carrier](../../crates/talos-core/src/tool/browser_arguments.rs)
+  records exact unsigned integer evidence using the existing serde_json
+  1.0.151 raw value feature. The syntax and replay views stay separate
+  from semantic checks. Two raw ingress, nine request and admission,
+  and 20 provider tests passed. Valid `2.0` and `2e0` are accepted.
+- The first CLI rejected `--mock -p browser`. With `f6eff9954`, a
+  single word remains a positional prompt even with following flags.
+  Only the explicit session command enters the fixture. The parser
+  regression, three Browser and two Computer entry tests passed.
+- The original PTY accepted an inherited ignored SIGCHLD and a dropped
+  call at an exhausted Tokio budget left the helper live. The revised
+  [session](../../crates/talos-tools/src/browser_executor/local.rs)
+  refuses automatic reaping via SIG_IGN before staging and drops the
+  peer on interruption from the first poll. The [host](../../crates/talos-tools/src/browser_executor/host.rs)
+  consumes at delegation. The [peer](../../crates/talos-tools/src/browser_executor/local/peer.rs)
+  checks expiry immediately before a single nonblocking write.
+  A test that reaps its own synthetic child first confirms that the
+  signal callback never runs and cleanup reports failure.
+
+Before updating the inventory, independent read-only review at
+`f6eff9954` plus the working tree approved the new Browser blobs
+`7464e7682ca4c5abb9c1c994bcb180ee3e028b6f` (peer) and
+`6d540a549e52fc53e4139d43bbd0294bf46a4901` (session).
+All 16 fingerprints were recomputed, including the unchanged Computer
+and shared sources. Only those two entries changed. The inventory tests
+passed, as did 94 isolated Browser tests and strict Clippy. All four
+I295 commands passed including the external host and the Runtime tests.
+
+The revised CLI source is `0ec1b09d7822952020fe3f46109e904df66c7959`.
+Use the [same commands and four inputs](#installed-evidence) and a
+fresh installation directory. The same Linux x86_64 host, Rust 1.99.0,
+Chrome 159.0.8154.112 and bubblewrap 0.13.1 were used.
+
+| Revised installation | SHA-256 |
+|---|---|
+| Talos GNU CLI | `3ae1a1abf9c771a67392094b19795b632d96bf8b12b5bf871769f402bbfa4089` |
+| Talos Test Kit | `c778c3f45da378bc5138ef22392942a8fe2e58e095f9ba6c91af4d133d37bd59` |
+| Independent plugin team GNU CLI | `73c7650b769fe2f6ceac3399f7fcf3a515218afe4d1a201a004e5b4d8a7a8304` |
+| Independent plugin team musl CLI | `8929ef79d2308812536d146c0906cbc400b1b35af2d9bc638c2bf83e06f7412e` |
+
+The two local inspectors matched for every archive. The PTY with
+`--check-timeouts` passed both 120-second limits, the new SIGCHLD
+and fractional version cases, all 32 approved calls, refusals and
+cleanup checks. The frame counts again went from 0/0/0 to 0/0/1,
+0/1/1 and 1/1/1. Replacement and changed origin returned confirmed
+refusal. Lost reply and interruption after dispatch stayed unknown.
+The original independent driver passed all nine cases on the GNU CLI.
+
+[Plugin #191](https://github.com/wjhuang88/talos-plugins/pull/191)
+merged the [extended driver](https://github.com/wjhuang88/talos-plugins/blob/422e3e48d95651f0abab91f56bbb434b309bad69/browser/qualification/installed.py).
+Its [build instructions](https://github.com/wjhuang88/talos-plugins/blob/422e3e48d95651f0abab91f56bbb434b309bad69/docs/tasks/browser-extraction.md#b6-first-installed-run-on-2026-12-26)
+describe the first installation. For this revision the producer
+separately reported fresh GNU and musl installations of `0ec1b09d7`
+passing all nine scenarios, 19 numeric cases, ten additional cases,
+two forced exits and the host PTY with timeouts. Their external Rust
+caller also checked revocation, wrong authorization, dropping calls and
+120-second expiry. An abrupt exit can still leave an empty staging
+directory. Verify its identity and the exit of the associated processes
+before removal. No general Browser activation or distribution.
+
+The Talos GNU installation also passed all nine cases with a clean
+checkout of plugin `422e3e48d95651f0abab91f56bbb434b309bad69`.
+In particular, all 16 other v2 operations received
+`UnsupportedOperation` without a prompt or pipe activity. Both private
+pipe directions, running images, separate namespaces, profile unmount
+and sampled process exit passed. Use the same `B5` and `BIN` variables
+with `WITNESS` at that revision and the actual CLI digest.
+
+```sh
+python3 -B "$WITNESS/browser/qualification/installed.py" "$B5" \
+  --talos "$BIN/talos" --chromium /opt/google/chrome/chrome \
+  --talos-sha256 3ae1a1abf9c771a67392094b19795b632d96bf8b12b5bf871769f402bbfa4089
+```
+
+Repeated locked checks passed for 76 archive tests, 94 Browser tests,
+24 Computer tests, the standalone Computer feature, all five CLI entry
+tests, the parser regression and the signed uninstall test on Linux.
+Strict Clippy passed for the archive, isolated Browser adapter, CLI
+binary and affected entry tests. Retain the earlier CLI test lint
+and Search claim warnings separately. Recheck macOS in candidate CI.
+
+The producer also verified the Talos installation above. Their external
+Rust caller exhausted the Tokio scheduling budget before the first
+delegation. Pipe observations recorded a write on normal resumption and
+no request write after drop, cancellation or resumption after 121 seconds.
+They confirmed cleanup in each case. Both rebuilt hosts and our GNU
+installation refused an inherited ignored SIGCHLD.
+
+The Windows MSVC cross-check above passed again with tests included.
+This verifies compilation only. On Linux, `./scripts/release_preflight.sh`
+passed in 23m06s with the same caps, 25,601 memory high events and no OOM.
+The 178 unfiltered summaries totalled 6,396 passes and the same one
+I324 child fixture exercised by its parent. Workspace check, strict
+Clippy, the Runtime SDK fixtures and external SQLite check passed.
+Next require fresh reviews, CI and a separate integration decision
+for this revision. Keep #452 open.

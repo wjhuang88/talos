@@ -142,7 +142,9 @@ Type the displayed eight-character code to approve setup once. Press
 Enter alone to decline. Setup starts only the verified helper. Approving
 the first tab list starts one Chromium with a fresh profile, private
 DevTools pipe and isolated test pages. Use the terminal directly. Redirected
-streams and top-level provider options are refused.
+streams and top-level provider options are refused. Use the full
+`browser session` command. A single word such as `talos -p browser`
+continues to send an ordinary prompt to the configured provider.
 
 ### Click and verify
 
@@ -188,9 +190,14 @@ a fresh setup and new approvals.
 Enable `talos-tools/browser-helper` and use
 [`browser_executor::local::LocalBrowser`](../../crates/talos-tools/src/browser_executor/local.rs)
 with Tokio I/O and time enabled. Prevent concurrent creation of inheritable
-descriptors and external reaping of the helper. After setup consent, call
+descriptors and external reaping of the helper. Leave SIGCHLD stable
+and disable automatic child reaping (SIG_IGN and SA_NOCLDWAIT). Selection
+refuses an ignored SIGCHLD. The host must exclude competing waiters
+and SA_NOCLDWAIT throughout the session. After setup consent, call
 `select` with the trusted paths, digest and a cancellation token. Pass the
 original JSON string to `prepare` and inspect the returned resource.
+The version must equal 2 exactly. The spellings `2.0` and `2e0` are valid.
+A fractional number that would round to 2 receives no challenge.
 Monitor `disconnected()` during approval. Call `discard` on refusal. Only
 after exact approval use `ExactBrowserPermissionEvaluator::for_resource`
 and `evaluate` for this invocation, then await `execute_prepared` once.

@@ -1,4 +1,4 @@
-[WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md) · Review / Claimed under #1523. Verified local frame clicks, refusal and shutdown on Linux x86_64. [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
+[WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md) · Review / Claimed under #1523. Verified local frame clicks, refusal and shutdown on Linux x86_64 GNU and musl in [#1526](https://github.com/wjhuang88/talos/pull/1526). [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
 
 [COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 

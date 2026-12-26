@@ -58,6 +58,12 @@ Other Talos paths acquire no new runtime requirement.
 filesystem, reviewed helper, system installation and libraries. Reject
 inheritable descriptors beyond standard streams. The embedding process
 must also prevent concurrent creation of new inheritable descriptors.
+Reserve exclusive reaping of the helper and keep the SIGCHLD disposition
+stable through shutdown. Exclude SIG_IGN and SA_NOCLDWAIT. Linux can
+[preserve ignored signals across exec](https://man7.org/linux/man-pages/man2/execve.2.html).
+Before staging, reject ignored SIGCHLD or a missing
+[SigIgn mask](https://man7.org/linux/man-pages/man5/proc_pid_status.5.html).
+The mask cannot establish the absence of SA_NOCLDWAIT or competing waiters.
 Protect against malformed packages, requests, stale references and
 protocol failures. A native helper runs with the operator's privileges.
 Process supervision cannot confine arbitrary hostile native code. The
@@ -114,8 +120,14 @@ except `tab-list`, `frame-tree`, `snapshot`, `click` and `read` before
 asking for an operation grant. Only an affirmative decision for the exact
 host-derived resource may authorize one dispatch. Bind tab, top origin,
 frame origin, frame, snapshot and element where applicable. Recheck at
-dispatch. A decline, expired 120-second ticket or known stale target
-produces no call. A disconnected peer invalidates pending approval.
+dispatch. Preserve exact integer evidence from the original JSON tokens.
+Consume the ticket on the first executor poll and check expiry at
+the private pipe. The five commands use fixed fields and bounded private
+references. Each outbound frame fits one nonblocking
+[atomic pipe write](https://man7.org/linux/man-pages/man7/pipe.7.html)
+of at most Linux PIPE_BUF bytes. Reject a larger outbound frame or
+failed write without retry. A decline, expired 120-second ticket or
+known stale target produces no call. A disconnected peer invalidates pending approval.
 Refuse request 33 before approval. Generic network permission,
 workspace trust, setup and prior decisions grant nothing.
 
@@ -150,7 +162,11 @@ Suppress late results and report any uncertain click as
 `IndeterminateExecution` with `unknown`. Never replay, reopen, retarget or switch executors. The
 counter and profile are disposable. There is no durable business action
 to recover. Terminate the owned group before reaping its leader on
-abort, bound the wait and report unconfirmed cleanup. The helper must
+abort. Use [waitid with WNOWAIT](https://man7.org/linux/man-pages/man2/wait.2.html)
+to confirm ownership before signalling, following the
+[supervisor pattern](082-sandbox-command-cancellation-ownership.md).
+If ownership cannot be confirmed, suppress signals and further waits
+on that numeric ID. Bound the wait and report unconfirmed cleanup. The helper must
 terminate its isolated subtree on loss of its parent. Check temporary
 directory cleanup on controlled exits. An abrupt host death can leave
 private staging files for the operator to remove after checking exit. Withdraw the

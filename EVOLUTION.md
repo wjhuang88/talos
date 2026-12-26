@@ -5,6 +5,12 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-26 - Check the first poll and the original number before dispatch
+
+- In [I420](docs/iterations/I420-browser-session.md), an exhausted Tokio 1.53.1 [cooperative budget](https://docs.rs/tokio/1.53.1/tokio/task/coop/) let `select!` yield before the first executor poll. Dropping that future left the helper running. The [regression](crates/talos-tools/src/browser_executor/local/peer/tests.rs) now checks process exit and staging cleanup before shutdown. Guard the whole invocation and check approval expiry at delegation and at the write.
+- Parsing `2.0000000000000001` through a floating-point value erased its fractional part. Preserve the original [number token](crates/talos-core/src/tool/browser_arguments.rs) for integer validation. Test neighboring fractions alongside valid decimal and exponent forms, then [check the terminal](scripts/accept_browser_host.py) for zero prompts and dispatches.
+- Linux can inherit an ignored SIGCHLD. Reject that setting before staging, and verify that losing the child disables numeric signals permanently. [ADR-160](docs/decisions/160-browser-session.md) records what the embedder must still guarantee.
+
 ## 2026-12-26 - Test null values separately from missing keys
 
 - The first [Browser fixture](docs/iterations/I420-browser-session.md) frame tree passed Serde and failed schema validation. Its root has a required parent field whose value is null.

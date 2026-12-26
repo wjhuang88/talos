@@ -19,7 +19,7 @@ Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 | Governance Claim PR | #1523 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
-| Implementation PR | Not started |
+| Implementation PR | #1526 |
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
 
@@ -132,3 +132,25 @@ covered the running image, private pipes, namespaces and profile unmount.
 Local workspace preflight passed. Keep this Story in Review for exact
 candidate CI, independent reviews and integration. Keep broader browser use
 under #452.
+
+## Review corrections and repeated acceptance
+
+[PR #1526](https://github.com/wjhuang88/talos/pull/1526) supersedes
+the original installation with CLI source
+`0ec1b09d7822952020fe3f46109e904df66c7959`. The [revised evidence](../../iterations/I420-browser-session.md#revised-installed-candidate)
+records the two changed process blobs, protected review, both installation
+digests from the producer, local CLI and Test Kit, commands and limits.
+The [plugin #191 driver](https://github.com/wjhuang88/talos-plugins/pull/191)
+checked the original four B5 images. The producer repeated acceptance on
+GNU and musl. Talos repeated the PTY with both real timeouts and all nine
+producer scenarios, including zero pipe activity for 16 unsupported
+operations.
+
+Decimal versions close to 2 receive no approval. A single `browser`
+prompt keeps its original meaning. Dropping an invocation at the first
+scheduler yield now ends the helper. Losing child ownership disables
+numeric signals and returns an unconfirmed cleanup result. Keep the
+[embedding requirements](../../reference/I295-BROWSER-HOST-MIGRATION.md#embed-the-isolated-session)
+in force. The revised Linux workspace preflight passed with 6,396 tests.
+Remain in Review until the corrected revision passes independent review,
+all applicable CI and integration. The parent remains open.
