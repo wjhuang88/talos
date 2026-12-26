@@ -1,6 +1,6 @@
 # SEARCH-001-M2-C Independent external-effect observation
 
-Status: In Progress
+Status: Cancelled
 
 Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#1392](https://github.com/wjhuang88/talos/issues/1392).
 
@@ -8,7 +8,7 @@ Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Dot / GPT-6 |
 | Work Slice | SEARCH-001-M2-C independently observe external effects of bounded offline Search WASM probes |
@@ -17,8 +17,8 @@ Infrastructure Story under [SEARCH-001-M](SEARCH-001-M-provider-plugins.md) / [#
 | Governance Claim PR | #1509 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer, no second human approver. On 2026-12-25 at 10:16 UTC+08 the maintainer authorized #1509, claim-document and necessary review corrections, and parallel activation with I324, I340 and I363, conditional on exact-head CI, independent technical, API and security review and final ownership and head verification. Implementation merge requires a separate decision. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-25 |
+| Implementation PR | #1510 (excluded from delivery) |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Reproducible observation receipts, positive and negative controls, explicit limits and a disposition. Keep live delegation NO-GO. |
 
 Ownership and activation take effect only on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509) to main. See [I417](../../iterations/I417-search-offline-observation.md).
@@ -42,3 +42,11 @@ An independent observer can distinguish an actual attempted filesystem or networ
 ## Limits and recovery
 
 Test/evidence tooling only. A narrowly scoped separate CI job is permitted if required to reproduce the isolated offline observation; no broad CI gate changes, native helper, new loader, production or public ABI changes, real provider, network request, plugin install, receiving claim, or M3 activation. Do not modify the earlier owners or their accepted evidence. On failure stop safely, record the evidence gap, and revert only the isolated test tooling through review if necessary. Keep #1392, #624 and M2 open and the existing Auto and live-delegation NO-GO decisions unchanged.
+
+## Scope reduction on 2026-12-27
+
+The maintainer removed general syscall auditing from SEARCH. This cancels the I417 plan above and closes only its claim. Preserve the published acceptance baseline for historical review. The [#1510 experiment](https://github.com/wjhuang88/talos/pull/1510) is excluded from delivery. Commit `a7a474e7` removed the proposed job from that branch.
+
+[Run #6282](https://github.com/wjhuang88/talos/actions/runs/51984999257/job/160731701296) at `0c79adc4` passed the controls and first observation. The second assertion passed but 12 events remained unresolved (two creations, two writes, four descriptor controls and four private mappings). The labels did not prove object continuity. Five cases did not run. Independent isolation evidence remains inconclusive.
+
+I416 stays intact. SEARCH retains authorization, request and response contracts, budgets and cancellation. Any general confinement audit needs separate runtime or sandbox ownership. No receiving team is assigned here. M2, #1392 and #624 remain open. Live delegation stays NO-GO, Auto is unchanged and M3 is not activated.
