@@ -1,11 +1,12 @@
 # MEM-012: Model-managed global and session notebook
 
+**Status**: Complete
+
 | Field | Value |
 |---|---|
 | Story ID | MEM-012 |
 | Type | Memory / Transition |
 | Priority | P1 |
-| Status | Review |
 | Source | [GitHub Issue #475](https://github.com/wjhuang88/talos/issues/475) |
 | Selected Iteration | [I421](../../iterations/I421-notebook.md) |
 | Depends On | ADR-161, MEM-010 and MEM-011 |
@@ -14,7 +15,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Coordinate the notebook transition and verify removal of the legacy cognitive code and public API migration |
@@ -22,10 +23,10 @@
 | Source Issue | #475 |
 | Governance Claim PR | #1525 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8112231124) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8113029635) for `8e21c8290`. All 22 checks passed. |
+| Implementation PR | #1531 |
 | Last Updated | 2026-12-27 |
-| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+| Handoff / Release Condition | Acceptance verified on main in #1531. Release and personal migration remain separate. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
 
@@ -91,3 +92,21 @@ retains its own SQLite dependency. The [migration notice](../../releases/noteboo
 covers source compatibility and pins the removal to the next incompatible
 release. See [I421](../../iterations/I421-notebook.md) for validation and
 the remaining merge gates.
+
+## Verified merge
+
+Completion Commit: 6310b9a3cea881b2f7138b2c528f0b715b62f917
+
+The December replacement under ADR-161 is on main. The opt-in notebook
+has global and current-session books, explicit navigation and revision
+checks. The SDK accepts a host store. The previous extraction, ranking,
+graph and dynamic injection paths have been removed. See the
+[user guide](../../reference/NOTEBOOK.md), [SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md#replace-the-notebook-store-in-an-sdk-host)
+and [migration notice](../../releases/notebook-migration.md).
+The live probes demonstrated voluntary use with variable recall. Retain
+the source archive for pending reviews. No release or personal migration
+was performed. The incompatible API transition requires 0.13 or later.
+
+See [I421 validation](../../iterations/I421-notebook.md#verified-merge)
+for the [implementation](https://github.com/wjhuang88/talos/pull/1531) and
+[platform results](https://github.com/wjhuang88/talos/actions/runs/52058942542).

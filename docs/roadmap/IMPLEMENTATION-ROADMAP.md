@@ -2,8 +2,11 @@
 
 ## Notebook transition
 
-[I421](../iterations/I421-notebook.md) selects [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md)
-under #475 with #114 and #116. [ADR-161](../decisions/161-model-managed-notebook.md)
+[I421](../iterations/I421-notebook.md#verified-merge) completed [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md)
+under #475 with #114 and #116 in [#1531](https://github.com/wjhuang88/talos/pull/1531) at `6310b9a3c`.
+The opt-in [notebook](../reference/NOTEBOOK.md) supports global and session
+notes and a replaceable SDK store. The [API migration](../releases/notebook-migration.md)
+requires 0.13 or later. [ADR-161](../decisions/161-model-managed-notebook.md)
 replaces future cognitive injection, automatic admission and Reflection work.
 Preserve completed evidence and separate context, checkpoint and session plans.
 
