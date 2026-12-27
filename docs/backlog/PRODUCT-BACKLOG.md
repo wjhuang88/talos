@@ -6,6 +6,8 @@
 
 [COMPUTER-005](active/COMPUTER-005-gnu-musl-helper.md) / [I418](../iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
+[CI-001](active/CI-001-ci-reliability-follow-up.md) / [#1543](https://github.com/wjhuang88/talos/issues/1543) · Intake / Unclaimed. Track Windows Desktop timeouts, Action versions, script tests and CI performance. [Required reads](active/CI-001-ci-reliability-follow-up.md#required-reads).
+
 [OHOS-001](active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](active/OHOS-001-build-support.md#required-reads).
 
 [TOOL-032](active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](../iterations/I419-command-utf8.md) · **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. [Required reads](active/TOOL-032-windows-powershell-output.md#required-reads).
