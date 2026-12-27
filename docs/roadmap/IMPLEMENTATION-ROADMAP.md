@@ -1,5 +1,12 @@
 # Talos Implementation Roadmap
 
+## System prompt and task continuity
+
+[I422](../iterations/I422-system-prompt.md) is Planned for
+[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md).
+Verify the tools actually available to each host and guide recovery using
+current evidence, task state and optional notes. Preserve explicit consent.
+
 ## Notebook transition
 
 [I421](../iterations/I421-notebook.md#verified-merge) completed [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md)
