@@ -26,6 +26,8 @@
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
+[SEARCH-001-M2-D](../backlog/active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](I423-search-offline-dispatch.md) proposes offline host dispatch and budget tests under [#1392](https://github.com/wjhuang88/talos/issues/1392). Active only on merge of [#1538](https://github.com/wjhuang88/talos/pull/1538). Live delegation stays NO-GO.
+
 [SEARCH-001-M1](../backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 
 [I402](I402-chat-tool-identity.md) / [PROVIDER-009](../backlog/active/PROVIDER-009-openai-sse-tool-call-identity.md) / #1427 is **Complete** at [`4bb0c800`](https://github.com/wjhuang88/talos/commit/4bb0c800e15eac5643222c4503324d734ee3b929) ([#1440](https://github.com/wjhuang88/talos/pull/1440)). [Acceptance](I402-chat-tool-identity.md#acceptance-on-2026-12-21) covers tool identity and completed results after a failed continuation.

@@ -35,6 +35,8 @@ Talos retains `SearchBackend`, `SearchRouter`, selection, permission and invocat
 
 [ADR-157](../../decisions/157-search-provider-boundary.md) defines the offline parser boundary on merge of [#1489](https://github.com/wjhuang88/talos/pull/1489). [M2-A](SEARCH-001-M2-A-offline-contract.md) / [I414](../../iterations/I414-search-offline-contract.md) completed offline contract tests in [#1499](https://github.com/wjhuang88/talos/pull/1499). [M2-B](SEARCH-001-M2-B-offline-wasm.md) / [I416](../../iterations/I416-search-offline-wasm.md) completed synthetic WASM isolation evaluation in [#1503](https://github.com/wjhuang88/talos/pull/1503) with NO-GO for live delegation because independent external-effect observation was unavailable. [M2-C](SEARCH-001-M2-C-offline-observation.md) / [I417](../../iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction. Independent observation remains inconclusive. Live delegation remains NO-GO. Other M2 work remains unassigned. No receiving assignment or live delegation is authorized.
 
+[M2-D](SEARCH-001-M2-D-offline-dispatch.md) / [I423](../../iterations/I423-search-offline-dispatch.md) proposes offline host dispatch and budget tests under [#1392](https://github.com/wjhuang88/talos/issues/1392). Active only on merge of [#1538](https://github.com/wjhuang88/talos/pull/1538). Live delegation stays NO-GO.
+
 ## Proposed sequence
 
 | Candidate | Depends on | Evidence before proceeding |
