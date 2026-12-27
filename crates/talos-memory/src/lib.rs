@@ -1,46 +1,70 @@
-//! Talos memory layer — semantic and procedural memory storage.
-//!
-//! Implements the semantic and procedural layers of the four-layer memory architecture
-//! defined in ADR-016. Working and episodic memory are handled by the session store;
-//! this crate provides persistent storage for consolidated facts (semantic) and learned
-//! procedures (procedural).
-//!
-//! # Architecture
-//!
-//! - **Semantic memory**: Stable facts, entities, claims, preferences, project knowledge.
-//! - **Procedural memory**: Learned operational procedures, skills, patterns, playbooks.
-//!
-//! # Design Principles
-//!
-//! - **ADD-only writes**: new memories are always appended; conflicts are preserved, not overwritten.
-//! - **Bounded retrieval**: FTS5 + recency + evidence scoring with configurable limits.
-//! - **Provenance**: every memory item links to evidence through the `evidence_links` table.
-//! - **No automatic prompt injection**: retrieval returns results; injection is caller's responsibility.
+//! Profile-bound global and session Markdown pages. See ADR-161.
+//! The runtime supplies identity, current user evidence and permission admission.
+//! This crate never extracts, ranks, injects or interprets notes.
 
-pub mod consolidation;
+pub mod notebook;
 
-#[cfg(test)]
-mod benchmark;
-mod entities;
-mod graph;
-mod prompt;
-mod storage_contracts;
-mod store;
-#[cfg(test)]
-mod tests;
-mod types;
-pub use consolidation::{
-    AdmissionDecision, AdmissionReason, ConsolidationConfig, ConsolidationReport, EpisodeExtractor,
-    MemoryCandidate, RuleBasedExtractor, SessionEpisode, consolidate_episodes, evaluate_admission,
-    is_sensitive_content,
-};
+/// Bare tokens matched as word boundaries to catch prose-form credentials.
+const SENSITIVE_WORD_TOKENS: &[&str] = &[
+    "password",
+    "secret",
+    "token",
+    "credential",
+    "api_key",
+    "apikey",
+];
 
-pub use entities::extract_entities;
-pub use graph::{AssociationResult, GraphEdge, GraphNode};
-pub use prompt::{MemoryPromptConfig, format_memory_prompt};
-pub use storage_contracts::MemoryPersistence;
-pub use store::MemoryStore;
-pub use types::{
-    Entity, EntityKind, EvidenceLink, MemoryItem, MemoryKind, MemoryStatus, MemoryStoreError,
-    RetentionCandidate, RetentionPolicy, RetrievalResult,
-};
+/// Structured patterns always sensitive (unambiguous multi-char sequences).
+const SENSITIVE_SUBSTRINGS: &[&str] = &[
+    "access_token",
+    "refresh_token",
+    "authorization:",
+    "bearer ",
+    "cookie:",
+    "set-cookie",
+    "private_key",
+    "-----begin",
+    "sk-ant-",
+    "sk-proj-",
+];
+
+/// Check if content contains sensitive patterns that must not be persisted.
+///
+/// Uses word-boundary matching for bare tokens (password, secret, token)
+/// to catch prose-form credentials like "my password is hunter2".
+/// Uses substring matching for structured patterns (sk-ant-, bearer, etc.).
+/// Does NOT use bare `sk-` substring (matches task-, risk-, disk-).
+#[must_use]
+pub fn is_sensitive_content(content: &str) -> bool {
+    let lower = content.to_lowercase();
+
+    // Structured patterns: safe substring match.
+    if SENSITIVE_SUBSTRINGS.iter().any(|p| lower.contains(p)) {
+        return true;
+    }
+
+    // Word-boundary tokens: match as whole words.
+    for token in SENSITIVE_WORD_TOKENS {
+        let mut search_from = 0;
+        while let Some(pos) = lower[search_from..].find(token) {
+            let abs_pos = search_from + pos;
+            let after = abs_pos + token.len();
+            let before_ok = abs_pos == 0
+                || lower
+                    .as_bytes()
+                    .get(abs_pos - 1)
+                    .is_some_and(|&c| !c.is_ascii_alphanumeric());
+            let after_ok = after >= lower.len()
+                || lower
+                    .as_bytes()
+                    .get(after)
+                    .is_some_and(|&c| !c.is_ascii_alphanumeric());
+            if before_ok && after_ok {
+                return true;
+            }
+            search_from = abs_pos + 1;
+        }
+    }
+
+    false
+}

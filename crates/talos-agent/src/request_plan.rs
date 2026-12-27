@@ -92,8 +92,36 @@ impl std::fmt::Debug for ProviderRequestPlan {
     }
 }
 
+// Preserve text runs separately. Do not join text across images or turn
+// boundaries, or admit a substring assembled from disjoint fragments.
+fn notebook_text(inputs: &[Message]) -> Vec<String> {
+    let mut text = Vec::new();
+    for input in inputs {
+        match input {
+            Message::User { content } => text.push(content.as_str()),
+            Message::Multimodal { parts } => {
+                for part in parts {
+                    if let ContentPart::Text { text: run } = part {
+                        text.push(run.as_str());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if text.len() > 8 || text.iter().map(|s| s.len()).sum::<usize>() > 64 * 1024 {
+        return Vec::new();
+    }
+    text.into_iter().map(str::to_owned).collect()
+}
+
 /// Canonical turn state plus the already sealed initial Provider request.
 pub(crate) struct PreparedSessionTurn {
+    /// Text captured before provider/hook transformations. Never rebuilt from history.
+    pub(super) notebook_input: Vec<String>,
+    /// Stable across retries of a structured submission. Direct Agent calls
+    /// get a fresh execution ID, independent of provider-assigned call IDs.
+    pub(super) notebook_submission_id: Option<String>,
     pub(super) private_replays: std::sync::Arc<crate::private_replay::PrivateReplayStore>,
     pub(super) hook_ctx: HookContext,
     pub(super) messages: Vec<Message>,
@@ -169,13 +197,8 @@ impl Agent {
         Ok(())
     }
 
-    pub(super) fn structured_session_inputs(items: &[SubmissionItem]) -> (String, Vec<Message>) {
-        let memory_query = items
-            .iter()
-            .map(|item| item.text_runs().collect::<String>())
-            .collect::<Vec<_>>()
-            .join("\n");
-        let input_messages = items
+    pub(super) fn structured_session_inputs(items: &[SubmissionItem]) -> Vec<Message> {
+        items
             .iter()
             .map(|item| {
                 if item.attachments.is_empty() {
@@ -193,8 +216,7 @@ impl Agent {
                     Message::Multimodal { parts }
                 }
             })
-            .collect();
-        (memory_query, input_messages)
+            .collect()
     }
 
     /// Builds and validates the exact initial request before Actor Turn start.
@@ -205,14 +227,9 @@ impl Agent {
         history: Vec<Message>,
         request_context_limit: u32,
     ) -> AgentResult<PreparedSessionTurn> {
-        let (memory_query, input_messages) = Self::structured_session_inputs(items);
-        self.prepare_turn_start(
-            memory_query,
-            input_messages,
-            history,
-            Some(request_context_limit),
-        )
-        .await
+        let input_messages = Self::structured_session_inputs(items);
+        self.prepare_turn_start(input_messages, history, Some(request_context_limit))
+            .await
     }
 
     /// Consumes a previously validated initial plan without rebuilding it.
@@ -238,7 +255,6 @@ impl Agent {
 
     pub(super) async fn prepare_turn_start(
         &self,
-        memory_query: String,
         input_messages: Vec<Message>,
         history: Vec<Message>,
         request_context_limit: Option<u32>,
@@ -251,7 +267,6 @@ impl Agent {
         )
         .await;
         self.prepare_turn_start_with_source(
-            memory_query,
             input_messages,
             history,
             request_context_limit,
@@ -274,9 +289,8 @@ impl Agent {
         checkpoint_observer: Option<crate::checkpoint_progress::CheckpointObserver>,
         private_replays: std::sync::Arc<crate::private_replay::PrivateReplayStore>,
     ) -> AgentResult<PreparedSessionTurn> {
-        let (query, inputs) = Self::structured_session_inputs(items);
+        let inputs = Self::structured_session_inputs(items);
         self.prepare_session_messages_at_revision(
-            query,
             inputs,
             history,
             request_context_limit,
@@ -294,7 +308,6 @@ impl Agent {
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn prepare_session_messages_at_revision(
         &self,
-        query: String,
         inputs: Vec<Message>,
         history: Vec<Message>,
         request_context_limit: u32,
@@ -313,7 +326,6 @@ impl Agent {
         )
         .await;
         self.prepare_turn_start_with_source(
-            query,
             inputs,
             history,
             Some(request_context_limit),
@@ -327,7 +339,6 @@ impl Agent {
     #[allow(clippy::too_many_arguments)]
     async fn prepare_turn_start_with_source(
         &self,
-        memory_query: String,
         input_messages: Vec<Message>,
         history: Vec<Message>,
         request_context_limit: Option<u32>,
@@ -361,9 +372,14 @@ impl Agent {
         let selected_protocol = self
             .resolve_tool_protocol_for_definitions(self.tool_protocol, &active_tool_definitions)
             .await;
-        let (mut messages, persist_start) = match self
+        let notebook_input = if self.tools.is_builtin_instance("memory") {
+            notebook_text(&input_messages)
+        } else {
+            Vec::new()
+        };
+        let (messages, persist_start) = match self
             .build_provider_messages_with_protocol(
-                memory_query,
+                input_messages,
                 history,
                 &hook_ctx,
                 selected_protocol,
@@ -377,8 +393,6 @@ impl Agent {
                 return Err(error);
             }
         };
-        messages.pop();
-        messages.extend(input_messages);
 
         if let Err(error) = self
             .run_hook(&hook_ctx, HookEvent::TurnStart { turn_id })
@@ -411,6 +425,8 @@ impl Agent {
         };
 
         Ok(PreparedSessionTurn {
+            notebook_input,
+            notebook_submission_id: None,
             private_replays,
             hook_ctx,
             messages,

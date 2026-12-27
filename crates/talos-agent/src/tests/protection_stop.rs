@@ -417,7 +417,6 @@ async fn protection_stops_are_streamed_and_persisted_once() {
         let agent = Agent::new(Arc::new(MockModel::new(responses)), registry());
         let prepared = agent
             .prepare_turn_start(
-                "run".into(),
                 vec![Message::User {
                     content: "run".into(),
                 }],

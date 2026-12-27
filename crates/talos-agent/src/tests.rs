@@ -2808,7 +2808,6 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
     agent.set_request_budget_spec(crate::RequestBudgetSpec::new(1));
     let prepared = agent
         .prepare_turn_start(
-            "run".into(),
             vec![Message::User {
                 content: "run".into(),
             }],
@@ -3137,7 +3136,6 @@ async fn long_turn_executes_every_call_and_preserves_result_order() {
         );
         let prepared = agent
             .prepare_turn_start(
-                "run".into(),
                 vec![Message::User {
                     content: "run".into(),
                 }],
@@ -7135,12 +7133,12 @@ async fn ephemeral_tool_image_drives_real_continuation_checkpoint() {
         content: "image".into(),
     }];
     let probe = agent
-        .prepare_turn_start("image".into(), input.clone(), raw.clone(), Some(u32::MAX))
+        .prepare_turn_start(input.clone(), raw.clone(), Some(u32::MAX))
         .await
         .expect("probe");
     let limit = probe.initial_plan.estimated_tokens * 100 / 94;
     let mut prepared = agent
-        .prepare_turn_start("image".into(), input, raw, Some(limit))
+        .prepare_turn_start(input, raw, Some(limit))
         .await
         .expect("prepare");
     assert_eq!(model.summaries.load(Ordering::SeqCst), 0);

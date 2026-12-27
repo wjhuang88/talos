@@ -190,6 +190,22 @@ Use `/fork` when you want to try a different approach without losing the discuss
 | `/help` | Show available commands |
 | `/quit` | Exit Talos |
 
+### Remember a preference across sessions
+
+The optional notebook starts off. Stop older Talos processes before enabling it for the first time.
+
+```sh
+talos memory status
+talos memory enable
+talos memory list
+```
+
+Open a new session and ask Talos to remember “I prefer short reports”. Ask about that preference in a second session. The active model chooses when to use the tool and may need your approval. Global pages follow your local profile. Session pages stay with one durable session, including after resume and compaction.
+
+Use `/memory status` or `/memory list session` in the terminal or Desktop to inspect pages locally. Use `talos memory disable` to revoke model access. Disabling keeps your pages. Deleting a page leaves the conversation, old database and backups intact. See [editing, forgetting and upgrading](docs/reference/NOTEBOOK.md) before changing an existing installation.
+
+SDK hosts can [supply their own notebook store](docs/reference/RUNTIME-SDK-CONTRACT.md#replace-the-notebook-store-in-an-sdk-host) with the `notebook` feature and `RuntimeBuilder::notebook_store`. The local adapter uses SQLite.
+
 ### Ask about a screenshot
 
 Select a model with image input, then enter `/attach screenshot.png`. Use `/attachments` to check the queue or `/detach 1` to remove the first image. The queued images go with your next message. Crop out private details before attaching.
@@ -203,10 +219,6 @@ You can also drag a local image into the terminal draft between words. Check its
 ### Work with a local application
 
 [Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build. In chat, use `/computer enable` to select one application. Review each operation separately, check the selection with `/computer status`, and stop access with `/computer disable`.
-
-### Test a Browser plugin locally
-
-On Linux x86_64, `talos browser session --help` lists the inputs for a disposable test session. The [Browser guide](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session) walks through selecting a trusted local package, checking the frame, approving one click and reading its counter. The plugin runs Chromium with a temporary profile and three isolated test documents. Each operation needs its own approval.
 
 ## Extensions
 
@@ -301,6 +313,7 @@ Reopen the original project directory and run `talos --resume`. In the interacti
 
 - [Provider protocols](docs/reference/PROVIDER-PROTOCOLS.md) — endpoint selection, model overrides, and provider-specific authentication.
 - [Computer](docs/reference/COMPUTER.md) — platform requirements and consent for controlling a selected local application.
+- [Browser plugin](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session) — run the Linux x86_64 demo on isolated local pages.
 - [Plugin Test Kit](crates/talos-plugin-testkit/README.md) — validate and test a language package before loading it.
 - [Release notes](https://github.com/wjhuang88/talos/releases) — published builds and upgrade guidance.
 

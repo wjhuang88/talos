@@ -16,8 +16,7 @@ use crate::background_projection::format_background_terminal;
 use crate::image_validation::{ImageValidationError, create_image_content_part, max_image_count};
 use crate::mcp_runtime::McpSessionRuntime;
 use crate::mode_runtime::{
-    apply_mcp_fixture_config, context_files_for_agent, maybe_set_memory_provider,
-    request_preview_payload,
+    apply_mcp_fixture_config, context_files_for_agent, request_preview_payload,
 };
 use crate::provider_setup::{build_provider, parse_provider};
 use crate::session_setup::{resolve_prompt, resolve_workspace_root};
@@ -76,7 +75,7 @@ pub(crate) async fn run_print_mode(
     let mcp_approval = Arc::new(std::sync::Mutex::new(ApprovalPrompt::new(
         crate::registry::product_permission_engine(workspace_root.to_path_buf()),
     )));
-    let (registry, sched_pending, plugins) = configured_registry::build_cli_tool_registry(
+    let (mut registry, sched_pending, plugins) = configured_registry::build_cli_tool_registry(
         computer
             .into_iter()
             .map(|tool| tool as Arc<dyn talos_core::tool::AgentTool>)
@@ -103,6 +102,7 @@ pub(crate) async fn run_print_mode(
 
     let permission_engine =
         crate::registry::product_permission_engine(workspace_root.to_path_buf());
+    crate::mode_runtime::register_notebook(&mut registry, None, &workspace_root)?;
     let mut agent = Agent::with_security_and_hooks(
         provider,
         registry,
@@ -128,7 +128,6 @@ pub(crate) async fn run_print_mode(
     plugins.publish(&mut agent);
     let runtime_skills = discover_runtime_skills(&workspace_root, config.skills.discover_shared)?;
     apply_runtime_skills(&mut agent, &runtime_skills);
-    maybe_set_memory_provider(&mut agent, &config);
 
     agent.set_context_files(context_files_for_agent(
         &config,

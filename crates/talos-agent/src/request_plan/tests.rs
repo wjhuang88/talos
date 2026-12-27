@@ -663,7 +663,6 @@ async fn actor_runtime_context_preserves_provenance_during_preparation() {
     let content = "Runtime background completion: job fixture succeeded";
     let prepared = agent
         .prepare_session_messages_at_revision(
-            String::new(),
             vec![Message::Context {
                 content: content.into(),
             }],
@@ -1027,7 +1026,7 @@ async fn disabling_reasoning_replay_preserves_verified_assistant_origin() {
 }
 
 #[test]
-fn inline_images_keep_order_and_entire_memory_query() {
+fn inline_images_keep_order_and_entire_user_text() {
     let image = ContentPart::Image {
         path: "local.png".into(),
         mime: "image/png".into(),
@@ -1040,12 +1039,50 @@ fn inline_images_keep_order_and_entire_memory_query() {
         "看".into(),
         vec![image.clone(), text("这"), image.clone(), text("两张")],
     );
-    let (query, messages) = Agent::structured_session_inputs(&submitted.items);
-    assert_eq!(query, "看这两张");
+    let messages = Agent::structured_session_inputs(&submitted.items);
+    assert_eq!(notebook_text(&messages), ["看", "这", "两张"]);
     assert_eq!(
         messages,
         [Message::Multimodal {
             parts: vec![text("看"), image.clone(), text("这"), image, text("两张")]
         }]
+    );
+}
+
+#[test]
+fn notebook_evidence_preserves_user_runs_excludes_role_context_and_is_bounded() {
+    let input = vec![
+        Message::System {
+            content: "hidden".into(),
+            cache_markers: vec![],
+        },
+        Message::Context {
+            content: "host".into(),
+        },
+        Message::Assistant {
+            content: "guess".into(),
+            tool_calls: vec![],
+            reasoning: None,
+        },
+        Message::User {
+            content: "user".into(),
+        },
+        Message::Multimodal {
+            parts: vec![
+                ContentPart::Text {
+                    text: "before".into(),
+                },
+                ContentPart::Text {
+                    text: "after".into(),
+                },
+            ],
+        },
+    ];
+    assert_eq!(notebook_text(&input), ["user", "before", "after"]);
+    assert!(
+        notebook_text(&[Message::User {
+            content: "x".repeat(65537)
+        }])
+        .is_empty()
     );
 }

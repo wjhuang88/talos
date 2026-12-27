@@ -238,7 +238,8 @@ pub(crate) fn resolve_prompt(cli_prompt: Option<String>) -> Result<String> {
 
 pub(crate) fn run_search_mode(cli: Cli) -> Result<()> {
     let query = cli.search.as_ref().expect("search query required");
-    let manager = SessionManager::new().context("failed to initialize session manager")?;
+    let manager = talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+        .context("failed to initialize session manager")?;
 
     let results = manager.search(query, cli.limit).map_err(|e| match e {
         IndexError::Store(e) => {
@@ -284,7 +285,8 @@ pub(crate) fn run_search_mode(cli: Cli) -> Result<()> {
 }
 
 pub(crate) fn run_list_mode(cli: Cli) -> Result<()> {
-    let manager = SessionManager::new().context("failed to initialize session manager")?;
+    let manager = talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+        .context("failed to initialize session manager")?;
 
     let sessions = manager.list_recent(cli.limit).map_err(|e| match e {
         IndexError::Store(e) => {

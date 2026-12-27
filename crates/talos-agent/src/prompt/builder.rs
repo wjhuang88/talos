@@ -39,6 +39,7 @@ pub struct SystemPromptBuilder {
     identity: String,
     /// Tool names and descriptions.
     tools: Vec<ToolDescription>,
+    notebook_bound: bool,
     /// Level 0 skill index (name + description).
     skill_index: Vec<SkillIndex>,
     /// Explicitly activated Level 1/2 Skill content.
@@ -51,8 +52,6 @@ pub struct SystemPromptBuilder {
     custom_prompt: Option<String>,
     /// Appended to the end of the prompt when provided.
     append_prompt: Option<String>,
-    /// Bounded memory injection section (advisory, never authoritative).
-    memory_section: Option<String>,
     /// Bounded session todo section (advisory orchestration context).
     todo_section: Option<String>,
     tool_call_format: &'static str,
@@ -61,6 +60,11 @@ pub struct SystemPromptBuilder {
 }
 
 impl SystemPromptBuilder {
+    pub(crate) fn with_notebook_binding(mut self, bound: bool) -> Self {
+        self.notebook_bound = bound;
+        self
+    }
+
     /// Creates a new builder with the default identity and no other components.
     ///
     /// All optional components start empty. Use the builder methods to
@@ -80,13 +84,13 @@ impl SystemPromptBuilder {
         Self {
             identity: DEFAULT_IDENTITY.to_string(),
             tools: Vec::new(),
+            notebook_bound: false,
             skill_index: Vec::new(),
             activated_skill: None,
             context_files: Vec::new(),
             user_preferences: String::new(),
             custom_prompt: None,
             append_prompt: None,
-            memory_section: None,
             todo_section: None,
             tool_call_format: "",
             template_vars,
@@ -198,16 +202,6 @@ impl SystemPromptBuilder {
     #[must_use]
     pub fn with_user_preferences(mut self, prefs: String) -> Self {
         self.user_preferences = prefs;
-        self
-    }
-
-    /// Sets a bounded memory section for inclusion in the system prompt.
-    ///
-    /// Memory is advisory only — never authoritative over session context.
-    /// When `None`, no memory section is injected.
-    #[must_use]
-    pub fn with_memory_section(mut self, section: Option<String>) -> Self {
-        self.memory_section = section;
         self
     }
 
@@ -357,6 +351,13 @@ impl SystemPromptBuilder {
             }
         }
 
+        if self.notebook_bound && self.tools.iter().any(|tool| tool.name == "memory") {
+            sections.push(PromptSection {
+                text: super::MEMORY_PROMPT.to_owned(),
+                kind: PromptSectionKind::Cacheable,
+            });
+        }
+
         if self.skill_index.is_empty() {
             sections.push(PromptSection {
                 text: String::from("# Skills\nNo skills available.\n"),
@@ -397,13 +398,6 @@ impl SystemPromptBuilder {
             }
             sections.push(PromptSection {
                 text: context_section,
-                kind: PromptSectionKind::Dynamic,
-            });
-        }
-
-        if let Some(ref memory) = self.memory_section {
-            sections.push(PromptSection {
-                text: format!("# Memory (advisory)\n{memory}\n"),
                 kind: PromptSectionKind::Dynamic,
             });
         }

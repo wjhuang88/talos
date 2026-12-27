@@ -2170,6 +2170,14 @@ impl DesktopWindow {
                                     }
                                     live.language_event(update, this.workspace_input.read(cx).text(), this.goal_input.read(cx).text());
                                 }
+                                RuntimeOutput::Notebook(response) => {
+                                    live.output.push_str(&format!("\n[Local notebook]\n{response}\n"));
+                                    live.running = false;
+                                    live.status = LiveStatus::Ready;
+                                    if this.goal_input.read(cx).text().split_whitespace().next() == Some("/memory") {
+                                        this.goal_input.update(cx, |input, cx| input.set_text("", cx));
+                                    }
+                                }
                                 RuntimeOutput::ConfigurationNotice(message) => {
                                     live.output.push_str(&format!("[model configuration] {message}\n"));
                                 }
@@ -2493,7 +2501,11 @@ impl DesktopWindow {
                 "Current task"
             }))
             .when(live.status == LiveStatus::ReviewFailed, |view| {
-                view.child(div().text_color(rgb(0xb42318)).child(live.status.label(locale).to_owned()))
+                view.child(
+                    div()
+                        .text_color(rgb(0xb42318))
+                        .child(live.status.label(locale).to_owned()),
+                )
             })
             .child(div().child(locale.text(Text::Workspace)))
             .child(self.workspace_input.clone())
@@ -2505,11 +2517,19 @@ impl DesktopWindow {
             ))
             .child(div().child(locale.text(Text::Goal)))
             .child(self.goal_input.clone())
-            .when(live.commands.is_none(), |form| form.child(self.language_picker(cx)))
-            .when(!live.selected.is_empty(), |form| form.child(self.language_report(&live.selected)))
+            .when(live.commands.is_none(), |form| {
+                form.child(self.language_picker(cx))
+            })
+            .when(!live.selected.is_empty(), |form| {
+                form.child(self.language_report(&live.selected))
+            })
             .child(self.command(
                 "live-evaluate",
-                if locale == Locale::Chinese { "开始评估" } else { "Evaluate" },
+                if locale == Locale::Chinese {
+                    "开始评估"
+                } else {
+                    "Evaluate"
+                },
                 Command::Evaluate,
                 cx,
             ))
@@ -2539,14 +2559,16 @@ impl DesktopWindow {
                     )),
             )
             .child(div().child(if locale == Locale::Chinese {
-                "工具遵循 Runtime 权限门禁；成功回合持久化到当前任务会话。"
+                "工具遵循 Runtime 权限设置。输入 /memory status 可在本地管理笔记。"
             } else {
-                "Tools use the Runtime permission gate; successful turns persist to this task session."
+                "Tools follow Runtime permissions. Use /memory status for local notebook controls."
             }))
             .child(self.evaluation_view(&live.evaluation, locale))
             .child(work_view)
             .child(artifact_view)
-            .when(live.status != LiveStatus::ReviewFailed, |view| view.child(div().child(live.status.label(locale).to_owned())))
+            .when(live.status != LiveStatus::ReviewFailed, |view| {
+                view.child(div().child(live.status.label(locale).to_owned()))
+            })
             .when_some(live.pending_approval.as_ref(), |view, approval| {
                 view.child(div().p_3().rounded_md().bg(rgb(0xe5e9f0)).child(format!(
                     "{}: {} [{}] {}",

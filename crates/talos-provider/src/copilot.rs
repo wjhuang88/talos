@@ -68,9 +68,8 @@ pub(crate) fn connection(
             .ok_or_else(|| ProviderError::InvalidResponse("invalid Copilot header value".into()))?;
         default_headers.insert(name, value);
     }
-    let client = Client::builder()
+    let client = crate::inference_http::client_builder()
         .default_headers(default_headers)
-        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| {
             ProviderError::NetworkError("cannot build public Copilot HTTP client".into())
@@ -108,13 +107,4 @@ fn headers() -> ProviderResult<Map<String, Value>> {
     .into_iter()
     .map(|(name, value)| (name.to_string(), Value::String(value)))
     .collect())
-}
-
-// A rejected request may echo its Authorization value in the response body.
-pub(crate) fn redact_credential(message: String, credential: &str) -> String {
-    if credential.is_empty() {
-        message
-    } else {
-        message.replace(credential, "***")
-    }
 }

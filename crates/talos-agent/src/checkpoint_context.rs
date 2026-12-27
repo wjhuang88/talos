@@ -49,6 +49,11 @@ impl Agent {
     /// Authorize only exact model-facing bytes observed at the execution boundary.
     /// Receipts are process-local and bounded; recovered history has no authority.
     pub(crate) fn record_checkpoint_result(&self, name: &str, result: &MessageToolResult) {
+        // Notebook results are for the live tool loop only. A receipt would
+        // let an in-turn checkpoint carry the page into later model requests.
+        if name == "memory" && self.tools.is_builtin_instance(name) {
+            return;
+        }
         let Some(instance) = self.tools.instance_handle(name) else {
             return;
         };
@@ -320,6 +325,68 @@ mod tests {
                 persistence_content: String::new(),
             }
         }
+    }
+
+    #[tokio::test]
+    async fn live_notebook_pages_are_ineligible_even_with_a_matching_call_id() {
+        use talos_core::tool::{ToolContribution, ToolContributionSource};
+        struct Notebook;
+        #[async_trait::async_trait]
+        impl AgentTool for Notebook {
+            fn name(&self) -> &str {
+                "memory"
+            }
+            fn description(&self) -> &str {
+                "fixture"
+            }
+            fn parameters(&self) -> serde_json::Value {
+                serde_json::json!({})
+            }
+            async fn execute(&self, _: serde_json::Value) -> ToolResult {
+                unreachable!()
+            }
+        }
+        let mut registry = ToolRegistry::new();
+        registry
+            .register_builtin_contributions([ToolContribution::new(
+                ToolContributionSource::new("talos-runtime:notebook"),
+                Arc::new(Notebook),
+            )])
+            .expect("register");
+        let agent = Agent::new(Arc::new(NeverCalledModel), registry);
+        let result = MessageToolResult {
+            tool_use_id: "call".into(),
+            content: "private-page-marker".into(),
+            is_error: false,
+        };
+        let input = serde_json::json!({"query":"private-query-marker","title":"private-heading-marker","content":"private-write-marker"});
+        let messages = vec![
+            Message::Assistant {
+                content: String::new(),
+                reasoning: None,
+                tool_calls: vec![ToolCall {
+                    id: "call".into(),
+                    name: "memory".into(),
+                    input,
+                }],
+            },
+            Message::Tool {
+                result: result.clone(),
+            },
+        ];
+        crate::persistence_snapshot::RECOVERY_EXECUTION
+            .scope(uuid::Uuid::new_v4(), async {
+                agent.record_checkpoint_result("memory", &result);
+                assert!(!agent.has_checkpoint_result("memory", &result));
+                let projection = agent
+                    .checkpoint_projection(&messages, &PrivateTokens::default())
+                    .await
+                    .expect("projection");
+                let text = serde_json::to_string(&projection).expect("json");
+                assert!(!text.contains("private-"));
+                assert!(text.contains("tool payload excluded"));
+            })
+            .await;
     }
 
     #[tokio::test(start_paused = true)]

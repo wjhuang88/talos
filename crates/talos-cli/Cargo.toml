@@ -29,9 +29,8 @@ talos-mcp = { version = "0.12.0-preview.5", path = "../talos-mcp" }
 talos-rpc = { version = "0.12.0-preview.5", path = "../talos-rpc" }
 # I009-S5 end
 talos-tools = { version = "0.12.0-preview.5", path = "../talos-tools", features = ["coding", "computer-helper", "browser-helper"] }
-talos-runtime = { version = "0.12.0-preview.5", path = "../talos-runtime", features = ["shared-composition", "language-provider"] }
+talos-runtime = { version = "0.12.0-preview.5", path = "../talos-runtime", features = ["local-storage", "shared-composition", "language-provider"] }
 talos-session = { version = "0.12.0-preview.5", path = "../talos-session" }
-talos-memory = { version = "0.12.0-preview.5", path = "../talos-memory" }
 talos-permission = { version = "0.12.0-preview.5", path = "../talos-permission" }
 talos-evolution = { version = "0.12.0-preview.5", path = "../talos-evolution" }
 talos-skill = { version = "0.12.0-preview.5", path = "../talos-skill" }

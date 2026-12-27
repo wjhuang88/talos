@@ -1,25 +1,95 @@
-use std::path::PathBuf;
+use anyhow::{Context, Result, bail};
+use clap::{Args, Subcommand};
+use std::io::Read;
+use talos_runtime::notebook::{Action, Notebook, OwnerCommand, Scope, manage};
+use uuid::Uuid;
 
-use anyhow::{Context, Result};
-use clap::Subcommand;
-use talos_memory::{
-    ConsolidationConfig, MemoryStatus, MemoryStore, RetentionCandidate, RetentionPolicy,
-    RuleBasedExtractor, SessionEpisode, consolidate_episodes,
-};
-use talos_session::{SessionEntry, SessionManager};
+/// Without --session, operate on the private global book.
+#[derive(Args, Clone)]
+pub(crate) struct Book {
+    /// Use this existing local session instead of global.
+    #[arg(long)]
+    session: Option<Uuid>,
+}
 
-/// CLI subcommands for memory operations.
+#[derive(Args, Clone)]
+pub(crate) struct Directory {
+    #[command(flatten)]
+    book: Book,
+    /// Continue a prior listing or search.
+    #[arg(long)]
+    cursor: Option<String>,
+    /// Return 1 to 10 entries.
+    #[arg(long)]
+    limit: Option<usize>,
+}
+
 #[derive(Subcommand, Clone)]
 pub(crate) enum MemoryCommand {
-    /// Consolidate session episodes into semantic memory.
+    /// Show consent and counts without reading page content.
+    Status(Book),
+    /// Enable model access for new runtimes and quarantine eligible legacy entries.
+    Enable,
+    /// Immediately revoke model access. Existing pages remain available to you.
+    Disable,
+    /// List IDs, revisions and headings.
+    List(Directory),
+    /// Search for a literal substring.
+    Search {
+        #[command(flatten)]
+        directory: Directory,
+        query: String,
+    },
+    /// Read a page, or export it as JSON to stdout.
+    #[command(visible_alias = "export")]
+    Read {
+        #[command(flatten)]
+        book: Book,
+        id: String,
+    },
+    /// Create or replace a Markdown page. Read at most 8192 bytes from stdin.
+    Write {
+        #[command(flatten)]
+        book: Book,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, requires = "revision")]
+        id: Option<String>,
+        #[arg(long, requires = "id")]
+        revision: Option<i64>,
+    },
+    /// Remove the observed revision. Transcripts and backups are separate.
+    Delete {
+        #[command(flatten)]
+        book: Book,
+        id: String,
+        #[arg(long)]
+        revision: i64,
+    },
+    /// Review quarantined legacy handles (use the last handle as --after).
+    Pending {
+        #[arg(long)]
+        after: Option<String>,
+    },
+    /// Inspect or export one pending entry as JSON to stdout.
+    #[command(visible_alias = "export-legacy")]
+    Inspect { handle: String },
+    /// Re-author a pending entry. Supply its exact reviewed body on stdin.
+    Adopt {
+        #[command(flatten)]
+        book: Book,
+        handle: String,
+    },
+    /// Permanently dismiss a pending entry without modifying its offline source.
+    Dismiss { handle: String },
+    /// Retired. Use explicit notebook writes.
+    #[command(hide = true)]
     Consolidate {
-        /// Specific session UUID to consolidate. If omitted, uses the latest workspace session.
         #[arg(long)]
         session: Option<String>,
     },
-    /// Show memory store status (counts and sizes, no content).
-    Status,
-    /// Report memory retention candidates (dry-run, no deletion).
+    /// Retired. Use explicit revision-checked deletion.
+    #[command(hide = true)]
     Retention {
         #[arg(long)]
         min_confidence: Option<f64>,
@@ -30,225 +100,134 @@ pub(crate) enum MemoryCommand {
     },
 }
 
-/// Dispatch a memory command.
+fn body() -> Result<String> {
+    let mut value = String::new();
+    std::io::stdin()
+        .lock()
+        .take(8193)
+        .read_to_string(&mut value)
+        .context("expected UTF-8 on stdin")?;
+    if value.len() > 8192 {
+        bail!("maximum notebook body is 8192 UTF-8 bytes")
+    }
+    Ok(value)
+}
+
+pub(crate) fn profile(session: Option<Uuid>) -> Result<Notebook> {
+    let sessions = talos_session::SessionManager::default_sessions_dir()?;
+    let root = sessions
+        .parent()
+        .filter(|root| root.is_absolute())
+        .context("no private Talos home available")?;
+    Ok(Notebook::new(root, session))
+}
+
 pub(crate) fn run_memory_command(cmd: MemoryCommand) -> Result<()> {
-    match cmd {
-        MemoryCommand::Consolidate { session } => run_consolidate(session.as_deref()),
-        MemoryCommand::Status => run_status(),
-        MemoryCommand::Retention {
-            min_confidence,
-            max_age_days,
-            unreinforced_only,
-        } => run_retention(&RetentionArgs {
-            min_confidence,
-            max_age_days,
-            unreinforced_only,
+    use MemoryCommand::*;
+    let session = match &cmd {
+        Status(book)
+        | Read { book, .. }
+        | Write { book, .. }
+        | Delete { book, .. }
+        | Adopt { book, .. }
+        | List(Directory { book, .. })
+        | Search {
+            directory: Directory { book, .. },
+            ..
+        } => book.session,
+        _ => None,
+    };
+    let notes = profile(session)?;
+    let scope = match session {
+        Some(id) => {
+            talos_session::SessionManager::new()?
+                .get_session(&id)
+                .context("unknown local session")?;
+            Scope::Session
+        }
+        None => Scope::Global,
+    };
+    let command = match cmd {
+        Status(_) => OwnerCommand::Status,
+        Enable => OwnerCommand::Enable,
+        Disable => OwnerCommand::Disable,
+        List(Directory { cursor, limit, .. }) => OwnerCommand::Page(Action::List {
+            scope,
+            cursor,
+            limit,
         }),
-    }
-}
-
-fn run_consolidate(session_arg: Option<&str>) -> Result<()> {
-    let manager = SessionManager::new().context("failed to create session manager")?;
-
-    let session = if let Some(sid) = session_arg {
-        manager
-            .resume_session(sid)
-            .with_context(|| format!("session not found: {sid}"))?
-    } else {
-        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        let workspace = cwd.to_string_lossy().to_string();
-        let latest = manager
-            .latest_workspace_session(&workspace)
-            .context("failed to list workspace sessions")?;
-        match latest {
-            Some(info) => manager
-                .resume_session(&info.id.to_string())
-                .with_context(|| format!("failed to resume latest session: {}", info.id))?,
-            None => {
-                println!("No sessions found in the current workspace.");
-                return Ok(());
-            }
-        }
+        Search {
+            directory: Directory { cursor, limit, .. },
+            query,
+        } => OwnerCommand::Page(Action::Search {
+            scope,
+            cursor,
+            limit,
+            query,
+        }),
+        Read { id, .. } => OwnerCommand::Page(Action::Read { scope, id }),
+        Write {
+            id,
+            revision,
+            title,
+            ..
+        } => OwnerCommand::Page(Action::Write {
+            scope,
+            id,
+            expected_revision: revision,
+            title,
+            content: body()?,
+        }),
+        Delete { id, revision, .. } => OwnerCommand::Page(Action::Delete {
+            scope,
+            id,
+            expected_revision: revision,
+        }),
+        Pending { after } => OwnerCommand::Pending(after),
+        Inspect { handle } => OwnerCommand::Inspect(handle),
+        Adopt { handle, .. } => OwnerCommand::Adopt(handle, scope, body()?),
+        Dismiss { handle } => OwnerCommand::Dismiss(handle),
+        Consolidate { .. } | Retention { .. } => bail!(
+            "retired command. Use 'talos memory enable', then list, write or delete. Review legacy rows with 'talos memory pending'."
+        ),
     };
-
-    let entries = session
-        .read_entries()
-        .context("failed to read session entries")?;
-
-    if entries.is_empty() {
-        println!("Session {} has no entries.", session.id);
-        return Ok(());
-    }
-
-    let session_id = session.id.to_string();
-    let episodes: Vec<SessionEpisode> = entries
-        .iter()
-        .enumerate()
-        .map(|(turn_index, entry)| session_entry_to_episode(&session_id, turn_index, entry))
-        .collect();
-
-    let talos_root = resolve_talos_root();
-    let mem_db = talos_root.join("memory.db");
-    let mut store = MemoryStore::open(&mem_db).context("failed to open memory store")?;
-
-    let config = ConsolidationConfig {
-        enabled: true,
-        max_candidates_per_session: 20,
-    };
-    let extractor = RuleBasedExtractor::new();
-
-    let report = consolidate_episodes(&mut store, &episodes, &extractor, &config)
-        .context("consolidation failed")?;
-
-    println!("Consolidation report:");
-    println!("  Candidates extracted: {}", report.candidates_extracted);
-    println!("  Inserted: {}", report.inserted);
-    println!("  Duplicates skipped: {}", report.duplicates_skipped);
-    println!(
-        "  Evidence links created: {}",
-        report.evidence_links_created
-    );
-    if !report.errors.is_empty() {
-        println!("  Errors:");
-        for err in &report.errors {
-            println!("    - {err}");
-        }
-    }
-
+    let value = owner_operation(&notes, command)?;
+    println!("{}", serde_json::to_string_pretty(&value)?);
     Ok(())
 }
 
-fn session_entry_to_episode(
-    session_id: &str,
-    turn_index: usize,
-    entry: &SessionEntry,
-) -> SessionEpisode {
-    SessionEpisode {
-        session_id: session_id.to_string(),
-        entry_id: entry.id.clone(),
-        turn_index,
-        role: entry.role.clone(),
-        content: entry.content.clone(),
-        timestamp: entry.timestamp,
-    }
+/// All standalone owner commands, including storage maintenance, load
+/// the same policy and authorize the same physical notebook resource.
+pub(crate) fn owner_operation(
+    notes: &Notebook,
+    command: OwnerCommand,
+) -> Result<serde_json::Value> {
+    let path = notes.database_path();
+    let root = path.parent().context("no private Talos home available")?;
+    let policy = talos_runtime::notebook::owner_policy(root, &std::env::current_dir()?)
+        .map_err(anyhow::Error::msg)?;
+    manage(notes, &policy, command).map_err(anyhow::Error::msg)
 }
 
-fn resolve_talos_root() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".talos")
-}
-
-struct RetentionArgs {
-    min_confidence: Option<f64>,
-    max_age_days: Option<i64>,
-    unreinforced_only: bool,
-}
-
-fn run_status() -> Result<()> {
-    let talos_root = resolve_talos_root();
-    let mem_db = talos_root.join("memory.db");
-
-    if !mem_db.exists() {
-        println!("Memory DB: not initialized");
-        return Ok(());
-    }
-
-    let store = match MemoryStore::open(&mem_db) {
-        Ok(s) => s,
-        Err(e) => {
-            println!("Memory DB: corrupt or unreadable — memory features disabled ({e})");
-            return Ok(());
-        }
+pub(crate) fn local(
+    sessions_dir: &std::path::Path,
+    session: &talos_runtime::notebook::OwnerSession,
+    workspace: &std::path::Path,
+    text: &str,
+) -> String {
+    let operation = || -> Result<String> {
+        let command = talos_runtime::notebook::owner_input(text).map_err(anyhow::Error::msg)?;
+        let root = sessions_dir
+            .parent()
+            .filter(|_| sessions_dir.is_absolute() && sessions_dir.ends_with("sessions"))
+            .context("no private Talos home available")?;
+        let profile = talos_runtime::local_storage::LocalStorageProfile::under_talos_root(root);
+        let permissions =
+            talos_runtime::notebook::owner_policy(root, workspace).map_err(anyhow::Error::msg)?;
+        let output =
+            talos_runtime::notebook::manage_session(&profile, session, &permissions, command)
+                .map_err(anyhow::Error::msg)?;
+        Ok(serde_json::to_string_pretty(&output)?)
     };
-
-    match store.memory_status() {
-        Ok(status) => print_memory_status(&status),
-        Err(e) => {
-            println!("Memory DB: corrupt or unreadable — memory features disabled ({e})");
-        }
-    }
-
-    Ok(())
-}
-
-fn run_retention(args: &RetentionArgs) -> Result<()> {
-    let talos_root = resolve_talos_root();
-    let mem_db = talos_root.join("memory.db");
-
-    if !mem_db.exists() {
-        println!("Memory DB: not initialized");
-        return Ok(());
-    }
-
-    let store = match MemoryStore::open(&mem_db) {
-        Ok(s) => s,
-        Err(e) => {
-            println!("Memory DB: corrupt or unreadable — memory features disabled ({e})");
-            return Ok(());
-        }
-    };
-
-    let policy = RetentionPolicy {
-        min_confidence: args.min_confidence,
-        max_age_days: args.max_age_days,
-        unreinforced_only: args.unreinforced_only,
-    };
-
-    match store.retention_candidates(&policy) {
-        Ok(candidates) => print_retention_candidates(&candidates),
-        Err(e) => {
-            println!("Memory DB: corrupt or unreadable — memory features disabled ({e})");
-        }
-    }
-
-    Ok(())
-}
-
-fn print_memory_status(status: &MemoryStatus) {
-    println!("=== Memory Store Status ===");
-    println!("Total items: {}", status.total_items);
-    println!("Semantic: {}", status.semantic_count);
-    println!("Procedural: {}", status.procedural_count);
-    println!("Evidence links: {}", status.evidence_count);
-    println!("Entities: {}", status.entity_count);
-    if let Some(ref path) = status.db_path {
-        println!("DB path: {path}");
-        println!("DB size: {}", format_bytes(status.db_size_bytes));
-    } else {
-        println!("DB: in-memory (no file)");
-    }
-}
-
-fn print_retention_candidates(candidates: &[RetentionCandidate]) {
-    if candidates.is_empty() {
-        println!("No retention candidates found.");
-        println!("(dry-run — no items deleted. Retention is advisory only.)");
-        return;
-    }
-
-    println!("Retention candidates ({} found):", candidates.len());
-    println!();
-
-    for c in candidates {
-        println!(
-            "  {}  kind={}  key=\"{}\"  confidence={:.2}  age={}d  evidence={}  reason={}",
-            c.id, c.kind, c.key_preview, c.confidence, c.age_days, c.evidence_count, c.reason,
-        );
-    }
-
-    println!();
-    println!("(dry-run — no items deleted. Retention is advisory only.)");
-}
-
-fn format_bytes(bytes: u64) -> String {
-    if bytes < 1024 {
-        format!("{bytes} B")
-    } else if bytes < 1024 * 1024 {
-        format!("{:.1} KB", bytes as f64 / 1024.0)
-    } else if bytes < 1024 * 1024 * 1024 {
-        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
-    } else {
-        format!("{:.2} GB", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
-    }
+    operation().unwrap_or_else(|err| format!("Notebook unavailable. {err}"))
 }

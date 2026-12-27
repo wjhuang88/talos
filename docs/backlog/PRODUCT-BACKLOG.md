@@ -1,6 +1,6 @@
-[I421](../iterations/I421-notebook.md) · [MEM-012](active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · In Progress / Claimed on merge of #1525. [Pages](active/MEM-012-B-pages.md) and [hosts](active/MEM-012-C-hosts.md) share the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](active/MEM-012-evolving-memory-experience.md#required-reads).
+[I421](../iterations/I421-notebook.md) · [MEM-012](active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Review / Claimed under #1525. [Pages](active/MEM-012-B-pages.md) and [hosts](active/MEM-012-C-hosts.md) share the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](active/MEM-012-evolving-memory-experience.md#required-reads).
 
-[WEB-007-G](active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](../iterations/I420-browser-session.md) · Review / Claimed under #1523. Verified local frame clicks, refusal and shutdown on Linux x86_64 GNU and musl in [#1526](https://github.com/wjhuang88/talos/pull/1526). [Required reads](active/WEB-007-G-browser-session.md#required-reads).
+[WEB-007-G](active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](../iterations/I420-browser-session.md#verified-merge) · **Complete** in [#1526](https://github.com/wjhuang88/talos/pull/1526) at `51195ea10`. Verified the optional Linux x86_64 Browser session. The parent stays open. [Required reads](active/WEB-007-G-browser-session.md#required-reads).
 
 [COMPUTER-005](active/COMPUTER-005-gnu-musl-helper.md) / [I418](../iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
@@ -26,7 +26,7 @@
 
 [SEARCH-001-M2-B](active/SEARCH-001-M2-B-offline-wasm.md) / [I416](../iterations/I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open. [Required reads](active/SEARCH-001-M2-B-offline-wasm.md#required-reads).
 
-[SEARCH-001-M2-C](active/SEARCH-001-M2-C-offline-observation.md) / [I417](../iterations/I417-search-offline-observation.md) investigates independent external-effect observation under [#1392](https://github.com/wjhuang88/talos/issues/1392). Effective on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509). No live delegation. [Required reads](active/SEARCH-001-M2-C-offline-observation.md#required-reads).
+[SEARCH-001-M2-C](active/SEARCH-001-M2-C-offline-observation.md) / [I417](../iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO. [Required reads](active/SEARCH-001-M2-C-offline-observation.md#required-reads).
 
 [SEARCH-001-M1](active/SEARCH-001-M1-search-plugin-design.md) / [I405](../iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation. [Required reads](active/SEARCH-001-M1-search-plugin-design.md#required-reads).
 
@@ -443,7 +443,7 @@ Required reads:
 | ARCH-031-B / I160 | Complete / Closed | Completion Commit `0524e82f`; PR #240 merged as `97556149`, closeout PR #241 merged as `2d48bd2c`; I161 and I162 are Complete/Closed, with I162 readiness Completion Commit `077b347d` and PR #255 merge `16564ba0`. |
 | WORK-001-A / I196 | Complete / Closed | Completion Commit `779a4c71`; PR #291 merged as `1467a561` after exact-head CI `32101943484` and independent architecture review. P0 was documentation-only; P1-P4 remain separately governed. |
 | ARCH-034-D / I171 | Complete | Completion Commit `56f419f7`; source current v0.7.0 audit/register evidence `c88c1d1a`; bounded owner creation validated; no production refactor. |
-| MEM-010 | In Progress | Preserve TLOG and verify user-only extraction in I421. |
+| MEM-010 | Review | Preserve TLOG and verify user-only extraction in I421. |
 | TUI-043 / I201 | Complete / Closed | Implementation merged as `7f5a6df2`; I229/TUI-058 correction and 2026-08-28 natural-person approval, denial and cancel validation are complete. |
 | TOOL-023-B | Ready | Separate timeout-default/configuration change; do not reopen completed A/C behavior. |
 | PROVIDER-004 | Ready | Force unique text-path tool-call IDs and prove cross-turn pairing; keep separate from shell/runtime timeouts. |

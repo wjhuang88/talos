@@ -3,8 +3,8 @@ fn main() {
     use rusqlite::Error::InvalidQuery;
     assert!(matches!(talos_session::PendingSubmissionError::from(InvalidQuery),
         talos_session::PendingSubmissionError::Storage(rusqlite::Error::InvalidQuery)));
-    assert!(matches!(talos_memory::MemoryStoreError::from(InvalidQuery),
-        talos_memory::MemoryStoreError::Database(rusqlite::Error::InvalidQuery)));
+    assert!(matches!(talos_memory::notebook::Error::from(InvalidQuery),
+        talos_memory::notebook::Error::Storage));
     assert!(matches!(talos_models::CatalogError::from(InvalidQuery),
         talos_models::CatalogError::Database(rusqlite::Error::InvalidQuery)));
     assert!(matches!(talos_exploration::ExplorationError::from(InvalidQuery),

@@ -415,18 +415,22 @@ mod tests {
         let session = manager.create_session("index-race", "").expect("session");
         let store = crate::PendingSubmissionStore::for_session(&session);
         store.runtime_generation().expect("sidecar");
-        crate::artifacts::cleanup_session_with_index(&session.file_path, || {
-            assert!(!store.path().exists(), "sidecars removed first");
-            assert!(
-                session.file_path.exists(),
-                "transcript retained until index cleanup"
-            );
-            assert!(
-                SessionRuntimeLease::acquire(&session.file_path).is_err(),
-                "actor cannot start in cleanup gap"
-            );
-            Ok(())
-        })
+        crate::artifacts::cleanup_session_with_index(
+            &session.file_path,
+            || Ok(()),
+            || {
+                assert!(!store.path().exists(), "sidecars removed first");
+                assert!(
+                    session.file_path.exists(),
+                    "transcript retained until index cleanup"
+                );
+                assert!(
+                    SessionRuntimeLease::acquire(&session.file_path).is_err(),
+                    "actor cannot start in cleanup gap"
+                );
+                Ok(())
+            },
+        )
         .expect("cleanup");
         assert!(!session.file_path.exists());
     }

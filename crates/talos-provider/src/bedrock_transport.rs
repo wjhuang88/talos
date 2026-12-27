@@ -4,7 +4,9 @@ use std::time::SystemTime;
 use aws_credential_types::Credentials;
 use aws_sigv4::http_request::{SignableBody, SignableRequest, SigningSettings, sign};
 use aws_sigv4::sign::v4;
-use reqwest::{Client, Request, header};
+#[cfg(test)]
+use reqwest::Client;
+use reqwest::{Request, header};
 use talos_core::provider::{ProviderError, ProviderResult};
 
 fn invalid(message: &'static str) -> ProviderError {
@@ -49,8 +51,7 @@ pub(crate) async fn dispatch(
             endpoint
         },
     );
-    let client = Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    let client = crate::inference_http::client_builder()
         .build()
         .map_err(|_| invalid("could not initialize Bedrock transport"))?;
     let mut request = client
@@ -73,18 +74,15 @@ pub(crate) async fn dispatch(
     };
     #[cfg(not(test))]
     let credentials = env_credentials()?;
-    sign_request(
-        &mut request,
-        "bedrock",
-        region,
-        credentials,
-        SystemTime::now(),
-    )?;
+    let now = SystemTime::now();
+    // Give loopback fixtures a reproducible signing instant without changing live dispatch.
+    #[cfg(test)]
+    let now = fixture.map_or(now, |_| SystemTime::UNIX_EPOCH);
+    sign_request(&mut request, "bedrock", region, credentials, now)?;
     if expires.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
         return Err(invalid("Bedrock ephemeral image expired before dispatch"));
     }
-    client
-        .execute(request)
+    crate::inference_http::execute(&client, request)
         .await
         .map_err(|_| ProviderError::NetworkError("Bedrock dispatch failed".into()))
 }
@@ -169,18 +167,89 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn dispatch_preserves_the_signature_of_the_expected_wire_request() {
+        let mut server = mockito::Server::new_async().await;
+        let origin = server.url();
+        let endpoint = reqwest::Url::parse(&origin).expect("loopback URL");
+        let path = "/model/example%2Fprofile/converse-stream";
+        let payload = r#"{"messages": [], "note":"exact bytes"}"#;
+        // Derive the expected signature from the wire contract independently of
+        // dispatch's URL construction, request builder and sign_request helper.
+        let identity = Credentials::new(
+            "FIXTURE",
+            "fixture-secret",
+            Some("fixture-token".into()),
+            None,
+            "fixture",
+        )
+        .into();
+        let params = v4::SigningParams::builder()
+            .identity(&identity)
+            .region("us-east-1")
+            .name("bedrock")
+            .settings(SigningSettings::default())
+            .time(SystemTime::UNIX_EPOCH)
+            .build()
+            .expect("fixture parameters")
+            .into();
+        let url = format!("{origin}{path}");
+        let expected = SignableRequest::new(
+            "POST",
+            url.as_str(),
+            [
+                ("accept", "application/vnd.amazon.eventstream"),
+                ("content-type", "application/json"),
+            ]
+            .into_iter(),
+            SignableBody::Bytes(payload.as_bytes()),
+        )
+        .expect("fixture request");
+        let (headers, _) = sign(expected, &params)
+            .expect("fixture signature")
+            .into_parts();
+        let authorization = headers
+            .headers()
+            .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+            .expect("authorization header")
+            .1;
+        let capture = server
+            .mock("POST", path)
+            .match_header("host", origin.trim_start_matches("http://"))
+            .match_header("accept", "application/vnd.amazon.eventstream")
+            .match_header("content-type", "application/json")
+            .match_header("x-amz-date", "19700101T000000Z")
+            .match_header("x-amz-security-token", "fixture-token")
+            .match_header("authorization", authorization)
+            .match_body(payload)
+            .with_status(200)
+            .expect(1)
+            .create_async()
+            .await;
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            dispatch(
+                "us-east-1",
+                "example/profile",
+                payload.into(),
+                None,
+                Some(&endpoint),
+            ),
+        )
+        .await
+        .expect("bounded dispatch")
+        .expect("loopback response");
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        capture.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn temporary_credentials_sign_the_final_request_sent_to_fixture() {
         let mut server = mockito::Server::new_async().await;
         let path = "/model/example%2Fprofile/converse-stream";
         let payload = r#"{"messages":[{"role":"user","content":[{"text":"hello"}]}]}"#;
-        let fixture = server.mock("POST",path)
-            .match_header("authorization",mockito::Matcher::Regex(
-                r"^AWS4-HMAC-SHA256 Credential=TEST/19700101/us-east-1/bedrock/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date;x-amz-security-token, Signature=[0-9a-f]{64}$".into()))
-            .match_header("x-amz-security-token","fixture-session")
-            .match_header("x-amz-date","19700101T000000Z")
-            .match_body(payload)
-            .with_status(200).create_async().await;
-        let client = Client::new();
+        let client = crate::inference_http::client_builder()
+            .build()
+            .expect("build should succeed");
         let mut request = client
             .post(format!("{}{path}", server.url()))
             .header(header::ACCEPT, "application/vnd.amazon.eventstream")
@@ -205,14 +274,28 @@ mod tests {
         .expect("sign request should succeed");
         assert!(request.headers()[header::AUTHORIZATION].is_sensitive());
         assert!(request.headers()["x-amz-security-token"].is_sensitive());
-        assert!(
-            client
-                .execute(request)
-                .await
-                .expect("execute should succeed")
-                .status()
-                .is_success()
-        );
+        let signature = request.headers()[header::AUTHORIZATION]
+            .to_str()
+            .expect("signature header should be text");
+        assert!(signature.starts_with("AWS4-HMAC-SHA256 Credential=TEST/19700101/us-east-1/"));
+        let signed_headers = "accept;content-type;host;x-amz-date;x-amz-security-token";
+        assert!(signature.contains(&format!("SignedHeaders={signed_headers}, Signature=")));
+        let fixture = server
+            .mock("POST", path)
+            .match_header("authorization", signature)
+            .match_header("host", server.url().trim_start_matches("http://"))
+            .match_header("accept", "application/vnd.amazon.eventstream")
+            .match_header("content-type", "application/json")
+            .match_header("x-amz-security-token", "fixture-session")
+            .match_header("x-amz-date", "19700101T000000Z")
+            .match_body(payload)
+            .with_status(200)
+            .create_async()
+            .await;
+        let response = crate::inference_http::execute(&client, request)
+            .await
+            .expect("execute should succeed");
+        assert!(response.status().is_success());
         fixture.assert_async().await;
     }
 }
