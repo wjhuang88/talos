@@ -59,11 +59,11 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("github.event_name == 'pull_request'", JOBS[name])
             output = "testkit" if name == "testkit" else "computer_host"
             self.assertIn(f"needs.classify-changes.outputs.{output} != 'false'", JOBS[name])
-        kit = (WORKFLOWS / "plugin-testkit.yml").read_text()
+        kit = (WORKFLOWS / "plugin-testkit.yml").read_text(encoding="utf-8")
         self.assertNotIn("  pull_request:", kit)
         self.assertIn("ref: ${{ inputs.commit }}", kit)
         self.assertIn("commit: ${{ github.event.pull_request.head.sha }}", JOBS["testkit"])
-        release = (WORKFLOWS / "release.yml").read_text()
+        release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
         for source in (CI, release):
             self.assertEqual(source.count("uses: ./.github/workflows/plugin-testkit.yml"), 1)
         self.assertEqual(release.count("if-no-files-found: error"), 5)
@@ -74,11 +74,11 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("name: " + filename.split(".", 1)[0] + "\n", release)
             self.assertIn("/" + filename + "\n          if-no-files-found: error", release)
         self.assertNotIn("--before", release)
-        pages = (WORKFLOWS / "pages.yml").read_text()
+        pages = (WORKFLOWS / "pages.yml").read_text(encoding="utf-8")
         self.assertLess(pages.index("validate_public_site.sh"), pages.index("actions/upload-pages-artifact"))
 
     def test_maintenance_is_manual_and_read_only_by_default(self):
-        workflow = (WORKFLOWS / "actions-maintenance.yml").read_text()
+        workflow = (WORKFLOWS / "actions-maintenance.yml").read_text(encoding="utf-8")
         self.assertNotIn("\n  push:", workflow)
         self.assertIn("default: true", workflow)
         self.assertEqual(workflow.count("actions: write"), 1)
@@ -90,7 +90,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("actions_maintenance.py --apply", cleanup)
 
     def test_language_filters_require_unique_success(self):
-        script = (ROOT / "scripts/validate_language_consumers.sh").read_text()
+        script = (ROOT / "scripts/validate_language_consumers.sh").read_text(encoding="utf-8")
         helper = "require_pass() {" + script.split("require_pass() {", 1)[1].split("\n}", 1)[0] + "\n}"
         for lines, code, ok in [(0, 0, False), (2, 0, False), (1, 1, False), (1, 0, True)]:
             mock = "cargo() {\n" + "echo 'test expected ... ok'\n" * lines + f"return {code}\n}}\n"
