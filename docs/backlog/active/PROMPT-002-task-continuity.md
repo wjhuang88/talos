@@ -1,8 +1,8 @@
 # PROMPT-002 System guidance for resuming work with the available tools
 
-Status: Ready
+Status: In Progress
 
-Product Story · P1 · No parent · [I422](../../iterations/I422-system-prompt.md)
+Product Story · P1 · [#1536](https://github.com/wjhuang88/talos/issues/1536) · No parent · [I422](../../iterations/I422-system-prompt.md)
 
 Source: Maintainer follow-up to the completed [I421 notebook](../../iterations/I421-notebook.md#verified-merge).
 
@@ -10,18 +10,20 @@ Source: Maintainer follow-up to the completed [I421 notebook](../../iterations/I
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Not assigned |
-| Claimed At | Not applicable |
-| Source Issue | None |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | Align shared system guidance, authority and task continuity across tool sets and hosts |
+| Claimed At | 2026-12-27 |
+| Source Issue | #1536 |
+| Governance Claim PR | #1537 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer authorized parallel I422, GitHub publication, independent Agent review and delegated merge after checks. [#1537](https://github.com/wjhuang88/talos/pull/1537) records the review and decision separately. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Require verified implementation evidence and a separate owner closeout. |
+
+Claim and activation take effect only when [#1537](https://github.com/wjhuang88/talos/pull/1537) merges into main.
 
 ## Identity / Goal / Value
 
