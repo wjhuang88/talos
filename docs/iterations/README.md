@@ -708,3 +708,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## I376 Remember local language revocation
 
 [I376](I376-managed-language-revocation.md) / [PLUGIN-002-M](../backlog/active/PLUGIN-002-M-managed-language-revocation.md) completed in [#1340](https://github.com/wjhuang88/talos/pull/1340) at `e805d3f5` under #1189 and [ADR-127](../decisions/127-managed-language-revocation.md). See the [acceptance](I376-managed-language-revocation.md#acceptance-on-2026-12-15).
+
+## Vertex ADC integration (I424)
+
+[PROVIDER-003-F](../backlog/active/PROVIDER-003-F-vertex-adc.md) / [I424](I424-vertex-adc.md) / [#1539](https://github.com/wjhuang88/talos/issues/1539) — In Progress / Claimed and Active only on merge of #1540. Vertex ADC through B/C. Parent #132 stays open.
