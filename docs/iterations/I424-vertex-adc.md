@@ -1,0 +1,45 @@
+# I424 Vertex ADC integration
+
+> Document status: Active
+> Published plan date: 2026-12-27
+> Baseline: 9a07286bf428ae7b7090ad9e9af1dca54171d4b6
+> Planned objective: Integrate existing Vertex ADC acquisition with B and C under ADR-108.
+> MVP deliverable: A synthetic Vertex stream survives credential rotation while an unauthorized destination receives zero requests.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PROVIDER-003-F / #1539, existing Vertex ADC sources through shared leases and final admission |
+| Claimed At | 2026-12-27 |
+| Source Issue | #1539 |
+| Governance Claim PR | #1540 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Separate parallel activation and merge decision pending on #1540. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-27 |
+| Handoff / Release Condition | Activate only on #1540 merge. Release after verified implementation and separate closeout, or record a blocker and handoff. |
+
+The proposed claim and activation take effect only when [#1540](https://github.com/wjhuang88/talos/pull/1540) merges. No implementation branch before then.
+
+## Selection and dependencies
+
+Select only [PROVIDER-003-F](../backlog/active/PROVIDER-003-F-vertex-adc.md) under #132. Its F01–F08 matrix and required reads govern acceptance. A/B/C are complete. Existing #810 fixtures make this a bounded integration. Preserve I164 and I404 paused, I249 deferred, I277/I302/I318 in Review and I324 decision-blocked. I422 owns prompt work. Preserve I363 and #1534, #1445 and the proposed I423 in #1538. No overlapping Vertex claim found. Shared index edits require merge-time reconciliation. Parallel execution requires explicit approval.
+
+## Ordered delivery
+
+1. After activation, reproduce the existing Vertex stream and both grant exchanges with controlled fixtures. Establish failing controls for source substitution and request encoding. Stop on unresolved policy.
+2. Adapt validated ADC acquisition to B with bounded lifetime and isolated identities. Verify F01–F04 before transport integration.
+3. Route only the authorized Vertex path through C. Verify F05–F07 including late rejection after replacement and partial streams. Preserve other transports.
+4. Verify F08 at public entry points, update user and configuration documentation, collect independent technical/security review and native CI. Record residuals before closeout.
+
+## Planned validation
+
+Run cargo fmt --all -- --check, cargo test --locked -p talos-provider, cargo clippy --locked -p talos-provider --tests -- -D warnings, targeted host tests and repository workspace CI. Run both governance validators and remote Issue reconciliation. Use synthetic material throughout. Keep the iteration in Review if evidence is incomplete. Roll back the integration as a unit if host compatibility fails. Do not silently fall back to weaker credentials.
+
+## Execution record
+
+2026-12-27 — Governance proposal only. Source inspection and existing fixture inventory recorded in the owner. No implementation or runtime acceptance claimed.

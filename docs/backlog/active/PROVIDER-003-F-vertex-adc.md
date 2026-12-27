@@ -1,0 +1,54 @@
+# PROVIDER-003-F Vertex ADC integration
+
+**Status**: In Progress / Claimed (effective on #1540 merge)
+**Source Issue**: #1539
+**Parent Epic**: PROVIDER-003 / #132
+**Selected Iteration**: [I424](../../iterations/I424-vertex-adc.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PROVIDER-003-F / #1539, existing Vertex ADC sources through shared leases and final admission |
+| Claimed At | 2026-12-27 |
+| Source Issue | #1539 |
+| Governance Claim PR | #1540 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Separate parallel activation and merge decision pending on #1540. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-27 |
+| Handoff / Release Condition | Activate only on #1540 merge. Release after verified implementation and separate closeout, or record a blocker and handoff. |
+
+The proposed claim and activation take effect only when [#1540](https://github.com/wjhuang88/talos/pull/1540) merges. No implementation branch before then.
+
+## Outcome and authority
+
+A user selecting Vertex with an approved ADC source can stream a response across token expiry without restarting Talos. Concurrent requests share a refresh. A project cannot redirect the credential, select another account or enable metadata. Keep AI Studio keys and existing static provider behavior unchanged.
+
+Read [ADR-108](../../decisions/108-provider-authentication-capabilities.md), [B](PROVIDER-003-B-shared-credential-lifecycle.md), [C](PROVIDER-003-C-final-request-authorization.md) and the [parent](PROVIDER-003-dynamic-provider-credentials.md). A is accepted, B shipped in #1034 and C in #1089. Preserve #810 Gemini behavior. No new auth selector, secret persistence, external accounts, executable helpers, interactive login, signing framework or D/E/G work.
+
+## Protocol baseline and limits
+
+At `9a07286bf428ae7b7090ad9e9af1dca54171d4b6`, gemini_auth.rs resolves explicit files, then the well-known file, with metadata opt-in. VertexTokenSource holds a private cache lock across refresh. gemini_transport.rs attaches a bearer before shared HTTP dispatch and treats 401 and 403 as terminal. C's Sender is private. Introduce only the narrow internal bridge required for Vertex. B owns cache, cancellation coordination and revisions. C owns final destination checks and attempt accounting. F supplies bounded exchanges, source identity and Gemini response adaptation. Do not stack retry loops or retain a second bearer cache.
+
+Compare [ADC discovery](https://cloud.google.com/docs/authentication/application-default-credentials), [service account exchange](https://developers.google.com/identity/protocols/oauth2/service-account) and [refresh grants](https://developers.google.com/identity/protocols/oauth2/web-server#offline). Google documents form encoding. The existing JSON mock proves local behavior only. Capture both grant types using a strict form parser and synthetic keys before changing serialization. Do not retry with another encoding or claim live interoperability.
+
+## Acceptance matrix
+
+| ID | Controlled fixture | Required observation |
+|---|---|---|
+| F01 | Explicit, well-known, missing and malformed files, project override | Preserve source precedence. Invalid explicit selection terminates with zero fallback. A rejected route performs zero acquisition and zero inference. |
+| F02 | Authorized user and service account against synthetic exchange | Verify form content type, decoded fields including escaped values, JWT audience, scope and lifetime. Pin the exchange. Reject redirect, invalid token, oversized body and expired response without caching. |
+| F03 | Metadata disabled, opted in, spoofed flavor and redirect | Zero metadata traffic by default. Require fixed destination, no proxy or host override and Google flavor on request and response. Never forward bearer to metadata. |
+| F04 | Parallel callers, fake clock, replacement, revocation and shutdown | One acquisition per concurrent miss. Separate account, source, resource and generation. Cancel one waiter without cancelling others. No stale publication or cache use after invalidation. |
+| F05 | Actual Vertex stream with controlled origin and substituted project, location, model, port or redirect | Observe one authorized POST to the enrolled resource. Reject substitutions before sending credentials. Strip no required Gemini fields. Capture zero redirected requests. |
+| F06 | Delayed L1 401 after L2, repeated 401, 403 and mixed transport failures | L2 survives. At most one eligible recovery within C's budget. No retry for 403, single-use body or after response delivery. |
+| F07 | Cancel or expire during acquisition, admission, backoff and stream | Stop local work within deadline and prevent another send. Do not promise recall of admitted bytes. No synthetic secrets in errors, logs, history or exports. |
+| F08 | Factory and host route with Vertex, AI Studio and unrelated static provider | Verify end-to-end stream, missing credentials, legacy precedence, tool continuation and cancellation. No ADC access on static routes. |
+
+## Evidence and residuals
+
+Use loopback fixtures, a fake clock and isolated environment. Never read a developer's ADC or contact Google in CI. Preserve bounded file and response sizes. Exercise the existing metadata, assertion, refresh cancellation and redirect fixtures. Record failing controls and restored passes with counts and exact commits. Block on any authority ambiguity or need to widen B/C, and obtain a separate decision before expansion. Keep #132 open.
