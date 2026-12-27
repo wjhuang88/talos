@@ -17,6 +17,8 @@ talos="${CARGO_TARGET_DIR:-target}/debug/talos"
 for language in rust python; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
 done
+direct=bundle::direct::acceptance::public_languages_drive_cli_and_tui
 cargo test --locked -p talos-cli --features plugin-acceptance --bin talos \
-  bundle::direct::acceptance::public_languages_drive_cli_and_tui -- --exact
+  "$direct" -- --exact --format pretty --color never | tee "$profile/direct-test.log"
+grep -Fx "test $direct ... ok" "$profile/direct-test.log"
 bash scripts/validate_language_consumers.sh "$profile/fixtures"

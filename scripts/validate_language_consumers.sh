@@ -30,9 +30,27 @@ cargo run --locked -p talos-plugin --features wasm --example verify_language_gue
   "$bundle_test_root/rust/provider.wasm" "$bundle_test_root/python/provider.wasm"
 cargo run --locked -p talos-plugin --features wasm,code-intelligence --example verify_installed_languages -- \
   "$bundle_test_root/rust" "$bundle_test_root/python"
-cargo test --locked -p talos-tui --features plugin-acceptance \
-  real_installed_language_plugins_drive_tui_segments
-cargo test --locked -p talos-tools --features plugin-acceptance --test installed_language_plugins
-cargo test --locked -p talos-cli --features plugin-acceptance --test installed_language_permissions
-cargo test --locked -p talos-cli --features plugin-acceptance --bin talos \
-  language_routing::integration::two_real_guests_keep_independent_lifetimes -- --exact
+# A successful Cargo exit alone can also mean that the filter matched zero tests.
+require_pass() {
+  local name="$1" output
+  shift
+  output=$(cargo test --locked "$@" -- --format pretty --color never) || {
+    printf '%s\n' "$output"
+    return 1
+  }
+  printf '%s\n' "$output"
+  if [[ $(grep -Fxc "test $name ... ok" <<< "$output") != 1 ]]; then
+    echo "Missing unique passing language test: $name" >&2
+    return 1
+  fi
+}
+
+require_pass highlight::installed_plugin_acceptance::real_installed_language_plugins_drive_tui_segments \
+  -p talos-tui --features plugin-acceptance --lib real_installed_language_plugins_drive_tui_segments
+require_pass installed_plugins_drive_all_four_symbol_tools \
+  -p talos-tools --features plugin-acceptance --test installed_language_plugins
+require_pass installed_language_tool_obeys_production_agent_deny \
+  -p talos-cli --features plugin-acceptance --test installed_language_permissions
+require_pass language_routing::integration::two_real_guests_keep_independent_lifetimes \
+  -p talos-cli --features plugin-acceptance --bin talos \
+  language_routing::integration::two_real_guests_keep_independent_lifetimes

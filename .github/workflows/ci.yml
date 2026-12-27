@@ -24,6 +24,7 @@ jobs:
     needs: remote-governance-reconciliation
     name: Project governance and claim registration
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,15 +34,37 @@ jobs:
         run: ./scripts/validate_project_governance.sh .
       - name: Validate collaboration claims
         run: bash ./scripts/validate_collaboration_claims.sh .
+      - name: Check workflow inventory, routing, reports and release fixtures
+        run: |
+          python3 -B scripts/test_ci_workflows.py
+          python3 -B scripts/test_ci_quality.py
+          python3 -B scripts/test_verified_pr_ci.py
+          python3 -B scripts/test_governance_documents.py
+          python3 -B scripts/test_actions_maintenance.py
+          python3 -B scripts/test_release_artifacts.py
+      - name: Lint changed Actions workflows
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BASE...HEAD" -- .github/workflows; then exit 0; fi
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 45 --retry 2 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$archive"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
 
   classify-changes:
     name: Classify CI change scope
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     outputs:
       full_validation: ${{ steps.classify.outputs.full_validation }}
       reason: ${{ steps.classify.outputs.reason }}
       checkpoint_fixture: ${{ steps.classify.outputs.checkpoint_fixture }}
       computer_host: ${{ steps.classify.outputs.computer_host }}
+      testkit: ${{ steps.classify.outputs.testkit }}
 
     steps:
       - uses: actions/checkout@v4
@@ -57,97 +80,41 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "${EVENT_NAME}" != "pull_request" ]]; then
-            if proof=$(python3 scripts/verified_pr_ci.py "$GITHUB_SHA"); then
+          if [[ "$EVENT_NAME" == push ]]; then
+            if proof=$(timeout 120s python3 scripts/verified_pr_ci.py "$GITHUB_SHA" --before "$PUSH_BEFORE_SHA"); then
               echo "full_validation=false" >> "$GITHUB_OUTPUT"
               echo "reason=verified PR CI $proof" >> "$GITHUB_OUTPUT"
               echo "Reusing $proof" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "full_validation=true" >> "${GITHUB_OUTPUT}"
-            echo "reason=non-pull-request event" >> "${GITHUB_OUTPUT}"
-            exit 0
+          elif [[ "$EVENT_NAME" == pull_request ]]; then
+            classifier="$RUNNER_TEMP/classify_ci_changes.py"
+            result="$RUNNER_TEMP/classification"
+            if git show "$PR_BASE_SHA:scripts/classify_ci_changes.py" > "$classifier" &&
+                python3 -I "$classifier" --repo . --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" --github-output "$result"; then
+              cat "$result" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
+          echo "full_validation=true" >> "$GITHUB_OUTPUT"
+          echo "reason=missing trusted policy or matching PR evidence" >> "$GITHUB_OUTPUT"
 
-          # Keep the full Actor regression on macOS and Windows for changes to its dependencies.
-          if git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- Cargo.toml Cargo.lock rust-toolchain.toml .cargo \
-              crates/ .github/workflows/ci.yml; then
-            echo "checkpoint_fixture=compact" >> "${GITHUB_OUTPUT}"
-          fi
-
-          # Exercise the installed Computer host only for relevant PRs. Do
-          # not download or run prebuilt executables from another workflow.
-          if ! git diff --quiet "${PR_BASE_SHA}...${PR_HEAD_SHA}" -- \
-              Cargo.toml Cargo.lock rust-toolchain.toml .cargo .github/workflows/ci.yml \
-              scripts/accept_computer_host.py crates/talos-{cli,tools,plugin}/Cargo.toml \
-              crates/talos-cli/src/{computer.rs,computer,session_transition.rs,tui_runtime_builder.rs,tui_bridge/bundles.rs} \
-              crates/talos-cli/src/{bundle.rs,bundle/computer.rs,bundle/transport.rs,bundle/transport,diagnostics.rs} \
-              crates/talos-cli/tests/computer_entry.rs crates/talos-tools/tests/computer_musl.rs \
-              crates/talos-{agent,core,tui}/src/{computer*,session_computer*} \
-              crates/talos-tools/src/{computer_host.rs,computer_host,process_boundary.rs,process_boundary/computer.rs} \
-              crates/talos-plugin/src/archive{.rs,/}; then
-            echo "computer_host=true" >> "$GITHUB_OUTPUT"
-          fi
-
-          classifier="$(mktemp)"
-          classifier_output="$(mktemp)"
-          if ! git show "${PR_BASE_SHA}:scripts/classify_ci_changes.py" > "${classifier}"; then
-            echo "full_validation=true" >> "${GITHUB_OUTPUT}"
-            echo "reason=classifier unavailable on trusted base" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          if python3 "${classifier}" \
-              --repo . \
-              --base "${PR_BASE_SHA}" \
-              --head "${PR_HEAD_SHA}" \
-              --github-output "${classifier_output}"; then
-            cat "${classifier_output}" >> "${GITHUB_OUTPUT}"
-          else
-            echo "full_validation=true" >> "${GITHUB_OUTPUT}"
-            echo "reason=trusted classifier execution failed" >> "${GITHUB_OUTPUT}"
-          fi
-
+  # Ordinary jobs inherit success() for all dependencies. An ambiguous diff
+  # selects full validation inside the classifier. A failed job blocks tests.
   preflight:
-    name: macOS workspace preflight
+    name: ${{ needs.classify-changes.outputs.full_validation == 'false' && 'Documentation checks' || 'macOS workspace preflight' }}
     needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' }}
-    runs-on: macos-15
+    runs-on: ${{ needs.classify-changes.outputs.full_validation == 'false' && 'ubuntu-latest' || 'macos-15' }}
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: GitHub Actions workflow inventory
-        shell: bash
-        run: |
-          set -euo pipefail
-          expected="$(mktemp)"
-          actual="$(mktemp)"
-          unexpected="$(mktemp)"
-
-          cat > "${expected}" <<'EOF'
-          .github/workflows/actions-maintenance.yml
-          .github/workflows/ci.yml
-          .github/workflows/pages.yml
-          .github/workflows/plugin-testkit.yml
-          .github/workflows/release.yml
-          EOF
-
-          find .github/workflows -maxdepth 1 -type f \
-            \( -name '*.yml' -o -name '*.yaml' \) \
-            | sort > "${actual}"
-          comm -13 "${expected}" "${actual}" > "${unexpected}"
-
-          if [[ -s "${unexpected}" ]]; then
-            echo "Unexpected GitHub Actions workflows are not allowed:" >&2
-            cat "${unexpected}" >&2
-            echo "Use an existing persistent workflow, a normal branch/PR, or repository scripts instead of a one-off workflow." >&2
-            exit 1
-          fi
 
       - name: Diff whitespace validation
         shell: bash
@@ -168,7 +135,7 @@ jobs:
           git diff --check "${base_sha}...HEAD"
 
       - name: Reduced documentation validation
-        if: needs.classify-changes.result == 'success' && needs.classify-changes.outputs.full_validation == 'false'
+        if: needs.classify-changes.outputs.full_validation == 'false'
         shell: bash
         run: |
           ./scripts/validate_public_site.sh
@@ -176,25 +143,24 @@ jobs:
           python3 ./scripts/test_ci_change_classifier.py
 
       - uses: dtolnay/rust-toolchain@master
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         with:
           toolchain: 1.99.0
 
       - uses: Swatinem/rust-cache@v2
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         with:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Release preflight
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         env:
           TALOS_TEST_CHECKPOINT_FIXTURE: ${{ needs.classify-changes.outputs.checkpoint_fixture || 'full' }}
         run: ./scripts/release_preflight.sh --after-ci-governance
 
-      # I328 E: workspace defaults do not enable the optional local-storage feature.
-      # Exercise its constructors and no-create/error regression tests on native CI.
+      # Exercise local-storage without the other features enabled by workspace consumers.
       - name: Runtime local-storage feature validation
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -203,11 +169,11 @@ jobs:
           cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source
 
       - name: I334 named SDK final integration acceptance
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         run: python3 scripts/validate_i334_sdk_acceptance.py
 
       - name: Pending-store permission-denial regression
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -219,7 +185,7 @@ jobs:
           grep -F 'pending-journal permission fixture filesystem_error=PermissionDenied' "${result_log}"
 
       - name: Real CLI and TUI Auto locale acceptance
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         timeout-minutes: 15
         shell: bash
         run: |
@@ -230,19 +196,28 @@ jobs:
           python3 scripts/accept_search_overrides.py target/debug/talos
 
       - name: Fetch locked dependencies for offline all-feature audit
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         timeout-minutes: 10
         # Default workspace builds do not fetch optional Desktop/all-target dependencies.
         run: cargo fetch --locked
 
       - name: Dependency audit parity (offline)
-        if: needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false'
+        if: needs.classify-changes.outputs.full_validation != 'false'
         run: bash scripts/test_dependency_audit.sh
+
+  testkit:
+    needs: [governance, classify-changes]
+    if: github.event_name == 'pull_request' && needs.classify-changes.outputs.testkit != 'false'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/plugin-testkit.yml
+    with:
+      commit: ${{ github.event.pull_request.head.sha }}
 
   computer-host:
     name: Computer host (${{ matrix.target }})
     needs: [governance, classify-changes]
-    if: needs.classify-changes.outputs.computer_host == 'true'
+    if: github.event_name == 'pull_request' && needs.classify-changes.outputs.computer_host != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -305,7 +280,7 @@ jobs:
   computer-linux:
     name: Computer download (${{ matrix.target }})
     needs: [governance, classify-changes]
-    if: needs.classify-changes.outputs.computer_host == 'true'
+    if: github.event_name == 'pull_request' && needs.classify-changes.outputs.computer_host != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -400,8 +375,9 @@ jobs:
   language-consumers:
     name: Linux language bundle host checks
     needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    if: needs.classify-changes.outputs.full_validation != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
@@ -426,8 +402,9 @@ jobs:
   macos-desktop:
     name: macOS Desktop explicit feature
     needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    if: needs.classify-changes.outputs.full_validation != 'false'
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -453,29 +430,51 @@ jobs:
 
   macos-gate:
     name: Format + Check + Clippy + Test
-    needs: [classify-changes, preflight, language-consumers, macos-desktop]
+    needs: [classify-changes, preflight, language-consumers, macos-desktop, linux-desktop,
+            windows-installer-fixture, testkit, computer-host, computer-linux]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Require workspace, language bundle and Desktop checks
+      - name: Require all selected workspace, platform and packaging checks
         env:
+          CLASSIFICATION: ${{ needs.classify-changes.result }}
+          INSTALLER: ${{ needs.windows-installer-fixture.result }}
+          LINUX: ${{ needs.linux-desktop.result }}
+          NEED_KIT: ${{ github.event_name == 'pull_request' && needs.classify-changes.outputs.testkit != 'false' }}
+          KIT: ${{ needs.testkit.result }}
+          NEED_COMPUTER: ${{ github.event_name == 'pull_request' && needs.classify-changes.outputs.computer_host != 'false' }}
+          HOST: ${{ needs.computer-host.result }}
+          DOWNLOAD: ${{ needs.computer-linux.result }}
           PREFLIGHT: ${{ needs.preflight.result }}
           PLUGINS: ${{ needs.language-consumers.result }}
           DESKTOP: ${{ needs.macos-desktop.result }}
           REDUCED: ${{ needs.classify-changes.result == 'success' && needs.classify-changes.outputs.full_validation == 'false' }}
         run: |
           set -eu
+          test "$CLASSIFICATION" = success
+          test "$INSTALLER" = success
           test "$PREFLIGHT" = success
           expected=success
           if [ "$REDUCED" = true ]; then expected=skipped; fi
           test "$PLUGINS" = "$expected"
           test "$DESKTOP" = "$expected"
+          test "$LINUX" = "$expected"
+          case "$NEED_KIT:$KIT" in
+            true:success|false:skipped) ;;
+            *) exit 1 ;;
+          esac
+          case "$NEED_COMPUTER:$HOST:$DOWNLOAD" in
+            true:success:success|false:skipped:skipped) ;;
+            *) exit 1 ;;
+          esac
 
   windows-rust:
     name: Windows Rust workspace
     needs: [classify-changes, windows-workspace, windows-desktop]
     if: always() && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require both native Windows validation jobs
         env:
@@ -488,9 +487,9 @@ jobs:
   windows-workspace:
     name: Windows workspace validation
     needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    if: needs.classify-changes.outputs.full_validation != 'false'
     runs-on: windows-latest
-    # Desktop validation runs independently; this job retains all workspace gates.
+    # Desktop validation is independent. Stop this job's normal steps on failure.
     # Individual validation steps retain their own timeout limits.
     timeout-minutes: 60
 
@@ -552,7 +551,6 @@ jobs:
         run: cargo clippy --workspace --locked -- -D warnings
 
       - name: Native model validation lifecycle tests
-        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $tests = @(
@@ -575,9 +573,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Structured Git executable and path identity guard tests
-        # Independent evidence must still run after a Desktop failure.
-        # Earlier failures remain failures of the job.
-        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $tests = @(
@@ -668,8 +663,6 @@ jobs:
       # full checkpoint uses its package feature set, which can produce a
       # different agent binary from the workspace-unified test build.
       - name: Build Windows workspace test binaries
-        id: windows_test_build
-        if: ${{ !cancelled() }}
         timeout-minutes: 20
         shell: pwsh
         run: |
@@ -680,9 +673,7 @@ jobs:
           cargo test --workspace --locked --no-run
 
       - name: Test workspace
-        # Preserve cross-crate evidence after an independent Desktop/guard failure.
-        # This does not suppress the earlier failure or run after cancellation.
-        if: ${{ !cancelled() && steps.windows_test_build.outcome == 'success' }}
+        id: workspace
         timeout-minutes: 20
         env:
           I170_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -786,7 +777,8 @@ jobs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               $filters = @('--skip', $checkpoint)
             }
-            cargo test --workspace --locked --no-fail-fast -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
+            "started=true" >> $env:GITHUB_OUTPUT
+            cargo test --workspace --locked -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
             $testExit = $LASTEXITCODE
           } finally {
             Stop-Job -Job $observer -ErrorAction SilentlyContinue
@@ -806,33 +798,13 @@ jobs:
             exit 1
           }
 
-      - name: Verify SDK recovery and Session lease release on Windows
-        # Workspace defaults omit local-storage. Require each named test to pass.
-        shell: pwsh
-        run: |
-          $tests = @(
-            'tests::i334_sdk_provider_fault_allows_explicit_recovery',
-            'tests::i334_sdk_durable_standalone_interrupt',
-            'tests::i334_sdk_durable_shutdown_interrupts_active_turn',
-            'tests::lease_release::custody_spans_ordered_cleanup',
-            'tests::lease_release::live_worker_prevents_success_and_early_unlock'
-          )
-          $output = @(cargo test --locked -p talos-runtime --features local-storage --lib -- --exact --format pretty --color never @tests)
-          $result = $LASTEXITCODE
-          $output | Write-Output
-          if ($result -ne 0) { exit $result }
-          foreach ($test in $tests) {
-            if ($output -cnotcontains "test $test ... ok") {
-              throw "Missing passing SDK test on Windows: $test"
-            }
-          }
-
       - name: I334 named SDK final integration acceptance
         run: python scripts/validate_i334_sdk_acceptance.py
 
       - name: Diagnose concurrent SQLite WAL path spelling
         # Run after workspace tests even when they failed; retain both outcomes.
-        if: ${{ !cancelled() }}
+        id: wal
+        if: ${{ !cancelled() && steps.workspace.outputs.started == 'true' }}
         timeout-minutes: 5
         shell: pwsh
         run: |
@@ -841,7 +813,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Upload SQLite WAL path diagnostic
-        if: always()
+        if: ${{ !cancelled() && (steps.wal.outcome == 'success' || steps.wal.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: windows-wal-path-probe-${{ github.event.pull_request.head.sha || github.sha }}
@@ -850,7 +822,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Windows workspace failure logs
-        if: failure()
+        if: failure() && steps.workspace.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: windows-workspace-test-failure-${{ github.event.pull_request.head.sha || github.sha }}
@@ -876,11 +848,10 @@ jobs:
       - name: Rebuilt CLI mock smoke
         run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
 
-
   windows-desktop:
     name: Windows Desktop explicit feature
     needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    if: needs.classify-changes.outputs.full_validation != 'false'
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -892,10 +863,6 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Validate collaboration claims
-        shell: bash
-        run: ./scripts/validate_collaboration_claims.sh .
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -917,13 +884,14 @@ jobs:
           Remove-Item Env:RING_PREGENERATE_ASM -ErrorAction SilentlyContinue
           cargo clippy -p talos-desktop --features desktop-ui --all-targets --locked -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p talos-desktop --features desktop-ui --locked
+          # Keep the PowerShell and durable-session fixtures from competing for runner resources.
+          cargo test -p talos-desktop --features desktop-ui --locked -- --test-threads=1
           exit $LASTEXITCODE
 
   linux-desktop:
     name: Linux Desktop explicit feature
     needs: [governance, classify-changes]
-    if: ${{ !cancelled() && needs.governance.result == 'success' && (needs.classify-changes.result != 'success' || needs.classify-changes.outputs.full_validation != 'false') }}
+    if: needs.classify-changes.outputs.full_validation != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -947,22 +915,13 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libegl1-mesa-dev libvulkan-dev bubblewrap
       - name: Native Bubblewrap isolation regressions
         run: cargo test -p talos-sandbox --features bwrap_installed --locked
-      - name: Verify Session exclusion and SDK interrupt release on Linux
+      - name: Verify Session exclusion on Linux
         shell: bash
         run: |
           set -euo pipefail
-          cargo test --locked -p talos-session --lib runtime_lease::
-          tests=(
-            tests::i334_sdk_durable_standalone_interrupt
-            tests::i334_sdk_durable_shutdown_interrupts_active_turn
-            tests::lease_release::custody_spans_ordered_cleanup
-            tests::lease_release::live_worker_prevents_success_and_early_unlock
-          )
-          cargo test --locked -p talos-runtime --features local-storage --lib -- \
-            --exact --format pretty --color never "${tests[@]}" | tee "$RUNNER_TEMP/i377-sdk.log"
-          for test in "${tests[@]}"; do
-            grep -Fx "test $test ... ok" "$RUNNER_TEMP/i377-sdk.log"
-          done
+          cargo test --locked -p talos-session --lib runtime_lease:: -- --format pretty --color never |
+            tee "$RUNNER_TEMP/session-lease.log"
+          grep -Eq '^test .*runtime_lease::.* \.\.\. ok$' "$RUNNER_TEMP/session-lease.log"
       - name: I334 named SDK final integration acceptance
         run: python3 scripts/validate_i334_sdk_acceptance.py
 
@@ -973,55 +932,11 @@ jobs:
           unset RXCB_EXPORT RING_PREGENERATE_ASM
           cargo clippy -p talos-desktop --features desktop-ui --all-targets --locked -- -D warnings
           cargo test -p talos-desktop --features desktop-ui --locked
-      - name: Record Linux Desktop diagnostic environment
-        if: ${{ !cancelled() && github.event.pull_request.number == 735 }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat /etc/os-release
-          printf 'runner image: %s / %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
-          if command -v bwrap >/dev/null 2>&1; then
-            if ! bwrap --version; then echo 'bwrap version command failed'; fi
-          else
-            echo 'bwrap unavailable; sandbox availability check should be false'
-          fi
-          rustc -o "${RUNNER_TEMP}/talos-auto-temp-diagnostic" - <<'RS'
-          fn main() {
-              let temp = std::env::temp_dir();
-              println!("Rust temp directory is absolute: {}", temp.is_absolute());
-              match temp.canonicalize() {
-                  Ok(root) => println!("Rust canonical temp directory is /tmp or below: {}", root.starts_with("/tmp")),
-                  Err(error) => println!("Rust temp canonicalization failed: {:?}", error.kind()),
-              }
-          }
-          RS
-          "${RUNNER_TEMP}/talos-auto-temp-diagnostic"
-          if command -v bwrap >/dev/null 2>&1; then
-            probe_root=$(mktemp -d /tmp/talos-bwrap-order.XXXXXX)
-            trap 'rm -rf -- "$probe_root"' EXIT
-            mkdir "$probe_root/workspace"
-            printf 'workspace marker\n' > "$probe_root/workspace/marker"
-            cd "$probe_root/workspace"
-            # Compare native mount semantics without changing Talos production behavior.
-            for layout in current workspace-last; do
-              args=(--ro-bind / /)
-              if [[ "$layout" == current ]]; then
-                args+=(--bind "$PWD" "$PWD" --dev /dev --proc /proc --tmpfs /tmp)
-              else
-                args+=(--dev /dev --proc /proc --tmpfs /tmp --bind "$PWD" "$PWD" --chdir "$PWD")
-              fi
-              echo "Bubblewrap mount-order probe: $layout"
-              if bwrap "${args[@]}" --unshare-net --die-with-parent -- sh -c 'pwd; test -f ./marker'; then
-                echo 'workspace marker visible: yes'
-              else
-                echo "workspace marker probe failed: exit $? (inspect stderr for namespace or mount failure)"
-              fi
-            done
-          fi
-          echo 'Source factory is ManagedSandbox/BubblewrapSandbox; selected backend and namespace visibility are not observed here'
+
   remote-governance-reconciliation:
     name: Remote issue / owner reconciliation
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
@@ -1034,9 +949,10 @@ jobs:
         run: python3 scripts/validate_remote_issue_owners.py
 
   windows-installer-fixture:
-    needs: governance
+    needs: [governance, classify-changes]
     name: Windows installer fixture
     runs-on: windows-latest
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4

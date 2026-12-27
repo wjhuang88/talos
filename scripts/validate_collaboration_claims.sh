@@ -16,27 +16,24 @@ warn() {
   warnings=$((warnings + 1))
 }
 
-trim() {
-  local value="$1"
-  value="${value#"${value%%[![:space:]]*}"}"
-  value="${value%"${value##*[![:space:]]}"}"
-  printf '%s' "$value"
-}
-
-field_value() {
+# Read the first occurrence of each fixed field once. The indexed array also
+# works with the system Bash on macOS.
+claim_values() {
   local file="$1"
-  local wanted="$2"
-  awk -F'|' -v wanted="$wanted" '
+  shift
+  local IFS="|"
+  awk -F'|' -v fields="$*" '
     function trim(value) {
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
       return value
     }
     /^\|/ {
       key = trim($2)
-      if (key == wanted) {
-        print trim($3)
-        exit
-      }
+      if (!(key in values)) values[key] = trim($3)
+    }
+    END {
+      n = split(fields, names, /[|]/)
+      for (i = 1; i <= n; ++i) print values[names[i]]
     }
   ' "$file"
 }
@@ -114,26 +111,24 @@ validate_claim_record() {
     "Last Updated"
     "Handoff / Release Condition"
   )
-  local field value
-  for field in "${fields[@]}"; do
-    value="$(field_value "$file" "$field")"
-    if [[ -z "$value" ]]; then
-      error "$relative Collaboration Claim is missing field: $field"
+  local values=() value index
+  while IFS= read -r value; do
+    values+=("$value")
+  done < <(claim_values "$file" "${fields[@]}")
+  if [[ "${#values[@]}" -ne "${#fields[@]}" ]]; then
+    error "$relative could not read Collaboration Claim fields"
+    return
+  fi
+  for index in "${!fields[@]}"; do
+    if [[ -z "${values[index]}" ]]; then
+      error "$relative Collaboration Claim is missing field: ${fields[index]}"
     fi
   done
 
-  local state actor agent slice claimed_at source_issue claim_ref auth_mode auth_evidence implementation_pr last_updated
-  state="$(field_value "$file" "Claim State")"
-  actor="$(field_value "$file" "Responsible Actor")"
-  agent="$(field_value "$file" "Executing Agent")"
-  slice="$(field_value "$file" "Work Slice")"
-  claimed_at="$(field_value "$file" "Claimed At")"
-  source_issue="$(field_value "$file" "Source Issue")"
-  claim_ref="$(field_value "$file" "Governance Claim PR")"
-  auth_mode="$(field_value "$file" "Authorization Mode")"
-  auth_evidence="$(field_value "$file" "Authorization Evidence")"
-  implementation_pr="$(field_value "$file" "Implementation PR")"
-  last_updated="$(field_value "$file" "Last Updated")"
+  local state="${values[0]}" actor="${values[1]}" agent="${values[2]}" slice="${values[3]}"
+  local claimed_at="${values[4]}" source_issue="${values[5]}" claim_ref="${values[6]}"
+  local auth_mode="${values[7]}" auth_evidence="${values[8]}" implementation_pr="${values[9]}"
+  local last_updated="${values[10]}"
 
   case "$state" in
     Unclaimed|Claimed|"Handoff Pending"|Released|Closed) ;;

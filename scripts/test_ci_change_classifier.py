@@ -36,17 +36,8 @@ class ClassifierTests(unittest.TestCase):
         )
         preflight = workflow.split("\n  preflight:\n", 1)[1].split("\n  language-consumers:\n", 1)[0]
         self.assertIn("needs: [governance, classify-changes]", preflight)
-        self.assertIn("needs.governance.result == 'success'", preflight)
-        self.assertIn(
-            "if: needs.classify-changes.result == 'success' && "
-            "needs.classify-changes.outputs.full_validation == 'false'",
-            preflight,
-        )
-        self.assertIn(
-            "if: needs.classify-changes.result != 'success' || "
-            "needs.classify-changes.outputs.full_validation != 'false'",
-            preflight,
-        )
+        self.assertIn("if: needs.classify-changes.outputs.full_validation == 'false'", preflight)
+        self.assertIn("if: needs.classify-changes.outputs.full_validation != 'false'", preflight)
 
     def test_native_runners_require_successful_registration(self) -> None:
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()
@@ -55,10 +46,15 @@ class ClassifierTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", jobs["remote-governance-reconciliation"])
         for validator in ("validate_project_governance.sh", "validate_collaboration_claims.sh"):
             self.assertIn(validator, jobs["governance"])
-        for name in ("preflight", "language-consumers", "macos-desktop", "windows-workspace", "windows-desktop", "linux-desktop"):
-            self.assertIn("needs: [governance, classify-changes]", jobs[name])
-            self.assertIn("!cancelled() && needs.governance.result == 'success'", jobs[name])
-        self.assertIn("needs: governance", jobs["windows-installer-fixture"])
+        # Conditional jobs use Actions' default success() on both dependencies.
+        # Check job conditions separately from cleanup steps and reporting jobs.
+        for name in ("preflight", "language-consumers", "macos-desktop", "windows-workspace",
+                     "windows-desktop", "linux-desktop", "windows-installer-fixture",
+                     "testkit", "computer-host", "computer-linux"):
+            header = jobs[name].split("    steps:", 1)[0]
+            self.assertIn("needs: [governance, classify-changes]", header, name)
+            self.assertNotRegex(header, r"(?i)\b(?:always|cancelled|failure)\s*\(", name)
+            self.assertNotIn("continue-on-error", header, name)
 
     def test_gate_requires_linux_language_consumers_and_macos_desktop_for_full_validation(self) -> None:
         workflow = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text()
@@ -74,7 +70,7 @@ class ClassifierTests(unittest.TestCase):
         evidence = Path(__file__).with_name("verified_pr_ci.py").read_text()
         self.assertIn(f'"{name}"', evidence)
         gate = workflow.split("\n  macos-gate:\n", 1)[1].split("\n  windows-rust:", 1)[0]
-        self.assertIn("needs: [classify-changes, preflight, language-consumers, macos-desktop]", gate)
+        self.assertIn("needs: [classify-changes, preflight, language-consumers, macos-desktop, linux-desktop,", gate)
         self.assertIn('test "$PREFLIGHT" = success', gate)
         self.assertIn("needs.language-consumers.result", gate)
         self.assertIn('test "$PLUGINS" = "$expected"', gate)
@@ -140,17 +136,34 @@ class ClassifierTests(unittest.TestCase):
         self.assert_full(payload(("D", "site/install.html")))
         self.assert_full(payload(("M", "site/../other.html")))
 
-    def test_governance_and_workflow_prose_are_reduced(self) -> None:
+    def test_governance_prose_is_reduced(self) -> None:
         for path in (
             "AGENTS.md",
             "docs/sop/TESTING.md",
-            ".github/workflows/pages.yaml",
         ):
             with self.subTest(path=path):
                 self.assert_reduced(("M", path))
 
-    def test_native_ci_workflow_change_requires_full_validation(self) -> None:
-        self.assert_full(payload(("M", ".github/workflows/ci.yml")))
+    def test_workflow_changes_require_full_validation(self) -> None:
+        for name in ("ci.yml", "pages.yaml", "plugin-testkit.yml", "actions-maintenance.yml", "release.yml"):
+            self.assert_full(payload(("M", f".github/workflows/{name}")))
+
+    def test_optional_matrices(self) -> None:
+        for path in ("Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci.yml", ".cargo/config.toml"):
+            self.assertTrue(all(MODULE.extra_checks([path]).values()))
+        self.assertTrue(all(MODULE.extra_checks([]).values()))
+        for path in ("crates/talos-tools/src/process_boundary/native_inventory.rs",
+                     "crates/talos-agent/src/tests/session_computer.rs",
+                     "crates/talos-core/tests/fixtures/computer/v1/request.json",
+                     "scripts/accept_computer_host.py", "crates/talos-cli/src/tui_bridge/bundles.rs",
+                     "crates/talos-cli/src/bundle/transport.rs", "crates/talos-plugin/src/archive.rs"):
+            self.assertTrue(MODULE.extra_checks([path])["computer_host"], path)
+        for path in ("crates/talos-text/src/lib.rs", "crates/talos-plugin-testkit/tests/fixtures/case",
+                     "scripts/package_plugin_testkit.py", ".github/workflows/release.yml"):
+            self.assertTrue(MODULE.extra_checks([path])["testkit"], path)
+        self.assertFalse(any(MODULE.extra_checks(["docs/file.md"]).values()))
+        self.assertFalse(MODULE.extra_checks(["crates/talos-memory/src/lib.rs"])["computer_host"])
+        self.assertFalse(MODULE.extra_checks(["crates/talos-memory/src/lib.rs"])["testkit"])
 
     def test_plain_text_governance_manifest_is_reduced(self) -> None:
         self.assert_reduced(("M", ".agent-governance/manifest.yaml"))
@@ -239,6 +252,10 @@ class ClassifierTests(unittest.TestCase):
             git("commit", "--quiet", "-m", "mixed control change")
             mixed_head = git("rev-parse", "HEAD")
             self.assertTrue(MODULE.classify_repository(repo, base, mixed_head).full_validation)
+            git("mv", "Cargo.toml", "docs/reference/was-manifest.md")
+            git("commit", "--quiet", "-m", "rename across scope")
+            self.assertTrue(all(MODULE.selected_checks(repo, mixed_head, git("rev-parse", "HEAD")).values()))
+            self.assertTrue(all(MODULE.selected_checks(repo, "bad", mixed_head).values()))
 
     def test_real_git_rejects_disguised_non_prose_documents(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
