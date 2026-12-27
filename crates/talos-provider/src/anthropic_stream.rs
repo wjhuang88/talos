@@ -540,10 +540,9 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 }
                 Some("error") => {
-                    let message = extract_error_message(&data);
                     let _ = tx
                         .send(AgentEvent::Error {
-                            message: message.unwrap_or_else(|| "unknown error".into()),
+                            message: "Anthropic provider stream error".into(),
                         })
                         .await;
                     return;
@@ -849,35 +848,9 @@ fn extract_stop_reason(data: &Value) -> Result<Option<StopReason>, String> {
         "refusal" => {
             return Err("provider refused request (stop_reason=refusal)".into());
         }
-        unknown => {
-            return Err(format!(
-                "unsupported provider stop_reason: {}",
-                bounded_terminal_reason(unknown)
-            ));
-        }
+        _ => return Err("unsupported provider stop_reason: unknown".into()),
     };
     Ok(Some(stop_reason))
-}
-
-fn bounded_terminal_reason(reason: &str) -> String {
-    const MAX_REASON_CHARS: usize = 120;
-    let bounded = reason
-        .chars()
-        .filter(|character| !character.is_control())
-        .take(MAX_REASON_CHARS)
-        .collect::<String>();
-    if bounded.is_empty() {
-        "unknown".into()
-    } else {
-        bounded
-    }
-}
-
-fn extract_error_message(data: &Value) -> Option<String> {
-    data.get("error")
-        .and_then(|err| err.get("message"))
-        .and_then(|v| v.as_str())
-        .map(String::from)
 }
 
 #[cfg(test)]
@@ -1621,6 +1594,21 @@ mod i168_terminal_outcome_tests {
     }
 
     #[tokio::test]
+    async fn anthropic_stream_error_discards_upstream_diagnostics() {
+        let events = parse_body(format!(
+            "{}event: error\ndata: {{\"type\":\"error\",\"error\":{{\"message\":\"Bearer fixture-only\"}}}}\n\n{}",
+            text_event("partial"), terminal_event("end_turn")
+        )).await;
+        assert_eq!(terminal_error(&events), "Anthropic provider stream error");
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, AgentEvent::TurnEnd { .. }))
+        );
+        assert!(!format!("{events:?}").contains("fixture-only"));
+    }
+
+    #[tokio::test]
     async fn anthropic_eof_after_partial_text_is_terminal_error() {
         let events = parse_body(text_event("partial")).await;
         assert!(
@@ -1706,7 +1694,7 @@ mod i168_terminal_outcome_tests {
         .await;
         let message = terminal_error(&events);
         assert!(message.contains("unsupported provider stop_reason"));
-        assert!(message.contains("fixture_unknown_reason"));
+        assert_eq!(message, "unsupported provider stop_reason: unknown");
         assert!(!message.contains("pause_turn"));
         assert!(!message.contains("refusal"));
         assert!(

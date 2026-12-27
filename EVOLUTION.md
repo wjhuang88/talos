@@ -23,6 +23,11 @@ repeating known mistakes.
 - Build an [independently resolved client](tests/fixtures/runtime-sdk-external/src/notebook.rs) using the SDK alone. Exercise real dispatch and derive the owner key from the same durable session. Reopen and delete through another handle, then verify the old grant fails.
 - Check the feature graph separately. A session can still use SQLite even when notebook storage is supplied by the host.
 
+## 2026-12-27 - Keep the README focused on everyday use
+
+- Placing the [Browser walkthrough](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session) under Sessions suggested it was available in an ordinary chat. It requires a separate command and a trusted local package.
+- Check what users can do from the surrounding section. Link specialized guides from [Further reading](README.md#further-reading) and [更多资料](README.zh-CN.md#更多资料). Keep acceptance evidence in the owner documents.
+
 ## 2026-12-27 - Check late input and cleanup before shutdown
 
 - [I420](docs/iterations/I420-browser-session.md#deadline-and-cleanup-verification) reproduced two timing cases missed by tests that waited for an unanswered prompt or explicitly shut down a session.

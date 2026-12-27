@@ -38,6 +38,7 @@ mod gemini_sse;
 mod gemini_stream;
 mod gemini_transport;
 mod image_io;
+mod inference_http;
 pub mod mock;
 pub mod openai;
 mod openai_request;
@@ -173,7 +174,7 @@ pub struct AnthropicProvider {
     api_key: String,
     model: String,
     base_url: String,
-    client: Client,
+    client: Option<Client>,
     copilot_headers: serde_json::Map<String, Value>,
     copilot_auth: bool,
     reasoning: Option<ReasoningOptions>,
@@ -194,7 +195,7 @@ impl AnthropicProvider {
             api_key: api_key.into(),
             model: model.into(),
             base_url: ANTHROPIC_API_URL.into(),
-            client: Client::new(),
+            client: crate::inference_http::client_builder().build().ok(),
             copilot_headers: serde_json::Map::new(),
             copilot_auth: false,
             reasoning: None,
@@ -215,7 +216,7 @@ impl AnthropicProvider {
         client: Client,
         headers: serde_json::Map<String, Value>,
     ) -> Self {
-        self.client = client;
+        self.client = Some(client);
         self.copilot_headers = headers;
         self.copilot_auth = true;
         self
@@ -307,6 +308,21 @@ impl AnthropicProvider {
         }
     }
 
+    fn authorize_request(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> ProviderResult<reqwest::RequestBuilder> {
+        if self.copilot_auth {
+            return Ok(request.bearer_auth(&self.api_key));
+        }
+        let mut value =
+            reqwest::header::HeaderValue::from_bytes(self.api_key.as_bytes()).map_err(|_| {
+                ProviderError::InvalidResponse("invalid Anthropic API key header".into())
+            })?;
+        value.set_sensitive(true);
+        Ok(request.header("x-api-key", value))
+    }
+
     async fn send_request_before_deadline(
         &self,
         body: &Value,
@@ -336,17 +352,14 @@ impl AnthropicProvider {
                     }
                 },
             );
-            let request = self.client.post(&self.base_url);
-            let request = if !self.copilot_auth {
-                request.header("x-api-key", &self.api_key)
-            } else {
-                request.bearer_auth(&self.api_key)
-            };
-            let request_fut = request
+            let client = crate::inference_http::initialized(&self.client)?;
+            let request = client.post(&self.base_url);
+            let request = self.authorize_request(request)?;
+            let request = request
                 .header("anthropic-version", ANTHROPIC_VERSION)
                 .header("content-type", "application/json")
-                .json(&body)
-                .send();
+                .json(&body);
+            let request_fut = crate::inference_http::send(client, request);
 
             let remaining = deadline
                 .map(|expires| expires.saturating_duration_since(std::time::Instant::now()));
@@ -410,12 +423,10 @@ impl AnthropicProvider {
                 }
                 Ok(resp) => {
                     let status = resp.status();
-                    let body_text = resp.text().await.unwrap_or_default();
-                    let body_text = if self.copilot_auth {
-                        crate::copilot::redact_credential(body_text, &self.api_key)
-                    } else {
-                        body_text
-                    };
+                    if status.is_redirection() {
+                        return Err(crate::inference_http::redirect_error());
+                    }
+                    let body_text = crate::inference_http::static_error_summary(resp).await;
                     let error = status_to_error(status, body_text);
                     match classify_retry_with_backoff(
                         &error,
@@ -814,3 +825,45 @@ mod gemini_factory_tests;
 
 #[cfg(test)]
 mod gemini_browser_tests;
+
+#[cfg(test)]
+mod inference_redirect_tests {
+    use super::*;
+
+    #[test]
+    fn static_api_key_is_sensitive_without_changing_header_bytes() {
+        let secret = "fixture-only-secret";
+        let provider = AnthropicProvider::new(secret, "fixture-model");
+        let request = provider
+            .authorize_request(reqwest::Client::new().post("http://127.0.0.1/v1/messages"))
+            .expect("valid fixture header")
+            .build()
+            .expect("valid fixture request");
+        let value = &request.headers()["x-api-key"];
+        assert!(value.is_sensitive());
+        assert_eq!(value.as_bytes(), secret.as_bytes());
+        assert!(!format!("{request:?}").contains(secret));
+    }
+
+    #[tokio::test]
+    async fn static_loopback_sends_once_and_redirects_are_terminal() {
+        crate::inference_http::tests::assert_static_redirect_policy(
+            "/v1/messages",
+            "x-api-key",
+            "fixture-only",
+            |origin| async move {
+                AnthropicProvider::new("fixture-only", "fixture-model")
+                    .with_base_url(format!("{origin}/v1/messages"))
+                    .with_timeout_config(talos_config::ProviderTimeoutConfig {
+                        max_attempts: 5,
+                        backoff_base_ms: 1,
+                        backoff_max_ms: 1,
+                        ..Default::default()
+                    })
+                    .send_request(&json!({"model": "fixture-model"}), None)
+                    .await
+            },
+        )
+        .await;
+    }
+}

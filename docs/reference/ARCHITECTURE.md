@@ -35,7 +35,12 @@ The system operates as a stateful turn loop. It processes user input by orchestr
 
 ### Optional Plugin Source Boundary (I278 / ADR-072 / ADR-079)
 
-The [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests) owns the Rust and Python WASM sources, shared guest transport, symbol queries for the guests, packaging, locks and producer CI. It also owns the [Computer helper and platform probes](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md). BrowserHost remains a host contract. [Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9) owns the future interactive backend.
+The [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/README.md#build-the-language-guests) owns the Rust and Python WASM sources, shared guest transport, symbol queries for the guests, packaging, locks and producer CI. It also owns the [Computer helper and platform probes](https://github.com/wjhuang88/talos-plugins/blob/90697170abd34de8a2866a201301fe59e409de86/computer/README.md).
+
+For the [isolated Browser session](I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session),
+Talos verifies the local package, supervises the helper, authorizes each
+operation and filters its result. The [Browser plugin](https://github.com/wjhuang88/talos-plugins/tree/5be6af5e235949418ea185c3d0fba86751eaca17/browser)
+manages Chromium and performs the actions on isolated test pages.
 
 Talos owns the SDK, permission checks, sandbox, lifecycle, Test Kit and consumer tests. [ADR-153](../decisions/153-direct-releases.md) defines the explicit direct GitHub Release path. It stores a portable archive per language under the user profile and prepares CLI and TUI routes offline. A guest is initialized on first use. Existing signed commands, explicit development directories and host WAT fixtures stay separate. There is no runtime dependency on the producer checkout or its build tools.
 

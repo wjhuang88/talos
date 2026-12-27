@@ -1,6 +1,6 @@
 # I420 Confirm one local Browser action in Talos
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-26
 > Planned objective: Connect an explicitly selected native Browser to the existing v2 permission path.
 > MVP deliverable: A real terminal session with one approved frame-local click, independent readback and supervised shutdown.
@@ -13,7 +13,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I420 verify the explicit Browser terminal session and host integration with the isolated producer fixture |
@@ -21,7 +21,7 @@
 | Source Issue | #452 |
 | Governance Claim PR | #1523 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
+| Authorization Evidence | The [independent technical, API and safety reviews](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8099711456) and [delegated merge decision](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8101268088) cover `9a6f767ac` on `3d9d7ffc5` under the shared maintainer account. |
 | Implementation PR | #1526 |
 | Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
@@ -506,3 +506,64 @@ fixtures and SQLite consumer passed. The two existing Search claim
 warnings remain. Next check this candidate against main, obtain fresh
 independent technical, API and safety reviews and CI, and record the
 integration decision separately. Keep #452 open.
+
+## Verified merge
+
+Completion Commit: 51195ea103af256e6b84666fc7c092d7ce2449b5
+
+On 2026-12-27 [#1526](https://github.com/wjhuang88/talos/pull/1526)
+merged with the expected parents, base
+`3d9d7ffc5fb830d3ec0d264d32ff7e3a3c0a8477` and head
+`9a6f767ac86e579c56b5122e0ba237a5bd44fa8f`. The local integration,
+installed test, GitHub preview and [actual merge](https://github.com/wjhuang88/talos/commit/51195ea103af256e6b84666fc7c092d7ce2449b5)
+all had tree `4c078d72308ff7f42eb5caa424f33e68c88d2fc1`.
+Integrating [#1473](https://github.com/wjhuang88/talos/pull/1473) preserved
+the 43-file Browser patch byte for byte. The final head passed all
+17 [CI jobs](https://github.com/wjhuang88/talos/actions/runs/51986512146)
+and all five [standalone Test Kit jobs](https://github.com/wjhuang88/talos/actions/runs/51986512116)
+on the first attempt. The [main run](https://github.com/wjhuang88/talos/actions/runs/51996468106)
+passed six jobs and skipped eight.
+
+On Linux x86_64 GNU with Rust 1.99.0, `./scripts/release_preflight.sh`
+passed on that tree. The 178 unfiltered summaries counted 6,399 passes,
+zero failures and the existing I324 child exercised by its parent.
+Both governance validators passed with the two existing Search warnings.
+Separate locked checks passed for two HumanOnce tests, 95 Browser tests,
+three process inventory tests, five CLI entry tests, the I295 example,
+Runtime and external consumer. The MSVC cross-check included tests and
+verified compilation only.
+
+With the [four B5 inputs](#installed-evidence), Chrome 159.0.8154.112,
+bubblewrap 0.13.1 and a new private `BIN`, install the CLI immediately
+after the build. The tested GNU file had SHA-256
+`6499efc1d633325080d1006cb3b6ab8e7404f5681b1a839e42f289b5b9be349a`.
+
+```sh
+CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -p talos-cli
+install -m 700 "$CARGO_TARGET_DIR/debug/talos" "$BIN/talos"
+python3 -B scripts/accept_browser_host.py "$BIN/talos" "$B5" /opt/google/chrome/chrome --check-timeouts
+```
+
+The automated terminal run read `0/0/0` after refusal and then `0/0/1`,
+`0/1/1` and `1/1/1` after separate grants. Request 33, replay, stale and
+cross-frame references were refused. Replacement and origin changes
+prevented the click. A lost reply and interruption after dispatch left
+the outcome unknown without retry. Both 120-second waits, all three
+delayed prompts and controlled cleanup passed.
+
+The [plugin team's mainline check](https://github.com/wjhuang88/talos-plugins/blob/54862d8c0e6f6b4cdf78254b631fe05aa8731422/docs/tasks/browser-extraction.md#mainline-handoff)
+used clean GNU and musl installations from `51195ea10` with the four
+[plugin #195 packages](https://github.com/wjhuang88/talos-plugins/blob/5be6af5e235949418ea185c3d0fba86751eaca17/docs/tasks/browser-extraction.md#deadline-and-cleanup-checks-on-2026-12-27).
+Both passed the nine installed scenarios and the terminal checks.
+After 121 seconds the external GNU caller observed no request write
+and confirmed cleanup before explicit shutdown. The producer owns
+package qualification, Chromium and DOM evidence. Talos maintains the
+standalone Test Kit and verifies the host.
+
+The [#452 handoff](https://github.com/wjhuang88/talos/issues/452#issuecomment-8101295580)
+retains the unexplained failure before the first prompt on the earlier
+installation. Its exit status and cleanup remain unknown. Abrupt host
+death can leave an empty staging directory. Follow the [operator guide](../reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session)
+before reuse. The [English](../../README.md#further-reading) and
+[Chinese](../../README.zh-CN.md#更多资料) guides link to the demo under
+Further reading. Keep wider browsing on #452.

@@ -1,6 +1,6 @@
 [I421](iterations/I421-notebook.md) · [MEM-012](backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Review / Claimed under #1525. [Pages](backlog/active/MEM-012-B-pages.md) and [hosts](backlog/active/MEM-012-C-hosts.md) share the [ADR-161](decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
 
-[WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md) · Review / Claimed under #1523. Verified local frame clicks, refusal and shutdown on Linux x86_64 GNU and musl in [#1526](https://github.com/wjhuang88/talos/pull/1526). [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
+[WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md#verified-merge) · **Complete** in [#1526](https://github.com/wjhuang88/talos/pull/1526) at `51195ea10`. Verified the optional Linux x86_64 Browser session. The parent stays open. [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
 
 [CI workflow gates](tasks/2026-12-26-ci-workflow-gates.md) · In Progress on merge of #1524. Preserve prerequisite failures and validate workflow routing and artifacts.
 
@@ -30,7 +30,7 @@
 
 [SEARCH-001-M2-B](backlog/active/SEARCH-001-M2-B-offline-wasm.md) / [I416](iterations/I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open.
 
-[SEARCH-001-M2-C](backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](iterations/I417-search-offline-observation.md) investigates independent external-effect observation under [#1392](https://github.com/wjhuang88/talos/issues/1392). Effective on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509). No live delegation.
+[SEARCH-001-M2-C](backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
 [SEARCH-001-M1](backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 

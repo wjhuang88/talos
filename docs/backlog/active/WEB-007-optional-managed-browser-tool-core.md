@@ -77,11 +77,12 @@ The [2026-12-16 handoff](PLUGIN-002-official-bundle-delivery.md#native-plugin-ow
 
 ## Local package handoff on 2026-12-26
 
-[WEB-007-G](WEB-007-G-browser-session.md) and
-[I420](../../iterations/I420-browser-session.md) select the Talos side of
-a five-operation session under [ADR-160](../../decisions/160-browser-session.md).
-The [claim](https://github.com/wjhuang88/talos/pull/1523) is effective.
-The [installed host](../../iterations/I420-browser-session.md#installed-evidence)
-is in Review. Keep the parent in intake for the remaining scope.
-[Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9) retains
-the real backend, package and independent browser evidence.
+[Claim #1523](https://github.com/wjhuang88/talos/pull/1523) assigned the
+five-operation session under [ADR-160](../../decisions/160-browser-session.md).
+On 2026-12-27 [WEB-007-G](WEB-007-G-browser-session.md#verified-merge)
+and [I420](../../iterations/I420-browser-session.md#verified-merge)
+completed the Linux x86_64 host in [#1526](https://github.com/wjhuang88/talos/pull/1526)
+at `51195ea10`. [Plugin #9](https://github.com/wjhuang88/talos-plugins/issues/9)
+owns the backend, package qualification and independent browser evidence.
+Keep [#452](https://github.com/wjhuang88/talos/issues/452#issuecomment-8101295580)
+open in Intake / Unclaimed for the wider scope, including v1.
