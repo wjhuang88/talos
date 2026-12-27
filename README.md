@@ -204,10 +204,6 @@ You can also drag a local image into the terminal draft between words. Check its
 
 [Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build. In chat, use `/computer enable` to select one application. Review each operation separately, check the selection with `/computer status`, and stop access with `/computer disable`.
 
-### Test a Browser plugin locally
-
-On Linux x86_64, `talos browser session --help` lists the inputs for a disposable test session. The [Browser guide](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session) walks through selecting a trusted local package, checking the frame, approving one click and reading its counter. The plugin runs Chromium with a temporary profile and three isolated test documents. Each operation needs its own approval.
-
 ## Extensions
 
 | If you want to… | Use |
@@ -301,6 +297,7 @@ Reopen the original project directory and run `talos --resume`. In the interacti
 
 - [Provider protocols](docs/reference/PROVIDER-PROTOCOLS.md) — endpoint selection, model overrides, and provider-specific authentication.
 - [Computer](docs/reference/COMPUTER.md) — platform requirements and consent for controlling a selected local application.
+- [Browser plugin](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session) — run the Linux x86_64 demo on isolated local pages.
 - [Plugin Test Kit](crates/talos-plugin-testkit/README.md) — validate and test a language package before loading it.
 - [Release notes](https://github.com/wjhuang88/talos/releases) — published builds and upgrade guidance.
 

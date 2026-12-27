@@ -1,6 +1,6 @@
 # WEB-007-G Local Browser package session
 
-Status: Review
+Status: Complete
 
 Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 · Parent [WEB-007](WEB-007-optional-managed-browser-tool-core.md)
@@ -10,7 +10,7 @@ Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | WEB-007-G select a local Linux x86_64 Browser helper and supervise the five isolated v2 operations behind exact grants |
@@ -18,7 +18,7 @@ Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 | Source Issue | #452 |
 | Governance Claim PR | #1523 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
+| Authorization Evidence | The [independent technical, API and safety reviews](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8099711456) and [delegated merge decision](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8101268088) cover `9a6f767ac` on `3d9d7ffc5` under the shared maintainer account. |
 | Implementation PR | #1526 |
 | Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
@@ -170,3 +170,23 @@ independent GNU and musl results. The Linux workspace preflight passed
 with 6,397 tests. Retain the producer's one terminal test failure before
 dispatch for comparison if it recurs. Keep the child in Review pending
 fresh review, CI and integration of these changes.
+
+## Verified merge
+
+Completion Commit: 51195ea103af256e6b84666fc7c092d7ce2449b5
+
+[#1526](https://github.com/wjhuang88/talos/pull/1526) delivered the
+five-operation Linux x86_64 session. The [final I420 checks](../../iterations/I420-browser-session.md#verified-merge)
+record the tested merge tree, installed GNU CLI, commands, workspace
+results and CI. With the regular package each approved click advanced
+only the selected counter. Refusal, replay, changed documents and
+expired prompts caused no additional click. The host reported a lost
+reply as unknown and never retried the click. The [producer](https://github.com/wjhuang88/talos-plugins/blob/54862d8c0e6f6b4cdf78254b631fe05aa8731422/docs/tasks/browser-extraction.md#mainline-handoff)
+verified both GNU and musl installations of the merge and confirmed
+cleanup before explicit shutdown on the delayed GNU call.
+
+Use the [isolated walkthrough](../../reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session)
+with a trusted local package. Publisher identity remains unverified.
+Retain the earlier missing prompt and the abrupt-exit cleanup limit
+on [#452](https://github.com/wjhuang88/talos/issues/452#issuecomment-8101295580).
+The parent stays open for broader use. No default tool or release.
