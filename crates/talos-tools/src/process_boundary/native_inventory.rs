@@ -1,7 +1,7 @@
 //! Fail-closed source inventory: any change to these native boundary files needs
 //! a refreshed baseline AND independent protected source review. This is a change
 //! detector, not semantic proof of resource ownership or alias absence.
-const SOURCES: [&str; 14] = [
+const SOURCES: [&str; 16] = [
     include_str!("../process_boundary.rs"),
     include_str!("resource_acceptance.rs"),
     include_str!("handle_lifecycle_control.rs"),
@@ -16,9 +16,11 @@ const SOURCES: [&str; 14] = [
     include_str!("../computer_host/local/token.rs"),
     include_str!("../computer_host/local/profile/windows.rs"),
     include_str!("../computer_host/local/peer.rs"),
+    include_str!("../browser_executor/local/peer.rs"),
+    include_str!("../browser_executor/local.rs"),
 ];
-const EXPECTED: [u64; 14] = [
-    0xef1c3cda70b3a55f,
+const EXPECTED: [u64; 16] = [
+    0x9ba51ab60a02e819,
     0xaaf4ee820de4ea11,
     0x77b368f79911fbee,
     0xa95c60b55dcdf0fc,
@@ -31,7 +33,9 @@ const EXPECTED: [u64; 14] = [
     0x3e0f235a61adfccc,
     0x4679f77d3995a944,
     0x4bff16d74aaa2319,
-    0x74ae29e908021d54,
+    0xb4bd265b7ee225a6,
+    0x2c291d444f34e8cd,
+    0x2eabd25dfcb31474,
 ];
 fn fingerprint(source: &str) -> u64 {
     source
@@ -41,7 +45,7 @@ fn fingerprint(source: &str) -> u64 {
             (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
         })
 }
-fn validate(sources: [&str; 14]) -> bool {
+fn validate(sources: [&str; 16]) -> bool {
     sources
         .into_iter()
         .zip(EXPECTED)

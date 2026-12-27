@@ -149,7 +149,7 @@ impl BrowserLifecycleHandle {
 pub struct BrowserHost<E: BrowserExecutor> {
     identity: Arc<()>,
     context: BrowserContext,
-    executor: E,
+    pub(super) executor: E,
     generation: Arc<AtomicU64>,
     synchronized_generation: u64,
     changed: Arc<tokio::sync::Notify>,
@@ -365,11 +365,6 @@ impl<E: BrowserExecutor> BrowserHost<E> {
         }
         let target = invocation.prepared.target().clone();
         let operation = invocation.prepared.request().operation();
-        let request = self
-            .context
-            .consume_invocation(invocation.prepared)
-            .map_err(|error| context_error(error, Some(operation)))?;
-        let operation = request.operation();
         let mut guard = DispatchGuard {
             context: &mut self.context,
             completed: false,
@@ -377,16 +372,20 @@ impl<E: BrowserExecutor> BrowserHost<E> {
         guard
             .context
             .begin_artifact_scope(resource.clone(), generation);
-        let output = {
+        let dispatch = {
             // Catch both synchronous future construction and panics while polling the backend.
             let executor = &mut self.executor;
             let context = &mut *guard.context;
-            let request = &request;
             let target = &target;
-            // Defer the trait call into the future body so construction and polling of
-            // the backend future both occur inside the contained poll below.
-            let mut future =
-                Box::pin(async move { executor.execute(request, target, context).await });
+            // select! can yield before polling any branch. Consume the ticket
+            // and check its monotonic expiry on the first actual executor poll.
+            let mut future = Box::pin(async move {
+                let request = context
+                    .consume_invocation(invocation.prepared)
+                    .map_err(|error| context_error(error, Some(operation)))?;
+                let output = executor.execute(&request, target, context).await;
+                Ok::<_, BrowserHostError>((request, output))
+            });
             let contained = poll_fn(|cx| {
                 if self.generation.load(Ordering::Acquire) != generation {
                     return Poll::Ready(Err(BrowserHostError::Indeterminate));
@@ -409,6 +408,8 @@ impl<E: BrowserExecutor> BrowserHost<E> {
         if self.generation.load(Ordering::Acquire) != generation {
             return Err(BrowserHostError::Indeterminate);
         }
+        // Failed consumption never called the backend or published an artifact.
+        let (request, output) = dispatch.inspect_err(|_| guard.completed = true)?;
         if matches!(
             &output,
             BrowserOutput::Failure {
@@ -634,6 +635,8 @@ mod tests {
         for raw in [
             r#"{"protocolVersion":1,"operation":"wait-milliseconds","milliseconds":1}"#,
             r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":0}"#,
+            r#"{"protocolVersion":2.0000000000000001,"operation":"wait-milliseconds","milliseconds":1}"#,
+            r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":1.00000000000000001}"#,
             r#"{"protocolVersion":2,"operation":"wait-milliseconds","milliseconds":1,"extra":true}"#,
         ] {
             let arguments = BrowserRawArguments::parse_original(raw).expect("valid syntax");
@@ -934,6 +937,28 @@ mod tests {
             assert_eq!(dropped.load(Ordering::SeqCst), 1);
             assert!(host.prepare(WAIT).is_err());
         }
+    }
+
+    #[tokio::test]
+    async fn cooperative_yield_defers_ticket_consumption_until_the_executor_poll() {
+        let (mut host, calls) = fixture(false, true);
+        let invocation = host.prepare(WAIT).expect("prepare");
+        let grant = approve(&host, &invocation);
+        let binding = grant.resource().binding.clone();
+        let mut task = Box::pin(host.execute_prepared(invocation, grant, std::future::pending()));
+        while tokio::task::coop::has_budget_remaining() {
+            tokio::task::consume_budget().await;
+        }
+        poll_fn(|cx| {
+            assert!(task.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        assert!(binding.is_live(), "premature consumption before delegation");
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        task.await.expect("one dispatch on resumption");
+        assert!(!binding.is_live());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

@@ -1,6 +1,6 @@
 # WEB-007-G Local Browser package session
 
-Status: In Progress
+Status: Review
 
 Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 · Parent [WEB-007](WEB-007-optional-managed-browser-tool-core.md)
@@ -19,11 +19,11 @@ Product and API Story · [#452](https://github.com/wjhuang88/talos/issues/452)
 | Governance Claim PR | #1523 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer delegated the Talos side of the Browser handoff and verified merges. Require independent technical, security and API review and record the merge decision separately under the shared account. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-26 |
+| Implementation PR | #1526 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Require a verified local package, real browser effects with exact grants, independent readback, refusal and cleanup evidence. |
 
-Ownership and activation take effect only on merge of [#1523](https://github.com/wjhuang88/talos/pull/1523) to main.
+[Claim #1523](https://github.com/wjhuang88/talos/pull/1523) activated this work on main at `6e26c9214370f602351a81ccf82480dbf876e22e`.
 
 ## Goal and boundary
 
@@ -106,3 +106,67 @@ the broader requirements and any unresolved host acceptance on #452.
   [WEB-005](WEB-005-browser-session-continuity-research.md),
   [TOOL-014](TOOL-014-conditional-tool-backends.md) and
   [producer B1–B6](https://github.com/wjhuang88/talos-plugins/blob/28dd973b32b965fa3e15c9c3b8abd99fc5e0a7d7/docs/backlog/active/browser.md).
+
+## Installed candidate on 2026-12-26
+
+[Host verification](../../../crates/talos-plugin/src/archive/native.rs) at
+`8916c8ff3`, the [adapter](../../../crates/talos-tools/src/browser_executor/local.rs)
+at `0768f6a02` and the [CLI](../../../crates/talos-cli/src/browser/session.rs)
+at `4c64e865319ad130322d2b19d2503f45991f95db` implement the opt-in route.
+The [producer](https://github.com/wjhuang88/talos-plugins/commit/a6564cfe1b9aa87a63021e5eb7950aa9cee9db9a)
+supplied the backend. The regular TBND SHA-256 is
+`3acdfc651254bed054868e5444893be3ca4b8c434533ccd2e1ea27d38dc637a7`.
+See [I420 installed evidence](../../iterations/I420-browser-session.md#installed-evidence)
+for the four digests, exact host commands, versions, checks and limitations.
+
+Using the [terminal sequence](../../reference/I295-BROWSER-HOST-MIGRATION.md#click-and-verify)
+on Linux x86_64 GNU with Chrome 159.0.8154.112, refusal left every counter at
+zero. Approving the cross-origin child, its sibling and the root in that order
+advanced only the selected counter each time. Wrong-frame and consumed
+references produced no request. The three fault builds distinguished a
+replaced or changed-origin document from a lost click reply. Termination
+and staging cleanup were observed on controlled paths. After abrupt CLI
+death only a verified empty staging directory needed removal. The
+[producer checks](../../iterations/I420-browser-session.md#independent-installed-checks)
+covered the running image, private pipes, namespaces and profile unmount.
+Local workspace preflight passed. Keep this Story in Review for exact
+candidate CI, independent reviews and integration. Keep broader browser use
+under #452.
+
+## Review corrections and repeated acceptance
+
+[PR #1526](https://github.com/wjhuang88/talos/pull/1526) supersedes
+the original installation with CLI source
+`0ec1b09d7822952020fe3f46109e904df66c7959`. The [revised evidence](../../iterations/I420-browser-session.md#revised-installed-candidate)
+records the two changed process blobs, protected review, both installation
+digests from the producer, local CLI and Test Kit, commands and limits.
+The [plugin #191 driver](https://github.com/wjhuang88/talos-plugins/pull/191)
+checked the original four B5 images. The producer repeated acceptance on
+GNU and musl. Talos repeated the PTY with both real timeouts and all nine
+producer scenarios, including zero pipe activity for 16 unsupported
+operations.
+
+Decimal versions close to 2 receive no approval. A single `browser`
+prompt keeps its original meaning. Dropping an invocation at the first
+scheduler yield now ends the helper. Losing child ownership disables
+numeric signals and returns an unconfirmed cleanup result. Keep the
+[embedding requirements](../../reference/I295-BROWSER-HOST-MIGRATION.md#embed-the-isolated-session)
+in force. The revised Linux workspace preflight passed with 6,396 tests.
+Remain in Review until the corrected revision passes independent review,
+all applicable CI and integration. The parent remains open.
+
+## Deadline corrections on 2026-12-27
+
+The [second review](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8097360045)
+found that the earlier cleanup check included explicit shutdown.
+The [new checks](../../iterations/I420-browser-session.md#deadline-and-cleanup-verification)
+on `e8293fff5` and `03766930e` distinguish refusal from cleanup.
+When admission and operation time both expire, the helper stops and
+staging disappears before explicit shutdown, without dispatch. Setup,
+idle input and operation approval all expire even if a valid line is
+queued while the CLI is suspended. The same four packages passed the
+installed host checks on Linux x86_64 GNU and the producer reported
+independent GNU and musl results. The Linux workspace preflight passed
+with 6,397 tests. Retain the producer's one terminal test failure before
+dispatch for comparison if it recurs. Keep the child in Review pending
+fresh review, CI and integration of these changes.
