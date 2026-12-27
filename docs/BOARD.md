@@ -30,7 +30,7 @@
 
 [SEARCH-001-M2-B](backlog/active/SEARCH-001-M2-B-offline-wasm.md) / [I416](iterations/I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open.
 
-[SEARCH-001-M2-C](backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](iterations/I417-search-offline-observation.md) investigates independent external-effect observation under [#1392](https://github.com/wjhuang88/talos/issues/1392). Effective on merge of [#1509](https://github.com/wjhuang88/talos/pull/1509). No live delegation.
+[SEARCH-001-M2-C](backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
 [SEARCH-001-M1](backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 

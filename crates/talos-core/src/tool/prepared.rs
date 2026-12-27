@@ -22,7 +22,7 @@ impl PreparedPlanIdentity {
         Self(std::sync::Arc::new(ApprovalRequirement::Standard))
     }
 
-    /// Creates a fresh stage that cannot use ordinary prepared admission.
+    /// Creates a terminal stage that cannot use ordinary prepared admission.
     /// This restriction conveys no authority or trusted caller identity.
     pub fn new_human_once() -> Self {
         Self(std::sync::Arc::new(ApprovalRequirement::HumanOnce))
@@ -100,8 +100,18 @@ impl PreparedStageHistory {
     }
 
     /// Records a fresh stage before admission. Returns false for a repeated
-    /// identity or an exhausted budget, without changing the retained history.
+    /// identity, an exhausted budget or any continuation after HumanOnce.
+    /// Recording a HumanOnce stage ends discovery even if approval later fails.
+    /// Refusal leaves the retained history unchanged.
     pub fn record(&mut self, identity: &PreparedPlanIdentity) -> bool {
+        // A fresh identity must not let a runner retry or resume precise discovery.
+        if self
+            .identities
+            .last()
+            .is_some_and(PreparedPlanIdentity::requires_human_once)
+        {
+            return false;
+        }
         if self.identities.len() >= MAX_PREPARED_STAGES
             || self
                 .identities
@@ -362,6 +372,26 @@ mod failure_tests {
         assert!(!bytes.record_profile(&PreparedPlanIdentity::new(), &profile));
         assert_eq!(bytes.profile_bytes, MAX_PREPARED_PROFILE_BYTES);
         assert_eq!(bytes.identities.len(), 2);
+    }
+
+    #[test]
+    fn i363_human_once_ends_only_the_current_invocation() {
+        let mut history = PreparedStageHistory::default();
+        let discovery = PreparedPlanIdentity::new();
+        let command = PreparedPlanIdentity::new_human_once();
+        let profile = [ToolPermissionFacet::new(super::super::ToolNature::Execute)];
+        assert!(history.record_profile(&discovery, &[]));
+        assert!(history.record_profile(&command, &profile));
+
+        assert!(!history.record(&command.clone()));
+        assert!(!history.record_profile(&PreparedPlanIdentity::new_human_once(), &profile));
+        assert!(!history.record_profile(&PreparedPlanIdentity::new(), &profile));
+        assert_eq!(history.identities.len(), 2);
+        assert_eq!(history.facets, 1);
+
+        let mut separate = PreparedStageHistory::default();
+        assert!(separate.record(&PreparedPlanIdentity::new_human_once()));
+        assert!(!separate.record(&PreparedPlanIdentity::new()));
     }
 
     #[test]
