@@ -50,6 +50,8 @@ MEMORY = (
     "notebook::tests::only_user_quotes_can_be_global_and_replay_cannot_revive_them",
     "notebook::tests::historical_versions_are_preserved_and_never_promoted_or_resurrected",
     "notebook::tests::interrupted_classification_retries_without_losing_retirement",
+    "notebook::tests::hot_legacy_journal_requires_separate_recovery_before_enable",
+    "notebook::tests::full_receipt_book_distinguishes_replay_from_new_mutation",
     "notebook::tests::wal_reader_sees_committed_rows_and_fences_a_second_writer",
     "notebook::tests::separate_process_revocation_and_reenable_invalidates_stale_grant",
 )

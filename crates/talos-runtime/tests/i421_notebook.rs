@@ -543,7 +543,7 @@ async fn scheduled_followup_is_never_original_user_evidence() {
 
 struct ExternalApproval {
     rule_path: Option<std::path::PathBuf>,
-    malformed: bool,
+    rule: Value,
     asked: AtomicBool,
 }
 #[async_trait::async_trait]
@@ -554,13 +554,7 @@ impl ApprovalHandler for ExternalApproval {
         self.asked.store(true, Ordering::SeqCst);
         if let Some(path) = &self.rule_path {
             std::fs::create_dir_all(path.parent().expect("policy root")).expect("rules directory");
-            let pattern = self.malformed.then_some("[missing");
-            std::fs::write(
-                path,
-                json!({"rules":[{"tool_name":"memory","decision":"Deny","path_pattern": pattern}]})
-                    .to_string(),
-            )
-            .expect("revoke");
+            std::fs::write(path, json!({"rules":[self.rule]}).to_string()).expect("revoke");
         }
         ApprovalChoice::ApproveOnce
     }
@@ -568,16 +562,33 @@ impl ApprovalHandler for ExternalApproval {
 
 #[tokio::test]
 async fn ordinary_external_profile_checks_file_denials_again_after_interactive_approval() {
-    for kind in ["approved", "project", "profile", "malformed"] {
+    for kind in [
+        "approved",
+        "project",
+        "profile",
+        "malformed",
+        "typed",
+        "typed-malformed",
+    ] {
         let dir = tempfile::tempdir().expect("profile");
         let workspace = tempfile::tempdir().expect("workspace");
         let profile = LocalStorageProfile::under_home_dir(dir.path());
         let notes = profile.notebook(None);
         notes.enable().expect("enable");
         let gate = Arc::new(ExternalApproval {
-            malformed: kind == "malformed",
+            rule: match kind {
+                "typed" => json!({"nature":"Write","resource":"*notebook.db","decision":"Deny"}),
+                "typed-malformed" => {
+                    json!({"nature":"Write","resource":"[missing","decision":"Deny"})
+                }
+                _ => {
+                    json!({"tool_name":"memory","decision":"Deny","path_pattern": (kind == "malformed").then_some("[missing")})
+                }
+            },
             rule_path: match kind {
-                "project" | "malformed" => Some(workspace.path().join(".talos/permissions.json")),
+                "project" | "malformed" | "typed" | "typed-malformed" => {
+                    Some(workspace.path().join(".talos/permissions.json"))
+                }
                 "profile" => Some(dir.path().join(".talos/permissions.json")),
                 _ => None,
             },
@@ -609,7 +620,7 @@ async fn ordinary_external_profile_checks_file_denials_again_after_interactive_a
             i64::from(kind == "approved"),
             "{kind} {status:?} {results:?}"
         );
-        if kind == "malformed" {
+        if kind.ends_with("malformed") {
             assert!(
                 results
                     .iter()

@@ -220,3 +220,20 @@ No tag was supplied. Next verify the pushed head through platform CI,
 independent technical, API and security review, then record the separate
 maintainer decision. Keep these owners in Review until the change is on
 main and a separate closeout cites the implementation.
+
+## Local review corrections after integration with #1526
+
+At 91ae75f48, an independent permission review requested additional
+coverage of typed resource patterns. The post-approval regression now
+includes both a valid matching denial and a malformed typed rule. An
+independent technical and API review blocked that candidate on rollback
+journal recovery in the source. It also identified replay reporting
+at capacity and an unbounded receipt set in the external test store.
+
+Two new regressions reproduced the recovery and replay problems before
+the fixes. The revised Memory suite passed 31 tests, including lost
+source sidecars and retry after external recovery. Memory all-target
+Clippy and workspace formatting passed. See [migration](../backlog/active/MEM-011-extensible-memory-scopes.md)
+and [page transactions](../backlog/active/MEM-012-B-pages.md). Verify the
+new candidate with a full preflight and fresh independent reviews. Do
+not use the earlier review as approval of the changed implementation.

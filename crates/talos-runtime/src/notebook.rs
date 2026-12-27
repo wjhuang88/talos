@@ -11,7 +11,7 @@ use talos_permission::{AdmittedInvocation, PermissionRequest};
 
 use std::path::{Path, PathBuf};
 pub use talos_memory::notebook::{
-    Access, Action, Error, MAX_BODY, MAX_BYTES, MAX_PAGES, MAX_RESULTS, MAX_TITLE,
+    Access, Action, Error, MAX_BODY, MAX_BYTES, MAX_PAGES, MAX_RECEIPTS, MAX_RESULTS, MAX_TITLE,
     NotebookPersistence, NotebookRequest, NotebookResult, NotebookStore, PageSummary, Scope,
     SessionId,
 };

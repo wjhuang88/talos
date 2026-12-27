@@ -136,3 +136,13 @@ two dispositions and an epoch but before commit. Recovery kept the
 notebook disabled, the ledger empty, the old source byte-identical and
 the previous session retirement effective. Retrying twice counted two
 rows in total. Windows has a separate native source rename regression.
+
+Review of 91ae75f48 identified an interrupted source writer as distinct
+from an interrupted destination. The new subprocess fixture flushed an
+uncommitted change before exiting. The earlier reader incorrectly let
+SQLite recover the source on activation. The corrected reader rejects a
+rollback journal before opening SQLite and holds a read-only transaction
+through reservation. The fixture verified byte preservation of both
+files, disabled consent, an empty ledger and successful retry after
+separate SQLite recovery. Detached journals and WAL sidecars also block
+classification. See [recovery](../../reference/NOTEBOOK.md#review-older-data).

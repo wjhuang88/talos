@@ -137,6 +137,14 @@ For the bundled SQLite VFS, verify both handles with
 on Unix. On Windows, SQLite opens database handles with read and write
 sharing only. Keep the reservation through commit in both cases.
 
+SQLite performs [hot journal recovery](https://sqlite.org/lockingv3.html#hot_journals)
+before a writable connection can read a database. Refuse any rollback
+journal before opening the source. Pin a read-only transaction with a
+schema read before requesting the writer reservation. A rollback-mode
+writer cannot spill changes under the shared lock. Take a fresh read-only
+snapshot after reservation to include intervening WAL commits. Recovery
+of an interrupted legacy writer is a separate owner action.
+
 ## Source inventory at b02d3bb3edd24128176b4844646c8c00214bd8ac
 
 | Owner and path under crates | Existing surface and required disposition |

@@ -7,8 +7,8 @@ use talos_runtime::{
     AgentEvent, LanguageModel, Message, PermissionDecision, PermissionRule, ProviderResult,
     Receiver, RuntimeBuilder, RuntimeTurnCompletionStatus, collect_until_turn_completed,
     notebook::{
-        self, Action, Error, NotebookPersistence, NotebookRequest, NotebookResult, NotebookStore,
-        PageSummary, Scope, SessionId,
+        self, Action, Error, MAX_RECEIPTS, NotebookPersistence, NotebookRequest, NotebookResult,
+        NotebookStore, PageSummary, Scope, SessionId,
     },
 };
 
@@ -78,8 +78,19 @@ impl NotebookPersistence for Grant {
             Scope::Global => None,
         };
         let key = (book, request.request_id().to_owned());
-        if action.mutates() && state.receipts.contains(&key) {
-            return Err(Error::Conflict);
+        if action.mutates() {
+            if state.receipts.contains(&key) {
+                return Err(Error::Conflict);
+            }
+            if state
+                .receipts
+                .iter()
+                .filter(|(scope, _)| *scope == book)
+                .count()
+                >= MAX_RECEIPTS
+            {
+                return Err(Error::Quota);
+            }
         }
         let current = state.pages.get(&book);
         let find = |id: &str| current.filter(|p| p.id == id).ok_or(Error::Missing);
@@ -341,6 +352,22 @@ pub(crate) async fn verify() -> anyhow::Result<()> {
     ));
     assert_eq!(execute(&fresh)?["revision"], 1);
     assert!(matches!(execute(&fresh), Err(Error::Conflict)));
+    {
+        let mut state = store.0.lock().expect("fixture");
+        let occupied = state
+            .receipts
+            .iter()
+            .filter(|(book, _)| book.is_none())
+            .count();
+        state
+            .receipts
+            .extend((occupied..MAX_RECEIPTS).map(|i| (None, format!("fixture-{i}"))));
+    }
+    assert!(matches!(execute(&fresh), Err(Error::Conflict)));
+    assert!(matches!(
+        fresh.execute(&write, "new-at-limit", std::slice::from_ref(&quote)),
+        Err(Error::Quota)
+    ));
     assert_eq!(store.0.lock().expect("state").pages.len(), 1);
     assert!(!home.path().join("notebook.db").exists());
     println!("replacement notebook passed through SDK-only tool dispatch");

@@ -65,3 +65,8 @@ records retirement in an inactive notebook and never classifies legacy
 entries during deletion. Both tests passed in the 27-test locked storage
 suite. Session cleanup attempts retirement before removing pending files.
 A damaged destination keeps the files and transcript available for retry.
+
+At 100,000 receipts the original quota check masked a replay conflict.
+The corrected transaction detects a replay first and rolls back a new
+over-quota receipt. The regression checks the error, unchanged receipt
+count and unchanged pages. The SDK fixture now enforces the same ceiling.

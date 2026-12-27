@@ -423,6 +423,41 @@ fn parent_alias_allowed_but_database_alias_refused() {
 }
 
 #[test]
+fn full_receipt_book_distinguishes_replay_from_new_mutation() {
+    let dir = tempfile::tempdir().expect("profile");
+    let n = Notebook::new(dir.path(), Some(Uuid::new_v4()));
+    n.enable().expect("enable");
+    let grant = access(&n);
+    let write = create(Session, "first");
+    grant.execute(&write, "same", &[]).expect("first request");
+    let db = open(&n.path(), true).expect("database");
+    let book = n.book(Session).expect("session book");
+    db.execute(
+        "WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<99999)
+         INSERT INTO requests(book,request) SELECT ?1,printf('test-%d',i) FROM seq",
+        [&book],
+    )
+    .expect("fill receipt quota");
+    assert!(matches!(
+        grant.execute(&write, "same", &[]),
+        Err(Error::Conflict)
+    ));
+    assert!(matches!(
+        grant.execute(&create(Session, "second"), "new", &[]),
+        Err(Error::Quota)
+    ));
+    let count: i64 = db
+        .query_row(
+            "SELECT count(*) FROM requests WHERE book=?1",
+            [&book],
+            |r| r.get(0),
+        )
+        .expect("count receipts");
+    assert_eq!(count, 100_000);
+    assert_eq!(n.status().expect("status").session, 1);
+}
+
+#[test]
 fn quota_and_fault_rollback_include_request_receipts() {
     let dir = tempfile::tempdir().expect("notebook fixture");
     let n = Notebook::new(dir.path(), Some(Uuid::new_v4()));
@@ -575,6 +610,73 @@ fn incomplete_snapshot_rolls_back_and_retries_without_partial_ledger() {
     n.dismiss_legacy(&handle).expect("decline");
     assert!(matches!(n.inspect_legacy(&handle), Err(Error::Missing)));
     assert_eq!(n.status().expect("count").migration.forgotten, 1);
+}
+
+#[test]
+fn detached_legacy_sidecars_cannot_mark_classification_complete() {
+    for name in ["memory.db-journal", "memory.db-wal", "memory.db-shm"] {
+        let dir = tempfile::tempdir().expect("profile");
+        let n = Notebook::new(dir.path(), None);
+        let sidecar = dir.path().join(name);
+        std::fs::write(&sidecar, b"detached").expect("sidecar");
+        assert!(matches!(n.enable(), Err(Error::Storage)));
+        assert!(!n.status().expect("inactive").enabled);
+        assert_eq!(std::fs::read(&sidecar).expect("preserved"), b"detached");
+        std::fs::rename(&sidecar, dir.path().join("offline")).expect("set fixture aside");
+        drop(legacy(&n, 3));
+        n.enable().expect("retry with intact source");
+        assert_eq!(n.status().expect("classified").migration.total, 2);
+    }
+}
+
+#[test]
+fn hot_legacy_journal_requires_separate_recovery_before_enable() {
+    const PROFILE: &str = "TALOS_NOTEBOOK_TEST_HOT_SOURCE_PROFILE";
+    if let Some(root) = std::env::var_os(PROFILE) {
+        let n = Notebook::new(root, None);
+        assert!(n.root.join("synthetic-fixture").is_file());
+        let db = Connection::open(n.legacy_path()).expect("old writer");
+        db.execute_batch(
+            "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;
+             UPDATE memory_items SET content='uncommitted' WHERE id='a';",
+        )
+        .expect("dirty source");
+        db.cache_flush().expect("spill uncommitted page to disk");
+        std::process::exit(74);
+    }
+    let dir = tempfile::tempdir().expect("profile");
+    let n = Notebook::new(dir.path(), None);
+    std::fs::write(dir.path().join("synthetic-fixture"), b"").expect("marker");
+    drop(legacy(&n, 3));
+    let original = std::fs::read(n.legacy_path()).expect("clean source");
+    let child = std::process::Command::new(std::env::current_exe().expect("test exe"))
+        .env(PROFILE, dir.path())
+        .args([
+            "--exact",
+            "notebook::tests::hot_legacy_journal_requires_separate_recovery_before_enable",
+        ])
+        .output()
+        .expect("child");
+    assert_eq!(child.status.code(), Some(74));
+    let journal = dir.path().join("memory.db-journal");
+    let dirty = std::fs::read(n.legacy_path()).expect("spilled source");
+    let rollback = std::fs::read(&journal).expect("rollback journal");
+    assert_ne!(dirty, original);
+    assert!(rollback.len() > 512 && rollback[0] != 0);
+    assert!(n.enable().is_err(), "migration must not recover the source");
+    let status = n.status().expect("inactive");
+    assert!(!status.enabled);
+    assert_eq!(status.migration.total, 0);
+    assert_eq!(std::fs::read(n.legacy_path()).expect("source"), dirty);
+    assert_eq!(std::fs::read(&journal).expect("journal"), rollback);
+    // Simulate separately authorized SQLite recovery on the disposable fixture.
+    Connection::open(n.legacy_path())
+        .expect("fixture recovery")
+        .execute_batch("BEGIN IMMEDIATE; ROLLBACK;")
+        .expect("recover");
+    assert_eq!(std::fs::read(n.legacy_path()).expect("recovered"), original);
+    n.enable().expect("retry");
+    assert_eq!(n.status().expect("classified").migration.total, 2);
 }
 
 #[test]

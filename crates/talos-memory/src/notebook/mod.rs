@@ -37,6 +37,8 @@ pub const MAX_TITLE: usize = 160;
 pub const MAX_RESULTS: usize = 10;
 /// Maximum page count per book.
 pub const MAX_PAGES: usize = 256;
+/// Maximum number of model mutation receipts retained in one book.
+pub const MAX_RECEIPTS: usize = 100_000;
 /// Maximum combined title and body bytes per book.
 pub const MAX_BYTES: usize = 1024 * 1024;
 /// Safe error vocabulary. Never forward SQLite diagnostics or note text.

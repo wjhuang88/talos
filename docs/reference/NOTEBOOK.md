@@ -172,7 +172,13 @@ Use the original verified backup for review. Never modify records to force a mat
 
 Status reconciles `total` with `pending`, `excluded`, `imported` and
 `forgotten`. A busy writer, malformed input, unknown version or failed
-integrity check aborts activation. No partial counts are published. Close
+integrity check aborts activation. A `memory.db-journal` file also blocks
+legacy access, even if it is empty. Detached WAL or SHM files without
+their database also halt classification. Talos cannot decide whether the old
+database needs recovery. Stop writers and preserve the entire file set.
+Have the owner recover and verify a separate copy with SQLite-aware
+tools before retrying with a verified consistent source. Never remove
+a rollback journal by hand. No partial counts are published. Close
 other writers and retry after addressing the error. Preserve all files
 if corruption is suspected. Talos prepares an inactive database in the
 profile directory before publishing it without replacing an existing file.

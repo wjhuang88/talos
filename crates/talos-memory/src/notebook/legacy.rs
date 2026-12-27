@@ -128,14 +128,39 @@ pub(super) struct Snapshot {
 
 impl Snapshot {
     pub(super) fn acquire(path: &Path, allow_read: bool) -> Result<Option<Self>> {
-        match std::fs::symlink_metadata(path) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        let present = match std::fs::symlink_metadata(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
             Err(_) => return Err(Error::Storage),
             Ok(_) if !allow_read => return Err(Error::LegacyDenied),
-            Ok(_) => {}
+            Ok(meta) if meta.len() == 0 => return Err(Error::Schema),
+            Ok(_) => true,
+        };
+        // SQLite can recover a hot rollback journal on the first read by a
+        // writable connection. Never let inspection do that recovery, even
+        // when the source is empty or absent after an interrupted creation.
+        let require_absent = |sidecar| match std::fs::symlink_metadata(path.with_file_name(sidecar))
+        {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(Error::Storage),
+        };
+        require_absent("memory.db-journal")?;
+        if !present {
+            require_absent("memory.db-wal")?;
+            require_absent("memory.db-shm")?;
+            return Ok(None);
         }
+        // A deferred BEGIN alone acquires no lock. Pin a read-only snapshot
+        // before opening the writer slot, so a rollback-mode writer cannot
+        // spill data between the journal check and the reservation. WAL
+        // writers can still commit, so take a fresh reader under the guard.
+        let pin = open(path, false)?;
+        pin.execute_batch("BEGIN; PRAGMA query_only=ON;")?;
+        pin.query_row("PRAGMA schema_version", [], |row| row.get::<_, i64>(0))?;
+        verify_binding(&pin)?;
         let guard = open(path, true)?;
+        verify_binding(&guard)?;
         guard.execute_batch("BEGIN IMMEDIATE; PRAGMA query_only=ON;")?;
+        verify_binding(&pin)?;
         Self::from_reservation(path, guard).map(Some)
     }
 
@@ -156,17 +181,7 @@ impl Snapshot {
     // pathname. The bundled Windows VFS opens without FILE_SHARE_DELETE.
     pub(super) fn verify(&self) -> Result<()> {
         for db in [&self.reservation, &self.reader] {
-            #[cfg(unix)]
-            {
-                let mut moved = -1;
-                db.file_control(
-                    rusqlite::DEFAULT_NAME,
-                    rusqlite::FileControl::HasMoved(&mut moved),
-                )?;
-                if moved != 0 {
-                    return Err(Error::Conflict);
-                }
-            }
+            verify_binding(db)?;
             if db.is_autocommit() {
                 return Err(Error::Storage);
             }
@@ -241,6 +256,21 @@ impl Snapshot {
         }
         Ok(())
     }
+}
+
+fn verify_binding(_db: &Connection) -> Result<()> {
+    #[cfg(unix)]
+    {
+        let mut moved = -1;
+        _db.file_control(
+            rusqlite::DEFAULT_NAME,
+            rusqlite::FileControl::HasMoved(&mut moved),
+        )?;
+        if moved != 0 {
+            return Err(Error::Conflict);
+        }
+    }
+    Ok(())
 }
 
 impl Notebook {

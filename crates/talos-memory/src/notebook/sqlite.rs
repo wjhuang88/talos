@@ -363,20 +363,22 @@ impl Notebook {
                 && let Some((_, request)) = model
             {
                 let request = request.request_id();
-                if tx.query_row(
-                    "SELECT count(*) FROM requests WHERE book=?1",
-                    [&book],
-                    |row| row.get::<_, i64>(0),
-                )? >= 100_000
-                {
-                    return Err(Error::Quota);
-                }
                 if tx.execute(
                     "INSERT OR IGNORE INTO requests(book,request) VALUES(?1,?2)",
                     params![book, request],
                 )? == 0
                 {
                     return Err(Error::Conflict);
+                }
+                // An over-quota insert rolls back with the transaction. A
+                // duplicate above must still report Conflict at capacity.
+                if tx.query_row(
+                    "SELECT count(*) FROM requests WHERE book=?1",
+                    [&book],
+                    |row| row.get::<_, i64>(0),
+                )? > MAX_RECEIPTS as i64
+                {
+                    return Err(Error::Quota);
                 }
             }
             let value = pages::apply(&tx, &book, action, model.is_some())?;
