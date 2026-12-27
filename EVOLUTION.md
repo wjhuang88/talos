@@ -5,6 +5,24 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-27 - Fence session deletion before first consent
+
+- In [I421](docs/iterations/I421-notebook.md), deleting a session before
+  first enable returned success but a retained ID could later write notes.
+  A failed upgrade could also block deletion by leaving an incomplete schema.
+- Publish a complete inactive database and record retirement independently
+  of consent. Keep permission to read old data separate from cleanup.
+- [Storage tests](crates/talos-memory/src/notebook/tests.rs) cover first
+  activation racing with deletion and retry after an interrupted upgrade.
+  [Host tests](crates/talos-runtime/tests/i421_notebook.rs) cover retryable
+  cleanup without losing pending session files.
+
+## 2026-12-27 - Test storage replacement from a separate SDK client
+
+- [I421](docs/iterations/I421-notebook.md) needed a host that could replace notebook storage. Workspace tests could see concrete stores and transitive dependencies that an external consumer cannot import.
+- Build an [independently resolved client](tests/fixtures/runtime-sdk-external/src/notebook.rs) using the SDK alone. Exercise real dispatch and derive the owner key from the same durable session. Reopen and delete through another handle, then verify the old grant fails.
+- Check the feature graph separately. A session can still use SQLite even when notebook storage is supplied by the host.
+
 ## 2026-12-26 - Check command bytes before decoding
 
 - [I419](docs/iterations/I419-command-utf8.md) found two ways to get garbled text. A writer can emit a different encoding even for short output. Bounded capture can cut perfectly valid UTF-8.
@@ -474,6 +492,10 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Fence session deletion before first consent](#2026-12-27---fence-session-deletion-before-first-consent) (I421).
+
+- [Test storage replacement from a separate SDK client](#2026-12-27---test-storage-replacement-from-a-separate-sdk-client) (I421).
 
 - [Test site updates with the previous stylesheet cached](#2026-12-26---test-site-updates-with-the-previous-stylesheet-cached).
 

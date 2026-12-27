@@ -1,4 +1,4 @@
-[I421](I421-notebook.md) · [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · In Progress / Claimed on merge of #1525. [Pages](../backlog/active/MEM-012-B-pages.md) and [hosts](../backlog/active/MEM-012-C-hosts.md) share the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](../backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
+[I421](I421-notebook.md) · [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Review / Claimed under #1525. [Pages](../backlog/active/MEM-012-B-pages.md) and [hosts](../backlog/active/MEM-012-C-hosts.md) share the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](../backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
 
 [I420](I420-browser-session.md) / [WEB-007-G](../backlog/active/WEB-007-G-browser-session.md) · #452. Active / Claimed on merge of #1523. Verify a local Browser action and cleanup.
 

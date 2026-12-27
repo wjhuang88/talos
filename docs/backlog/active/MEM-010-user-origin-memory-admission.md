@@ -5,7 +5,7 @@
 | Story ID | MEM-010 |
 | Type | Memory / Security Bug Story |
 | Priority | P0 |
-| Status | In Progress |
+| Status | Review |
 | Source | [GitHub Issue #114](https://github.com/wjhuang88/talos/issues/114) |
 | Selected Iteration | [I421](../../iterations/I421-notebook.md) |
 | Depends On | MEM-001 foundation; complementary to MEM-011 scope architecture |
@@ -24,7 +24,7 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-26 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
@@ -92,3 +92,11 @@ Auditing or deleting existing assistant-derived rows requires a separate migrati
 Commit e010f650c rejects non-user episodes before ranking or deduplication.
 The five-role probe and all 72 memory tests passed. Existing databases may
 still contain old assistant rows. Keep this open through removal and review.
+
+## Implementation review on 2026-12-27
+
+The final cutover removes the extractor. Model global writes require an
+exact current-user passage with a matching or derived heading. The tests
+reject scheduled and compatibility submissions, assistant content, unsafe
+source material and unsupported summaries. Existing source rows stay in the
+MEM-011 review boundary.
