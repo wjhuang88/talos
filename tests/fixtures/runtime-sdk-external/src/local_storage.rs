@@ -82,7 +82,8 @@ pub(crate) async fn verify() -> Result<()> {
             None,
             talos_runtime::PermissionDecision::Allow,
         ))
-        .build_async().await?;
+        .build_async()
+        .await?;
     runtime.submit("Prefer tiny tables").await?;
     assert!(matches!(
         collect_until_turn_completed(&mut runtime).await,

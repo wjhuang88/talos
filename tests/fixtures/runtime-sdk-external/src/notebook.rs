@@ -350,7 +350,8 @@ pub(crate) async fn verify() -> anyhow::Result<()> {
         ),
         Err(Error::Cancelled)
     ));
-    assert_eq!(execute(&fresh)?["revision"], 1);
+    let created = execute(&fresh)?;
+    assert_eq!(created["revision"], 1);
     assert!(matches!(execute(&fresh), Err(Error::Conflict)));
     {
         let mut state = store.0.lock().expect("fixture");
@@ -364,11 +365,38 @@ pub(crate) async fn verify() -> anyhow::Result<()> {
             .extend((occupied..MAX_RECEIPTS).map(|i| (None, format!("fixture-{i}"))));
     }
     assert!(matches!(execute(&fresh), Err(Error::Conflict)));
-    assert!(matches!(
-        fresh.execute(&write, "new-at-limit", std::slice::from_ref(&quote)),
-        Err(Error::Quota)
-    ));
-    assert_eq!(store.0.lock().expect("state").pages.len(), 1);
+    // Replacing this page needs no extra page slot. Only the receipt
+    // ceiling can return Quota for this otherwise valid revision.
+    let revised = "I prefer purple.".to_owned();
+    let replace: Action = serde_json::from_value(json!({
+        "action":"write","scope":"global","content":revised,
+        "id":created["id"],"expected_revision":1
+    }))?;
+    let replace_once = || fresh.execute(&replace, "new-at-limit", std::slice::from_ref(&revised));
+    assert!(matches!(replace_once(), Err(Error::Quota)));
+    {
+        let mut state = store.0.lock().expect("fixture");
+        assert_eq!(state.pages.len(), 1);
+        assert_eq!(state.pages[&None].revision, 1);
+        assert_eq!(state.pages[&None].body, quote);
+        assert_eq!(
+            state
+                .receipts
+                .iter()
+                .filter(|(book, _)| book.is_none())
+                .count(),
+            MAX_RECEIPTS
+        );
+        // Free one synthetic receipt and retry the exact request.
+        assert!(
+            state
+                .receipts
+                .remove(&(None, format!("fixture-{}", MAX_RECEIPTS - 1)))
+        );
+    }
+    assert_eq!(replace_once()?["revision"], 2);
+    assert_eq!(store.0.lock().expect("state").pages[&None].body, revised);
+    assert!(matches!(replace_once(), Err(Error::Conflict)));
     assert!(!home.path().join("notebook.db").exists());
     println!("replacement notebook passed through SDK-only tool dispatch");
     Ok(())
