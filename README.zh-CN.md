@@ -204,10 +204,6 @@ output_limit = 4096
 
 [本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。在对话中输入 `/computer enable` 选择一个应用，逐次确认操作。用 `/computer status` 查看当前选择，用 `/computer disable` 停止访问。
 
-### 在本机测试浏览器插件
-
-在 Linux x86_64 上，运行 `talos browser session --help` 查看所需参数。按照[浏览器操作指南](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session)选择可信的本地插件包，确认目标框架，批准一次点击，再读取计数。插件用独立的临时配置启动 Chromium，只加载三个隔离的测试文档。每次操作都要单独确认。
-
 ## 扩展能力
 
 | 需求 | 选择 |
@@ -301,6 +297,7 @@ Windows 前台 `powershell` 工具用 UTF-8 输出重定向的 PowerShell 文本
 
 - [模型服务协议](docs/reference/PROVIDER-PROTOCOLS.md) — 接口选择、按模型覆盖配置和不同服务的认证方式。
 - [本机应用控制](docs/reference/COMPUTER.md) — 了解支持的平台、辅助程序和单个应用的授权范围。
+- [浏览器插件](docs/reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session) — 在 Linux x86_64 上试用插件，操作仅限于隔离的本地页面。
 - [插件测试工具](crates/talos-plugin-testkit/README.md) — 在加载语言包前检查并测试它。
 - [版本说明](https://github.com/wjhuang88/talos/releases) — 查看已发布版本和升级说明。
 
