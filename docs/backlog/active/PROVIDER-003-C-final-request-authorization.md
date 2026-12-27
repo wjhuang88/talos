@@ -1,6 +1,6 @@
 # PROVIDER-003-C: Final request authorization and bounded authentication replay
 
-**Status**: In Progress / Claimed (proposed; effective only on #1064 merge)
+**Status**: Complete / Closed
 **Source Issue**: #1063
 **Parent Epic**: PROVIDER-003 / #132
 **Selected Iteration**: I340
@@ -11,18 +11,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 / PROVIDER-003-C execution session |
 | Work Slice | PROVIDER-003-C / #1063: sealed inference request authorization, exact destination and lease admission, bounded auth/transport replay and cancellation; no lifecycle reimplementation or vendor acquisition/signing |
 | Claimed At | 2026-11-29 |
 | Source Issue | #1063 |
 | Governance Claim PR | #1064 |
-| Authorization Mode | Independent review |
-| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected governance #1088 independently reviewed (Copilot 6125320531), CI4844 passed, scoped sole-maintainer decision 7301263347; merged `745a8fcdb578d695865e754fd021739147bed1ec`. No prior authorization inherited; product review pending. |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected governance #1088 independently reviewed (Copilot 6125320531), CI4844 passed, scoped sole-maintainer decision 7301263347; merged `745a8fcdb578d695865e754fd021739147bed1ec`. On 2026-12-27 the sole maintainer separately authorized #1089 at 56148af905cc28a223fed0ecfb6ff5b695817d38 after independent technical and security review. GitHub accepted the expected head and squash-merged at 7f7e123afe7287866a775318cbda1f04de6e7c68. |
 | Implementation PR | #1089 |
-| Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Claim and correction #1088 merged; implementation active in #1089. Product changes require their own exact-head CI, protected review and CAS. |
+| Last Updated | 2026-12-27 |
+| Handoff / Release Condition | Released after #1089 merged. D–G remain unselected. Parent #132 remains open. |
 
 ## Scope and accepted authority
 
@@ -267,3 +267,11 @@ C03 now exercises the interval between header attachment and final admission. A 
 C04 now also replaces the enrollment while L1 is on the wire and before the 401 arrives. The retired binding must not acquire again or resend. A separate same-generation L2 case permits replay with the existing replacement and checks that no third acquisition occurs. C07 still bounds local cancellation after admission without claiming physical recall of admitted bytes.
 
 Rust 1.99.0, disposable workspace excluding Desktop, synthetic credentials and loopback only. All 26 inference_http tests passed. Removing only the second with_current_credential call in the disposable copy failed lease_changes_after_attachment_are_rejected_at_final_admission on Revoke. After restoring the check, 385 unit tests, 51 integration tests and 2 doctests passed. Independent security sign-off and CI on the new candidate remain required.
+
+## Implementation closure (2026-12-27)
+
+Completion Commit: 7f7e123afe7287866a775318cbda1f04de6e7c68
+
+[Implementation #1089](https://github.com/wjhuang88/talos/pull/1089) delivered sealed HTTP request admission, revision-scoped recovery and bounded replay. [CI #6124](https://github.com/wjhuang88/talos/actions/runs/51102725520) passed 12/12 on `56148af905cc28a223fed0ecfb6ff5b695817d38` after retry. The first Windows Desktop run timed out after process start in the automatic approval test. The same job passed 128/128 on retry without a timeout change. The cause remains unconfirmed.
+
+Copilot left no open findings. Independent read-only review recommended acceptance of admission, revocation, revision CAS, replay and cancellation. CI supplied native execution evidence. Cancellation stops local work and cannot recall transmitted bytes. Dynamic credentials remain disabled by default. Vendor enrollment and integration remain with D–G under #132. Earlier stage notes preserve the evidence available at each checkpoint.
