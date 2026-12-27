@@ -5,7 +5,7 @@
 | Story ID | PROVIDER-003 |
 | Type | Architecture / Provider Authentication Epic |
 | Priority | P2 |
-| Status | Refinement — A–C Complete / Closed. D–G remain unselected |
+| Status | Refinement — A–C Complete / Closed. F proposed under #1540. D, E and G remain unselected |
 | Source | [GitHub Issue #132](https://github.com/wjhuang88/talos/issues/132) |
 | Selected Iteration | None |
 | Depends On | ADR-013; ADR-023; ADR-057 / TOOL-023; I085 provider setup; sealed provider-request boundary |
@@ -235,3 +235,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 ## PROVIDER-003-C / I340 — final request authorization
 
 [Owner](PROVIDER-003-C-final-request-authorization.md) / [I340](../../iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063) **Complete / Closed**. Final request authorization and bounded replay shipped in #1089. Completion Commit: 7f7e123afe7287866a775318cbda1f04de6e7c68. Parent #132 remains open for D–G.
+
+## Vertex ADC integration (I424)
+
+[PROVIDER-003-F](PROVIDER-003-F-vertex-adc.md) / [I424](../../iterations/I424-vertex-adc.md) / [#1539](https://github.com/wjhuang88/talos/issues/1539) — In Progress / Claimed and Active only on merge of #1540. Vertex ADC through B/C. Parent #132 stays open.
