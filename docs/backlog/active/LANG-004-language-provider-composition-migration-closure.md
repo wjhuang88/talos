@@ -19,15 +19,43 @@
 | Claim State | Unclaimed |
 | Responsible Actor | Not assigned |
 | Executing Agent | Not assigned |
-| Work Slice | Own multi-provider language composition, deterministic routing and language-by-language ownership transfer out of the transitional single-provider model |
+| Work Slice | Coordinate the remaining language candidates with talos-plugins and define host checks for each proposed transfer |
 | Claimed At | Not applicable |
 | Source Issue | #616 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
-| Last Updated | 2026-09-29 |
-| Handoff / Release Condition | Refine child decomposition and migration/fallback policy before provider-router or built-in grammar retirement implementation |
+| Last Updated | 2026-12-27 |
+| Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
+
+## Coordination for the remaining languages
+
+[Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) completed the Rust and Python
+producer handoff. [Plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197) tracks
+the other candidates. At [`6310b9a3`](https://github.com/wjhuang88/talos/commit/6310b9a3cea881b2f7138b2c528f0b715b62f917),
+`talos diagnostics languages --json` reported 24 [known IDs](../../../crates/talos-text/src/languages.rs)
+and 23 direct grammars in the default Linux CLI. Only Rust and Python have download IDs.
+The six groups proposed by the plugin team cover the other 21 direct grammars once each.
+Talos recognizes `.yaml` and `.yml` but has no direct YAML grammar to retire.
+
+Go is the first proposed guest to evaluate because [I370](LANG-004-A-explicit-language-routing.md#mixed-project)
+already measured built-in Go alongside Rust, Python and TypeScript. Keep that control.
+In a separate trial with Go selected, verify actual dispatch for highlighting and the four
+symbol operations, unchanged unrelated languages, failure handling and offline recovery.
+The first grammar to retire remains undecided.
+
+- **Plugin repository** owns guest code, queries, licenses, one portable TBND per selected
+  language, producer CI and package checks with the published Test Kit. Record each source
+  revision, package digest and test result in the receiving issue.
+- **Talos** owns the contract, Test Kit, routing, permissions, installation and compatibility
+  checks against those exact bytes. Record each decision to keep or retire a grammar here
+  with the distribution policy, fallback, rollback and measured static size impact.
+
+This claim covers coordination only. LANG-004-D requires qualified availability, a separate
+[distribution decision](../../decisions/076-language-provider-default-distribution-policy.md)
+and its own claim. LANG-004-E follows D. No iteration, download, default change or release is authorized.
+Update the [language guide](../../reference/LANGUAGE-DOWNLOAD.md) when a new target ships.
 
 ## Scope
 
@@ -61,7 +89,7 @@ The first child combines the router and TUI integration into one runnable result
 | LANG-004-E | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
 | LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
 
-Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [receiving repository](https://github.com/wjhuang88/talos-plugins/issues/4) retains guest builds, packaging, signing and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).
+Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [Rust and Python handoff](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/language-extraction.md#current-language-handoff) records the package and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).
 
 ## Explicit TUI progress on 2026-12-14
 
