@@ -81,6 +81,11 @@ repeating known mistakes.
   [workflow](.github/workflows/ci.yml) and its [routing tests](scripts/test_ci_change_classifier.py)
   before classifying a skipped job. Follow [ADR-071](docs/decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26)
   and the [testing SOP](docs/sop/TESTING.md#pull-request-ci-routing) when updating the dependency.
+- After #1528 merged, the [governance job](https://github.com/wjhuang88/talos/actions/runs/52130580783/job/161196526240)
+  called `scripts/test_ci_workflows.py` on a PR head that predated the file.
+  GitHub had evaluated the workflow from the merge ref. The job checked out the PR
+  head for validation. Compare both revisions and follow the
+  [testing SOP](docs/sop/TESTING.md#pull-request-ci-routing) before a retry.
 
 ## 2026-12-24 - Verify both the producing command and the installed terminal
 

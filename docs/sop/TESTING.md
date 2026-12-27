@@ -196,6 +196,12 @@ the same prerequisites.
    Windows summary jobs can still report failure when a dependency was skipped. A skipped
    test provides no execution evidence. After a fix, check the required jobs on the current head.
 
+A PR can use a newer workflow from GitHub's merge ref while the job checks out the
+PR head. If a required script is missing, compare the workflow and script paths at
+both revisions. When the head predates the script, integrate the current target
+branch, run the affected checks locally and validate the new head. Retrying the old
+head cannot supply a missing file. Keep the prerequisite in place.
+
 A failed step in the Windows workspace blocks subsequent tests and builds. Independent
 matrices keep their platform results. The Windows test step records when it starts the
 workspace command. Only then can the WAL probe run, even on failure. The observer stops
