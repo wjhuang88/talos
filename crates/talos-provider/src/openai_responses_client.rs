@@ -26,7 +26,7 @@ pub(crate) struct OpenAIResponsesClient {
     provider_key: String,
     model: String,
     base_url: String,
-    client: Client,
+    client: Option<Client>,
     azure: Option<crate::azure_transport::AzureConnection>,
     copilot_headers: serde_json::Map<String, Value>,
     reasoning: Option<ReasoningOptions>,
@@ -42,7 +42,7 @@ impl OpenAIResponsesClient {
             provider_key: "openai".into(),
             model: model.into(),
             base_url: OPENAI_RESPONSES_API_URL.into(),
-            client: Client::new(),
+            client: crate::inference_http::client_builder().build().ok(),
             azure: None,
             copilot_headers: serde_json::Map::new(),
             reasoning: None,
@@ -57,7 +57,7 @@ impl OpenAIResponsesClient {
         client: Client,
         headers: serde_json::Map<String, Value>,
     ) -> Self {
-        self.client = client;
+        self.client = Some(client);
         self.copilot_headers = headers;
         self
     }
@@ -101,12 +101,13 @@ impl OpenAIResponsesClient {
         mut self,
         azure: crate::azure_transport::AzureConnection,
     ) -> ProviderResult<Self> {
-        self.client = Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|_| {
-                ProviderError::NetworkError("Azure HTTP client initialization failed".into())
-            })?;
+        self.client = Some(
+            crate::inference_http::client_builder()
+                .build()
+                .map_err(|_| {
+                    ProviderError::NetworkError("Azure HTTP client initialization failed".into())
+                })?,
+        );
         self.azure = Some(azure);
         Ok(self)
     }
@@ -303,16 +304,17 @@ impl OpenAIResponsesClient {
                 },
             );
 
+            let client = crate::inference_http::initialized(&self.client)?;
             let builder = if let Some(azure) = &self.azure {
-                azure.request(&self.client, &self.api_key, body)?
+                azure.request(client, &self.api_key, body)?
             } else {
-                self.client
+                client
                     .post(self.endpoint_url())
                     .bearer_auth(&self.api_key)
                     .header("Content-Type", "application/json")
                     .json(body)
             };
-            let request = builder.send();
+            let request = crate::inference_http::send(client, builder);
 
             let response = match tokio::time::timeout(dispatch_timeout, request).await {
                 Ok(result) => result,
@@ -356,15 +358,13 @@ impl OpenAIResponsesClient {
                 }
                 Ok(response) => {
                     let status = response.status();
+                    if status.is_redirection() {
+                        return Err(crate::inference_http::redirect_error());
+                    }
                     let body = if self.azure.is_some() {
                         "Azure request failed".into()
                     } else {
-                        response.text().await.unwrap_or_default()
-                    };
-                    let body = if !self.copilot_headers.is_empty() {
-                        crate::copilot::redact_credential(body, &self.api_key)
-                    } else {
-                        body
+                        crate::inference_http::static_error_summary(response).await
                     };
                     let error = responses_status_to_error(status, body);
                     match retry_decision(&error, attempt) {
@@ -662,5 +662,32 @@ mod tests {
             client.retry_decision(&error, 0),
             RetryDecision::Retry { .. }
         ));
+    }
+}
+
+#[cfg(test)]
+mod inference_redirect_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn static_loopback_sends_once_and_redirects_are_terminal() {
+        crate::inference_http::tests::assert_static_redirect_policy(
+            "/v1/responses",
+            "authorization",
+            "Bearer fixture-only",
+            |origin| async move {
+                OpenAIResponsesClient::new("fixture-only", "fixture-model")
+                    .with_base_url(format!("{origin}/v1"))
+                    .with_timeout_config(talos_config::ProviderTimeoutConfig {
+                        max_attempts: 5,
+                        backoff_base_ms: 1,
+                        backoff_max_ms: 1,
+                        ..Default::default()
+                    })
+                    .send_request(&json!({"model": "fixture-model"}), None)
+                    .await
+            },
+        )
+        .await;
     }
 }
