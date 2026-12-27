@@ -202,6 +202,11 @@ workspace command. Only then can the WAL probe run, even on failure. The observe
 in the test step's cleanup block. The summary jobs report skipped or failed prerequisites.
 See [ADR-071](../decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26).
 
+Only the Windows Desktop job runs its entire test suite with `--test-threads=1` to
+separate the PowerShell and durable session fixtures. The tests retain their internal
+concurrency and deadlines. macOS and Linux Desktop use normal harness parallelism.
+See the [Windows observations](../tasks/2026-12-26-ci-workflow-gates.md#windows-desktop-scheduling-on-2026-12-27).
+
 The reduced PR route accepts only additions or modifications to regular UTF-8 text on the
 [allowlist](../../scripts/classify_ci_changes.py). It covers `README.md`, `README.zh-CN.md`,
 `CHANGELOG.md`, `EVOLUTION.md`, `AGENTS.md`, Markdown under `docs/`, `crates/talos-plugin/README.md`,

@@ -44,6 +44,15 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(JOBS[name].count("validate_i334_sdk_acceptance.py"), 1)
             self.assertNotIn("tests::i334_sdk_durable_standalone_interrupt", JOBS[name])
 
+    def test_only_windows_desktop_runs_the_full_suite_serially(self):
+        command = "cargo test -p talos-desktop --features desktop-ui --locked"
+        for name in ("windows-desktop", "macos-desktop", "linux-desktop"):
+            tests = [line.strip() for line in JOBS[name].splitlines()
+                     if line.strip().startswith("cargo test -p talos-desktop ")]
+            suffix = " -- --test-threads=1" if name == "windows-desktop" else ""
+            self.assertEqual(tests, [command + suffix], name)
+            self.assertNotIn("RUST_TEST_THREADS", JOBS[name])
+
     def test_selected_jobs_and_release_only_call_one_kit(self):
         for name in ("testkit", "computer-linux", "computer-host"):
             self.assertIn("needs: [governance, classify-changes]", JOBS[name])
