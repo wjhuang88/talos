@@ -21,7 +21,7 @@ See [CI routing](../sop/TESTING.md#pull-request-ci-routing) for planned skips an
 | macOS Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Windows Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Linux language bundle host checks | `scripts/validate_language_plugins.sh` downloads both pinned GitHub Release language packages with the built CLI into a disposable profile, checks direct CLI and TUI use, verifies guests with `talos-plugin` features `wasm` and `wasm,code-intelligence`, and runs installed-plugin tests for TUI, tools, and CLI with `plugin-acceptance`. | Full validation only. The dedicated suite now runs on Linux. |
-| Named SDK and storage acceptance | [Shared verifier](../../scripts/validate_i334_sdk_acceptance.py) checks named runtime, replay, session and memory tests, including `local-storage`. | Full route in macOS preflight, Windows workspace and Linux Desktop. |
+| Named SDK and storage acceptance | [Shared verifier](../../scripts/validate_i334_sdk_acceptance.py) checks named runtime, replay, session and notebook tests, including `local-storage` and the notebook host. | Full route in macOS preflight, Windows workspace and Linux Desktop. |
 | Computer host and download | Windows x64 and both Mac architectures install the CLI and exercise a pinned helper without device access. Linux x64 and ARM64 test musl downloads and a locally built helper with a GNU host. | Selected PR paths only. A full workspace run alone does not establish this coverage. |
 | Standalone Plugin Test Kit | [Kit workflow](../../.github/workflows/plugin-testkit.yml) builds and verifies the standalone executable on the five release targets. | Selected PRs after successful governance, or a call from Release. |
 
@@ -51,14 +51,14 @@ Linux has no equivalent workspace-wide lane in the current workflow.
 | `talos-evolution` | — | macOS and Windows workspace lanes |
 | `talos-exploration` | — | macOS and Windows workspace lanes |
 | `talos-mcp` | — | macOS and Windows workspace lanes; Windows prepared Git pull test |
-| `talos-memory` | — | macOS and Windows workspace lanes. Named storage tests on Linux, macOS and Windows. |
+| `talos-memory` | `default` (`sqlite`), `sqlite` | macOS and Windows workspace lanes. Named notebook storage tests on Linux, macOS and Windows. |
 | `talos-models` | — | macOS and Windows workspace lanes; retained as a workspace member but marked quarantined from the production dependency graph in `Cargo.toml` |
 | `talos-permission` | — | macOS and Windows workspace lanes |
 | `talos-plugin` | `archive`, `code-intelligence`, `publisher-review`, `signed-bundles`, `wasm` | macOS and Windows workspace lanes. Linux guest verification enables `wasm` and `wasm,code-intelligence`. Selected Computer jobs test `archive`. |
 | `talos-plugin-testkit` | — | macOS and Windows workspace lanes. Five-target standalone Kit builds in the separate workflow. |
 | `talos-provider` | — | macOS and Windows workspace lanes |
 | `talos-rpc` | — | macOS and Windows workspace lanes |
-| `talos-runtime` | `bundle-discovery`, `default` (empty), `language-provider`, `local-storage`, `managed-languages`, `shared-composition` | macOS and Windows workspace lanes. Named `local-storage` tests on all three systems. Windows also tests `shared-composition`. |
+| `talos-runtime` | `bundle-discovery`, `default` (empty), `language-provider`, `local-storage`, `managed-languages`, `notebook`, `shared-composition` | macOS and Windows workspace lanes. Named `local-storage` and notebook host tests on all three systems. Windows also tests `shared-composition`. |
 | `talos-sandbox` | `bwrap_installed` | macOS and Windows workspace lanes; Linux explicitly enables `bwrap_installed` with Bubblewrap installed |
 | `talos-session` | `archive-compress-zstd`, `default` (`archive-compress-zstd`) | macOS and Windows workspace lanes. Named replay and storage tests on all three systems. Linux also runs `runtime_lease::`. |
 | `talos-skill` | — | macOS and Windows workspace lanes |

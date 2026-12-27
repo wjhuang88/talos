@@ -158,8 +158,7 @@ jobs:
           TALOS_TEST_CHECKPOINT_FIXTURE: ${{ needs.classify-changes.outputs.checkpoint_fixture || 'full' }}
         run: ./scripts/release_preflight.sh --after-ci-governance
 
-      # I328 E: workspace defaults do not enable the optional local-storage feature.
-      # Exercise its constructors and no-create/error regression tests on native CI.
+      # Exercise local-storage without the other features enabled by workspace consumers.
       - name: Runtime local-storage feature validation
         if: needs.classify-changes.outputs.full_validation != 'false'
         shell: bash
