@@ -1,11 +1,12 @@
 # MEM-011: Extensible Memory Scopes And Automatic Migration
 
+**Status**: Complete
+
 | Field | Value |
 |---|---|
 | Story ID | MEM-011 |
 | Type | Memory / Architecture Story |
 | Priority | P1 |
-| Status | Review |
 | Source | [GitHub Issue #116](https://github.com/wjhuang88/talos/issues/116) |
 | Selected Iteration | [I421](../../iterations/I421-notebook.md) |
 | Depends On | MEM-001 storage; DATA-001 lifecycle; complementary to MEM-010 admission |
@@ -14,7 +15,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Own notebook identity, v1–v3 legacy classification, migration and erasure mappings |
@@ -22,10 +23,10 @@
 | Source Issue | #116 |
 | Governance Claim PR | #1525 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8112231124) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8113029635) for `8e21c8290`. All 22 checks passed. |
+| Implementation PR | #1531 |
 | Last Updated | 2026-12-27 |
-| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+| Handoff / Release Condition | Acceptance verified on main in #1531. Release and personal migration remain separate. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
 
@@ -146,3 +147,21 @@ through reservation. The fixture verified byte preservation of both
 files, disabled consent, an empty ledger and successful retry after
 separate SQLite recovery. Detached journals and WAL sidecars also block
 classification. See [recovery](../../reference/NOTEBOOK.md#review-older-data).
+
+## Verified merge
+
+Completion Commit: 6310b9a3cea881b2f7138b2c528f0b715b62f917
+
+Explicit enable classifies v1–v3 sources without granting model access
+to pending entries. CLI checks in disposable profiles confirmed exact
+body matching, rejected a stale deletion, allowed export while disabled
+and kept erased pages absent after reactivation. Each source remained
+byte-identical. [Windows](https://github.com/wjhuang88/talos/actions/runs/52058942542/job/160968178122)
+also verified that an open snapshot blocks rename until released.
+A rollback journal or detached sidecar still requires owner recovery.
+See [inspection and recovery](../../reference/NOTEBOOK.md#review-older-data).
+No personal database was converted.
+
+See [I421 validation](../../iterations/I421-notebook.md#verified-merge)
+for the [implementation](https://github.com/wjhuang88/talos/pull/1531) and
+[platform results](https://github.com/wjhuang88/talos/actions/runs/52058942542).
