@@ -1,6 +1,6 @@
 # MEM-012-B Bounded notebook operations
 
-Status: Review
+Status: Complete
 
 Product Story · [Parent MEM-012](MEM-012-evolving-memory-experience.md)
 · [#475](https://github.com/wjhuang88/talos/issues/475)
@@ -10,7 +10,7 @@ Product Story · [Parent MEM-012](MEM-012-evolving-memory-experience.md)
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Implement the scoped page store, source checks, concurrency and lifecycle controls |
@@ -18,10 +18,10 @@ Product Story · [Parent MEM-012](MEM-012-evolving-memory-experience.md)
 | Source Issue | #475 |
 | Governance Claim PR | #1525 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8112231124) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8113029635) for `8e21c8290`. All 22 checks passed. |
+| Implementation PR | #1531 |
 | Last Updated | 2026-12-27 |
-| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+| Handoff / Release Condition | Acceptance verified on main in #1531. Release and personal migration remain separate. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
 
@@ -70,3 +70,19 @@ At 100,000 receipts the original quota check masked a replay conflict.
 The corrected transaction detects a replay first and rolls back a new
 over-quota receipt. The regression checks the error, unchanged receipt
 count and unchanged pages. The SDK fixture now enforces the same ceiling.
+
+## Verified merge
+
+Completion Commit: 6310b9a3cea881b2f7138b2c528f0b715b62f917
+
+The locked storage suite passed 31 local tests. The standalone SDK
+client used a host store to exercise all five operations without selecting
+the local notebook adapter. At the 100,000-receipt limit, a valid
+replacement preserved the existing page, revision and receipt count.
+After one fixture slot was freed, the same request succeeded once and
+its replay conflicted. SQLite also reports replay before capacity.
+Session storage retains its separate SQLite dependency.
+
+See [I421 validation](../../iterations/I421-notebook.md#verified-merge)
+for the [implementation](https://github.com/wjhuang88/talos/pull/1531) and
+[platform results](https://github.com/wjhuang88/talos/actions/runs/52058942542).
