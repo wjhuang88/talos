@@ -301,28 +301,74 @@ pub fn read_computer_package_for(
     target: ComputerPackageTarget,
     cancelled: impl Fn() -> bool,
 ) -> Result<ComputerPackage> {
+    let (host, platform, executable) =
+        read_selected(path, sha256, LocalHelper::Computer(target), cancelled)?;
+    Ok(ComputerPackage {
+        host_target: host.3,
+        package_target: platform.3,
+        executable,
+    })
+}
+
+/// Verify the operator-selected Browser fixture and return only the checked image.
+/// The caller must trust the local build and directory, and supply an independently
+/// checked whole-file digest. This grants no permission to run the helper.
+pub fn read_browser_package(
+    path: &Path,
+    sha256: &str,
+    cancelled: impl Fn() -> bool,
+) -> Result<Vec<u8>> {
+    read_selected(path, sha256, LocalHelper::Browser, cancelled).map(|(_, _, image)| image)
+}
+
+#[derive(Clone, Copy)]
+enum LocalHelper {
+    Computer(ComputerPackageTarget),
+    Browser,
+}
+
+fn read_selected(
+    path: &Path,
+    sha256: &str,
+    helper: LocalHelper,
+    cancelled: impl Fn() -> bool,
+) -> Result<(Platform, Platform, Vec<u8>)> {
+    let (name, id, capability, version) = match helper {
+        LocalHelper::Computer(_) => ("Computer", "talos-computer", "computer", "1.0.0"),
+        LocalHelper::Browser => ("Browser", "talos-browser", "browser", "2.0.0"),
+    };
     let start = Instant::now();
     let limit = crate::ResolutionLimits::default().timeout;
     let check = || {
         if cancelled() || start.elapsed() >= limit {
             return Err(ArchiveError(
-                "Computer package validation interrupted".into(),
+                format!("{name} package validation interrupted"),
                 Failure::Cancelled,
             ));
         }
         Ok(())
     };
-    let invalid = || ArchiveError::invalid("expected the selected local Computer package".into());
+    let invalid = || ArchiveError::invalid(format!("expected the selected local {name} package"));
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         check()?;
         let host = build_platform()
-            .ok_or_else(|| ArchiveError::unsupported("unsupported Computer platform".into()))?;
-        let platform = target.resolve(host).ok_or_else(|| {
-            ArchiveError::unsupported("unsupported Computer package target".into())
-        })?;
-        let check_image = match target {
-            ComputerPackageTarget::Host => executable::matches,
-            ComputerPackageTarget::StaticMusl => executable::static_musl,
+            .ok_or_else(|| ArchiveError::unsupported(format!("unsupported {name} platform")))?;
+        let platform = match helper {
+            LocalHelper::Computer(target) => target.resolve(host),
+            LocalHelper::Browser
+                if matches!(host, ("linux", "x86_64", "gnu" | "musl", _))
+                    && cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
+            {
+                computer_platform("linux", "x86_64", "musl")
+            }
+            LocalHelper::Browser => None,
+        }
+        .ok_or_else(|| ArchiveError::unsupported(format!("unsupported {name} package target")))?;
+        let check_image = match helper {
+            LocalHelper::Computer(ComputerPackageTarget::Host) => executable::matches,
+            LocalHelper::Computer(ComputerPackageTarget::StaticMusl) | LocalHelper::Browser => {
+                executable::static_musl
+            }
         };
         if !path.is_absolute()
             || path.extension().is_none_or(|s| s != "tbnd")
@@ -347,12 +393,12 @@ pub fn read_computer_package_for(
         let [component] = manifest.components.as_slice() else {
             return Err(invalid());
         };
-        if manifest.bundle.id != "talos-computer"
+        if manifest.bundle.id != id
             || manifest.bundle.version != "0.1.0"
             || manifest.bundle.host_protocol_max != 1
             || component.id != manifest.bundle.id
-            || component.capability != "computer"
-            || component.capability_version != "1.0.0"
+            || component.capability != capability
+            || component.capability_version != version
             || component.abi != 1
             || !component.resources.is_empty()
             || files.len() != 3
@@ -363,11 +409,11 @@ pub fn read_computer_package_for(
             return Err(invalid());
         }
         check()?;
-        Ok(ComputerPackage {
-            host_target: host.3,
-            package_target: platform.3,
-            executable: files.remove(&component.entry).ok_or_else(invalid)?,
-        })
+        Ok((
+            host,
+            platform,
+            files.remove(&component.entry).ok_or_else(invalid)?,
+        ))
     }))
     .map_err(|_| invalid())?
 }

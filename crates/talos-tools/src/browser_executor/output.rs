@@ -159,7 +159,8 @@ pub struct BrowserFrameEntry {
     pub frame_ref: BrowserFrameRef,
     /// Parent in the same output, or null for the root.
     #[serde(deserialize_with = "Deserialize::deserialize")]
-    #[schemars(required)]
+    // Require the key but allow null. schemars(required) strips the null variant.
+    #[schemars(schema_with = "Option::<BrowserFrameRef>::json_schema")]
     pub parent_frame_ref: Option<BrowserFrameRef>,
     /// Canonical origin or opaque; never an opaque document identity.
     pub origin: String,
@@ -175,7 +176,7 @@ pub struct BrowserSnapshotNode {
     pub element_ref: BrowserElementRef,
     /// Parent in the same output, or null for a root.
     #[serde(deserialize_with = "Deserialize::deserialize")]
-    #[schemars(required)]
+    #[schemars(schema_with = "Option::<BrowserElementRef>::json_schema")]
     pub parent_element_ref: Option<BrowserElementRef>,
     /// Closed role.
     pub role: BrowserRole,
@@ -258,7 +259,7 @@ pub enum BrowserOutput {
         code: BrowserFailureCode,
         /// Null only if no discriminator was admitted.
         #[serde(deserialize_with = "Deserialize::deserialize")]
-        #[schemars(required)]
+        #[schemars(schema_with = "Option::<BrowserOperation>::json_schema")]
         operation: Option<BrowserOperation>,
         /// Honest effect certainty.
         outcome: BrowserOutcome,

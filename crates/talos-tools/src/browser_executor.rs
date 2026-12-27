@@ -1,7 +1,7 @@
 //! Versioned, host-bound browser executor protocol types.
 //!
-//! This module deliberately contains no browser transport or process integration.  It provides
-//! the closed vocabulary used by the later admission and permission layers.
+//! The opt-in local fixture adapter uses these same admission and permission
+//! layers. The default inventory does not register a browser executor.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -21,6 +21,8 @@ pub use context::{
     PreparedBrowserObservation,
 };
 mod host;
+#[cfg(all(feature = "browser-helper", target_os = "linux"))]
+pub mod local;
 mod managed;
 mod output;
 pub use host::{

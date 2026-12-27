@@ -1,5 +1,5 @@
-//! Shared decoding for offline recordings and live Computer exchanges (ADR-146, ADR-155).
-pub(super) mod computer;
+//! Shared decoding for offline recordings and live sessions (ADR-146, ADR-155, ADR-160).
+pub(super) mod live;
 
 use super::native::{read_local, valid_capability};
 use schemars::JsonSchema;
