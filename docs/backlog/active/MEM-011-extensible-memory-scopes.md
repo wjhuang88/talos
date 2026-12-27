@@ -5,7 +5,7 @@
 | Story ID | MEM-011 |
 | Type | Memory / Architecture Story |
 | Priority | P1 |
-| Status | In Progress |
+| Status | Review |
 | Source | [GitHub Issue #116](https://github.com/wjhuang88/talos/issues/116) |
 | Selected Iteration | [I421](../../iterations/I421-notebook.md) |
 | Depends On | MEM-001 storage; DATA-001 lifecycle; complementary to MEM-010 admission |
@@ -24,7 +24,7 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-26 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
@@ -102,3 +102,47 @@ Do not present this Story as shipped while it remains Refinement.
 ### Residual Destination
 
 Scope-aware ranking, sharing UX, and policy activation require separately selected follow-up Stories.
+
+## Local migration checkpoint
+
+The legacy formats do not establish both role and intended scope. Classify
+suitable rows as pending and require an explicit owner confirmation of the
+exact body and destination. Use a separate SQLite writer reservation while a
+read-only snapshot scans the source. The reservation executes no data changes
+and disables last-close checkpointing. Without a reservation fail closed.
+The v1–v3 fixtures verify counts, private inspection, WAL readback, contention,
+conflict, failed import rollback, retry, dismissal and no resurrection.
+
+## Implementation review on 2026-12-27
+
+The migration implementation at de99a0f2f is now wired into explicit
+enable. The independent source check includes the owner, schema version,
+row ID and content fingerprint. Fixtures cover old backups, changed source,
+cross-owner handles and retirement after adoption. See the
+[inspection and recovery procedures](../../reference/NOTEBOOK.md#review-older-data).
+The original database and user-managed backups are retained.
+
+The migration now checks both SQLite handles after acquiring the snapshot
+and immediately before committing the result. The Unix interleaving test
+replaces the source before reader open and after snapshot acquisition.
+Both cases rejected the displaced source. A failed first classification
+leaves no partial ledger. Session cleanup and a later retry still work.
+
+The owner policy checks the physical legacy path for first activation
+with a source, inspection and adoption. Denying a read cannot silently
+skip classification. Ledger queries and reactivation after cutover do
+not depend on the source. A separate test process exited after staging
+two dispositions and an epoch but before commit. Recovery kept the
+notebook disabled, the ledger empty, the old source byte-identical and
+the previous session retirement effective. Retrying twice counted two
+rows in total. Windows has a separate native source rename regression.
+
+Review of 91ae75f48 identified an interrupted source writer as distinct
+from an interrupted destination. The new subprocess fixture flushed an
+uncommitted change before exiting. The earlier reader incorrectly let
+SQLite recover the source on activation. The corrected reader rejects a
+rollback journal before opening SQLite and holds a read-only transaction
+through reservation. The fixture verified byte preservation of both
+files, disabled consent, an empty ledger and successful retry after
+separate SQLite recovery. Detached journals and WAL sidecars also block
+classification. See [recovery](../../reference/NOTEBOOK.md#review-older-data).

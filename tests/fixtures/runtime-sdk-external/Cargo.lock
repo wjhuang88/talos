@@ -4930,7 +4930,6 @@ dependencies = [
  "serde_json",
  "sha2 0.11.0",
  "talos-core",
- "talos-memory",
  "talos-permission",
  "talos-plugin",
  "talos-sandbox",
@@ -5015,9 +5014,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.0",
- "talos-core",
+ "tempfile",
  "thiserror",
- "tracing",
  "uuid",
 ]
 

@@ -1772,6 +1772,14 @@ impl AppServerSession {
             }
         };
 
+        let mut prepared_turn = prepared_turn;
+        if let Some(turn) = &mut prepared_turn {
+            turn.notebook_submission_id = Some(submission.id.clone());
+            if submission.source != SubmissionSource::User {
+                turn.notebook_input.clear();
+            }
+        }
+
         if submission.common_kind() == Some(SubmissionKind::PreviewRequest) {
             let runtime_lease = self.runtime_lease.clone();
             let agent = self.agent.clone();
@@ -1934,7 +1942,7 @@ impl AppServerSession {
                 biased;
                 () = cancel.cancelled() => Err("background continuation cancelled before start".into()),
                 result = AssertUnwindSafe(agent.prepare_session_messages_at_revision(
-                    String::new(), vec![input], history, limit, generation,
+                    vec![input], history, limit, generation,
                     revision, source.as_ref(), Some(observer), replays,
                 )).catch_unwind() => result.map_err(|_| "background preparation panicked".to_owned())?
                     .map_err(|error| error.to_string()),

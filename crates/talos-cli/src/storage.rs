@@ -142,7 +142,9 @@ pub(crate) struct MaintenanceArgs {
 }
 
 fn run_storage_status() -> Result<()> {
-    let talos_root = resolve_talos_root();
+    let talos_root = dirs::home_dir()
+        .context("no private Talos home available")?
+        .join(".talos");
     let status = collect_storage_status(&talos_root);
     print_storage_status(&status);
     Ok(())
@@ -172,7 +174,8 @@ pub(crate) fn authorize_cleanup(
 }
 
 fn run_storage_cleanup(args: &CleanupArgs) -> Result<()> {
-    let manager = SessionManager::new().context("failed to create session manager")?;
+    let manager = talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+        .context("failed to create session manager")?;
 
     let mut protected_ids = Vec::new();
     if let Some(ref sid) = args.protect_session
@@ -270,7 +273,8 @@ fn run_storage_maintenance(args: &MaintenanceArgs) -> Result<()> {
         return Ok(());
     }
 
-    let manager = SessionManager::new().context("failed to create session manager")?;
+    let manager = talos_runtime::local_storage::LocalStorageProfile::default_session_manager()
+        .context("failed to create session manager")?;
 
     if args.checkpoint {
         match manager.checkpoint_index() {
@@ -278,17 +282,10 @@ fn run_storage_maintenance(args: &MaintenanceArgs) -> Result<()> {
             Err(e) => eprintln!("Session index checkpoint failed: {e}"),
         }
 
-        let talos_root = resolve_talos_root();
-        let mem_db = talos_root.join("memory.db");
-        if mem_db.exists() {
-            match talos_memory::MemoryStore::open(&mem_db) {
-                Ok(store) => match store.checkpoint_truncate() {
-                    Ok(()) => println!("Memory DB: checkpoint completed."),
-                    Err(e) => eprintln!("Memory DB checkpoint failed: {e}"),
-                },
-                Err(e) => eprintln!("Memory DB open failed: {e}"),
-            }
-        }
+        crate::memory_cli::owner_operation(
+            &crate::memory_cli::profile(None)?,
+            talos_runtime::notebook::OwnerCommand::Checkpoint,
+        )?;
     }
 
     if args.vacuum {
@@ -297,17 +294,10 @@ fn run_storage_maintenance(args: &MaintenanceArgs) -> Result<()> {
             Err(e) => eprintln!("Session index vacuum failed: {e}"),
         }
 
-        let talos_root = resolve_talos_root();
-        let mem_db = talos_root.join("memory.db");
-        if mem_db.exists() {
-            match talos_memory::MemoryStore::open(&mem_db) {
-                Ok(store) => match store.vacuum() {
-                    Ok(()) => println!("Memory DB: vacuum completed."),
-                    Err(e) => eprintln!("Memory DB vacuum failed: {e}"),
-                },
-                Err(e) => eprintln!("Memory DB open failed: {e}"),
-            }
-        }
+        crate::memory_cli::owner_operation(
+            &crate::memory_cli::profile(None)?,
+            talos_runtime::notebook::OwnerCommand::Vacuum,
+        )?;
     }
 
     if args.reconcile {
@@ -373,9 +363,9 @@ pub(crate) struct StorageStatus {
     pub(crate) logs_bytes: u64,
     pub(crate) logs_path: Option<String>,
     pub(crate) cache_bytes: u64,
-    pub(crate) memory_db_exists: bool,
-    pub(crate) memory_db_bytes: u64,
-    pub(crate) memory_item_count: Option<usize>,
+    pub(crate) notebook_db_exists: bool,
+    pub(crate) notebook_db_bytes: u64,
+    pub(crate) global_page_count: Option<usize>,
 }
 
 /// Collect storage status from a given talos root path.
@@ -470,16 +460,19 @@ pub(crate) fn collect_storage_status(talos_root: &Path) -> StorageStatus {
         status.cache_bytes = dir_size(&cache_dir);
     }
 
-    let mem_db = talos_root.join("memory.db");
-    if mem_db.exists() {
-        status.memory_db_exists = true;
-        if let Ok(meta) = std::fs::metadata(&mem_db) {
-            status.memory_db_bytes = meta.len();
-        }
-        if let Ok(store) = talos_memory::MemoryStore::open(&mem_db)
-            && let Ok(count) = store.count()
-        {
-            status.memory_item_count = Some(count);
+    let notes = talos_runtime::notebook::Notebook::new(talos_root, None);
+    if let Ok(meta) = std::fs::symlink_metadata(notes.database_path())
+        && meta.is_file()
+    {
+        status.notebook_db_exists = true;
+        status.notebook_db_bytes = meta.len();
+        if let Ok(counts) = crate::memory_cli::owner_operation(
+            &notes,
+            talos_runtime::notebook::OwnerCommand::Status,
+        ) {
+            status.global_page_count = counts["global"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok());
         }
     }
 
@@ -554,14 +547,14 @@ pub(crate) fn print_storage_status(status: &StorageStatus) {
     }
 
     println!();
-    println!("=== Memory DB ===");
-    if status.memory_db_exists {
-        println!("memory.db: {}", format_bytes(status.memory_db_bytes));
-        if let Some(count) = status.memory_item_count {
-            println!("Memory items: {count}");
+    println!("=== Notebook DB ===");
+    if status.notebook_db_exists {
+        println!("notebook.db: {}", format_bytes(status.notebook_db_bytes));
+        if let Some(count) = status.global_page_count {
+            println!("Global pages: {count}");
         }
     } else {
-        println!("Memory DB: not initialized");
+        println!("Notebook DB: not initialized");
     }
 }
 

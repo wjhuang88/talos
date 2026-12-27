@@ -129,7 +129,6 @@ async fn old_turn_cannot_keep_or_retarget_a_selection() {
     );
     let turn = || {
         agent.prepare_turn_start(
-            "test".into(),
             vec![Message::User {
                 content: "test".into(),
             }],

@@ -75,7 +75,7 @@ historical iteration or decision that introduced the boundary.
 | `talos-rpc` | I009 | RPC protocol and runtime adapter boundary for remote interaction. |
 | `talos-conversation` | I023 / ADR-052 | Agent/TUI conversation projection and typed `UiOutput` events; experimental product-oriented crate. |
 | `talos-runtime` | RUNTIME-001 | Embeddable SDK facade with safe runtime construction and typed session handles; no CLI/TUI dependency. |
-| `talos-memory` | I019 | SQLite-backed episodic/semantic/procedural memory and consolidation. |
+| `talos-memory` | I421 | Notebook domain contracts and an optional SQLite implementation with revocable consent and isolated legacy review. |
 | `talos-exploration` | I054 | Research-library ingestion and SQLite/FTS-backed search over local sources. |
 | `talos-dashboard` | WEB-001 / ADR-031 | Product-only loopback control/dashboard library; not wired into the SDK. |
 | `talos-models` | MC-002 (quarantined) | Historical/non-runtime SQLite catalog crate; runtime uses packaged `models.toml` and must not wire this member into CLI/TUI/runtime paths. |
@@ -186,7 +186,7 @@ and lifecycle behavior remain in the CLI.
 | `mode_runners.rs` | Shared orchestration for TUI, legacy interactive, RPC, and MCP modes; re-exports print and inline entrypoints. |
 | `mode_print.rs` / `mode_inline.rs` / `mode_interactive.rs` | Mode-specific execution bodies. |
 | `registry.rs` | Explicit print/TUI/MCP/interactive tool profiles, contribution collision checks, plugin loading, and permission-aware wrappers. |
-| `mode_runtime.rs` | Shared session metadata, model/runtime identity, prompt context, memory, and Todo prompt setup. |
+| `mode_runtime.rs` | Shared session metadata, model/runtime identity, prompt context, notebook registration and Todo prompt setup. |
 | `tui_runtime_builder.rs` | Single TUI Agent/session construction boundary, including provider, MCP, scheduler, plugins, skills, and prompt policy. |
 | `session_setup.rs` | Workspace/session resolution and session utility modes (`--search`, `--list`, `--learned`). |
 | `provider_setup.rs` | Provider parsing and provider/client config construction. |
@@ -218,8 +218,8 @@ talos-cli (product root)
 │                 ├── talos-sandbox ── talos-core
 │                 ├── talos-skill
 │                 ├── talos-plugin ── talos-core + talos-permission
-│                 ├── talos-memory
 │                 └── talos-session ── talos-core
+├── talos-runtime ── notebook ── talos-memory (local-storage adds its sqlite feature)
 ├── talos-provider ── talos-config ── talos-core
 ├── talos-conversation ── talos-core + talos-plugin
 ├── talos-tui ── talos-core + talos-permission + talos-conversation
@@ -651,6 +651,36 @@ These user-editable domains currently remain file-based:
     `~/.talos/permissions.json` when present).
 *   **Agent context**: Markdown files (`AGENTS.md` at project root and `~/.talos/AGENTS.md`).
 
+### Model-managed notebook
+
+[ADR-161](../decisions/161-model-managed-notebook.md) assigns one optional
+`memory` tool to the active model. The CLI and TUI use the same Runtime
+registration as the SDK and Desktop. The host selects a private profile and
+the current durable identity. New runtimes discover a static policy only when
+the built-in tool is present. No background worker or prompt preview reads pages.
+
+[STORE-002](../backlog/active/STORE-002-storage-capability-contracts.md)
+keeps each operational contract in its domain. In `talos-memory`,
+`NotebookStore` binds a private profile and retires durable sessions.
+`NotebookPersistence` applies validated page operations through that binding.
+The [SDK](RUNTIME-SDK-CONTRACT.md#replace-the-notebook-store-in-an-sdk-host)
+accepts a host implementation with `RuntimeBuilder::notebook_store`.
+`notebook_profile` selects the bundled SQLite adapter. The capability registry
+remains descriptive. Neither the model nor Agent chooses the storage engine.
+
+Agent supplies the current user text to trusted preparation. Permission checks
+bind a one-use operation to the selected implementation. Runtime presents separate
+model and observer projections. The model receives untrusted tool data, while
+tool summaries enter display and durable replay. Ordinary user messages and
+model responses may still quote a page. The notebook transaction checks the
+consent epoch, book, replay receipt, revision, source and size limits. Session
+retirement fences previous handles before removing the transcript. TLOG,
+checkpoint and compaction continue to own conversation continuity.
+
+The [notebook guide](NOTEBOOK.md) explains local controls, migration, error
+recovery and erasure. Legacy data is available only through the isolated owner
+review path. The model never queries it.
+
 ### Current SQLite Boundaries
 
 SQLite is used directly via `rusqlite/bundled` in `talos-session`, `talos-evolution`,
@@ -659,8 +689,7 @@ This exact 4+1 allowlist is governed by ADR-008 and mechanically checked from lo
 see the [SQLite consumer inventory](SQLITE-CONSUMER-INVENTORY.md) for ownership, schemas, migration
 and existing failure evidence. Workspace-only transitive reachability is layering, while a new
 workspace-to-non-workspace edge reaching `libsqlite3-sys` requires an ADR update before merge.
-No trait abstraction exists until a concrete second implementation is production-ready (YAGNI —
-trait extraction happens when a real migration need exists).
+Domain-owned traits cover operational behavior. SQLite connections, schema changes and file management stay inside their implementing domains.
 
 `rusqlite/bundled` is an explicit ADR-008 exception to the general no-C/C++-bindings rule. SQLite is
 compiled into the Talos binary, so users do not need a system SQLite installation. The final binary

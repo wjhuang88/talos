@@ -672,6 +672,22 @@ impl Tui {
                                 .items
                                 .push(crate::computer::menu_item());
                         }
+                        if self.notebook.is_some() {
+                            use crate::panel_state::{PanelItem, PanelItemAction};
+                            self.state.slash_menu.items.push(PanelItem {
+                                label: "/memory".into(),
+                                description: "Manage notebook pages locally".into(),
+                                action: PanelItemAction::SlashCommand {
+                                    command: "/memory".into(),
+                                    arg_hint: Some(
+                                        "status|enable|disable|list [global|session]|JSON".into(),
+                                    ),
+                                    execution_mode:
+                                        talos_conversation::CommandExecutionMode::RequireInput,
+                                },
+                                is_current: false,
+                            });
+                        }
                         if self.language.handler.is_some() {
                             self.state
                                 .slash_menu
@@ -717,6 +733,22 @@ impl Tui {
                         if key.modifiers.contains(event::KeyModifiers::SHIFT) {
                             self.state.input_append_char('\n');
                         } else {
+                            if self.state.plain_input().split_whitespace().next() == Some("/memory")
+                            {
+                                if self.state.has_images() {
+                                    self.state.image_error(
+                                        "Remove attached images before using /memory.",
+                                    );
+                                } else if let Some(handler) = &self.notebook {
+                                    let text = self.state.plain_input();
+                                    handler(text.trim()["/memory".len()..].trim().to_owned());
+                                    self.state.input_clear();
+                                } else {
+                                    self.state
+                                        .image_error("Local notebook controls unavailable.");
+                                }
+                                return false;
+                            }
                             if self.state.has_images()
                                 && self.computer.handler.is_some()
                                 && self.state.plain_input().split_whitespace().next()

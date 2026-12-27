@@ -14,6 +14,7 @@ bundle-discovery = ["talos-runtime/bundle-discovery"]
 managed-languages = ["talos-runtime/managed-languages"]
 coding = ["talos-runtime/shared-composition"]
 # Explicit SDK consumer opt-in; default/coding must not transitively enable it.
+notebook = ["talos-runtime/notebook"]
 local-storage = ["talos-runtime/local-storage"]
 
 [dependencies]

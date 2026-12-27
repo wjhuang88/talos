@@ -53,8 +53,8 @@ pub use store::ConfigStore;
 pub use types::{
     AutoConfig, Config, ConfigUnsetOutcome, DashboardConfig, GeminiTransportConfig, HookConfig,
     HookDeclaration, LogConfig, LogFileConfig, LogFormat, LogRotation, McpConfig, McpServerConfig,
-    MemoryPromptConfig, ModelConfig, ProviderConfig, ProviderProtocol, ProviderTimeoutConfig,
-    ReasoningEffort, ReasoningOptions, RpcConfig, SearchBackendConfig, SearchConfig, SkillConfig,
+    ModelConfig, ProviderConfig, ProviderProtocol, ProviderTimeoutConfig, ReasoningEffort,
+    ReasoningOptions, RpcConfig, SearchBackendConfig, SearchConfig, SkillConfig,
 };
 
 pub use builtin::builtin_provider_config;

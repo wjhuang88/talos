@@ -85,6 +85,16 @@ impl PermissionRule {
         }
     }
 
+    /// Validate both legacy path and typed resource globs before accepting
+    /// a rule from a policy source which must fail closed on malformed input.
+    pub fn validate_patterns(&self) -> Result<(), PermissionError> {
+        for pattern in self.path_pattern.iter().chain(self.resource.iter()) {
+            Pattern::new(pattern)
+                .map_err(|err| PermissionError::InvalidGlobPattern(err.to_string()))?;
+        }
+        Ok(())
+    }
+
     /// Checks if this rule matches the given tool invocation.
     ///
     /// If `nature` is set on the rule, matching is by nature + resource.

@@ -6519,7 +6519,6 @@ async fn exercise_automatic_checkpoint_terminal_outcomes(model_tools: bool) {
             .collect();
         let probe = agent
             .prepare_turn_start(
-                "continue".into(),
                 vec![Message::User {
                     content: "continue".into(),
                 }],

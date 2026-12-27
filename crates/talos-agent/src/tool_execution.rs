@@ -842,7 +842,14 @@ impl Agent {
         let mut prepared = if prepared_network.is_some() {
             None
         } else {
-            match tool.prepare_normalized_with_provenance(&call.input, tool.provenance()) {
+            let prepare =
+                || tool.prepare_normalized_with_provenance(&call.input, tool.provenance());
+            let result = if call.name == "memory" && registry.is_builtin_instance("memory") {
+                crate::NOTEBOOK_PREPARATION.sync_scope((), prepare)
+            } else {
+                prepare()
+            };
+            match result {
                 Ok(prepared) => prepared,
                 Err(error) => return Ok((ToolExecutionResult::error(error), Vec::new())),
             }

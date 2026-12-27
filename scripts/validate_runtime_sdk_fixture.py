@@ -9,6 +9,18 @@ import subprocess
 import tomllib
 
 
+def verify_notebook_selection(manifest, features, expected):
+    # Session may still use SQLite. Inspect the domain crate's own activation.
+    graph = subprocess.check_output([
+        "cargo", "tree", "--locked", "--manifest-path", str(manifest),
+        "--edges", "normal", "--prefix", "none", "--format", "{p}|{f}", *features,
+    ], text=True, encoding="utf-8")
+    rows = [row for row in graph.splitlines() if row.startswith("talos-memory ")]
+    actual = None if not rows else "sqlite" in rows[0].rsplit("|", 1)[1].split(",")
+    if actual != expected:
+        raise ValueError(f"Unexpected notebook implementation for {features}: {rows}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true")
@@ -31,6 +43,8 @@ def main():
         raise ValueError("exactly one normal direct Talos dependency is required: talos-runtime")
     if data.get("features", {}).get("local-storage") != ["talos-runtime/local-storage"]:
         raise ValueError("SDK fixture local-storage must remain explicit talos-runtime feature opt-in")
+    if data["features"].get("notebook") != ["talos-runtime/notebook"]:
+        raise ValueError("SDK replacement must use only the notebook feature")
     if data["features"].get("bundle-discovery") != ["talos-runtime/bundle-discovery"]:
         raise ValueError("SDK fixture must explicitly opt in to bundle discovery")
     if data["features"].get("managed-languages") != ["talos-runtime/managed-languages"]:
@@ -45,8 +59,11 @@ def main():
         target_dir = Path(os.environ.get("CARGO_TARGET_DIR", root / "target"))
         if not target_dir.is_absolute():
             target_dir = Path.cwd() / target_dir
-        for feature in (None, "coding", "local-storage", "bundle-discovery", "managed-languages"):
+        for feature in (None, "coding", "notebook", "local-storage", "bundle-discovery", "managed-languages"):
             features = ["--features", feature] if feature else []
+            if feature in (None, "notebook", "local-storage"):
+                expected = None if feature is None else feature == "local-storage"
+                verify_notebook_selection(manifest, features, expected)
             subprocess.run([
                 "cargo", "run", "--locked", "--manifest-path", str(manifest),
                 "--target-dir", str(target_dir), *features,

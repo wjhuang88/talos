@@ -15,9 +15,7 @@ fn test_build_with_default_identity() {
 
 #[test]
 fn test_precedence_report_covers_rendered_advisory_sections() {
-    let builder = SystemPromptBuilder::new()
-        .with_memory_section(Some("stale memory".into()))
-        .with_todo_section(Some("old todo".into()));
+    let builder = SystemPromptBuilder::new().with_todo_section(Some("old todo".into()));
     let report = builder.precedence_report();
     assert!(
         report.passed,
@@ -562,7 +560,6 @@ fn activated_skill_context_is_cacheable_stable_prefix() {
 fn advisory_sections_do_not_change_stable_prefix() {
     let base = SystemPromptBuilder::new().build_stable_prefix();
     let enriched = SystemPromptBuilder::new()
-        .with_memory_section(Some("old memory".into()))
         .with_todo_section(Some("- [ ] todo".into()))
         .build_stable_prefix();
     assert_eq!(base, enriched, "advisory sections must remain dynamic");
@@ -685,33 +682,18 @@ fn routing_guidance_survives_identity_protocol_and_catalog_changes() {
     }
 }
 
-// --- Memory section tests ---
-
 #[test]
-fn prompt_builder_with_memory_section() {
-    let builder = SystemPromptBuilder::new().with_memory_section(Some("test memory".to_string()));
-
-    let prompt = builder.build();
-
-    assert!(
-        prompt.contains("# Memory (advisory)"),
-        "Should contain advisory Memory header"
-    );
-    assert!(
-        prompt.contains("test memory"),
-        "Should contain memory content"
-    );
-}
-
-#[test]
-fn prompt_builder_without_memory_section() {
-    let builder = SystemPromptBuilder::new();
-    let prompt = builder.build();
-
-    assert!(
-        !prompt.contains("# Memory (advisory)\n"),
-        "Should not contain Memory header when no section set"
-    );
+fn notebook_guidance_is_static_and_requires_discovery() {
+    let base = SystemPromptBuilder::new();
+    assert!(!base.build().contains(MEMORY_PROMPT));
+    let bound = base.with_tools(vec![ToolDescription {
+        name: "memory".into(),
+        ..Default::default()
+    }]);
+    assert!(!bound.build_stable_prefix().contains(MEMORY_PROMPT));
+    let bound = bound.with_notebook_binding(true);
+    assert!(bound.build_stable_prefix().contains(MEMORY_PROMPT));
+    assert!(!bound.build_dynamic_suffix().contains("# Memory"));
 }
 
 #[test]

@@ -54,6 +54,7 @@ pub use identity_custody::{
 };
 mod jsonl;
 mod manager;
+pub use manager::SessionRetirement;
 mod message_scan;
 mod ordinary_fork;
 pub use message_scan::SessionMessageScan;

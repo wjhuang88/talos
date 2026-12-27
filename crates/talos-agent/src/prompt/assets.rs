@@ -8,11 +8,7 @@ pub const DEFAULT_IDENTITY: &str = include_str!("../../prompts/identity.txt");
 pub const TOOL_CALLING_FORMAT: &str = include_str!("../../prompts/tool_calling_format.txt");
 pub const TOOL_CALLING_STRICT: &str = include_str!("../../prompts/tool_calling_strict.txt");
 
-/// Memory system prompt section placeholder.
-///
-/// This asset will be populated as the memory foundation (MEM-001 / I019)
-/// matures. It is embedded now so prompt assembly can reference it without
-/// runtime file reads.
+/// Shared guidance for the explicitly enabled notebook.
 pub const MEMORY_PROMPT: &str = include_str!("../../prompts/memory.md");
 
 /// Shared routing guidance retained even when a custom identity is supplied.

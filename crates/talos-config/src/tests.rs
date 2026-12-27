@@ -103,7 +103,6 @@ fn test_api_key_from_env_anthropic() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -172,7 +171,6 @@ fn test_api_key_from_env_openai() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -199,7 +197,6 @@ fn test_api_key_from_env_openai_compat() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -226,7 +223,6 @@ fn test_api_key_openai_prefers_explicit_env_over_compat_env() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -254,7 +250,6 @@ fn test_api_key_anthropic_does_not_check_openai_compat_env() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -281,7 +276,6 @@ fn test_api_key_missing_error() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -314,7 +308,6 @@ fn test_base_url_getter() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -424,7 +417,6 @@ fn test_custom_provider_api_key_env() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -451,7 +443,6 @@ fn test_model_limits_from_builtin_and_custom_providers() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -496,7 +487,6 @@ fn test_model_limits_from_builtin_and_custom_providers() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -636,7 +626,6 @@ fn test_provider_serialization() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -651,7 +640,6 @@ fn test_provider_serialization() {
         hooks: HookConfig::default(),
         mcp: McpConfig::default(),
         rpc: RpcConfig::default(),
-        memory_prompt: MemoryPromptConfig::default(),
         skills: SkillConfig::default(),
         dashboard: DashboardConfig::default(),
         auto: AutoConfig::default(),
@@ -4338,5 +4326,24 @@ fn model014_image_gate_distinguishes_unknown_and_explicit_false() {
     assert_eq!(
         config.resolved_image_input_capability(),
         ImageInputCapability::Supported
+    );
+}
+
+#[test]
+fn retired_memory_settings_are_inert_and_never_serialized() {
+    for old in [true, false] {
+        let text = format!("[memory_prompt]\nenabled={old}\nmax_items=1\nmax_chars=2\n");
+        let cfg: Config = toml::from_str(&text).expect("legacy configuration");
+        assert!(
+            !toml::to_string(&cfg)
+                .expect("round trip")
+                .contains("memory_prompt")
+        );
+    }
+    let schema = schemars::schema_for!(Config);
+    assert!(
+        !serde_json::to_string(&schema)
+            .expect("schema")
+            .contains("memory_prompt")
     );
 }

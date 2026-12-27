@@ -44,8 +44,16 @@ SESSION = (
 )
 
 MEMORY = (
-    "storage_contracts::tests::local_sqlite_trait_delegates_add_only_provenance_fts_and_graph",
-    "storage_contracts::tests::lexical_search_preserves_access_bookkeeping",
+    "notebook::tests::deletion_before_consent_or_after_a_failed_migration_fences_the_session",
+    "notebook::tests::first_enable_and_session_retirement_serialize",
+    "notebook::tests::literal_search_cursor_and_output_bounds",
+    "notebook::tests::only_user_quotes_can_be_global_and_replay_cannot_revive_them",
+    "notebook::tests::historical_versions_are_preserved_and_never_promoted_or_resurrected",
+    "notebook::tests::interrupted_classification_retries_without_losing_retirement",
+    "notebook::tests::hot_legacy_journal_requires_separate_recovery_before_enable",
+    "notebook::tests::full_receipt_book_distinguishes_replay_from_new_mutation",
+    "notebook::tests::wal_reader_sees_committed_rows_and_fences_a_second_writer",
+    "notebook::tests::separate_process_revocation_and_reenable_invalidates_stale_grant",
 )
 
 
@@ -103,6 +111,7 @@ def main():
     replay = ("talos-session", "--test", "reopen_parallel_tools")
     for package, feature in (
         ("talos-runtime", None),
+        ("talos-runtime", "notebook"),
         ("talos-runtime", "local-storage"),
         ("talos-cli", None),
         ("talos-desktop", "desktop-ui"),
@@ -113,7 +122,19 @@ def main():
         ("I408/I409 parallel replay", replay, REPLAY),
         ("I409 local profile", sdk, PROFILE),
         ("I409 session storage", ("talos-session", "--lib"), SESSION),
-        ("I409 memory storage", ("talos-memory", "--lib"), MEMORY),
+        ("I421 notebook storage", ("talos-memory", "--lib"), MEMORY),
+        ("I421 notebook host", ("talos-runtime", "--features", "local-storage", "--test", "i421_notebook"), (
+            "legacy_read_denial_covers_first_enable_inspect_and_adopt_only",
+            "session_cleanup_survives_failed_initial_classification_and_keeps_denied_sidecars",
+            "notebook_arguments_and_results_are_private_through_interrupt_and_reopen",
+            "deleting_a_returned_fork_retires_only_the_child_in_both_store_layouts",
+            "scheduled_followup_is_never_original_user_evidence",
+            "ordinary_external_profile_checks_file_denials_again_after_interactive_approval",
+            "sdk_notebook_shared_scenario",
+            "stale_user_approval_cannot_reopen_model_access",
+            "sdk_reopen_retirement_and_replacement_identity",
+            "owner_content_is_model_only_and_untrusted_results_cannot_authorize_writes",
+        )),
     ):
         status = verify(label, target, names)
         if status:

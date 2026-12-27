@@ -15,7 +15,8 @@ managed-languages = ["bundle-discovery", "shared-composition", "language-provide
 shared-composition = ["dep:talos-tools", "dep:talos-text"]
 language-provider = ["dep:talos-text", "talos-text/code-intelligence", "talos-plugin/wasm", "talos-plugin/code-intelligence"]
 # Optional STORE-002 E local-default domain composition; no product or SDK default change.
-local-storage = ["dep:talos-memory", "dep:talos-evolution", "dep:talos-exploration"]
+notebook = ["dep:talos-memory"]
+local-storage = ["notebook", "talos-memory/sqlite", "dep:talos-evolution", "dep:talos-exploration"]
 
 [dependencies]
 tracing = "0.1"
@@ -30,7 +31,7 @@ talos-permission = { version = "0.12.0-preview.5", path = "../talos-permission" 
 talos-plugin = { version = "0.12.0-preview.5", path = "../talos-plugin" }
 talos-sandbox = { version = "0.12.0-preview.5", path = "../talos-sandbox" }
 talos-session = { version = "0.12.0-preview.5", path = "../talos-session" }
-talos-memory = { version = "0.12.0-preview.5", path = "../talos-memory", optional = true }
+talos-memory = { version = "0.12.0-preview.5", path = "../talos-memory", optional = true, default-features = false }
 talos-evolution = { version = "0.12.0-preview.5", path = "../talos-evolution", optional = true }
 talos-exploration = { version = "0.12.0-preview.5", path = "../talos-exploration", optional = true }
 talos-skill = { version = "0.12.0-preview.5", path = "../talos-skill" }

@@ -276,28 +276,6 @@ impl std::fmt::Debug for ProviderConfig {
     }
 }
 
-/// Configuration for runtime memory prompt injection.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(default)]
-pub struct MemoryPromptConfig {
-    /// Whether memory injection is enabled.
-    pub enabled: bool,
-    /// Maximum number of memory items to include.
-    pub max_items: usize,
-    /// Maximum character budget for the formatted section.
-    pub max_chars: usize,
-}
-
-impl Default for MemoryPromptConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            max_items: 5,
-            max_chars: 2000,
-        }
-    }
-}
-
 /// Configuration for skill discovery behavior.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -455,10 +433,6 @@ pub struct Config {
     #[serde(default)]
     pub rpc: RpcConfig,
 
-    /// Memory prompt injection configuration.
-    #[serde(default)]
-    pub memory_prompt: MemoryPromptConfig,
-
     /// Skill discovery configuration.
     #[serde(default)]
     pub skills: SkillConfig,
@@ -488,7 +462,6 @@ impl Default for Config {
             hooks: HookConfig::default(),
             mcp: McpConfig::default(),
             rpc: RpcConfig::default(),
-            memory_prompt: MemoryPromptConfig::default(),
             skills: SkillConfig::default(),
             dashboard: DashboardConfig::default(),
             auto: AutoConfig::default(),

@@ -7101,3 +7101,21 @@ fn computer_command_never_enters_chat_or_recall_even_with_paste_or_images() {
     assert!(ui.state.input_history.is_empty());
     assert!(chat.try_recv().is_err());
 }
+
+#[test]
+fn notebook_control_never_enters_the_user_channel() {
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut tui = crate::app::Tui::for_test(TuiState::new(), Some(tx));
+    let (local, mut requests) = mpsc::unbounded_channel();
+    tui.set_notebook_handler(move |text| local.send(text).expect("local"));
+    tui.state.input_buffer = "/memory list session".into();
+    tui.handle_input_event(&Event::Key(KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    )));
+    assert_eq!(requests.try_recv().expect("local command"), "list session");
+    assert!(rx.try_recv().is_err());
+    assert!(tui.state.input_buffer.is_empty());
+    assert!(!tui.first_message_dispatched);
+}

@@ -78,6 +78,7 @@ pub(crate) struct EventLoop {
     session: Session,
     branch_id: Option<String>,
     session_manager: SessionManager,
+    notebook_workspace: std::path::PathBuf,
     /// Clone-able sender for submitting turns to the session actor.
     sq_tx: mpsc::Sender<SessionOp>,
     approval_queue: VecDeque<TerminalApprovalRequest>,
@@ -262,6 +263,7 @@ impl EventLoop {
             session,
             branch_id: None,
             session_manager,
+            notebook_workspace: std::path::PathBuf::new(),
             sq_tx,
             approval_queue: VecDeque::new(),
             displayed_approval: None,
@@ -270,6 +272,10 @@ impl EventLoop {
             runtime_generation,
             input_started,
         }
+    }
+
+    pub(crate) fn set_notebook_workspace(&mut self, workspace: &std::path::Path) {
+        self.notebook_workspace = workspace.to_owned();
     }
 
     pub async fn run(&mut self) -> Result<Option<Session>> {
@@ -407,6 +413,20 @@ impl EventLoop {
             }
         };
         match (&mut self.state, event) {
+            (AppState::WaitingForInput | AppState::AgentRunning { .. }, UserInput(input))
+                if input.split_whitespace().next() == Some("/memory") =>
+            {
+                let text = input.trim()["/memory".len()..].trim();
+                println!(
+                    "{}",
+                    crate::memory_cli::local(
+                        self.session_manager.sessions_dir(),
+                        &(&self.session).into(),
+                        &self.notebook_workspace,
+                        text
+                    )
+                );
+            }
             (AppState::AgentRunning { .. }, UserInput(input)) => {
                 if input.starts_with("/fork") {
                     eprintln!("Wait for the current turn to finish before forking.");
@@ -762,6 +782,32 @@ fn track_background_tool(
 #[cfg(test)]
 mod background_pairing_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn notebook_control_never_enters_the_idle_or_busy_submission_queue() {
+        let root = tempfile::tempdir().expect("root");
+        let manager = SessionManager::with_dir(root.path().join("sessions"));
+        let session = manager.create_session("private", "").expect("session");
+        let (sq_tx, mut sq_rx) = mpsc::channel(8);
+        let (_eq_tx, eq_rx) = mpsc::unbounded_channel();
+        let (_approval_tx, approval_rx) = mpsc::unbounded_channel();
+        let mut repl = EventLoop::new(
+            session,
+            manager,
+            talos_core::session::SessionHandle { sq_tx, eq_rx },
+            approval_rx,
+        );
+        // Deliberately malformed operations fail before opening any local profile.
+        repl.handle_event(UserInput("  /memory {private draft".into()));
+        assert!(matches!(repl.state, AppState::WaitingForInput));
+        repl.handle_event(AppEvent::TurnStarted("busy".into()));
+        repl.handle_event(UserInput("/memory another private draft".into()));
+        assert!(sq_rx.try_recv().is_err());
+        repl.handle_event(UserInput("/memory-lane".into()));
+        assert!(
+            matches!(sq_rx.try_recv(), Ok(SessionOp::Submit { message }) if message == "/memory-lane")
+        );
+    }
 
     #[tokio::test]
     async fn background_and_queued_user_turns_follow_actor_order() {
@@ -1175,6 +1221,7 @@ mod approval_queue_tests {
                 first_ctrl_c_time: None,
                 session,
                 branch_id: None,
+                notebook_workspace: root.path().to_owned(),
                 session_manager: manager,
                 sq_tx,
                 approval_queue: VecDeque::from([request]),
@@ -1410,6 +1457,7 @@ mod archive_fork_tests {
                 first_ctrl_c_time: None,
                 session: source.clone(),
                 branch_id: None,
+                notebook_workspace: root.path().to_owned(),
                 session_manager: manager.clone(),
                 sq_tx,
                 approval_queue: VecDeque::new(),

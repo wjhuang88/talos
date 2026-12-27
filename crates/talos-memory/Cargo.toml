@@ -1,6 +1,6 @@
 [package]
 name = "talos-memory"
-description = "Semantic and procedural memory storage for Talos agent runtime"
+description = "Profile-bound global and session notebooks for Talos"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,14 +8,17 @@ repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["sqlite"]
+sqlite = ["dep:rusqlite", "dep:tempfile", "chrono/clock"]
+
 [dependencies]
-talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite = { optional = true, version = "0.43.0", features = ["bundled", "hooks", "limits"] }
+tempfile = { version = "3", optional = true }
 thiserror = "2.0.20"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
-tracing = "0.1"
-chrono = { version = "0.4", features = ["serde"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 sha2 = "0.11"
 hex = "0.4"
 uuid = { version = "1.26.0", features = ["v4"] }

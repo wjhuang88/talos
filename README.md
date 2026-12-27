@@ -190,6 +190,22 @@ Use `/fork` when you want to try a different approach without losing the discuss
 | `/help` | Show available commands |
 | `/quit` | Exit Talos |
 
+### Remember a preference across sessions
+
+The optional notebook starts off. Stop older Talos processes before enabling it for the first time.
+
+```sh
+talos memory status
+talos memory enable
+talos memory list
+```
+
+Open a new session and ask Talos to remember “I prefer short reports”. Ask about that preference in a second session. The active model chooses when to use the tool and may need your approval. Global pages follow your local profile. Session pages stay with one durable session, including after resume and compaction.
+
+Use `/memory status` or `/memory list session` in the terminal or Desktop to inspect pages locally. Use `talos memory disable` to revoke model access. Disabling keeps your pages. Deleting a page leaves the conversation, old database and backups intact. See [editing, forgetting and upgrading](docs/reference/NOTEBOOK.md) before changing an existing installation.
+
+SDK hosts can [supply their own notebook store](docs/reference/RUNTIME-SDK-CONTRACT.md#replace-the-notebook-store-in-an-sdk-host) with the `notebook` feature and `RuntimeBuilder::notebook_store`. The local adapter uses SQLite.
+
 ### Ask about a screenshot
 
 Select a model with image input, then enter `/attach screenshot.png`. Use `/attachments` to check the queue or `/detach 1` to remove the first image. The queued images go with your next message. Crop out private details before attaching.

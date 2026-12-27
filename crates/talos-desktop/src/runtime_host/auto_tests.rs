@@ -169,6 +169,7 @@ async fn exercise_auto(enabled: bool, allow: bool) {
         None,
         None,
         Vec::new(),
+        None,
         Some(observed.clone()),
     )
     .expect("host starts");
