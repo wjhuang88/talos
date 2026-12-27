@@ -1,7 +1,7 @@
 # TEST-005-B native platform coverage
 
 The configuration below maps the 24 [workspace members](../../Cargo.toml) and their declared
-features to native CI jobs as of 2026-12-26. The [#1090 run](https://github.com/wjhuang88/talos/pull/1090)
+features to native CI jobs as of 2026-12-27. The [#1090 run](https://github.com/wjhuang88/talos/pull/1090)
 is historical evidence for that revision. A successful job confirms only the commands and
 assertions selected on that runner.
 
@@ -63,7 +63,7 @@ Linux has no equivalent workspace-wide lane in the current workflow.
 | `talos-session` | `archive-compress-zstd`, `default` (`archive-compress-zstd`) | macOS and Windows workspace lanes. Named replay and storage tests on all three systems. Linux also runs `runtime_lease::`. |
 | `talos-skill` | — | macOS and Windows workspace lanes |
 | `talos-text` | `code-intelligence`, `wasm-provider` | macOS and Windows workspace lanes; Linux language-plugin verification enables the related `talos-plugin` features |
-| `talos-tools` | `code-intelligence`, `coding`, `computer`, `computer-helper`, `default` (`file-read`, `search`), `document`, `file-read`, `file-write`, `git`, `image`, `network`, `plugin-acceptance`, `project-management`, `search-integration-test`, `shell`, `windows-shell-test-observer` | macOS and Windows workspace lanes. Linux language acceptance. Windows explicitly tests `project-management`, `git` and `shell`. Selected Computer jobs use `computer-helper` and the Linux host test also uses `plugin-acceptance`. |
+| `talos-tools` | `browser-helper`, `code-intelligence`, `coding`, `computer`, `computer-helper`, `default` (`file-read`, `search`), `document`, `file-read`, `file-write`, `git`, `image`, `network`, `plugin-acceptance`, `project-management`, `search-integration-test`, `shell`, `windows-shell-test-observer` | macOS and Windows workspace lanes. Linux language acceptance. Windows explicitly tests `project-management`, `git` and `shell`. Selected Computer jobs use `computer-helper` and the Linux host test also uses `plugin-acceptance`. The CLI enables `browser-helper`. The [installed Browser checks](../../scripts/accept_browser_host.py) require separate execution. |
 | `talos-tui` | `plugin-acceptance` | macOS and Windows workspace lanes; Linux installed-language-plugin acceptance |
 
 Cargo target-specific dependencies further constrain code by platform: `talos-sandbox` uses
