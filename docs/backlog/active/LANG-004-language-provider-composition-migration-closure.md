@@ -1,13 +1,13 @@
 # LANG-004: Language Provider Composition And Migration Completion
 
-> Document status: Refinement / Unclaimed
+> Document status: Refinement / Claimed
 
 | Field | Value |
 |---|---|
 | Story ID | LANG-004 |
 | Type | Language Provider Architecture / Migration Completion |
 | Priority | P1 |
-| Status | Refinement / Unclaimed |
+| Status | Refinement / Claimed |
 | Source | [GitHub Issue #616](https://github.com/wjhuang88/talos/issues/616) |
 | Selected Iteration | None |
 | Depends On | CAP-001; LANG-001; LANG-002; LANG-003; CAP-001-D; TOOL-008; Issue #317 |
@@ -16,15 +16,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Coordinate the remaining language candidates with talos-plugins and define host checks for each proposed transfer |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-27 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1535 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer requested this coordination claim. [#1535](https://github.com/wjhuang88/talos/pull/1535) records the checks and merge decision. The claim takes effect on main. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
@@ -36,13 +36,16 @@ producer handoff. [Plugin #197](https://github.com/wjhuang88/talos-plugins/issue
 the other candidates. At [`6310b9a3`](https://github.com/wjhuang88/talos/commit/6310b9a3cea881b2f7138b2c528f0b715b62f917),
 `talos diagnostics languages --json` reported 24 [known IDs](../../../crates/talos-text/src/languages.rs)
 and 23 direct grammars in the default Linux CLI. Only Rust and Python have download IDs.
-The six groups proposed by the plugin team cover the other 21 direct grammars once each.
+The [six proposed groups](https://github.com/wjhuang88/talos-plugins/blob/b000f59deb5c3ceb26023785f9852d8e77e73aab/docs/tasks/language-migration.md#inventory-on-2026-12-27)
+cover the other 21 direct grammars once each.
 Talos recognizes `.yaml` and `.yml` but has no direct YAML grammar to retire.
 
 Go is the first proposed guest to evaluate because [I370](LANG-004-A-explicit-language-routing.md#mixed-project)
 already measured built-in Go alongside Rust, Python and TypeScript. Keep that control.
-In a separate trial with Go selected, verify actual dispatch for highlighting and the four
-symbol operations, unchanged unrelated languages, failure handling and offline recovery.
+In a separate trial with Go selected, verify dispatch for highlighting and all four symbol
+operations while unrelated languages keep working. Under [ADR-121](../../decisions/121-explicit-language-routing.md#decision),
+a failed request must not switch providers. Check offline restoration separately after
+removing the selection and starting a new session.
 The first grammar to retire remains undecided.
 
 - **Plugin repository** owns guest code, queries, licenses, one portable TBND per selected
