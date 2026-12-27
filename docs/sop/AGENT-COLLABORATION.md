@@ -25,8 +25,8 @@ This document was introduced by bootstrap PR `#83`.
   delivery state, claimant, scope, or handoff state.
 - Existing implementation PRs opened before the effective timestamp do not need a retroactive claim
   PR merely to finish their already-published scope.
-- A mismatch blocks only the affected owner-document chain. Unrelated Board or documentation drift
-  does not stop independent work elsewhere in the repository.
+- A claim mismatch blocks work on the affected owner-document chain. Independent local work may
+  continue. The [remote CI prerequisites](#remote-gate-scope-and-batch-reconciliation) still apply.
 
 The commit and timestamps above are the canonical offline audit boundary. GitHub PR `#83` remains
 supporting provenance, but auditors do not need the PR page to determine whether work is pre- or
@@ -348,20 +348,20 @@ open or push a PR merely to discover routine compile, formatting, wording or own
 
 ## Remote Gate Scope And Batch Reconciliation
 
-Remote checks validate a stable stage candidate; they are not the implementation edit loop. Apply
-them to the changed Work Slice: implementation candidates require exact-head CI and applicable
-independent technical, permission, security, API, or device review; governance-only candidates
-require checks relevant to their files. Open-Issue reconciliation, global owner matrices, Board
-mirrors, and unrelated owner registration are batched governance work and do not block an unrelated
-implementation candidate.
+Submit a stable candidate for exact-head CI and the independent technical, permission, security,
+API or device review required by its Work Slice. Both implementation and governance PRs must pass
+remote Issue-owner reconciliation before project governance and claim validation can run.
+If either prerequisite fails, dependent tests stay skipped. See the [CI routing rules](TESTING.md#pull-request-ci-routing).
 
-The global result remains a residual with an owner, and dedicated governance/release/closeout work
-must close it. Until changed-file-aware routing exists, the remote reconciliation job is advisory
-for implementation PRs. Do not rebase an implementation branch solely to absorb an unrelated
-reconciliation batch. Fresh exact-head evidence is required only after a substantive change to
-code, behavior, contract, security scope, acceptance, validation evidence, or a relevant base.
-Comments, labels, Issue synchronization, unrelated Board/matrix updates, and reruns that leave the
-candidate and relevant base unchanged do not invalidate evidence. See ADR-071.
+Keep unrelated Issue registration, matrix and Board repairs in a separately owned batch. Record
+the failure and repair owner in the PR. A missing remote comment can be corrected without changing
+the candidate. Rerun the affected jobs and verify the required checks passed. A missing tracked
+matrix row must be present in the tested checkout before a retry can pass.
+
+Changes to code, behavior, contracts, security scope, acceptance, validation evidence or a relevant
+base require fresh exact-head evidence. Metadata changes alone leave existing review evidence
+valid. A skipped test still needs a passing run when required by the selected route.
+See [ADR-071](../decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26).
 
 ## Stable Stage Candidate PR
 

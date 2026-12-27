@@ -16,12 +16,15 @@ def failure_stage(job):
                     key=lambda step: step["number"])
     stage = failed[0]["name"] if failed else None
     if stage in {"Require both native Windows validation jobs", "Require applicable macOS checks",
-                 "Require workspace, language bundle and Desktop checks"}:
+                 "Require workspace, language bundle and Desktop checks",
+                 "Require all selected workspace, platform and packaging checks"}:
         category = "aggregate"
     elif stage in {"Validate open Issue ownership and synchronization comments",
-                   "Validate project governance", "Validate collaboration claims"}:
+                   "Validate project governance", "Validate collaboration claims",
+                   "Check workflow inventory, routing, reports and release fixtures"}:
         category = "governance"
-    elif stage in {"Format", "Check workspace", "Clippy workspace", "Build Windows workspace test binaries"}:
+    elif stage in {"Format", "Check workspace", "Clippy workspace", "Build Windows workspace test binaries",
+                   "Lint changed Actions workflows"}:
         category = "build or static checks"
     elif stage == "Test workspace":
         category = "test execution"
