@@ -249,6 +249,10 @@ request. Token acquisition/refresh and cache locking share the request deadline;
 request cancels its token exchange. The local synchronous service-account signer cannot be
 preempted; its input bounds and integration limits are recorded in ADR-094.
 
+For both file types, Talos sends a form-encoded POST to the fixed Google OAuth token endpoint.
+A service account exchanges a signed JWT assertion. An authorized user exchanges a refresh token.
+The credential file remains JSON. No configuration change is required.
+
 Metadata authentication is disabled by default. `allow_metadata = true` permits the fixed metadata
 service only when no local ADC file exists. Environment metadata-host overrides, external-account
 executables, impersonation and arbitrary token destinations are not supported. Talos does not run

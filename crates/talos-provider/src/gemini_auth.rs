@@ -411,7 +411,7 @@ impl VertexTokenSource {
                 .get(&self.endpoint)
                 .header("Metadata-Flavor", "Google")
         } else {
-            self.client.post(&self.endpoint).json(&body)
+            self.client.post(&self.endpoint).form(&body)
         };
         let mut response = request
             .send()
@@ -469,6 +469,14 @@ impl VertexTokenSource {
         });
         Ok(token.into())
     }
+}
+
+#[cfg(test)]
+pub(crate) fn grant_fields(req: &mockito::Request) -> Vec<(String, String)> {
+    let body = std::str::from_utf8(req.body().expect("body")).expect("UTF-8 form");
+    let mut url = reqwest::Url::parse("https://fixture.invalid/").expect("fixture URL");
+    url.set_query(Some(body));
+    url.query_pairs().into_owned().collect()
 }
 
 #[cfg(test)]
@@ -628,6 +636,40 @@ mod refresh_tests {
     }
 
     #[tokio::test]
+    async fn authorized_user_exchanges_escaped_form_fields() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/")
+            .match_header("content-type", "application/x-www-form-urlencoded")
+            .match_request(|req| {
+                let mut fields = grant_fields(req);
+                fields.sort();
+                fields
+                    == [
+                        ("client_id".into(), "fixture-client".into()),
+                        ("client_secret".into(), "a+b &=/%".into()),
+                        ("grant_type".into(), "refresh_token".into()),
+                        ("refresh_token".into(), "refresh+token&x=1".into()),
+                    ]
+            })
+            .with_body(
+                r#"{"access_token":"fixture-token","token_type":"Bearer","expires_in":3600}"#,
+            )
+            .expect(1)
+            .create_async()
+            .await;
+        let mut auth = VertexTokenSource::from_bytes(
+            br#"{"type":"authorized_user","client_id":"fixture-client","client_secret":"a+b &=/%","refresh_token":"refresh+token&x=1"}"#,
+        ).expect("authorized user");
+        auth.endpoint = server.url();
+        assert_eq!(
+            auth.token(deadline()).await.expect("form exchange"),
+            "fixture-token"
+        );
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn service_account_exchanges_signed_assertion_and_caches_token() {
         use base64::Engine;
         let credentials = serde_json::json!({
@@ -635,37 +677,21 @@ mod refresh_tests {
             "private_key_id":"fixture-key", "project_id":"fixture-project",
             "private_key":include_str!("../tests/fixtures/gemini/test-only-service-account.pem"),
         });
-        let assertion = service_account_assertion(&credentials).await.expect("sign");
-        let parts: Vec<_> = assertion.split('.').collect();
-        assert_eq!(parts.len(), 3);
-        let decode = |s: &str| -> Value {
-            serde_json::from_slice(
-                &base64::engine::general_purpose::URL_SAFE_NO_PAD
-                    .decode(s)
-                    .expect("base64"),
-            )
-            .expect("json")
-        };
-        assert_eq!(decode(parts[0])["alg"], "RS256");
-        let claims = decode(parts[1]);
-        assert_eq!(claims["aud"], "https://oauth2.googleapis.com/token");
-        assert_eq!(
-            claims["exp"].as_u64().expect("expiry") - claims["iat"].as_u64().expect("issued"),
-            3600
-        );
-        assert_eq!(
-            base64::engine::general_purpose::URL_SAFE_NO_PAD
-                .decode(parts[2])
-                .expect("signature")
-                .len(),
-            256
-        );
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
         let mut server = mockito::Server::new_async().await;
         let mock = server
             .mock("POST", "/")
-            .match_body(mockito::Matcher::PartialJson(
-                serde_json::json!({"grant_type":"urn:ietf:params:oauth:grant-type:jwt-bearer"}),
-            ))
+            .match_header("content-type", "application/x-www-form-urlencoded")
+            .match_request(move |req| {
+                let fields = grant_fields(req);
+                fields.len() == 2
+                    && fields.iter().any(|(k, v)| {
+                        k == "grant_type" && v == "urn:ietf:params:oauth:grant-type:jwt-bearer"
+                    })
+                    && fields
+                        .into_iter()
+                        .any(|(k, v)| k == "assertion" && tx.try_send(v).is_ok())
+            })
             .with_body(
                 r#"{"access_token":"fixture-token","token_type":"Bearer","expires_in":3600}"#,
             )
@@ -684,6 +710,36 @@ mod refresh_tests {
             "fixture-token"
         );
         mock.assert_async().await;
+        let assertion = rx.try_recv().expect("captured assertion");
+        let parts: Vec<_> = assertion.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        let decode = |s: &str| -> Value {
+            serde_json::from_slice(
+                &base64::engine::general_purpose::URL_SAFE_NO_PAD
+                    .decode(s)
+                    .expect("base64"),
+            )
+            .expect("json")
+        };
+        assert_eq!(decode(parts[0])["alg"], "RS256");
+        let claims = decode(parts[1]);
+        assert_eq!(claims["iss"], "fixture@example.invalid");
+        assert_eq!(
+            claims["scope"],
+            "https://www.googleapis.com/auth/cloud-platform"
+        );
+        assert_eq!(claims["aud"], "https://oauth2.googleapis.com/token");
+        assert_eq!(
+            claims["exp"].as_u64().expect("expiry") - claims["iat"].as_u64().expect("issued"),
+            3600
+        );
+        assert_eq!(
+            base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .decode(parts[2])
+                .expect("signature")
+                .len(),
+            256
+        );
         let mut invalid = credentials;
         invalid["private_key"] = "fixture-invalid-private-key".into();
         let error = service_account_assertion(&invalid)

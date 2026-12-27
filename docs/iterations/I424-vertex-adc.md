@@ -43,3 +43,7 @@ Run cargo fmt --all -- --check, cargo test --locked -p talos-provider, cargo cli
 ## Execution record
 
 2026-12-27 — Governance proposal only. Source inspection and existing fixture inventory recorded in the owner. No implementation or runtime acceptance claimed.
+
+### First checkpoint (2026-12-27)
+
+The maintainer authorized parallel activation and development. #1540 merged at 7b39d5ea24283287d72c2aebdb837ed9d587f8b2 after independent governance review and CI #6317. This decision supersedes the pending proposal above. I424 remains active. See the [F02 exchange evidence](../backlog/active/PROVIDER-003-F-vertex-adc.md#f02-exchange-checkpoint-2026-12-27) for the isolated request encoding change and the outstanding metadata policy decision. No completion claimed.

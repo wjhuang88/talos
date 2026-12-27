@@ -48,9 +48,11 @@ async fn run(vertex: bool) {
     let mut token_server = mockito::Server::new_async().await;
     let token = token_server
         .mock("POST", "/")
-        .match_body(mockito::Matcher::PartialJson(
-            json!({"grant_type":"refresh_token","client_id":"fixture-client"}),
-        ))
+        .match_header("content-type", "application/x-www-form-urlencoded")
+        .match_body(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::UrlEncoded("grant_type".into(), "refresh_token".into()),
+            mockito::Matcher::UrlEncoded("client_id".into(), "fixture-client".into()),
+        ]))
         .with_body(r#"{"access_token":"fixture-access","token_type":"Bearer","expires_in":3600}"#)
         .expect(if vertex { 1 } else { 0 })
         .create_async()
