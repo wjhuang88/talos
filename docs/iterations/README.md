@@ -1,4 +1,4 @@
-[I421](I421-notebook.md) · [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Review / Claimed under #1525. [Pages](../backlog/active/MEM-012-B-pages.md) and [hosts](../backlog/active/MEM-012-C-hosts.md) share the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. [Required reads](../backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
+[I421](I421-notebook.md) · [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Complete / Closed via [#1531](https://github.com/wjhuang88/talos/pull/1531) at `6310b9a3c` under claim #1525. [Pages](../backlog/active/MEM-012-B-pages.md) and [hosts](../backlog/active/MEM-012-C-hosts.md) implement the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. The opt-in notebook supports a host-supplied SDK store. Release requires 0.13 or later. [Required reads](../backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
 
 [I420](I420-browser-session.md) / [WEB-007-G](../backlog/active/WEB-007-G-browser-session.md) · #452. **Complete** in [#1526](https://github.com/wjhuang88/talos/pull/1526) at `51195ea10`. [Installed Browser checks](I420-browser-session.md#verified-merge) passed on Linux x86_64 GNU and musl.
 
@@ -634,7 +634,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## PROVIDER-003-C / I340 / #1063
 
-[Owner](../backlog/active/PROVIDER-003-C-final-request-authorization.md) / [I340](I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **Active / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
+[Owner](../backlog/active/PROVIDER-003-C-final-request-authorization.md) / [I340](I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063) **Complete / Closed**. Final request authorization and bounded replay shipped in #1089. Completion Commit: 7f7e123afe7287866a775318cbda1f04de6e7c68. Parent #132 remains open for D–G.
 
 ## TUI-055 / #280
 

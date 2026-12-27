@@ -28,9 +28,9 @@ item must be activated, deferred, kept blocked with its blocker, or superseded b
 is selected.
 
 This inventory is a planning and dependency check, not a requirement to repair every repository-wide
-metadata discrepancy before implementation. Unrelated open-Issue registration, Board/matrix drift,
-and owner reconciliation are batched governance residuals with their own owner; they must not block
-an otherwise non-overlapping selected slice.
+metadata discrepancy before implementation. Assign unrelated Issue registration and Board or
+matrix repairs to a separate governance batch. Local planning may continue while that work is
+pending. Remote CI still requires successful Issue-owner reconciliation.
 
 ### 2. Select Stories
 
@@ -67,9 +67,9 @@ In one governance-only PR:
 3. Set the proposed owner/iteration state to Active while stating that claim and activation are both
    ineffective until merge.
 4. Use the Draft-PR number backfill sequence from `AGENT-COLLABORATION.md`.
-5. Run validators and exact-head CI required by the selected slice. Run global reconciliation for a
-   governance, release, or closeout batch; its failure is not an implementation blocker for an
-   unrelated slice.
+5. Run validators and exact-head CI for the selected slice. A failed remote Issue-owner check
+   blocks dependent tests. Verify the repair and the required checks before merge.
+   See [CI routing](TESTING.md#pull-request-ci-routing).
 6. Repeat the merge-time CAS check immediately before merge.
 7. Use an allowed independent-review, single-maintainer, direct-commit, or emergency authorization
    path.

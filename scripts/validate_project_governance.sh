@@ -3,21 +3,6 @@ set -u
 
 errors=0
 warnings=0
-temp_files=""
-
-cleanup() {
-  for temp_file in $temp_files; do
-    [ -n "$temp_file" ] && [ -f "$temp_file" ] && rm -f "$temp_file"
-  done
-}
-
-trap cleanup EXIT HUP INT TERM
-
-make_temp() {
-  temp_file="$(mktemp "${TMPDIR:-/tmp}/agent-governance-validator.XXXXXX")" || exit 2
-  temp_files="${temp_files} ${temp_file}"
-  printf '%s\n' "$temp_file"
-}
 
 warn() {
   printf 'WARNING: %s\n' "$1"
@@ -92,41 +77,6 @@ claims_completion() {
 
 shows_evidence() {
   grep -Eiq '```|\b(test|tests|tested|testing|cargo|npm|pnpm|yarn|pytest|gradle|mvn|make|go test|passed|passing|verified|verify|evidence|exit[[:space:]]*0|coverage|benchmark|smoke)\b' "$1"
-}
-
-completion_status_added() {
-  base="$1"
-  file="$2"
-  relative="${file#"$root/"}"
-  {
-    if git -C "$root" ls-files --error-unmatch -- "$relative" >/dev/null 2>&1; then
-      git -C "$root" diff --unified=0 "$base" -- "$file" 2>/dev/null
-    else
-      git diff --no-index --unified=0 /dev/null "$file" 2>/dev/null || true
-    fi
-  } | grep -Eiq '^\+[[:space:]]*(>[[:space:]]*)?Document[[:space:]]+status:[[:space:]]*(Complete|Completed)|^\+[[:space:]]*\*\*Status\*\*:[[:space:]]*(Complete|Completed)|^\+.*\|[[:space:]]*(Complete|Completed)([^[:alnum:]]|$)'
-}
-
-check_completion_commit() {
-  file="$1"
-  relative="${file#"$root/"}"
-  evidence="$(grep -Ei 'Completion Commit(s)?:' "$file" 2>/dev/null || true)"
-  if [ -z "$evidence" ]; then
-    error "completion status change lacks owner completion evidence: $relative (add 'Completion Commit: <existing SHA>')"
-    return
-  fi
-
-  hashes="$(printf '%s\n' "$evidence" | grep -Eo '[0-9a-fA-F]{7,40}' || true)"
-  if [ -z "$hashes" ]; then
-    error "completion status change has no commit SHA in completion evidence: $relative"
-    return
-  fi
-
-  for sha in $hashes; do
-    if ! git -C "$root" rev-parse --verify -q "${sha}^{commit}" >/dev/null; then
-      error "completion evidence references an unknown commit '$sha': $relative"
-    fi
-  done
 }
 
 check_capability_file() {
@@ -223,31 +173,6 @@ $iteration_records
 EOF
 fi
 
-# Completion must point to a concrete, pre-existing implementation commit. Check working-tree
-# changes during pre-commit validation and, on a clean checkout, the newest commit for CI/replay.
-# Historical records are grandfathered: this gate applies when a completion status is introduced.
-completion_base="HEAD"
-if git -C "$root" diff --quiet HEAD -- 2>/dev/null; then
-  completion_base="$(git -C "$root" rev-parse HEAD^ 2>/dev/null || printf '%s' HEAD)"
-fi
-completion_records=""
-for folder in "$root/docs/iterations" "$root/docs/tasks" "$root/docs/backlog/active"; do
-  if [ -d "$folder" ]; then
-    completion_records="${completion_records}$(find "$folder" -type f -name '*.md' -print)
-"
-  fi
-done
-if [ -n "$completion_records" ]; then
-  while IFS= read -r record; do
-    [ -n "$record" ] || continue
-    if completion_status_added "$completion_base" "$record"; then
-      check_completion_commit "$record"
-    fi
-  done <<EOF
-$completion_records
-EOF
-fi
-
 board="$root/docs/BOARD.md"
 if [ -f "$board" ]; then
   if ! grep -Eiq 'derived[[:space:]-]+operating[[:space:]-]+view' "$board"; then
@@ -328,62 +253,10 @@ if [ -f "$root/AGENTS.md" ] && { [ "$profile" = "product" ] || [ "$profile" = "h
   fi
 fi
 
-markdown_files=""
-for file in "$root/AGENTS.md" "$root/EVOLUTION.md" "$root/README.md"; do
-  [ -f "$file" ] && markdown_files="${markdown_files}${file}
-"
-done
-if [ -d "$root/docs" ]; then
-  markdown_files="${markdown_files}$(find "$root/docs" -type f -name '*.md' -print)
-"
-fi
-
-if [ -n "$markdown_files" ]; then
-  while IFS= read -r source; do
-    [ -n "$source" ] || continue
-    link_file="$(make_temp)"
-    grep -Eo '\[[^]]+\]\([^)#]+\.md(#[^)]+)?\)' "$source" | sed -E 's/^[^)]*\(([^)#]+\.md)(#[^)]+)?\)$/\1/' > "$link_file"
-    while IFS= read -r link; do
-      case "$link" in
-        *://*|*'<'*) continue ;;
-      esac
-      source_dir="$(dirname "$source")"
-      target="$(cd "$source_dir" 2>/dev/null && cd "$(dirname "$link")" 2>/dev/null && pwd)/$(basename "$link")"
-      if [ ! -f "$target" ]; then
-        error "broken Markdown link: ${source#"$root/"} -> $link"
-      fi
-    done < "$link_file"
-  done <<EOF
-$markdown_files
-EOF
-fi
-
-active_files=""
-[ -f "$root/AGENTS.md" ] && active_files="${active_files}${root}/AGENTS.md
-"
-for folder in "$root/docs/reference" "$root/docs/sop"; do
-  if [ -d "$folder" ]; then
-    active_files="${active_files}$(find "$folder" -type f -name '*.md' -print)
-"
-  fi
-done
-
-if [ -n "$active_files" ]; then
-  while IFS= read -r source; do
-    [ -n "$source" ] || continue
-    ref_file="$(make_temp)"
-    sed '/```/,/```/d' "$source" | grep -Eo '`src/[A-Za-z0-9_./@-]+\.[A-Za-z0-9]+`' | tr -d '`' | sort -u > "$ref_file"
-    while IFS= read -r relative_path; do
-      case "$relative_path" in
-        *MyPage*|*Example*|*'<'*|*'>'*) continue ;;
-      esac
-      if [ ! -e "$root/$relative_path" ]; then
-        error "missing explicit source path referenced by active governance: ${source#"$root/"} -> $relative_path"
-      fi
-    done < "$ref_file"
-  done <<EOF
-$active_files
-EOF
+# Check the same owners, links and explicit source references without spawning
+# Git for each unchanged document or shell utilities for each Markdown link.
+if ! python3 "$root/scripts/validate_governance_documents.py" "$root"; then
+  error "governance document validation failed"
 fi
 
 sqlite_validator="$root/scripts/validate_sqlite_consumers.py"

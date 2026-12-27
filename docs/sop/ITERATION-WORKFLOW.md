@@ -120,8 +120,10 @@ Push only after this checkpoint. If remote review finds substantive defects, ret
 loop, batch corrections, rerun the checkpoint and push a new stable head. Fresh exact-head CI and
 review are then required; do not open a new PR for each correction.
 
-An unrelated reconciliation or metadata batch does not by itself require a rebase or invalidate the
-candidate's evidence. Relevant base changes and substantive candidate changes still do.
+Track unrelated reconciliation in its own batch. In [Talos CI](TESTING.md#pull-request-ci-routing),
+a failed Issue-owner check still blocks dependent tests. After a remote-only repair, rerun the
+affected checks on the same head. If the fix changes the candidate or relevant base, obtain fresh
+exact-head evidence. A skipped test cannot satisfy a required check.
 
 ### 6. Update Status
 

@@ -1,7 +1,9 @@
 """Regression cases for attempt denominators and failure accounting."""
 
+import re
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 
 from report_ci_attempts import INPUT_FIELDS, summarize
 
@@ -53,6 +55,20 @@ class QualityReportTests(unittest.TestCase):
         confirmed = summarize([row])
         self.assertEqual(confirmed["unattributed_failures"], 0)
         self.assertIsNone(confirmed["failed_jobs"][0]["unknown_age_days"])
+
+    def test_live_gate_names_do_not_count_as_root_failures(self):
+        ci = (Path(__file__).parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        row = attempt(1, "failure")
+        for job in ("governance", "macos-gate", "windows-rust"):
+            body = re.split(r"^  [\w-]+:$", ci.split(f"\n  {job}:\n", 1)[1], maxsplit=1, flags=re.M)[0]
+            names = re.findall(r"^      - name: (.+)$", body, re.M)
+            self.assertTrue(names, job)
+            for name in names:
+                row["jobs"].append({"id": len(row["jobs"]), "url": "job", "conclusion": "failure",
+                                    "steps": [{"number": 1, "name": name, "conclusion": "failure"}]})
+        report = summarize([row])
+        self.assertEqual(report["nonaggregate_failure_counts"], {"governance": 3, "build or static checks": 1})
+        self.assertEqual(sum(job["category"] == "aggregate" for job in report["failed_jobs"]), 2)
 
     def test_governance_and_downstream_gate(self):
         row = attempt(1, "failure")

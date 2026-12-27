@@ -1,11 +1,12 @@
 # MEM-010: User-Origin-Only Global Memory Admission
 
+**Status**: Complete
+
 | Field | Value |
 |---|---|
 | Story ID | MEM-010 |
 | Type | Memory / Security Bug Story |
 | Priority | P0 |
-| Status | Review |
 | Source | [GitHub Issue #114](https://github.com/wjhuang88/talos/issues/114) |
 | Selected Iteration | [I421](../../iterations/I421-notebook.md) |
 | Depends On | MEM-001 foundation; complementary to MEM-011 scope architecture |
@@ -14,7 +15,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Restrict pre-cutover global extraction to original users and verify mixed-role evidence |
@@ -22,10 +23,10 @@
 | Source Issue | #114 |
 | Governance Claim PR | #1525 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8112231124) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8113029635) for `8e21c8290`. All 22 checks passed. |
+| Implementation PR | #1531 |
 | Last Updated | 2026-12-27 |
-| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+| Handoff / Release Condition | Acceptance verified on main in #1531. Release and personal migration remain separate. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
 
@@ -100,3 +101,18 @@ exact current-user passage with a matching or derived heading. The tests
 reject scheduled and compatibility submissions, assistant content, unsafe
 source material and unsupported summaries. Existing source rows stay in the
 MEM-011 review boundary.
+
+## Verified merge
+
+Completion Commit: 6310b9a3cea881b2f7138b2c528f0b715b62f917
+
+The user-only filter in `e010f650c` passed the five-role probe and 72
+Memory tests before the old extractor was removed. In the replacement,
+a model global write must quote the current user's original text. The
+runtime rejects scheduled submissions, assistant text and hidden evidence.
+The TLOG remains independent. Historical rows follow [MEM-011](MEM-011-extensible-memory-scopes.md)
+and cannot silently become global notes.
+
+See [I421 validation](../../iterations/I421-notebook.md#verified-merge)
+for the [implementation](https://github.com/wjhuang88/talos/pull/1531) and
+[platform results](https://github.com/wjhuang88/talos/actions/runs/52058942542).

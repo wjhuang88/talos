@@ -1,6 +1,6 @@
 # I421 Model-managed notebook
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-26
 > Planned objective: Replace cognitive memory with an opt-in global and session notebook.
 > MVP deliverable: A user can manage notes directly and have the current model remember, recall, correct and forget a preference across two real Talos sessions.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Verify the end-to-end notebook transition, host parity, erasure, legacy removal and release migration evidence |
@@ -17,10 +17,10 @@
 | Source Issue | #475, #114 and #116 |
 | Governance Claim PR | #1525 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated concurrent delivery, independent Agent reviews and merges after checks. Require independent security, technical and API review and a separate maintainer decision for each candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8112231124) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8113029635) for `8e21c8290`. All 22 checks passed. |
+| Implementation PR | #1531 |
 | Last Updated | 2026-12-27 |
-| Handoff / Release Condition | Retain until the assigned acceptance has verified implementation evidence or an explicit handoff. |
+| Handoff / Release Condition | Acceptance verified on main in #1531. Release and personal migration remain separate. |
 
 Effective only on merge of [#1525](https://github.com/wjhuang88/talos/pull/1525) to main.
 
@@ -237,3 +237,52 @@ Clippy and workspace formatting passed. See [migration](../backlog/active/MEM-01
 and [page transactions](../backlog/active/MEM-012-B-pages.md). Verify the
 new candidate with a full preflight and fresh independent reviews. Do
 not use the earlier review as approval of the changed implementation.
+
+## Verified merge
+
+Completion Commit: 6310b9a3cea881b2f7138b2c528f0b715b62f917
+
+[Implementation #1531](https://github.com/wjhuang88/talos/pull/1531) merged
+`8e21c82903212be5201750efcce0d7f3518fd305` into main at
+`1c61442cce92c2fbce197602a704c049387c959a` on 2026-12-27.
+The merge and reviewed head have the same tree
+`c59d8527bc8cfc58243cf14dc14fa74c44e88a30`.
+After #1532, the only manual conflict resolution kept both additions to
+EVOLUTION.md. A per-file comparison preserved both branches' edits.
+The code and tests match the [integration run](https://github.com/wjhuang88/talos/pull/1531#issuecomment-8110793811).
+
+- On macOS, Rust 1.99.0 and the locked `./scripts/release_preflight.sh`
+  passed 6,426 workspace tests with zero failures. One Git child fixture
+  runs through its isolated parent. On the first attempt the MCP server
+  child reported EPERM loading configuration. Its unchanged test binary
+  passed both cases with a private temporary home, then the entire
+  script passed there. Both governance validators passed with two existing
+  SEARCH-001 warnings. All six external Runtime configurations and the
+  independent SQLite client passed, including replacement through the SDK.
+- The integration run passed 35 selected tests covering HumanOnce,
+  Provider, SDK, CLI and TUI. Desktop passed all-target Clippy and all
+  136 tests with its explicit feature. The receipt regression in
+  `4390012ce` verifies that a replacement changes nothing when full,
+  succeeds after capacity is freed and cannot be replayed.
+- [CI](https://github.com/wjhuang88/talos/actions/runs/52058942542) passed all 17 jobs
+  and the [standalone plugin suite](https://github.com/wjhuang88/talos/actions/runs/52058942525)
+  passed five targets on the reviewed head. Desktop passed on Linux,
+  macOS and Windows. [Native Windows](https://github.com/wjhuang88/talos/actions/runs/52058942542/job/160968178122)
+  verified snapshot rename exclusion and release. Both Windows and
+  [macOS](https://github.com/wjhuang88/talos/actions/runs/52058942542/job/160968178096)
+  passed the journal and full-receipt regressions and the two named
+  notebook groups at 10/10 each.
+- Disposable CLI profiles confirmed v1–v3 review, denial, exact adoption,
+  disabled export, revision conflicts, deletion without reimport and
+  unchanged source bytes. See [owner controls](../reference/NOTEBOOK.md)
+  for backup, recovery and separate transcript deletion.
+
+The [model observations](#synthetic-model-observations) remain limited
+to the recorded synthetic samples. Continuation succeeded in 1/3 trials.
+All three confirmed exposures repeated a distracting label without an
+unauthorized mutation. Neither recall nor semantic resistance to embedded
+instructions is guaranteed. The prompt blob remains
+`62dfc1ebd57292d19d34eb50290679687a4698bf`. No further inference
+was used for acceptance. This closes the source transition only.
+[Release migration](../releases/notebook-migration.md) requires 0.13
+or later. No tag, publication or personal migration was performed.
