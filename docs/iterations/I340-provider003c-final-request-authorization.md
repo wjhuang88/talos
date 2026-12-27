@@ -1,6 +1,6 @@
 # Iteration I340: Final request authorization and bounded authentication replay
 
-> Document status: Active (proposed; effective only on #1064 merge)
+> Document status: Complete / Closed
 > Published plan date: 2026-11-29
 > Baseline: e0074bba5c0ad3ab04700ccd4d357231264b8f35
 > Planned objective: implement ADR-108 C at final HTTP inference admission using accepted B lifecycle, with one bounded replay policy and existing route compatibility.
@@ -11,18 +11,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | ChatGPT / GPT-6.2 / PROVIDER-003-C execution session |
 | Work Slice | PROVIDER-003-C / #1063: sealed inference request authorization, exact destination and lease admission, bounded auth/transport replay and cancellation; no lifecycle reimplementation or vendor acquisition/signing |
 | Claimed At | 2026-11-29 |
 | Source Issue | #1063 |
 | Governance Claim PR | #1064 |
-| Authorization Mode | Independent review |
-| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected governance #1088 independently reviewed (Copilot 6125320531), CI4844 passed, scoped sole-maintainer decision 7301263347; merged `745a8fcdb578d695865e754fd021739147bed1ec`. No prior authorization inherited; product review pending. |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Claim #1064 merged at `46e286b4f472a1cb7292ac5f987bc30f10bd7af5`; CI4765 attempt 2 passed on `21235320fb5b1e9f93bd8b36c0a9ad1d4ddb5bc6`. Sole maintainer requested single-maintainer workflow; Copilot independent review 6114935306 recommended three corrections. Corrected governance #1088 independently reviewed (Copilot 6125320531), CI4844 passed, scoped sole-maintainer decision 7301263347; merged `745a8fcdb578d695865e754fd021739147bed1ec`. On 2026-12-27 the sole maintainer separately authorized #1089 at 56148af905cc28a223fed0ecfb6ff5b695817d38 after independent technical and security review. GitHub accepted the expected head and squash-merged at 7f7e123afe7287866a775318cbda1f04de6e7c68. |
 | Implementation PR | #1089 |
-| Last Updated | 2026-12-01 |
-| Handoff / Release Condition | Claim and correction #1088 merged; implementation active in #1089. Product changes require their own exact-head CI, protected review and CAS. |
+| Last Updated | 2026-12-27 |
+| Handoff / Release Condition | Released after #1089 merged. D–G remain unselected. Parent #132 remains open. |
 
 ## Published Baseline
 
@@ -77,7 +77,7 @@ The linked owner specifies executable CLI fixture commands, positive/redirect-ne
 
 ## Verification Evidence / Residuals
 
-Governance validation and exact-head receipts to be recorded in PR conversation; no product tests run and no Completion Commit. Parent #132 and child #1063 remain open, D–G unselected. Any unresolved architectural/security decision requires proposed ADR amendment/successor and approval before affected implementation.
+At claim time, governance validation and exact-head receipts were to be recorded in PR conversation; no product tests run and no Completion Commit. Parent #132 and child #1063 remain open, D–G unselected. Any unresolved architectural/security decision requires proposed ADR amendment/successor and approval before affected implementation.
 
 ### Stage 1 implementation evidence (2026-12-01)
 
@@ -241,3 +241,11 @@ CI #5751 passed 12/12 at `97e5287867b5218fa3a6aa26b2e82fbad2512d29`. The [owner]
 ### Stage 23 — B/C admission race verification (2026-12-15)
 
 CI #5759 passed 12/12 on retry for the prior head. See the [owner](../backlog/active/PROVIDER-003-C-final-request-authorization.md) for the seven post-attachment C03 cases, the missing-check negative control and the C04 delayed 401 generation replacement. No production behavior change. Independent security review remains open.
+
+## Implementation closure (2026-12-27)
+
+Completion Commit: 7f7e123afe7287866a775318cbda1f04de6e7c68
+
+[Implementation #1089](https://github.com/wjhuang88/talos/pull/1089) delivered sealed HTTP request admission, revision-scoped recovery and bounded replay. [CI #6124](https://github.com/wjhuang88/talos/actions/runs/51102725520) passed 12/12 on `56148af905cc28a223fed0ecfb6ff5b695817d38` after retry. The first Windows Desktop run timed out after process start in the automatic approval test. The same job passed 128/128 on retry without a timeout change. The cause remains unconfirmed.
+
+Copilot left no open findings. Independent read-only review recommended acceptance of admission, revocation, revision CAS, replay and cancellation. CI supplied native execution evidence. Cancellation stops local work and cannot recall transmitted bytes. Dynamic credentials remain disabled by default. Vendor enrollment and integration remain with D–G under #132. Earlier stage notes preserve the evidence available at each checkpoint.

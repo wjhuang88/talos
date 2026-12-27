@@ -1,3 +1,5 @@
+[PROMPT-002](backlog/active/PROMPT-002-task-continuity.md) · [I422](iterations/I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · In Progress / Claimed, iteration Active on merge of [#1537](https://github.com/wjhuang88/talos/pull/1537). Align shared guidance with available tools, prior decisions and current task evidence. [Required reads](backlog/active/PROMPT-002-task-continuity.md#required-reads).
+
 [I421](iterations/I421-notebook.md) · [MEM-012](backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Complete / Closed via [#1531](https://github.com/wjhuang88/talos/pull/1531) at `6310b9a3c` under claim #1525. [Pages](backlog/active/MEM-012-B-pages.md) and [hosts](backlog/active/MEM-012-C-hosts.md) implement the [ADR-161](decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. The opt-in notebook supports a host-supplied SDK store. Release requires 0.13 or later. [Required reads](backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
 
 [WEB-007-G](backlog/active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](iterations/I420-browser-session.md#verified-merge) · **Complete** in [#1526](https://github.com/wjhuang88/talos/pull/1526) at `51195ea10`. Verified the optional Linux x86_64 Browser session. The parent stays open. [Required reads](backlog/active/WEB-007-G-browser-session.md#required-reads).
@@ -694,9 +696,9 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 [Owner](backlog/active/PROVIDER-003-B-shared-credential-lifecycle.md) / [I338](iterations/I338-provider003b-shared-credential-lifecycle.md) / [#1024](https://github.com/wjhuang88/talos/issues/1024): Complete / Closed. Shared credential lifecycle implemented in #1034; Completion Commit: 566a6cf121df1f432c3b48c705f495af9858640e. Exact implementation head afc4a5b1db419b290adec19bb15f1f630e75bbdc, CI4749 attempt 1: 11/11 successful. C owns final-request authorization and bounded HTTP replay; D–G own provider acquisition/signing. Parent #132 remains open.
 
-## PROVIDER-003-C / I340 / #1063 — proposed final request authorization
+## PROVIDER-003-C / I340 / #1063 — final request authorization
 
-[Owner](backlog/active/PROVIDER-003-C-final-request-authorization.md) / [I340](iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **In Progress / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
+[Owner](backlog/active/PROVIDER-003-C-final-request-authorization.md) / [I340](iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063) **Complete / Closed**. Final request authorization and bounded replay shipped in #1089. Completion Commit: 7f7e123afe7287866a775318cbda1f04de6e7c68. Parent #132 remains open for D–G.
 
 ## TUI-055 / #280
 

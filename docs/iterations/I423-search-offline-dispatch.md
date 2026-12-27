@@ -29,7 +29,7 @@ Ownership and activation take effect only on merge of [#1538](https://github.com
 
 ## Selection and dependencies
 
-At talos cfd4ad0c, retain I164 and I404 pauses, I249 deferral, I277/I302/I318 review and I324 decision block. Leave I340 closeout and I363 work with their actors. I420 and I421 are complete. Reserve I422 for the concurrent prompt proposal. No competing Search PR was identified. Reconcile shared indexes before merge. The independent talos-plugins main at aecd5e81 had no open PR and receives no assignment.
+At talos 9a07286b, retain I164 and I404 pauses, I249 deferral, I277/I302/I318 review and I324 decision block. I340 closed in #1530. Leave I363 with its actor. I420 and I421 are complete. Preserve the I422 prompt claim merged in #1537. No competing Search PR was identified. Reconcile shared indexes before merge. The independent talos-plugins main at aecd5e81 had no open PR and receives no assignment.
 
 ## Execution after activation
 

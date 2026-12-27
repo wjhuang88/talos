@@ -1,3 +1,5 @@
+[PROMPT-002](active/PROMPT-002-task-continuity.md) · [I422](../iterations/I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · In Progress / Claimed, iteration Active on merge of [#1537](https://github.com/wjhuang88/talos/pull/1537). Align shared guidance with available tools, prior decisions and current task evidence. [Required reads](active/PROMPT-002-task-continuity.md#required-reads).
+
 [I421](../iterations/I421-notebook.md) · [MEM-012](active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Complete / Closed via [#1531](https://github.com/wjhuang88/talos/pull/1531) at `6310b9a3c` under claim #1525. [Pages](active/MEM-012-B-pages.md) and [hosts](active/MEM-012-C-hosts.md) implement the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. The opt-in notebook supports a host-supplied SDK store. Release requires 0.13 or later. [Required reads](active/MEM-012-evolving-memory-experience.md#required-reads).
 
 [WEB-007-G](active/WEB-007-G-browser-session.md) / [#452](https://github.com/wjhuang88/talos/issues/452) · [I420](../iterations/I420-browser-session.md#verified-merge) · **Complete** in [#1526](https://github.com/wjhuang88/talos/pull/1526) at `51195ea10`. Verified the optional Linux x86_64 Browser session. The parent stays open. [Required reads](active/WEB-007-G-browser-session.md#required-reads).
@@ -578,7 +580,7 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## PROVIDER-003-C / I340 / #1063
 
-[Owner](active/PROVIDER-003-C-final-request-authorization.md) / [I340](../iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063): **In Progress / Claimed PROPOSED via #1064**; final sealed request authorization, exact destination/lease admission and bounded auth replay; controlled HTTP and legacy wire controls. Claim and activation ineffective until #1064 merges. B remains Complete / Closed, D–G unselected, parent #132 Open / Refinement Epic / Unclaimed.
+[Owner](active/PROVIDER-003-C-final-request-authorization.md) / [I340](../iterations/I340-provider003c-final-request-authorization.md) / [#1063](https://github.com/wjhuang88/talos/issues/1063) **Complete / Closed**. Final request authorization and bounded replay shipped in #1089. Completion Commit: 7f7e123afe7287866a775318cbda1f04de6e7c68. Parent #132 remains open for D–G.
 
 [SESSION-011-A](active/SESSION-011-A-context-snapshot.md) owns I353-A context implementation under #612. Parent SESSION-011 coordinates architectural acceptance.
 
