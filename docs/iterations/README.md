@@ -1,4 +1,4 @@
-[I427](I427-computer-tasks.md) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Review / Claimed under #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).
+[I427](I427-computer-tasks.md#verified-merge) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).
 
 [I426](I426-single-turn-compaction.md) · [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · Review / Claimed under #1553. Continue a single long tool turn after compaction. [Required reads](../backlog/active/MEM-013-single-turn-compaction.md#required-reads).
 

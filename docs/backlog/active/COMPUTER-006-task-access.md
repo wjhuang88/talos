@@ -1,6 +1,6 @@
 # COMPUTER-006 Computer access for a task in ordinary chat
 
-Status: Review / Claimed
+Status: Complete
 
 Source: [GitHub Issue #1546](https://github.com/wjhuang88/talos/issues/1546)
 
@@ -13,7 +13,7 @@ the message. A Rust host can offer the same interaction.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I427 / COMPUTER-006 task access, application resolution, scoped approvals and revocation in ordinary TUI chat and the Rust SDK |
@@ -21,10 +21,10 @@ the message. A Rust host can offer the same interaction.
 | Source Issue | #1546 |
 | Governance Claim PR | #1555 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
+| Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28. See the [independent Agent technical, permission, security and API reviews](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8148809427) and [separate delegated decision](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8150023950) for #1561. |
 | Implementation PR | #1561 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
+| Handoff / Release Condition | Verified the merged TUI and SDK on isolated Linux x86_64 GNU. Helper and OS adapter work stays with talos-plugins#10. No release. |
 
 ## Scope and dependencies
 
@@ -82,6 +82,24 @@ Interactive evidence covers Linux x86_64 GNU only. No release.
 remains in review after the [first review corrections](../../iterations/I427-computer-tasks.md#review-corrections).
 The new regressions exercise ordinary tools during a correction or
 graceful shutdown and a failing SDK host during withdrawal.
+
+## Acceptance on main
+
+Completion Commit: 472b986a0c75e4dec0aa2e9cb30672ca7208aa48
+
+[Implementation #1561](https://github.com/wjhuang88/talos/pull/1561)
+and the [verification on main](../../iterations/I427-computer-tasks.md#verified-merge)
+cover all five acceptance rows. After setup, the installed TUI and an
+independent Rust SDK host each completed a single edit from the original
+message with one application approval, one overwrite confirmation and
+one observed write. The manual route still took five approvals.
+
+Task access matches the whole executable name. Each overwrite requires
+one window and one editable control. Decline any mistaken request for
+access. Help detection uses a limited set of rules. Takeover stops later
+dispatch and cannot undo a write already sent. Check uncertain results
+in the application before recovery. Interactive evidence covers Linux
+x86_64 GNU only.
 
 ## Required reads
 
