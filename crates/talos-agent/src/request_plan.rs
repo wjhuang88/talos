@@ -126,6 +126,7 @@ pub(crate) struct PreparedSessionTurn {
     pub(super) hook_ctx: HookContext,
     pub(super) messages: Vec<Message>,
     pub(super) persist_start: usize,
+    pub(super) prompt: crate::TurnPrompt,
     pub(super) active_tool_presentation_policy: ToolPresentationPolicy,
     pub(super) active_tool_definitions: Vec<ToolDefinition>,
     pub(super) computer: Option<std::sync::Weak<dyn talos_core::tool::AgentTool>>,
@@ -362,12 +363,11 @@ impl Agent {
             .get("computer")
             .and_then(|tool| tool.session_computer());
         let active_tool_presentation_policy = self.tool_presentation_policy.clone();
-        let (_, mut active_tool_definitions, mut active_presented_tool_names) =
-            describe_presented_tools(&self.tools, &active_tool_presentation_policy);
-        if !self.image_input_supported {
-            active_tool_definitions.retain(|definition| definition.name != "read_image");
-            active_presented_tool_names.retain(|name| name != "read_image");
-        }
+        let (_, active_tool_definitions, active_presented_tool_names) = describe_presented_tools(
+            &self.tools,
+            &active_tool_presentation_policy,
+            self.image_input_supported,
+        );
 
         let selected_protocol = self
             .resolve_tool_protocol_for_definitions(self.tool_protocol, &active_tool_definitions)
@@ -377,7 +377,7 @@ impl Agent {
         } else {
             Vec::new()
         };
-        let (messages, persist_start) = match self
+        let (messages, persist_start, prompt) = match self
             .build_provider_messages_with_protocol(
                 input_messages,
                 history,
@@ -431,6 +431,7 @@ impl Agent {
             hook_ctx,
             messages,
             persist_start,
+            prompt,
             active_tool_presentation_policy,
             active_tool_definitions,
             computer,
@@ -471,6 +472,18 @@ impl Agent {
         let provider_messages = if observed_provider_messages == hook_messages.as_slice() {
             messages
         } else {
+            // Keep legitimate edits to projected results, but never send a
+            // stripped prompt or fall back to data a hook intended to redact.
+            let system = |m: &&Message| matches!(m, Message::System { .. });
+            if hook_messages
+                .iter()
+                .filter(system)
+                .ne(observed_provider_messages.iter().filter(system))
+            {
+                return Err(AgentError::HookDenied(
+                    "BeforeProviderCall must preserve system messages".into(),
+                ));
+            }
             observed_provider_messages
         };
 

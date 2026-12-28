@@ -33,7 +33,7 @@ parser only after the installation and compatibility checks pass.
 
 ## Required Reads
 
-- [Distribution decision](../../decisions/162-go-language-distribution.md),
+- [Distribution decision](../../decisions/163-go-language-distribution.md),
   [direct delivery](../../decisions/153-direct-releases.md) and
   [capabilities](../../decisions/123-language-capabilities.md).
 - [TUI routing](../../decisions/121-explicit-language-routing.md),

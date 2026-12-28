@@ -54,15 +54,15 @@ impl Agent {
             .await
             .ok_or(())?;
             let context = HookContext::new(TurnId::new(), self.workspace_root.clone());
-            let (_, mut definitions, _) =
-                describe_presented_tools(&self.tools, &self.tool_presentation_policy);
-            if !self.image_input_supported {
-                definitions.retain(|definition| definition.name != "read_image");
-            }
+            let (_, definitions, _) = describe_presented_tools(
+                &self.tools,
+                &self.tool_presentation_policy,
+                self.image_input_supported,
+            );
             let protocol = self
                 .resolve_tool_protocol_for_definitions(self.tool_protocol, &definitions)
                 .await;
-            let (messages, _) = self
+            let (messages, _, _) = self
                 .build_provider_messages_with_protocol(
                     Vec::new(),
                     history,

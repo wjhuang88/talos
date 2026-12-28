@@ -117,6 +117,8 @@ Check the path and command, then continue in the same conversation.
 
 When an approval appears, check the command and its working directory. If the test runner is missing, ask Talos to find the setup instructions before installing anything.
 
+The default guidance asks Talos to verify claims, flag uncertainty and follow a correction or stop request immediately. A status question keeps the original task active. Use `--append-system-prompt` to add instructions. `--system-prompt` replaces the default identity and task guidance while keeping the tool rules and runtime context.
+
 ## Working in the terminal
 
 Run these commands from your shell. Use `talos --help` to see the options in your installed version.
@@ -201,6 +203,8 @@ talos memory list
 ```
 
 Open a new session and ask Talos to remember “I prefer short reports”. Ask about that preference in a second session. The active model chooses when to use the tool and may need your approval. Global pages follow your local profile. Session pages stay with one durable session, including after resume and compaction.
+
+When you ask Talos to continue, the default guidance tells the model to use the conversation first. If a decision is missing, it can consult the session book. It can check open work with Todo tools when available. A saved status can be stale, so the model should verify current files, checks or job results before reporting success. You can resume without either tool. If evidence is missing or access is denied, the model should say what it cannot verify.
 
 Use `/memory status` or `/memory list session` in the terminal or Desktop to inspect pages locally. Use `talos memory disable` to revoke model access. Disabling keeps your pages. Deleting a page leaves the conversation, old database and backups intact. See [editing, forgetting and upgrading](docs/reference/NOTEBOOK.md) before changing an existing installation.
 

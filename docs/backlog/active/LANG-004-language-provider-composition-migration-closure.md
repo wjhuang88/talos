@@ -34,7 +34,7 @@
 The [producer handoff](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
 and [host verification](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
 qualify Go for a separate trial. [LANG-004-D](LANG-004-D-go.md) owns the
-first retirement under [ADR-162](../../decisions/162-go-language-distribution.md)
+first retirement under [ADR-163](../../decisions/163-go-language-distribution.md)
 and [I425](../../iterations/I425-go.md) on merge of [#1549](https://github.com/wjhuang88/talos/pull/1549).
 The other 20 new direct grammars and the two preview languages remain
 built in. YAML remains detection only. Keep #616 and plugin #197 open.

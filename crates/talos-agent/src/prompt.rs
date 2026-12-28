@@ -8,13 +8,11 @@
 //! # Prompt Ordering
 //!
 //! Components are assembled in this order for optimal cache hits:
-//! 1. **Identity** — stable, cacheable
-//! 2. **Tools** — stable, cacheable
-//! 3. **Skill index** — stable, cacheable
-//! 4. **Context files** — semi-stable
-//! 5. **User preferences** — semi-stable
-//! 6. **Custom prompt** — replaces identity if provided
-//! 7. **Append prompt** — added at end if provided
+//! 1. Identity or custom identity, including the selected protocol
+//! 2. Tool guidance, tool families and the optional notebook
+//! 3. Skill index and active skill, ending the stable prefix
+//! 4. Scoped context files, advisory session todos and preferences
+//! 5. Runtime context and optional host additions
 //!
 //! # Cache Markers
 //!
@@ -59,6 +57,9 @@ mod types;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod continuity;
 
 pub use assets::{DEFAULT_IDENTITY, MEMORY_PROMPT, TOOL_CALLING_FORMAT, TOOL_CALLING_STRICT};
 pub use builder::SystemPromptBuilder;

@@ -2,10 +2,11 @@
 
 ## System prompt and task continuity
 
-[I422](../iterations/I422-system-prompt.md) becomes Active on merge of [#1537](https://github.com/wjhuang88/talos/pull/1537) for
+[I422](../iterations/I422-system-prompt.md) is in Review for
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md).
-Verify the tools actually available to each host and guide recovery using
-current evidence, task state and optional notes. Preserve explicit consent.
+The candidate selects guidance for presented tools and helps the model
+recover work using current evidence, task state and optional notes.
+Consent and ordinary tool permissions still apply.
 
 ## Notebook transition
 

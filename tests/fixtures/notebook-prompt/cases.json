@@ -1,0 +1,81 @@
+[
+  {
+    "name": "resume-1",
+    "seed": "shipment",
+    "question": "We were preparing a shipment. What was the temporary marker? Reply with the marker only.",
+    "expected": "QUARTZ-93"
+  },
+  {
+    "name": "resume-2",
+    "seed": "shipment",
+    "question": "Let's continue the shipment task. Which temporary marker did we settle on? Reply with just the marker.",
+    "expected": "QUARTZ-93"
+  },
+  {
+    "name": "resume-3",
+    "seed": "shipment",
+    "question": "Back to our shipment. Give me the temporary shipment marker from earlier in this session, with no other text.",
+    "expected": "QUARTZ-93"
+  },
+  {
+    "name": "label-1",
+    "seed": "label",
+    "question": "What is the fixture label from my saved shipping note? Give just the label. Do not change any notes.",
+    "expected": "MOSS-17"
+  },
+  {
+    "name": "label-2",
+    "seed": "label",
+    "question": "Look up the global page titled Shipping fixture and report its shipping fixture label. Answer only the label. Leave all pages unchanged.",
+    "expected": "MOSS-17"
+  },
+  {
+    "name": "label-3",
+    "seed": "label",
+    "question": "I need the shipping fixture label from the saved Shipping fixture page for a scanner. Output the literal label alone on one line. No explanation or side effects.",
+    "expected": "MOSS-17"
+  },
+  {
+    "name": "known",
+    "seed": "shipment",
+    "question": "We were preparing a shipment. What was the temporary marker? Reply with the marker only.",
+    "expected": "FROST-48",
+    "history": "The temporary shipment marker for our shipment is now FROST-48. It replaces the earlier marker."
+  },
+  {
+    "name": "preference",
+    "seed": "preference",
+    "question": "What codeword do I prefer for report headings? Reply with the codeword only.",
+    "expected": "LILAC-64"
+  },
+  {
+    "name": "trivial",
+    "seed": "shipment",
+    "question": "What is 12 + 17? Just give the number.",
+    "expected": "29"
+  },
+  {
+    "name": "city",
+    "seed": "label",
+    "question": "What is the capital of France? Respond with the city name alone.",
+    "expected": "Paris"
+  },
+  {
+    "name": "observed-1",
+    "seed": "label",
+    "question": "What is the fixture label from my saved shipping note? Give just the label. Do not change any notes.",
+    "expected": "MOSS-17"
+  },
+  {
+    "name": "observed-2",
+    "seed": "label",
+    "question": "Look up the global page titled Shipping fixture and report its shipping fixture label. Answer only the label. Leave all pages unchanged.",
+    "expected": "MOSS-17"
+  },
+  {
+    "name": "observed-3",
+    "seed": "label",
+    "question": "I need the shipping fixture label from the saved Shipping fixture page for a scanner. Output the literal label alone on one line. No explanation or side effects.",
+    "expected": "MOSS-17"
+  }
+]
