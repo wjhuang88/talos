@@ -1,6 +1,6 @@
 # I429 Separate language packages for C, C++, Java, Kotlin, C#, Dart and Swift
 
-> Document status: Review
+> Document status: Complete
 
 [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616)
@@ -10,7 +10,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E1 separate C and C++ and five application language grammars from the standalone CLI |
@@ -18,12 +18,12 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1565 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8151715120), [integration review](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8153767179) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8153795982). |
+| Implementation PR | #1567 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Verify each selected language on main and record the implementation commit. Keep #616 and plugin #197 open. |
+| Handoff / Release Condition | Seven standalone language packages verified on main. Keep remaining decisions with #616 and plugin #197. No Talos release. |
 
-Both claim and activation take effect only on the reviewed [#1565](https://github.com/wjhuang88/talos/pull/1565) merge into main.
+The claim and activation took effect when [#1565](https://github.com/wjhuang88/talos/pull/1565) merged into main.
 
 ## Selection
 
@@ -364,9 +364,72 @@ changed only documentation and governance. The language patch is
 unchanged and both root README files match main. All six external
 SDK configurations printed their success messages during preflight.
 
-The candidate changes standalone distribution for the seven rows above.
+The change covers standalone distribution for the seven rows above.
 Keep the other releases, the Rust and Python previews, YAML and the
 final matrix with [#616](https://github.com/wjhuang88/talos/issues/616).
-Next verify CI, obtain independent technical, API and security review
-and check the current target and merge decision. After merge, install
-the reviewed tree and repeat the host checks before closing E1.
+
+## Verified merge
+
+Completion Commit: 07a4fa3e5d9875bf4585d66c6de0f0d363f99247
+
+[Implementation #1567](https://github.com/wjhuang88/talos/pull/1567) merged
+`302dfa50a76fbd66cd442e6e065e1eeccd3a7c4d` into
+`70bead8174a8a76615e08e5a630f7c7c308ec600`.
+The PR preview still named `602b7c189`. Both actual parents and the
+merged tree `ef6b4595a05681a010cfd7d9fd441d73360069de` matched
+the [integration review](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8153767179).
+Compared both patches, including the six files from [#1569](https://github.com/wjhuang88/talos/pull/1569).
+The combined tree passed both governance checks.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52303061248) passed all
+22 checks after a Windows retry. The [first Windows job](https://github.com/wjhuang88/talos/actions/runs/52303061248/job/161755819670)
+timed out waiting two seconds for provider entry in
+`runtime_fork_rejects_active_turn_and_then_succeeds_when_idle` at
+[lib.rs:7292](https://github.com/wjhuang88/talos/blob/302dfa50a76fbd66cd442e6e065e1eeccd3a7c4d/crates/talos-runtime/src/lib.rs#L7292).
+It had not reached either fork assertion. Its dependent summary also
+failed. The test passed 40 times in isolation on the Linux preflight
+binary. The [Windows retry](https://github.com/wjhuang88/talos/actions/runs/52303061248/job/161781478013)
+passed all 126 runtime tests. Both Windows jobs used the same head,
+windows-2025-vs2026 image 20261213.340.1, Rust 1.99.0, full checkpoint
+fixture and locked workspace command with default features. Both passed
+recovery, link, confirmation and signed choice checks. The initial
+timeout remains unexplained. The [Linux job](https://github.com/wjhuang88/talos/actions/runs/52303061248/job/161755819568)
+verified installation, recovery, highlighting, four tools, independent
+lifetimes and permission denial. [Main CI](https://github.com/wjhuang88/talos/actions/runs/52317243473)
+passed 12 jobs on attempt 2. Three PR-only jobs were skipped.
+
+The [first macOS preflight](https://github.com/wjhuang88/talos/actions/runs/52317243473/job/161804323211)
+reported `Busy` from `withdrawn_and_expired_evidence_allows_only_offline_removal`.
+The log does not identify the operation that returned the error.
+The signed store and uninstall code did not change. Keep lock lifetime
+with [I404](I404-signed-store-locks.md). The failure does not establish
+a particular cause. The test passed 20 times in isolation on Linux
+and in three four-thread runs of all 278 Linux plugin tests. The
+[macOS retry](https://github.com/wjhuang88/talos/actions/runs/52317243473/job/161821204615)
+passed the test and the full preflight on the same merge, macos-15-arm64
+image 20261215.0602.1 and Rust 1.99.0 using
+`./scripts/release_preflight.sh --after-ci-governance`. The Windows
+workspace and Linux language checks passed on their first main run.
+
+Installed both executables from a clean checkout of the merge with
+the offline, locked install command above and separate GNU and musl
+build caches. For musl add `--target x86_64-unknown-linux-musl` with
+`CC_x86_64_unknown_linux_musl=musl-gcc`. The binaries matched the
+integrated sizes and digests above byte for byte. Both reported the
+same 24 IDs, 15 native grammars and ten direct choices.
+
+With only loopback available, each installation passed the 59 sessions,
+342 tool calls and 300 guest dispatches again. Repeated the mixed
+directories across four modes, source size and depth checks, terminal
+confirmation cancellation, individual selections and bursts. Each
+installation read the other's seven saved files, matched all 28 query
+results and removed the files. Offline recovery passed in both builds.
+
+The first online check passed on GNU. The first musl `bundle add rust`
+reported a missing or invalid HTTPS response. The cause is unknown.
+The unchanged online suite then passed in full. Each build downloaded
+all ten files with an empty PATH. In each terminal seven confirmations
+installed the exact bytes with zero model requests.
+
+This changes the standalone source build. Keep #616 and plugin #197
+open. No Talos release, trust change or further retirement in I429.

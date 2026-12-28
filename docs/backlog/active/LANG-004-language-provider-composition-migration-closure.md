@@ -32,10 +32,13 @@
 ## Compiled language packages
 
 [LANG-004-E1](LANG-004-E1-compiled-languages.md) and
-[I429](../../iterations/I429-compiled-languages.md) take effect on
-merge of [#1565](https://github.com/wjhuang88/talos/pull/1565). [ADR-165](../../decisions/165-compiled-languages.md)
-covers C and C++ and, separately, Java, Kotlin, C#, Dart and Swift.
-Require host and size evidence before retiring each standalone grammar.
+[I429](../../iterations/I429-compiled-languages.md#verified-merge) completed
+[#1567](https://github.com/wjhuang88/talos/pull/1567) at `07a4fa3e5` under
+[claim #1565](https://github.com/wjhuang88/talos/pull/1565) and [ADR-165](../../decisions/165-compiled-languages.md).
+The standalone CLI offers C, C++, Java, Kotlin, C#, Dart and Swift as
+separate packages. GNU and musl verified installation and recovery.
+The GNU CLI with all seven archives saves 17,670,356 bytes over the
+matching baseline. Keep the [limits and native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
 Keep the thirteen other released candidates, Rust, Python and YAML
 under E for separate decisions. F still depends on all of E.
 
