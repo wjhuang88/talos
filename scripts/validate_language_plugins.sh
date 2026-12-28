@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host consumption of the direct GitHub Release attachments (ADR-153, ADR-163 and ADR-165).
+# Host consumption of the direct GitHub Release attachments (ADR-153, ADR-163, ADR-165 and ADR-166).
 set -euo pipefail
 unset CDPATH
 cd "$(dirname "$0")/.."
@@ -15,7 +15,7 @@ export TALOS_DIRECT_TEST_ROOT="$profile"
 cargo build --locked -p talos-cli --bin talos
 talos="${CARGO_TARGET_DIR:-target}/debug/talos"
 # A workspace build can share native grammars with Desktop. Check the standalone binary.
-pinned=(go c cpp java kotlin c-sharp dart swift)
+pinned=(go c cpp java kotlin c-sharp dart swift bash powershell lua php ruby)
 HOME="$profile" PATH="" "$talos" diagnostics languages > "$profile/build.txt"
 for language in "${pinned[@]}"; do
   grep -E "^language[.]${language}[[:space:]].*[[:space:]]no[[:space:]]+talos-language-${language}$" "$profile/build.txt"
