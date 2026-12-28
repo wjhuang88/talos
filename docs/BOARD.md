@@ -8,7 +8,7 @@
 
 [COMPUTER-005](backlog/active/COMPUTER-005-gnu-musl-helper.md) / [I418](iterations/I418-computer-gnu-musl.md) / [#1512](https://github.com/wjhuang88/talos/issues/1512) · Explicit static musl helper selection by Linux GNU embedding hosts. **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. [Required reads](backlog/active/COMPUTER-005-gnu-musl-helper.md#required-reads).
 
-[MEM-013](backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](iterations/I426-single-turn-compaction.md) · Review / Claimed under #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](backlog/active/MEM-013-single-turn-compaction.md#required-reads).
+[MEM-013](backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](iterations/I426-single-turn-compaction.md) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](backlog/active/MEM-013-single-turn-compaction.md#required-reads).
 
 [COMPUTER-006](backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · [I427](iterations/I427-computer-tasks.md) · In Progress / Claimed on merge of #1555. Task-based application selection and approval in ordinary TUI chat and the Rust SDK. [Required reads](backlog/active/COMPUTER-006-task-access.md#required-reads).
 

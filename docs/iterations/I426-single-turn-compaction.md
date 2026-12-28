@@ -1,6 +1,6 @@
 # I426 Continue a long tool turn after compaction
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-28
 > Planned objective: Recover a full request within the current turn after a completed tool batch.
 > MVP deliverable: One TUI or Runtime SDK submission finishes through a verified checkpoint without replaying tools.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | MEM-013 / #1550 automatic and manual recovery of completed tool batches in one TUI or SDK turn |
@@ -17,10 +17,10 @@
 | Source Issue | #1550 |
 | Governance Claim PR | #1553 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-28 the maintainer authorized parallel work on #1550 in an isolated worktree, independent Agent reviews, PR merges after validation and Issue closeout. Record the merge decision separately on each reviewed head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer authorized isolated parallel work and closeout on 2026-12-28. See the [claim decision](https://github.com/wjhuang88/talos/pull/1553#issuecomment-8141463498), independent Agent [SDK](https://github.com/wjhuang88/talos/pull/1559#issuecomment-8145885868) and [safety](https://github.com/wjhuang88/talos/pull/1559#issuecomment-8145886707) reviews and [delegated merge decision](https://github.com/wjhuang88/talos/pull/1559#issuecomment-8147548935). |
+| Implementation PR | #1559 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Verify I426 with a merged implementation and close separately. Keep failures with MEM-013. |
+| Handoff / Release Condition | All five acceptance rows verified in #1559. No release or permission change. |
 
 Ownership and activation take effect together only on the finalized claim
 merge into main. Start the implementation branch from that merge or later.
@@ -118,6 +118,34 @@ do not measure live model quality or provider billing.
 During workspace validation the SQLite busy-database test once timed
 out on its one-second retry during another build. It passed three isolated
 reruns with its original deadline. No Session code or test limits changed.
-Use the full preflight without concurrent builds and record its result
-with the PR. Step D retains CI, independent review and merge evidence for
-this candidate. Close separately using the reachable implementation SHA.
+
+## Verified merge
+
+Completion Commit: 3173bdbc9308cc7a8b2514f313dab0b0b0c3b125
+
+Step D completed on 2026-12-28. [PR #1559](https://github.com/wjhuang88/talos/pull/1559)
+merged `60eb0fc160595ab9cf71c6d27a42a64c0b9fc82e` after independent Agent
+review and the separate maintainer decision above. The merge retained
+the parallel Go closeout in #1563. No acceptance item was deferred.
+
+- Linux x86_64, Rust 1.99.0, `RUST_TEST_THREADS=1` and
+  `./scripts/release_preflight.sh` passed with 6,508 workspace tests,
+  zero failures and one existing child fixture invoked by its parent.
+  Six external SDK configurations and the SQLite consumer passed.
+  Rebuilt the standalone CLI and repeated both terminal modes and history
+  checks. The local-storage feature check, all-target Clippy, 118 library
+  tests, one vector test and all six named SDK acceptance groups passed.
+- [CI attempt 2](https://github.com/wjhuang88/talos/actions/runs/52267064074/attempts/2)
+  passed all 17 selected jobs, including both governance checks, the
+  [Windows workspace](https://github.com/wjhuang88/talos/actions/runs/52267064074/job/161636000400)
+  and [macOS preflight](https://github.com/wjhuang88/talos/actions/runs/52267064074/job/161654676550).
+  Both native logs confirm the two SDK cases, the 360-batch extension
+  and recovery from a fork. The first macOS run reported a
+  [busy language bundle](https://github.com/wjhuang88/talos/pull/1559#issuecomment-8146900900). The unchanged test passed on retry.
+- Earlier local runs saw a search timeout, a notebook writer conflict
+  assertion and a command-output deadline. The original tests passed
+  in isolation and during full preflight. A later [focused run](https://github.com/wjhuang88/talos/pull/1559#issuecomment-8146054988)
+  saw one rejected history query after two successful checkpoints.
+  Three isolated repeats and the full focused command passed on the same
+  head. The causes remain unconfirmed. No deadlines or assertions were
+  relaxed. The two existing Search claim warnings belong to separate owners.
