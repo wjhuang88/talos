@@ -80,7 +80,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
-| [#1550](https://github.com/wjhuang88/talos/issues/1550) | Single-turn compaction and continuation | [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) | Intake / Unclaimed | Registration only. Preserve the prior checkpoint contract and raw history. |
+| [#1550](https://github.com/wjhuang88/talos/issues/1550) | Single-turn compaction and continuation | [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) | In Progress / Claimed | [I426](../iterations/I426-single-turn-compaction.md) covers completed tool batches on merge of #1553. |
 | [#1546](https://github.com/wjhuang88/talos/issues/1546) | Computer access for a task in chat | [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) | Intake / Unclaimed | Registration only. Existing selection and approval rules remain in effect. |
 | [#1543](https://github.com/wjhuang88/talos/issues/1543) | CI reliability follow-up | [CI-001](../backlog/active/CI-001-ci-reliability-follow-up.md) | Intake / Unclaimed | Registration only. No implementation or workflow changes. |
 | [#1512](https://github.com/wjhuang88/talos/issues/1512) | Explicit static musl helper selection on Linux GNU | [COMPUTER-005](../backlog/active/COMPUTER-005-gnu-musl-helper.md) | Complete / Closed | [I418](../iterations/I418-computer-gnu-musl.md) · **Complete** in [#1515](https://github.com/wjhuang88/talos/pull/1515) at `79d2f0c41`. Default selection stays strict. |
