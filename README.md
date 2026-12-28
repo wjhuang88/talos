@@ -192,6 +192,14 @@ Use `/fork` when you want to try a different approach without losing the discuss
 | `/help` | Show available commands |
 | `/quit` | Exit Talos |
 
+During a long tool run, Talos can summarize older completed calls and continue
+the same turn automatically. It keeps your instructions, follow-up constraints
+and the latest tool results. Automatic compaction starts at 95% of the estimated
+request budget. You can request it with `/compact` from 80%. A summary that skips
+over your instructions stays in memory and can be rebuilt when you resume.
+If the required content still exceeds the window, reduce attachments or output
+reserve, or select a model with a larger context window.
+
 ### Remember a preference across sessions
 
 The optional notebook starts off. Stop older Talos processes before enabling it for the first time.

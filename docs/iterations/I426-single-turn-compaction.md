@@ -1,6 +1,6 @@
 # I426 Continue a long tool turn after compaction
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-28
 > Planned objective: Recover a full request within the current turn after a completed tool batch.
 > MVP deliverable: One TUI or Runtime SDK submission finishes through a verified checkpoint without replaying tools.
@@ -68,3 +68,49 @@ With 85 successful calls in both cases, short results first stopped at
 Neither applied a checkpoint. Live binding failed at 2,166,390 bytes
 while recovered binding succeeded. Manual preparation failed at
 31,697 / 33,017. These measurements describe the baseline only.
+
+## Verification
+
+The claim reached main in [#1553](https://github.com/wjhuang88/talos/pull/1553)
+at `88c945e86`. Used a separate checkout and Cargo target for this candidate.
+Linux x86_64, Rust 1.99.0, default features, temporary sessions and loopback
+or synthetic models. These checks exercise behavior and persistence. They
+do not measure live model quality or provider billing.
+
+- **A and B** — `cargo test --locked -p talos-agent -p talos-runtime --lib -- checkpoint request_plan compaction::source ordinary_auto prepared_execution execution_ledger single_turn_compaction`
+  passed 182 Agent and 9 Runtime tests. The SDK cases crossed 36,500
+  tokens in both reported orders and completed the 86th request without
+  omissions. The longer run applied multiple checkpoints during 201
+  successful calls. Resending the completed write produced an error with
+  exactly one approval and one execution. Changed command and memory inputs
+  still reach Auto assessment and fail the final identity check.
+- **Coverage and failure controls** — verified manual reuse, reversed parallel
+  results, twelve steering inputs, a pending image, protected replay, partial
+  batches and mixed history. A longer loop now extends the earlier fold.
+  The 36-result binding crossed 2 MiB and matched recovered identities.
+  Cancellation, oversized records and stale sources preserve the previous
+  binding. Invalid replacement retains the verified view. Tests count
+  suppression, the 64-omission ceiling, insufficient capacity and rejection
+  of interior submissions and discovery. The older 50-turn restart test passed.
+- **C** — `cargo build --locked -p talos-cli --bin talos` followed by
+  `python3 scripts/test_compact_cli.py "$CARGO_TARGET_DIR/debug/talos"`
+  with and without `--tui`. Each mode reached `LOCAL_READ_TURN_OK` after
+  44 real reads, four summary calls and 31 requests using the checkpoint.
+  Reopening rebuilt the projection from the original records. The PTY
+  waits for the final answer in the transcript before shutdown. Waiting
+  only for streamed text had raced persistence. Three consecutive PTY
+  repeats passed after this correction.
+- **History and privacy** — `python3 scripts/test_checkpoint_history_cli.py "$CARGO_TARGET_DIR/debug/talos"`
+  passed on the unchanged claim merge and the revised CLI. The original
+  fixture expected legacy refusal for a selected UUID TLOG. Both binaries
+  already permitted its user-text search under [ADR-105](../decisions/105-selected-session-history-recovery.md).
+  The corrected test distinguishes durable and checkpoint references,
+  verifies legacy JSONL refusal and checks both original byte prefixes.
+  See the [read snapshot lesson](../../EVOLUTION.md#2026-12-28---measure-checkpoint-reuse-with-real-read-snapshots).
+
+During workspace validation the SQLite busy-database test once timed
+out on its one-second retry during another build. It passed three isolated
+reruns with its original deadline. No Session code or test limits changed.
+Use the full preflight without concurrent builds and record its result
+with the PR. Step D retains CI, independent review and merge evidence for
+this candidate. Close separately using the reachable implementation SHA.
