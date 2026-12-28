@@ -222,7 +222,11 @@ You can also drag a local image into the terminal draft between words. Check its
 
 ### Work with a local application
 
-[Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build. In chat, use `/computer enable` to select one application. Review each operation separately, check the selection with `/computer status`, and stop access with `/computer disable`.
+[Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build.
+
+In a [source build with task access](docs/reference/COMPUTER.md#ask-in-ordinary-chat), use `/computer setup` once in the TUI conversation. Then ask “Replace the only text field in the open TestPad app with Meeting at 3.” Check the application locally and confirm the complete replacement separately. Use `/computer stop` to take over. This workflow has been verified on Linux x86_64 GNU.
+
+For manual selection and approval of every step, use `/computer enable`. Check either mode with `/computer status` and turn it off with `/computer disable`.
 
 ## Extensions
 

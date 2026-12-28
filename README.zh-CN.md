@@ -222,7 +222,11 @@ SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_stor
 
 ### 操作本机应用
 
-[本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。在对话中输入 `/computer enable` 选择一个应用，逐次确认操作。用 `/computer status` 查看当前选择，用 `/computer disable` 停止访问。
+[本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。
+
+在[支持按任务授权的源码构建版](docs/reference/COMPUTER.md#ask-in-ordinary-chat)中，先在当前 TUI 对话执行一次 `/computer setup`。之后可以直接说「把已打开的 TestPad 里唯一的文本框改成『下午三点开会』」。在本机核对应用后，Talos 会继续执行原指令，覆盖前还需要单独确认完整内容。用 `/computer stop` 接管。此流程已在 Linux x86_64 GNU 上验证。
+
+如需手动选择应用并逐次确认，用 `/computer enable`。两种模式都可以用 `/computer status` 查看状态，用 `/computer disable` 关闭。
 
 ## 扩展能力
 

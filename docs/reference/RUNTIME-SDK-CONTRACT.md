@@ -150,6 +150,87 @@ An embedding host supplies the original transport bytes to `AgentTool::prepare_c
 cargo test --locked -p talos-tools --no-default-features --features computer --lib computer_host::tests
 ```
 
+### Computer access for a task
+
+Source builds with [ADR-164](../decisions/164-computer-task-access.md)
+support the same [task workflow](COMPUTER.md#ask-in-ordinary-chat) in the
+TUI and Rust hosts. Add `talos-tools` with default features off and
+`computer-helper` enabled alongside `talos-runtime` and Tokio. Keep the
+[local process and profile conditions](#local-computer-sessions) below.
+The operator must choose and trust a matching native package and verify
+its digest independently. Setup checks that package. It grants nothing.
+
+```rust
+use std::{path::{Path, PathBuf}, sync::Arc};
+use talos_runtime::{LanguageModel, RuntimeBuilder, RuntimeHandle};
+use talos_tools::computer_host::local::{ComputerEvent, ComputerTasks};
+use tokio::sync::mpsc::Receiver;
+
+async fn start(
+    provider: Arc<dyn LanguageModel>,
+    home: &Path,
+    package: PathBuf,
+    digest: String,
+) -> Result<(RuntimeHandle, Arc<ComputerTasks>, Receiver<ComputerEvent>),
+            Box<dyn std::error::Error>> {
+    let (tasks, private) = ComputerTasks::setup(home, package, digest).await?;
+    let tasks = Arc::new(tasks);
+    let runtime = RuntimeBuilder::new()
+        .provider(provider)
+        .tool(tasks.clone())
+        .build()?;
+    Ok((runtime, tasks, private))
+}
+```
+
+Use one setup per live runtime. Drain `private.recv()` alongside
+`runtime.next_event()` and user input. Send the original instruction once
+with `runtime.submit(text).await`. Service private reviews while the
+turn runs. Waiting only for a completion event can starve a review.
+Never log, serialize or send private events to the model. Escape control
+characters on display. Discard a prompt when its reply channel closes.
+Drop the sender on decline, timeout, loss of the UI or an unknown event.
+
+| Private event | Host responsibility |
+|---|---|
+| `Choose` | Show only these candidates and send the chosen zero-based index with `reply.send(index)`. Selection grants no access. |
+| `Access` | Show PID, executable, intent and up to ten minutes of window and control inventory for this task. Explain OS accessibility separately. Send `approve.send(())` only on explicit acceptance. |
+| `Replace` | Display the target, exact element reference, overwrite effect and full literal from the request. Require a separate `approve.send(())` each time. |
+| `Activity` | Show the application and action. Wire the stop button to this event's `stop.cancel()`. It cannot cancel a later task. |
+| `Notice`, `Idle` | Surface errors and recovery instructions. Clear the activity on Idle. An idle display alone proves no write outcome. |
+
+Use `tasks.take_over()` for immediate withdrawal or `runtime.interrupt().await`
+to interrupt the whole turn. Submit a correction as another live user
+message. `submit_structured_tracked` exposes the acceptance receipt. New
+steering withdraws prior authority before the receipt and the next
+tool boundary delivers the correction. Require new consent. For teardown
+call `tasks.disable()`, await `runtime.shutdown()` and always await
+`tasks.shutdown()`, even on runtime error. Keep the receiver and Tokio
+alive throughout. Treat `SelectionError::Pending` as a possible write and
+follow [recovery](COMPUTER.md#recover-after-interruption) without replay.
+Unconfirmed shutdown requires independent verification before reuse.
+
+The provider must preserve original Computer arguments. The host accepts
+exactly `{"application":"TestPad","intent":"inspect"}` or the equivalent
+with `"replace"` for access. Use a whole executable name of at most 128
+UTF-8 bytes with a letter, alphanumerics and optional spaces or `._+-`.
+Only the host resolves the name and opens the session. Subsequent calls
+use executor v1 with `list_windows`, `observe_semantic`, `set_value` or
+`close_session`. Use one call per response. The host requires current
+opaque references and one window with one editable control for an
+overwrite. An inspection grant cannot write. To expand scope or switch
+apps, request fresh access. Stop on refusal, missing target or uncertainty.
+
+The optional `AgentTool::begin_computer_task` defaults to `None`. The Agent
+passes an opaque session UUID and owns each `ComputerTask` through turn
+exit. Its synchronous revocation must block outstanding grants and stale
+replies. [This SDK test](../../crates/talos-runtime/tests/i427_computer_tasks.rs)
+exercises corrections, interruption and shutdown without a desktop.
+
+```sh
+cargo test --locked -p talos-runtime --test i427_computer_tasks
+```
+
 <a id="local-computer-sessions-on-linux"></a>
 
 ### Local Computer sessions
