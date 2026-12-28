@@ -29,6 +29,16 @@
 | Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
 
+## Go pilot on 2026-12-28
+
+The [producer handoff](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
+and [host verification](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
+qualify Go for a separate trial. [LANG-004-D](LANG-004-D-go.md) owns the
+first retirement under [ADR-162](../../decisions/162-go-language-distribution.md)
+and [I425](../../iterations/I425-go.md) on merge of [#1549](https://github.com/wjhuang88/talos/pull/1549).
+The other 20 new direct grammars and the two preview languages remain
+built in. YAML remains detection only. Keep #616 and plugin #197 open.
+
 ## Coordination for the remaining languages
 
 [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) completed the Rust and Python
@@ -46,7 +56,7 @@ In a separate trial with Go selected, verify dispatch for highlighting and all f
 operations while unrelated languages keep working. Under [ADR-121](../../decisions/121-explicit-language-routing.md#decision),
 a failed request must not switch providers. Check offline restoration separately after
 removing the selection and starting a new session.
-The first grammar to retire remains undecided.
+The coordination baseline left the first retirement undecided.
 
 - **Plugin repository** owns guest code, queries, licenses, one portable TBND per selected
   language, producer CI and package checks with the published Test Kit. Record each source
@@ -88,7 +98,7 @@ The first child combines the router and TUI integration into one runnable result
 | [LANG-004-A](LANG-004-A-explicit-language-routing.md) | Existing explicit loader and [routing decision](../../decisions/121-explicit-language-routing.md) | TUI and all four symbol tools use one deterministic selection in a mixed Rust and Python session. Unrelated built-ins remain usable. |
 | [LANG-004-B](LANG-004-B-cli-language-routing.md) | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
 | [LANG-004-C](LANG-004-C-language-capabilities.md) | A | Consolidate canonical IDs, extensions, aliases, actual grammar and operation support. Supply local capability observations for first use without execution. Coordinate with #317. |
-| LANG-004-D | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
+| [LANG-004-D](LANG-004-D-go.md) | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
 | LANG-004-E | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
 | LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
 

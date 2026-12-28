@@ -1,6 +1,6 @@
 # ADR-162 Distribute Go separately for the CLI and TUI
 
-Proposed for [LANG-004-D](../backlog/active/LANG-004-D-go.md) under
+Accepted on merge of [#1549](https://github.com/wjhuang88/talos/pull/1549) for [LANG-004-D](../backlog/active/LANG-004-D-go.md) under
 [#616](https://github.com/wjhuang88/talos/issues/616). Effective only on
 merge of the reviewed [I425](../iterations/I425-go.md) claim.
 

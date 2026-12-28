@@ -1,6 +1,6 @@
 # LANG-004-D Use a separate Go language package
 
-Status: Ready
+Status: In Progress
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I425](../../iterations/I425-go.md)
@@ -9,20 +9,20 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-D direct Go installation, recovery, partial directory results and standalone CLI grammar retirement |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-28 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Governance draft only. |
+| Governance Claim PR | #1549 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-28 the maintainer directed continuation of the proposed Go pilot, separate claim and implementation PRs alongside active work. Record independent Agent reviews and the delegated merge decision separately on each verified head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Require verified host behavior and a reachable implementation commit before closeout. Keep both migration trackers open. |
 
-Claim and activation take effect only on the reviewed merge into main.
+Claim and activation take effect only on the reviewed [#1549](https://github.com/wjhuang88/talos/pull/1549) merge into main.
 
 ## User outcome
 
