@@ -22,7 +22,7 @@ the message. A Rust host can offer the same interaction.
 | Governance Claim PR | #1555 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
-| Implementation PR | Not started |
+| Implementation PR | #1561 |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
 
@@ -77,6 +77,11 @@ because the helper returns opaque identities. See the [operator procedure](../..
 and [SDK events](../../reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task).
 Keep #1546 open for the remaining gates, merge and verification on main.
 Interactive evidence covers Linux x86_64 GNU only. No release.
+
+[Implementation #1561](https://github.com/wjhuang88/talos/pull/1561)
+remains in review after the [first review corrections](../../iterations/I427-computer-tasks.md#review-corrections).
+The new regressions exercise ordinary tools during a correction or
+graceful shutdown and a failing SDK host during withdrawal.
 
 ## Required reads
 

@@ -18,7 +18,7 @@
 | Governance Claim PR | #1555 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
-| Implementation PR | Not started |
+| Implementation PR | #1561 |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
 
@@ -200,3 +200,44 @@ whitespace checks passed.
 **D · Next.** Keep the claim through exact-head CI, independent review,
 merge verification and owner-first closure. Resume from the latest
 verified main with [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md).
+
+## Review corrections
+
+**D · 2026-12-28.** [Independent Agent reviews](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8146829450)
+of `1cd04a324` approved the permission policy and requested two changes
+in technical and API review. The reviewers share the maintainer account.
+The first candidate is superseded. Integrated the unrelated I425
+closeout at `259d4e49a` with its published status intact.
+
+The [Runtime tests](../../crates/talos-runtime/tests/i427_computer_tasks.rs)
+reproduced an ordinary read failing during steering and `FinishCurrent`
+grace with Computer registered but unused. The read now succeeds exactly
+once with and without setup. A late Computer request is still denied.
+Once a Computer call is proposed, refusal still prevents a fallback.
+
+An injected host panic in `revoke` interrupted shutdown. A second
+fixture panicked before notifying the pending approval and exceeded
+the eight-second test limit on steering. The Agent now contains task
+callback panics, stops waiting for approval and checks withdrawal before
+dispatch. Both regressions passed. Shutdown callers share the incomplete
+report and the host must check cleanup independently. The [Agent tests](../../crates/talos-agent/src/tests/session_computer.rs)
+also distinguish a help question from an explicit replacement ending
+in quoted help text. This filter remains heuristic.
+
+On `5c2e9ef28`, 65 focused tests, eight integration tests, strict
+Clippy on the I427 SDK test and the seven-crate MSVC test cross-check
+passed. The four I427 Runtime tests passed in 40 additional runs with
+four test threads. The independent SDK example compiled. Rustdoc showed
+the same nine diagnostics as the original product baseline.
+
+Reinstalled the TUI, rebuilt the separate SDK client and repeated the
+isolated desktop checks above. In an additional run per client, the
+loopback provider proposed access for four help questions about quoted
+names or text. No review, launch or write followed. For two explicit
+replacements with quoted “如何使用画笔” and “How to use a brush”, each
+client showed two reviews per submission and wrote exactly once per
+submission. Independent GTK readback, method counts and cleanup passed.
+
+[First PR run](https://github.com/wjhuang88/talos/actions/runs/52268471783)
+passed all 22 jobs for the superseded head. Require fresh PR checks and
+technical, permission, security and API review after the corrections.

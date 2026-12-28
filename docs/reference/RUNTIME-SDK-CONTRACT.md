@@ -155,7 +155,9 @@ cargo test --locked -p talos-tools --no-default-features --features computer --l
 Source builds with [ADR-164](../decisions/164-computer-task-access.md)
 support the same [task workflow](COMPUTER.md#ask-in-ordinary-chat) in the
 TUI and Rust hosts. Add `talos-tools` with default features off and
-`computer-helper` enabled alongside `talos-runtime` and Tokio. Keep the
+`computer-helper` enabled alongside `talos-runtime` and Tokio. Add
+`talos-core` directly to match `talos_core::computer::ComputerIntent`
+and `talos_core::computer::ComputerOperation::SetValue`. Keep the
 [local process and profile conditions](#local-computer-sessions) below.
 The operator must choose and trust a matching native package and verify
 its digest independently. Setup checks that package. It grants nothing.
@@ -209,6 +211,15 @@ call `tasks.disable()`, await `runtime.shutdown()` and always await
 alive throughout. Treat `SelectionError::Pending` as a possible write and
 follow [recovery](COMPUTER.md#recover-after-interruption) without replay.
 Unconfirmed shutdown requires independent verification before reuse.
+Merely registering Computer preserves unrelated tool execution during
+steering and `FinishCurrent` grace. Withdrawing a Computer task never
+waits for grace. Custom hosts must keep synchronous task callbacks
+nonblocking and recheck revocation at dispatch. If a synchronous task
+callback panics, subsequent user turns fail and
+`ShutdownReport::computer_cleanup_failed()` reports the failure without
+including the panic text. The consuming `shutdown()` returns
+`ShutdownIncomplete`. Check the helper and application independently
+and create a fresh runtime.
 
 The provider must preserve original Computer arguments. The host accepts
 exactly `{"application":"TestPad","intent":"inspect"}` or the equivalent
