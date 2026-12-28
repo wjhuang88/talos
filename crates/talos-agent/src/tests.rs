@@ -1059,6 +1059,10 @@ struct NormalPreparedFixture {
 }
 
 struct NormalPreparedOperation {
+    first_identity: Option<(
+        std::sync::atomic::AtomicBool,
+        talos_core::tool::PreparedPlanIdentity,
+    )>,
     identity: talos_core::tool::PreparedPlanIdentity,
     expose_identity: bool,
     executions: Arc<std::sync::atomic::AtomicUsize>,
@@ -1072,6 +1076,12 @@ struct NormalPreparedOperation {
 #[async_trait]
 impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation {
     fn plan_identity(&self) -> Option<&talos_core::tool::PreparedPlanIdentity> {
+        // A second lookup would silently exchange HumanOnce for the ordinary plan.
+        if let Some((seen, first)) = &self.first_identity
+            && !seen.swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Some(first);
+        }
         self.expose_identity.then_some(&self.identity)
     }
     fn permission_profile(&self) -> &[ToolPermissionFacet] {
@@ -1084,6 +1094,7 @@ impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation 
     ) -> talos_core::tool::PreparedNormalStage {
         let next = (self.stages > 1).then(|| {
             Box::new(Self {
+                first_identity: None,
                 identity: if self.reuse_identity {
                     self.identity.clone()
                 } else {
@@ -1154,6 +1165,12 @@ impl AgentTool for NormalPreparedFixture {
         input: &Value,
     ) -> Result<Option<Box<dyn talos_core::tool::PreparedNormalToolInvocation>>, String> {
         Ok(Some(Box::new(NormalPreparedOperation {
+            first_identity: (input["swap_identity"] == true).then(|| {
+                (
+                    Default::default(),
+                    talos_core::tool::PreparedPlanIdentity::new_human_once(),
+                )
+            }),
             identity: talos_core::tool::PreparedPlanIdentity::new(),
             expose_identity: self.expose_identity,
             executions: self.executions.clone(),
@@ -1174,6 +1191,7 @@ async fn normal_prepared_operation_rejects_forged_direct_admission() {
 
     let executions = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let operation: Box<dyn PreparedNormalToolInvocation> = Box::new(NormalPreparedOperation {
+        first_identity: None,
         identity: talos_core::tool::PreparedPlanIdentity::new(),
         expose_identity: true,
         executions: executions.clone(),
@@ -1191,7 +1209,13 @@ async fn normal_prepared_operation_rejects_forged_direct_admission() {
 #[tokio::test]
 async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    for (with_pipeline, expose_identity) in [(false, true), (true, true), (true, false)] {
+    for (with_pipeline, expose_identity, swap_identity) in [
+        (false, true, false),
+        (true, true, false),
+        (true, false, false),
+        (true, true, true),
+    ] {
+        let allowed = with_pipeline && expose_identity && !swap_identity;
         let executions = Arc::new(AtomicUsize::new(0));
         let mut registry = ToolRegistry::new();
         registry.register(Arc::new(NormalPreparedFixture {
@@ -1214,7 +1238,7 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
         let calls = [ToolCall {
             id: "normal-prepared-id".into(),
             name: "normal_prepared_fixture".into(),
-            input: serde_json::json!({}),
+            input: serde_json::json!({"swap_identity": swap_identity}),
         }];
         let policy = talos_core::tool::ToolPresentationPolicy::default();
         let names = std::collections::HashSet::from(["normal_prepared_fixture".to_string()]);
@@ -1225,16 +1249,8 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
             )
             .await
             .expect("execution");
-        assert_eq!(
-            results[0].is_error,
-            !with_pipeline || !expose_identity,
-            "{}",
-            results[0].content
-        );
-        assert_eq!(
-            executions.load(Ordering::SeqCst),
-            usize::from(with_pipeline && expose_identity)
-        );
+        assert_eq!(results[0].is_error, !allowed, "{}", results[0].content);
+        assert_eq!(executions.load(Ordering::SeqCst), usize::from(allowed));
         let (results, _) = agent
             .execute_tools_with_presentation(
                 None, &context, &calls, None, &policy, &names, &private,
@@ -1242,10 +1258,7 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
             .await
             .expect("replay");
         assert!(results[0].is_error);
-        assert_eq!(
-            executions.load(Ordering::SeqCst),
-            usize::from(with_pipeline && expose_identity)
-        );
+        assert_eq!(executions.load(Ordering::SeqCst), usize::from(allowed));
     }
 }
 
