@@ -6,7 +6,7 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
-[I429](I429-compiled-languages.md) · [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active on merge of [#1565](https://github.com/wjhuang88/talos/pull/1565). Check direct installation and standalone distribution for seven languages. [Required reads](../backlog/active/LANG-004-E1-compiled-languages.md#required-reads).
+[I429](I429-compiled-languages.md) · [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1565](https://github.com/wjhuang88/talos/pull/1565). Separate packages for seven languages in the standalone CLI. [Required reads](../backlog/active/LANG-004-E1-compiled-languages.md#required-reads).
 
 [I425](I425-go.md) · [LANG-004-D](../backlog/active/LANG-004-D-go.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Go via [#1556](https://github.com/wjhuang88/talos/pull/1556) at `731b9f468` under claim #1549. [Host checks and recovery](I425-go.md#verified-merge). [Required reads](../backlog/active/LANG-004-D-go.md#required-reads).
 

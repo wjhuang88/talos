@@ -188,14 +188,17 @@ pub(crate) struct Package {
 }
 
 fn decode(language: Language, bytes: &[u8]) -> Result<Package> {
-    // Verify the public Go release before decompression on both install
-    // and restart. The two older previews retain their existing admission.
-    if language == Language::Go {
+    // Check the exact public releases before decompressing, including on
+    // restart. Keep the previews' existing version and admission rules.
+    let module = language.module_pin();
+    if module.is_some() {
         let (file, size) = language.asset();
-        let (digest, _) = file.split_once('.').context("missing Go archive pin")?;
+        let (digest, _) = file.split_once('.').context("missing archive pin")?;
         ensure!(
             bytes.len() == size && hex::encode(Sha256::digest(bytes)) == digest,
-            "expected the pinned Go 0.1.0 archive"
+            "expected the pinned {} {} archive",
+            language.name(),
+            language.version()
         );
     }
     let archive =
@@ -205,12 +208,11 @@ fn decode(language: Language, bytes: &[u8]) -> Result<Package> {
         archive.id() == language.id() && guest.language == language.name(),
         "unexpected language package"
     );
-    if language == Language::Go {
+    if let Some((digest, size)) = module {
         ensure!(
-            guest.bytes.len() == 1_396_676
-                && guest.digest
-                    == "sha256:55cbead158c7034fbcbb0cfec853ca59668119f901b6146c6d7ebd9f1c96ac6d",
-            "unexpected Go module"
+            guest.bytes.len() == size && guest.digest == digest,
+            "unexpected {} module",
+            language.name()
         );
     }
     Ok(Package {
@@ -272,7 +274,16 @@ fn read_bytes(path: &Path, info: fs::Metadata, limit: usize) -> Result<Vec<u8>> 
     Ok(bytes)
 }
 
-pub(super) fn restore_go(dir: &Path, from: &Path, cancel: &CancellationToken) -> Result<()> {
+pub(super) fn restore(
+    dir: &Path,
+    language: Language,
+    from: &Path,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    ensure!(
+        language.module_pin().is_some(),
+        "--from-file requires a pinned language release"
+    );
     // Reject remote Windows device paths and alternate streams before I/O.
     #[cfg(windows)]
     for part in from.components() {
@@ -281,15 +292,14 @@ pub(super) fn restore_go(dir: &Path, from: &Path, cancel: &CancellationToken) ->
             Component::Prefix(p)
                 if !matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) =>
             {
-                anyhow::bail!("expected a local Go archive");
+                anyhow::bail!("expected a local language archive");
             }
             Component::Normal(name) if name.as_encoded_bytes().contains(&b':') => {
-                anyhow::bail!("expected a regular Go archive");
+                anyhow::bail!("expected a regular language archive");
             }
             _ => {}
         }
     }
-    let language = Language::Go;
     let check = || {
         ensure!(!cancel.is_cancelled(), "language install cancelled");
         Ok(())
@@ -300,7 +310,7 @@ pub(super) fn restore_go(dir: &Path, from: &Path, cancel: &CancellationToken) ->
         language,
         language.version(),
         || {
-            let info = metadata(from)?.context("missing local Go archive")?;
+            let info = metadata(from)?.context("missing local language archive")?;
             read_bytes(from, info, language.asset().1)
         },
         check,

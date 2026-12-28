@@ -134,7 +134,8 @@ impl Session {
                     .to_owned()
             }
         };
-        let (report, managed_offer) = if let Some(signed) = SignedLanguage::from_name(name) {
+        let signed = SignedLanguage::from_name(name);
+        let (report, managed_offer) = if let Some(signed) = signed {
             let inspection = demand::inspect(
                 &self.root,
                 signed,
@@ -162,7 +163,7 @@ impl Session {
             .iter()
             .find(|row| row.bundle_id.as_deref() == Some(id))
         else {
-            if language == Language::Go && !bound && !collision && report.issues.is_empty() {
+            if signed.is_none() && !bound && !collision && report.issues.is_empty() {
                 return Ok(self.direct_offer(text, builtin));
             }
             if !bound {
@@ -172,11 +173,11 @@ impl Session {
         };
         // An unrecognized managed ID can also be a verified local package.
         // Only the signed selector can authorize a managed language session.
-        if language == Language::Go {
+        if signed.is_none() {
             text.push_str(match row.exclusion {
                 Some(Exclusion::Disabled) => "Disabled by local policy. Review talos bundle policy.",
                 Some(Exclusion::Removed) => "Removal recorded. Review talos bundle policy.",
-                None => "Managed Go entry found. Check /plugins and talos bundle list. Go supports direct downloads only.",
+                None => "Managed entry found for this direct-only language. Check /plugins and talos bundle list.",
             });
             return Ok((text, builtin, None));
         }
@@ -439,7 +440,7 @@ pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) ->
     move |name, retry| {
         let Some(language) = Language::from_name(name) else {
             return unavailable(
-                "Use /language rust, /language python or /language go. Add retry to revisit a skipped choice.",
+                "Use /language rust or another language listed with a download ID in talos diagnostics languages. Add retry to revisit a skipped choice.",
             );
         };
         let origin = route.borrow().clone();

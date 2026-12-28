@@ -5,6 +5,18 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Check C and C++ language support separately
+
+- In [I429](docs/iterations/I429-compiled-languages.md#build-profiles),
+  `cargo tree` showed `arborium-c` with only `builtin-cpp` enabled.
+  [Arborium C++ 2.18.2](https://docs.rs/crate/arborium-cpp/2.18.2/source/src/lib.rs)
+  inherits C highlighting queries. Its dependency alone cannot tell you
+  whether the host registers a C parser.
+- Check the enabled features with `cargo tree --locked -p talos-cli --features builtin-cpp -e features -i arborium`.
+  Compare the executable’s diagnostics and use both `.h` and `.hpp` fixtures.
+- The [language identity tests](crates/talos-text/tests/language_identity.rs)
+  check availability against each feature. Exercise them with one switch at a time.
+
 ## 2026-12-28 - Test withdrawal before and after the host signals cancellation
 
 - In [I427](docs/iterations/I427-computer-tasks.md#review-corrections),
@@ -613,6 +625,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Check C and C++ language support separately](#2026-12-28---check-c-and-c-language-support-separately) (I429).
 - [Check grammar features on the shipped binary](#2026-12-28---check-grammar-features-on-the-shipped-binary) (I425).
 
 - [Verify the prompt at dispatch](#2026-12-28---verify-the-prompt-at-dispatch) (I422).

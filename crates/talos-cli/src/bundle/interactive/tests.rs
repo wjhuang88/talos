@@ -148,6 +148,8 @@ async fn missing_session_and_unrecognized_language_are_local_reports() {
     for (name, expected) in [
         ("python", "Session information unavailable"),
         ("rs", "Use /language rust"),
+        ("c++", "talos diagnostics languages"),
+        ("c-sharp", "Session information unavailable"),
     ] {
         let page = request(name, false).pages.recv().await.expect("report");
         assert!(page.text.contains(expected));
@@ -279,19 +281,29 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
 }
 
 #[test]
-fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Result<()> {
+fn direct_only_languages_require_complete_local_absence_and_individual_confirmation()
+-> anyhow::Result<()> {
+    for &language in Language::ALL {
+        if SignedLanguage::from_name(language.name()).is_none() {
+            check_direct_offer(language)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_direct_offer(language: Language) -> anyhow::Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?.join("bundles");
     let mut active = live(root.clone(), context());
-    assert!(active.session.local(Language::Go)?.2.is_none());
+    assert!(active.session.local(language)?.2.is_none());
     active.session.default_store = true;
-    let (_, builtin, offer) = active.session.local(Language::Go)?;
+    let (_, builtin, offer) = active.session.local(language)?;
     assert!(matches!(offer, Some(Offer::Direct)));
     let (pages, mut rx) = mpsc::unbounded_channel();
     let dialog = Dialog {
         session: Arc::new(active.session),
         pages,
-        language: Language::Go,
+        language,
         suppressed: Default::default(),
     };
     for retry in [false, true] {
@@ -306,9 +318,13 @@ fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Resu
                     .send(Choice::External)
                     .expect("local choice");
             }
-            let page = rx.blocking_recv().expect("Go confirmation");
+            let page = rx.blocking_recv().expect("direct confirmation");
             assert_eq!(page.choices, [Choice::Install]);
-            assert!(page.text.contains("bundle-talos-language-go-v0.1.0/"));
+            assert!(page.text.contains(&format!(
+                "bundle-{}-v{}/",
+                language.id(),
+                language.version()
+            )));
             assert!(page.text.contains("no publisher verification"));
             assert!(page.text.contains("matching source"));
             drop(page);
@@ -318,10 +334,10 @@ fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Resu
     }
     assert!(!root.exists() && !root.with_file_name("release-languages").exists());
     let mut plugins = context();
-    plugins.sources = Arc::from([discovery::Source::BuiltIn(Language::Go.id().into())]);
+    plugins.sources = Arc::from([discovery::Source::BuiltIn(language.id().into())]);
     let mut conflict = live(root.clone(), plugins);
     conflict.session.default_store = true;
-    assert!(conflict.session.local(Language::Go)?.2.is_none());
+    assert!(conflict.session.local(language)?.2.is_none());
     std::fs::create_dir(&root)?;
     #[cfg(unix)]
     {
@@ -329,16 +345,13 @@ fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Resu
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))?;
     }
     assert!(matches!(
-        dialog.session.local(Language::Go)?.2,
+        dialog.session.local(language)?.2,
         Some(Offer::Direct)
     ));
-    let managed = root.join(Language::Go.id());
+    let managed = root.join(language.id());
     std::fs::create_dir(&managed)?;
-    let (text, _, offer) = dialog.session.local(Language::Go)?;
-    assert!(
-        offer.is_none() && text.contains("Managed Go entry"),
-        "{text}"
-    );
+    let (text, _, offer) = dialog.session.local(language)?;
+    assert!(offer.is_none() && text.contains("Managed entry"), "{text}");
     assert!(!text.contains("bundle session") && !text.contains("--use-language"));
     std::fs::remove_dir(managed)?;
     for contents in [
@@ -346,8 +359,11 @@ fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Resu
         r#"{"schema_version":1,"exclusions":{"talos-language-go":"removed"}}"#,
         "{",
     ] {
-        std::fs::write(root.join("discovery.json"), contents)?;
-        let (text, _, offer) = dialog.session.local(Language::Go)?;
+        std::fs::write(
+            root.join("discovery.json"),
+            contents.replace("talos-language-go", language.id()),
+        )?;
+        let (text, _, offer) = dialog.session.local(language)?;
         assert!(offer.is_none(), "{text}");
         if contents.contains("disabled") {
             assert!(text.contains("Disabled by local policy"), "{text}");
