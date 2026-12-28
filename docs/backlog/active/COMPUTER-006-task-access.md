@@ -1,6 +1,6 @@
 # COMPUTER-006 Computer access for a task in ordinary chat
 
-Status: Ready / Unclaimed
+Status: In Progress / Claimed
 
 Source: [GitHub Issue #1546](https://github.com/wjhuang88/talos/issues/1546)
 
@@ -13,15 +13,15 @@ the message. A Rust host can offer the same interaction.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I427 / COMPUTER-006 task access, application resolution, scoped approvals and revocation in ordinary TUI chat and the Rust SDK |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-28 |
 | Source Issue | #1546 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1555 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |

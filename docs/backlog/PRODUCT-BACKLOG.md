@@ -8,7 +8,7 @@
 
 [MEM-013](active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](../iterations/I426-single-turn-compaction.md) · In Progress / Claimed on merge of #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](active/MEM-013-single-turn-compaction.md#required-reads).
 
-[COMPUTER-006](active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · [I427](../iterations/I427-computer-tasks.md) · Ready / Unclaimed. Task-based application selection and approval in ordinary TUI chat and the Rust SDK. [Required reads](active/COMPUTER-006-task-access.md#required-reads).
+[COMPUTER-006](active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · [I427](../iterations/I427-computer-tasks.md) · In Progress / Claimed on merge of #1555. Task-based application selection and approval in ordinary TUI chat and the Rust SDK. [Required reads](active/COMPUTER-006-task-access.md#required-reads).
 
 [CI-001](active/CI-001-ci-reliability-follow-up.md) / [#1543](https://github.com/wjhuang88/talos/issues/1543) · Intake / Unclaimed. Track Windows Desktop timeouts, Action versions, script tests and CI performance. [Required reads](active/CI-001-ci-reliability-follow-up.md#required-reads).
 

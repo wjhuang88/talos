@@ -1,6 +1,6 @@
 # ADR-164 Computer access for one user task
 
-Status: Proposed for [I427](../iterations/I427-computer-tasks.md) and
+Status: Accepted on merge of [#1555](https://github.com/wjhuang88/talos/pull/1555) for [I427](../iterations/I427-computer-tasks.md) and
 [#1546](https://github.com/wjhuang88/talos/issues/1546). Effective only
 after independent permission, security and API review and claim merge.
 

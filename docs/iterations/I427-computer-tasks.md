@@ -1,6 +1,6 @@
 # I427 Computer access from ordinary tasks
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-28
 > Planned objective: Resolve and approve an application for one user task.
 > MVP deliverable: An installed Talos TUI and a minimal Rust SDK host complete a semantic edit through shared task consent.
@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I427 / COMPUTER-006 task access, application resolution, scoped approvals and revocation in ordinary TUI chat and the Rust SDK |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-28 |
 | Source Issue | #1546 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1555 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
@@ -76,3 +76,10 @@ reviews led to one SetTextContents call, the intended Unicode value on
 independent GTK readback, the sibling unchanged and no helper remaining.
 The next request had 48 tools. This measures the existing gap and the
 manual control using the local GNU package recorded in [I412](I412-tui-computer.md).
+
+Before finalizing [#1555](https://github.com/wjhuang88/talos/pull/1555)
+the target advanced to `1d0f13fae`. Retain I423 Complete after #1554.
+The Search closeout changed documentation only. Locked workspace check,
+Clippy and tests passed on the same product tree with Rust 1.99.0, 6,484
+top-level passes and three nested passes. One existing Git test runs as
+a child of its parent test. No implementation has started.

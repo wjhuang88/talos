@@ -34,7 +34,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [164 Computer access for a task](164-computer-task-access.md) | Proposed | [I427](../iterations/I427-computer-tasks.md) adds opt-in task access while preserving manual approval. |
+| [164 Computer access for a task](164-computer-task-access.md) | Accepted on merge of #1555 | [I427](../iterations/I427-computer-tasks.md) adds opt-in task access while preserving manual approval. |
 | [162 Notebook scope in the tool description](162-notebook-scope-guidance.md) | Accepted on merge of #1548 | [I422](../iterations/I422-system-prompt.md) describes the bound scopes without reading pages or exposing session IDs. |
 | [161 Model-managed notebook](161-model-managed-notebook.md) | Accepted on merge of #1525 | [I421](../iterations/I421-notebook.md) retires the cognitive path and preserves session truth and legacy data. |
 | [160: Local Browser session](160-browser-session.md) | Accepted / #1523 | [I420](../iterations/I420-browser-session.md#verified-merge) verifies five isolated operations through an explicitly selected [local Browser package](../reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session). |
