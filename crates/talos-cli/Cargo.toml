@@ -66,6 +66,10 @@ workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+cap-fs-ext = "4.0.3"
+cap-std = "4.0.3"
+
 [dev-dependencies]
 ed25519-dalek = "=3.0.0"
 getrandom = "0.4"

@@ -173,6 +173,55 @@ fn unsafe_local_paths_do_not_redirect_reads_writes_or_removal() -> Result<()> {
     Ok(())
 }
 
+#[cfg(any(unix, windows))]
+#[test]
+fn go_recovery_rejects_hard_links_to_source_target_and_lock() -> Result<()> {
+    let (profile, dir) = profile()?;
+    check_dir(&dir, true)?;
+    let original = profile.path().join("original");
+    fs::write(&original, b"unchanged")?;
+    let alias = profile.path().join("alias");
+    fs::hard_link(&original, &alias)?;
+    let error = restore_go(&dir, &alias, &CancellationToken::new()).expect_err("linked source");
+    assert!(error.to_string().contains("linked file"));
+    let target = path(&dir, Language::Go);
+    assert!(!target.exists());
+    fs::hard_link(&original, &target)?;
+    assert!(remove(&dir, Language::Go).is_err());
+    assert!(
+        install(
+            &dir,
+            Language::Go,
+            "0.1.0",
+            || panic!("no fetch"),
+            || Ok(())
+        )
+        .is_err()
+    );
+    let lock = dir.join("go.lock");
+    fs::remove_file(&lock)?;
+    fs::hard_link(&original, &lock)?;
+    assert!(writer(&dir, Language::Go).is_err());
+    assert_eq!(fs::read(&original)?, b"unchanged");
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn go_recovery_rejects_remote_devices_and_streams_before_creating_a_store() -> Result<()> {
+    let (_profile, dir) = profile()?;
+    for path in [
+        r"\\server\share\package.tbnd",
+        r"\\?\UNC\server\share\go",
+        r"\\.\pipe\go",
+        r"C:\go.tbnd:extra",
+    ] {
+        assert!(restore_go(&dir, Path::new(path), &CancellationToken::new()).is_err());
+        assert!(!dir.exists());
+    }
+    Ok(())
+}
+
 #[test]
 fn go_recovery_checks_pins_policy_cancellation_and_writer_before_switch() -> Result<()> {
     let (profile, dir) = profile()?;

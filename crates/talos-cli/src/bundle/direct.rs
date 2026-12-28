@@ -45,6 +45,28 @@ fn path(dir: &Path, language: Language) -> PathBuf {
     dir.join(format!("{}.tbnd", language.name()))
 }
 
+#[cfg(windows)]
+const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+
+// Stable std on Windows exposes reparse attributes but not the link count.
+// The cap-std metadata must come from an open file for nlink to be available.
+#[cfg(windows)]
+fn check_windows_file(file: &File) -> Result<()> {
+    use cap_fs_ext::MetadataExt;
+    use std::os::windows::fs::MetadataExt as _;
+    let info = file.metadata()?;
+    ensure!(
+        info.is_file() && info.file_attributes() & 0x400 == 0,
+        "unexpected language file"
+    );
+    let links = std::panic::catch_unwind(|| {
+        cap_std::fs::Metadata::from_file(file).map(|meta| meta.nlink())
+    })
+    .map_err(|_| anyhow::anyhow!("language file link count unavailable"))??;
+    ensure!(links == 1, "unexpected linked file");
+    Ok(())
+}
+
 fn metadata(path: &Path) -> Result<Option<fs::Metadata>> {
     let info = match fs::symlink_metadata(path) {
         Ok(info) => info,
@@ -58,6 +80,15 @@ fn metadata(path: &Path) -> Result<Option<fs::Metadata>> {
             info.file_attributes() & 0x400 == 0,
             "unexpected reparse point"
         );
+        if info.is_file() {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_READ_ATTRIBUTES: u32 = 0x80;
+            let file = File::options()
+                .access_mode(FILE_READ_ATTRIBUTES)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(path)?;
+            check_windows_file(&file)?;
+        }
     }
     #[cfg(unix)]
     {
@@ -120,12 +151,19 @@ fn writer(dir: &Path, language: Language) -> Result<File> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
     let file = options
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .open(lock)?;
+    #[cfg(windows)]
+    check_windows_file(&file)?;
     file.try_lock()
         .context("another language update is in progress")?;
     Ok(file)
@@ -210,7 +248,6 @@ fn read_bytes(path: &Path, info: fs::Metadata, limit: usize) -> Result<Vec<u8>> 
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
         options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
     }
     let input = options.open(path)?;
@@ -220,13 +257,7 @@ fn read_bytes(path: &Path, info: fs::Metadata, limit: usize) -> Result<Vec<u8>> 
         "language file changed"
     );
     #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        ensure!(
-            opened.file_attributes() & 0x400 == 0,
-            "unexpected reparse point"
-        );
-    }
+    check_windows_file(&input)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
