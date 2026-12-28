@@ -11,7 +11,10 @@ use crate::{gemini_auth::VertexTokenSource, gemini_endpoint};
 #[derive(Clone)]
 enum Authentication {
     AiStudio(reqwest::header::HeaderValue),
-    Vertex(VertexTokenSource),
+    Vertex {
+        source: VertexTokenSource,
+        destination: String,
+    },
 }
 
 /// An admitted destination and its matching credential profile. No custom origin accepts ADC.
@@ -37,7 +40,10 @@ impl std::fmt::Debug for GeminiTransport {
 impl GeminiTransport {
     #[cfg(test)]
     pub(crate) fn with_test_vertex_source(mut self, source: VertexTokenSource) -> Self {
-        self.authentication = Authentication::Vertex(source);
+        self.authentication = Authentication::Vertex {
+            source,
+            destination: self.endpoint.clone(),
+        };
         self
     }
 
@@ -58,7 +64,7 @@ impl GeminiTransport {
     pub(crate) fn preview_connection(&self) -> Value {
         let headers = match &self.authentication {
             Authentication::AiStudio(_) => serde_json::json!({"x-goog-api-key":"***"}),
-            Authentication::Vertex(_) => serde_json::json!({"Authorization":"Bearer ***"}),
+            Authentication::Vertex { .. } => serde_json::json!({"Authorization":"Bearer ***"}),
         };
         serde_json::json!({"method":"POST","url":self.endpoint,"headers":headers})
     }
@@ -102,12 +108,19 @@ impl GeminiTransport {
         // Test binary only: exercise real factory/ADC initialization against local HTTP fixtures.
         #[cfg(test)]
         let (source, endpoint) = crate::gemini_factory_tests::redirect_transport(source, endpoint)?;
+        let destination = endpoint.clone();
         Ok(Self {
             endpoint,
             streaming: stream,
             model: model.strip_prefix("models/").unwrap_or(model).to_owned(),
-            client: Self::client()?,
-            authentication: Authentication::Vertex(source),
+            client: crate::inference_http::client_builder()
+                .no_proxy()
+                .build()
+                .map_err(|_| invalid("Vertex HTTP client initialization failed"))?,
+            authentication: Authentication::Vertex {
+                source,
+                destination,
+            },
         })
     }
 
@@ -127,7 +140,13 @@ impl GeminiTransport {
                 Authentication::AiStudio(key) => {
                     request = request.header("x-goog-api-key", key);
                 }
-                Authentication::Vertex(source) => {
+                Authentication::Vertex {
+                    source,
+                    destination,
+                } => {
+                    if destination != &self.endpoint {
+                        return Err(invalid("Vertex destination changed"));
+                    }
                     let token = source.token(deadline).await?;
                     let mut value =
                         reqwest::header::HeaderValue::from_str(&format!("Bearer {token}"))
@@ -169,6 +188,28 @@ mod tests {
 
     fn deadline() -> Instant {
         Instant::now() + Duration::from_secs(3)
+    }
+
+    #[tokio::test]
+    async fn changed_vertex_path_is_rejected_before_exchange() {
+        let mut server = mockito::Server::new_async().await;
+        let requests = server
+            .mock("POST", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let source = VertexTokenSource::from_bytes(br#"{"type":"authorized_user","client_id":"fixture","client_secret":"secret","refresh_token":"refresh"}"#)
+            .expect("fixture").with_test_endpoint(format!("{}/token", server.url()));
+        let transport = GeminiTransport::ai_studio("model", "key", true)
+            .expect("transport")
+            .with_test_endpoint(format!("{}/original", server.url()))
+            .with_test_vertex_source(source)
+            .with_test_endpoint(format!("{}/changed", server.url()));
+        assert!(
+            matches!(transport.dispatch(&serde_json::json!({}),deadline()).await,
+            Err(ProviderError::InvalidResponse(message)) if message == "Vertex destination changed")
+        );
+        requests.assert_async().await;
     }
 
     #[tokio::test]

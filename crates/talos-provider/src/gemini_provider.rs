@@ -1064,8 +1064,8 @@ mod tests {
             .await;
         let transport = GeminiTransport::ai_studio("model", "key", true)
             .expect("transport")
-            .with_test_vertex_source(source)
-            .with_test_endpoint(generation_server.url());
+            .with_test_endpoint(generation_server.url())
+            .with_test_vertex_source(source);
         let provider = GeminiProvider::new(
             transport,
             "google-vertex".into(),

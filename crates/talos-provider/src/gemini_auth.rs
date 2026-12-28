@@ -311,8 +311,8 @@ impl VertexTokenSource {
 
     fn from_validated_credentials(credentials: Value) -> ProviderResult<Self> {
         Ok(Self {
-            client: reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
+            client: crate::inference_http::client_builder()
+                .no_proxy()
                 .build()
                 .map_err(|_| auth_error("Vertex auth client initialization failed"))?,
             credentials: std::sync::Arc::new(credentials),

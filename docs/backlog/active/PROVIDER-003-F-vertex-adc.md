@@ -1,6 +1,6 @@
 # PROVIDER-003-F Vertex ADC integration
 
-**Status**: Review / Claimed (F02 exchange stage only)
+**Status**: Review / Claimed (destination binding checkpoint)
 **Source Issue**: #1539
 **Parent Epic**: PROVIDER-003 / #132
 **Selected Iteration**: [I424](../../iterations/I424-vertex-adc.md)
@@ -18,8 +18,8 @@
 | Governance Claim PR | #1540 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Independent Agent governance review and CI #6317 passed on 019b87b20cb99ebaed18a058d9c256d7d93be388. The sole maintainer authorized parallel activation, governance merge and development. #1540 merged at 7b39d5ea24283287d72c2aebdb837ed9d587f8b2. Implementation merge requires separate authorization. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-27 |
+| Implementation PR | #1541 (draft) |
+| Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Activate only on #1540 merge. Release after verified implementation and separate closeout, or record a blocker and handoff. |
 
 The proposed claim and activation take effect only when [#1540](https://github.com/wjhuang88/talos/pull/1540) merges. No implementation branch before then.
@@ -58,3 +58,10 @@ Use loopback fixtures, a fake clock and isolated environment. Never read a devel
 The existing 15 Gemini authentication tests passed before modification. Both updated exchange tests rejected the original JSON POST against form-only fixtures. Switching only the file-source POST to reqwest form encoding passed 87 Gemini-related tests, including the factory and actual Agent rounds. The service-account test decodes the assertion from the captured request. The user fixture verifies that reserved characters survive decoding. The locked offline Provider suite passed 387 unit tests, 57 integration tests and 2 doctests. No live Google endpoint was tested.
 
 This review covers exchange encoding only. B/C integration, all remaining acceptance and final independent security review remain open. The opt-in metadata source uses a fixed link-local HTTP endpoint. C validates HTTPS issuer, exchange and inference URLs. Preserve both constraints and the current metadata path pending a separate policy decision. Do not substitute an invented HTTPS identity or weaken global URL checks. No configuration migration, cache replacement or 401 replay is included in this checkpoint.
+
+## Destination binding checkpoint (2026-12-29)
+
+Draft #1541 binds the generated Vertex URL to the credential profile before token
+acquisition. A loopback test changes the path and expects zero POSTs. The file OAuth
+client disables automatic retries and proxies. Vertex inference also bypasses proxies.
+Shared resolver integration, final admission, recovery and metadata policy remain open.

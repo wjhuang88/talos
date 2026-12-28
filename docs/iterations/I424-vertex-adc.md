@@ -19,8 +19,8 @@
 | Governance Claim PR | #1540 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Separate parallel activation and merge decision pending on #1540. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-27 |
+| Implementation PR | #1541 (draft) |
+| Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Activate only on #1540 merge. Release after verified implementation and separate closeout, or record a blocker and handoff. |
 
 The proposed claim and activation take effect only when [#1540](https://github.com/wjhuang88/talos/pull/1540) merges. No implementation branch before then.
@@ -47,3 +47,10 @@ Run cargo fmt --all -- --check, cargo test --locked -p talos-provider, cargo cli
 ### First checkpoint (2026-12-27)
 
 The maintainer authorized parallel activation and development. #1540 merged at 7b39d5ea24283287d72c2aebdb837ed9d587f8b2 after independent governance review and CI #6317. This decision supersedes the pending proposal above. I424 remains active. See the [F02 exchange evidence](../backlog/active/PROVIDER-003-F-vertex-adc.md#f02-exchange-checkpoint-2026-12-27) for the isolated request encoding change and the outstanding metadata policy decision. No completion claimed.
+
+## Destination binding checkpoint (2026-12-29)
+
+Draft #1541 binds the generated Vertex URL to the credential profile before token
+acquisition. A loopback test changes the path and expects zero POSTs. The file OAuth
+client disables automatic retries and proxies. Vertex inference also bypasses proxies.
+Shared resolver integration, final admission, recovery and metadata policy remain open.

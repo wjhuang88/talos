@@ -251,7 +251,8 @@ preempted; its input bounds and integration limits are recorded in ADR-094.
 
 For both file types, Talos sends a form-encoded POST to the fixed Google OAuth token endpoint.
 A service account exchanges a signed JWT assertion. An authorized user exchanges a refresh token.
-The credential file remains JSON. No configuration change is required.
+The credential file remains JSON. File OAuth exchange and Vertex inference bypass environment
+proxies and require direct connectivity. A changed Vertex URL is rejected before token acquisition.
 
 Metadata authentication is disabled by default. `allow_metadata = true` permits the fixed metadata
 service only when no local ADC file exists. Environment metadata-host overrides, external-account
