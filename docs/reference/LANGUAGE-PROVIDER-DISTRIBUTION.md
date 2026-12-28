@@ -1,7 +1,12 @@
 # Language Provider Distribution Matrix
 
-This matrix records the first post-Rust provider distribution path required by LANG-003.
-Providers are verified offline Bundles and are never downloaded or activated implicitly.
+The standalone CLI recognizes 24 language IDs. Its current source build has
+22 built-in grammars. Go is available as a [separate package](LANGUAGE-DOWNLOAD.md).
+YAML has extension recognition only. Check the binary before choosing a provider.
+
+## Historical fixture
+
+LANG-003 used this offline fixture to exercise a second language after Rust.
 
 | Language | Bundle identity | ABI | Compatibility | Missing/corrupt/incompatible fallback | Consumers |
 |---|---|---:|---|---|---|
@@ -10,12 +15,11 @@ Providers are verified offline Bundles and are never downloaded or activated imp
 The fixture under `crates/talos-plugin/tests/fixtures/language-provider-python` is deliberately
 offline and has no network or startup activation path. Its zero-result provider exercises the
 safe plain-text fallback while validating the same Bundle and ABI boundary used by a real asset.
-Static parser dependencies remain part of the existing default build; the provider fixture is a
-separately distributed asset and must not be counted as a default parser footprint.
+This fixture is separate from both the built-in parsers and the downloadable Python preview.
 
 ## Inspect this build
 
-Use Talos v0.12.0-preview.5 to check local support before choosing a package.
+Use a current source build or Talos v0.12.0-preview.5 to check local support.
 
 ```sh
 talos diagnostics languages
@@ -32,23 +36,46 @@ installation evidence and `/plugins` in a running TUI for the current session.
 | `id` and `capability` | Use the ID in a canonical code fence. For example, `rust` corresponds to `language.rust`. |
 | `extensions` | File matching is case-sensitive. A `.h` file maps to `c`. |
 | `aliases` | Additional names accepted by `LanguageId::parse`. For example, `.PY` normalizes to `python`, while `h` remains a distinct ID. Use canonical names for fences and provider declarations. |
-| `grammar_available` | A direct lookup succeeded in this build. The current build recognizes YAML files but lacks the direct grammar. |
+| `grammar_available` | A direct lookup succeeded in this build. The standalone CLI recognizes Go and YAML files without a built-in grammar for either. |
 | `builtin_operations` | Operations the built-in can attempt. Highlighting may return plain text. Symbol, import, definition and reference results are syntax candidates and can be empty. They cannot establish compiler-level resolution. |
-| `download_id` | A recognized single-language package ID or `null`. Only `rust` and `python` have [download targets](LANGUAGE-DOWNLOAD.md). An ID alone says nothing about availability online, trust, installation or activation. |
+| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) are `go`, `rust` and `python`. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
 
 The JSON object has `schema_version: 1`, `scope: "build"`, `operation_semantics: "attempt_only"`
 and a `languages` array sorted by canonical ID. The text report shows each ID after the
 `language.` prefix and uses `-` for empty aliases and absent download IDs. Custom providers can
 declare other canonical IDs. This list neither selects a provider nor requests an installation.
 
-Use [`/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
+Use [`/language go`, `/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
 the actual session assignment with local installation evidence. A provider under a different
 ID still owns the language after a failed call. A stopped provider requires a new session.
 With no assignment, the panel reports built-in support. It can also offer a direct GitHub Release in a clean default profile.
 
+## Go builds
+
+Check `language.go` with `talos diagnostics languages` on the executable you intend to use.
+An installation does not change the build report.
+
+| Build from this checkout | Native Go when no provider is selected |
+|---|---|
+| `cargo build --locked -p talos-cli` with or without `--no-default-features` | No. Use [Go 0.1.0](LANGUAGE-DOWNLOAD.md#restore-go-offline) to enable syntax queries and highlighting. |
+| `cargo build --locked -p talos-cli --features builtin-go` | Yes. This compatibility option also works with `--release`. |
+| Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | Yes. The CLI profile grants no permission to these hosts. |
+| `cargo build --locked --workspace` | Yes, because Cargo combines features with Desktop. Build the CLI separately to reproduce the release configuration. |
+
+For a library using `talos-text`, `code-intelligence` gives the standalone grammar set.
+Add `builtin-go` on that dependency to restore the previous set. This also applies
+when `talos-tools` or `talos-plugin` enables code intelligence. The SDK’s default
+build does not opt into these grammars. See [ADR-163](../decisions/163-go-language-distribution.md).
+
+Without a provider, the standalone build keeps `.go` recognition, renders a `go`
+block as plain text and reports unavailable analysis. A selected Go guest can
+highlight a standalone block. It does not add Go to the Markdown parser’s
+internal grammar registry. Embedded Go captures can differ, and overlapping
+captures can produce plain text.
+
 ## Installed languages
 
-For direct releases, [add Rust or Python](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. The two portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+For direct releases, [add Go, Rust or Python](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. All three portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
 
 ### Saved signed packages
 
@@ -75,9 +102,8 @@ inventory, stale approval or failed guest admission rejects the batch before pub
 Use `/plugins` to compare the session version with the disk selection. If a new session
 cannot start after an upgrade, preview the new version and launch again with fresh consent.
 If an exclusion or withdrawn release retires the binding, affected queries can return an
-error or no match, and highlighting can return plain text. A mixed directory query may
-stop at an unavailable file. Query unaffected files separately. The host never sends that
-input to a replacement guest. See [local recovery](LOCAL-BUNDLES.md#choose-an-installed-language).
+error or no match, and highlighting can return plain text. Directory queries can return
+[partial results](#partial-directory-results). The host never sends the same input to a replacement guest. See [local recovery](LOCAL-BUNDLES.md#choose-an-installed-language).
 
 If you disable Rust and clear it before the next request, existing Rust bindings still
 retire on their next check. Previously approved sessions cannot start with that Rust digest.
@@ -115,14 +141,14 @@ inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
   A package listing alone cannot tell you whether an operation succeeded.
 - `find_symbol`, `find_references`, `list_symbols` and `list_imports` share the renderer's
   language selection. File extensions remain case-sensitive. Use canonical code fences.
-  Unknown fences and aliases such as `rs` remain plain. TypeScript and Go keep their built-in
+  Unknown fences and aliases such as `rs` remain plain. TypeScript keeps its built-in
   behavior unless explicitly assigned. Some built-in captures overlap, so a block may render
   as plain text even when symbol lookup works.
 - Duplicate assignments reject the entire setup. Remove the extra `--plugin` or rebuild the
   development package with its canonical declaration. Never edit a signed package in place.
 - A selected provider that stops, times out or returns invalid data keeps its assignment.
-  Failed highlighting preserves the source. A definition scan may omit a match, and another
-  symbol query may report an error, including for a mixed directory. The host never retries
+  Failed highlighting preserves the source. A file query may report an error and a
+  directory query may return partial results. The host never retries
   that source with a different provider. Other languages remain available.
 - If one package supplies a tool and a language, a tool error or cancellation after admission
   stops that package's language provider too. Start a new session with a working package to
@@ -158,4 +184,33 @@ directories. Existing noninteractive permissions still apply. Inline and RPC reu
 selection across turns. Use `/quit` in inline or close the RPC input to end the runtime.
 The legacy REPL retains explicit tools without symbol queries. Desktop, the SDK and the MCP
 server keep their existing interfaces. The historical ABI 1 fixture remains a compatibility
-check. No default grammar has been removed.
+check.
+
+## Partial directory results
+
+For a directory, `find_symbol` and `list_symbols` preserve successful rows in
+traversal order. If a recognized file was admitted but its provider was absent,
+stopped or reported a failure, the final array element is a
+`talos_notice: "bounded_traversal"` object. The host appends
+`provider_unavailable` to `reasons` and counts affected files by canonical ID in
+`provider_omissions`. For example, one unavailable Go file and one YAML file
+give `{"go": 1, "yaml": 1}`. A file counts once per query, even when a provider
+reported multiple problems. A successful empty result adds no omission.
+
+The five traversal counters and admission limits are unchanged. A file over
+2 MiB counts as `oversized_file` before provider dispatch. A 256 KiB + 1 byte Go file
+fits this traversal limit but exceeds the 0.1.0 guest limit. Both reasons
+can occur in a single notice. With only traversal omissions the new field
+is absent. A complete response has no notice.
+
+Go 0.1.0 can also return a successful `null` for a deeply nested definition
+query that exhausted its parse budget. The host cannot distinguish this from
+a miss. An outline for the same file may report an omission. Single-file
+operations still report explicit failures directly. Permission denials,
+invalid paths and file decoding retain their own behavior.
+
+The additive `talos_text::SymbolProvider::try_find_symbol` method returns
+`Result<Option<SymbolResult>, String>`. Existing implementations inherit a
+single call to `find_symbol` wrapped in `Ok`. Override it to propagate an
+explicit error. The original optional method remains available. The tool
+helper `find_symbol_with_provider` now propagates that error to callers.

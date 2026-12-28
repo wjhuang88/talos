@@ -44,6 +44,12 @@ manages Chromium and performs the actions on isolated test pages.
 
 Talos owns the SDK, permission checks, sandbox, lifecycle, Test Kit and consumer tests. [ADR-153](../decisions/153-direct-releases.md) defines the explicit direct GitHub Release path. It stores a portable archive per language under the user profile and prepares CLI and TUI routes offline. A guest is initialized on first use. Existing signed commands, explicit development directories and host WAT fixtures stay separate. There is no runtime dependency on the producer checkout or its build tools.
 
+[ADR-163](../decisions/163-go-language-distribution.md) moves the standalone CLI and TUI to a
+[pinned Go guest](LANGUAGE-DOWNLOAD.md#restore-go-offline) from the
+[plugin repository](https://github.com/wjhuang88/talos-plugins/blob/b81af3dbbcce7f91bb842a6152cbb1a33c065913/docs/releases/languages-0.1.0.md#packages).
+The direct selector is separate from the signed Rust and Python selector. Embedded hosts
+retain their [existing grammar options](LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds).
+
 The root `Cargo.toml` is the source of truth for workspace membership.
 The tables describe each member's current responsibility. The origin column preserves the
 historical iteration or decision that introduced the boundary.
@@ -728,7 +734,9 @@ per runtime. The CLI obtains each canonical declaration and provider from the sa
 instance and retains the lifecycle controller. Print, piped input, inline, RPC and the TUI
 compose the four built-in symbol tools with that selection before registering plugin tools.
 They preserve tool identity, workspace paths, search configuration and permission checks.
-Only the assigned provider receives admitted source. Unassigned languages use their built-ins.
+Only the assigned provider receives admitted source. Unassigned languages use the grammars in
+this build. Without one, the renderer keeps plain text and directory queries
+[report omissions](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results).
 
 In the TUI the renderer follows the published command sender used by `/plugins`. Other CLI
 consumers publish after registration succeeds and keep the selection across turns.
