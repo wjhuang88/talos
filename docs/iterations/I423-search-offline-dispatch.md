@@ -21,8 +21,8 @@
 | Governance Claim PR | #1538 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer authorized this governance-only claim and activation PR on 2026-12-27. Separate merge decision, independent review, exact-head CI and final ownership checks remain required. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-27 |
+| Implementation PR | #1545 |
+| Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Record reproducible offline results and evidence limits, or document the blocker and successor scope. Keep live delegation NO-GO. |
 
 Ownership and activation take effect only on merge of [#1538](https://github.com/wjhuang88/talos/pull/1538) to main. No implementation before merge.
@@ -38,3 +38,7 @@ At talos 7b39d5ea, retain I164 and I404 pauses, I249 deferral, I277/I302/I318 re
 3. Run the new integration target with cargo test --locked --offline -p talos-tools and replay the I414 host and Kit checks. Document results and gaps in a maintainer reference. Require independent technical, API and security review, applicable CI and final CAS.
 
 No CI edits, general syscall auditing, public API, new dependency, production wiring, Auto change, live egress, provider migration or M3. No user-facing behavior or user guide change. Remove only the new test and its reference through review to roll back. A model pass cannot establish runtime isolation or actual proxy revocation. M2, #1392 and #624 remain open.
+
+## Offline candidate on 2026-12-28
+
+Claim #1538 merged at 851dceff. [Implementation #1545](https://github.com/wjhuang88/talos/pull/1545) adds the [offline replay matrix](../reference/SEARCH-001-M2-D-OFFLINE.md). Focused Rust 1.99 offline Cargo harness with a temporary local manifest passed I423 13/13, I414 host 4/4 and Kit 4/4 plus strict Clippy. Independent review confirmed credential control, injected destination and cross-request reply replay coverage after corrections. Full repository CI, final review and a separate merge decision remain pending. No production or real transport claim. Live delegation stays NO-GO.
