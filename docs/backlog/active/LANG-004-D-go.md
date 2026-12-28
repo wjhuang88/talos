@@ -1,0 +1,73 @@
+# LANG-004-D Use a separate Go language package
+
+Status: Ready
+
+Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
+· [#616](https://github.com/wjhuang88/talos/issues/616) · [I425](../../iterations/I425-go.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | LANG-004-D direct Go installation, recovery, partial directory results and standalone CLI grammar retirement |
+| Claimed At | Not applicable |
+| Source Issue | #616 |
+| Governance Claim PR | Pending |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Governance draft only. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-28 |
+| Handoff / Release Condition | Require verified host behavior and a reachable implementation commit before closeout. Keep both migration trackers open. |
+
+Claim and activation take effect only on the reviewed merge into main.
+
+## User outcome
+
+A CLI or TUI user can choose the public Go package once, use it offline
+and restore it from a verified copy. A mixed project retains useful
+results when Go is missing. The standard CLI stops shipping its static Go
+parser only after the installation and compatibility checks pass.
+
+## Required Reads
+
+- [Distribution decision](../../decisions/162-go-language-distribution.md),
+  [direct delivery](../../decisions/153-direct-releases.md) and
+  [capabilities](../../decisions/123-language-capabilities.md).
+- [TUI routing](../../decisions/121-explicit-language-routing.md),
+  [other CLI modes](../../decisions/122-cli-language-routing.md) and
+  [directory traversal](ARCH-034-R04-AG4-symbol-traversal-containment.md).
+- [Producer receipt](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
+  and [host evidence and limitations](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311).
+
+## Acceptance
+
+1. In an empty profile, inspect languages and local packages offline.
+   Only explicit Go installation may fetch the pinned asset. Verify
+   `talos bundle add go`, list, remove, private `/language go` review,
+   skip, retry and cancellation. Reject aliases and signed Go requests.
+   A wrong digest, identity, ABI, size, link, exclusion, invalid policy,
+   cancelled or competing update leaves usable files intact.
+2. Restart offline. Prove lazy selection, real Go highlighting and all
+   four symbol operations in a mixed project. Exercise print, pipe,
+   inline, RPC and a real terminal. Preserve unrelated built-ins, Rust
+   and Python selections, bypass and explicit precedence, denial with
+   zero dispatch, and no provider switch after failure or retirement.
+3. Without a usable Go provider, preserve text and distinguish a failed
+   query from a successful miss when the provider exposes the difference.
+   In a directory keep other files and report omissions once. Cover
+   absent Go, YAML, oversized Go, large peers, normal misses and lifecycle
+   failure. Preserve traversal safety, old external implementations,
+   resource limits and the documented null and embedded-code limitations.
+4. Verify a real host upgrade and downgrade on one isolated profile.
+   Restore Go offline after removal, reject a bad replacement, keep
+   existing previews and verify no network on restart. Compare default,
+   reduced and optimized CLI builds, dependency trees, static parser
+   delta, installed and downloaded bytes, first use and unrelated hosts.
+   Demonstrate the compatibility build and document combined builds.
+5. Update [language downloads](../../reference/LANGUAGE-DOWNLOAD.md),
+   [local management](../../reference/LOCAL-BUNDLES.md) and affected
+   API references. Report the tested distribution and remaining limits.
+   Keep other migrations with #616 and plugin production with #197.
