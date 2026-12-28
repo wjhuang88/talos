@@ -1,6 +1,6 @@
 [I426](I426-single-turn-compaction.md) · [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · Active / Claimed on merge of #1553. Continue a single long tool turn after compaction. [Required reads](../backlog/active/MEM-013-single-turn-compaction.md#required-reads).
 
-[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Review / Claimed under [#1537](https://github.com/wjhuang88/talos/pull/1537). Candidate `55043a479` aligns tool and notebook guidance with dispatch. Paired observations include unresolved model errors. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
+[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
 [I425](I425-go.md) · [LANG-004-D](../backlog/active/LANG-004-D-go.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1549](https://github.com/wjhuang88/talos/pull/1549). Go installation, offline recovery and standalone CLI grammar retirement. [Required reads](../backlog/active/LANG-004-D-go.md#required-reads).
 
@@ -30,7 +30,7 @@
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
-[SEARCH-001-M2-D](../backlog/active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](I423-search-offline-dispatch.md) proposes offline host dispatch and budget tests under [#1392](https://github.com/wjhuang88/talos/issues/1392). Active only on merge of [#1538](https://github.com/wjhuang88/talos/pull/1538). Live delegation stays NO-GO.
+[SEARCH-001-M2-D](../backlog/active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](I423-search-offline-dispatch.md) is Complete / Closed for offline dispatch in [#1545](https://github.com/wjhuang88/talos/pull/1545). M2 and #1392 stay open. Live delegation stays NO-GO.
 
 [SEARCH-001-M1](../backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 

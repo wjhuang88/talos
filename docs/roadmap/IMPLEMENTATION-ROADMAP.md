@@ -2,11 +2,13 @@
 
 ## System prompt and task continuity
 
-[I422](../iterations/I422-system-prompt.md) is in Review for
-[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md).
-The candidate selects guidance for presented tools and helps the model
-recover work using current evidence, task state and optional notes.
-Consent and ordinary tool permissions still apply.
+[I422](../iterations/I422-system-prompt.md#verified-merge) completed
+[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) in
+[#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7`.
+The shared prompt follows the presented tools and notebook scope.
+The model chooses when to look up missing details. Consent and ordinary
+tool permissions still apply. [Paired observations](../iterations/I422-system-prompt.md#separate-paired-cases)
+include missed facts and incorrect answers.
 
 ## Notebook transition
 
