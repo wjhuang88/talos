@@ -17,8 +17,8 @@ Status: In Progress
 | Governance Claim PR | #1538 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The maintainer authorized this governance-only claim and activation PR on 2026-12-27. Separate merge decision, independent review, exact-head CI and final ownership checks remain required. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-27 |
+| Implementation PR | #1545 |
+| Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Record reproducible offline results and evidence limits, or document the blocker and successor scope. Keep live delegation NO-GO. |
 
 Ownership and activation take effect only on merge of [#1538](https://github.com/wjhuang88/talos/pull/1538) to main. No implementation before merge.
@@ -38,3 +38,7 @@ Verify that only a host-approved operation reaches a fake transport. I414 counts
 ## Required reads
 
 Read [ADR-157](../../decisions/157-search-provider-boundary.md), [I414](../../reference/SEARCH-001-M2-A-OFFLINE.md), [I416](../../reference/SEARCH-001-M2-B-OFFLINE.md), the [host transport](../../../crates/talos-tools/src/search_backend/transport.rs) and the [claim procedure](../../sop/AGENT-COLLABORATION.md). Recheck both repositories and active ownership before implementation.
+
+## Offline candidate on 2026-12-28
+
+Claim #1538 merged at 851dceff. [Implementation #1545](https://github.com/wjhuang88/talos/pull/1545) adds the [offline replay matrix](../../reference/SEARCH-001-M2-D-OFFLINE.md). Focused Rust 1.99 offline Cargo harness with a temporary local manifest passed I423 13/13, I414 host 4/4 and Kit 4/4 plus strict Clippy. Independent review confirmed credential control, injected destination and cross-request reply replay coverage after corrections. Full repository CI, final review and a separate merge decision remain pending. No production or real transport claim. Live delegation stays NO-GO.
