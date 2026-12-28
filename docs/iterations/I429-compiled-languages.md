@@ -71,3 +71,107 @@ release, destructive migration or changes to publisher trust. Retry
 transient failures on unchanged inputs. Revalidate changes. Append
 evidence here and update the Story, indexes, Board and #616. Resume
 from the last verified commit. Preserve residual work under #616.
+
+## Host comparison
+
+Claim [#1565](https://github.com/wjhuang88/talos/pull/1565) merged at
+`c7d758a3704580a7a20ab1417ca859a66e54797f`. The baseline `3173bdbc9`,
+the claim merge and subsequent site change in #1560 had the same Rust
+source and lockfile. Updating the unpublished branch to `966176aa9`
+preserved the A and B patch byte for byte.
+
+### Public packages and native controls
+
+Use the public [release list](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json)
+with SHA-256 `0aa7ddb097a1d8e47998eda5474ab5e0ba2119f9afcf1e61731de926a9b4b523`.
+The package and module pins in [the direct selector](../../crates/talos-plugin/src/signed/download/direct.rs)
+include the final Swift module. Each archive has one `language.<id>`
+1.0.0 provider, ABI 2, schema 3, host protocol 1 and symbol protocol 1.
+Use the [producer receipt](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
+for publication evidence. No publisher trust is implied.
+
+`de831a53d` adds seven direct installs with native support still present.
+`d0253e880` exercises their actual bytes and tool permissions. The original
+CLI rejected these new direct names. In an isolated profile the new CLI
+downloaded all ten files, including Go and both previews, with an empty
+PATH. Offline add, removal and restoration preserved the other languages.
+Wrong release, damage, wrong length, links, special and publicly writable
+files, competing writes, exclusions, unreadable policy and pending edits
+left the previous bytes intact. An initial test profile containing a
+parent component was refused. The final checks used canonical paths.
+
+Use the [host samples](../../crates/talos-cli/src/bundle/direct/acceptance.rs)
+with a loopback model returning one tool request per continuation. Read
+each file with `list_symbols`, find `Probe` in its directory, then use
+`find_references` and `list_imports` on the file. Compare complete tool
+results within each of print, pipe, inline and RPC. Check the actual
+dispatch ID separately. Use a new project per session and keep the
+profile across steps. The columns below count outline rows, definitions,
+references and imports in that order. Spans count validated guest
+highlights for standalone source.
+
+| ID | TBND bytes | WASM bytes | Spans | Four query counts | Additional routing and syntax |
+|---|---:|---:|---:|---|---|
+| c | 413,979 | 1,819,589 | 13 | 0, 0, 2, 0 | .c and .h, header declaration |
+| cpp | 649,564 | 6,630,067 | 9 | 0, 0, 2, 0 | .cc, .cpp, .cxx and .hpp, class method |
+| java | 401,554 | 1,597,336 | 13 | 3, 1, 2, 1 | .java, generic method and wildcard import |
+| kotlin | 611,286 | 6,676,451 | 22 | 0, 0, 0, 2 | .kt and .kts, class and script |
+| c-sharp | 571,686 | 6,297,814 | 25 | 3, 1, 2, 0 | .cs, namespace and method |
+| dart | 446,531 | 2,163,188 | 21 | 0, 0, 2, 3 | .dart, class and import |
+| swift | 588,516 | 4,579,330 | 13 | 1, 0, 0, 1 | .swift, struct and member |
+
+For these inputs the query results matched native controls, including
+empty results. Native highlights contained overlapping spans. They
+failed strict validation on the seven samples. The guest highlights
+validated. This comparison makes no general claim of visual parity.
+Permission checks used `method` for Java and C# and `function` for the
+other examples. Each allowed request reached the tool once. Each denial
+reached it zero times.
+
+### Limits and failures
+
+With only loopback available, the native comparison ran 59 sessions,
+342 tool calls and 300 guest dispatches. The 43 original controls include
+both groups separately and together. Checked upgrades and downgrades
+on one profile, opt-out, explicit directories in both orders, policies,
+corruption, one-language repair, removal and offline recovery. The old
+CLI left the new files untouched and continued to use its three known
+packages. For each group and the union, four CLI modes exercised the
+native reference, a complete installation and a partial installation.
+TypeScript remained available throughout.
+
+Seven individual terminal sessions each exercised four queries and a
+highlight. Skip, retry, cancel and confirmation sent no model requests.
+Installation applied on a new session. An initial mixed check expected
+all five selected fences in one streaming delta to dispatch. Only four
+did. The existing [TUI queue](../../crates/talos-tui/src/app_stream.rs)
+bounds pending work and results to four slots. Repeating with five and
+eight guest fences left later blocks plain. Batches of up to four
+exercised every route with all of the same tools and packages present.
+Keep that limit and the plain text.
+
+Files padded to 262,144 bytes succeeded. One more byte caused an explicit
+failure per language. Two directory queries with all seven oversized
+inputs, a YAML file and a TypeScript peer over 2 MiB preserved the
+ordinary TypeScript result and one final notice. The eight provider
+omissions and one traversal omission were separate. With 145 nested
+pairs of parentheses the native and guest outlines reported failure. The guest definition
+response was a successful `null` in all seven cases, while the native
+directory query reported an omission. A direct Rust protocol check
+confirmed `parse budget exceeded` for each outline and the ambiguous
+miss for the definition. Simple queries still worked afterwards. Keep
+this [limitation](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results)
+with #616. Do not retry the request.
+
+### Build profiles
+
+`e867d131c` enables the native switches separately. We compared 38 profiles
+with `cargo tree --locked --offline -e normal --format '{p}|{f}'` for
+the CLI, SDK, Desktop, TUI, text, plugin, Test Kit, tools, MCP and
+workspace. The normal dependency sets changed only by removal of
+language crates in scope. An initial crate count assumed `builtin-cpp`
+would have a single dependency. [Arborium C++ 2.18.2](https://docs.rs/crate/arborium-cpp/2.18.2/source/src/lib.rs)
+also imports C highlighting queries. Checked registered features separately.
+The standalone CLI has 15 native grammars and 10 download IDs among 24 IDs.
+Desktop, the combined workspace and SDK composition retain native grammars.
+The default SDK and standalone Test Kit keep their previous dependencies.
