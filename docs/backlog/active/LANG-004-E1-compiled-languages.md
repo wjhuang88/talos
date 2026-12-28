@@ -1,6 +1,6 @@
 # LANG-004-E1 Separate packages for C, C++, Java, Kotlin, C#, Dart and Swift
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I429](../../iterations/I429-compiled-languages.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E1 separate C and C++ and five application language grammars from the standalone CLI |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1565 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8151715120), [integration review](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8153767179) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1567#issuecomment-8153795982). |
+| Implementation PR | #1567 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Verify each selected language on main and record the implementation commit. Keep #616 and plugin #197 open. |
+| Handoff / Release Condition | Seven standalone language packages verified on main. Keep remaining decisions with #616 and plugin #197. No Talos release. |
 
-Both claim and activation take effect only on the reviewed [#1565](https://github.com/wjhuang88/talos/pull/1565) merge into main.
+The claim and activation took effect when [#1565](https://github.com/wjhuang88/talos/pull/1565) merged into main.
 
 ## User outcome
 
@@ -70,11 +70,11 @@ users who need larger input limits or embedded parsing.
    [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
    with actual commands and limits. Keep remaining decisions with #616.
 
-## Standalone candidate
+## Standalone checks
 
 The seven packages passed the [host checks](../../iterations/I429-compiled-languages.md#host-comparison)
 and the [standalone installation checks](../../iterations/I429-compiled-languages.md#standalone-sessions).
-Each is an explicit 0.1.0 selection with offline recovery. The candidate
+Each is an explicit 0.1.0 selection with offline recovery. The change
 drops those seven grammars from the standalone CLI, retains native
 [build options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
 and leaves the SDK and Desktop defaults unchanged. Each of C and C++
@@ -87,4 +87,16 @@ Review [startup and first use](../../iterations/I429-compiled-languages.md#first
 before choosing a build. The direct packages have no Talos signature.
 Keep the other thirteen 0.1.0 releases, Rust, Python, YAML and the final
 matrix with [LANG-004](LANG-004-language-provider-composition-migration-closure.md).
-Verify the reviewed merge and installed product on main before closure.
+
+## Acceptance on main
+
+Completion Commit: 07a4fa3e5d9875bf4585d66c6de0f0d363f99247
+
+[Implementation #1567](https://github.com/wjhuang88/talos/pull/1567) and the
+[verified merge](../../iterations/I429-compiled-languages.md#verified-merge)
+cover the five acceptance rows for all seven languages. The standalone
+CLI retains 15 built-in grammars. Installing all seven packages still
+saves 17,670,356 bytes on the measured GNU build. To restore a missing
+language, use the [pinned package](../../reference/LANGUAGE-DOWNLOAD.md)
+or a native build and start a new session. Desktop and SDK composition
+retain 23 native grammars.
