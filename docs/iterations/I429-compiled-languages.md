@@ -219,6 +219,27 @@ The unpacked WASM modules total 29,763,775 bytes. Selected languages keep the
 module bytes in memory and initialize on first use. Keep the independent
 [TOOL-008](../backlog/active/TOOL-008-tree-sitter-on-demand.md) objective open.
 
+Each row enabled one feature with the same release command and `--features`.
+All seven binaries reported 16 native grammars. The increase is over the
+standalone binary on the same revision. Shared code and link optimization
+make these differences non-additive.
+
+| Feature | GNU bytes | Increase in bytes |
+|---|---:|---:|
+| `builtin-c` | 83,347,192 | 633,856 |
+| `builtin-cpp` | 88,144,120 | 5,430,784 |
+| `builtin-java` | 83,138,168 | 424,832 |
+| `builtin-kotlin` | 88,175,096 | 5,461,760 |
+| `builtin-c-sharp` | 87,826,936 | 5,113,600 |
+| `builtin-dart` | 83,710,072 | 996,736 |
+| `builtin-swift` | 86,029,176 | 3,315,840 |
+
+For each language, all four queries reproduced the native results. A
+local install routed the four requests to the guest. Removal and restart
+restored the original native results with no guest dispatches. With C
+only, `.h` worked and `.hpp` reported missing analysis. With C++ only,
+`.hpp` worked and `.h` reported missing analysis.
+
 ### Standalone sessions
 
 The installed GNU CLI downloaded all ten files in a private home with
@@ -277,3 +298,52 @@ passed with the standalone CLI.
 passed for talos-cli, talos-plugin, talos-text, talos-tui and
 talos-runtime. The CLI also passed separately with `plugin-acceptance`
 and with all eight native switches. Native Windows execution remains a CI gate.
+
+We built a static PIE with `cargo build --locked --release --target x86_64-unknown-linux-musl -p talos-cli --bin talos` and `musl-gcc`.
+Before integrating #1561 it measured 82,835,376 bytes, SHA-256
+`97611db6fa36830f9fefa2c04a0ccc69e2331af58ac5feeec0a99f6aab0ca325`.
+It matched the GNU build inventory and downloaded the same ten files.
+All offline install and recovery cases, the 59 sessions, the size
+limits and depth observations matched. Terminal cancellation, per-ID
+queries and highlighting, mixed projects, missing providers and burst
+behavior also passed. Each binary restored all seven packages into a
+fresh profile. The other binary read them, returned the 28 expected
+query results and removed the files. Both directions passed.
+
+## Integration with main
+
+[Computer #1561](https://github.com/wjhuang88/talos/pull/1561) advanced
+main to `472b986a0`. Integration `f0960d107` retained both additions
+to the lessons file and both sets of architecture and SDK changes.
+We compared both sets of additions and deletions with the originals.
+The 24-file language change was intact, including the identical source
+patch. The root README files match the new main. The earlier size and
+timing comparisons above use matching controls before this integration.
+
+On the integrated revision `./scripts/release_preflight.sh` passed
+with the pinned toolchain. The 185 unfiltered test summaries contained
+6,526 passes, no failures and one existing Git fixture reserved for its
+parent test. Three filtered subprocess runs passed separately. Formatting,
+workspace check and Clippy, SDK and SQLite fixtures and both governance
+checks passed. Two prior Search intake warnings remain.
+
+The integrated CLI passed the public consumer suite and the same three
+MSVC cross-checks. The GNU release, reduced and installed binaries were
+identical. We compared the CLI with a fresh build of the same main
+revision without E1, using the release commands above.
+
+| Host | Bytes | SHA-256 |
+|---|---:|---|
+| GNU before E1, `472b986a0` | 104,324,216 | `da96397b485ef4707f32197ef6cedbf7c0f0db19267f320469f9417b4377d4ba` |
+| GNU standalone, `f0960d107` | 82,970,744 | `07669981ec545340568d189efd66a4db321dcb9a922e50905146a941b0a2dcec` |
+| Static musl standalone, `f0960d107` | 83,097,520 | `aafe2669c898aaacc2a56562893c8fbdf273ddd7852a0ef0b03f40beee3c2d33` |
+
+The GNU executable shrank by 21,353,472 bytes (20.47%). With the seven
+archives it occupies 86,653,860 bytes, 17,670,356 below baseline.
+
+The 43 native references on `472b986a0` matched the originals exactly.
+A further 16 sessions with that older host and the integrated CLI
+covered 113 tool calls and 83 guest dispatches. Both retained the saved
+files. With only loopback available the integrated GNU CLI repeated
+the 59 sessions, all complete and partial group checks, size and depth
+observations and the terminal checks.
