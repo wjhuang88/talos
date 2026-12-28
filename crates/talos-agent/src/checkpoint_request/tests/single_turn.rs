@@ -366,6 +366,82 @@ async fn growing_loop_extends_the_prior_even_when_older_batches_would_fit() {
 }
 
 #[tokio::test]
+async fn sparse_extension_keeps_both_old_and_current_batches_after_a_large_jump() {
+    let (agent, _) = fixture(None);
+    let limit = 36_500;
+    let mut raw = vec![];
+    for turn in 0..10 {
+        raw.push(Message::User {
+            content: if turn == 0 { "start" } else { "old" }.into(),
+        });
+        if turn > 0 {
+            raw.extend(((turn - 1) * 40..turn * 40).flat_map(|i| batch(i, 76)));
+        }
+        raw.push(Message::Assistant {
+            content: "done".into(),
+            tool_calls: vec![],
+            reasoning: None,
+        });
+    }
+    let start = raw.len();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut source = HistorySource::bind_content_until(7, start as u64, &raw, deadline)
+        .await
+        .expect("old history");
+    raw.push(Message::User {
+        content: "current task".into(),
+    });
+    raw.extend(batch(360, 1800));
+    raw.extend(batch(361, 1800));
+    let private = PrivateTokens::default();
+    let mut previous = Vec::new();
+    for round in 0..2 {
+        if round == 1 {
+            raw.extend(batch(362, 20_000));
+        }
+        assert!(source.bind_continuation(&raw, start).await);
+        if round == 1 {
+            let mut manual = plan(&agent, &raw);
+            let ManualCheckpointResult::Candidate {
+                projection,
+                before,
+                after,
+                ..
+            } = agent
+                .prepare_manual_checkpoint(&mut manual, limit, &private, &source, deadline)
+                .await
+            else {
+                panic!("manual extension")
+            };
+            assert!(before > limit && after <= limit);
+            assert!(projection.covered.len() > previous.len());
+            assert!(previous.iter().all(|i| projection.covered.contains(i)));
+        }
+        let sealed = agent
+            .seal_observed_request_plan(
+                plan(&agent, &raw),
+                Some(limit),
+                &private,
+                Some(&source),
+                None,
+            )
+            .await
+            .expect("both folds must fit");
+        assert_eq!(sealed.omitted_tool_exchanges, 0);
+        assert!(sealed.estimated_tokens <= limit);
+        assert!(sealed.messages.ends_with(&raw[raw.len() - 3..]));
+        let cache = agent.checkpoint_projection_state.lock().expect("cache");
+        let projection = cache.as_ref().expect("installed");
+        assert!(projection.covered[projection.prefix_len] < start);
+        assert!(projection.covered.contains(&(start + 1)));
+        assert!(projection.covered.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(projection.covered.len() > previous.len());
+        assert!(previous.iter().all(|i| projection.covered.contains(i)));
+        previous.clone_from(&projection.covered);
+    }
+}
+
+#[tokio::test]
 async fn invalid_replacement_preserves_prior_and_limits_retries_and_omissions() {
     let (agent, provider) = fixture(Some(1));
     let private = PrivateTokens::default();

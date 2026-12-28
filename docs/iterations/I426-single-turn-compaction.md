@@ -78,7 +78,7 @@ or synthetic models. These checks exercise behavior and persistence. They
 do not measure live model quality or provider billing.
 
 - **A and B** — `cargo test --locked -p talos-agent -p talos-runtime --lib -- checkpoint request_plan compaction::source ordinary_auto prepared_execution execution_ledger single_turn_compaction`
-  passed 182 Agent and 9 Runtime tests. The SDK cases crossed 36,500
+  passed 183 Agent and 9 Runtime tests. The SDK cases crossed 36,500
   tokens in both reported orders and completed the 86th request without
   omissions. The longer run applied multiple checkpoints during 201
   successful calls. Resending the completed write produced an error with
@@ -92,6 +92,13 @@ do not measure live model quality or provider billing.
   binding. Invalid replacement retains the verified view. Tests count
   suppression, the 64-omission ceiling, insufficient capacity and rejection
   of interior submissions and discovery. The older 50-turn restart test passed.
+- **Review correction** — a prior checkpoint spanning old and current
+  exchanges could lose the current batches when extending it. With 360
+  older parallel batches, the second request failed at 44,631 / 36,500.
+  The planner now accounts for every verified prior position once before
+  selecting additional batches. The regression checks both manual and
+  automatic extension, full retention of the prior set, ordered unique
+  sources and zero omissions in the sealed requests.
 - **C** — `cargo build --locked -p talos-cli --bin talos` followed by
   `python3 scripts/test_compact_cli.py "$CARGO_TARGET_DIR/debug/talos"`
   with and without `--tui`. Each mode reached `LOCAL_READ_TURN_OK` after

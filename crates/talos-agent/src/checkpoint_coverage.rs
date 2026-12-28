@@ -128,25 +128,31 @@ impl Agent {
                 .position(|m| matches!(m, Message::User { .. } | Message::Multimodal { .. }))
                 .map(|i| i + split)
         {
-            // Preserve the recent window for short turns. Continue an
-            // existing sparse fold where it started, even if pressure rose
-            // since its installation. Only reach further back if necessary.
+            // The verified view may span disjoint parts of several turns.
+            // Charge its savings exactly once, before applying a stop threshold.
+            let retained = &previous[previous.partition_point(|&i| i < split)..];
+            for &index in retained {
+                tokio::task::consume_budget().await;
+                if Instant::now() >= deadline {
+                    return Err(Skip::SourceUnavailable);
+                }
+                remaining = remaining
+                    .saturating_sub(estimator.estimate(std::slice::from_ref(&messages[index])));
+                indices.push(index);
+            }
+            // Extend the current loop first. Keep earlier short turns intact
+            // when the historical prefix leaves enough room for dispatch.
             let after_reply = messages
                 .iter()
                 .rposition(
                     |m| matches!(m, Message::Assistant { tool_calls, .. } if tool_calls.is_empty()),
                 )
                 .map_or(0, |i| i + 1);
-            let start = previous
-                .iter()
-                .copied()
-                .find(|&i| i >= split)
-                .unwrap_or(if prefix_len == 0 {
-                    task + 1
-                } else {
-                    after_reply
-                })
-                .max(task + 1);
+            let start = if prefix_len == 0 {
+                task + 1
+            } else {
+                after_reply.max(task + 1)
+            };
             let batches = removable_tool_exchanges(messages)
                 .filter(|r| r.start >= start)
                 .chain(
@@ -161,6 +167,9 @@ impl Agent {
                 let threshold = if range.start < start { limit } else { target };
                 if estimate(remaining.saturating_add(reserve)) <= threshold {
                     break;
+                }
+                if retained.binary_search(&range.start).is_ok() {
+                    continue;
                 }
                 if range.clone().any(|index| {
                     source
