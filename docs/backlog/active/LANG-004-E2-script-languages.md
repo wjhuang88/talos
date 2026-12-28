@@ -1,6 +1,6 @@
 # LANG-004-E2 Separate analysis packages for Bash, PowerShell, Lua, PHP and Ruby
 
-Status: Ready
+Status: In Progress
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I431](../../iterations/I431-script-languages.md)
@@ -9,20 +9,20 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E2 separate Bash, PowerShell, Lua, PHP and Ruby grammars from the standalone CLI |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Governance draft only. |
+| Governance Claim PR | #1572 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer directed continued retirement under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Verify the installed merge per language and record its commit. Leave #616 and plugin #197 open. |
 
-Both claim and activation take effect only on the reviewed merge into main.
+Both claim and activation take effect only on the reviewed [#1572](https://github.com/wjhuang88/talos/pull/1572) merge into main.
 
 ## User outcome
 

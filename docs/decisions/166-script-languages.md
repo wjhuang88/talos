@@ -1,6 +1,6 @@
 # ADR-166 Separate distribution for script language analysis
 
-Proposed for [LANG-004-E2](../backlog/active/LANG-004-E2-script-languages.md)
+Accepted on merge of [#1572](https://github.com/wjhuang88/talos/pull/1572) for [LANG-004-E2](../backlog/active/LANG-004-E2-script-languages.md)
 and [I431](../iterations/I431-script-languages.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context
