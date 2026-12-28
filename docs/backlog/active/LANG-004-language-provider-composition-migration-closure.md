@@ -33,13 +33,21 @@
 
 The [producer handoff](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
 and [host verification](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
-qualify Go for a separate trial. [LANG-004-D](LANG-004-D-go.md) owns the
-first retirement under [ADR-163](../../decisions/163-go-language-distribution.md)
-and [I425](../../iterations/I425-go.md) under [#1549](https://github.com/wjhuang88/talos/pull/1549).
-The [standalone CLI candidate](../../iterations/I425-go.md#c-build-and-recovery-controls)
-is in Review. Embedded hosts retain native Go.
-The other 20 new direct grammars and the two preview languages remain
-built in. YAML remains detection only. Keep #616 and plugin #197 open.
+led to [ADR-163](../../decisions/163-go-language-distribution.md) and
+[claim #1549](https://github.com/wjhuang88/talos/pull/1549).
+[LANG-004-D](LANG-004-D-go.md) completed the Go pilot in
+[#1556](https://github.com/wjhuang88/talos/pull/1556) at `731b9f468`.
+The [I425 measurements](../../iterations/I425-go.md#c-build-and-recovery-controls)
+show a 204,160-byte reduction for the standalone GNU CLI and a
+186,621-byte increase over baseline once the package is installed.
+The [compatibility option](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds),
+Desktop and existing SDK host features retain native Go.
+
+The other 20 languages with released guests and both preview languages
+keep their built-in grammars. YAML remains detection only. LANG-004-E
+covers the remaining decisions and LANG-004-F the final matrix. Keep #616 and
+[plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
+open, including the query and embedded capture limitations.
 
 ## Coordination for the remaining languages
 

@@ -1,6 +1,6 @@
 # LANG-004-D Use a separate Go language package
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I425](../../iterations/I425-go.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-D direct Go installation, recovery, partial directory results and standalone CLI grammar retirement |
@@ -17,10 +17,10 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1549 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-28 the maintainer directed continuation of the proposed Go pilot, separate claim and implementation PRs alongside active work. Record independent Agent reviews and the delegated merge decision separately on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized the Go pilot. See the [independent Agent review](https://github.com/wjhuang88/talos/pull/1556#issuecomment-8143659368), [integration review](https://github.com/wjhuang88/talos/pull/1556#issuecomment-8144797802) and separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1556#issuecomment-8144985363). |
+| Implementation PR | #1556 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Require verified host behavior and a reachable implementation commit before closeout. Keep both migration trackers open. |
+| Handoff / Release Condition | Go delivery verified on main. Further grammar decisions stay with #616 and plugin #197. No Talos release. |
 
 The claim and activation took effect when [#1549](https://github.com/wjhuang88/talos/pull/1549) merged into main.
 
@@ -81,3 +81,15 @@ for the native compatibility option and [offline recovery](../../reference/LANGU
 for the exact download. The standalone CLI keeps 22 built-in grammars.
 One unassigned Go file can now produce an omission alongside successful
 directory results. Keep embedded captures and ambiguous nulls with #616.
+
+## Acceptance on main
+
+Completion Commit: 731b9f468c5592ab14bcbfc41a705f00bd3c8c49
+
+[Implementation #1556](https://github.com/wjhuang88/talos/pull/1556) and the
+[verified merge](../../iterations/I425-go.md#verified-merge) cover all
+five rows for Go. Users can install or restore the pinned guest and
+restart to change providers. Without a Go provider, standalone builds
+retain source text and successful results from other languages.
+The download adds more bytes than the CLI saves. The measured first-use
+cost, query limits and rollback paths are in I425.
