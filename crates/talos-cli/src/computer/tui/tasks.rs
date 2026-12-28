@@ -1,0 +1,158 @@
+//! Map shared task events to private TUI surfaces only.
+use super::{
+    Binding, CLEANUP, ComputerTasks, Mode, Operation, RECOVERY, SelectionError, SessionUi, Slot,
+    TipKind, UiOutput, operation,
+};
+use anyhow::{Result, ensure};
+use std::sync::Arc;
+use talos_core::computer::{ComputerIntent, ComputerOperation};
+use talos_tools::computer_host::local::{ComputerEvent, ComputerTarget};
+use talos_tui::computer::TaskUpdate;
+use tokio::sync::{mpsc, watch};
+
+fn identity(app: &ComputerTarget) -> String {
+    format!("PID {}  {:?}", app.pid, app.executable)
+}
+
+impl SessionUi {
+    fn task_event(&self, event: ComputerEvent) -> Option<()> {
+        match event {
+            ComputerEvent::Choose { candidates, reply } => self
+                .updates
+                .try_send(TaskUpdate::Pick(
+                    candidates.iter().map(identity).collect(),
+                    reply,
+                ))
+                .ok(),
+            ComputerEvent::Access {
+                target,
+                intent,
+                approve,
+            } => {
+                let scope = match intent {
+                    ComputerIntent::Inspect => "Inspect only. No changes allowed.",
+                    ComputerIntent::Replace => {
+                        "Locate the only editable control. Each overwrite requires separate confirmation."
+                    }
+                };
+                let review = format!(
+                    "{}\nAllow this task to inspect this application?\n{scope}\nFor up to 10 minutes, list windows and editable control IDs without further prompts. No screenshots or text readback. OS accessibility is separate.\nCheck the process independently. Esc to decline.",
+                    identity(&target)
+                );
+                self.operations
+                    .try_send(Operation {
+                        review,
+                        replacement: None,
+                        approve,
+                    })
+                    .ok()
+            }
+            ComputerEvent::Replace {
+                target,
+                request,
+                approve,
+            } => {
+                let (effect, text) = operation(&request)?;
+                let ComputerOperation::SetValue { value, .. } = request.into_operation() else {
+                    return None;
+                };
+                let review = format!(
+                    "{}\nOne window and one editable control. {effect}\nExact request\n{text}\nAllow this overwrite once?",
+                    identity(&target)
+                );
+                self.operations
+                    .try_send(Operation {
+                        review,
+                        replacement: Some(value),
+                        approve,
+                    })
+                    .ok()
+            }
+            ComputerEvent::Activity {
+                target,
+                action,
+                stop,
+            } => {
+                let name = target.executable.file_name()?.to_string_lossy();
+                self.updates
+                    .try_send(TaskUpdate::Activity {
+                        label: format!("{action}  |  {name} (PID {})", target.pid),
+                        stop: Box::new(move || stop.cancel()),
+                    })
+                    .ok()
+            }
+            ComputerEvent::Idle => self.updates.try_send(TaskUpdate::Idle).ok(),
+            ComputerEvent::Notice(text) => self
+                .notices
+                .send(UiOutput::Tip {
+                    text: text.into(),
+                    kind: TipKind::Error,
+                })
+                .ok(),
+            _ => None,
+        }
+    }
+}
+
+impl Binding {
+    pub(super) fn setup(
+        &self,
+        tool: ComputerTasks,
+        mut events: mpsc::Receiver<ComputerEvent>,
+        info: String,
+        ui: SessionUi,
+        deadline: tokio::time::Instant,
+    ) -> Result<()> {
+        let mut slot = self.slot.lock().map_err(|_| anyhow::anyhow!(CLEANUP))?;
+        ensure!(
+            slot.is_none()
+                && !self.retired.is_cancelled()
+                && !ui.unsafe_cleanup.is_cancelled()
+                && !ui.operations.is_closed()
+                && !ui.updates.is_closed()
+                && tokio::time::Instant::now() < deadline,
+            "Computer unavailable"
+        );
+        let tool = Arc::new(tool);
+        let stop = self.retired.child_token();
+        let (finished, receipt) = watch::channel(None);
+        *slot = Some(Slot {
+            info,
+            mode: Mode::Tasks(Arc::downgrade(&tool)),
+            stop: stop.clone(),
+            finished: receipt,
+        });
+        let cleanup = ui.unsafe_cleanup.clone().drop_guard();
+        let revoke = stop.clone().drop_guard();
+        tokio::spawn(async move {
+            while tool.available() {
+                tokio::select! {
+                    biased;
+                    () = stop.cancelled() => break,
+                    () = ui.updates.closed() => break,
+                    () = ui.operations.closed() => break,
+                    event = events.recv() => {
+                        if event.and_then(|event| ui.task_event(event)).is_none() { break; }
+                    }
+                }
+            }
+            drop(revoke);
+            let outcome = match tool.shutdown().await {
+                Ok(()) => Ok(()),
+                Err(SelectionError::Pending) => Err(RECOVERY),
+                Err(_) => Err(CLEANUP),
+            };
+            if outcome != Err(CLEANUP) {
+                cleanup.disarm();
+            } else {
+                drop(cleanup);
+            }
+            if let Err(text) = outcome {
+                let _ = ui.task_event(ComputerEvent::Notice(text));
+            }
+            let _ = ui.task_event(ComputerEvent::Idle);
+            finished.send_replace(Some(outcome));
+        });
+        Ok(())
+    }
+}

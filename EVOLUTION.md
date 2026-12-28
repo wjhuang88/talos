@@ -5,6 +5,16 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Test withdrawal before and after the host signals cancellation
+
+- In [I427](docs/iterations/I427-computer-tasks.md#review-corrections),
+  an SDK host panic during withdrawal could leave a shutdown plan without
+  a driver. Catching the panic alone still left a pending approval waiting
+  for the same host to cancel it.
+- Keep an independent cancellation signal and preserve failure in the
+  shared shutdown report. The [SDK regressions](crates/talos-runtime/tests/i427_computer_tasks.rs)
+  exercise both orders, a joining caller and steering during approval.
+
 ## 2026-12-28 - Check grammar features on the shipped binary
 
 - [I425](docs/iterations/I425-go.md#c-build-and-recovery-controls) removed native Go

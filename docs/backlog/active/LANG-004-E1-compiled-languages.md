@@ -1,0 +1,71 @@
+# LANG-004-E1 Separate packages for C, C++, Java, Kotlin, C#, Dart and Swift
+
+Status: In Progress
+
+Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
+· [#616](https://github.com/wjhuang88/talos/issues/616) · [I429](../../iterations/I429-compiled-languages.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | LANG-004-E1 separate C and C++ and five application language grammars from the standalone CLI |
+| Claimed At | 2026-12-28 |
+| Source Issue | #616 |
+| Governance Claim PR | #1565 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer directed continued retirement under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-28 |
+| Handoff / Release Condition | Verify each selected language on main and record the implementation commit. Keep #616 and plugin #197 open. |
+
+Both claim and activation take effect only on the reviewed [#1565](https://github.com/wjhuang88/talos/pull/1565) merge into main.
+
+## User outcome
+
+A standalone CLI or TUI user can install just the language they need,
+use it offline and restore it from the same release. Each language keeps
+its own file routing and selection. Native builds remain available to
+users who need larger input limits or embedded parsing.
+
+## Required reads
+
+- [Go pilot](LANG-004-D-go.md#acceptance-on-main), [distribution policy](../../decisions/076-language-provider-default-distribution-policy.md),
+  [direct releases](../../decisions/153-direct-releases.md), [Go decision](../../decisions/163-go-language-distribution.md)
+  and [this decision](../../decisions/165-compiled-languages.md).
+- [TUI routing](../../decisions/121-explicit-language-routing.md),
+  [CLI routing](../../decisions/122-cli-language-routing.md) and
+  [build inventory](../../decisions/123-language-capabilities.md).
+- [Public release receipt](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
+  and [host controls](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311).
+
+## Acceptance
+
+1. Accept each canonical name for direct add, list, remove and offline
+   restore. Check the pinned archive before extraction and its sole
+   module before use. Refuse alias, signed, wrong-package, corrupt,
+   linked, excluded, cancelled and competing writes. Retain good files,
+   existing previews, Go and unrelated selections.
+2. Exercise the private terminal panel, including skip, retry and
+   confirmation. Verify offline restart, opt-out, explicit precedence,
+   lazy activation, permission denial without dispatch and no fallback
+   after a failed call. Check upgrade and downgrade on one profile.
+3. Compare both groups separately against native fixtures. Check C
+   headers and C++ headers, Kotlin scripts, C# aliases, type and member
+   queries, import syntax and every recognized extension. Verify real
+   highlighting, four symbol operations, dispatch identity and retained
+   limitations per ID. Cover mixed projects in print, pipe, inline,
+   RPC and TUI. Preserve text, unrelated results and one final omission
+   notice on missing or rejected input.
+4. Check default, reduced, optimized, compatibility and combined builds,
+   Desktop and SDK. Verify grammar removal and explicit native recovery
+   independently per ID. Record static size deltas, package and module
+   sizes, installed footprint and first use. Keep any failed retirement
+   on its prior native path pending a reviewed decision.
+5. Update [downloads](../../reference/LANGUAGE-DOWNLOAD.md),
+   [local management](../../reference/LOCAL-BUNDLES.md) and
+   [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
+   with actual commands and limits. Keep remaining decisions with #616.

@@ -1,6 +1,6 @@
 # COMPUTER-006 Computer access for a task in ordinary chat
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 Source: [GitHub Issue #1546](https://github.com/wjhuang88/talos/issues/1546)
 
@@ -22,7 +22,7 @@ the message. A Rust host can offer the same interaction.
 | Governance Claim PR | #1555 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
-| Implementation PR | Not started |
+| Implementation PR | #1561 |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
 
@@ -65,6 +65,23 @@ vision, global input, navigation, voice, Desktop UI or release work.
 Update both READMEs, the [operator guide](../../reference/COMPUTER.md),
 [SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md) and architecture.
 This Story retains incomplete acceptance until verified closeout.
+
+## Review on 2026-12-28
+
+Claim #1555 took effect at `ba196b881`. The opt-in route is available in
+the implementation worktree. [I427](../../iterations/I427-computer-tasks.md#local-acceptance)
+records the installed TUI and external Rust checks for all five rows.
+Both clients used one application decision and one confirmation for a
+single edit. A task write requires one window and one editable control
+because the helper returns opaque identities. See the [operator procedure](../../reference/COMPUTER.md#ask-in-ordinary-chat)
+and [SDK events](../../reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task).
+Keep #1546 open for the remaining gates, merge and verification on main.
+Interactive evidence covers Linux x86_64 GNU only. No release.
+
+[Implementation #1561](https://github.com/wjhuang88/talos/pull/1561)
+remains in review after the [first review corrections](../../iterations/I427-computer-tasks.md#review-corrections).
+The new regressions exercise ordinary tools during a correction or
+graceful shutdown and a failing SDK host during withdrawal.
 
 ## Required reads
 

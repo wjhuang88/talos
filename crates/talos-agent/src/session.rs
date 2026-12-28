@@ -71,6 +71,7 @@ const MAX_RECENT_ITEM_IDS: usize = 4096;
 
 #[derive(Debug, Clone)]
 struct ActiveStructuredTurn {
+    computer: crate::computer_task::Control,
     submission_id: String,
     receipt_id: String,
     session_generation: u64,
@@ -958,6 +959,7 @@ impl AppServerSession {
                 }
                 op = self.sq_rx.recv(), if !shutting_down => {
                     let Some(op) = op else {
+                        if let Some(turn) = &current_structured { turn.computer.interrupt(); }
                         self.background_jobs.invalidate_completions();
                         if background_preparation.take().is_some()
                             && let Some(admission) = &self.runtime_admission
@@ -1137,6 +1139,7 @@ impl AppServerSession {
                             self.reconcile_submission(&submission, receipt_tx.as_ref());
                         }
                         SessionOp::Interrupt => {
+                            if let Some(turn) = &current_structured { turn.computer.interrupt(); }
                             self.background_jobs.invalidate_completions();
                             compact.cancel(self);
                             if let Some(token) = &cancel_token {
@@ -1157,6 +1160,7 @@ impl AppServerSession {
                                     || current_completion.as_ref().is_some_and(|(_, active)| *active == turn_id));
                             if matches && let Some(token) = &cancel_token {
                                 resume_user_after_cancel = true;
+                                if let Some(turn) = &current_structured { turn.computer.interrupt(); }
                                 token.cancel();
                             }
                         }
@@ -1327,6 +1331,7 @@ impl AppServerSession {
                             }
                         }
                         SessionOp::Shutdown => {
+                            if let Some(turn) = &current_structured { turn.computer.interrupt(); }
                             self.background_jobs.invalidate_completions();
                             shutting_down = true;
                             compact.cancel(self);
@@ -1492,6 +1497,7 @@ impl AppServerSession {
             return None;
         }
         let active = ActiveStructuredTurn {
+            computer: current.computer.clone(),
             submission_id: submission.id.clone(),
             receipt_id: record.receipt_id.clone(),
             session_generation: self.session_generation,
@@ -1671,6 +1677,11 @@ impl AppServerSession {
                 return Err(UnstartedOutcome::Retained);
             }
             let active = ActiveStructuredTurn {
+                computer: self
+                    .runtime_admission
+                    .as_ref()
+                    .map(|control| control.computer())
+                    .unwrap_or_default(),
                 submission_id: submission.id.clone(),
                 receipt_id: record.receipt_id,
                 session_generation: self.session_generation,
@@ -1965,6 +1976,12 @@ impl AppServerSession {
         token: CancellationToken,
         structured: Option<ActiveStructuredTurn>,
     ) -> StartedTurn {
+        let mut prepared = prepared;
+        // Scheduled work and background completions have no live user submission.
+        prepared.computer_control = structured
+            .as_ref()
+            .filter(|turn| turn.source == SubmissionSource::User)
+            .map(|turn| turn.computer.clone());
         let sequence = Arc::new(AtomicU64::new(1));
         let token_clone = token.clone();
         let agent = self.agent.clone();

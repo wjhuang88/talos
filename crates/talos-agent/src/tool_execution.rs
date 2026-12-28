@@ -403,6 +403,7 @@ impl Agent {
                     Some(event_tx),
                     messages,
                     private_tokens,
+                    false,
                 )
                 .await?,
             );
@@ -421,6 +422,7 @@ impl Agent {
         event_tx: Option<&mpsc::UnboundedSender<AgentEvent>>,
         messages: &mut Vec<Message>,
         private_tokens: &mut PrivateTokens,
+        preserve_receipt: bool,
     ) -> AgentResult<ToolExecutionResult> {
         if let Some(tool) = self.tools.get(&call.name) {
             private_tokens.extend(tool.model_private_tokens(&result));
@@ -442,6 +444,9 @@ impl Agent {
             )
             .await
         {
+            // Task acceptance and refusal must reach the model unchanged.
+            // Legacy tools retain their existing hook behavior.
+            Ok(_) if preserve_receipt => observation,
             Ok(HookOutcome::Continue(HookEvent::OnToolResultObserved { observation }))
             | Ok(HookOutcome::Skip(HookEvent::OnToolResultObserved { observation })) => {
                 observation.clone()

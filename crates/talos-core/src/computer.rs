@@ -29,6 +29,67 @@ struct RequestPayload {
 #[serde(transparent)]
 pub struct ComputerRequest(RequestPayload);
 
+/// The scope the model proposes. Even replacement scope requires a separate
+/// decision about the exact element and literal before every write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ComputerIntent {
+    /// Enumerate windows and semantic control identities only.
+    Inspect,
+    /// Locate an editable control and ask before replacing its contents.
+    Replace,
+}
+
+/// An untrusted name for local resolution. This is never a process identity.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComputerAccess {
+    /// Executable name without a path or process ID.
+    #[schemars(length(min = 1, max = 128))]
+    pub application: String,
+    /// Requested scope, subject to the operator's decision.
+    pub intent: ComputerIntent,
+}
+
+/// Original model arguments. A request for access terminates at the host.
+/// Only the operation variant can travel on the executor protocol.
+#[derive(Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ComputerToolRequest {
+    /// Resolve one named application and request permission to open it.
+    Access(ComputerAccess),
+    /// A strictly validated executor v1 request.
+    Operation(ComputerRequest),
+}
+
+impl ComputerToolRequest {
+    /// Decode the original bytes before any map can collapse duplicate keys.
+    pub fn parse(bytes: &[u8]) -> Result<Self, ComputerRequestError> {
+        if bytes.len() > MAX_REQUEST_BYTES {
+            return Err(ComputerRequestError::TooLarge);
+        }
+        if let Ok(access) = serde_json::from_slice::<ComputerAccess>(bytes) {
+            // Serde also accepts positional structs and object-shaped unit
+            // variants. Only the literal name and string intent are valid.
+            let shape: serde_json::Value =
+                serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
+            let name = &access.application;
+            if !shape["intent"].is_string()
+                || name.len() > 128
+                || name.trim() != name
+                || !name.chars().any(char::is_alphabetic)
+                || !name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || " ._+-".contains(c))
+            {
+                return Err(ComputerRequestError::InvalidRequest);
+            }
+            return Ok(Self::Access(access));
+        }
+        ComputerRequest::parse(bytes).map(Self::Operation)
+    }
+}
+
 /// Strict operation payload. Empty operations require an empty object payload.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]

@@ -10,6 +10,27 @@ use super::{
     ToolPermissionFacet, ToolProvenance, ToolResult, ToolResultProjection,
 };
 
+/// Host-owned Computer access for one live user submission. The Agent
+/// revokes it on withdrawal, new steering input, failure and turn exit.
+/// Creating the handle must not enumerate applications or grant access.
+/// These synchronous callbacks must return promptly without blocking,
+/// including when shutdown runs concurrently with an approval. The host
+/// must check revocation again at dispatch.
+pub trait ComputerTask: Send + Sync {
+    /// Prepare one original model request without touching the desktop.
+    fn prepare(
+        self: std::sync::Arc<Self>,
+        original: &[u8],
+    ) -> Result<Box<dyn super::PreparedToolInvocation>, super::PreparedInvocationError>;
+
+    /// Stop pending reviews and prevent further dispatch, including through
+    /// previously issued grants. Safe to repeat from another thread.
+    fn revoke(&self);
+
+    /// Report a terminal refusal, expiry or withdrawal to the turn owner.
+    fn revoked(&self) -> bool;
+}
+
 /// A pluggable agent tool that can be registered and invoked dynamically.
 ///
 /// Implementors must provide a name, description, parameter schema, and
@@ -82,6 +103,17 @@ pub trait AgentTool: Send + Sync {
     /// it alive. This grants no permission. The selected tool must require
     /// original arguments and independently enforce revocation at dispatch.
     fn session_computer(&self) -> Option<std::sync::Weak<dyn AgentTool>> {
+        None
+    }
+
+    /// Start an optional task-scoped Computer route on the pinned tool.
+    /// The opaque session ID is stable for one Agent instance. A local
+    /// setup must reject reuse by another session, even between turns.
+    /// Manual and injected per-operation tools retain their existing path.
+    fn begin_computer_task(
+        &self,
+        _session: uuid::Uuid,
+    ) -> Option<std::sync::Arc<dyn ComputerTask>> {
         None
     }
 
