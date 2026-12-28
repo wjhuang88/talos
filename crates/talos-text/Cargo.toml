@@ -11,12 +11,23 @@ rust-version.workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-arborium = { version = "2.18.2", default-features = false, optional = true, features = ["lang-rust", "lang-python", "lang-typescript", "lang-javascript", "lang-java", "lang-c", "lang-cpp", "lang-c-sharp", "lang-bash", "lang-sql", "lang-powershell", "lang-lua", "lang-dart", "lang-html", "lang-css", "lang-json", "lang-toml", "lang-markdown", "lang-ruby", "lang-php", "lang-kotlin", "lang-swift"] }
+arborium = { version = "2.18.2", default-features = false, optional = true, features = ["lang-rust", "lang-python", "lang-typescript", "lang-javascript", "lang-bash", "lang-sql", "lang-powershell", "lang-lua", "lang-html", "lang-css", "lang-json", "lang-toml", "lang-markdown", "lang-ruby", "lang-php"] }
 
 [features]
 code-intelligence = ["dep:arborium"]
-# Explicit native compatibility for hosts without CLI package selection (ADR-163).
+# Explicit native compatibility for hosts without CLI package selection (ADR-163, ADR-165).
 builtin-go = ["code-intelligence", "arborium/lang-go"]
+builtin-c = ["code-intelligence", "arborium/lang-c"]
+builtin-cpp = ["code-intelligence", "arborium/lang-cpp"]
+builtin-java = ["code-intelligence", "arborium/lang-java"]
+builtin-kotlin = ["code-intelligence", "arborium/lang-kotlin"]
+builtin-c-sharp = ["code-intelligence", "arborium/lang-c-sharp"]
+builtin-dart = ["code-intelligence", "arborium/lang-dart"]
+builtin-swift = ["code-intelligence", "arborium/lang-swift"]
+builtin-compat = [
+    "builtin-go", "builtin-c", "builtin-cpp", "builtin-java",
+    "builtin-kotlin", "builtin-c-sharp", "builtin-dart", "builtin-swift",
+]
 wasm-provider = ["dep:wasmtime"]
 
 [dependencies.wasmtime]

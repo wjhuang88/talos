@@ -12,10 +12,10 @@ rust-version.workspace = true
 default = []
 bundle-discovery = ["talos-plugin/signed-bundles"]
 managed-languages = ["bundle-discovery", "shared-composition", "language-provider"]
-# The CLI needs tool construction only. Preserve native Go for existing SDK and Desktop hosts.
+# The CLI needs tool construction only. Preserve native grammars for existing SDK and Desktop hosts.
 tool-composition = ["dep:talos-tools", "dep:talos-text"]
-shared-composition = ["tool-composition", "talos-text/builtin-go"]
-language-provider = ["dep:talos-text", "talos-text/builtin-go", "talos-plugin/wasm", "talos-plugin/code-intelligence"]
+shared-composition = ["tool-composition", "talos-text/builtin-compat"]
+language-provider = ["dep:talos-text", "talos-text/builtin-compat", "talos-plugin/wasm", "talos-plugin/code-intelligence"]
 # Optional STORE-002 E local-default domain composition; no product or SDK default change.
 notebook = ["dep:talos-memory"]
 local-storage = ["notebook", "talos-memory/sqlite", "dep:talos-evolution", "dep:talos-exploration"]

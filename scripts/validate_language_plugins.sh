@@ -14,14 +14,17 @@ profile=$(cd "$profile" && pwd -P)
 export TALOS_DIRECT_TEST_ROOT="$profile"
 cargo build --locked -p talos-cli --bin talos
 talos="${CARGO_TARGET_DIR:-target}/debug/talos"
-# A workspace build can share native Go with Desktop. Check the standalone binary.
+# A workspace build can share native grammars with Desktop. Check the standalone binary.
+pinned=(go c cpp java kotlin c-sharp dart swift)
 HOME="$profile" PATH="" "$talos" diagnostics languages > "$profile/build.txt"
-grep -E '^language\.go[[:space:]]+go[[:space:]]+-[[:space:]]+no[[:space:]]+talos-language-go$' "$profile/build.txt"
+for language in "${pinned[@]}"; do
+  grep -E "^language[.]${language}[[:space:]].*[[:space:]]no[[:space:]]+talos-language-${language}$" "$profile/build.txt"
+done
 test ! -e "$profile/.talos"
 for language in rust python; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
 done
-for language in go c cpp java kotlin c-sharp dart swift; do
+for language in "${pinned[@]}"; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
   file="$profile/.talos/release-languages/$language.tbnd"
   cp "$file" "$profile/backup.tbnd"
