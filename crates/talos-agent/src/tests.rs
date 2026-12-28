@@ -137,6 +137,7 @@ async fn todo_observation_checks_producer_redaction_error_and_preserves_model_by
                 Some(&tx),
                 &mut messages,
                 &mut private,
+                false,
             )
             .await
             .expect("observe");
@@ -565,6 +566,7 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                     talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
                 ),
                 None,
+                None,
             )
             .await;
         assert_eq!(first.output.result.is_error, denied);
@@ -579,6 +581,7 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                         talos_core::tool::BrowserRawArguments::parse_original("{}")
                             .expect("arguments"),
                     ),
+                    None,
                     None,
                 )
                 .await;
@@ -7083,6 +7086,7 @@ async fn checkpoint_receipt_from_live_observation_rejects_tampering_and_same_nam
             Some(&tx),
             &mut messages,
             &mut private,
+            false,
         )
         .await
         .expect("observe actual result");
@@ -7323,6 +7327,7 @@ async fn output_bounds_do_not_trust_names_or_change_original_protocol_results() 
                 Some(&tx),
                 &mut messages,
                 &mut crate::transient_text::PrivateTokens::default(),
+                false,
             )
             .await
             .expect("observe");
@@ -7399,6 +7404,7 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
             Some(&tx),
             &mut messages,
             &mut crate::transient_text::PrivateTokens::default(),
+            false,
         )
         .await
         .expect("observe");

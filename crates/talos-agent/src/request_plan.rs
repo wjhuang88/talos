@@ -129,6 +129,8 @@ pub(crate) struct PreparedSessionTurn {
     pub(super) prompt: crate::TurnPrompt,
     pub(super) active_tool_presentation_policy: ToolPresentationPolicy,
     pub(super) active_tool_definitions: Vec<ToolDefinition>,
+    pub(super) computer_control: Option<crate::computer_task::Control>,
+    pub(super) computer_eligible: bool,
     pub(super) computer: Option<std::sync::Weak<dyn talos_core::tool::AgentTool>>,
     pub(super) active_presented_tool_names: HashSet<String>,
     pub(super) initial_plan: ProviderRequestPlan,
@@ -361,7 +363,10 @@ impl Agent {
         let computer = self
             .tools
             .get("computer")
-            .and_then(|tool| tool.session_computer());
+            .and_then(|tool| tool.session_computer())
+            .or_else(|| self.tools.instance_handle("computer"));
+        let computer_eligible =
+            computer.is_some() && crate::computer_task::actionable(&input_messages);
         let active_tool_presentation_policy = self.tool_presentation_policy.clone();
         let (_, active_tool_definitions, active_presented_tool_names) = describe_presented_tools(
             &self.tools,
@@ -435,6 +440,8 @@ impl Agent {
             active_tool_presentation_policy,
             active_tool_definitions,
             computer,
+            computer_control: Some(Default::default()),
+            computer_eligible,
             active_presented_tool_names,
             initial_plan,
             request_context_limit,

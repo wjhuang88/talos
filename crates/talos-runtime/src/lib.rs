@@ -940,11 +940,11 @@ pub use talos_core::submission::{
 };
 pub use talos_core::tool::{
     AgentTool, AtomicCreateCapability, AuthorizedToolInvocation, BrowserRawArguments,
-    CapabilityProbe, PreparedExecutionOutput, PreparedFailureCode, PreparedInvocationError,
-    PreparedNetworkToolInvocation, PreparedToolInvocation, ProtocolCapabilities,
-    SharedAtomicCreateCapability, ToolAuthorizationScope, ToolBackend, ToolContinuation,
-    ToolExecutionAuthorization, ToolExecutionOutput, ToolFamily, ToolNature, ToolNetworkAuthority,
-    ToolNetworkAuthorizationError, ToolNetworkEndpoint, ToolNetworkManifest,
+    CapabilityProbe, ComputerTask, PreparedExecutionOutput, PreparedFailureCode,
+    PreparedInvocationError, PreparedNetworkToolInvocation, PreparedToolInvocation,
+    ProtocolCapabilities, SharedAtomicCreateCapability, ToolAuthorizationScope, ToolBackend,
+    ToolContinuation, ToolExecutionAuthorization, ToolExecutionOutput, ToolFamily, ToolNature,
+    ToolNetworkAuthority, ToolNetworkAuthorizationError, ToolNetworkEndpoint, ToolNetworkManifest,
     ToolNetworkPreparationError, ToolNetworkScope, ToolPermissionFacet, ToolProtocol,
     ToolProvenance, ToolResourceKind, ToolResult, ToolResultProjection,
 };

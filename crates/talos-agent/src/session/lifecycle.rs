@@ -84,6 +84,7 @@ enum AdmissionPhase {
 
 #[derive(Debug)]
 struct ActiveTurn {
+    computer: crate::computer_task::Control,
     token: CancellationToken,
     interrupt_requested: bool,
 }
@@ -163,8 +164,13 @@ impl RuntimeAdmissionControl {
         let mut state = self.lock();
         match state.phase {
             AdmissionPhase::Open => {
-                let active_at_fence = state.active.is_some();
+                let computer = state.active.as_ref().map(|turn| turn.computer.clone());
+                let active_at_fence = computer.is_some();
                 state.phase = AdmissionPhase::Closing { plan_id, policy };
+                drop(state);
+                if let Some(computer) = computer {
+                    computer.interrupt();
+                }
                 RuntimeAdmissionClose::Accepted { active_at_fence }
             }
             AdmissionPhase::Closing { plan_id, .. } => RuntimeAdmissionClose::Existing { plan_id },
@@ -179,11 +185,20 @@ impl RuntimeAdmissionControl {
             return false;
         }
         state.active = Some(ActiveTurn {
+            computer: Default::default(),
             token,
             interrupt_requested: false,
         });
         state.active_outcome = RuntimeActiveTurnOutcome::Running;
         true
+    }
+
+    pub(super) fn computer(&self) -> crate::computer_task::Control {
+        self.lock()
+            .active
+            .as_ref()
+            .map(|active| active.computer.clone())
+            .unwrap_or_default()
     }
 
     /// Records the actor-owned terminal result and releases the active slot.
@@ -219,7 +234,10 @@ impl RuntimeAdmissionControl {
         let mut state = self.lock();
         if let Some(active) = state.active.as_mut() {
             active.interrupt_requested = true;
+            let computer = active.computer.clone();
             active.token.cancel();
+            drop(state);
+            computer.interrupt();
             true
         } else {
             false

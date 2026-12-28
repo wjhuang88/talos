@@ -443,6 +443,16 @@ impl AppServerSession {
                 return false;
             }
         };
+        if disposition == SubmissionReceiptDisposition::AcceptedPending
+            && submission.source == SubmissionSource::User
+            && matches!(
+                submission.common_kind(),
+                Some(super::SubmissionKind::UserTurn | super::SubmissionKind::SelectedTurn(_))
+            )
+            && let Some(turn) = current
+        {
+            turn.computer.steer(submission.id.clone());
+        }
         self.emit_submission_receipt(&submission, receipt_id, disposition.clone(), receipt_tx);
         match disposition {
             SubmissionReceiptDisposition::AcceptedPending => self.accept_submission(

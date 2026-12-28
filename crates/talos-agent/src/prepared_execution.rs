@@ -44,6 +44,7 @@ impl Agent {
         call: &ToolCall,
         arguments: OriginalArguments,
         computer: Option<&std::sync::Weak<dyn talos_core::tool::AgentTool>>,
+        task: Option<&crate::computer_task::Turn>,
     ) -> talos_core::tool::PreparedExecutionOutput {
         let operation = arguments.operation();
         let Some(tool) = self.tools.get(&call.name) else {
@@ -73,6 +74,9 @@ impl Agent {
                         } else {
                             tool
                         };
+                        if let Some(turn) = task {
+                            return turn.task.clone().prepare(&arguments);
+                        }
                         target.prepare_computer_invocation(&arguments).await
                     }
                 }
