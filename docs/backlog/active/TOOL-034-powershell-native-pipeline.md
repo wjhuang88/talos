@@ -1,0 +1,62 @@
+# TOOL-034 Native output and exit status in PowerShell pipelines
+
+Status: Intake / Unclaimed
+
+Source: [GitHub Issue #1557](https://github.com/wjhuang88/talos/issues/1557)
+
+A Windows user can see garbled native output after a pipeline or stderr
+merge, even when the final PowerShell writers emit valid UTF-8. A shell
+exit of 1 alone cannot establish the child's exit code. This follow-up
+keeps [TOOL-032](TOOL-032-windows-powershell-output.md) closed.
+
+The report compares PowerShell 7.1.7 and 7.7.1 on Linux with controlled
+code pages. The original Windows version, code page and native status
+are unknown. The [foreground script](../../../crates/talos-tools/src/process_boundary/foreground.ps1)
+at `ba196b881` sets the final writers. Native decoding earlier in the
+pipeline still needs a Windows PowerShell 5.1 control.
+
+## Proposed acceptance
+
+1. Given a console-less Windows PowerShell 5.1 foreground tool, compare
+   direct invocation, stderr merge, a pipeline and both together. Use
+   known UTF-8 and legacy bytes, stdout alone and both streams, and
+   native exits 0 and 7. Record version, code page, bytes, pipeline
+   objects and tool results. Measure unmodified shell status separately
+   from any diagnostic probe.
+2. When the encoding is reliable, evaluate an explicit per-call policy.
+   Otherwise document direct `exec` and output continuation. Avoid shared
+   console changes, code-page guesses and attempts to reverse arbitrary
+   decoded text.
+3. Preserve shell success and failure. Report native status separately
+   only when attributable to this invocation. Otherwise mark it unknown.
+   Neither stderr nor a stale `$LASTEXITCODE` determines pipeline success.
+   Preserve the approved command, one execution, cancellation and cleanup.
+
+Keep unresolved evidence here. Future implementation should verify the
+real tool and update the [English](../../../README.md) and
+[Chinese](../../../README.zh-CN.md) user guides. No iteration, design
+choice, permission change or implementation is authorized by this intake.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | Windows foreground PowerShell native pipeline decoding and status reporting |
+| Claimed At | Not applicable |
+| Source Issue | #1557 |
+| Governance Claim PR | Not applicable |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-28 |
+| Handoff / Release Condition | A separate effective claim and activation are required before implementation. |
+
+## Required reads
+
+Read [#1557](https://github.com/wjhuang88/talos/issues/1557),
+[I419](../../iterations/I419-command-utf8.md),
+[ADR-057](../../decisions/057-windows-powershell-process-boundary.md) and
+[ADR-132](../../decisions/132-tool-output-continuation.md).
