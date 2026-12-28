@@ -1,6 +1,6 @@
 # I429 Separate language packages for C, C++, Java, Kotlin, C#, Dart and Swift
 
-> Document status: Active
+> Document status: Review
 
 [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616)
@@ -347,3 +347,26 @@ covered 113 tool calls and 83 guest dispatches. Both retained the saved
 files. With only loopback available the integrated GNU CLI repeated
 the 59 sessions, all complete and partial group checks, size and depth
 observations and the terminal checks.
+
+The integrated musl build repeated the 59 sessions and the offline
+install, recovery, individual terminal, mixed and missing cases.
+GNU and musl again restored, queried and removed each other's seven
+packages. In an additional online run the first GNU `bundle add rust`
+reported cancellation or timeout. The cause is unknown. The unchanged
+suite passed on retry with the original deadlines. Both builds fetched
+all ten expected files with an empty PATH. Seven private terminal
+confirmations on the installed GNU build fetched the expected files
+with zero model requests.
+
+The parallel [I426](https://github.com/wjhuang88/talos/pull/1564)
+and [I427](https://github.com/wjhuang88/talos/pull/1566) closeouts
+changed only documentation and governance. The language patch is
+unchanged and both root README files match main. All six external
+SDK configurations printed their success messages during preflight.
+
+The candidate changes standalone distribution for the seven rows above.
+Keep the other releases, the Rust and Python previews, YAML and the
+final matrix with [#616](https://github.com/wjhuang88/talos/issues/616).
+Next verify CI, obtain independent technical, API and security review
+and check the current target and merge decision. After merge, install
+the reviewed tree and repeat the host checks before closing E1.
