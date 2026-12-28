@@ -1,6 +1,7 @@
 # ADR-162 Notebook scope in the tool description
 
-Proposed for [I422](../iterations/I422-system-prompt.md) and
+Accepted on merge of [#1548](https://github.com/wjhuang88/talos/pull/1548). See
+[I422 verification](../iterations/I422-system-prompt.md#verified-merge) and
 [#1536](https://github.com/wjhuang88/talos/issues/1536).
 
 ## Decision
