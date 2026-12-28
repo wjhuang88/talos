@@ -1,30 +1,13 @@
 # COMPUTER-006 Computer access for a task in ordinary chat
 
-Status: Intake / Unclaimed
+Status: Ready / Unclaimed
 
 Source: [GitHub Issue #1546](https://github.com/wjhuang88/talos/issues/1546)
 
-The request starts in an ordinary Talos TUI conversation. A user asks to
-put meeting notes into an open editor. The host would identify the intended
-application locally, obtain any required approval and continue the original
-request. The same behavior would be available to a Rust SDK host.
-
-## Scope to refine
-
-- Distinguish a request to operate an application from a question about it.
-  Cover unique, ambiguous and absent targets. Keep process identity local.
-- Review task-scoped approval, checks for every action, renewed consent for
-  consequential actions or target changes, and stopping on refusal, loss
-  of the target, user takeover or session change. Avoid replay after an
-  uncertain write.
-- Verify the actual control state, approval count and cleanup on an
-  isolated desktop with both the ordinary TUI and a minimal SDK host.
-  Coordinate any helper changes with [plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10).
-
-The source Issue retains the proposed acceptance. This intake leaves
-[COMPUTER-002](COMPUTER-002-tui-session.md) complete. Explicit app
-selection and individual approvals remain in effect. No change to
-permissions, implementation, iteration or release is authorized here.
+Product and API Story, no parent Epic. A user can ask Talos to put meeting
+notes into an open editor. They review the intended application and the
+specific change without selecting a process before each task or resending
+the message. A Rust host can offer the same interaction.
 
 ## Collaboration Claim
 
@@ -33,19 +16,61 @@ permissions, implementation, iteration or release is authorized here.
 | Claim State | Unclaimed |
 | Responsible Actor | Not assigned |
 | Executing Agent | Not assigned |
-| Work Slice | Computer access for a task in ordinary TUI chat and Rust SDK hosts |
+| Work Slice | I427 / COMPUTER-006 task access, application resolution, scoped approvals and revocation in ordinary TUI chat and the Rust SDK |
 | Claimed At | Not applicable |
 | Source Issue | #1546 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Review the proposed interaction and permission decisions before selecting work. |
+| Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
+
+## Scope and dependencies
+
+[I427](../../iterations/I427-computer-tasks.md) owns execution and evidence.
+[ADR-164](../../decisions/164-computer-task-access.md) amends the selection
+and approval rules only for the opt-in task route. Keep the completed
+[manual workflow](COMPUTER-002-tui-session.md), injected SDK tools, local
+package checks, session isolation and recovery. Use existing semantic
+controls on an isolated Linux desktop. Report other platforms according
+to evidence. Leave helper features, OS adapters and publication with
+[plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10). No
+vision, global input, navigation, voice, Desktop UI or release work.
+
+## Acceptance
+
+1. Given one explicit setup, when the user submits an ordinary TUI task,
+   the model can request the application and intent and continue that
+   submission after consent. A help question causes no desktop action.
+2. Given one, multiple or zero matching applications, when the host
+   resolves the name, show the concrete target, offer just the matching
+   choices or explain absence and the next step respectively. Keep native
+   identity local. Refusal reaches the model without another prompt or
+   alternate tool. Stop on exit or replacement.
+3. Given task consent, when inspecting that application, check every
+   action without prompting for each low-risk step. Separate OS access,
+   task scope and exact action approval. Show the object and impact before
+   each replacement. Require fresh consent on a scope or application
+   change. Refuse unsupported effects.
+4. Given work in flight, when the user corrects the request, use the new
+   instruction for subsequent work. Show the current app, operation and
+   stop control. Takeover, stop or session change prevents old dispatch.
+   Warn on uncertain writes and never automatically replay one.
+5. Given the built TUI and a minimal Rust SDK host, when exercising single,
+   same-name, absent, denied, takeover and cross-app cases on an isolated
+   desktop, independently check control values, approval and write counts,
+   no inherited grant and no remaining helper. Verify manual mode too.
+
+Update both READMEs, the [operator guide](../../reference/COMPUTER.md),
+[SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md) and architecture.
+This Story retains incomplete acceptance until verified closeout.
 
 ## Required reads
 
 Read [#1546](https://github.com/wjhuang88/talos/issues/1546),
 [ADR-155](../../decisions/155-computer-session.md),
-[ADR-156](../../decisions/156-tui-computer.md) and the
-[existing TUI acceptance](../../iterations/I412-tui-computer.md#verified-merge).
+[ADR-156](../../decisions/156-tui-computer.md),
+[the existing TUI acceptance](../../iterations/I412-tui-computer.md#verified-merge),
+[ADR-164](../../decisions/164-computer-task-access.md) and
+[I427](../../iterations/I427-computer-tasks.md).
