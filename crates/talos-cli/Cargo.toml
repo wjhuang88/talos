@@ -14,6 +14,7 @@ path = "src/main.rs"
 
 [features]
 plugin-acceptance = []
+builtin-go = ["talos-text/builtin-go"]
 
 [dependencies]
 talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }
@@ -29,7 +30,7 @@ talos-mcp = { version = "0.12.0-preview.5", path = "../talos-mcp" }
 talos-rpc = { version = "0.12.0-preview.5", path = "../talos-rpc" }
 # I009-S5 end
 talos-tools = { version = "0.12.0-preview.5", path = "../talos-tools", features = ["coding", "computer-helper", "browser-helper"] }
-talos-runtime = { version = "0.12.0-preview.5", path = "../talos-runtime", features = ["local-storage", "shared-composition", "language-provider"] }
+talos-runtime = { version = "0.12.0-preview.5", path = "../talos-runtime", features = ["local-storage", "tool-composition"] }
 talos-session = { version = "0.12.0-preview.5", path = "../talos-session" }
 talos-permission = { version = "0.12.0-preview.5", path = "../talos-permission" }
 talos-evolution = { version = "0.12.0-preview.5", path = "../talos-evolution" }

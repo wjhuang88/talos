@@ -14,6 +14,10 @@ profile=$(cd "$profile" && pwd -P)
 export TALOS_DIRECT_TEST_ROOT="$profile"
 cargo build --locked -p talos-cli --bin talos
 talos="${CARGO_TARGET_DIR:-target}/debug/talos"
+# A workspace build can share native Go with Desktop. Check the standalone binary.
+HOME="$profile" PATH="" "$talos" diagnostics languages > "$profile/build.txt"
+grep -E '^language\.go[[:space:]]+go[[:space:]]+-[[:space:]]+no[[:space:]]+talos-language-go$' "$profile/build.txt"
+test ! -e "$profile/.talos"
 for language in rust python go; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
 done

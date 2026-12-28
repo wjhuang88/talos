@@ -218,12 +218,26 @@ mod tests {
         for (language, input) in [
             ("python", "def demo():\n    pass"),
             ("typescript", "function demo() {}"),
-            ("go", "package demo\nfunc demo() {}"),
         ] {
             let symbols = routes
                 .list_symbols(language, input, "file", None)
                 .expect("unrelated");
             assert!(symbols.iter().any(|s| s.name == "demo"), "{language}");
+        }
+        // Cargo can unify features with an embedding host in a workspace build.
+        let go = LanguageId::parse("go").expect("go");
+        let input = "package demo\nfunc demo() {}";
+        let symbols = routes.list_symbols("go", input, "file.go", None);
+        if routes.supports(&go) {
+            assert!(symbols.expect("native Go").iter().any(|s| s.name == "demo"));
+        } else {
+            assert!(symbols.is_err());
+            assert_eq!(routes.highlight(&go, input), HighlightResult::PlainText);
+            assert!(
+                routes
+                    .try_find_symbol("go", input, Path::new(""), Path::new("file.go"), "demo")
+                    .is_err()
+            );
         }
         let unknown = LanguageId::parse("unrecognized").expect("nonempty");
         assert!(!routes.supports(&unknown));
