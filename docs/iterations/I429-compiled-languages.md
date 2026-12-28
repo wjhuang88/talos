@@ -155,9 +155,9 @@ failure per language. Two directory queries with all seven oversized
 inputs, a YAML file and a TypeScript peer over 2 MiB preserved the
 ordinary TypeScript result and one final notice. The eight provider
 omissions and one traversal omission were separate. With 145 nested
-pairs of parentheses the native and guest outlines reported failure. The guest definition
-response was a successful `null` in all seven cases, while the native
-directory query reported an omission. A direct Rust protocol check
+pairs of parentheses the native and guest outlines reported failure.
+The guest definition response was a successful `null` in all seven cases.
+The native directory query reported an omission. A Rust protocol check
 confirmed `parse budget exceeded` for each outline and the ambiguous
 miss for the definition. Simple queries still worked afterwards. Keep
 this [limitation](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results)
@@ -175,3 +175,105 @@ also imports C highlighting queries. Checked registered features separately.
 The standalone CLI has 15 native grammars and 10 download IDs among 24 IDs.
 Desktop, the combined workspace and SDK composition retain native grammars.
 The default SDK and standalone Test Kit keep their previous dependencies.
+
+`cargo build --locked -p talos-cli -p talos-desktop` restored all 23
+native grammars. A separate standalone build returned to 15 and its
+diagnostics matched the original standalone report. We ran
+`cargo test --locked -p talos-text --features builtin-cpp --test language_identity`
+with each of the eight switches in turn. All three tests passed each time,
+including the distinct C and C++ paths.
+
+A Rust client exercised the standalone libraries. A second build used
+`talos-runtime/language-provider,talos-runtime/shared-composition`
+and `LanguageProviderHost`. Without a selection, the standalone client
+reported all seven languages unavailable. SDK composition retained the
+native query results. After selection both clients got the validated spans and symbol counts above,
+refused oversized input, recovered on simple input and stopped serving
+the retired selection. TypeScript still worked. Markdown fences produced
+24 to 43 raw captures with embedded grammars and 9 or 10 without them.
+Neither set passed strict span validation. Selecting the standalone
+guest left the Markdown result unchanged.
+
+### Cost and recovery
+
+Measured Linux x86-64 GNU binaries with Rust 1.99.0 and
+`cargo build --release --locked --offline -p talos-cli --bin talos`.
+The reduced build added `--no-default-features`. The installed build used
+`cargo install --offline --locked --path crates/talos-cli --target-dir "$CARGO_TARGET_DIR" --root "$PREFIX" --bin talos`.
+It matched both standalone builds byte for byte. Cargo again warned
+that locked async-executor 1.14.0 was yanked. The lockfile is unchanged.
+
+| Linux GNU configuration | Bytes | SHA-256 |
+|---|---:|---|
+| Before this change, `3173bdbc9` | 104,075,128 | `e07c46184c853e7ff0427d9a74f390f1ba7999eec7e67d54c352dc2f09a9ee28` |
+| Installer with all seven grammars still included | 104,074,872 | `838b69e361d9eec6cf68f8f910720021ada43261cc759290af705a2057376118` |
+| Standalone, reduced and installed, `e867d131c` | 82,713,336 | `a19948daa9466e961039b10ba07a6c1da599dbb061275523b8d559e727f5b63d` |
+| Seven restored on the same code as standalone | 104,076,408 | `706c3de2dc5e32a9f6441565b03834b8c6fad0678b44bd0d4cb5784d90c0b331` |
+
+The seven switches together add 21,363,072 bytes on the same revision.
+The standalone CLI shrank by 21,361,792 bytes from the original build.
+The seven archives add 3,683,116 bytes and seven zero-byte locks.
+Together they total 86,396,452 bytes, 17,678,676 below baseline.
+These figures exclude filesystem overhead, backups and unrelated files.
+The unpacked WASM modules total 29,763,775 bytes. Selected languages keep the
+module bytes in memory and initialize on first use. Keep the independent
+[TOOL-008](../backlog/active/TOOL-008-tree-sitter-on-demand.md) objective open.
+
+### Standalone sessions
+
+The installed GNU CLI downloaded all ten files in a private home with
+no PATH tools. All seven confirmations in a controlling terminal
+installed the expected bytes with zero model requests. With loopback
+only, the standalone executable repeated the 59 sessions, 342 calls
+and 300 dispatches, including both orders of explicit selection. All
+four CLI modes ran complete and partial installations per group and in
+combination. The partial profiles omitted C++ from group 3 and both Java
+and Swift from group 4. All other results matched the complete controls.
+Each partial directory query added one final notice with counts by
+language. A terminal with neither group installed
+dispatched to no guest and preserved TypeScript results. The full set,
+queue burst, cancellation, size and depth cases matched the documented
+outcomes.
+
+### First use
+
+Seven fresh processes per case on the same Linux GNU machine. Times are
+medians in milliseconds. We timed `--mock --no-context --no-init --print trial`
+without a source file. In a separate print session we sent two identical
+`list_symbols` requests for the small sample. The intervals between
+loopback requests include transport. The native column uses the same revision with the
+seven features restored and no guest selected. The next three columns
+use a single installed package. The last two use all seven installed.
+Mock print never dispatched to a guest. Each selected query dispatched once.
+
+| ID | Native first | Mock for one | First for one | Repeat for one | First with seven | Repeat with seven |
+|---|---:|---:|---:|---:|---:|---:|
+| c | 3.1 | 137.1 | 517.3 | 2.7 | 458.7 | 2.9 |
+| cpp | 3.0 | 145.8 | 546.2 | 2.8 | 496.5 | 3.0 |
+| java | 3.0 | 130.6 | 440.0 | 2.8 | 472.6 | 3.3 |
+| kotlin | 2.8 | 145.7 | 510.3 | 3.0 | 515.0 | 3.0 |
+| c-sharp | 2.8 | 135.2 | 482.8 | 2.9 | 487.3 | 3.6 |
+| dart | 2.9 | 133.8 | 464.9 | 3.1 | 445.4 | 3.0 |
+| swift | 3.1 | 140.1 | 629.8 | 3.0 | 801.2 | 3.7 |
+
+Mock print took 122.1 ms before migration, 122.5 ms with native compatibility,
+131.0 ms for the standalone CLI and 235.4 ms with all seven files installed.
+The unselected standalone requests reported unavailable analysis. The
+timing process had a 350% CPU quota and 12 GiB memory limit. The cgroup
+reported no CPU throttling or memory high, max or OOM events. It counted
+six socket throttles. Other builds ran on this machine. These are local observations.
+
+### Local checks
+
+Rust 1.99.0 with the tracked lockfile passed formatting and focused
+Clippy. A temporary build probe initially lacked a `Path` import.
+After adding it, the full focused check passed. The CLI passed 42 bundle tests, 11 routing tests, two build
+diagnostics tests and two download tests. All seven interactive tests
+also passed with the seven compatibility switches. The public download
+and consumer checks in `bash scripts/validate_language_plugins.sh`
+passed with the standalone CLI.
+
+`cargo xwin check --locked --tests --target x86_64-pc-windows-msvc`
+passed for talos-cli, talos-plugin, talos-text, talos-tui and
+talos-runtime. The CLI also passed separately with `plugin-acceptance`
+and with all eight native switches. Native Windows execution remains a CI gate.
