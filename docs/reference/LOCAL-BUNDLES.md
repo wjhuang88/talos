@@ -1,6 +1,6 @@
 # Manage local Bundles offline
 
-You can inspect [direct downloads](LANGUAGE-DOWNLOAD.md) and [offline installations](OFFLINE-BUNDLES.md) before setting up a model. Use a current source build to manage Go. Talos v0.12.0-preview.5 supports Rust and Python. The v0.11.7 release predates discovery and policy editing.
+You can inspect [direct downloads](LANGUAGE-DOWNLOAD.md) and [offline installations](OFFLINE-BUNDLES.md) before setting up a model. Use a current source build for the 0.1.0 packages. Talos v0.12.0-preview.5 supports direct downloads of Rust and Python. The v0.11.7 release predates discovery and policy editing.
 
 ```sh
 talos bundle list
@@ -10,17 +10,17 @@ talos bundle status talos-language-rust --root "$STORE"
 
 Use an absolute, operator-controlled directory for `STORE`. The default is `~/.talos/bundles`. Keep the root and its managed subdirectories private. On Unix remove group and other access. On Windows restrict the ACL to the operator. Ownership and protection against an adversary with write access remain operator responsibilities. A workspace-local directory or a model request cannot redirect discovery. Avoid links, aliases, shared stores, special files and network filesystems.
 
-In a running TUI, use [`/language go`, `/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) for a private view of one language. It follows the session's store and checks the active provider independently of the installed selection. This build has an empty publisher list. Use `/plugins` for the full inventory.
+In a running TUI, use [`/language` with a canonical download name, such as `/language cpp`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) for a private view of one language. It follows the session's store and checks the active provider independently of the installed selection. This build has an empty publisher list. Use `/plugins` for the full inventory.
 
 ## Direct language downloads
 
 After [adding a language](LANGUAGE-DOWNLOAD.md#add-a-github-release), `talos bundle list` includes a separate `direct_languages` array when direct files are present or unreadable. Inspect the language, version, `valid` (static checks), `enabled` (valid and clear of local exclusions) and `publisher_verified` (always false). This does not prove a successful guest call. The managed rows, `status` and any explicit `list --root` describe the separate signed store.
 
-Talos stores `go.tbnd`, `rust.tbnd` and `python.tbnd` under `~/.talos/release-languages/`. Go requires the pinned 0.1.0 archive on each restart. The other two packages are 0.3.0 previews. Keep the profile private and free of links. Only one writer per language can replace or remove a file at a time. A remaining lock file is normal. No startup operation downloads a replacement.
+Talos stores one file per language under `~/.talos/release-languages/`, for example `cpp.tbnd` or `c-sharp.tbnd`. Go, C, C++, Java, Kotlin, C#, Dart and Swift each require their own pinned 0.1.0 archive on restart. Rust and Python are 0.3.0 previews. Keep the profile private and free of links. Only one writer per language can replace or remove a file at a time. A remaining lock file is normal. No startup operation downloads a replacement.
 
 - Use `--no-saved-languages` for one invocation. Any explicit `--plugin` or `--use-language` also bypasses all direct and saved selections.
-- Otherwise a direct selection takes precedence over a saved signed choice of that language. A broken direct file reports an error and suppresses that signed choice. Reinstall the affected package with `talos bundle add go`, `talos bundle add rust` or `talos bundle add python`. You can also [restore Go offline](LANGUAGE-DOWNLOAD.md#restore-go-offline). Existing operator exclusions block installation and selection of that package in new sessions. Resolve unclear policy before retrying.
-- To stop using a direct file, close affected sessions and run `talos bundle remove go`, `talos bundle remove rust` or `talos bundle remove python`. Other files and the signed store stay intact. For Rust or Python, a previously saved signed choice may resume on the next startup. For Go, an unassigned standard build returns to plain text and [reports incomplete directory queries](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results). Clearing an exclusion can also make an existing direct file usable again. Remove it first if that is unwanted.
+- Otherwise a direct selection takes precedence over a saved signed choice of that language. A broken direct file reports an error and suppresses that signed choice. Reinstall the affected language with `talos bundle add <id>`, for example `talos bundle add kotlin`. You can also [restore a 0.1.0 package offline](LANGUAGE-DOWNLOAD.md#restore-a-package-offline). Existing operator exclusions block installation and selection of that package in new sessions. Resolve unclear policy before retrying.
+- To stop using a direct file, close affected sessions and run `talos bundle remove <id>`, for example `talos bundle remove kotlin`. Other files and the signed store stay intact. For Rust or Python, a previously saved signed choice may resume on the next startup. For a language without a built-in grammar or another selection, the standalone build returns to plain text and [reports incomplete directory queries](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results). Clearing an exclusion can also make an existing direct file usable again. Remove it first if that is unwanted.
 
 ## Inspect a native file
 

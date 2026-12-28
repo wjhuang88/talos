@@ -828,11 +828,12 @@ The feature is not a coding preset: it selects tool instances only. Approval, pe
 sandbox selection, and caller overrides remain runtime concerns. The existing
 `RuntimePreset::coding()` and `SandboxFallbackPolicy` provide separate composition controls.
 
-The SDK’s `shared-composition`, `language-provider` and `managed-languages` features retain
-native Go. The CLI uses the internal `tool-composition` feature to construct the same tool
-groups without enabling the SDK’s native Go option. Building both hosts together can
-unify their grammar features. The SDK does not load a CLI direct download or inherit
-consent from that profile. See [Go builds](LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds)
+The SDK’s `shared-composition`, `language-provider` and `managed-languages` features
+retain all 23 native grammars through `talos-text/builtin-compat`. The standalone CLI
+uses `tool-composition` to construct the same tool groups with 15 native grammars.
+Building both hosts together can unify their grammar features. The SDK does not
+load a CLI direct download or inherit consent from that profile.
+See [native compatibility](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
 and the [directory query contract](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results)
 for the additive provider lookup and partial results.
 

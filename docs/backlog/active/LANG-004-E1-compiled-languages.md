@@ -1,6 +1,6 @@
 # LANG-004-E1 Separate packages for C, C++, Java, Kotlin, C#, Dart and Swift
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I429](../../iterations/I429-compiled-languages.md)
@@ -69,3 +69,22 @@ users who need larger input limits or embedded parsing.
    [local management](../../reference/LOCAL-BUNDLES.md) and
    [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
    with actual commands and limits. Keep remaining decisions with #616.
+
+## Standalone candidate
+
+The seven packages passed the [host checks](../../iterations/I429-compiled-languages.md#host-comparison)
+and the [standalone installation checks](../../iterations/I429-compiled-languages.md#standalone-sessions).
+Each is an explicit 0.1.0 selection with offline recovery. The candidate
+drops those seven grammars from the standalone CLI, retains native
+[build options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
+and leaves the SDK and Desktop defaults unchanged. Each of C and C++
+keeps a separate header route.
+
+Retain the 256 KiB guest limit, incomplete syntax results and possible
+[definition misses](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results).
+Standalone guests cannot inject into the native Markdown grammar.
+Review [startup and first use](../../iterations/I429-compiled-languages.md#first-use)
+before choosing a build. The direct packages have no Talos signature.
+Keep the other thirteen 0.1.0 releases, Rust, Python, YAML and the final
+matrix with [LANG-004](LANG-004-language-provider-composition-migration-closure.md).
+Verify the reviewed merge and installed product on main before closure.

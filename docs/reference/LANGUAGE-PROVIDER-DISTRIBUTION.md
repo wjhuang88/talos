@@ -1,7 +1,8 @@
 # Language Provider Distribution Matrix
 
 The standalone CLI recognizes 24 language IDs. Its current source build has
-22 built-in grammars. Go is available as a [separate package](LANGUAGE-DOWNLOAD.md).
+15 built-in grammars. Go, C, C++, Java, Kotlin, C#, Dart and Swift are available
+as [separate packages](LANGUAGE-DOWNLOAD.md).
 YAML has extension recognition only. Check the binary before choosing a provider.
 
 ## Historical fixture
@@ -36,46 +37,79 @@ installation evidence and `/plugins` in a running TUI for the current session.
 | `id` and `capability` | Use the ID in a canonical code fence. For example, `rust` corresponds to `language.rust`. |
 | `extensions` | File matching is case-sensitive. A `.h` file maps to `c`. |
 | `aliases` | Additional names accepted by `LanguageId::parse`. For example, `.PY` normalizes to `python`, while `h` remains a distinct ID. Use canonical names for fences and provider declarations. |
-| `grammar_available` | A direct lookup succeeded in this build. The standalone CLI recognizes Go and YAML files without a built-in grammar for either. |
+| `grammar_available` | A direct lookup succeeded in this build. A recognized extension alone does not imply a built-in grammar. |
 | `builtin_operations` | Operations the built-in can attempt. Highlighting may return plain text. Symbol, import, definition and reference results are syntax candidates and can be empty. They cannot establish compiler-level resolution. |
-| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) are `go`, `rust` and `python`. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
+| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include eight 0.1.0 packages and the Rust and Python previews. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
 
 The JSON object has `schema_version: 1`, `scope: "build"`, `operation_semantics: "attempt_only"`
 and a `languages` array sorted by canonical ID. The text report shows each ID after the
 `language.` prefix and uses `-` for empty aliases and absent download IDs. Custom providers can
 declare other canonical IDs. This list neither selects a provider nor requests an installation.
 
-Use [`/language go`, `/language rust` or `/language python`](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
+Use [`/language` with a download name](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
 the actual session assignment with local installation evidence. A provider under a different
 ID still owns the language after a failed call. A stopped provider requires a new session.
 With no assignment, the panel reports built-in support. It can also offer a direct GitHub Release in a clean default profile.
 
-## Go builds
+## Native compatibility
 
-Check `language.go` with `talos diagnostics languages` on the executable you intend to use.
-An installation does not change the build report.
+To build the standalone CLI, run `cargo build --locked -p talos-cli`. The same
+grammar set applies to `--no-default-features` and `--release`. Add a native
+grammar for each language you want to keep available without an installed guest.
 
-| Build from this checkout | Native Go when no provider is selected |
+```sh
+cargo build --locked --release -p talos-cli --features builtin-c,builtin-cpp
+./target/release/talos diagnostics languages
+```
+
+The switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
+`builtin-kotlin`, `builtin-c-sharp`, `builtin-dart` and `builtin-swift`.
+C++ uses some of C’s highlighting queries, but `builtin-cpp` only
+enables C++ parsing. A project with `.h` and `.hpp` files needs both switches.
+A selected provider takes priority over its built-in grammar.
+To return to the native parser, remove that selection and start a new
+session. For a single run without saved choices, pass `--no-saved-languages`
+and omit explicit plugin and language arguments.
+
+| Host | Behavior without an external selection |
 |---|---|
-| `cargo build --locked -p talos-cli` with or without `--no-default-features` | No. Use [Go 0.1.0](LANGUAGE-DOWNLOAD.md#restore-go-offline) to enable syntax queries and highlighting. |
-| `cargo build --locked -p talos-cli --features builtin-go` | Yes. This compatibility option also works with `--release`. |
-| Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | Yes. The CLI profile grants no permission to these hosts. |
-| `cargo build --locked --workspace` | Yes, because Cargo combines features with Desktop. Build the CLI separately to reproduce the release configuration. |
+| Standalone CLI and its TUI | 15 built-in grammars plus any individual switches you specify. |
+| Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | All 23 native grammars. The CLI profile grants no permission to these hosts. |
+| CLI built with Desktop, including `cargo build --locked --workspace` | Cargo combines features. Build the CLI separately to reproduce the standalone configuration. |
 
 For a library using `talos-text`, `code-intelligence` gives the standalone grammar set.
-Add `builtin-go` on that dependency to restore the previous set. This also applies
-when `talos-tools` or `talos-plugin` enables code intelligence. The SDK’s default
-build does not opt into these grammars. See [ADR-163](../decisions/163-go-language-distribution.md).
+Enable individual switches on that dependency or use `builtin-compat` for all 23.
+This also applies when `talos-tools` or `talos-plugin` enables code intelligence.
+The default SDK does not opt into these grammars.
+See [ADR-163](../decisions/163-go-language-distribution.md) and
+[ADR-165](../decisions/165-compiled-languages.md).
 
-Without a provider, the standalone build keeps `.go` recognition, renders a `go`
-block as plain text and reports unavailable analysis. A selected Go guest can
-highlight a standalone block. It does not add Go to the Markdown parser’s
-internal grammar registry. Embedded Go captures can differ, and overlapping
-captures can produce plain text.
+### Limits of the direct packages
+
+The 0.1.0 guests accept up to 256 KiB of source per call. Choose a native
+build if you need larger inputs. A missing or stopped provider leaves the
+text readable and syntax queries unavailable. A failed request never retries
+against another provider. A separate guest can highlight a standalone block.
+It does not add a parser to Markdown’s internal registry. Embedded captures
+can differ, and overlapping spans can leave plain text. The TUI reserves
+four slots for background highlighting. During a burst, code beyond that
+capacity stays readable as plain text.
+
+Syntax queries can miss real declarations. In the [comparison samples](../iterations/I429-compiled-languages.md#host-comparison),
+C, C++, Kotlin and Dart had empty function outlines with both providers.
+Java and C# methods matched a `method` filter. Swift listed the import but
+missed the function. A successful empty result produces no omission notice.
+
+## Go builds
+
+To restore native Go, run `cargo build --locked -p talos-cli --features builtin-go`
+and check `language.go` on the resulting executable. Alternatively,
+[add Go 0.1.0](LANGUAGE-DOWNLOAD.md#restore-go-offline) to the standalone
+build. An installation leaves the build report unchanged.
 
 ## Installed languages
 
-For direct releases, [add Go, Rust or Python](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. All three portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. All ten portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
 
 ### Saved signed packages
 
@@ -203,7 +237,7 @@ fits this traversal limit but exceeds the 0.1.0 guest limit. Both reasons
 can occur in a single notice. With only traversal omissions the new field
 is absent. A complete response has no notice.
 
-Go 0.1.0 can also return a successful `null` for a deeply nested definition
+A 0.1.0 guest can also return a successful `null` for a deeply nested definition
 query that exhausted its parse budget. The host cannot distinguish this from
 a miss. An outline for the same file may report an omission. Single-file
 operations still report explicit failures directly. Permission denials,

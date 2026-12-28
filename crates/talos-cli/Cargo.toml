@@ -15,6 +15,13 @@ path = "src/main.rs"
 [features]
 plugin-acceptance = []
 builtin-go = ["talos-text/builtin-go"]
+builtin-c = ["talos-text/builtin-c"]
+builtin-cpp = ["talos-text/builtin-cpp"]
+builtin-java = ["talos-text/builtin-java"]
+builtin-kotlin = ["talos-text/builtin-kotlin"]
+builtin-c-sharp = ["talos-text/builtin-c-sharp"]
+builtin-dart = ["talos-text/builtin-dart"]
+builtin-swift = ["talos-text/builtin-swift"]
 
 [dependencies]
 talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }
