@@ -128,7 +128,16 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
             .iter()
             .any(|row| row.symbols.iter().any(|s| s == "fmt"))
     );
+    let find = |source: &str, name: &str| {
+        symbols
+            .with_symbols(|p| p.try_find_symbol("go", source, Path::new(""), file, name))
+            .expect("published route")
+    };
+    assert!(find(go, "missing").expect("normal miss").is_none());
+    assert!(find(&" ".repeat(256 * 1024 + 1), "sample").is_err());
+    assert!(find(go, "sample").expect("subsequent request").is_some());
     session.direct[2].context.deactivate();
+    assert!(find(go, "sample").is_err());
     assert_eq!(
         tui.highlight(&lang, go),
         talos_text::HighlightResult::PlainText

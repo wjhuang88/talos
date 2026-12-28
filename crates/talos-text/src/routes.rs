@@ -103,10 +103,23 @@ impl SymbolProvider for LanguageRoutes {
         path: &Path,
         name: &str,
     ) -> Option<SymbolResult> {
+        self.try_find_symbol(language, source, root, path, name)
+            .ok()
+            .flatten()
+    }
+
+    fn try_find_symbol(
+        &mut self,
+        language: &str,
+        source: &str,
+        root: &Path,
+        path: &Path,
+        name: &str,
+    ) -> Result<Option<SymbolResult>, String> {
         self.symbols(language, |p| {
-            p.find_symbol(language, source, root, path, name)
+            p.try_find_symbol(language, source, root, path, name)
         })
-        .flatten()
+        .ok_or("provider unavailable")?
     }
 
     fn find_references(

@@ -363,6 +363,29 @@ impl SymbolProvider for Observed {
     }
 }
 
+#[test]
+fn original_symbol_provider_gets_one_call_and_a_successful_miss() {
+    let calls = Calls::default();
+    let mut original = Observed {
+        id: "old",
+        calls: calls.clone(),
+    };
+    let provider: &mut dyn SymbolProvider = &mut original;
+    assert!(
+        provider
+            .try_find_symbol(
+                "rust",
+                "fn other() {}",
+                Path::new(""),
+                Path::new("peer.rs"),
+                "missing"
+            )
+            .expect("old provider cannot report an error")
+            .is_none()
+    );
+    assert_eq!(calls.0.lock().expect("calls").len(), 1);
+}
+
 #[tokio::test]
 async fn exact_guest_and_source_for_both_orders_and_zero_dispatch_on_denial() {
     use crate::mode_print::configured_registry::build_product_tool_registry_with_search;
