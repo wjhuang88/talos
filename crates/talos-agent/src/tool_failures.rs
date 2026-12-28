@@ -10,6 +10,7 @@ use talos_core::tool::ToolResult;
 enum Cause {
     InvalidInput,
     Permission,
+    AccessUnavailable([u8; 32]),
     Timeout,
     Exit(i32),
     WindowsEnvironment,
@@ -53,6 +54,24 @@ impl Cause {
             Self::InvalidInput
         } else if error.starts_with("Permission denied: ") {
             Self::Permission
+        } else if error.starts_with("sandbox permission denied: ")
+            || matches!(
+                error,
+                "hook denied bash execution"
+                    | "sandbox unavailable and unsandboxed fallback was denied"
+                    | "notebook disabled or binding expired"
+                    | "notebook operation denied by policy"
+                    | "unsafe content or missing original user evidence"
+                    | "notebook access requires a bound and authorized invocation"
+                    | "invalid notebook source"
+                    | "missing notebook turn"
+                    | "missing notebook authorization"
+                    | "no current durable session"
+                    | "expired notebook authorization"
+            )
+        {
+            // Preserve distinct failure identities for duplicate suppression.
+            Self::AccessUnavailable(Sha256::digest(error).into())
         } else {
             Self::Other(Sha256::digest(error).into())
         }
@@ -91,6 +110,7 @@ impl Cause {
         match self {
             Self::InvalidInput => "invalid input",
             Self::Permission => "permission denied",
+            Self::AccessUnavailable(_) => "access unavailable",
             Self::Timeout => "tool timed out",
             Self::Exit(code) => return format!("exit code {code}"),
             Self::WindowsEnvironment => "invalid Windows process environment",
@@ -116,7 +136,7 @@ impl Streak {
             "consecutive failures"
         };
         let suggestion = match self.cause {
-            Cause::Permission => {
+            Cause::Permission | Cause::AccessUnavailable(_) => {
                 "Respect the denial. Continue with permitted work or explain the limitation."
             }
             Cause::WindowsEnvironment => {
@@ -175,6 +195,14 @@ impl ToolFailures {
 
     pub(super) fn skipped(&self, call: &ToolCall) -> Option<&str> {
         self.skipped.get(&call.id).map(String::as_str)
+    }
+
+    /// An access refusal must never receive generic retry guidance, even
+    /// before the threshold for repeated-failure advice is reached.
+    pub(super) fn access_refused(&self) -> bool {
+        self.last.as_ref().is_some_and(|last| {
+            matches!(last.cause, Cause::Permission | Cause::AccessUnavailable(_))
+        })
     }
 
     fn suppressed(&self, call: &ToolCall, input: [u8; 32]) -> Option<String> {

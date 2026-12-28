@@ -18,7 +18,7 @@ use tokio_util::sync::CancellationToken;
 use crate::prompt::{ActivatedSkillContext, ContextFile, SystemPromptBuilder, ToolDescription};
 use crate::{
     Agent, RequestBudgetSpec, SandboxFallbackHandler, SandboxFallbackPolicy,
-    TodoSectionProviderCallback, prompt,
+    TodoSectionProviderCallback,
 };
 
 impl Agent {
@@ -98,6 +98,13 @@ impl Agent {
         provider: Arc<dyn talos_core::provider::LanguageModel>,
         tools: ToolRegistry,
     ) -> Self {
+        let tool_presentation_policy = ToolPresentationPolicy::full();
+        let (descriptions, tool_definitions, presented_tool_names) =
+            describe_presented_tools(&tools, &tool_presentation_policy, false);
+        let prompt_builder = SystemPromptBuilder::new()
+            .with_workspace_info("Workspace root: .")
+            .with_notebook_binding(tools.is_builtin_instance("memory"))
+            .with_tools(descriptions);
         Self {
             provider,
             tool_protocol: ToolProtocol::Native,
@@ -108,13 +115,13 @@ impl Agent {
             sandbox_fallback_policy: SandboxFallbackPolicy::Deny,
             sandbox_fallback_handler: None,
             workspace_root: PathBuf::from("."),
-            prompt_builder: SystemPromptBuilder::new().with_workspace_info("Workspace root: ."),
+            prompt_builder,
             hook_registry: Arc::new(HookRegistry::new()),
             workspace_context: None,
-            tool_definitions: Vec::new(),
-            presented_tool_names: HashSet::new(),
+            tool_definitions,
+            presented_tool_names,
             enforce_tool_presentation_policy: false,
-            tool_presentation_policy: ToolPresentationPolicy::full(),
+            tool_presentation_policy,
             cached_stable_prefix: std::sync::Mutex::new(None),
             todo_section_provider: None,
             provider_key: None,
@@ -229,28 +236,12 @@ impl Agent {
         crate::command_output::register(&mut tools);
         let tool_presentation_policy = ToolPresentationPolicy::runtime_default();
         let (descriptions, tool_definitions, presented_tool_names) =
-            describe_presented_tools(&tools, &tool_presentation_policy);
-
-        // read_image is registered but gated by image_input_supported;
-        // filter it from the initial presentation until a caller enables
-        // it via with_image_input_supported(true) (ADR-051 / I154).
-        let descriptions: Vec<_> = descriptions
-            .into_iter()
-            .filter(|d| d.name != "read_image")
-            .collect();
-        let tool_definitions: Vec<_> = tool_definitions
-            .into_iter()
-            .filter(|td| td.name != "read_image")
-            .collect();
-        let presented_tool_names: HashSet<_> = presented_tool_names
-            .into_iter()
-            .filter(|n| n != "read_image")
-            .collect();
+            describe_presented_tools(&tools, &tool_presentation_policy, false);
 
         let prompt_builder = SystemPromptBuilder::new()
             .with_workspace_info(format!("Workspace root: {}", workspace_root.display()))
             .with_notebook_binding(tools.is_builtin_instance("memory"))
-            .with_tools(descriptions.clone());
+            .with_tools(descriptions);
 
         let permission_pipeline = permission_engine.map(|engine| {
             Arc::new(crate::permission_pipeline::PermissionPipeline::new(
@@ -330,8 +321,9 @@ impl Agent {
 
     /// Sets a callback for injecting bounded active session todos into the dynamic prompt suffix.
     ///
-    /// The callback returns already-formatted advisory text. It is evaluated once per provider
-    /// request and does not invalidate the stable prompt prefix cache.
+    /// The callback returns already-formatted advisory text. Each new prompt
+    /// assembly reads one snapshot. Retries and tool continuations in the same
+    /// turn retain that snapshot outside the stable prefix.
     pub fn set_todo_section_provider(&mut self, provider: Arc<TodoSectionProviderCallback>) {
         self.todo_section_provider = Some(provider);
     }
@@ -357,7 +349,9 @@ impl Agent {
     /// presented — model calls to it are rejected by the presentation policy.
     #[must_use]
     pub fn with_image_input_supported(mut self, supported: bool) -> Self {
-        self.image_input_supported = supported;
+        if self.image_input_supported != supported {
+            self.set_image_input_supported(supported);
+        }
         self
     }
 
@@ -366,40 +360,39 @@ impl Agent {
     /// the new capability state.
     pub fn set_image_input_supported(&mut self, supported: bool) {
         self.image_input_supported = supported;
-        let (descs, defs, names) =
-            describe_presented_tools(&self.tools, &self.tool_presentation_policy);
-        let descs: Vec<_> = descs
-            .into_iter()
-            .filter(|d| supported || d.name != "read_image")
-            .collect();
-        self.tool_definitions = defs
-            .into_iter()
-            .filter(|td| supported || td.name != "read_image")
-            .collect();
-        self.presented_tool_names = names
-            .into_iter()
-            .filter(|n| supported || n != "read_image")
-            .collect();
-        self.enforce_tool_presentation_policy = true;
-        self.update_prompt_builder(true, |builder| builder.with_tools(descs));
+        self.set_tools(Vec::new());
     }
 
-    /// Sets the tool descriptions for the system prompt builder.
+    /// Overrides descriptions of currently presented tools in the system prompt.
     ///
-    /// Tools are sorted alphabetically by name in the assembled prompt
-    /// to ensure stable ordering across turns.
+    /// The registry and presentation policy determine membership, tool families
+    /// and parameters. Omitted tools retain their descriptions. The notebook
+    /// always describes its bound scopes.
     pub fn set_tools(&mut self, tools: Vec<ToolDescription>) {
-        self.tool_definitions = tools
-            .iter()
-            .map(|tool| ToolDefinition {
-                name: tool.name.clone(),
-                description: tool.description.clone(),
-                parameters: tool.parameters.clone(),
-            })
-            .collect();
-        self.presented_tool_names = tools.iter().map(|tool| tool.name.clone()).collect();
         self.enforce_tool_presentation_policy = true;
-        self.update_prompt_builder(true, |builder| builder.with_tools(tools));
+        self.refresh_presented_tools(&tools);
+    }
+
+    pub(crate) fn refresh_presented_tools(&mut self, overrides: &[ToolDescription]) {
+        self.invalidate_checkpoint_projection();
+        let (mut descriptions, definitions, names) = describe_presented_tools(
+            &self.tools,
+            &self.tool_presentation_policy,
+            self.image_input_supported,
+        );
+        self.tool_definitions = definitions;
+        self.presented_tool_names = names;
+        for entry in &mut descriptions {
+            if entry.name == "memory" && self.tools.is_builtin_instance("memory") {
+                continue;
+            }
+            if let Some(host) = overrides.iter().find(|host| host.name == entry.name)
+                && !host.description.trim().is_empty()
+            {
+                entry.description.clone_from(&host.description);
+            }
+        }
+        self.update_prompt_builder(true, |builder| builder.with_tools(descriptions));
     }
 
     /// Sets which registered tool families are presented to the model.
@@ -408,14 +401,8 @@ impl Agent {
     /// that were not presented return a recoverable tool error instead of
     /// executing silently.
     pub fn set_tool_presentation_policy(&mut self, policy: ToolPresentationPolicy) {
-        self.invalidate_checkpoint_projection();
         self.tool_presentation_policy = policy;
-        let (descriptions, tool_definitions, presented_tool_names) =
-            describe_presented_tools(&self.tools, &self.tool_presentation_policy);
-        self.tool_definitions = tool_definitions;
-        self.presented_tool_names = presented_tool_names;
-        self.enforce_tool_presentation_policy = true;
-        self.update_prompt_builder(true, |builder| builder.with_tools(descriptions));
+        self.set_tools(Vec::new());
     }
 
     /// Sets the provider tool-call protocol.
@@ -426,12 +413,7 @@ impl Agent {
         let protocol = self.resolve_tool_protocol(protocol);
         self.invalidate_checkpoint_projection();
         self.tool_protocol = protocol;
-        self.update_prompt_builder(true, |builder| match protocol {
-            ToolProtocol::TalosStrict => builder.with_strict_tool_format(),
-            ToolProtocol::Compat => builder.with_tool_format(prompt::TOOL_CALLING_FORMAT),
-            ToolProtocol::Native => builder.with_tool_format(""),
-            ToolProtocol::Auto => builder.with_tool_format(prompt::TOOL_CALLING_FORMAT),
-        });
+        self.update_prompt_builder(true, |builder| builder.with_protocol(protocol));
     }
 
     /// Resolves an automatic protocol selection against this agent's scoped capability cache.
@@ -536,7 +518,27 @@ impl Agent {
     /// and append prompt (if provided).
     #[must_use]
     pub fn build_system_prompt(&self) -> String {
-        self.prompt_builder.build()
+        let (_, presented, _) = describe_presented_tools(
+            &self.tools,
+            &self.tool_presentation_policy,
+            self.image_input_supported,
+        );
+        let (builder, _) = self.prompt_for_request(self.tool_protocol, &presented);
+        builder.build()
+    }
+
+    /// The flag indicates whether the configured prefix cache is still valid.
+    pub(crate) fn prompt_for_request(
+        &self,
+        protocol: ToolProtocol,
+        presented: &[ToolDefinition],
+    ) -> (SystemPromptBuilder, bool) {
+        let mut builder = self.prompt_builder.clone().with_protocol(protocol);
+        if let Some(provider) = &self.todo_section_provider {
+            builder = builder.with_todo_section(provider());
+        }
+        let changed = builder.sync_presented_tools(&self.tools, &self.tool_definitions, presented);
+        (builder, !changed && protocol == self.tool_protocol)
     }
 
     /// Returns a [`CancellationToken`] that can be used to cancel the current
@@ -571,10 +573,12 @@ impl Agent {
 pub(crate) fn describe_presented_tools(
     tools: &ToolRegistry,
     policy: &ToolPresentationPolicy,
+    image_input_supported: bool,
 ) -> (Vec<ToolDescription>, Vec<ToolDefinition>, HashSet<String>) {
     let mut selected: Vec<&dyn AgentTool> = tools
         .list()
         .into_iter()
+        .filter(|tool| image_input_supported || tool.name() != "read_image")
         .filter(|tool| policy.allows_tool(*tool))
         .collect();
     selected.sort_by(|a, b| a.name().cmp(b.name()));

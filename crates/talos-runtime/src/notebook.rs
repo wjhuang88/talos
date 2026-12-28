@@ -201,7 +201,11 @@ impl AgentTool for MemoryTool {
         "memory"
     }
     fn description(&self) -> &str {
-        "Explicit notebook access. Choose scope global or session and action list, search (literal query), read (id), write (content, optional title), or delete. Supply id and expected_revision for updates and deletion. List/search accept limit and cursor. Use exact user quotes for global content."
+        if talos_memory::notebook::session_bound(&self.0) {
+            "Retrieve missing facts with action=search and one keyword in query. For earlier work use scope session (e.g. which seats did we choose for the concert? query=concert). For a saved page or preference use scope global (e.g. my preferred report style? query=report). List or search for ids before reading."
+        } else {
+            "Notebook scope global only. No session book is bound. Never use global for task state. For saved preferences choose action search (short literal query), list, read (returned id), write (exact user quote), or delete. Use id and expected_revision to replace or delete."
+        }
     }
     fn parameters(&self) -> Value {
         talos_memory::notebook::parameters()

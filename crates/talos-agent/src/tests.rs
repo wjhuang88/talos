@@ -1649,6 +1649,36 @@ impl AgentTool for FamilyMockTool {
     }
 }
 
+#[tokio::test]
+#[allow(deprecated)]
+async fn unbound_memory_never_enables_notebook_guidance_in_either_agent_constructor() {
+    for legacy in [false, true] {
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(FamilyMockTool {
+            tool_name: "memory".into(),
+            family: ToolFamily::Extension,
+            always_on: true,
+            execution_log: Arc::new(Mutex::new(Vec::new())),
+        }));
+        let (model, captured) = ToolDefinitionCapturingModel::new(vec![vec![
+            AgentEvent::TurnStart,
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Usage::default(),
+            },
+        ]]);
+        let agent = if legacy {
+            Agent::new(Arc::new(model), registry)
+        } else {
+            Agent::with_security(Arc::new(model), registry, None, None, ".".into())
+        };
+        assert!(!agent.build_system_prompt().contains("# Notebook"));
+        agent.run("continue".into()).await.expect("turn");
+        let requests = captured.lock().expect("requests");
+        assert!(requests[0].iter().any(|t| t.name == "memory"));
+    }
+}
+
 /// Mock tool with a conditional backend for TOOL-014 tests.
 struct BackendMockTool {
     execution_log: Arc<Mutex<Vec<String>>>,
@@ -1844,6 +1874,24 @@ impl LanguageModel for ToolDefinitionCapturingModel {
         messages: &[Message],
         tools: &[ToolDefinition],
     ) -> ProviderResult<Receiver<AgentEvent>> {
+        let system = messages
+            .iter()
+            .rev()
+            .find_map(|message| match message {
+                Message::System { content, .. } => Some(content),
+                _ => None,
+            })
+            .expect("current system guidance");
+        for tool in tools {
+            assert!(
+                system.contains(&format!("## {}\n{}", tool.name, tool.description)),
+                "stale catalog for {}",
+                tool.name
+            );
+        }
+        if tools.iter().any(|t| t.name == "memory") {
+            assert!(!system.contains("# Notebook"));
+        }
         self.captured_tools
             .lock()
             .expect("lock poisoned")
@@ -4984,6 +5032,11 @@ async fn test_todo_section_provider_reaches_system_prompt() {
     agent.set_todo_section_provider(Arc::new(|| {
         Some("- [in_progress][high] abc123 Finish bounded todo prompt".to_string())
     }));
+    assert!(
+        agent
+            .build_system_prompt()
+            .contains("Finish bounded todo prompt")
+    );
 
     let response = agent
         .run("continue".into())
@@ -5829,7 +5882,14 @@ async fn test_stable_prefix_changes_after_set_tools() {
 
     let (model, captured) =
         CapturingModel::new(vec![response_events.clone(), response_events.clone()]);
-    let mut agent = Agent::new(Arc::new(model), ToolRegistry::new());
+    let mut registry = ToolRegistry::new();
+    registry.register(Arc::new(FamilyMockTool {
+        tool_name: "new_tool".into(),
+        family: ToolFamily::Extension,
+        always_on: true,
+        execution_log: Arc::new(Mutex::new(Vec::new())),
+    }));
+    let mut agent = Agent::new(Arc::new(model), registry);
 
     // Run first turn
     let _ = agent
@@ -5838,11 +5898,17 @@ async fn test_stable_prefix_changes_after_set_tools() {
         .expect("operation should succeed");
 
     // Change tools — should invalidate cache
-    agent.set_tools(vec![ToolDescription {
-        name: "new_tool".into(),
-        description: "A new tool".into(),
-        ..Default::default()
-    }]);
+    agent.set_tools(vec![
+        ToolDescription {
+            name: "new_tool".into(),
+            description: "A new tool".into(),
+            ..Default::default()
+        },
+        ToolDescription {
+            name: "todo_create".into(),
+            ..Default::default()
+        },
+    ]);
 
     // Run second turn
     let _ = agent
@@ -5865,6 +5931,9 @@ async fn test_stable_prefix_changes_after_set_tools() {
     let stable_0 = stable_part(&prompts[0]);
     let stable_1 = stable_part(&prompts[1]);
 
+    assert!(stable_0.contains("Mock tool with family metadata"));
+    assert!(stable_1.contains("A new tool"));
+    assert!(!stable_1.contains("todo_create"));
     assert_ne!(
         stable_0, stable_1,
         "stable prefix should differ after set_tools()"
@@ -5873,6 +5942,13 @@ async fn test_stable_prefix_changes_after_set_tools() {
         stable_1.contains("new_tool"),
         "new stable prefix should contain the new tool"
     );
+    agent.set_tools(vec![ToolDescription {
+        name: "new_tool".into(),
+        description: "   ".into(),
+        ..Default::default()
+    }]);
+    let reset = agent.build_system_prompt();
+    assert_eq!(stable_part(&reset), stable_0);
 }
 
 #[tokio::test]
@@ -6825,14 +6901,14 @@ async fn capability_gate_hides_read_image_when_unsupported() {
     }));
 
     let policy = ToolPresentationPolicy::full();
-    let (descs, defs, names) = crate::describe_presented_tools(&registry, &policy);
+    let (descs, defs, names) = crate::describe_presented_tools(&registry, &policy, true);
 
     let has_read = descs.iter().any(|d| d.name == "read");
     let has_read_image = descs.iter().any(|d| d.name == "read_image");
     assert!(has_read, "text read must be presented");
     assert!(
         has_read_image,
-        "read_image must be in describe_presented_tools (filtering happens in Agent)"
+        "read_image must be presented with supported image input"
     );
 
     let mut agent = Agent::with_security_and_hooks(
@@ -6862,6 +6938,12 @@ async fn capability_gate_hides_read_image_when_unsupported() {
         "read_image must NOT be in tool_definitions when !image_input_supported"
     );
 
+    agent.set_tool_presentation_policy(ToolPresentationPolicy::full());
+    assert!(!agent.build_system_prompt().contains("## read_image"));
+    agent = agent.with_image_input_supported(true);
+    assert!(agent.build_system_prompt().contains("## read_image"));
+    agent.set_image_input_supported(false);
+    assert!(!agent.build_system_prompt().contains("## read_image"));
     agent.set_image_input_supported(true);
     assert!(
         agent.presented_tool_names.contains("read_image"),

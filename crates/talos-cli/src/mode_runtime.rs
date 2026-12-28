@@ -338,13 +338,12 @@ pub(crate) fn format_session_todo_prompt(
 
     let total = items.len();
     let mut section = String::from(
-        "Active items from the current session todo list. Treat this as advisory planning context; use todo_* tools for updates.\n",
+        "Active items from the current session todo list. This planning snapshot is advisory.\n",
     );
     for item in items.iter().take(TODO_PROMPT_MAX_ITEMS) {
         let line = format_todo_prompt_item(item);
         if section.len() + line.len() > TODO_PROMPT_MAX_CHARS {
-            section
-                .push_str("- ... todo prompt budget reached; use /todo or todo_query for more.\n");
+            section.push_str("- ... todo prompt budget reached. Additional items omitted.\n");
             return Some(section);
         }
         section.push_str(&line);
@@ -734,6 +733,7 @@ mod tests {
             format_session_todo_prompt(&repo, session.id).expect("operation should succeed");
         assert!(prompt.contains("Active item"));
         assert!(prompt.contains("Keep this visible"));
+        assert!(!prompt.contains("todo_*") && !prompt.contains("todo_query"));
         assert!(prompt.contains("tags: ship"));
         assert!(!prompt.contains("Completed item"));
     }

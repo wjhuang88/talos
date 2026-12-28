@@ -1,6 +1,6 @@
 # PROMPT-002 System guidance for resuming work with the available tools
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [#1536](https://github.com/wjhuang88/talos/issues/1536) · No parent · [I422](../../iterations/I422-system-prompt.md)
 
@@ -20,10 +20,10 @@ Source: Maintainer follow-up to the completed [I421 notebook](../../iterations/I
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized parallel I422, GitHub publication, independent Agent review and delegated merge after checks. [#1537](https://github.com/wjhuang88/talos/pull/1537) records the review and decision separately. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-27 |
+| Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Require verified implementation evidence and a separate owner closeout. |
 
-Claim and activation take effect only when [#1537](https://github.com/wjhuang88/talos/pull/1537) merges into main.
+Claim and activation took effect on main through [#1537](https://github.com/wjhuang88/talos/pull/1537) at `9a07286bf`.
 
 ## Identity / Goal / Value
 
@@ -118,3 +118,24 @@ for the actual behavior, including cases without a notebook or Todo tools.
 Keep unresolved implementation, unverified model behavior, regressions and
 review findings in this Story and the I422 execution record. Record a reason,
 next executable check and disposition before changing acceptance.
+
+## Execution decisions
+
+The first technical review found a grant without a durable session still
+advertised session lookup. Treat this as a correction to the first three
+cases. Keep the SDK, provider schema, storage and authorization unchanged.
+The lower-level memory crate needs one additional read-only query about
+the existing grant for the Runtime tool description. See
+[ADR-162](../../decisions/162-notebook-scope-guidance.md). Cover both
+bindings and ensure the catalog cannot be replaced by a manual tool list.
+
+## Candidate behavior
+
+The shared builder now selects guidance from the presented definitions.
+An override supplies the identity. The agent retains the tool protocol,
+refreshes the correct cached prefix on fallback or disclosure and protects
+system messages across both hooks. The host tests exercise the notebook
+after compaction and confirm that denial, missing user evidence and stale
+revisions leave the relevant pages intact. A model still chooses whether
+to look up a fact and what to answer. See the [execution record](../../iterations/I422-system-prompt.md#implementation-and-regression-evidence)
+for separate checks of delivery, effects and answer quality.

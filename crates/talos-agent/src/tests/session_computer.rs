@@ -107,6 +107,17 @@ async fn session_tools_follow_each_turn_in_text_and_native_protocols() {
             } else {
                 Weak::new()
             };
+            // A host may reset its catalog while the session tool is live.
+            // Neither that snapshot nor a cached prefix may outlive the tool.
+            if enabled {
+                agent.set_tools(Vec::new());
+            }
+            assert_eq!(
+                agent
+                    .build_system_prompt()
+                    .contains("## computer\nLive operation"),
+                enabled
+            );
             assert_eq!(agent.run("test".into()).await.expect("turn"), "ok");
         }
     }

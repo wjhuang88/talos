@@ -314,6 +314,13 @@ pub struct Access {
     persistence: Arc<dyn NotebookPersistence>,
 }
 
+/// Whether this grant was bound to a durable session. This neither
+/// checks current consent nor accesses the store.
+#[must_use]
+pub fn session_bound(access: &Access) -> bool {
+    access.session.is_some()
+}
+
 impl Access {
     /// Bind the principal's store to the real durable session, if available.
     pub fn bind(store: &dyn NotebookStore, session: Option<SessionId>) -> Result<Option<Self>> {
@@ -372,6 +379,39 @@ impl Access {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scope_discovery_never_reads_pages_or_grants_access() {
+        struct Store;
+        impl NotebookStore for Store {
+            fn bind(&self, _: Option<SessionId>) -> Result<Option<Arc<dyn NotebookPersistence>>> {
+                Ok(Some(Arc::new(Store)))
+            }
+            fn retire_session(&self, _: SessionId) -> Result<()> {
+                panic!("unexpected retirement")
+            }
+        }
+        impl NotebookPersistence for Store {
+            fn apply(&self, _: &NotebookRequest<'_>) -> Result<NotebookResult> {
+                panic!("unexpected notebook operation")
+            }
+        }
+        for id in [None, Some(SessionId::new_v4())] {
+            let grant = Access::bind(&Store, id).expect("bind").expect("enabled");
+            assert_eq!(session_bound(&grant), id.is_some());
+            if id.is_none() {
+                let list = Action::List {
+                    scope: Scope::Session,
+                    cursor: None,
+                    limit: None,
+                };
+                assert!(matches!(
+                    grant.execute(&list, "probe", &[]),
+                    Err(Error::Session)
+                ));
+            }
+        }
+    }
 
     #[test]
     fn reject_mismatched_or_unsafe_adapter_output_before_model_delivery() {

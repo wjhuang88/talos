@@ -5,6 +5,42 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Preserve embedded prompt bytes on checkout
+
+- The [I422 Windows Desktop test](docs/iterations/I422-system-prompt.md#windows-checkout-correction)
+  could not find the tool guidance heading. Git line ending conversion
+  changed the bytes embedded by Rust and the digests of the evaluation files.
+- Reproduce with a fresh checkout using `core.autocrlf=true`. Pin LF
+  for those inputs in `.gitattributes` and compare both checkout forms.
+- The [Agent regression](crates/talos-agent/src/prompt/continuity.rs)
+  checks all seven embedded assets. The host assertion still checks the
+  exact heading and the advice for each presented tool.
+
+## 2026-12-28 - Account for external build space
+
+- During [I422](docs/iterations/I422-system-prompt.md#local-preflight-and-base-refresh)
+  all workspace tests passed, then Cargo reported permission denied
+  launching the sixth SDK fixture. The earlier strip warning identified
+  exhausted disk space and the supposed executable was only 512 bytes.
+- Check the first failed tool and its output before changing permissions.
+  On a tight volume, separate the disposable workspace build cache from
+  the external clients and reclaim it once the workspace phase finishes.
+  The unmodified preflight passed in this arrangement.
+- Promoted to rule/check: none.
+
+## 2026-12-28 - Verify the prompt at dispatch
+
+- [I422](docs/iterations/I422-system-prompt.md) found an assembly check
+  that never ran on the cached Agent path. A hook could discard runtime
+  rules. Later tool disclosures could leave the catalog out of date.
+- [Pair previews and captured calls](crates/talos-cli/tests/memory_prompt_injection.rs)
+  on the same Agent. Compare the actual definitions and cache range, then
+  change visibility and repeat. [Exercise request hooks and retries](crates/talos-agent/src/request_plan/tests.rs)
+  with history and a dynamic suffix.
+- When comparing two source trees, verify the prompt received from each
+  binary before sampling. Cargo reused the first tree's embedded assets
+  in a shared target until the affected packages were rebuilt.
+
 ## 2026-12-27 - Fence session deletion before first consent
 
 - In [I421](docs/iterations/I421-notebook.md), deleting a session before
@@ -535,6 +571,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Verify the prompt at dispatch](#2026-12-28---verify-the-prompt-at-dispatch) (I422).
 
 - [Fence session deletion before first consent](#2026-12-27---fence-session-deletion-before-first-consent) (I421).
 
