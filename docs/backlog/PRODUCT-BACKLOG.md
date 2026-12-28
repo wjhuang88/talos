@@ -36,7 +36,7 @@
 
 [SEARCH-001-M2-C](active/SEARCH-001-M2-C-offline-observation.md) / [I417](../iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO. [Required reads](active/SEARCH-001-M2-C-offline-observation.md#required-reads).
 
-[SEARCH-001-M2-D](active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](../iterations/I423-search-offline-dispatch.md) proposes offline host dispatch and budget tests under [#1392](https://github.com/wjhuang88/talos/issues/1392). Active only on merge of [#1538](https://github.com/wjhuang88/talos/pull/1538). Live delegation stays NO-GO.
+[SEARCH-001-M2-D](active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](../iterations/I423-search-offline-dispatch.md) is Complete / Closed for offline dispatch in [#1545](https://github.com/wjhuang88/talos/pull/1545). M2 and #1392 stay open. Live delegation stays NO-GO.
 
 [SEARCH-001-M1](active/SEARCH-001-M1-search-plugin-design.md) / [I405](../iterations/I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation. [Required reads](active/SEARCH-001-M1-search-plugin-design.md#required-reads).
 
