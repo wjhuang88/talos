@@ -33,19 +33,35 @@ impl LocalApplication {
     /// Take a bounded local snapshot for an explicit application picker.
     /// Exclude Talos itself. Never send the names or identities to a model.
     pub fn candidates() -> Result<Vec<Self>, SelectionError> {
+        Self::filtered(None)
+    }
+
+    pub(super) fn matching(name: &str) -> Result<Vec<Self>, SelectionError> {
+        Self::filtered(Some(name))
+    }
+
+    fn filtered(name: Option<&str>) -> Result<Vec<Self>, SelectionError> {
         let mut ids = std::panic::catch_unwind(platform::pids)
             .ok()
             .flatten()
             .ok_or(SelectionError::Target)?;
+        if name.is_some() && ids.len() >= MAX_PIDS {
+            return Err(SelectionError::Target);
+        }
         ids.sort_unstable();
         ids.dedup();
-        Ok(ids
+        let matches = ids
             .into_iter()
             .rev()
             .filter(|pid| *pid != std::process::id())
             .filter_map(|pid| Self::inspect(pid).ok())
-            .take(256)
-            .collect())
+            .filter(|app| name.is_none_or(|hint| named(&app.executable, hint)))
+            .take(if name.is_some() { 257 } else { 256 })
+            .collect::<Vec<_>>();
+        if matches.len() > 256 {
+            return Err(SelectionError::Target);
+        }
+        Ok(matches)
     }
 
     /// The numeric PID to show alongside the advisory application name.
@@ -62,6 +78,30 @@ impl LocalApplication {
     pub fn live(&self) -> bool {
         std::panic::catch_unwind(|| platform::live(self)).unwrap_or(false)
     }
+}
+
+fn named(path: &Path, hint: &str) -> bool {
+    let Some(file) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    file.eq_ignore_ascii_case(hint)
+        || (cfg!(windows)
+            && path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+            && path
+                .file_stem()
+                .is_some_and(|stem| stem.eq_ignore_ascii_case(hint)))
+}
+
+#[test]
+fn match_only_whole_application_names() {
+    let path = Path::new("private/NotePad");
+    assert!(named(path, "notepad"));
+    assert!(!named(path, "Note"));
+    assert!(!named(path, "private"));
+    assert!(!named(Path::new("NotePad-helper"), "NotePad"));
+    assert_eq!(named(Path::new("Notepad.EXE"), "notepad"), cfg!(windows));
 }
 
 #[test]

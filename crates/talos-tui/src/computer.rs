@@ -46,12 +46,31 @@ pub struct Operation {
     pub approve: oneshot::Sender<()>,
 }
 
+/// Private task updates. The host supplies only matching applications and
+/// revokes each reply on cancellation. Never put these events in history.
+#[non_exhaustive]
+pub enum TaskUpdate {
+    /// Choose an instance before reviewing its identity and scope.
+    Pick(Vec<String>, oneshot::Sender<usize>),
+    /// Display local activity until the host confirms teardown.
+    Activity {
+        /// A single-line label for the application and operation.
+        label: String,
+        /// Stop this task immediately, even before the Actor observes Esc.
+        stop: Box<dyn Fn() + Send + Sync>,
+    },
+    /// Clear the application and its stop handle.
+    Idle,
+}
+
 type Handler = Box<dyn FnMut(&str, bool) -> Request + Send>;
 
 #[derive(Default)]
 pub(crate) struct Panel {
     pub(crate) handler: Option<Handler>,
     pub(crate) operations: Option<mpsc::Receiver<Operation>>,
+    pub(crate) tasks: Option<mpsc::Receiver<TaskUpdate>>,
+    activity: Option<(String, Box<dyn Fn() + Send + Sync>)>,
     job: Option<Request>,
     screen: Option<Screen>,
 }
@@ -63,6 +82,22 @@ enum Screen {
 }
 
 impl Panel {
+    pub(crate) fn activity(&self) -> Option<&str> {
+        self.activity.as_ref().map(|(label, _)| label.as_str())
+    }
+
+    pub(crate) fn stop_task(&self) {
+        if let Some((_, stop)) = &self.activity {
+            stop();
+        }
+    }
+
+    pub(crate) fn detach_tasks(&mut self) {
+        self.stop_task();
+        self.activity = None;
+        self.tasks = None;
+    }
+
     pub(crate) fn active(&self) -> bool {
         self.job.is_some() || self.screen.is_some()
     }
@@ -106,6 +141,22 @@ impl Panel {
     pub(crate) async fn changed(&mut self) {
         let active = self.active();
         tokio::select! {
+            update = async {
+                match &mut self.tasks {
+                    Some(rx) => rx.recv().await,
+                    None => std::future::pending().await,
+                }
+            } => match update {
+                None => self.detach_tasks(),
+                Some(TaskUpdate::Idle) => self.activity = None,
+                Some(TaskUpdate::Activity {label, stop}) => {
+                    self.activity = Some((format!("Esc to stop  |  {}", label.escape_default()), stop));
+                }
+                Some(TaskUpdate::Pick(labels, reply)) if !active && !reply.is_closed() => {
+                    self.screen = Some(Screen::Pick(Picker::new(labels, reply)));
+                }
+                _ => {}
+            },
             op = async {
                 match &mut self.operations {
                     Some(rx) => rx.recv().await,
@@ -299,10 +350,10 @@ pub(crate) fn menu_item() -> crate::panel_state::PanelItem {
     use crate::panel_state::{PanelItem, PanelItemAction};
     PanelItem {
         label: "/computer".into(),
-        description: "Select one application for this session".into(),
+        description: "Set up task access or select one application".into(),
         action: PanelItemAction::SlashCommand {
             command: "/computer".into(),
-            arg_hint: Some("enable|status|disable".into()),
+            arg_hint: Some("setup|enable|status|stop|disable".into()),
             execution_mode: talos_conversation::CommandExecutionMode::RequireInput,
         },
         is_current: false,
@@ -317,6 +368,61 @@ mod tests {
 
     fn press(code: KeyCode) -> Event {
         Event::Key(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[tokio::test]
+    async fn task_picker_and_stop_handles_remain_local_and_expire() -> io::Result<()> {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        let (tx, rx) = mpsc::channel(4);
+        let mut panel = Panel {
+            tasks: Some(rx),
+            ..Default::default()
+        };
+        let (reply, picked) = oneshot::channel();
+        tx.try_send(TaskUpdate::Pick(vec!["A".into(), "B".into()], reply))
+            .expect("pick");
+        panel.changed().await;
+        let mut term = TerminalSession::test_instance();
+        term.set_test_size(Size::new(80, 20));
+        panel.input(&press(KeyCode::Down));
+        panel.draw(&mut term)?;
+        panel.input(&press(KeyCode::Enter));
+        assert_eq!(picked.await, Ok(1));
+        assert!(!panel.active());
+        let (reply, picked) = oneshot::channel();
+        drop(picked);
+        tx.try_send(TaskUpdate::Pick(vec!["old".into()], reply))
+            .expect("closed");
+        panel.changed().await;
+        assert!(!panel.active());
+        for idle in [true, false] {
+            let stopped = Arc::new(AtomicBool::default());
+            let signal = stopped.clone();
+            tx.try_send(TaskUpdate::Activity {
+                label: "Listing windows | Editor\n".into(),
+                stop: Box::new(move || signal.store(true, Ordering::SeqCst)),
+            })
+            .expect("activity");
+            panel.changed().await;
+            assert!(!panel.active());
+            assert_eq!(
+                panel.activity(),
+                Some("Esc to stop  |  Listing windows | Editor\\n")
+            );
+            if idle {
+                tx.try_send(TaskUpdate::Idle).expect("idle");
+                panel.changed().await;
+            } else {
+                panel.detach_tasks();
+            }
+            panel.stop_task();
+            assert_eq!(stopped.load(Ordering::SeqCst), !idle);
+            assert!(panel.activity().is_none());
+        }
+        Ok(())
     }
 
     #[tokio::test]

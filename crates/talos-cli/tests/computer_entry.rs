@@ -71,9 +71,11 @@ fn computer_diagnostics_and_help_announce_only_matching_entry_points() {
     };
     let message = run(&["diagnostics", "computer"]);
     assert!(message.contains("unavailable"));
+    assert!(message.contains("ComputerTasks"));
     let target = talos_plugin::archive::computer_target();
     if let Some(target) = target {
         assert!(message.contains(target) && message.contains("/computer enable SHA256 PATH"));
+        assert!(message.contains("/computer setup SHA256 PATH"));
     } else {
         assert!(message.contains("does not support"));
     }

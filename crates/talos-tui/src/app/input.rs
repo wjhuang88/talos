@@ -409,6 +409,10 @@ impl Tui {
             self.computer.input(event);
             return false;
         }
+        if matches!(event, Event::Key(key) if key.kind == event::KeyEventKind::Press && key.code == KeyCode::Esc)
+        {
+            self.computer.stop_task();
+        }
         if self.language.active() {
             self.repeat_key = None;
             self.language.input(event);

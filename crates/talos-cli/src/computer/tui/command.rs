@@ -7,7 +7,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 use talos_core::session::SessionOp;
-use talos_tools::computer_host::local::LocalComputer;
+use talos_tools::computer_host::local::{ComputerTasks, LocalComputer};
 use talos_tui::computer::{Operation, Page, Request};
 use tokio::{
     sync::{mpsc, oneshot, watch},
@@ -15,7 +15,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "Use /computer status, /computer enable or /computer disable.\nFor a trusted local build use /computer enable SHA256 /absolute/file.tbnd";
+const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
 type Sender = mpsc::Sender<SessionOp>;
 
 fn platform() -> Result<&'static str> {
@@ -25,10 +25,12 @@ fn platform() -> Result<&'static str> {
 pub(crate) fn handler(
     route: watch::Sender<Sender>,
     operations: mpsc::Sender<Operation>,
+    updates: mpsc::Sender<talos_tui::computer::TaskUpdate>,
     notices: mpsc::UnboundedSender<UiOutput>,
 ) -> impl FnMut(&str, bool) -> Request + Send {
     let ui = SessionUi {
         operations,
+        updates,
         notices,
         unsafe_cleanup: CancellationToken::new(),
     };
@@ -148,16 +150,23 @@ impl Dialog {
         ensure!(self.current(), "Session changed.");
         match args {
             "" | "status" => return self.binding.status(),
+            "stop" => {
+                let tasks = self.binding.tasks().context(
+                    "No Computer task setup. Use /computer disable to stop manual mode.",
+                )?;
+                tasks.take_over();
+                return Ok("Computer task stopped. Check any change already dispatched. Use /computer status to check setup and recovery.".into());
+            }
             "disable" => {
                 self.binding.shutdown().await.map_err(anyhow::Error::msg)?;
                 return Ok("Computer disabled. No permissions retained.".into());
             }
             _ => {}
         }
-        let Some(choice) = args.strip_prefix("enable") else {
+        let (mode, choice) = args.split_once(' ').unwrap_or((args, ""));
+        if !matches!(mode, "setup" | "enable") {
             bail!(USAGE);
-        };
-        ensure!(choice.is_empty() || choice.starts_with(' '), USAGE);
+        }
         ensure!(
             !busy,
             "Wait for this turn to finish before enabling Computer."
@@ -171,11 +180,11 @@ impl Dialog {
             biased;
             () = self.stop.cancelled() => bail!("cancelled"),
             () = self.binding.retired.cancelled() => bail!("Session changed."),
-            result = self.select(choice.trim()) => result,
+            result = self.select(choice.trim(), mode == "setup") => result,
         }
     }
 
-    async fn select(&self, choice: &str) -> Result<String> {
+    async fn select(&self, choice: &str, tasks: bool) -> Result<String> {
         let home = dirs::home_dir().context("Computer needs a local profile.")?;
         let platform = platform()?;
         let (file, digest, source) = match choice {
@@ -184,7 +193,8 @@ impl Dialog {
                 self.official(&home, release).await?
             }
             "" => bail!(
-                "No qualified Computer release for {platform}. For a trusted matching build use /computer enable SHA256 /absolute/file.tbnd"
+                "No qualified Computer release for {platform}. For a trusted matching build use /computer {} SHA256 /absolute/file.tbnd",
+                if tasks { "setup" } else { "enable" }
             ),
             _ => {
                 let (digest, path) = choice.split_once(' ').context(USAGE)?;
@@ -204,6 +214,20 @@ impl Dialog {
                 (file, digest.to_owned(), "Local build".to_owned())
             }
         };
+        if tasks {
+            let info = format!(
+                "Task requests in this conversation\n{source}\nTarget {platform}\nFile {file:?}\nSHA-256 {digest}"
+            );
+            let (tool, requests) = ComputerTasks::setup(&home, file, digest).await?;
+            let prompt = format!(
+                "{info}\nSet up native Computer 0.1.0 for task requests?\nThis code will run with your privileges. A digest cannot verify the publisher. Trust this program before continuing.\nOS accessibility is separate. Setup grants no app access. When the model requests an app, Talos checks local executable names and asks before inspecting that app. Each overwrite needs a separate review."
+            );
+            let ((), deadline) = self.ask(|reply| Page::Confirm(prompt, reply)).await?;
+            let _permit = self.approval(deadline)?;
+            self.binding
+                .setup(tool, requests, info, self.ui.clone(), deadline)?;
+            return Ok("Computer task requests ready. Esc to chat.\nAsk to inspect an open app or replace its only editable value.\nEsc during a task stops it. /computer disable removes setup.".into());
+        }
         let mut apps = tokio::time::timeout(
             std::time::Duration::from_secs(10),
             tokio::task::spawn_blocking(applications::list),
@@ -262,7 +286,7 @@ impl Dialog {
                 );
                 let ((), deadline) = self.ask(|reply| Page::Confirm(prompt, reply)).await?;
                 self.approval(deadline).map(drop)?;
-                release.acquire(&root, self.stop.clone()).await.context("Computer release unavailable or invalid. No fallback. Retry later or use /computer enable SHA256 /absolute/file.tbnd")?
+                release.acquire(&root, self.stop.clone()).await.context("Computer release unavailable or invalid. Retry later or append SHA256 /absolute/file.tbnd for a trusted local build.")?
             }
         };
         Ok((path, release.sha256.to_owned(), source))
@@ -290,6 +314,7 @@ mod tests {
                 retired: Arc::default(),
                 ui: SessionUi {
                     operations,
+                    updates: mpsc::channel(1).0,
                     notices,
                     unsafe_cleanup: CancellationToken::new(),
                 },

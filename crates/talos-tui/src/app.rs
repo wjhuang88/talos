@@ -390,8 +390,19 @@ impl Tui {
         operations: mpsc::Receiver<crate::computer::Operation>,
     ) {
         self.computer.close();
+        self.computer.detach_tasks();
         self.computer.handler = Some(Box::new(handler));
         self.computer.operations = Some(operations);
+    }
+
+    /// Attach private task updates after installing the Computer handler.
+    /// Replacing the receiver withdraws the previous activity.
+    pub fn set_computer_task_updates(
+        &mut self,
+        updates: mpsc::Receiver<crate::computer::TaskUpdate>,
+    ) {
+        self.computer.detach_tasks();
+        self.computer.tasks = Some(updates);
     }
 
     /// Attach the local language handler. Its channel never carries chat messages.

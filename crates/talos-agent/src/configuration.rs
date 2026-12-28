@@ -140,6 +140,7 @@ impl Agent {
             background_jobs: None,
             protocol_capability_cache: talos_core::tool::ProtocolCapabilityCache::new(),
             execution_ledger: crate::execution_ledger::ExecutionLedger::default(),
+            computer_session: uuid::Uuid::new_v4(),
             tool_cleanup: crate::tool_cleanup::ToolCleanup::default(),
         }
     }
@@ -289,6 +290,7 @@ impl Agent {
             background_jobs: None,
             protocol_capability_cache: talos_core::tool::ProtocolCapabilityCache::new(),
             execution_ledger: crate::execution_ledger::ExecutionLedger::default(),
+            computer_session: uuid::Uuid::new_v4(),
             tool_cleanup: crate::tool_cleanup::ToolCleanup::default(),
         }
     }

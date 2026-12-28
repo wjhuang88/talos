@@ -30,6 +30,60 @@ On macOS the host keeps the verified helper executable in its private run direct
 
 Start `talos --tui` in a real terminal. Configure a model that supports intact, original tool arguments. Keep the local desktop session, application and native code under your control. There is no new interpreter or server to install.
 
+### Ask in ordinary chat
+
+Use a source build containing [I427](../iterations/I427-computer-tasks.md).
+The published `0.12.0-preview.5` predates task access. Interactive task
+checks used Linux x86_64 GNU, GTK and AT-SPI. Other desktop targets still
+need their own task checks.
+
+1. While idle, enter `/computer setup` for a [supported Linux package](#linux-downloads)
+   or `/computer setup SHA256 PATH` for a trusted matching build. Supply
+   the lowercase digest and literal absolute path without quotes. Check
+   the package and publisher before approving native code that will run
+   as you. Setup lasts for this conversation. It neither selects an app
+   nor starts the helper. OS accessibility permission is separate.
+2. Open a scratch application with one window and one editable field.
+   Suppose its executable is named TestPad. Ask “In TestPad, replace the
+   entire field with Meeting at 3.” For inspection alone, ask “Check how
+   many editable controls are in TestPad.” Keep the app visible. Ordinary
+   messages go to your provider and can be saved. Keep secrets out of chat.
+3. The model can propose an application and intent. Talos matches the
+   whole executable name, ignoring ASCII case and allowing omission of
+   `.exe` on Windows. Use the executable name if a display name fails.
+   There is no fuzzy matching, launching or automatic focus selection.
+   For several matches, choose one by PID using the arrow keys and Enter.
+   Check the path and PID independently before approving. If none match,
+   check that the app runs under your user and ask again. A full 16,384
+   process snapshot or over 256 matches requires manual selection.
+4. Press PgDn through all pages, type the six digits and press Enter.
+   Esc declines. Each decision expires within two minutes. The task
+   continues automatically. Approval covers window and control identities
+   in that application for this task, for at most ten minutes. The model
+   cannot see the screen or read the text. An app or scope change needs
+   a fresh approval. A refusal stops further tools for this submission.
+5. Review **every overwrite** separately. Verify the application, control
+   reference and entire value, including the escaped text. There must be
+   one window and one editable control in the current inventory. Decline
+   if anything is unclear. Empty replacements, send, delete, screenshots,
+   clicks and global typing are unavailable. Verify the result in the app.
+
+During work the status line shows the application, operation and stop
+key. Send a correction in chat to withdraw the previous task and continue
+from the updated instruction with fresh consent. While a private review
+is open, decline it first. Use `/computer stop` to take over, or Esc during
+execution to interrupt the turn. Neither can undo a dispatched write.
+For an uncertain result, [check the application before recovery](#recover-after-interruption).
+Never resubmit a possible write as a way of checking it.
+
+Use `/computer status` to check setup and `/computer disable` to remove it
+or change modes. Task permission ends with the submission. Changing or
+restoring a conversation requires new setup. A model should answer help
+questions without access. If it misunderstands, decline the request.
+Application choices, PID, executable path and approval screens stay local.
+
+### Select an application manually
+
 1. Enter `/computer status` to check this conversation without downloading or enumerating processes. Wait for any running turn to finish. For a local package enter `/computer enable SHA256 PATH`, replacing the digest and absolute path. On Windows, for example, the path can be `C:\Packages\talos-computer-0.1.0-x86_64-pc-windows-msvc.tbnd`. Give the path literally, without quoting, even for spaces.
 2. For a [supported Linux download](#linux-downloads), enter `/computer enable` without arguments. Review the release URL, byte count and SHA-256 before allowing the first download. A complete matching private copy works offline. A missing GitHub attachment or failed check stops setup. No other release, mirror or executable is tried.
 3. Filter by executable name or PID. Use Up or Down to select one process, then Enter to review. The picker scans at most 16,384 process entries and lists up to 256 same-user processes, highest PID first. Names are hints. If a process is missing, the standalone command below accepts its PID directly. Some processes have no accessible window. Confirm the executable path, PID and package details independently. Confirming this page enables the tool for this conversation. No helper starts yet. Press Esc on the result to return to chat.
