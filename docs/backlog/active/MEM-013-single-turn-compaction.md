@@ -1,6 +1,6 @@
 # MEM-013 Continue one long tool turn after compaction
 
-Status: Ready / Unclaimed
+Status: In Progress / Claimed
 
 Source: [GitHub Issue #1550](https://github.com/wjhuang88/talos/issues/1550)
 
@@ -13,6 +13,8 @@ The Issue reports an offline reproduction at `72bbafa18`. Reordering the
 same short and long results changed whether the SDK could send the next
 request after 85 successful calls. Neither run applied a checkpoint.
 The original fixtures and proposed acceptance remain in the Issue.
+
+The claim and activation take effect only on merge of [#1553](https://github.com/wjhuang88/talos/pull/1553).
 
 ## Scope and dependencies
 
@@ -55,15 +57,15 @@ owns execution evidence and any remaining work.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | MEM-013 / #1550 automatic and manual recovery of completed tool batches in one TUI or SDK turn |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-28 |
 | Source Issue | #1550 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1553 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-28 the maintainer authorized parallel work on #1550 in an isolated worktree, independent Agent reviews, PR merges after validation and Issue closeout. Record the merge decision separately on each reviewed head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify I426 with a merged implementation and close separately. Keep failures with MEM-013. |

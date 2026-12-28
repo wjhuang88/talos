@@ -1,6 +1,6 @@
 # I426 Continue a long tool turn after compaction
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-28
 > Planned objective: Recover a full request within the current turn after a completed tool batch.
 > MVP deliverable: One TUI or Runtime SDK submission finishes through a verified checkpoint without replaying tools.
@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | MEM-013 / #1550 automatic and manual recovery of completed tool batches in one TUI or SDK turn |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-28 |
 | Source Issue | #1550 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1553 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-28 the maintainer authorized parallel work on #1550 in an isolated worktree, independent Agent reviews, PR merges after validation and Issue closeout. Record the merge decision separately on each reviewed head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify I426 with a merged implementation and close separately. Keep failures with MEM-013. |
@@ -51,6 +51,8 @@ migration, destructive operations or release.
 | C | Drive the built talos binary with a local provider, including a TUI terminal. Update both READMEs, architecture and SDK contract. Run locked focused tests and full preflight including external fixtures. | Reproduce failures locally, correct and revalidate the full candidate. |
 | D | Synchronize owners before indexes and Board. Review the staged diff, run both governance validators and obtain exact-head CI and independent technical, API and privacy/security review. Recheck target, scope and feedback before merge. | Record failures here and resume at the last verified step. Prior behavior can be restored without touching raw history. |
 
+Use up to six local build jobs within the approved task window. Use
+`./scripts/release_preflight.sh` for the full workspace check.
 Keep work in Review until a reachable implementation commit supports
 closeout. Record each verified stage and outstanding checks here. Retry
 transient infrastructure failures on the same head. Revalidate substantive

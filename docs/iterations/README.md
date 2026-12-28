@@ -1,4 +1,4 @@
-[I426](I426-single-turn-compaction.md) · [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · Planned / Unclaimed. Continue a single long tool turn after compaction. [Required reads](../backlog/active/MEM-013-single-turn-compaction.md#required-reads).
+[I426](I426-single-turn-compaction.md) · [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · Active / Claimed on merge of #1553. Continue a single long tool turn after compaction. [Required reads](../backlog/active/MEM-013-single-turn-compaction.md#required-reads).
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Review / Claimed under [#1537](https://github.com/wjhuang88/talos/pull/1537). Candidate `55043a479` aligns tool and notebook guidance with dispatch. Paired observations include unresolved model errors. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
