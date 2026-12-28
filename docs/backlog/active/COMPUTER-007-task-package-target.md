@@ -1,6 +1,6 @@
 # COMPUTER-007 Choose a static musl helper for Computer tasks
 
-Status: In Progress
+Status: Review
 
 Source: [GitHub Issue #1568](https://github.com/wjhuang88/talos/issues/1568)
 
@@ -55,3 +55,11 @@ any incomplete checks.
 Reuse the existing archive and selection checks in `talos-tools`. Leave
 TUI defaults, executor protocol, helper builds, package distribution and
 permissions unchanged. No new dependency, release or migration.
+
+## Local verification
+
+[Claim #1569](https://github.com/wjhuang88/talos/pull/1569) took effect
+at `70bead817`. The [I430 checks](../../iterations/I430-computer-task-target.md#local-verification)
+cover both setup modes, fresh consent and the post-setup file change.
+Retain Review until CI verifies both GNU architectures, independent
+reviews pass and the merged result is checked.

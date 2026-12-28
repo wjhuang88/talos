@@ -17,7 +17,10 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 The table applies to the CLI, TUI and default SDK selection. An application
 built from source after `0.12.0-preview.5` can explicitly
 [select a static musl helper from a Linux GNU host](RUNTIME-SDK-CONTRACT.md#a-static-musl-helper-for-a-gnu-application)
-on x86_64 or aarch64. Check the host and package targets separately.
+on x86_64 or aarch64. For [task access](RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task),
+the Rust host selects `StaticMusl` with `ComputerTasks::setup_for`.
+The ordinary `setup` API and the TUI keep exact matching.
+Check the host and package targets separately.
 They must use the same CPU. The application supplies a trusted local file
 and its independently verified digest. The helper runs in a separate
 process after approval. This option adds no download or fallback.

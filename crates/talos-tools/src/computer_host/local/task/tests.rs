@@ -10,6 +10,7 @@ fn setup() -> (ComputerTasks, mpsc::Receiver<ComputerEvent>) {
         home: PathBuf::new(),
         package: PathBuf::new(),
         digest: String::new(),
+        package_target: ComputerPackageTarget::Host,
         events,
         owner: OnceLock::new(),
         sealed: CancellationToken::new(),
@@ -59,6 +60,7 @@ fn task_schema_only_advertises_supported_steps() {
         assert!(text.contains(key), "{key}");
     }
     for key in [
+        "package_target",
         "open_session",
         "type_text",
         "click",
@@ -68,6 +70,16 @@ fn task_schema_only_advertises_supported_steps() {
     ] {
         assert!(!text.contains(key), "{key}");
     }
+}
+
+#[test]
+fn model_cannot_choose_the_package_target() {
+    let (host, mut events) = setup();
+    let task = host.begin_computer_task(Uuid::new_v4()).expect("task");
+    let request = br#"{"application":"Example","intent":"inspect","package_target":"StaticMusl"}"#;
+    assert!(matches!(task.clone().prepare(request), Err(Error::Denied)));
+    assert!(task.revoked());
+    assert!(events.try_recv().is_err());
 }
 
 #[test]

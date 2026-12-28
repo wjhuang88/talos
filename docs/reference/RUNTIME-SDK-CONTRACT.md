@@ -185,6 +185,32 @@ async fn start(
 }
 ```
 
+`ComputerTasks::setup` requires the exact host target, including the
+ABI. On a little-endian 64-bit Linux GNU host built for x86_64 or
+aarch64, you can explicitly choose a [static musl helper for the same
+CPU](#a-static-musl-helper-for-a-gnu-application). In the example above,
+replace the `setup` line with this code and keep the rest of `start`
+unchanged.
+
+```rust
+use talos_tools::computer_host::local::ComputerPackageTarget;
+
+let (tasks, private) = ComputerTasks::setup_for(
+    home,
+    package,
+    digest,
+    ComputerPackageTarget::StaticMusl,
+)
+.await?;
+```
+
+The host makes this choice once per setup. Talos reopens the file and
+checks the same target and digest before requesting access to each
+application, including a switch within one turn. If the bytes have
+changed, that binding fails before consent or launch. No other target
+is tried. Keep the target out of model arguments. Changing applications
+requires fresh consent and each overwrite still needs its own approval.
+
 Use one setup per live runtime. Drain `private.recv()` alongside
 `runtime.next_event()` and user input. Send the original instruction once
 with `runtime.submit(text).await`. Service private reviews while the
@@ -310,8 +336,9 @@ the same CPU, a matching musl target and a static ELF image. A static PIE
 may relocate itself. A program interpreter or declared shared object
 dependency fails validation. These checks cannot prove which libc was
 used or authenticate a publisher. No alternate target is tried.
-`ComputerPackageTarget::Host`, `read_computer_package`, `select` and
-`select_application` retain exact matching.
+`ComputerPackageTarget::Host`, `read_computer_package`, `select`,
+`select_application` and [`ComputerTasks::setup`](#computer-access-for-a-task)
+retain exact matching.
 
 ### I316 process input migration (next minor only)
 
