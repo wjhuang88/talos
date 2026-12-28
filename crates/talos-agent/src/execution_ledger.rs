@@ -47,7 +47,44 @@ pub(crate) struct ExecutionLedger {
     records: Arc<Mutex<HashMap<Key, Record>>>,
 }
 
+impl ReservationError {
+    pub(crate) fn message(self) -> &'static str {
+        match self {
+            Self::AlreadyReserved => {
+                "tool call was already admitted or may have started; refusing replay"
+            }
+            Self::IdentityConflict => {
+                "tool call id was reused with different arguments; refusing execution"
+            }
+        }
+    }
+}
+
+impl Record {
+    fn replay_error(&self, name: &str, input: &str) -> ReservationError {
+        if self.name == name && self.input == input {
+            ReservationError::AlreadyReserved
+        } else {
+            ReservationError::IdentityConflict
+        }
+    }
+}
+
 impl ExecutionLedger {
+    /// Reject known replays before requesting another approval. Absence never
+    /// authorizes execution. The final atomic reservation remains mandatory.
+    pub(crate) fn replay_error(&self, turn: TurnId, call: &ToolCall) -> Option<ReservationError> {
+        let key = Key {
+            turn,
+            call_id: call.id.clone(),
+        };
+        self.records
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&key)
+            .map(|record| record.replay_error(&call.name, &call.input.to_string()))
+    }
+
     pub(crate) fn reserve(&self, turn: TurnId, call: &ToolCall) -> Result<(), ReservationError> {
         let key = Key {
             turn,
@@ -63,10 +100,7 @@ impl ExecutionLedger {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(previous) = records.get(&key) {
-            if previous.name != record.name || previous.input != record.input {
-                return Err(ReservationError::IdentityConflict);
-            }
-            return Err(ReservationError::AlreadyReserved);
+            return Err(previous.replay_error(&record.name, &record.input));
         }
         records.insert(key, record);
         Ok(())
@@ -118,7 +152,12 @@ mod tests {
         let ledger = ExecutionLedger::default();
         let turn = TurnId::new();
         let tool = call("call-1", json!({"path":"a","content":"x"}));
+        assert_eq!(ledger.replay_error(turn, &tool), None);
         assert_eq!(ledger.reserve(turn, &tool), Ok(()));
+        assert_eq!(
+            ledger.replay_error(turn, &tool),
+            Some(ReservationError::AlreadyReserved)
+        );
         assert_eq!(ledger.state(turn, &tool), Some(State::Started));
         assert_eq!(
             ledger.reserve(turn, &tool),
@@ -151,6 +190,10 @@ mod tests {
         ledger
             .reserve(turn, &first)
             .expect("first payload reservation succeeds");
+        assert_eq!(
+            ledger.replay_error(turn, &second),
+            Some(ReservationError::IdentityConflict)
+        );
         assert_eq!(
             ledger.reserve(turn, &second),
             Err(ReservationError::IdentityConflict)

@@ -1,6 +1,6 @@
 # MEM-013 Continue one long tool turn after compaction
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 Source: [GitHub Issue #1550](https://github.com/wjhuang88/talos/issues/1550)
 
@@ -78,3 +78,16 @@ Read [#1550](https://github.com/wjhuang88/talos/issues/1550),
 [ADR-135](../../decisions/135-consecutive-tool-calls.md) and
 [the earlier checkpoint issue](https://github.com/wjhuang88/talos/issues/390).
 See the [I426 checks and documentation](../../iterations/I426-single-turn-compaction.md#execution).
+
+## Implementation review
+
+Claim [#1553](https://github.com/wjhuang88/talos/pull/1553) took effect at
+`88c945e86`. The [I426 verification](../../iterations/I426-single-turn-compaction.md#verification)
+covers all five acceptance rows with synthetic providers, the public SDK
+and the built CLI. The two 85-call orders both continued automatically.
+The 201-call case retained the completed write across multiple checkpoints
+and rejected its resend before a second approval.
+
+Keep #1550 open through independent technical, API and security review,
+CI, implementation merge and owner closeout. No live service, model quality
+assessment or release is part of this Story.

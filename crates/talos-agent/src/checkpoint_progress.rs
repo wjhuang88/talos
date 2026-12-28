@@ -1,18 +1,25 @@
 //! Per-request feedback sent directly to the session UI, never to persistence.
 
+use crate::checkpoint_coverage::Skip;
 use talos_core::session::{AutomaticCompactFailure, AutomaticCompactState, SessionEvent};
 use tokio::sync::mpsc;
 
 /// Session-local advisory state. It never authorizes compaction or replaces the
 /// next request's full admission check. A fresh slot isolates each turn.
 #[derive(Clone, Default)]
-pub(crate) struct PostTurnPressure(std::sync::Arc<std::sync::Mutex<Option<u32>>>);
+pub(crate) struct PostTurnPressure(std::sync::Arc<std::sync::Mutex<TurnFeedback>>);
+
+#[derive(Default)]
+struct TurnFeedback {
+    pressure: Option<u32>,
+    last_skip: Option<Skip>,
+}
 
 impl PostTurnPressure {
     pub(crate) fn record(&self, estimated: u32, limit: u32) {
         use crate::compaction::RequestPressure;
         if let Ok(mut pending) = self.0.lock() {
-            *pending = matches!(
+            pending.pressure = matches!(
                 RequestPressure::assess(estimated, limit),
                 RequestPressure::Critical | RequestPressure::Emergency
             )
@@ -21,7 +28,7 @@ impl PostTurnPressure {
     }
 
     pub(crate) fn take(&self) -> Option<u32> {
-        self.0.lock().ok()?.take()
+        self.0.lock().ok()?.pressure.take()
     }
 }
 
@@ -35,7 +42,39 @@ pub(crate) struct CheckpointObserver {
 }
 
 impl CheckpointObserver {
+    pub(crate) fn skipped(&self, skip: Skip, before: u32, limit: u32) {
+        use talos_core::session::AutomaticCompactSkipReason as Reason;
+        if let Ok(mut feedback) = self.post_turn_pressure.0.lock()
+            && feedback.last_skip.replace(skip) == Some(skip)
+        {
+            return;
+        }
+        let reason = match skip {
+            Skip::SourceUnavailable => {
+                let _ = self.sender.send(SessionEvent::AutomaticCompactStatus {
+                    session_id: self.session_id.clone(),
+                    session_generation: self.generation,
+                    state: AutomaticCompactState::SkippedSourceUnavailable { before },
+                });
+                return;
+            }
+            Skip::NoEligibleRange => Reason::NoEligibleRange,
+            Skip::RequiredContentTooLarge => Reason::RequiredContentTooLarge,
+            Skip::RetrySuppressed => Reason::RetrySuppressed,
+        };
+        let _ = self.sender.send(SessionEvent::AutomaticCompactSkipped {
+            session_id: self.session_id.clone(),
+            session_generation: self.generation,
+            before,
+            limit,
+            reason,
+        });
+    }
+
     pub(crate) fn emit(&self, state: AutomaticCompactState) {
+        if let Ok(mut feedback) = self.post_turn_pressure.0.lock() {
+            feedback.last_skip = None;
+        }
         let _ = self.sender.send(SessionEvent::AutomaticCompactStatus {
             session_id: self.session_id.clone(),
             session_generation: self.generation,
@@ -148,12 +187,14 @@ pub(crate) fn failure_diagnostic(error: &crate::compaction::CompactionError) -> 
             "checkpoint source is outside coverage" => "checkpoint source is outside coverage",
             "checkpoint source serialization failed" => "checkpoint source serialization failed",
             "checkpoint text offsets unavailable" => "checkpoint text offsets unavailable",
-            "fixed request overhead exceeds capacity" => "fixed request overhead exceeds capacity",
+            "fixed request overhead or required content exceeds capacity" => {
+                "required content exceeds capacity"
+            }
             "invalid checkpoint schema" => "invalid checkpoint schema",
             "invalid checkpoint text" => "invalid checkpoint text",
             "irreducible checkpoint exchange" => "irreducible checkpoint exchange",
             "irreducible checkpoint text" => "irreducible checkpoint text",
-            "no eligible checkpoint prefix" => "no eligible checkpoint prefix",
+            "no eligible checkpoint range" => "no eligible checkpoint range",
             "unsupported checkpoint version" => "unsupported checkpoint version",
             "summary exceeds byte limit" => "summary exceeds byte limit",
             "summary stream contains tool activity" => "summary stream contains tool activity",

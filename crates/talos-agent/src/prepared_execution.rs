@@ -52,6 +52,13 @@ impl Agent {
         if !tool.requires_original_invocation() {
             return failure(PreparedFailureCode::UnsupportedOperation, operation);
         }
+        if self
+            .execution_ledger
+            .replay_error(context.turn_id, call)
+            .is_some()
+        {
+            return failure(PreparedFailureCode::InvalidReference, operation);
+        }
         let deadline = tokio::time::Instant::now() + self.permission_deadline;
         let admission = tokio::time::timeout_at(
             deadline,

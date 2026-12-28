@@ -146,7 +146,10 @@ fn recovery_refuses_incomplete_or_duplicate_tool_results() {
     let mut malformed = tool_exchange("old", &"x".repeat(20_000));
     malformed.push(malformed[1].clone());
     malformed.extend(tool_exchange("latest", "latest"));
-    assert_eq!(complete_tool_exchanges(&malformed), vec![3..5]);
+    assert_eq!(
+        complete_tool_exchanges(&malformed).collect::<Vec<_>>(),
+        vec![3..5]
+    );
     let mut plan = budget_plan(&agent, malformed.clone());
     assert!(
         agent
@@ -172,12 +175,18 @@ fn recovery_removes_parallel_calls_and_results_atomically() {
     }
     history.push(other[1].clone());
     history.extend(tool_exchange("latest", "latest"));
-    assert_eq!(complete_tool_exchanges(&history), vec![0..3, 3..5]);
+    assert_eq!(
+        complete_tool_exchanges(&history).collect::<Vec<_>>(),
+        vec![0..3, 3..5]
+    );
     let mut plan = budget_plan(&agent, history);
     agent
         .recover_request_budget(&mut plan, Some(1_000))
         .expect("recovery");
-    assert_eq!(complete_tool_exchanges(&plan.messages), vec![0..2]);
+    assert_eq!(
+        complete_tool_exchanges(&plan.messages).collect::<Vec<_>>(),
+        vec![0..2]
+    );
     assert!(!plan.messages.iter().any(|message| matches!(message, Message::Tool { result } if result.tool_use_id == "a" || result.tool_use_id == "b")));
 }
 
@@ -1319,4 +1328,104 @@ fn notebook_evidence_preserves_user_runs_excludes_role_context_and_is_bounded() 
         }])
         .is_empty()
     );
+}
+
+#[test]
+fn recovery_ranks_savings_before_age_and_counts_only_actual_omissions() {
+    use talos_core::message::{AssistantReasoning, ReasoningBlock};
+    let agent = budget_test_agent();
+    for protected in [true, false] {
+        for tiny_first in [true, false] {
+            let mut raw = vec![Message::User {
+                content: "one task".into(),
+            }];
+            for i in 0..84 {
+                let tiny = if tiny_first { i < 64 } else { i >= 20 };
+                let mut pair =
+                    tool_exchange(&format!("r{i}"), &"x".repeat(if tiny { 2 } else { 4000 }));
+                if tiny
+                    && protected
+                    && let Message::Assistant { reasoning, .. } = &mut pair[0]
+                {
+                    *reasoning = Some(AssistantReasoning {
+                        provider: "fixture".into(),
+                        model: "fixture".into(),
+                        blocks: vec![ReasoningBlock::Plain {
+                            text: "internal".into(),
+                        }],
+                    });
+                }
+                raw.extend(pair);
+            }
+            let limit = agent.estimate_provider_request_tokens(&raw, &[]) + 500;
+            raw.extend(tool_exchange("latest", &"y".repeat(16_000)));
+            let mut plan = budget_plan(&agent, raw.clone());
+            agent
+                .recover_request_budget(&mut plan, Some(limit))
+                .expect("enough safe savings");
+            assert_eq!(plan.omitted_tool_exchanges, 4);
+            assert_eq!(plan.omitted_messages, 8);
+            assert_eq!(
+                plan.estimated_tokens,
+                agent.estimate_provider_request_tokens(&plan.messages, &[])
+            );
+            assert!(plan.estimated_tokens <= limit);
+            let start = if tiny_first { 129 } else { 1 };
+            raw.drain(start..start + 8);
+            assert_eq!(plan.messages[..plan.messages.len() - 1], raw);
+        }
+    }
+}
+
+#[tokio::test]
+async fn single_turn_binding_refreshes_the_byte_budget_atomically() {
+    use crate::compaction::HistorySource;
+    let mut raw = vec![Message::User {
+        content: "one task".into(),
+    }];
+    let mut live = HistorySource::bind(1, 1, &raw, vec!["input".into()]).expect("initial binding");
+    for i in 0..36 {
+        raw.extend(tool_exchange(&format!("r{i}"), &"x".repeat(60_000)));
+    }
+    assert!(serde_json::to_vec(&raw).expect("serialized").len() > 2 * 1024 * 1024);
+    assert!(live.bind_continuation(&raw, 1).await);
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+    let recovered = HistorySource::bind_recovered_until(1, raw.len() as u64, &raw, None, deadline)
+        .await
+        .expect("recovered");
+    let last = raw.len() - 1;
+    assert!(live.same_entry(&recovered, last));
+    let previous = live.deadline();
+    let mut changed = raw.clone();
+    changed[1] = Message::User {
+        content: "changed".into(),
+    };
+    {
+        let pending = live.bind_continuation_until(&changed, 1, deadline);
+        tokio::pin!(pending);
+        tokio::select! {biased;
+            _ = &mut pending => panic!("yield before the second batch"),
+            _ = std::future::ready(()) => {}
+        }
+    }
+    assert!(live.same_entry(&recovered, 1));
+    changed.push(Message::User {
+        content: "x".repeat(2 * 1024 * 1024),
+    });
+    assert!(!live.bind_continuation_until(&changed, 1, deadline).await);
+    assert_eq!(live.deadline(), previous);
+    assert!(live.same_entry(&recovered, 1));
+    assert!(live.same_entry(&recovered, last));
+}
+
+#[test]
+fn recovery_refuses_more_than_sixty_four_omissions_without_partial_mutation() {
+    let agent = budget_test_agent();
+    let raw: Vec<_> = (0..66)
+        .flat_map(|i| tool_exchange(&format!("old-{i}"), &"x".repeat(4000)))
+        .collect();
+    let mut plan = budget_plan(&agent, raw.clone());
+    assert!(agent.recover_request_budget(&mut plan, Some(2000)).is_err());
+    assert_eq!(plan.messages, raw);
+    assert_eq!(plan.omitted_tool_exchanges, 0);
 }

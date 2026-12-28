@@ -931,8 +931,9 @@ pub use talos_core::provider::{
 };
 pub use talos_core::session::TurnCompletionStatus as RuntimeTurnCompletionStatus;
 pub use talos_core::session::{
-    AutomaticCompactFailure, AutomaticCompactState, CompactFailureReason, CompactOutcome,
-    CompactState, SessionEvent, TurnCompletionStatus, TurnEventPayload,
+    AutomaticCompactFailure, AutomaticCompactSkipReason, AutomaticCompactState,
+    CompactFailureReason, CompactOutcome, CompactState, SessionEvent, TurnCompletionStatus,
+    TurnEventPayload,
 };
 pub use talos_core::submission::{
     PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
@@ -2694,6 +2695,7 @@ mod tests {
     mod http_redirect;
     mod network_invocation;
     mod session_todo;
+    mod single_turn_compaction;
     mod skill_disclosure;
     use std::sync::Mutex as StdMutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

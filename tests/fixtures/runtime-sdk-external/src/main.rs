@@ -82,6 +82,7 @@ fn classify_runtime_error(error: &RuntimeError) -> &'static str {
 
 async fn run_minimal_runtime() -> Result<()> {
     verify_compact_outcome_contract()?;
+    verify_automatic_compact_contract()?;
     let mut runtime = RuntimeBuilder::new()
         .provider(Arc::new(
             MockProvider::new()
@@ -184,6 +185,51 @@ fn verify_compact_outcome_contract() -> Result<()> {
         let decoded: CompactOutcome = serde_json::from_value(encoded)?;
         assert_eq!(decoded, outcome);
         assert_eq!(estimate(decoded), expected);
+    }
+    Ok(())
+}
+
+fn verify_automatic_compact_contract() -> Result<()> {
+    use talos_runtime::{
+        AutomaticCompactFailure as Failure, AutomaticCompactSkipReason as Reason,
+        AutomaticCompactState as State, SessionEvent,
+    };
+    fn before(state: State) -> u32 {
+        match state {
+            State::Started { before }
+            | State::Applied { before, .. }
+            | State::SkippedSourceUnavailable { before }
+            | State::Cancelled { before } => before,
+            State::Failed { before, reason } => {
+                match reason {
+                    Failure::Provider | Failure::Preparation | Failure::CommitRejected => {}
+                }
+                before
+            }
+        }
+    }
+    let legacy: State = serde_json::from_value(serde_json::json!({
+        "status": "skipped_source_unavailable", "before": 95
+    }))?;
+    assert_eq!(before(legacy), 95);
+    for reason in [
+        Reason::NoEligibleRange,
+        Reason::RequiredContentTooLarge,
+        Reason::RetrySuppressed,
+    ] {
+        let event = SessionEvent::AutomaticCompactSkipped {
+            session_id: "fixture".into(),
+            session_generation: 2,
+            before: 105,
+            limit: 100,
+            reason,
+        };
+        let encoded = serde_json::to_value(event)?;
+        assert_eq!(encoded["type"], "automatic_compact_skipped");
+        assert!(matches!(serde_json::from_value::<SessionEvent>(encoded)?,
+            SessionEvent::AutomaticCompactSkipped {
+                before: 105, limit: 100, reason: decoded, session_generation: 2, ..
+            } if decoded == reason));
     }
     Ok(())
 }

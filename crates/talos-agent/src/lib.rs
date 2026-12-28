@@ -63,6 +63,7 @@ pub mod auto_resolver;
 pub mod caching;
 mod checkpoint_attempts;
 mod checkpoint_context;
+mod checkpoint_coverage;
 mod checkpoint_manual;
 mod checkpoint_progress;
 mod checkpoint_projection;
@@ -267,7 +268,9 @@ pub enum AgentError {
     TurnBudgetExceeded,
 
     /// The next provider request would exceed the configured model context.
-    #[error("request context budget exceeded: estimated {estimated} tokens, limit {limit}")]
+    #[error(
+        "request context budget exceeded: estimated {estimated} tokens, limit {limit}. Safe recovery could not fit the request. Reduce input, attachments or the output reserve, or use a larger context window."
+    )]
     ContextBudgetExceeded {
         /// Estimated request tokens, including tool definitions and output reserve.
         estimated: u32,
@@ -660,6 +663,13 @@ impl Agent {
         messages: &[Message],
         tool_definitions: &[talos_core::provider::ToolDefinition],
     ) -> u32 {
+        self.with_request_reserves(Self::request_input_tokens(messages, tool_definitions))
+    }
+
+    fn request_input_tokens(
+        messages: &[Message],
+        tool_definitions: &[talos_core::provider::ToolDefinition],
+    ) -> u32 {
         let tool_tokens = tool_definitions.iter().fold(0_u32, |total, definition| {
             total
                 .saturating_add(crate::token::TokenEstimator::estimate_text(
@@ -672,9 +682,12 @@ impl Agent {
                     &definition.parameters.to_string(),
                 ))
         });
-        let raw_input = crate::token::TokenEstimator::new()
+        crate::token::TokenEstimator::new()
             .estimate(messages)
-            .saturating_add(tool_tokens);
+            .saturating_add(tool_tokens)
+    }
+
+    fn with_request_reserves(&self, raw_input: u32) -> u32 {
         let proportional_margin = u64::from(raw_input)
             .saturating_mul(u64::from(self.request_budget_spec.input_safety_margin_bps))
             .div_ceil(10_000);

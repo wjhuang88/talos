@@ -1063,6 +1063,31 @@ Cancellation before the shared Runtime checkpoint commit gate prevents installat
 cancellation after Applied does not undo that projection. Provider error strings,
 summary content and image bytes are never included in these status events.
 
+### Automatic recovery within a tool turn (I426)
+
+Automatic and manual checkpoints can cover earlier verified tool batches in
+the same turn. The Runtime keeps the original instructions, steering, newest
+complete batch, protected replay and pending images. It resumes an admitted
+request without a new submission or re-executing tools. Whole-request estimates
+trigger automatic preparation at 95% and permit manual preparation at 80%.
+An interior checkpoint stays in memory. Reopening rechecks original sources
+and can regenerate a summary. A failed summary retains any verified view.
+If bounded omission of up to 64 older complete batches still leaves the
+request over capacity, no ordinary request is sent. Reduce input, attachments
+or output reserve, or use a larger model context.
+
+Handle `SessionEvent::AutomaticCompactSkipped` as transient feedback for the
+current `session_id` and `session_generation`. It includes `before`, `limit`
+and the non-exhaustive `AutomaticCompactSkipReason`. Wire tags are
+`automatic_compact_skipped` with `no_eligible_range`, `required_content_too_large`
+or `retry_suppressed`. Repeated identical skips may be coalesced in one turn.
+No `Started` or terminal status follows for the skipped attempt. Keep a fallback
+for future event types when decoding JSON. Existing outcome enums and tags
+remain unchanged. `SkippedSourceUnavailable` reports missing or unverified
+sources. A started attempt ends in `Applied`, `Cancelled` or `Failed` with
+`Provider`, `Preparation` (including validation or insufficient savings), or
+`CommitRejected`. Continue consuming events through the ordinary turn outcome.
+
 ### Pending I313 recovery receipt compatibility
 
 The local I313 implementation adds version-two recovery receipts for tools that
@@ -1077,7 +1102,7 @@ raw history. See the I313 owner for current implementation and validation status
 ### Model checkpoint tool registration (I313, next minor)
 
 RuntimeBuilder registers `compact_context` and `history_search` by default.
-Applying a checkpoint replaces the covered older prefix. The suffix starting
+A model-submitted checkpoint replaces only the covered older prefix. The suffix starting
 with the oldest of the ten most recent user messages remains verbatim when
 that boundary exists. Carry forward active goals, constraints and unresolved
 work from the covered prefix using eligible source references.
