@@ -1,3 +1,5 @@
+[COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · In Progress / Claimed. I430 becomes Active on merge of [#1569](https://github.com/wjhuang88/talos/pull/1569). Verify the Rust task API with a host-selected static musl helper.
+
 [I427](I427-computer-tasks.md#verified-merge) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).
 
 [I426](I426-single-turn-compaction.md) · [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Continue a single long tool turn after compaction. [Required reads](../backlog/active/MEM-013-single-turn-compaction.md#required-reads).
