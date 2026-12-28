@@ -5,6 +5,18 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Account for external build space
+
+- During [I422](docs/iterations/I422-system-prompt.md#local-preflight-and-base-refresh)
+  all workspace tests passed, then Cargo reported permission denied
+  launching the sixth SDK fixture. The earlier strip warning identified
+  exhausted disk space and the supposed executable was only 512 bytes.
+- Check the first failed tool and its output before changing permissions.
+  On a tight volume, separate the disposable workspace build cache from
+  the external clients and reclaim it once the workspace phase finishes.
+  The unmodified preflight passed in this arrangement.
+- Promoted to rule/check: none.
+
 ## 2026-12-28 - Verify the prompt at dispatch
 
 - [I422](docs/iterations/I422-system-prompt.md) found an assembly check

@@ -386,3 +386,31 @@ technical and authority review, platform CI and authorized merge are
 verified. The implementation PR number is assigned after publication.
 Record its actual number and reachable implementation evidence in the
 separate closeout. No release or personal migration is part of I422.
+
+### Local preflight and base refresh
+
+The first untagged preflight of `2ffdb9b46` passed all 6,441 workspace
+tests and the first five external Runtime configurations. The stripping step ran
+out of disk space for `managed-languages`, leaving a
+512-byte file which Cargo could not execute. SQLite had not run.
+
+A clean run of the same script and revision passed all 6,441 tests on
+Rust 1.99.0, all six external configurations and the independent SQLite
+client. One Git fixture only runs through its isolated parent, which
+passed. Use a temporary profile, disable incremental compilation and
+debug information, and select size optimization for dev and test builds
+on a constrained volume. With `CARGO_TARGET_DIR` unset, point
+`CARGO_BUILD_TARGET_DIR` at a separate private directory. The external
+clients use the worktree's own `target`. After workspace tests and
+doctests finish, the workspace build cache can then be reclaimed without
+affecting the external builds.
+
+The independent Agent approved `2ffdb9b46` against `3ad536ed3` after
+verifying the three corrected findings, the 54 paired records and the
+prompt digests. [#1534](https://github.com/wjhuang88/talos/pull/1534)
+then reached main at `dd20fff63` while checks were running. Its prepared
+admission code and regression share two files with I422. Merge `5fc67ce63`
+applied cleanly. Comparing both contributions before and after the merge
+showed identical patches except for blob IDs and hunk positions. Require
+fresh preflight, review and platform results for the integrated candidate
+before the delegated merge decision.
