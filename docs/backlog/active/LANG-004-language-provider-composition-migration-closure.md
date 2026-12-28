@@ -26,7 +26,7 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested this coordination claim. [#1535](https://github.com/wjhuang88/talos/pull/1535) records the checks and merge decision. The claim takes effect on main. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-27 |
+| Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
 
 ## Go pilot on 2026-12-28
@@ -35,17 +35,21 @@ The [producer handoff](https://github.com/wjhuang88/talos-plugins/issues/197#iss
 and [host verification](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
 qualify Go for a separate trial. [LANG-004-D](LANG-004-D-go.md) owns the
 first retirement under [ADR-163](../../decisions/163-go-language-distribution.md)
-and [I425](../../iterations/I425-go.md) on merge of [#1549](https://github.com/wjhuang88/talos/pull/1549).
+and [I425](../../iterations/I425-go.md) under [#1549](https://github.com/wjhuang88/talos/pull/1549).
+The [standalone CLI candidate](../../iterations/I425-go.md#c-build-and-recovery-controls)
+is in Review. Embedded hosts retain native Go.
 The other 20 new direct grammars and the two preview languages remain
 built in. YAML remains detection only. Keep #616 and plugin #197 open.
 
 ## Coordination for the remaining languages
 
+The following inventory and plan describe the 2026-12-27 baseline.
+
 [Plugin #4](https://github.com/wjhuang88/talos-plugins/issues/4) completed the Rust and Python
 producer handoff. [Plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197) tracks
 the other candidates. At [`6310b9a3`](https://github.com/wjhuang88/talos/commit/6310b9a3cea881b2f7138b2c528f0b715b62f917),
 `talos diagnostics languages --json` reported 24 [known IDs](../../../crates/talos-text/src/languages.rs)
-and 23 direct grammars in the default Linux CLI. Only Rust and Python have download IDs.
+and 23 direct grammars in the default Linux CLI. Only Rust and Python had download IDs at that revision.
 The [six proposed groups](https://github.com/wjhuang88/talos-plugins/blob/b000f59deb5c3ceb26023785f9852d8e77e73aab/docs/tasks/language-migration.md#inventory-on-2026-12-27)
 cover the other 21 direct grammars once each.
 Talos recognizes `.yaml` and `.yml` but has no direct YAML grammar to retire.
@@ -106,4 +110,4 @@ Built-in capture normalization requires independent acceptance before claiming v
 
 ## Explicit TUI progress on 2026-12-14
 
-[LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) completed [I370](../../iterations/I370-explicit-language-routing.md) in [#1310](https://github.com/wjhuang88/talos/pull/1310) at `d48d7c44` under claim #1309. Both development directories worked together in either order in the Linux TUI. [LANG-004-B](LANG-004-B-cli-language-routing.md#acceptance-on-2026-12-14) completed [I371](../../iterations/I371-cli-language-routing.md) in [#1313](https://github.com/wjhuang88/talos/pull/1313) at `faa9a16d` for print, piped input, inline and RPC. [LANG-004-C](LANG-004-C-language-capabilities.md#acceptance-on-2026-12-14) completed [I372](../../iterations/I372-language-capabilities.md) in [#1315](https://github.com/wjhuang88/talos/pull/1315) at `725841d7` for [local language capabilities](../../decisions/123-language-capabilities.md). D still requires a distribution decision and qualified external availability. Normalization of overlapping built-in captures, grammar migration and size acceptance remain open. No built-in parser has been retired. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) retains installed-session and release acceptance.
+[LANG-004-A](LANG-004-A-explicit-language-routing.md#acceptance-on-2026-12-14) completed [I370](../../iterations/I370-explicit-language-routing.md) in [#1310](https://github.com/wjhuang88/talos/pull/1310) at `d48d7c44` under claim #1309. Both development directories worked together in either order in the Linux TUI. [LANG-004-B](LANG-004-B-cli-language-routing.md#acceptance-on-2026-12-14) completed [I371](../../iterations/I371-cli-language-routing.md) in [#1313](https://github.com/wjhuang88/talos/pull/1313) at `faa9a16d` for print, piped input, inline and RPC. [LANG-004-C](LANG-004-C-language-capabilities.md#acceptance-on-2026-12-14) completed [I372](../../iterations/I372-language-capabilities.md) in [#1315](https://github.com/wjhuang88/talos/pull/1315) at `725841d7` for [local language capabilities](../../decisions/123-language-capabilities.md). At that point D still required a distribution decision and qualified external availability. Normalization of overlapping built-in captures, grammar migration and size acceptance remained open. No built-in parser had been retired. [PLUGIN-002](PLUGIN-002-official-bundle-delivery.md) retains installed-session and release acceptance.
