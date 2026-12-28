@@ -88,7 +88,7 @@ fn updates_are_per_language_and_sessions_own_checked_bytes() -> Result<()> {
     guest.context.deactivate();
     assert!(!guest.context.supports(&id));
     assert_eq!(fs::read(path(&dir, Python))?, python);
-    File::create(path(&dir, Rust))?.set_len(asset(Rust).1 as u64 + 1)?;
+    File::create(path(&dir, Rust))?.set_len(Rust.asset().1 as u64 + 1)?;
     let state = inventory(&dir)
         .map(|(lang, p)| (lang, p.is_ok()))
         .collect::<Vec<_>>();
@@ -170,5 +170,66 @@ fn unsafe_local_paths_do_not_redirect_reads_writes_or_removal() -> Result<()> {
     symlink(profile.path(), &dir)?;
     reject();
     assert_eq!(fs::read(target)?, bytes);
+    Ok(())
+}
+
+#[test]
+fn go_recovery_checks_pins_policy_cancellation_and_writer_before_switch() -> Result<()> {
+    let (profile, dir) = profile()?;
+    let go = Language::Go;
+    let preview = language_file("go", "0.1.0");
+    // A structurally valid guest with the right language and version is insufficient.
+    PortableArchive::read(&preview)?.release_guest()?;
+    assert!(decode(go, &preview).is_err());
+    let target = path(&dir, go);
+    let from = profile.path().join("copy.tbnd");
+    let token = CancellationToken::new();
+    let try_restore = || restore_go(&dir, &from, &token);
+    fs::write(&from, &preview)?;
+    check_dir(&dir, true)?;
+    fs::write(&target, b"original")?;
+    assert!(try_restore().is_err());
+    assert!(read(&dir, go, go.version()).is_err());
+    File::create(&from)?.set_len(go.asset().1 as u64 + 1)?;
+    assert!(try_restore().is_err());
+    File::create(&from)?.set_len(go.asset().1 as u64)?;
+    assert!(try_restore().is_err());
+    let busy = writer(&dir, go)?;
+    assert!(
+        try_restore()
+            .expect_err("busy")
+            .to_string()
+            .contains("in progress")
+    );
+    assert!(remove(&dir, go).is_err());
+    drop(busy);
+    let root = dir.with_file_name("bundles");
+    check_dir(&root, true)?;
+    let policy = root.join("discovery.json");
+    for contents in [
+        r#"{"schema_version":1,"exclusions":{"talos-language-go":"disabled"}}"#,
+        r#"{"schema_version":2,"exclusions":{"talos-language-go":"removed"},"revisions":{"talos-language-rust":0,"talos-language-python":1}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-python":1,"talos-language-go":0}}"#,
+        "{",
+    ] {
+        fs::write(&policy, contents)?;
+        assert!(enabled(&dir, go).is_err());
+        assert!(install(&dir, go, go.version(), || panic!("no fetch"), || Ok(())).is_err());
+        assert_eq!(fs::read_to_string(&policy)?, contents);
+    }
+    fs::remove_file(&policy)?;
+    let pending = root.join("discovery.pending");
+    fs::write(&pending, b"")?;
+    assert!(enabled(&dir, go).is_err());
+    fs::remove_file(pending)?;
+    assert!(enabled(&dir, go).is_ok());
+    token.cancel();
+    assert!(
+        try_restore()
+            .expect_err("cancelled")
+            .to_string()
+            .contains("cancelled")
+    );
+    assert_eq!(fs::read(target)?, b"original");
     Ok(())
 }

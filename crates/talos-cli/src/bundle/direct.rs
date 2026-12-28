@@ -7,34 +7,22 @@ mod provider;
 #[cfg(test)]
 mod tests;
 
-use super::{Language, ResolutionLimits, requests, transport::Client};
+use super::{ResolutionLimits, requests, transport::Client};
 use anyhow::{Context, Result, ensure};
+use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{ErrorKind, Read, Write},
     path::{Path, PathBuf},
 };
+use talos_plugin::signed::download::DirectLanguage as Language;
 use talos_plugin::{archive::PortableArchive, signed::policy};
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use provider::Binding;
-pub(super) const VERSION: &str = "0.3.0";
+#[cfg(test)]
+const VERSION: &str = Language::Rust.version();
 pub(super) const NOTICE: &str = "GitHub Releases, no publisher verification. The isolated WASM guest can process matching source code in future CLI and TUI sessions.";
-
-// These prefixes are literal parts of the existing public filenames.
-// Neither a release API request nor a metadata repository is needed.
-fn asset(language: Language) -> (&'static str, usize) {
-    match language {
-        Language::Rust => (
-            "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd",
-            535_922,
-        ),
-        Language::Python => (
-            "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd",
-            430_942,
-        ),
-    }
-}
 
 pub(super) fn directory() -> Result<PathBuf> {
     Ok(super::store_path(&None)?.with_file_name("release-languages"))
@@ -45,7 +33,7 @@ pub(super) fn directory() -> Result<PathBuf> {
 pub(crate) fn enabled(dir: &Path, language: Language) -> Result<()> {
     let root = dir.with_file_name("bundles");
     ensure!(
-        policy::language_exclusion(&root, language, || false)
+        policy::direct_exclusion(&root, language, || false)
             .context("cannot read local language exclusions")?
             .is_none(),
         "language excluded by local policy, review talos bundle policy"
@@ -162,6 +150,16 @@ pub(crate) struct Package {
 }
 
 fn decode(language: Language, bytes: &[u8]) -> Result<Package> {
+    // Verify the public Go release before decompression on both install
+    // and restart. The two older previews retain their existing admission.
+    if language == Language::Go {
+        let (file, size) = language.asset();
+        let (digest, _) = file.split_once('.').context("missing Go archive pin")?;
+        ensure!(
+            bytes.len() == size && hex::encode(Sha256::digest(bytes)) == digest,
+            "expected the pinned Go 0.1.0 archive"
+        );
+    }
     let archive =
         PortableArchive::read(bytes).map_err(|_| anyhow::anyhow!("invalid portable TBND"))?;
     let guest = archive.release_guest()?;
@@ -169,6 +167,14 @@ fn decode(language: Language, bytes: &[u8]) -> Result<Package> {
         archive.id() == language.id() && guest.language == language.name(),
         "unexpected language package"
     );
+    if language == Language::Go {
+        ensure!(
+            guest.bytes.len() == 1_396_676
+                && guest.digest
+                    == "sha256:55cbead158c7034fbcbb0cfec853ca59668119f901b6146c6d7ebd9f1c96ac6d",
+            "unexpected Go module"
+        );
+    }
     Ok(Package {
         version: archive.version().to_owned(),
         wasm: guest.bytes.to_vec(),
@@ -183,28 +189,99 @@ fn read(dir: &Path, language: Language, version: &str) -> Result<Option<Package>
     let Some(info) = metadata(&target)? else {
         return Ok(None);
     };
-    ensure!(
-        info.is_file() && info.len() <= asset(language).1 as u64,
-        "invalid language file"
-    );
-    let mut bytes = Vec::new();
-    File::open(target)?
-        .take(asset(language).1 as u64 + 1)
-        .read_to_end(&mut bytes)?;
-    ensure!(bytes.len() <= asset(language).1, "oversized language file");
+    let bytes = read_bytes(&target, info, language.asset().1)?;
     let package = decode(language, &bytes)?;
     ensure!(package.version == version, "unexpected installed version");
     Ok(Some(package))
 }
 
+fn read_bytes(path: &Path, info: fs::Metadata, limit: usize) -> Result<Vec<u8>> {
+    ensure!(
+        info.is_file() && info.len() <= limit as u64,
+        "invalid language file"
+    );
+    let mut options = File::options();
+    options.read(true);
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
+    let input = options.open(path)?;
+    let opened = input.metadata()?;
+    ensure!(
+        opened.is_file() && opened.len() == info.len(),
+        "language file changed"
+    );
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        ensure!(
+            opened.file_attributes() & 0x400 == 0,
+            "unexpected reparse point"
+        );
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        ensure!(
+            opened.dev() == info.dev() && opened.ino() == info.ino() && opened.nlink() == 1,
+            "language file changed"
+        );
+    }
+    let mut bytes = Vec::new();
+    input.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() as u64 == info.len(), "language file changed");
+    Ok(bytes)
+}
+
+pub(super) fn restore_go(dir: &Path, from: &Path, cancel: &CancellationToken) -> Result<()> {
+    // Reject remote Windows device paths and alternate streams before I/O.
+    #[cfg(windows)]
+    for part in from.components() {
+        use std::path::{Component, Prefix};
+        match part {
+            Component::Prefix(p)
+                if !matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) =>
+            {
+                anyhow::bail!("expected a local Go archive");
+            }
+            Component::Normal(name) if name.as_encoded_bytes().contains(&b':') => {
+                anyhow::bail!("expected a regular Go archive");
+            }
+            _ => {}
+        }
+    }
+    let language = Language::Go;
+    let check = || {
+        ensure!(!cancel.is_cancelled(), "language install cancelled");
+        Ok(())
+    };
+    check()?;
+    install(
+        dir,
+        language,
+        language.version(),
+        || {
+            let info = metadata(from)?.context("missing local Go archive")?;
+            read_bytes(from, info, language.asset().1)
+        },
+        check,
+    )
+}
+
 pub(crate) fn inventory(dir: &Path) -> impl Iterator<Item = (Language, Result<Package>)> + '_ {
-    [Language::Rust, Language::Python]
-        .into_iter()
-        .filter_map(|language| {
-            read(dir, language, VERSION)
-                .transpose()
-                .map(|package| (language, package))
-        })
+    Language::ALL.iter().copied().filter_map(|language| {
+        read(dir, language, language.version())
+            .transpose()
+            .map(|package| (language, package))
+    })
 }
 
 pub(super) fn add<G>(
@@ -214,15 +291,16 @@ pub(super) fn add<G>(
     cancel: &CancellationToken,
     permit: impl FnOnce() -> Result<G>,
 ) -> Result<()> {
-    let base = language.github_base(VERSION)?;
-    client.configure((&base, None), language, VERSION)?;
-    let (name, size) = asset(language);
+    let version = language.version();
+    let base = language.github_base(version)?;
+    client.configure((&base, None), language, version)?;
+    let (name, size) = language.asset();
     let deadline = tokio::time::Instant::now() + ResolutionLimits::default().timeout;
     let mut fetch = requests(&mut client, &base, false, cancel, deadline);
     install(
         dir,
         language,
-        VERSION,
+        version,
         || {
             let bytes =
                 fetch(&base, &format!("targets/{name}"), size)?.context("missing release asset")?;

@@ -277,3 +277,59 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
     assert!(!root.exists() && !root.with_file_name("release-languages").exists());
     Ok(())
 }
+
+#[test]
+fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?.join("bundles");
+    let mut active = live(root.clone(), context());
+    assert!(active.session.local(Language::Go)?.2.is_none());
+    active.session.default_store = true;
+    let (_, builtin, offer) = active.session.local(Language::Go)?;
+    assert!(matches!(offer, Some(Offer::Direct)));
+    let (pages, mut rx) = mpsc::unbounded_channel();
+    let dialog = Dialog {
+        session: Arc::new(active.session),
+        pages,
+        language: Language::Go,
+        suppressed: Default::default(),
+    };
+    for retry in [false, true] {
+        std::thread::scope(|scope| {
+            let work = scope.spawn(|| dialog.run(retry));
+            if builtin {
+                let first = rx.blocking_recv().expect("built-in");
+                assert_eq!(first.choices, [Choice::External]);
+                first
+                    .reply
+                    .expect("reply")
+                    .send(Choice::External)
+                    .expect("local choice");
+            }
+            let page = rx.blocking_recv().expect("Go confirmation");
+            assert_eq!(page.choices, [Choice::Install]);
+            assert!(page.text.contains("bundle-talos-language-go-v0.1.0/"));
+            assert!(page.text.contains("no publisher verification"));
+            assert!(page.text.contains("matching source"));
+            drop(page);
+            assert!(work.join().expect("worker").is_err());
+        });
+        assert!(dialog.run(false)?.contains("Skipped"));
+    }
+    assert!(!root.exists() && !root.with_file_name("release-languages").exists());
+    let mut plugins = context();
+    plugins.sources = Arc::from([discovery::Source::BuiltIn(Language::Go.id().into())]);
+    let mut conflict = live(root.clone(), plugins);
+    conflict.session.default_store = true;
+    assert!(conflict.session.local(Language::Go)?.2.is_none());
+    std::fs::create_dir(&root)?;
+    for contents in [
+        r#"{"schema_version":1,"exclusions":{"talos-language-go":"disabled"}}"#,
+        r#"{"schema_version":1,"exclusions":{"talos-language-go":"removed"}}"#,
+        "{",
+    ] {
+        std::fs::write(root.join("discovery.json"), contents)?;
+        assert!(dialog.session.local(Language::Go)?.2.is_none());
+    }
+    Ok(())
+}

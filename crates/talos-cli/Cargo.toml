@@ -56,6 +56,7 @@ crossterm = "0.29"
 reqwest = { version = "0.13.4", features = ["json"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 sha2 = "0.11"
+hex = "0.4.3"
 arboard = { version = "=3.6.1", features = ["wayland-data-control"] }
 tempfile = "3"
 
@@ -68,7 +69,6 @@ libc = "0.2"
 [dev-dependencies]
 ed25519-dalek = "=3.0.0"
 getrandom = "0.4"
-hex = "0.4.3"
 wat = "1"
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
 tokio-rustls = "0.26.4"

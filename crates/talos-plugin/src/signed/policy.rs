@@ -5,7 +5,10 @@ pub use edit::{Preview, Request, apply, preview};
 pub(super) use edit::{plan, publish, publish_with, reserve};
 
 use super::{
-    Error, Guard, Result, discovery::Exclusion, download::Language, local, valid_store_id,
+    Error, Guard, Result,
+    discovery::Exclusion,
+    download::{DirectLanguage, Language},
+    local, valid_store_id,
 };
 use schemars::JsonSchema;
 use serde::de::{Error as _, MapAccess, Visitor};
@@ -98,6 +101,16 @@ fn exclusions<'de, D: serde::Deserializer<'de>>(
 pub fn language_exclusion(
     root: &Path,
     language: Language,
+    cancelled: impl Fn() -> bool,
+) -> Result<Option<Exclusion>> {
+    direct_exclusion(root, language.into(), cancelled)
+}
+
+/// Read the same operator exclusions for a direct release, without adding
+/// a signed language or changing the revision counters in the policy.
+pub fn direct_exclusion(
+    root: &Path,
+    language: DirectLanguage,
     cancelled: impl Fn() -> bool,
 ) -> Result<Option<Exclusion>> {
     super::guarded(Default::default(), cancelled, |guard| {
