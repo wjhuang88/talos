@@ -3857,6 +3857,7 @@ async fn boundary_handoff_without_ack_publishes_correlated_terminal_resolution()
         .mark_running(&submission.id, "outer")
         .expect("running");
     let active = ActiveStructuredTurn {
+        computer: Default::default(),
         submission_id: submission.id.clone(),
         receipt_id: receipt.clone(),
         session_generation: 0,

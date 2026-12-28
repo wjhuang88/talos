@@ -45,7 +45,11 @@ pub(crate) fn attach(
 ) {
     let (tx, rx) = tokio::sync::mpsc::channel(1);
     #[cfg(any(target_os = "linux", target_os = "macos", windows))]
-    ui.set_computer_handler(tui::handler(route, tx, notices), rx);
+    {
+        let (updates, task_rx) = tokio::sync::mpsc::channel(16);
+        ui.set_computer_handler(tui::handler(route, tx, updates, notices), rx);
+        ui.set_computer_task_updates(task_rx);
+    }
     #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = (route, tx, notices);

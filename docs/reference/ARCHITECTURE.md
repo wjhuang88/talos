@@ -203,6 +203,23 @@ and lifecycle behavior remain in the CLI.
 | `runtime_adapter.rs` | RPC adapter over the canonical session SQ/EQ protocol. |
 | `tui_bridge.rs` / `event_loop.rs` | TUI and legacy interactive event-loop bridges. |
 
+### Computer task access
+
+[ADR-164](../decisions/164-computer-task-access.md) adds an opt-in
+alternative to manual selection. Core parses the original name and intent
+at the host boundary. Only strict executor v1 operations reach a helper.
+Providers keep original arguments separate from projected tool calls.
+Agent pins the tool to the running session and gives each live user
+submission a revocable task. It gates mixed batches, preserves refusals
+and withdraws authority on accepted corrections, interruption and turn end.
+
+Tools owns matching, private decisions, the current inventory and fresh
+one-use grants. The local backend checks identity and supervises the
+helper with the existing profile lock and pending-write journal. The CLI
+adapts the same [SDK events](RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)
+to private TUI screens and a stop control. Neither durable history nor
+ordinary tool events can recreate a grant. See the [operator guide](COMPUTER.md#ask-in-ordinary-chat).
+
 ### MCP Session Boundary
 
 `talos-mcp` owns transport, dispatch, Talos-owned MCP DTOs, startup discovery, and remote tool

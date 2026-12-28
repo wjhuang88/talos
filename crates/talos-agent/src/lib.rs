@@ -98,6 +98,7 @@ pub fn notebook_submission() -> Option<(String, Vec<String>)> {
         })
         .ok()
 }
+mod computer_task;
 mod persistence_snapshot;
 mod private_replay;
 pub mod prompt;
@@ -434,6 +435,7 @@ pub struct Agent {
     protocol_capability_cache: talos_core::tool::ProtocolCapabilityCache,
     /// Per-turn custody ledger preventing replay after ambiguous execution.
     execution_ledger: execution_ledger::ExecutionLedger,
+    computer_session: uuid::Uuid,
     tool_cleanup: tool_cleanup::ToolCleanup,
 }
 impl Agent {
@@ -929,6 +931,8 @@ impl Agent {
             mut active_tool_presentation_policy,
             mut active_tool_definitions,
             computer,
+            computer_control,
+            computer_eligible,
             mut active_presented_tool_names,
             initial_plan,
             request_context_limit,
@@ -936,6 +940,29 @@ impl Agent {
             checkpoint_observer,
             private_replays,
         } = prepared;
+        let begin_task = |eligible, delivered: Option<&str>| {
+            let control = computer_control.as_ref()?;
+            let tool = computer.as_ref()?.upgrade()?;
+            let turn = computer_task::Turn::start(
+                tool.as_ref(),
+                self.computer_session,
+                control.clone(),
+                eligible,
+                delivered,
+            )?;
+            if boundary_tx.is_some()
+                && let Some(receipt) = control.host(|| tool.cleanup_receipt()).flatten()
+            {
+                self.tool_cleanup.register(hook_ctx.turn_id, receipt);
+            }
+            Some(turn)
+        };
+        let mut desktop = begin_task(computer_eligible, None);
+        let computer_error = || {
+            computer_control
+                .as_ref()
+                .and_then(computer_task::Control::failure)
+        };
         let mut repeats = repetition::Repetition::default();
         let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
@@ -999,6 +1026,9 @@ impl Agent {
         let mut pending_checkpoint_receipt = None;
         let mut boundary_observation_error = None;
         let (result, final_status) = 'turn_loop: loop {
+            if let Some(error) = computer_error() {
+                break (Err(error), TurnStatus::Denied);
+            }
             if let Some(error) = boundary_observation_error.take() {
                 break (Err(error), TurnStatus::Denied);
             }
@@ -1732,6 +1762,14 @@ impl Agent {
                 break (Ok(private_tokens.project(&turn_text)), TurnStatus::Success);
             }
 
+            if desktop.as_ref().is_some_and(computer_task::Turn::stopped) {
+                break 'turn_loop (
+                    Err(AgentError::ToolError(
+                        "Computer task stopped. No further tools were run.".into(),
+                    )),
+                    TurnStatus::Denied,
+                );
+            }
             let proposed_tool_calls: Vec<ToolCall> = turn_tool_calls
                 .iter()
                 .map(|pending| pending.call.clone())
@@ -1779,6 +1817,16 @@ impl Agent {
                 }
             };
 
+            let denied_desktop_batch = desktop
+                .as_mut()
+                .is_some_and(|turn| !turn.admit(&projected_tool_calls, &effective_tool_calls));
+            // A hook cannot rename or suppress the request whose refusal
+            // must reach the provider, including private signed replays.
+            let effective_tool_calls = if denied_desktop_batch {
+                projected_tool_calls
+            } else {
+                effective_tool_calls
+            };
             failures.plan(&effective_tool_calls, &original_tool_names);
             let mut proposed = repeats.clone();
             let mut repeat_keys = Vec::with_capacity(effective_tool_calls.len());
@@ -1858,7 +1906,31 @@ impl Agent {
             };
             messages.push(assistant_msg);
 
-            let tool_results = if !original_calls.is_empty() {
+            let tool_results = if denied_desktop_batch {
+                let mut results = Vec::new();
+                for call in &effective_tool_calls {
+                    let result = talos_core::tool::PreparedInvocationError::Denied
+                        .into_output()
+                        .result;
+                    match self
+                        .observe_tool_result(
+                            &hook_ctx,
+                            call,
+                            result,
+                            &mut failures,
+                            event_tx.as_ref(),
+                            &mut messages,
+                            &mut private_tokens,
+                            true,
+                        )
+                        .await
+                    {
+                        Ok(result) => results.push(result),
+                        Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
+                    }
+                }
+                results
+            } else if !original_calls.is_empty() {
                 let user_intent = messages.iter().rev().find_map(|message| match message {
                     Message::User { content } => Some(content.clone()),
                     _ => None,
@@ -1880,6 +1952,7 @@ impl Agent {
                                 call,
                                 arguments,
                                 computer.as_ref(),
+                                desktop.as_ref(),
                             )
                             .await
                         } else {
@@ -1890,6 +1963,12 @@ impl Agent {
                             .into_output()
                             .into()
                         };
+                        if call.name == "computer"
+                            && output.output.result.is_error
+                            && let Some(turn) = &mut desktop
+                        {
+                            turn.revoke();
+                        }
                         let result = match self
                             .observe_tool_result(
                                 &hook_ctx,
@@ -1899,6 +1978,7 @@ impl Agent {
                                 Some(tx),
                                 &mut messages,
                                 &mut private_tokens,
+                                desktop.is_some() && call.name == "computer",
                             )
                             .await
                         {
@@ -2023,6 +2103,7 @@ impl Agent {
                             None,
                             &mut messages,
                             &mut private_tokens,
+                            false,
                         )
                         .await
                     {
@@ -2260,6 +2341,11 @@ impl Agent {
                     boundary_observed_plan = None;
                     boundary_observation_error = None;
                     let injected_messages = Self::structured_session_inputs(&batch.items);
+                    drop(desktop.take());
+                    desktop = begin_task(
+                        computer_task::actionable(&injected_messages),
+                        Some(batch.submission_id.as_str()),
+                    );
                     messages.extend(injected_messages);
                     if let Some(snapshot_tx) = &snapshot_tx {
                         let _ = snapshot_tx.send(self.persistence_snapshot(
@@ -2292,6 +2378,12 @@ impl Agent {
             }
         };
 
+        drop(desktop);
+        let (result, final_status) = if let Some(error) = computer_error() {
+            (Err(error), TurnStatus::Denied)
+        } else {
+            (result, final_status)
+        };
         if final_status == TurnStatus::DoomLoopDetected
             && let Ok(reason) = &result
         {

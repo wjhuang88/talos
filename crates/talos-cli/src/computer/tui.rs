@@ -2,6 +2,7 @@
 //! The route stays in the registry for redaction even after it is revoked.
 mod applications;
 mod command;
+mod tasks;
 
 pub(crate) use command::handler;
 
@@ -22,7 +23,7 @@ use talos_core::{
 use talos_tools::computer_host::local::LocalApplication as Application;
 use talos_tools::computer_host::{
     ComputerGrant, ComputerPermissionResolver, ManagedComputerTool,
-    local::{LocalComputer, SelectionError},
+    local::{ComputerTasks, LocalComputer, SelectionError},
 };
 use talos_tui::computer::Operation;
 use tokio::{
@@ -38,6 +39,7 @@ const CLEANUP: &str =
 #[derive(Clone)]
 struct SessionUi {
     operations: mpsc::Sender<Operation>,
+    updates: mpsc::Sender<talos_tui::computer::TaskUpdate>,
     notices: mpsc::UnboundedSender<UiOutput>,
     // Shared by all Actors in this TUI. No replacement after lost cleanup.
     unsafe_cleanup: CancellationToken,
@@ -45,9 +47,14 @@ struct SessionUi {
 
 // The supervisor owns the only persistent strong reference to the tool.
 // A retained proxy or old request must not extend the helper lifetime.
+enum Mode {
+    Manual(Weak<ManagedComputerTool>),
+    Tasks(Weak<ComputerTasks>),
+}
+
 struct Slot {
     info: String,
-    tool: Weak<ManagedComputerTool>,
+    mode: Mode,
     stop: CancellationToken,
     finished: watch::Receiver<Option<Result<(), &'static str>>>,
 }
@@ -68,13 +75,25 @@ impl Binding {
         Ok(binding)
     }
 
-    fn tool(&self) -> Option<Arc<ManagedComputerTool>> {
+    fn tool(&self) -> Option<Arc<dyn AgentTool>> {
         let slot = self.slot.lock().ok()?;
         let active = slot.as_ref()?;
         if active.stop.is_cancelled() {
             return None;
         }
-        active.tool.upgrade()
+        match &active.mode {
+            Mode::Manual(tool) => Some(tool.upgrade()?),
+            Mode::Tasks(tool) => Some(tool.upgrade().filter(|t| t.available())?),
+        }
+    }
+
+    fn tasks(&self) -> Option<Arc<ComputerTasks>> {
+        let guard = self.slot.lock().ok()?;
+        let slot = guard.as_ref()?;
+        match &slot.mode {
+            Mode::Tasks(tasks) => tasks.upgrade(),
+            Mode::Manual(_) => None,
+        }
     }
 
     fn status(&self) -> Result<String> {
@@ -82,10 +101,14 @@ impl Binding {
         let state = {
             let guard = self.slot.lock().map_err(|_| anyhow::anyhow!(CLEANUP))?;
             match guard.as_ref() {
-                None => "Computer is off. Use /computer enable to select an application.",
+                None => {
+                    "Computer is off. Use /computer setup for task requests or /computer enable for manual selection."
+                }
                 Some(slot) if slot.stop.is_cancelled() => match *slot.finished.borrow() {
                     Some(Err(CLEANUP)) => return Ok(CLEANUP.into()),
-                    Some(_) => "Computer session ended. Use /computer enable to select again.",
+                    Some(_) => {
+                        "Computer session ended. Use /computer setup or /computer enable to start again."
+                    }
                     None => return Ok("Stopping Computer...".into()),
                 },
                 Some(slot) => {
@@ -108,6 +131,9 @@ impl Binding {
 
     pub(crate) fn retire(&self) {
         self.retired.cancel();
+        if let Some(tasks) = self.tasks() {
+            tasks.disable();
+        }
     }
 
     async fn finish(&self, disable: bool) -> Result<(), &'static str> {
@@ -118,6 +144,11 @@ impl Binding {
             };
             if !disable && !slot.stop.is_cancelled() {
                 return Err("Already enabled. Use /computer disable before choosing again.");
+            }
+            if let Mode::Tasks(tasks) = &slot.mode
+                && let Some(tool) = tasks.upgrade()
+            {
+                tool.disable();
             }
             slot.stop.cancel();
             slot.finished.clone()
@@ -170,7 +201,7 @@ impl Binding {
         let (finished, receipt) = watch::channel(None);
         *slot = Some(Slot {
             info,
-            tool: Arc::downgrade(&tool),
+            mode: Mode::Manual(Arc::downgrade(&tool)),
             stop: stop.clone(),
             finished: receipt,
         });
@@ -275,6 +306,9 @@ impl AgentTool for Binding {
         "computer"
     }
     fn description(&self) -> &str {
+        if self.tasks().is_some() {
+            return ComputerTasks::DESCRIPTION;
+        }
         concat!(
             "One user-selected local application. Ask for one operation at a time. Start with ",
             r#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}. "#,
@@ -287,11 +321,16 @@ impl AgentTool for Binding {
         )
     }
     fn parameters(&self) -> serde_json::Value {
+        if self.tasks().is_some() {
+            return ComputerTasks::request_schema();
+        }
         ManagedComputerTool::request_schema()
     }
     fn session_computer(&self) -> Option<Weak<dyn AgentTool>> {
-        let binding = self.tool().map(|t| Arc::downgrade(&t)).unwrap_or_default();
-        Some(binding)
+        Some(match self.tool() {
+            Some(tool) => Arc::downgrade(&tool),
+            None => Weak::<ManagedComputerTool>::new(),
+        })
     }
     fn requires_original_invocation(&self) -> bool {
         true

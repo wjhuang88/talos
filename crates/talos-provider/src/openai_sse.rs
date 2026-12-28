@@ -25,7 +25,7 @@ pub(crate) fn protected_call(
 ) -> Result<talos_core::provider::ProviderInvocationEvent, &'static str> {
     use talos_core::provider::ProviderInvocationEvent;
     if name == "computer" {
-        talos_core::computer::ComputerRequest::parse(raw.as_bytes())
+        talos_core::computer::ComputerToolRequest::parse(raw.as_bytes())
             .map_err(|_| "invalid original computer arguments")?;
         Ok(ProviderInvocationEvent::ComputerToolCall {
             id,
@@ -2894,6 +2894,51 @@ mod azure_chunk_boundary_properties {
                     server.await.expect("server task");
                 }).await.expect("bounded stream property");
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod computer_task_tests {
+    use super::protected_call;
+    use talos_core::provider::ProviderInvocationEvent;
+
+    #[test]
+    fn computer_access_is_host_only_and_preserves_original_bytes() {
+        let raw = r#"{ "application":"记事本", "intent":"replace" }"#;
+        let event = protected_call("a".into(), "computer".into(), raw)
+            .expect("a model can request access before a process is selected");
+        assert!(
+            matches!(event, ProviderInvocationEvent::ComputerToolCall { arguments, .. }
+            if arguments.as_ref() == raw.as_bytes())
+        );
+        assert!(talos_core::computer::ComputerRequest::parse(raw.as_bytes()).is_err());
+        for invalid in [
+            r#"{"application":"Editor","intent":"inspect","pid":3}"#,
+            r#"{"application":"Editor","applic\u0061tion":"Other","intent":"replace"}"#,
+            r#"{"application":"Editor","intent":"inspect","intent":"replace"}"#,
+            r#"{"application":"Editor","intent":{"inspect":null}}"#,
+            r#"["Editor","inspect"]"#,
+            r#"{"application":"Editor","intent":"send"}"#,
+            r#"{"application":"/opt/Editor","intent":"inspect"}"#,
+            r#"{"application":"C:\\Editor","intent":"inspect"}"#,
+            r#"{"application":"345","intent":"inspect"}"#,
+            r#"{"application":"Editor\u202e","intent":"inspect"}"#,
+        ] {
+            assert!(
+                protected_call("a".into(), "computer".into(), invalid).is_err(),
+                "{invalid}"
+            );
+        }
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn computer_access_never_coerces_a_second_name(name in "[A-Za-z]{1,52}") {
+            let raw = format!(r#"{{"application":"{name}","intent":"inspect"}}"#);
+            proptest::prop_assert!(protected_call("a".into(),"computer".into(),&raw).is_ok());
+            let extra = format!(r#"{{"application":"Editor",{}"#,&raw[1..]);
+            proptest::prop_assert!(protected_call("a".into(),"computer".into(),&extra).is_err());
         }
     }
 }
