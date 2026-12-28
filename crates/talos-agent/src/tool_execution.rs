@@ -1003,14 +1003,19 @@ impl Agent {
         // the original command with its full profile before releasing a page.
         let mut checking_source = false;
         let permission_allowed = loop {
-            if let Some(operation) = prepared.as_ref() {
-                let Some(identity) = operation.plan_identity().cloned() else {
+            // Register and authorize the same stage. A second lookup could
+            // substitute an ordinary plan for HumanOnce or change the budgeted profile.
+            let (registered_identity, permission_profile) = if let Some(operation) =
+                prepared.as_ref()
+            {
+                let Some(identity) = operation.plan_identity() else {
                     return Ok((
                         ToolExecutionResult::error("prepared plan identity required"),
                         Vec::new(),
                     ));
                 };
-                if !stage_history.record_profile(&identity, operation.permission_profile()) {
+                let profile = operation.permission_profile();
+                if !stage_history.record_profile(identity, profile) {
                     return Ok((
                         ToolExecutionResult::error(
                             "prepared stage limit or reused identity; authorization profile budget may be exhausted",
@@ -1018,12 +1023,10 @@ impl Agent {
                         Vec::new(),
                     ));
                 }
-            }
-
-            let permission_profile = prepared.as_ref().map_or_else(
-                || permission_profile.clone(),
-                |operation| operation.permission_profile().to_vec(),
-            );
+                (Some(identity.clone()), profile.to_vec())
+            } else {
+                (None, permission_profile.clone())
+            };
             let mut prepared_admission: Option<talos_permission::AdmittedInvocation> = None;
             let permission_allowed = if let Some(pipeline) = self.permission_pipeline.as_deref() {
                 let permission_deadline_at = prepared_deadline_at
@@ -1148,7 +1151,7 @@ impl Agent {
                             Vec::new()
                         })
                 } else if let Some(operation) = prepared.as_ref() {
-                    let Some(plan) = operation.plan_identity() else {
+                    let Some(plan) = registered_identity.as_ref() else {
                         return Ok((
                             ToolExecutionResult::error("prepared plan identity required"),
                             Vec::new(),
