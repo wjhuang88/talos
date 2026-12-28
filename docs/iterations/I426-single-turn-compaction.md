@@ -149,3 +149,24 @@ the parallel Go closeout in #1563. No acceptance item was deferred.
   Three isolated repeats and the full focused command passed on the same
   head. The causes remain unconfirmed. No deadlines or assertions were
   relaxed. The two existing Search claim warnings belong to separate owners.
+
+### Additional recovery checks
+
+An [external SDK test](https://github.com/wjhuang88/talos/pull/1564#issuecomment-8148750066)
+with one write and 550 distinct reads delivered 2,200,014 bytes in a
+single turn. All 67 checkpoints applied, with zero omissions. Resending
+the write ID left one approval and one execution. Count the bytes delivered
+to the model after the ordinary 4,000-byte preview limit. Each 301-call
+probe finished with only 1,200,014 bytes of tool results.
+
+The fork fixture also reported one incomplete shutdown after a correct
+answer and another rejected history search. Eight diagnostic runs each
+before and after #1559 passed. All 104 discovery boundaries per revision
+matched the earlier prefix rule. These runs did not establish a cause.
+The uninstrumented focused suite passed again. A repository search timed
+out during an extra preflight and passed five isolated repeats. A later
+check detected a [shared build directory](../../EVOLUTION.md#2026-12-28---isolate-cargo-builds-for-copied-sdk-fixtures).
+With a fresh target at `3393470ea`, preflight passed 6,508 workspace
+tests including the original fork and search tests. All six SDK
+configurations and the SQLite consumer passed. This run used the
+sources from before the I427 merge.
