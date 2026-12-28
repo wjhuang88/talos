@@ -83,7 +83,7 @@ impl Invocation {
         Ok(())
     }
 
-    // A single hop consumes one allowance, even if interrupted after reservation.
+    // Reserve CONNECT and send together. Interruptions never refund units.
     // Only the model exposes a checkpoint between CONNECT and application bytes.
     fn attempt(
         &mut self,
@@ -92,7 +92,10 @@ impl Invocation {
         interrupt: Option<(Event, Change)>,
     ) -> Result<(), Error> {
         self.check(route)?;
-        self.left = self.left.checked_sub(1).ok_or(Error::Budget)?;
+        self.left = self
+            .left
+            .checked_sub(if proxy { 2 } else { 1 })
+            .ok_or(Error::Budget)?;
         self.trace.push(Reserve);
         for event in [
             Some(Resolve(route)),
@@ -216,6 +219,7 @@ fn interruption_at_each_boundary_preserves_prefix() {
     let mut control = invocation();
     control.attempt(OriginGet, true, None).unwrap();
     assert_eq!(control.trace, expected);
+    assert_eq!(control.left, 0);
     for (change, error) in [
         (Change::Cancel, Error::Cancelled),
         (Change::Expire, Error::Deadline),
@@ -225,9 +229,34 @@ fn interruption_at_each_boundary_preserves_prefix() {
             let mut run = invocation();
             assert_eq!(run.attempt(OriginGet, true, Some((at, change))), Err(error));
             assert_eq!(run.trace, &expected[..len]);
-            assert_eq!(run.left, 1);
+            assert_eq!(run.left, 0);
         }
     }
+}
+
+#[test]
+fn proxy_retry_and_direct_redirect_share_one_budget() {
+    let mut run = invocation();
+    run.left = 3;
+    run.attempt(OriginGet, true, None).unwrap();
+    assert_eq!(run.left, 1);
+    let start = run.trace.len();
+    assert_eq!(run.attempt(OriginGet, true, None), Err(Error::Budget));
+    assert_eq!(&run.trace[start..], &[Check(OriginGet)]);
+    assert_eq!(run.left, 1);
+    run.now = 4;
+    run.attempt(PeerGet, false, None).unwrap();
+    assert_eq!(&run.trace[start + 1..], &PEER);
+    assert_eq!(run.left, 0);
+    assert_eq!(run.attempt(PeerGet, false, None), Err(Error::Budget));
+
+    let mut late = invocation();
+    late.left = 3;
+    late.attempt(OriginGet, false, None).unwrap();
+    late.now = 5;
+    assert_eq!(late.attempt(PeerGet, true, None), Err(Error::Deadline));
+    assert_eq!(late.left, 2);
+    assert_eq!(late.trace, [&FIRST[..], &[Check(PeerGet)]].concat());
 }
 
 #[test]
