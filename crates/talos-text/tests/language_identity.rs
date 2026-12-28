@@ -76,6 +76,11 @@ fn expects_grammar(id: &str) -> bool {
         "c-sharp" => cfg!(feature = "builtin-c-sharp"),
         "dart" => cfg!(feature = "builtin-dart"),
         "swift" => cfg!(feature = "builtin-swift"),
+        "bash" => cfg!(feature = "builtin-bash"),
+        "powershell" => cfg!(feature = "builtin-powershell"),
+        "lua" => cfg!(feature = "builtin-lua"),
+        "php" => cfg!(feature = "builtin-php"),
+        "ruby" => cfg!(feature = "builtin-ruby"),
         _ => true,
     }
 }
@@ -149,6 +154,11 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         ("c-sharp", "class Test { void sample() {} }"),
         ("dart", "void sample() {}"),
         ("swift", "func sample() {}"),
+        ("bash", "sample() { echo ok; }\nsample\n"),
+        ("powershell", "function sample { Write-Output 1 }\nsample\n"),
+        ("lua", "function sample() return 42 end\nsample()\n"),
+        ("php", "<?php function sample() { return 42; }\nsample();\n"),
+        ("ruby", "def sample\n  42\nend\nsample\n"),
         ("json", r#"{"sample":true}"#),
         ("yaml", "sample: true\n"),
     ] {
@@ -170,7 +180,10 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         assert!(matches!(highlights, HighlightResult::Spans(_)));
         let outline = symbols.expect("outline");
         assert!(imports.is_ok() && refs.is_ok());
-        if matches!(id, "json" | "c" | "cpp" | "kotlin" | "dart" | "swift") {
+        if matches!(
+            id,
+            "json" | "c" | "cpp" | "kotlin" | "dart" | "swift" | "bash" | "powershell" | "ruby"
+        ) {
             assert!(outline.is_empty() && def.is_none(), "{id}");
         } else {
             assert!(outline.iter().any(|s| s.name == "sample"), "{id}");
