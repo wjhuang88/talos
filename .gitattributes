@@ -1,5 +1,11 @@
 .gitattributes text eol=lf
 *.sh text eol=lf
 
+# Keep embedded prompts, cache byte ranges and paired evaluation inputs reproducible.
+crates/talos-agent/prompts/*.txt text eol=lf
+crates/talos-agent/prompts/*.md text eol=lf
+tests/fixtures/notebook-prompt/*.json text eol=lf
+tests/fixtures/notebook-prompt/*.csv text eol=lf
+
 # SSE records require a terminal blank line; retain identical fixture bytes on Windows.
 crates/talos-provider/tests/fixtures/gemini/*.sse text eol=lf whitespace=-blank-at-eof

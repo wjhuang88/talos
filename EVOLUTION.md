@@ -5,6 +5,17 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Preserve embedded prompt bytes on checkout
+
+- The [I422 Windows Desktop test](docs/iterations/I422-system-prompt.md#windows-checkout-correction)
+  could not find the tool guidance heading. Git line ending conversion
+  changed the bytes embedded by Rust and the digests of the evaluation files.
+- Reproduce with a fresh checkout using `core.autocrlf=true`. Pin LF
+  for those inputs in `.gitattributes` and compare both checkout forms.
+- The [Agent regression](crates/talos-agent/src/prompt/continuity.rs)
+  checks all seven embedded assets. The host assertion still checks the
+  exact heading and the advice for each presented tool.
+
 ## 2026-12-28 - Account for external build space
 
 - During [I422](docs/iterations/I422-system-prompt.md#local-preflight-and-base-refresh)

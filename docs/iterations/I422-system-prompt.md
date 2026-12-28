@@ -414,3 +414,27 @@ applied cleanly. Comparing both contributions before and after the merge
 showed identical patches except for blob IDs and hunk positions. Require
 fresh preflight, review and platform results for the integrated candidate
 before the delegated merge decision.
+
+### Windows checkout correction
+
+Integrated `7386e1020` passed the untagged preflight with 6,441 workspace
+tests, the six Runtime clients and SQLite. The missing Issue registration
+landed separately in [#1547](https://github.com/wjhuang88/talos/pull/1547).
+The first [#1548](https://github.com/wjhuang88/talos/pull/1548) candidate
+`7b396e0ed` added only that merged registration to the integrated tree.
+Both validators and 51 CI fixture tests passed locally.
+
+[Windows Desktop](https://github.com/wjhuang88/talos/actions/runs/52210512511/job/161454000910)
+passed 129 cases and failed the shared notebook scenario at its exact
+guidance heading. The macOS and Linux Desktop jobs passed. With
+`git -c core.autocrlf=true checkout-index` into a fresh temporary directory,
+a Rust probe using the same `include_str!` declarations reproduced the
+failure. The heading ended in CRLF. The notebook asset grew from 1,146
+to 1,154 bytes. The two case files also lost their published byte digests.
+
+Pin LF for the seven embedded prompt assets and the paired fixtures.
+The same checkout and probe passed after this change. All ten files
+matched the LF originals byte for byte. Keep the host assertion unchanged
+and cover every embedded asset in an Agent regression. The earlier
+model observations use the unchanged LF text. Require native Windows
+execution on the corrected revision before acceptance.

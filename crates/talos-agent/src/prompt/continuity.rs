@@ -1,5 +1,24 @@
 use super::*;
 
+#[test]
+fn embedded_prompt_assets_use_lf_on_every_host() {
+    use super::assets::{EXECUTION, TOOL_HINTS, TOOL_SELECTION};
+    for (name, asset) in [
+        ("identity", DEFAULT_IDENTITY),
+        ("selection", TOOL_SELECTION),
+        ("execution", EXECUTION),
+        ("hints", TOOL_HINTS),
+        ("notebook", MEMORY_PROMPT),
+        ("compat", TOOL_CALLING_FORMAT),
+        ("strict", TOOL_CALLING_STRICT),
+    ] {
+        assert!(
+            !asset.contains('\r'),
+            "unexpected carriage return in {name}"
+        );
+    }
+}
+
 fn catalog(names: &[&str]) -> SystemPromptBuilder {
     SystemPromptBuilder::new().with_tools(
         names
