@@ -2445,8 +2445,8 @@ impl RuntimeHandle {
     }
 
     /// Shuts down the runtime actor and waits for it to finish.
-    /// Returns [`RuntimeError::ShutdownIncomplete`] if durable Session lease
-    /// release cannot be confirmed after cleanup.
+    /// Returns [`RuntimeError::ShutdownIncomplete`] if cleanup cannot be
+    /// confirmed, including durable Session lease release or Computer withdrawal.
     pub async fn shutdown(mut self) -> RuntimeResult<()> {
         self.primary_drop_armed = false;
         let report = self

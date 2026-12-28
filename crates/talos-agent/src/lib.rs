@@ -928,23 +928,28 @@ impl Agent {
             private_replays,
         } = prepared;
         let begin_task = |eligible, delivered: Option<&str>| {
-            let control = computer_control.clone()?;
+            let control = computer_control.as_ref()?;
             let tool = computer.as_ref()?.upgrade()?;
             let turn = computer_task::Turn::start(
                 tool.as_ref(),
                 self.computer_session,
-                control,
+                control.clone(),
                 eligible,
                 delivered,
             )?;
             if boundary_tx.is_some()
-                && let Some(receipt) = tool.cleanup_receipt()
+                && let Some(receipt) = control.host(|| tool.cleanup_receipt()).flatten()
             {
                 self.tool_cleanup.register(hook_ctx.turn_id, receipt);
             }
             Some(turn)
         };
         let mut desktop = begin_task(computer_eligible, None);
+        let computer_error = || {
+            computer_control
+                .as_ref()
+                .and_then(computer_task::Control::failure)
+        };
         let mut repeats = repetition::Repetition::default();
         let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
@@ -1008,6 +1013,9 @@ impl Agent {
         let mut pending_checkpoint_receipt = None;
         let mut boundary_observation_error = None;
         let (result, final_status) = 'turn_loop: loop {
+            if let Some(error) = computer_error() {
+                break (Err(error), TurnStatus::Denied);
+            }
             if let Some(error) = boundary_observation_error.take() {
                 break (Err(error), TurnStatus::Denied);
             }
@@ -1944,9 +1952,9 @@ impl Agent {
                         };
                         if call.name == "computer"
                             && output.output.result.is_error
-                            && let Some(turn) = &desktop
+                            && let Some(turn) = &mut desktop
                         {
-                            turn.task.revoke();
+                            turn.revoke();
                         }
                         let result = match self
                             .observe_tool_result(
@@ -2358,6 +2366,11 @@ impl Agent {
         };
 
         drop(desktop);
+        let (result, final_status) = if let Some(error) = computer_error() {
+            (Err(error), TurnStatus::Denied)
+        } else {
+            (result, final_status)
+        };
         if final_status == TurnStatus::DoomLoopDetected
             && let Ok(reason) = &result
         {

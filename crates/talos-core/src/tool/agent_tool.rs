@@ -13,6 +13,9 @@ use super::{
 /// Host-owned Computer access for one live user submission. The Agent
 /// revokes it on withdrawal, new steering input, failure and turn exit.
 /// Creating the handle must not enumerate applications or grant access.
+/// These synchronous callbacks must return promptly without blocking,
+/// including when shutdown runs concurrently with an approval. The host
+/// must check revocation again at dispatch.
 pub trait ComputerTask: Send + Sync {
     /// Prepare one original model request without touching the desktop.
     fn prepare(

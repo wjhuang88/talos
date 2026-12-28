@@ -109,6 +109,7 @@ struct AdmissionState {
 pub struct RuntimeAdmissionControl {
     state: Arc<Mutex<AdmissionState>>,
     active_changed: Arc<Notify>,
+    computer_failed: CancellationToken,
 }
 
 impl RuntimeAdmissionControl {
@@ -125,6 +126,7 @@ impl RuntimeAdmissionControl {
                 actor_stopped: false,
             })),
             active_changed: Arc::new(Notify::new()),
+            computer_failed: CancellationToken::new(),
         }
     }
 
@@ -185,7 +187,7 @@ impl RuntimeAdmissionControl {
             return false;
         }
         state.active = Some(ActiveTurn {
-            computer: Default::default(),
+            computer: crate::computer_task::Control::new(self.computer_failed.clone()),
             token,
             interrupt_requested: false,
         });
@@ -199,6 +201,12 @@ impl RuntimeAdmissionControl {
             .as_ref()
             .map(|active| active.computer.clone())
             .unwrap_or_default()
+    }
+
+    /// A task host callback failed before cleanup could be confirmed.
+    #[must_use]
+    pub fn computer_cleanup_failed(&self) -> bool {
+        self.computer_failed.is_cancelled()
     }
 
     /// Records the actor-owned terminal result and releases the active slot.

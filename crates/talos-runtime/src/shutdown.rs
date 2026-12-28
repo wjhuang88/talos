@@ -307,6 +307,7 @@ pub struct ShutdownReport {
     durable_reconciliation: ShutdownDurableOutcome,
     finalizers: Vec<ShutdownFinalizerReport>,
     actor: ShutdownActorOutcome,
+    computer_cleanup_failed: bool,
 }
 
 impl ShutdownReport {
@@ -358,10 +359,18 @@ impl ShutdownReport {
         self.actor
     }
 
+    /// Whether a Computer task host callback failed during this runtime.
+    /// Verify the application and helper independently before reuse.
+    #[must_use]
+    pub const fn computer_cleanup_failed(&self) -> bool {
+        self.computer_cleanup_failed
+    }
+
     /// Returns true only when every shutdown stage completed cleanly.
     #[must_use]
     pub fn is_complete(&self) -> bool {
         !self.deadline_exhausted
+            && !self.computer_cleanup_failed
             && !matches!(self.active_turn, ShutdownActiveTurnOutcome::Unreconciled)
             && matches!(
                 self.durable_reconciliation,
@@ -706,6 +715,7 @@ impl ShutdownCoordinator {
             durable_reconciliation,
             finalizers,
             actor: actor_outcome,
+            computer_cleanup_failed: self.admission.computer_cleanup_failed(),
         };
         self.admission.mark_closed();
         *self.state() = CoordinatorState::Closed {
@@ -796,6 +806,7 @@ impl ShutdownCoordinator {
                 },
                 finalizers: self.finalizers.not_run_deadline(),
                 actor: ShutdownActorOutcome::Contained,
+                computer_cleanup_failed: self.admission.computer_cleanup_failed(),
             },
             actor_join_error: None,
         };

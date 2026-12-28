@@ -1,15 +1,27 @@
 //! One ephemeral desktop authority per live user submission. No part of
 //! this state is reconstructed from model output, history or tool arguments.
 
-use std::sync::{Arc, Mutex, Weak};
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    sync::{Arc, Mutex, Weak},
+};
 use talos_core::{
     message::{ContentPart, Message, ToolCall},
-    tool::{AgentTool, ComputerTask},
+    tool::{
+        AgentTool, AuthorizedToolInvocation, ComputerTask, PreparedInvocationError,
+        PreparedToolInvocation,
+    },
 };
+use tokio_util::sync::CancellationToken;
 
 /// Shared only between an Actor, its active worker and its interrupt handle.
 #[derive(Clone, Default, Debug)]
-pub(crate) struct Control(Arc<Mutex<State>>);
+pub(crate) struct Control {
+    state: Arc<Mutex<State>>,
+    // Shared by the runtime so a failed SDK withdrawal cannot be forgotten
+    // when this turn is released or a later caller joins shutdown.
+    failed: CancellationToken,
+}
 
 #[derive(Default, Debug)]
 struct State {
@@ -19,6 +31,31 @@ struct State {
 }
 
 impl Control {
+    pub(crate) fn new(failed: CancellationToken) -> Self {
+        Self {
+            failed,
+            ..Default::default()
+        }
+    }
+
+    pub(super) fn failure(&self) -> Option<crate::AgentError> {
+        self.failed
+            .is_cancelled()
+            .then(|| crate::AgentError::ToolError("Computer cleanup unconfirmed.".into()))
+    }
+
+    // Never run host callbacks under the actor or shutdown fence lock.
+    // A panic must not strand the winning shutdown plan or unwind Drop.
+    pub(super) fn host<T>(&self, callback: impl FnOnce() -> T) -> Option<T> {
+        match catch_unwind(AssertUnwindSafe(callback)) {
+            Ok(value) => Some(value),
+            Err(_) => {
+                self.failed.cancel();
+                None
+            }
+        }
+    }
+
     pub(crate) fn interrupt(&self) {
         self.withdraw(None);
     }
@@ -29,31 +66,39 @@ impl Control {
     }
 
     fn withdraw(&self, id: Option<String>) {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.stopped |= id.is_none();
         state.latest = id;
         let current = state.current.take();
         drop(state);
         if let Some(task) = current.and_then(|task| task.upgrade()) {
-            task.revoke();
+            self.host(move || task.revoke());
         }
     }
 
     fn attach(&self, task: &Arc<dyn ComputerTask>, delivered: Option<&str>) {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.latest.as_deref() == delivered {
             state.latest = None;
         }
-        if state.stopped || state.latest.is_some() {
+        if state.stopped || state.latest.is_some() || self.failed.is_cancelled() {
             drop(state);
-            task.revoke();
+            self.host(|| task.revoke());
         } else {
             state.current = Some(Arc::downgrade(task));
         }
     }
 
     fn pending(&self) -> bool {
-        self.0.lock().is_ok_and(|state| state.latest.is_some())
+        self.state.lock().is_ok_and(|state| state.latest.is_some())
+    }
+
+    fn withdrawn(&self) -> bool {
+        self.failed.is_cancelled()
+            || !self
+                .state
+                .lock()
+                .is_ok_and(|state| !state.stopped && state.latest.is_none())
     }
 }
 
@@ -64,6 +109,23 @@ pub(super) fn actionable(messages: &[Message]) -> bool {
     fn candidate(text: &str) -> bool {
         let text = text.trim().to_ascii_lowercase();
         let text = text.strip_prefix("请").unwrap_or(&text).trim_start();
+        // Ignore a final quoted literal, while keeping questions that follow
+        // a quoted application name visible to the help filter.
+        let text = [
+            ('"', '"'),
+            ('“', '”'),
+            ('「', '」'),
+            ('『', '』'),
+            ('\'', '\''),
+        ]
+        .into_iter()
+        .find_map(|(open, close)| {
+            text.trim_end_matches(['.', '。', '!', '！'])
+                .strip_suffix(close)?
+                .rsplit_once(open)
+                .map(|(instruction, _)| instruction)
+        })
+        .unwrap_or(text);
         !text.is_empty()
             && ![
                 "how ",
@@ -120,9 +182,8 @@ pub(super) struct Turn {
     pub(super) task: Arc<dyn ComputerTask>,
     control: Control,
     eligible: bool,
-    // A setup that is already unavailable must not prevent unrelated
-    // chat tools. Once live or attempted, withdrawal blocks any fallback.
-    guarded: bool,
+    // Only a Computer proposal makes later tools possible fallbacks.
+    attempted: bool,
 }
 
 impl Turn {
@@ -133,25 +194,61 @@ impl Turn {
         eligible: bool,
         delivered: Option<&str>,
     ) -> Option<Self> {
-        if tool.name() != "computer" || !tool.requires_original_invocation() {
+        if control.failed.is_cancelled() {
             return None;
         }
-        let task = tool.begin_computer_task(session)?;
-        let guarded = !task.revoked();
+        let task = control.host(|| {
+            if tool.name() != "computer" || !tool.requires_original_invocation() {
+                return None;
+            }
+            tool.begin_computer_task(session)
+        })??;
         control.attach(&task, delivered);
         Some(Self {
             task,
             control,
             eligible,
-            guarded,
+            attempted: false,
         })
+    }
+
+    pub(super) fn revoked(&self) -> bool {
+        !self.eligible
+            || self.control.withdrawn()
+            || self.control.host(|| self.task.revoked()).unwrap_or(true)
+    }
+
+    pub(super) fn prepare(
+        &self,
+        original: &[u8],
+    ) -> Result<Box<dyn PreparedToolInvocation>, PreparedInvocationError> {
+        self.control
+            .host(|| self.task.clone().prepare(original))
+            .unwrap_or(Err(PreparedInvocationError::Denied))
+    }
+
+    pub(super) async fn authorize(
+        &self,
+        prepared: Box<dyn PreparedToolInvocation>,
+    ) -> Result<Box<dyn AuthorizedToolInvocation>, PreparedInvocationError> {
+        // The host may have panicked before signalling its own review.
+        self.control
+            .failed
+            .run_until_cancelled(prepared.authorize())
+            .await
+            .unwrap_or(Err(PreparedInvocationError::Denied))
+    }
+
+    pub(super) fn revoke(&mut self) {
+        self.eligible = false;
+        self.control.host(|| self.task.revoke());
     }
 
     /// Stop before a follow-up call can reach a different tool. With
     /// steering pending we must instead finish the batch without effects
     /// and let the Actor inject the newer instruction at its boundary.
     pub(super) fn stopped(&self) -> bool {
-        self.guarded && self.task.revoked() && !self.control.pending()
+        self.attempted && self.revoked() && !self.control.pending()
     }
 
     pub(super) fn admit(&mut self, original: &[ToolCall], effective: &[ToolCall]) -> bool {
@@ -159,11 +256,11 @@ impl Turn {
             .iter()
             .chain(effective)
             .any(|call| call.name == "computer");
-        self.guarded |= desktop;
-        if (desktop && (!self.eligible || original.len() != 1 || original != effective))
-            || (self.guarded && self.task.revoked())
+        self.attempted |= desktop;
+        if (desktop && (original.len() != 1 || original != effective))
+            || (self.attempted && self.revoked())
         {
-            self.task.revoke();
+            self.revoke();
             return false;
         }
         true
@@ -172,6 +269,6 @@ impl Turn {
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        self.task.revoke();
+        self.revoke();
     }
 }

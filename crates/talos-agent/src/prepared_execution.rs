@@ -47,6 +47,7 @@ impl Agent {
         task: Option<&crate::computer_task::Turn>,
     ) -> talos_core::tool::PreparedExecutionOutput {
         let operation = arguments.operation();
+        let task = task.filter(|_| matches!(arguments, OriginalArguments::Computer(_)));
         let Some(tool) = self.tools.get(&call.name) else {
             return failure(PreparedFailureCode::UnsupportedOperation, operation);
         };
@@ -75,7 +76,7 @@ impl Agent {
                             tool
                         };
                         if let Some(turn) = task {
-                            return turn.task.clone().prepare(&arguments);
+                            return turn.prepare(&arguments);
                         }
                         target.prepare_computer_invocation(&arguments).await
                     }
@@ -106,7 +107,13 @@ impl Agent {
         }
         let authorization = tokio::time::timeout_at(
             deadline,
-            std::panic::AssertUnwindSafe(async { prepared.authorize().await }).catch_unwind(),
+            std::panic::AssertUnwindSafe(async {
+                match task {
+                    Some(turn) => turn.authorize(prepared).await,
+                    None => prepared.authorize().await,
+                }
+            })
+            .catch_unwind(),
         )
         .await;
         let decision = if matches!(&authorization, Ok(Ok(Ok(_)))) {
@@ -132,6 +139,9 @@ impl Agent {
             Ok(Ok(Err(error))) => return error.into_output().into(),
             _ => return failure(PreparedFailureCode::PermissionDenied, operation),
         };
+        if task.is_some_and(crate::computer_task::Turn::revoked) {
+            return PreparedInvocationError::Denied.into_output().into();
+        }
         if self
             .execution_ledger
             .reserve(context.turn_id, call)

@@ -335,11 +335,22 @@ impl LanguageModel for DeniedModel {
 async fn refusal_reaches_model_and_blocks_retries_other_tools_mixed_calls_and_help() {
     for (request, mixed, expected) in [
         ("在 Editor 中写入会议纪要", false, 1),
+        ("在 Editor 中写入「如何使用画笔」", false, 1),
+        (
+            r#"Replace the field in Editor with "How to use a brush""#,
+            false,
+            1,
+        ),
         ("在 Editor 中写入会议纪要", true, 0),
         ("请问怎么用 Editor 编辑会议纪要？", false, 0),
         ("Editor 有哪些功能？", false, 0),
+        ("「Editor」有哪些功能？", false, 0),
+        ("请解释「如何使用画笔」", false, 0),
         ("请解释 Editor 的用法", false, 0),
         ("How do I use Editor?", false, 0),
+        (r#"How do I use "Editor"?"#, false, 0),
+        (r#"Explain "Editor"."#, false, 0),
+        (r#"Inspect "Editor"."#, false, 1),
         ("Can you explain Editor's interface?", false, 0),
     ] {
         for retry in ["computer", "alternate"] {
@@ -359,7 +370,7 @@ async fn refusal_reaches_model_and_blocks_retries_other_tools_mixed_calls_and_he
                 "{result:?}"
             );
             assert_eq!(model.round.load(Ordering::SeqCst), 2);
-            assert_eq!(tool.proposals.load(Ordering::SeqCst), expected);
+            assert_eq!(tool.proposals.load(Ordering::SeqCst), expected, "{request}");
             assert_eq!(tool.alternate.load(Ordering::SeqCst), 0);
         }
     }
@@ -374,6 +385,12 @@ fn only_delivered_current_steering_can_start_a_fresh_task() {
     let begin =
         |id: Option<&str>| Turn::start(&tool, session, control.clone(), true, id).expect("task");
     let mut old = begin(None);
+    let access = [ToolCall {
+        name: "computer".into(),
+        id: "request".into(),
+        input: serde_json::json!({}),
+    }];
+    assert!(old.admit(&access, &access));
     control.steer("first".into());
     assert!(old.task.revoked());
     let alternate = [ToolCall {
@@ -385,8 +402,9 @@ fn only_delivered_current_steering_can_start_a_fresh_task() {
     assert!(!old.admit(&alternate, &alternate));
     control.steer("second".into());
     assert!(begin(Some("first")).task.revoked());
-    let current = begin(Some("second"));
+    let mut current = begin(Some("second"));
     assert!(!current.task.revoked());
+    assert!(current.admit(&access, &access));
     control.interrupt();
     assert!(current.task.revoked());
     assert!(current.stopped());
@@ -395,6 +413,38 @@ fn only_delivered_current_steering_can_start_a_fresh_task() {
     let task = fresh.task.clone();
     drop(fresh);
     assert!(task.revoked());
+}
+
+#[test]
+fn idle_setup_allows_ordinary_work_but_never_a_late_first_request() {
+    use crate::computer_task::{Control, Turn};
+    let read = [ToolCall {
+        name: "read".into(),
+        id: "r".into(),
+        input: serde_json::json!({}),
+    }];
+    let mut access = read.clone();
+    access[0].name = "computer".into();
+    for steer in [true, false] {
+        let control = Control::default();
+        let mut turn = Turn::start(
+            &TaskTool::default(),
+            uuid::Uuid::new_v4(),
+            control.clone(),
+            true,
+            None,
+        )
+        .expect("task");
+        if steer {
+            control.steer("new".into());
+        } else {
+            control.interrupt();
+        }
+        assert!(!turn.stopped());
+        assert!(turn.admit(&read, &read));
+        assert!(!turn.admit(&access, &access));
+        assert!(!turn.admit(&read, &read));
+    }
 }
 
 #[tokio::test]
