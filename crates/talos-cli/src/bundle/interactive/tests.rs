@@ -323,13 +323,37 @@ fn go_requires_complete_local_absence_and_its_own_confirmation() -> anyhow::Resu
     conflict.session.default_store = true;
     assert!(conflict.session.local(Language::Go)?.2.is_none());
     std::fs::create_dir(&root)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))?;
+    }
+    assert!(matches!(
+        dialog.session.local(Language::Go)?.2,
+        Some(Offer::Direct)
+    ));
+    let managed = root.join(Language::Go.id());
+    std::fs::create_dir(&managed)?;
+    let (text, _, offer) = dialog.session.local(Language::Go)?;
+    assert!(
+        offer.is_none() && text.contains("Managed Go entry"),
+        "{text}"
+    );
+    assert!(!text.contains("bundle session") && !text.contains("--use-language"));
+    std::fs::remove_dir(managed)?;
     for contents in [
         r#"{"schema_version":1,"exclusions":{"talos-language-go":"disabled"}}"#,
         r#"{"schema_version":1,"exclusions":{"talos-language-go":"removed"}}"#,
         "{",
     ] {
         std::fs::write(root.join("discovery.json"), contents)?;
-        assert!(dialog.session.local(Language::Go)?.2.is_none());
+        let (text, _, offer) = dialog.session.local(Language::Go)?;
+        assert!(offer.is_none(), "{text}");
+        if contents.contains("disabled") {
+            assert!(text.contains("Disabled by local policy"), "{text}");
+        } else if contents.contains("removed") {
+            assert!(text.contains("Removal recorded"), "{text}");
+        }
     }
     Ok(())
 }

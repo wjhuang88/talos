@@ -170,6 +170,16 @@ impl Session {
             }
             return Ok((text, builtin, None));
         };
+        // An unrecognized managed ID can also be a verified local package.
+        // Only the signed selector can authorize a managed language session.
+        if language == Language::Go {
+            text.push_str(match row.exclusion {
+                Some(Exclusion::Disabled) => "Disabled by local policy. Review talos bundle policy.",
+                Some(Exclusion::Removed) => "Removal recorded. Review talos bundle policy.",
+                None => "Managed Go entry found. Check /plugins and talos bundle list. Go supports direct downloads only.",
+            });
+            return Ok((text, builtin, None));
+        }
         let status = match (row.exclusion, row.evidence) {
             (Some(Exclusion::Disabled), _) => {
                 "Disabled by local policy. Review the exclusion with talos bundle policy."
