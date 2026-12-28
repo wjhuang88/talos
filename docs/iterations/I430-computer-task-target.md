@@ -1,6 +1,6 @@
 # I430 Host-selected Computer packages for Rust tasks
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-28
 > Planned objective: Keep one explicit package target through setup and application changes.
 > MVP deliverable: A GNU Rust client continues an approved task with a same-CPU static musl helper.
@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I430 / COMPUTER-007 explicit package target for Rust ComputerTasks setup and every application binding |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-28 |
 | Source Issue | #1568 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1569 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-28 the sole maintainer delegated #1568, including parallel work, GitHub updates, independent Agent review and separate merge decisions after successful checks. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Verify both GNU architectures, per-application consent and cleanup on the merged SDK before closing #1568. |

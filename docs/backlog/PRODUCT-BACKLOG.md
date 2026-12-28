@@ -8,7 +8,7 @@
 
 [MEM-013](active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](../iterations/I426-single-turn-compaction.md) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](active/MEM-013-single-turn-compaction.md#required-reads).
 
-[COMPUTER-007](active/COMPUTER-007-task-package-target.md) / [I430](../iterations/I430-computer-task-target.md) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Ready / Unclaimed. Proposed for explicit static musl selection in the Rust task API. I430 remains Planned. [Required reads](active/COMPUTER-007-task-package-target.md#required-reads).
+[COMPUTER-007](active/COMPUTER-007-task-package-target.md) / [I430](../iterations/I430-computer-task-target.md) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · In Progress / Claimed. I430 becomes Active on merge of [#1569](https://github.com/wjhuang88/talos/pull/1569). Verify the Rust task API with a host-selected static musl helper. [Required reads](active/COMPUTER-007-task-package-target.md#required-reads).
 
 [COMPUTER-006](active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · [I427](../iterations/I427-computer-tasks.md#verified-merge) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task-based application selection and approval in ordinary TUI chat and the Rust SDK. [Required reads](active/COMPUTER-006-task-access.md#required-reads).
 
