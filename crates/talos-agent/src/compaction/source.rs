@@ -2,6 +2,8 @@
 
 use talos_core::message::Message;
 
+const DIGEST_BATCH_BYTES: usize = 2 * 1024 * 1024;
+
 /// Mapping established before prompt construction; synthetic suffixes are excluded.
 #[derive(Debug, Clone)]
 pub struct HistorySource {
@@ -46,23 +48,14 @@ impl HistorySource {
         }
         let mut entry_ids = Vec::with_capacity(raw.len());
         let mut digests = Vec::with_capacity(raw.len());
-        let mut remaining = 2 * 1024 * 1024;
+        let mut remaining = DIGEST_BATCH_BYTES;
         tokio::task::yield_now().await;
         for (index, message) in raw.iter().enumerate() {
             tokio::task::consume_budget().await;
             if tokio::time::Instant::now() >= deadline {
                 return None;
             }
-            let digest = if let Some(digest) = message_digest_bounded(message, &mut remaining) {
-                digest
-            } else {
-                tokio::task::yield_now().await;
-                if tokio::time::Instant::now() >= deadline {
-                    return None;
-                }
-                remaining = 2 * 1024 * 1024;
-                message_digest_bounded(message, &mut remaining)?
-            };
+            let digest = batch_digest(message, &mut remaining, deadline).await?;
             // Once the prefix diverges, later matching bytes have different ancestry.
             previous = previous
                 .filter(|old| index < prefix_len && old.digests.get(index) == Some(&digest));
@@ -224,7 +217,7 @@ impl HistorySource {
         {
             return None;
         }
-        let mut remaining = 2 * 1024 * 1024;
+        let mut remaining = DIGEST_BATCH_BYTES;
         let digests = raw
             .iter()
             .map(|message| message_digest_bounded(message, &mut remaining))
@@ -254,7 +247,7 @@ impl HistorySource {
             return None;
         }
         let mut seen = std::collections::HashSet::new();
-        let mut remaining = 2 * 1024 * 1024;
+        let mut remaining = DIGEST_BATCH_BYTES;
         let mut digests = Vec::new();
         for (index, (message, id)) in raw.iter().zip(&entry_ids).enumerate() {
             tokio::task::yield_now().await;
@@ -266,20 +259,9 @@ impl HistorySource {
                 return None;
             }
             if index % 8192 == 0 {
-                remaining = 2 * 1024 * 1024;
+                remaining = DIGEST_BATCH_BYTES;
             }
-            let digest = if let Some(digest) = message_digest_bounded(message, &mut remaining) {
-                digest
-            } else {
-                // Start the next byte-bounded batch. A single oversized record
-                // still fails; no partial binding is returned on cancellation.
-                tokio::task::yield_now().await;
-                if tokio::time::Instant::now() >= deadline {
-                    return None;
-                }
-                remaining = 2 * 1024 * 1024;
-                message_digest_bounded(message, &mut remaining)?
-            };
+            let digest = batch_digest(message, &mut remaining, deadline).await?;
             digests.push(digest);
         }
         if tokio::time::Instant::now() >= deadline {
@@ -316,14 +298,14 @@ impl HistorySource {
         {
             return false;
         }
-        let mut remaining = 2 * 1024 * 1024;
+        let mut remaining = DIGEST_BATCH_BYTES;
         let mut entries = std::collections::BTreeMap::new();
         for (offset, message) in messages[persist_start..].iter().enumerate() {
             tokio::task::consume_budget().await;
             if tokio::time::Instant::now() >= deadline {
                 return false;
             }
-            let Some(digest) = message_digest_bounded(message, &mut remaining) else {
+            let Some(digest) = batch_digest(message, &mut remaining, deadline).await else {
                 return false;
             };
             let Some(raw_index) = self.revision.checked_add(offset as u64) else {
@@ -340,6 +322,46 @@ impl HistorySource {
         self.continuation = entries;
         self.deadline = Some(deadline);
         true
+    }
+
+    /// Steering and host continuations may look like separate turns. Neither
+    /// discovery nor automatic folds may treat a running loop as old history.
+    pub(crate) fn checkpoint_prefix_end(&self, messages: &[Message]) -> usize {
+        let Some(end) = crate::checkpoint_request::eligible_prefix_end(messages) else {
+            return 0;
+        };
+        let after_reply = messages
+            .iter()
+            .rposition(
+                |m| matches!(m, Message::Assistant { tool_calls, .. } if tool_calls.is_empty()),
+            )
+            .map_or(0, |i| i + 1);
+        let Some(first_call) = messages[after_reply..].iter().position(
+            |m| matches!(m, Message::Assistant { tool_calls, .. } if !tool_calls.is_empty()),
+        ) else {
+            return end;
+        };
+        // A resumed task may have its initial instruction in the bound
+        // prefix and only the following batches in the live continuation.
+        let task = messages[after_reply..after_reply + first_call]
+            .iter()
+            .rposition(|m| matches!(m, Message::User { .. } | Message::Multimodal { .. }))
+            .map_or(after_reply, |i| after_reply + i);
+        let live = self
+            .continuation
+            .first_key_value()
+            .map_or(task, |(&i, _)| i);
+        end.min(task).min(live)
+    }
+
+    pub(crate) fn has_entry(&self, index: usize) -> bool {
+        index < self.digests.len() || self.continuation.contains_key(&index)
+    }
+
+    pub(crate) fn is_history_prefix(&self, covered: &[usize]) -> bool {
+        !covered.is_empty()
+            && covered.len() <= self.digests.len()
+            && covered.iter().copied().eq(0..covered.len())
     }
 
     /// Compare already-bound identities without copying or rehashing raw history.
@@ -391,8 +413,27 @@ fn content_id(generation: u64, ordinal: u64, digest: &[u8; 32]) -> Option<String
     Some(id)
 }
 
+// All cooperative bindings share the same serialized-byte limit per batch.
+// Retry only in a fresh batch. A single oversized record is never accepted.
+async fn batch_digest(
+    message: &Message,
+    remaining: &mut usize,
+    deadline: tokio::time::Instant,
+) -> Option<[u8; 32]> {
+    if let Some(digest) = message_digest_bounded(message, remaining) {
+        return Some(digest);
+    }
+    tokio::task::yield_now().await;
+    if tokio::time::Instant::now() >= deadline || *remaining == DIGEST_BATCH_BYTES {
+        return None;
+    }
+    *remaining = DIGEST_BATCH_BYTES;
+    message_digest_bounded(message, remaining)
+}
+
 fn message_digest(message: &Message) -> Option<[u8; 32]> {
-    message_digest_bounded(message, &mut (2 * 1024 * 1024))
+    let mut remaining = DIGEST_BATCH_BYTES;
+    message_digest_bounded(message, &mut remaining)
 }
 
 fn message_digest_bounded(message: &Message, remaining: &mut usize) -> Option<[u8; 32]> {
@@ -747,7 +788,7 @@ mod tests {
             );
         }
         let oversized = vec![Message::User {
-            content: "x".repeat(2 * 1024 * 1024),
+            content: "x".repeat(DIGEST_BATCH_BYTES),
         }];
         assert!(
             HistorySource::bind_content_until(9, 1, &oversized, deadline)

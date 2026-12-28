@@ -184,6 +184,10 @@ pub(crate) struct PreparedProjection<'a> {
 }
 
 impl PreparedProjection<'_> {
+    pub(crate) fn permits_checkpoint(&self, payload: &str) -> bool {
+        crate::checkpoint_projection::checkpoint_is_public(payload, &self.private)
+    }
+
     pub(crate) fn message(&self, index: usize, message: &Message) -> Message {
         match message {
             Message::Assistant {

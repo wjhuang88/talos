@@ -255,6 +255,18 @@ pub(crate) async fn run_inline_mode(
         let mut turn_done = false;
         while let Some(event) = eq_rx.recv().await {
             match event {
+                SessionEvent::AutomaticCompactSkipped {
+                    session_generation: generation,
+                    before,
+                    limit,
+                    reason,
+                    ..
+                } if generation == session_generation => {
+                    println!(
+                        "{}",
+                        talos_conversation::format_automatic_compact_skip(reason, before, limit)
+                    );
+                }
                 SessionEvent::AutomaticCompactStatus { state, .. } => {
                     println!(
                         "{}",

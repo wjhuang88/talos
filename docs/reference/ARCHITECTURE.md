@@ -601,19 +601,31 @@ Resolved model limits drive the policy: automatic checkpointing starts at 95%
 pressure; manual `/compact` becomes eligible at 80%. Fixed overhead that cannot
 fit is refused. These are local estimates, not provider billing usage.
 
-Before dispatch, verified older complete exchanges may be folded into bounded,
-validated structured checkpoints. Recent exchanges and tool-call/result pairing
-remain intact. The candidate must fit the complete request budget before atomic
-installation. Failed summaries use bounded deterministic request recovery or a
-clear refusal; no failed partial checkpoint replaces the prior projection.
+[I426](../iterations/I426-single-turn-compaction.md) lets automatic and manual
+folds recover space within one tool loop. An older prefix remains the first
+choice. Within the recent window the planner can additionally select earlier
+complete tool batches in order, targeting 80% with room for the rendered
+checkpoint. It keeps user input and steering, system instructions, incomplete
+calls, protected reasoning replay, the latest batch and pending images. Exact
+source identities and bytes, complete pairing, safe projection, validation,
+net savings and final whole-request admission precede atomic installation.
 
-Raw Actor history and durable transcripts remain authoritative. Checkpoints are
-rebuildable request projections, not rewritten transcript entries. Durable Runtime
-sources use storage-issued identities; CLI Session recovery binds source identities
-to their content, without claiming the same storage authentication. Summarizer
-input excludes private arguments/reasoning and
-unverified recovered tool payloads; transient UI status contains counts and bounded
-reason categories, never checkpoint text or hidden tool output.
+A failed replacement keeps the verified view. If necessary the request can
+omit at most 64 eligible batches, preferring greater token savings and breaking
+ties by age. The planner counts the omission notice and reserves before
+dispatch. If the request still exceeds capacity it stops. The turn ledger
+rejects known resends before prompting again and still reserves execution
+atomically after authorization.
+
+Raw Actor history remains authoritative. Durable Runtime sources use
+storage-issued identities. CLI Session recovery can bind sources to content.
+Cooperative scans renew the 2 MiB byte budget between batches under one
+deadline. Oversized individual records fail the binding. Only authenticated
+contiguous history prefixes can use Session archival. Interior checkpoints
+stay in memory and are rebuilt from original records as needed. Summarizer
+input excludes private arguments, reasoning, images, UI-only output and
+unverified recovered tool payloads. Transient status carries numeric estimates
+and bounded reasons.
 
 Manual work queues at a complete tool-batch boundary or turn completion. At turn
 return, advisory pressure based on the last request plus finalized output can mark
@@ -622,8 +634,9 @@ check. Cancellation before installation preserves the prior projection.
 The deprecated bare-history `Compactor` model methods fail closed; they are not a
 second summarization path. See [SDK migration](RUNTIME-SDK-CONTRACT.md#unreleased-i312-manual-compaction-migration).
 
-Model-callable compaction and bounded authoritative history recovery remain T5
-work; the T4 implementation does not claim that delivery.
+The [model checkpoint tools](RUNTIME-SDK-CONTRACT.md#model-checkpoint-tool-registration-i313-next-minor)
+retain their separate older-prefix authority. The additional ranges selected
+by the host grant no model history access.
 
 ## Storage Architecture
 

@@ -216,7 +216,7 @@ pub enum AutomaticCompactState {
     Started { before: u32 },
     /// A validated projection reduced the request to the reported estimate.
     Applied { before: u32, after: u32 },
-    /// Pressure was high but no verified eligible raw prefix was available.
+    /// Pressure was high but a raw source was unavailable or failed verification.
     SkippedSourceUnavailable { before: u32 },
     /// Preparation/validation or the bounded attempt policy rejected compaction.
     Failed {
@@ -227,10 +227,36 @@ pub enum AutomaticCompactState {
     Cancelled { before: u32 },
 }
 
+/// Content-free reasons an automatic checkpoint could not start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AutomaticCompactSkipReason {
+    /// No additional safe history or completed batch can be covered.
+    NoEligibleRange,
+    /// Required inputs and reserves alone exceed capacity.
+    RequiredContentTooLarge,
+    /// A repeated or concurrent attempt was suppressed.
+    RetrySuppressed,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum SessionEvent {
+    /// Advisory only. No attempt started and no manual operation completed.
+    AutomaticCompactSkipped {
+        /// Owning session identity.
+        session_id: String,
+        /// Ignore feedback from replaced generations.
+        session_generation: u64,
+        /// Whole-request estimate including reservations.
+        before: u32,
+        /// Configured request capacity.
+        limit: u32,
+        /// Bounded reason for skipping this attempt.
+        reason: AutomaticCompactSkipReason,
+    },
     /// Automatic checkpoint feedback, including pre-turn request admission.
     /// This is transient UI state, not an Agent transcript event.
     AutomaticCompactStatus {

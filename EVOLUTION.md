@@ -24,6 +24,17 @@ repeating known mistakes.
   [The host check](scripts/validate_language_plugins.sh) builds the CLI alone
   and verifies the executable’s grammar and download columns before installation.
 
+## 2026-12-28 - Measure checkpoint reuse with real read snapshots
+
+- In [I426](docs/iterations/I426-single-turn-compaction.md), a one-turn fixture
+  finished 44 real reads but made 43 summary requests. The synthetic SDK tool
+  did not issue the new private snapshot handles that invalidated each cache hit.
+- Count summary calls separately from ordinary dispatches. Recheck the wire
+  and decoded checkpoint against additional private tokens before reuse.
+  Removing private bindings still invalidates the projection. The same trace
+  then needed four summary calls and used the checkpoint in 31 requests.
+- Promoted to rule/check: [offline CLI and TUI regression](scripts/test_compact_cli.py).
+
 ## 2026-12-28 - Preserve embedded prompt bytes on checkout
 
 - The [I422 Windows Desktop test](docs/iterations/I422-system-prompt.md#windows-checkout-correction)

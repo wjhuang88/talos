@@ -678,60 +678,52 @@ impl Agent {
             let before = prior
                 .as_ref()
                 .map_or(plan.estimated_tokens, |(view, _)| view.estimated_tokens);
-            let needs_checkpoint = prior.as_ref().is_none_or(|(_, additional)| *additional)
-                && matches!(
-                    RequestPressure::assess(before, limit),
-                    RequestPressure::Critical | RequestPressure::Emergency
-                );
-            let source_verified = needs_checkpoint
-                && history_source.is_some_and(|source| {
-                    crate::checkpoint_request::eligible_prefix_end(&plan.messages).is_some_and(
-                        |end| {
-                            plan.messages[..end]
-                                .iter()
-                                .enumerate()
-                                .all(|(index, message)| {
-                                    matches!(
-                                        message,
-                                        Message::System { .. } | Message::Context { .. }
-                                    ) || source
-                                        .resolve(
-                                            source.generation(),
-                                            source.revision(),
-                                            index,
-                                            message,
-                                        )
-                                        .is_some()
-                                })
-                        },
-                    )
+            let deadline = history_source
+                .and_then(crate::compaction::HistorySource::deadline)
+                .unwrap_or_else(|| {
+                    tokio::time::Instant::now() + crate::checkpoint_request::CHECKPOINT_TIMEOUT
                 });
+            let attempt = if matches!(
+                RequestPressure::assess(before, limit),
+                RequestPressure::Critical | RequestPressure::Emergency
+            ) {
+                let previous = prior
+                    .as_ref()
+                    .map_or(&[][..], |(_, covered)| covered.as_slice());
+                match self
+                    .prepare_checkpoint_attempt(&plan, history_source, limit, previous, deadline)
+                    .await
+                {
+                    Ok(attempt) => Some(attempt),
+                    Err(reason) => {
+                        if let Some(observer) = checkpoint_observer {
+                            observer.skipped(reason, before, limit);
+                        }
+                        None
+                    }
+                }
+            } else {
+                None
+            };
             // Keep the verified baseline for dispatch if replacement preparation fails.
-            let mut raw = None;
-            if let Some((view, _)) = prior {
-                raw = Some(std::mem::replace(&mut plan, view));
-            }
-            if source_verified {
-                // Failure leaves the sealed projection intact. Existing bounded
-                // recovery must still admit it or return an explicit refusal.
+            let raw = prior.map(|(view, _)| std::mem::replace(&mut plan, view));
+            if let Some((coverage, mut attempt)) = attempt {
                 let progress = crate::checkpoint_progress::CheckpointProgress::start(
                     checkpoint_observer,
-                    plan.estimated_tokens,
+                    before,
                 );
-                let deadline = history_source
-                    .and_then(crate::compaction::HistorySource::deadline)
-                    .unwrap_or_else(|| {
-                        tokio::time::Instant::now() + crate::checkpoint_request::CHECKPOINT_TIMEOUT
-                    });
                 let mut candidate = raw.unwrap_or_else(|| plan.clone());
                 let mut projection = None;
                 let prepared = self
-                    .checkpoint_request_once_deferred(
+                    .checkpoint_request_bound_deferred(
                         &mut candidate,
                         limit,
                         private_tokens,
                         history_source,
+                        deadline,
                         Some(&mut projection),
+                        coverage,
+                        None,
                     )
                     .await;
                 if prepared.is_ok()
@@ -748,6 +740,7 @@ impl Agent {
                     };
                     match committed {
                         Some(Ok(())) => {
+                            attempt.succeed();
                             plan = candidate;
                             progress.finish(Ok(plan.estimated_tokens));
                         }
@@ -771,12 +764,6 @@ impl Agent {
                         .unwrap_or(talos_core::session::AutomaticCompactFailure::Preparation);
                     progress.finish(Err(reason));
                 }
-            } else if needs_checkpoint && let Some(observer) = checkpoint_observer {
-                observer.emit(
-                    talos_core::session::AutomaticCompactState::SkippedSourceUnavailable {
-                        before: plan.estimated_tokens,
-                    },
-                );
             }
         }
         if self.tools.is_builtin_instance("compact_context")
@@ -822,23 +809,41 @@ impl Agent {
         if plan.estimated_tokens <= limit {
             return Ok(());
         }
-        let exchanges = complete_tool_exchanges(&plan.messages);
-        // Keep the most recent complete exchange, even when it is too large.
-        let removable = exchanges.len().saturating_sub(1).min(64);
+        use crate::token::TokenEstimator;
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
+
+        // Keep only the 64 best complete batches. The worst one (fewest
+        // tokens, then newest) leaves the heap first. Replay and the newest
+        // complete batch never use an omission slot.
+        let mut savings = BinaryHeap::new();
+        for range in removable_tool_exchanges(&plan.messages) {
+            let tokens = TokenEstimator::new().estimate(&plan.messages[range.clone()]);
+            savings.push(Reverse((tokens, Reverse(range.start), range.end)));
+            if savings.len() > 64 {
+                savings.pop();
+            }
+        }
+        let notice = Message::Context {
+            content: "[Older completed tool exchanges omitted from this request to fit the context budget. Their results remain in session history; do not assume their contents or repeat tools solely to reconstruct them.]".into(),
+        };
+        let mut input = Self::request_input_tokens(&plan.messages, &plan.tool_definitions)
+            .saturating_add(TokenEstimator::new().estimate(std::slice::from_ref(&notice)));
         let mut removed = vec![false; plan.messages.len()];
         let mut omitted = 0_u32;
-        for range in exchanges.into_iter().take(removable) {
-            // Reasoning replay payloads must remain byte-for-byte intact.
-            if matches!(
-                &plan.messages[range.start],
-                Message::Assistant {
-                    reasoning: Some(_),
-                    ..
-                }
-            ) {
-                continue;
+        for Reverse((tokens, Reverse(start), end)) in savings.into_sorted_vec() {
+            removed[start..end].fill(true);
+            omitted += 1;
+            input = input.saturating_sub(tokens);
+            if self
+                .with_request_reserves(input)
+                .saturating_add(plan.ephemeral_image_tokens)
+                <= limit
+            {
+                break;
             }
-            removed[range].fill(true);
+        }
+        if omitted != 0 {
             let mut candidate: Vec<Message> = plan
                 .messages
                 .iter()
@@ -846,13 +851,10 @@ impl Agent {
                 .filter(|(index, _)| !removed[*index])
                 .map(|(_, message)| message.clone())
                 .collect();
-            candidate.push(Message::Context {
-                content: "[Older completed tool exchanges omitted from this request to fit the context budget. Their results remain in session history; do not assume their contents or repeat tools solely to reconstruct them.]".into(),
-            });
+            candidate.push(notice);
             let estimated = self
                 .estimate_provider_request_tokens(&candidate, &plan.tool_definitions)
                 .saturating_add(plan.ephemeral_image_tokens);
-            omitted += 1;
             if estimated <= limit {
                 plan.omitted_messages = plan
                     .omitted_messages
@@ -892,33 +894,46 @@ impl Agent {
     }
 }
 
-fn complete_tool_exchanges(messages: &[Message]) -> Vec<std::ops::Range<usize>> {
-    let mut exchanges = Vec::new();
-    for (start, message) in messages.iter().enumerate() {
+/// Ordered oldest first, excluding the latest complete batch and protected replay.
+pub(super) fn removable_tool_exchanges(
+    messages: &[Message],
+) -> impl Iterator<Item = std::ops::Range<usize>> {
+    let mut exchanges = complete_tool_exchanges(messages);
+    exchanges.next_back();
+    exchanges.filter(|range| {
+        matches!(
+            &messages[range.start],
+            Message::Assistant {
+                reasoning: None,
+                ..
+            }
+        )
+    })
+}
+
+pub(super) fn complete_tool_exchanges(
+    messages: &[Message],
+) -> impl DoubleEndedIterator<Item = std::ops::Range<usize>> {
+    messages.iter().enumerate().filter_map(|(start, message)| {
         let Message::Assistant { tool_calls, .. } = message else {
-            continue;
+            return None;
         };
         if tool_calls.is_empty() {
-            continue;
+            return None;
         }
         let mut pending: HashSet<&str> = tool_calls.iter().map(|call| call.id.as_str()).collect();
         if pending.len() != tool_calls.len() {
-            continue;
+            return None;
         }
         let mut end = start + 1;
-        let mut valid = true;
         while let Some(Message::Tool { result }) = messages.get(end) {
             if !pending.remove(result.tool_use_id.as_str()) {
-                valid = false;
-                break;
+                return None;
             }
             end += 1;
         }
-        if valid && pending.is_empty() {
-            exchanges.push(start..end);
-        }
-    }
-    exchanges
+        pending.is_empty().then_some(start..end)
+    })
 }
 
 #[cfg(test)]

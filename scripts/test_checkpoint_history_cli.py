@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real inline CLI checkpoint discovery and legacy recovery refusal; localhost only."""
+"""Real CLI checkpoint discovery, selected TLOG search and legacy JSONL refusal."""
 import json
 import os
 from pathlib import Path
@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -22,7 +23,11 @@ def main():
                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        env=environment, cwd=root, timeout=60, check=True)
         transcript, = root.rglob("*.tlog")
-        original = transcript.read_bytes()
+        legacy = transcript.with_name(f"{uuid.uuid4()}.jsonl")
+        legacy.write_text("".join(json.dumps({
+            "id": str(uuid.uuid4()), "timestamp": "2026-10-01T00:00:00Z",
+            "role": "user", "content": f"prior fact {i}",
+        }) + "\n" for i in range(30)), encoding="utf-8")
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_args):
@@ -45,13 +50,22 @@ def main():
                     else:
                         assert step == 2, step
                         result = next(m for m in payload["messages"] if m.get("tool_call_id") == "history-1")
-                        assert "history/checkpoint execution unavailable" in result["content"], result
+                        if selected == legacy:
+                            assert "history/checkpoint execution unavailable" in result["content"], result
+                        else:
+                            # ADR-105 allows search in the selected TLOG. Its references
+                            # must not become checkpoint source references.
+                            hits = json.loads(result["content"])["results"]
+                            assert any(hit["text"] == "prior fact 0" for hit in hits), hits
+                            discovery = next(m for m in payload["messages"] if m.get("tool_call_id") == "history-0")
+                            sources = json.loads(discovery["content"])["sources"]
+                            assert all(hit["reference"] not in sources for hit in hits), hits
                     if step < 2:
                         delta = {"tool_calls": [{"index": 0, "id": f"history-{step}", "type": "function",
                                  "function": {"name": "history_search", "arguments": json.dumps(arguments)}}]}
                         reason = "tool_calls"
                     else:
-                        delta, reason = {"content": "LEGACY_RECOVERY_REFUSAL_CONFIRMED"}, "stop"
+                        delta, reason = {"content": "HISTORY_CHECK_CONFIRMED"}, "stop"
                     events = [{"choices": [{"delta": delta, "finish_reason": None}]},
                               {"choices": [{"delta": {}, "finish_reason": reason}]}]
                     body = ("".join("data: " + json.dumps(e) + "\n\n" for e in events) + "data: [DONE]\n\n").encode()
@@ -72,14 +86,17 @@ def main():
                 '[providers.local-fixture]\nprotocol = "openai-chat"\n'
                 f'base_url = "http://127.0.0.1:{server.server_port}"\napi_key = "local-test-only"\n'
                 '[providers.local-fixture.models.history-fixture]\ncontext_limit = 100000\noutput_limit = 2048\n')
-            result = subprocess.run(base + ["--session", transcript.stem], input="recover prior fact\n",
-                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    env=environment, cwd=root, timeout=60, check=True)
-            assert not errors, errors
-            assert len(requests) == 3, (len(requests), result.stdout)
-            assert "LEGACY_RECOVERY_REFUSAL_CONFIRMED" in result.stdout, result.stdout
-            assert transcript.read_bytes().startswith(original), "raw prefix changed"
-            print("PASS: real CLI discovery, legacy recovery refusal, provider continuation, raw prefix preserved")
+            for selected in (transcript, legacy):
+                requests.clear()
+                original = selected.read_bytes()
+                result = subprocess.run(base + ["--session", selected.stem], input="recover prior fact\n",
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        env=environment, cwd=root, timeout=60, check=True)
+                assert not errors, errors
+                assert len(requests) == 3, (len(requests), result.stdout)
+                assert "HISTORY_CHECK_CONFIRMED" in result.stdout, result.stdout
+                assert selected.read_bytes().startswith(original), "raw prefix changed"
+            print("PASS: CLI discovery, TLOG search, JSONL refusal, provider continuation, raw prefixes preserved")
         finally:
             server.shutdown()
             server.server_close()
