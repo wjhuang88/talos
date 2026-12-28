@@ -1,6 +1,6 @@
 # ADR-165 Separate distribution for seven compiled languages
 
-Proposed for [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md)
+Accepted on merge of [#1565](https://github.com/wjhuang88/talos/pull/1565) for [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md)
 and [I429](../iterations/I429-compiled-languages.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context
