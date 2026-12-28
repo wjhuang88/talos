@@ -36,6 +36,17 @@ repeating known mistakes.
   [The host check](scripts/validate_language_plugins.sh) builds the CLI alone
   and verifies the executable’s grammar and download columns before installation.
 
+## 2026-12-28 - Isolate Cargo builds for copied SDK fixtures
+
+- During [I426](docs/iterations/I426-single-turn-compaction.md#additional-recovery-checks),
+  a temporary consumer copied the external fixture's package name and
+  reused its Cargo target directory. The default SDK check ran the
+  temporary binary. The script exited successfully with only five
+  expected fixture messages.
+- Give scratch consumers a distinct package name and target directory.
+  Check the output of each configuration. A fresh build produced all six
+  expected SDK messages without the scratch consumer's output.
+
 ## 2026-12-28 - Measure checkpoint reuse with real read snapshots
 
 - In [I426](docs/iterations/I426-single-turn-compaction.md), a one-turn fixture
