@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host consumption of the direct GitHub Release attachments (ADR-153 and ADR-163).
+# Host consumption of the direct GitHub Release attachments (ADR-153, ADR-163 and ADR-165).
 set -euo pipefail
 unset CDPATH
 cd "$(dirname "$0")/.."
@@ -18,15 +18,18 @@ talos="${CARGO_TARGET_DIR:-target}/debug/talos"
 HOME="$profile" PATH="" "$talos" diagnostics languages > "$profile/build.txt"
 grep -E '^language\.go[[:space:]]+go[[:space:]]+-[[:space:]]+no[[:space:]]+talos-language-go$' "$profile/build.txt"
 test ! -e "$profile/.talos"
-for language in rust python go; do
+for language in rust python; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
 done
-go_file="$profile/.talos/release-languages/go.tbnd"
-cp "$go_file" "$profile/backup.tbnd"
-HOME="$profile" PATH="" "$talos" bundle remove go
-test ! -e "$go_file"
-HOME="$profile" PATH="" "$talos" bundle add go --from-file "$profile/backup.tbnd"
-cmp "$go_file" "$profile/backup.tbnd"
+for language in go c cpp java kotlin c-sharp dart swift; do
+  HOME="$profile" PATH="" "$talos" bundle add "$language"
+  file="$profile/.talos/release-languages/$language.tbnd"
+  cp "$file" "$profile/backup.tbnd"
+  HOME="$profile" PATH="" "$talos" bundle remove "$language"
+  test ! -e "$file"
+  HOME="$profile" PATH="" "$talos" bundle add "$language" --from-file "$profile/backup.tbnd"
+  cmp "$file" "$profile/backup.tbnd"
+done
 direct=bundle::direct::acceptance::public_languages_drive_cli_and_tui
 cargo test --locked -p talos-cli --features plugin-acceptance --bin talos \
   "$direct" -- --exact --format pretty --color never | tee "$profile/direct-test.log"
