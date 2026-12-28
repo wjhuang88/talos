@@ -2,7 +2,7 @@
 
 ## Add a GitHub Release
 
-[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) has all eight grammars below built in and supports direct installation of Rust and Python only.
+[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) has the 13 grammars in the table built in and supports direct installation of Rust and Python only.
 
 Choose one language. Each `add` downloads one portable package. No model setup is necessary.
 
@@ -23,6 +23,13 @@ Use the exact lowercase name in the command. Choose `cpp` for C++ and `c-sharp` 
 | `talos bundle add c-sharp` | [C# 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-c-sharp-v0.1.0) | `.cs` | 571,686 |
 | `talos bundle add dart` | [Dart 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-dart-v0.1.0) | `.dart` | 446,531 |
 | `talos bundle add swift` | [Swift 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-swift-v0.1.0) | `.swift` | 588,516 |
+| `talos bundle add bash` | [Bash 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-bash-v0.1.0) | `.bash`, `.sh`, `.zsh` | 516,212 |
+| `talos bundle add powershell` | [PowerShell 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-powershell-v0.1.0) | `.ps1` | 436,449 |
+| `talos bundle add lua` | [Lua 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-lua-v0.1.0) | `.lua` | 371,720 |
+| `talos bundle add php` | [PHP 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-php-v0.1.0) | `.php` | 445,063 |
+| `talos bundle add ruby` | [Ruby 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-ruby-v0.1.0) | `.rb` | 486,627 |
+
+For shell scripts, use `bash` for installation, `/language bash` in the TUI and `bash` on a code fence. The file extensions `.sh` and `.zsh` select Bash analysis. Fences labeled `sh` or `zsh` stay plain. Installing a language package never runs a script or grants permission to execute commands.
 
 For a preview that replaces a built-in, use `talos bundle add rust` ([Rust 0.3.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0)) or `talos bundle add python` ([Python 0.3.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0)).
 
@@ -71,7 +78,7 @@ Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and co
 
 ## Ask in the TUI
 
-Enter `/language` followed by a download name, for example `/language c-sharp`, `/language cpp` or `/language rust`. You can also select `/language` from the slash menu. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. Opening the panel stays offline.
+Enter `/language` followed by a download name, for example `/language bash`, `/language cpp` or `/language rust`. You can also select `/language` from the slash menu. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. Opening the panel stays offline.
 
 With no bound provider and a clean default store, the panel can offer a direct GitHub Release. Without a built-in grammar, the panel shows the offer directly. With a built-in, press **E** to view the offer. Check the version, release URL and warning about publisher verification. Read the whole page and type the displayed six digits followed by Enter to install for **future sessions**. Press Esc to skip. Add `retry` to revisit a skipped offer, for example `/language cpp retry`. On a small terminal, use Page Down and Page Up. A late cancellation cannot undo a completed replacement.
 

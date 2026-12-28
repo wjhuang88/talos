@@ -44,10 +44,11 @@ manages Chromium and performs the actions on isolated test pages.
 
 Talos owns the SDK, permission checks, sandbox, lifecycle, Test Kit and consumer tests. [ADR-153](../decisions/153-direct-releases.md) defines the explicit direct GitHub Release path. It stores a portable archive per language under the user profile and prepares CLI and TUI routes offline. A guest is initialized on first use. Existing signed commands, explicit development directories and host WAT fixtures stay separate. There is no runtime dependency on the producer checkout or its build tools.
 
-[ADR-163](../decisions/163-go-language-distribution.md) and
-[ADR-165](../decisions/165-compiled-languages.md) move the standalone CLI and TUI to
+[ADR-163](../decisions/163-go-language-distribution.md),
+[ADR-165](../decisions/165-compiled-languages.md) and
+[ADR-166](../decisions/166-script-languages.md) move the standalone CLI and TUI to
 [pinned, optional packages](LANGUAGE-DOWNLOAD.md#add-a-github-release) for Go,
-C, C++, Java, Kotlin, C#, Dart and Swift from the
+C, C++, Java, Kotlin, C#, Dart, Swift, Bash, PowerShell, Lua, PHP and Ruby from the
 [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/b81af3dbbcce7f91bb842a6152cbb1a33c065913/docs/releases/languages-0.1.0.md#packages).
 The direct selector is separate from the signed Rust and Python selector. Embedded hosts
 retain their [existing grammar options](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
