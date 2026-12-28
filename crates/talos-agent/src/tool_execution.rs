@@ -403,6 +403,7 @@ impl Agent {
                     Some(event_tx),
                     messages,
                     private_tokens,
+                    false,
                 )
                 .await?,
             );
@@ -421,6 +422,7 @@ impl Agent {
         event_tx: Option<&mpsc::UnboundedSender<AgentEvent>>,
         messages: &mut Vec<Message>,
         private_tokens: &mut PrivateTokens,
+        preserve_receipt: bool,
     ) -> AgentResult<ToolExecutionResult> {
         if let Some(tool) = self.tools.get(&call.name) {
             private_tokens.extend(tool.model_private_tokens(&result));
@@ -442,6 +444,9 @@ impl Agent {
             )
             .await
         {
+            // Task acceptance and refusal must reach the model unchanged.
+            // Legacy tools retain their existing hook behavior.
+            Ok(_) if preserve_receipt => observation,
             Ok(HookOutcome::Continue(HookEvent::OnToolResultObserved { observation }))
             | Ok(HookOutcome::Skip(HookEvent::OnToolResultObserved { observation })) => {
                 observation.clone()
@@ -780,6 +785,14 @@ impl Agent {
                 )),
                 Vec::new(),
             ));
+        }
+
+        // Exact replays need no second approval. Changed inputs still go
+        // through ordinary assessment and the final atomic identity check.
+        if let Some(error @ crate::execution_ledger::ReservationError::AlreadyReserved) =
+            self.execution_ledger.replay_error(hook_ctx.turn_id, &call)
+        {
+            return Ok((ToolExecutionResult::error(error.message()), Vec::new()));
         }
 
         // Reuse the original permission profile, approval pipeline, hooks and
@@ -1408,15 +1421,7 @@ impl Agent {
         if !prepared_reserved
             && let Err(error) = self.execution_ledger.reserve(hook_ctx.turn_id, &call)
         {
-            let message = match error {
-                crate::execution_ledger::ReservationError::AlreadyReserved => {
-                    "tool call was already admitted or may have started; refusing replay"
-                }
-                crate::execution_ledger::ReservationError::IdentityConflict => {
-                    "tool call id was reused with different arguments; refusing execution"
-                }
-            };
-            return Ok((ToolExecutionResult::error(message), Vec::new()));
+            return Ok((ToolExecutionResult::error(error.message()), Vec::new()));
         }
 
         let normalized_input = call.input.clone();

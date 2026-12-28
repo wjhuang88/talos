@@ -29,17 +29,38 @@
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
 
+## Compiled language packages
+
+[LANG-004-E1](LANG-004-E1-compiled-languages.md) and
+[I429](../../iterations/I429-compiled-languages.md#verified-merge) completed
+[#1567](https://github.com/wjhuang88/talos/pull/1567) at `07a4fa3e5` under
+[claim #1565](https://github.com/wjhuang88/talos/pull/1565) and [ADR-165](../../decisions/165-compiled-languages.md).
+The standalone CLI offers C, C++, Java, Kotlin, C#, Dart and Swift as
+separate packages. GNU and musl verified installation and recovery.
+The GNU CLI with all seven archives saves 17,670,356 bytes over the
+matching baseline. Keep the [limits and native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
+Keep the thirteen other released candidates, Rust, Python and YAML
+under E for separate decisions. F still depends on all of E.
+
 ## Go pilot on 2026-12-28
 
 The [producer handoff](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
 and [host verification](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
-qualify Go for a separate trial. [LANG-004-D](LANG-004-D-go.md) owns the
-first retirement under [ADR-163](../../decisions/163-go-language-distribution.md)
-and [I425](../../iterations/I425-go.md) under [#1549](https://github.com/wjhuang88/talos/pull/1549).
-The [standalone CLI candidate](../../iterations/I425-go.md#c-build-and-recovery-controls)
-is in Review. Embedded hosts retain native Go.
-The other 20 new direct grammars and the two preview languages remain
-built in. YAML remains detection only. Keep #616 and plugin #197 open.
+led to [ADR-163](../../decisions/163-go-language-distribution.md) and
+[claim #1549](https://github.com/wjhuang88/talos/pull/1549).
+[LANG-004-D](LANG-004-D-go.md) completed the Go pilot in
+[#1556](https://github.com/wjhuang88/talos/pull/1556) at `731b9f468`.
+The [I425 measurements](../../iterations/I425-go.md#c-build-and-recovery-controls)
+show a 204,160-byte reduction for the standalone GNU CLI and a
+186,621-byte increase over baseline once the package is installed.
+The [compatibility option](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds),
+Desktop and existing SDK host features retain native Go.
+
+The other 20 languages with released guests and both preview languages
+kept their built-in grammars at that point. YAML remains detection only. LANG-004-E
+covers the remaining decisions and LANG-004-F the final matrix. Keep #616 and
+[plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
+open, including the query and embedded capture limitations.
 
 ## Coordination for the remaining languages
 
@@ -103,7 +124,7 @@ The first child combines the router and TUI integration into one runnable result
 | [LANG-004-B](LANG-004-B-cli-language-routing.md) | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
 | [LANG-004-C](LANG-004-C-language-capabilities.md) | A | Consolidate canonical IDs, extensions, aliases, actual grammar and operation support. Supply local capability observations for first use without execution. Coordinate with #317. |
 | [LANG-004-D](LANG-004-D-go.md) | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
-| LANG-004-E | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
+| LANG-004-E including [E1](LANG-004-E1-compiled-languages.md) | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
 | LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
 
 Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [Rust and Python handoff](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/language-extraction.md#current-language-handoff) records the package and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).

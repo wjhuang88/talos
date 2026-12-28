@@ -64,6 +64,22 @@ fn file_spellings_do_not_expand_the_neutral_alias_set() {
     }
 }
 
+#[cfg(feature = "code-intelligence")]
+fn expects_grammar(id: &str) -> bool {
+    match id {
+        "yaml" => false,
+        "go" => cfg!(feature = "builtin-go"),
+        "c" => cfg!(feature = "builtin-c"),
+        "cpp" => cfg!(feature = "builtin-cpp"),
+        "java" => cfg!(feature = "builtin-java"),
+        "kotlin" => cfg!(feature = "builtin-kotlin"),
+        "c-sharp" => cfg!(feature = "builtin-c-sharp"),
+        "dart" => cfg!(feature = "builtin-dart"),
+        "swift" => cfg!(feature = "builtin-swift"),
+        _ => true,
+    }
+}
+
 #[test]
 fn inventory_is_unique_and_consistent_with_lookups() {
     let mut extensions = std::collections::BTreeSet::new();
@@ -91,7 +107,9 @@ fn inventory_is_unique_and_consistent_with_lookups() {
             assert_eq!(support.grammar_available, provider.supports(&id));
             assert_eq!(
                 support.grammar_available,
-                info.id != "yaml" && (info.id != "go" || cfg!(feature = "builtin-go"))
+                expects_grammar(info.id),
+                "{}",
+                info.id
             );
             if support.grammar_available {
                 assert_eq!(
@@ -124,6 +142,13 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         ("python", "import sys\ndef sample(): pass\nsample()\n"),
         ("typescript", "function sample() {}"),
         ("go", "package demo\nfunc sample() {}"),
+        ("c", "void sample(void) {}"),
+        ("cpp", "void sample() {}"),
+        ("java", "class Test { void sample() {} }"),
+        ("kotlin", "fun sample() {}"),
+        ("c-sharp", "class Test { void sample() {} }"),
+        ("dart", "void sample() {}"),
+        ("swift", "func sample() {}"),
         ("json", r#"{"sample":true}"#),
         ("yaml", "sample: true\n"),
     ] {
@@ -135,7 +160,7 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         let refs = provider.find_references(id, source, path, "sample");
         let def = provider.find_symbol(id, source, Path::new(""), path, "sample");
         let lookup = provider.try_find_symbol(id, source, Path::new(""), path, "sample");
-        if id == "yaml" || (id == "go" && !cfg!(feature = "builtin-go")) {
+        if !expects_grammar(id) {
             assert!(lookup.is_err());
             assert_eq!(highlights, HighlightResult::PlainText);
             assert!(symbols.is_err() && imports.is_err() && refs.is_err() && def.is_none());
@@ -145,8 +170,8 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         assert!(matches!(highlights, HighlightResult::Spans(_)));
         let outline = symbols.expect("outline");
         assert!(imports.is_ok() && refs.is_ok());
-        if id == "json" {
-            assert!(outline.is_empty() && def.is_none());
+        if matches!(id, "json" | "c" | "cpp" | "kotlin" | "dart" | "swift") {
+            assert!(outline.is_empty() && def.is_none(), "{id}");
         } else {
             assert!(outline.iter().any(|s| s.name == "sample"), "{id}");
             assert!(def.is_some(), "{id}");

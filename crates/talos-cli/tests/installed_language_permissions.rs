@@ -62,7 +62,20 @@ async fn installed_language_tool_obeys_production_agent_deny() {
     ];
     // The standalone development-directory check still accepts a preview pair.
     if std::env::var_os("TALOS_DIRECT_TEST_ROOT").is_some() {
-        cases.push(("go", "go", "package demo\nfunc acceptance_symbol() {}\n"));
+        cases.extend([
+            ("go", "go", "package demo\nfunc acceptance_symbol() {}\n"),
+            ("c", "h", "void acceptance_symbol(void);"),
+            ("cpp", "hpp", "void acceptance_symbol() {}"),
+            ("java", "java", "class Test { void acceptance_symbol() {} }"),
+            ("kotlin", "kts", "fun acceptance_symbol() {}"),
+            (
+                "c-sharp",
+                "cs",
+                "class Test { void acceptance_symbol() {} }",
+            ),
+            ("dart", "dart", "void acceptance_symbol() {}"),
+            ("swift", "swift", "func acceptance_symbol() {}"),
+        ]);
     }
     for (language, extension, source) in cases {
         let package = temp.path().join(format!("package-{language}"));
@@ -101,8 +114,12 @@ async fn installed_language_tool_obeys_production_agent_deny() {
                     PermissionDecision::Deny("blocked by plugin acceptance".into())
                 },
             ));
+            let kind = match language {
+                "java" | "c-sharp" => "method",
+                _ => "function",
+            };
             let model = MockProvider::new()
-                .with_tool_call("list_symbols", json!({"path":".", "kind":"function"}))
+                .with_tool_call("list_symbols", json!({"path":".", "kind":kind}))
                 .with_response("done");
             let agent = Agent::with_security(
                 Arc::new(model),
@@ -126,7 +143,16 @@ async fn installed_language_tool_obeys_production_agent_deny() {
             assert_eq!(calls.load(Ordering::SeqCst), usize::from(allowed));
             assert_eq!(results[0].is_error, !allowed);
             if allowed {
-                assert!(results[0].content.contains("acceptance_symbol"));
+                // Match native query results, including empty outlines. A final
+                // traversal notice would indicate a provider failure.
+                let rows: Vec<Value> =
+                    serde_json::from_str(&results[0].content).expect("symbol list");
+                if matches!(language, "c" | "cpp" | "kotlin" | "dart" | "swift") {
+                    assert!(rows.is_empty(), "{language}: {rows:?}");
+                } else {
+                    assert_eq!(rows.len(), 1, "{language}: {rows:?}");
+                    assert_eq!(rows[0]["name"], "acceptance_symbol", "{language}");
+                }
             } else {
                 assert!(
                     results[0].content.contains("Permission denied"),

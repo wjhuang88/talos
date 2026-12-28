@@ -14,9 +14,9 @@ pub(super) fn pids() -> Option<Vec<u32>> {
     Some(
         fs::read_dir("/proc")
             .ok()?
-            .take(super::MAX_PIDS)
             .flatten()
             .filter_map(|e| e.file_name().to_str()?.parse().ok())
+            .take(super::MAX_PIDS)
             .collect(),
     )
 }

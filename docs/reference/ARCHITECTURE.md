@@ -44,11 +44,13 @@ manages Chromium and performs the actions on isolated test pages.
 
 Talos owns the SDK, permission checks, sandbox, lifecycle, Test Kit and consumer tests. [ADR-153](../decisions/153-direct-releases.md) defines the explicit direct GitHub Release path. It stores a portable archive per language under the user profile and prepares CLI and TUI routes offline. A guest is initialized on first use. Existing signed commands, explicit development directories and host WAT fixtures stay separate. There is no runtime dependency on the producer checkout or its build tools.
 
-[ADR-163](../decisions/163-go-language-distribution.md) moves the standalone CLI and TUI to a
-[pinned Go guest](LANGUAGE-DOWNLOAD.md#restore-go-offline) from the
+[ADR-163](../decisions/163-go-language-distribution.md) and
+[ADR-165](../decisions/165-compiled-languages.md) move the standalone CLI and TUI to
+[pinned, optional packages](LANGUAGE-DOWNLOAD.md#add-a-github-release) for Go,
+C, C++, Java, Kotlin, C#, Dart and Swift from the
 [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/b81af3dbbcce7f91bb842a6152cbb1a33c065913/docs/releases/languages-0.1.0.md#packages).
 The direct selector is separate from the signed Rust and Python selector. Embedded hosts
-retain their [existing grammar options](LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds).
+retain their [existing grammar options](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
 
 The root `Cargo.toml` is the source of truth for workspace membership.
 The tables describe each member's current responsibility. The origin column preserves the
@@ -200,6 +202,23 @@ and lifecycle behavior remain in the CLI.
 | `session_handlers.rs` / `model_lifecycle.rs` / `session_transition.rs` | Session command workflows, model activation transactions, and generation-fenced runtime replacement. |
 | `runtime_adapter.rs` | RPC adapter over the canonical session SQ/EQ protocol. |
 | `tui_bridge.rs` / `event_loop.rs` | TUI and legacy interactive event-loop bridges. |
+
+### Computer task access
+
+[ADR-164](../decisions/164-computer-task-access.md) adds an opt-in
+alternative to manual selection. Core parses the original name and intent
+at the host boundary. Only strict executor v1 operations reach a helper.
+Providers keep original arguments separate from projected tool calls.
+Agent pins the tool to the running session and gives each live user
+submission a revocable task. It gates mixed batches, preserves refusals
+and withdraws authority on accepted corrections, interruption and turn end.
+
+Tools owns matching, private decisions, the current inventory and fresh
+one-use grants. The local backend checks identity and supervises the
+helper with the existing profile lock and pending-write journal. The CLI
+adapts the same [SDK events](RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)
+to private TUI screens and a stop control. Neither durable history nor
+ordinary tool events can recreate a grant. See the [operator guide](COMPUTER.md#ask-in-ordinary-chat).
 
 ### MCP Session Boundary
 
@@ -584,19 +603,31 @@ Resolved model limits drive the policy: automatic checkpointing starts at 95%
 pressure; manual `/compact` becomes eligible at 80%. Fixed overhead that cannot
 fit is refused. These are local estimates, not provider billing usage.
 
-Before dispatch, verified older complete exchanges may be folded into bounded,
-validated structured checkpoints. Recent exchanges and tool-call/result pairing
-remain intact. The candidate must fit the complete request budget before atomic
-installation. Failed summaries use bounded deterministic request recovery or a
-clear refusal; no failed partial checkpoint replaces the prior projection.
+[I426](../iterations/I426-single-turn-compaction.md) lets automatic and manual
+folds recover space within one tool loop. An older prefix remains the first
+choice. Within the recent window the planner can additionally select earlier
+complete tool batches in order, targeting 80% with room for the rendered
+checkpoint. It keeps user input and steering, system instructions, incomplete
+calls, protected reasoning replay, the latest batch and pending images. Exact
+source identities and bytes, complete pairing, safe projection, validation,
+net savings and final whole-request admission precede atomic installation.
 
-Raw Actor history and durable transcripts remain authoritative. Checkpoints are
-rebuildable request projections, not rewritten transcript entries. Durable Runtime
-sources use storage-issued identities; CLI Session recovery binds source identities
-to their content, without claiming the same storage authentication. Summarizer
-input excludes private arguments/reasoning and
-unverified recovered tool payloads; transient UI status contains counts and bounded
-reason categories, never checkpoint text or hidden tool output.
+A failed replacement keeps the verified view. If necessary the request can
+omit at most 64 eligible batches, preferring greater token savings and breaking
+ties by age. The planner counts the omission notice and reserves before
+dispatch. If the request still exceeds capacity it stops. The turn ledger
+rejects known resends before prompting again and still reserves execution
+atomically after authorization.
+
+Raw Actor history remains authoritative. Durable Runtime sources use
+storage-issued identities. CLI Session recovery can bind sources to content.
+Cooperative scans renew the 2 MiB byte budget between batches under one
+deadline. Oversized individual records fail the binding. Only authenticated
+contiguous history prefixes can use Session archival. Interior checkpoints
+stay in memory and are rebuilt from original records as needed. Summarizer
+input excludes private arguments, reasoning, images, UI-only output and
+unverified recovered tool payloads. Transient status carries numeric estimates
+and bounded reasons.
 
 Manual work queues at a complete tool-batch boundary or turn completion. At turn
 return, advisory pressure based on the last request plus finalized output can mark
@@ -605,8 +636,9 @@ check. Cancellation before installation preserves the prior projection.
 The deprecated bare-history `Compactor` model methods fail closed; they are not a
 second summarization path. See [SDK migration](RUNTIME-SDK-CONTRACT.md#unreleased-i312-manual-compaction-migration).
 
-Model-callable compaction and bounded authoritative history recovery remain T5
-work; the T4 implementation does not claim that delivery.
+The [model checkpoint tools](RUNTIME-SDK-CONTRACT.md#model-checkpoint-tool-registration-i313-next-minor)
+retain their separate older-prefix authority. The additional ranges selected
+by the host grant no model history access.
 
 ## Storage Architecture
 

@@ -22,10 +22,11 @@ use tokio_util::sync::CancellationToken;
 pub(crate) enum BundleCommand {
     /// Download one language from GitHub Releases for future sessions. No publisher verification.
     Add {
-        /// Select rust, python or go. The isolated WASM guest can process matching source.
+        /// Use a canonical ID from `talos diagnostics languages` with a download ID.
+        /// The isolated WASM guest can process matching source.
         #[arg(value_parser = direct_language)]
         language: DirectLanguage,
-        /// Restore Go offline from the same pinned release file.
+        /// Restore a pinned release offline. Unavailable for Rust and Python previews.
         #[arg(long, value_name = "FILE")]
         from_file: Option<PathBuf>,
     },
@@ -180,7 +181,8 @@ pub(crate) struct Refresh {
 }
 
 fn direct_language(name: &str) -> Result<DirectLanguage, &'static str> {
-    DirectLanguage::from_name(name).ok_or("choose rust, python or go")
+    DirectLanguage::from_name(name)
+        .ok_or("choose a language with a download ID in `talos diagnostics languages`")
 }
 
 fn language(name: &str) -> Result<Language, &'static str> {
@@ -323,12 +325,11 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             let name = language.name();
             let version = language.version();
             if let Some(file) = from_file {
-                anyhow::ensure!(*language == DirectLanguage::Go, "--from-file requires go");
                 eprintln!(
                     "Restoring {name} {version} from a local copy of the pinned release. {}",
                     direct::NOTICE
                 );
-                direct::restore_go(&direct::directory()?, file, &cancellation)?;
+                direct::restore(&direct::directory()?, *language, file, &cancellation)?;
             } else {
                 eprintln!("Adding {name} {version} from {}", direct::NOTICE);
                 direct::add(

@@ -192,6 +192,8 @@ output_limit = 4096
 | `/help` | 查看可用命令 |
 | `/quit` | 退出 Talos |
 
+一次任务连续调用很多工具时，Talos 可以整理较早完成的调用并在原回合自动继续，保留你的原始指令、补充要求和最新一批工具结果。完整请求的估算用量达到窗口的 95% 时会触发自动压缩，从 80% 起可用 `/compact` 手动请求。跳过指令原文的摘要只保存在内存中，恢复会话时可从原始记录重建。若必留内容仍超出窗口，可减少附件或输出预留，或选择上下文窗口更大的模型。
+
 ### 让 Talos 跨会话记住偏好
 
 笔记本默认关闭。首次启用前，请先退出旧版 Talos 进程。
@@ -222,7 +224,11 @@ SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_stor
 
 ### 操作本机应用
 
-[本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。在对话中输入 `/computer enable` 选择一个应用，逐次确认操作。用 `/computer status` 查看当前选择，用 `/computer disable` 停止访问。
+[本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。
+
+在[支持按任务授权的源码构建版](docs/reference/COMPUTER.md#ask-in-ordinary-chat)中，先在当前 TUI 对话执行一次 `/computer setup`。之后可以直接说「把已打开的 TestPad 里唯一的文本框改成『下午三点开会』」。在本机核对应用后，Talos 会继续执行原指令，覆盖前还需要单独确认完整内容。用 `/computer stop` 接管。此流程已在 Linux x86_64 GNU 上验证。
+
+如需手动选择应用并逐次确认，用 `/computer enable`。两种模式都可以用 `/computer status` 查看状态，用 `/computer disable` 关闭。
 
 ## 扩展能力
 

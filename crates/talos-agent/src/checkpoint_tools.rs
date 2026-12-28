@@ -193,7 +193,7 @@ impl Execution {
                 state: permission.clone(),
                 snapshot: permission.state_snapshot().ok()?,
             };
-            let end = crate::checkpoint_request::eligible_prefix_end(messages)?;
+            let end = source.checkpoint_prefix_end(messages);
             if end == 0 {
                 return None;
             }
@@ -1355,6 +1355,52 @@ mod tests {
             assert!(result.is_error);
             assert!(result.content.contains("text budget"));
         }).await;
+    }
+
+    #[tokio::test]
+    async fn live_steering_cannot_make_current_tool_batches_discoverable() {
+        let (execution, _, _) = fixture().await;
+        let mut messages = vec![Message::User {
+            content: "task".into(),
+        }];
+        for i in 0..12 {
+            messages.push(Message::Assistant {
+                content: String::new(),
+                tool_calls: vec![talos_core::message::ToolCall {
+                    id: i.to_string(),
+                    name: "read".into(),
+                    input: json!({}),
+                }],
+                reasoning: None,
+            });
+            messages.push(Message::Tool {
+                result: talos_core::message::MessageToolResult {
+                    tool_use_id: i.to_string(),
+                    content: "result".into(),
+                    is_error: false,
+                },
+            });
+            messages.push(Message::User {
+                content: format!("constraint {i}"),
+            });
+        }
+        for base in [0, 1, messages.len()] {
+            let mut source = HistorySource::bind(
+                0,
+                base as u64,
+                &messages[..base],
+                (0..base).map(|i| i.to_string()).collect(),
+            )
+            .expect("bound prefix");
+            assert!(source.bind_continuation(&messages, base).await);
+            execution
+                .refresh_cooperative(Some(&source), &messages)
+                .await;
+            assert!(
+                execution.state.lock().expect("state").current.is_none(),
+                "base {base}"
+            );
+        }
     }
 
     async fn fixture() -> (

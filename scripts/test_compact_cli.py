@@ -46,12 +46,12 @@ def main():
         assert b"COMPACT_RAW_SENTINEL" in original
         output = run(["--session", transcript.stem], "/compact extra\n/compact\n")
         assert "Usage: /compact" in output, output
-        assert "Compaction " in output and "skipped: estimated tokens" in output, output
+        assert "Compaction " in output and "skipped: effective request estimate" in output, output
         assert transcript.read_bytes() == original, "manual command rewrote raw transcript"
         assert b"/compact" not in original
         output = run(["--fork", transcript.stem], "/compact\n")
         assert "Forked Session" in output, output
-        assert "skipped: estimated tokens" in output, output
+        assert "skipped: effective request estimate" in output, output
         forks = [path for path in root.rglob("*.tlog") if path != transcript]
         assert len(forks) == 1, forks
         assert forks[0].read_bytes() == original, "fork compact changed cloned raw history"
@@ -64,7 +64,7 @@ def main():
         legacy_bytes = legacy.read_bytes()
         for option in ["--session", "--fork"]:
             output = run([option, legacy.stem], "/compact\n")
-            assert "skipped: estimated tokens" in output, output
+            assert "skipped: effective request estimate" in output, output
             assert legacy.read_bytes() == legacy_bytes, "legacy parent changed"
         legacy_forks = [path for path in root.rglob("*.jsonl") if path != legacy]
         assert len(legacy_forks) == 1, legacy_forks
@@ -72,8 +72,14 @@ def main():
         print("CLI compact smoke passed: TLOG/legacy resume/fork visible results; raw transcripts unchanged")
         requests = []
         response_mode = ["valid"]
+        reads = []
+        steps = 44
         summary_entered = threading.Event()
         release_summary = threading.Event()
+
+        def is_summary(request):
+            content = request["messages"][-1]["content"]
+            return isinstance(content, str) and content.startswith("Produce only a JSON checkpoint")
 
         class SummaryHandler(BaseHTTPRequestHandler):
             def log_message(self, *_args):
@@ -87,21 +93,34 @@ def main():
                     release_summary.wait(timeout=40)
                     return
                 prompt = payload["messages"][-1]["content"]
-                if isinstance(prompt, str) and prompt.startswith("Produce only a JSON checkpoint"):
+                reason = "stop"
+                if is_summary(payload):
                     sources = json.loads(prompt.split("\nSources: ")[-1])
                     item = {"text": "Retain the local report", "sources": [sources[0]["source"]]}
                     checkpoint = {"schema_version": 1, "summary": item, "goal": item, "next_step": item}
                     for key in ["constraints", "completed", "in_progress", "pending", "decisions",
                                 "facts", "assumptions", "resources", "open_loops"]:
                         checkpoint[key] = []
-                    summary = json.dumps(checkpoint) if response_mode[0] == "valid" else "invalid-private-summary"
+                    if response_mode[0] == "read":
+                        item["text"] = "READ_CHECKPOINT_ONLY"
+                    valid = response_mode[0] in ("valid", "read")
+                    delta = {"content": json.dumps(checkpoint) if valid else "invalid-private-summary"}
                     if response_mode[0] == "invalid-once":
                         response_mode[0] = "valid"
+                elif response_mode[0] == "read":
+                    index = len(reads)
+                    reads.append(payload["messages"])
+                    if index < steps:
+                        reason = "tool_calls"
+                        delta = {"tool_calls": [{"index": 0, "id": f"read-{index}", "type": "function",
+                            "function": {"name": "read", "arguments": json.dumps({"path": f"task-{index}.txt"})}}]}
+                    else:
+                        delta = {"content": "LOCAL_READ_TURN_OK"}
                 else:
-                    summary = "LOCAL_CHECKPOINT_CONTINUATION_OK"
+                    delta = {"content": "LOCAL_CHECKPOINT_CONTINUATION_OK"}
                 events = [
-                    {"choices": [{"delta": {"content": summary}, "finish_reason": None}]},
-                    {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+                    {"choices": [{"delta": delta, "finish_reason": None}]},
+                    {"choices": [{"delta": {}, "finish_reason": reason}]},
                 ]
                 body = ("".join("data: " + json.dumps(event) + "\n\n" for event in events)
                         + "data: [DONE]\n\n").encode()
@@ -205,7 +224,7 @@ def main():
             assert "applied: estimated tokens" in output, output
             assert "LOCAL_CHECKPOINT_CONTINUATION_OK" in output, output
             ordinary = [request for request in requests[previous_calls:]
-                        if not request["messages"][-1]["content"].startswith("Produce only a JSON checkpoint")]
+                        if not is_summary(request)]
             assert ordinary, "no ordinary continuation request"
             summary_calls = len(requests[previous_calls:]) - len(ordinary)
             assert summary_calls == manual_summary_calls, "continuation regenerated the manual checkpoint"
@@ -217,6 +236,14 @@ def main():
             print("CLI checkpoint reuse passed: next ordinary request uses derived projection")
             if args.tui:
                 from accept_auto_locale_tui import Tui
+
+                def wait_for_persistence(client, path, marker):
+                    # Streamed text can render before the Actor commits the turn.
+                    persisted_by = time.monotonic() + 10
+                    while marker not in path.read_bytes():
+                        assert time.monotonic() < persisted_by, "TUI continuation was not persisted"
+                        client.pump(persisted_by)
+
                 # Reuse the original seed, without the inline fixture's appended turn.
                 large.write_bytes(saved)
                 environment["TERM"] = "xterm-256color"
@@ -239,13 +266,9 @@ def main():
                     assert after_manual > previous_calls, "TUI never requested a checkpoint"
                     client.send("Continue local report")
                     client.wait_for("LOCAL_CHECKPOINT_CONTINUATION_OK")
-                    persisted_by = time.monotonic() + 10
-                    while b"LOCAL_CHECKPOINT_CONTINUATION_OK" not in large.read_bytes():
-                        assert time.monotonic() < persisted_by, "TUI continuation was not persisted"
-                        client.pump(persisted_by)
+                    wait_for_persistence(client, large, b"LOCAL_CHECKPOINT_CONTINUATION_OK")
                     ordinary = [request for request in requests[after_manual:]
-                                if not request["messages"][-1]["content"].startswith(
-                                    "Produce only a JSON checkpoint")]
+                                if not is_summary(request)]
                     assert ordinary, "TUI did not send an ordinary continuation"
                     assert len(ordinary) == len(requests[after_manual:]), "TUI regenerated checkpoint"
                     assert any("[Derived checkpoint;" in json.dumps(request["messages"])
@@ -261,6 +284,62 @@ def main():
                             args.tui_capture.write_bytes(client.transcript)
                     finally:
                         client.close()
+
+            # Exercise real read snapshots, one instruction and repeated automatic
+            # folds. Changing private snapshot IDs must not invalidate every fold.
+            config.write_text(config.read_text(encoding="utf-8").replace(
+                "context_limit = 100000", "context_limit = 36500"), encoding="utf-8")
+            for i in range(steps):
+                (root / f"task-{i}.txt").write_text(f"EVIDENCE_{i} " + "abcde " * 550 + "\n", encoding="utf-8")
+            existing = set(root.rglob("*.tlog"))
+            response_mode[0] = "read"
+            previous_calls = len(requests)
+            if args.tui:
+                client = Tui(binary, root, environment)
+                try:
+                    client.wait_for("compact-fixture")
+                    client.send("ONE_READ_TASK")
+                    client.wait_for("LOCAL_READ_TURN_OK", 60)
+                    [saved_turn] = set(root.rglob("*.tlog")) - existing
+                    wait_for_persistence(client, saved_turn, b"LOCAL_READ_TURN_OK")
+                    output = client.transcript.decode(errors="replace")
+                finally:
+                    client.close()
+            else:
+                output = run([], "ONE_READ_TASK\n")
+            assert "LOCAL_READ_TURN_OK" in output and "READ_CHECKPOINT_ONLY" not in output
+            assert len(reads) == steps + 1, len(reads)
+            summaries = [r["messages"][-1]["content"] for r in requests[previous_calls:]
+                         if is_summary(r)]
+            assert 2 <= len(summaries) < steps // 2, len(summaries)
+            assert all("[snapshot:" not in prompt and "task-" not in prompt
+                       and "ONE_READ_TASK" not in prompt for prompt in summaries)
+            assert any("EVIDENCE_0" in prompt for prompt in summaries)
+            uses = 0
+            for i, messages in enumerate(reads):
+                text = json.dumps(messages)
+                assert "ONE_READ_TASK" in text and "exchanges omitted" not in text
+                uses += int("READ_CHECKPOINT_ONLY" in text)
+                calls = [call["id"] for m in messages for call in m.get("tool_calls", [])]
+                results = [m for m in messages if m["role"] == "tool"]
+                assert calls == [m["tool_call_id"] for m in results]
+                if i:
+                    assert calls[-1] == f"read-{i-1}" and f"EVIDENCE_{i-1} " in results[-1]["content"]
+            assert uses > len(summaries)
+            [saved_turn] = set(root.rglob("*.tlog")) - existing
+            raw_turn = saved_turn.read_bytes()
+            assert b"READ_CHECKPOINT_ONLY" not in raw_turn, "derived checkpoint persisted as history"
+            assert b"LOCAL_READ_TURN_OK" in raw_turn, "final answer missing from history"
+            assert all(f"EVIDENCE_{i} ".encode() in raw_turn for i in range(steps))
+            previous_calls = len(requests)
+            output = run(["--session", saved_turn.stem], "/compact\nReview the task\n")
+            assert "LOCAL_READ_TURN_OK" in output and "READ_CHECKPOINT_ONLY" not in output
+            assert len(reads) == steps + 2 and "READ_CHECKPOINT_ONLY" in json.dumps(reads[-1])
+            assert len(requests) > previous_calls + 1, "reopen must rebuild from original records"
+            assert saved_turn.read_bytes().startswith(raw_turn)
+            assert b"READ_CHECKPOINT_ONLY" not in saved_turn.read_bytes()
+            print(f"Single turn passed with {steps} reads, {len(summaries)} summary calls, "
+                  f"{uses} checkpoint dispatches and successful reopen")
         finally:
             server.shutdown()
             server.server_close()

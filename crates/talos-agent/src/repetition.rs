@@ -31,7 +31,7 @@ impl Key {
             Some(OriginalArguments::Computer(bytes)) => {
                 // Compare valid typed requests independently of wire formatting.
                 // Admission still receives the original, unmodified bytes.
-                let normalized = talos_core::computer::ComputerRequest::parse(bytes)
+                let normalized = talos_core::computer::ComputerToolRequest::parse(bytes)
                     .ok()
                     .and_then(|request| serde_json::to_vec(&request).ok());
                 Sha256::digest(normalized.as_deref().unwrap_or(bytes)).into()

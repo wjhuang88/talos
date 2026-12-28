@@ -931,8 +931,9 @@ pub use talos_core::provider::{
 };
 pub use talos_core::session::TurnCompletionStatus as RuntimeTurnCompletionStatus;
 pub use talos_core::session::{
-    AutomaticCompactFailure, AutomaticCompactState, CompactFailureReason, CompactOutcome,
-    CompactState, SessionEvent, TurnCompletionStatus, TurnEventPayload,
+    AutomaticCompactFailure, AutomaticCompactSkipReason, AutomaticCompactState,
+    CompactFailureReason, CompactOutcome, CompactState, SessionEvent, TurnCompletionStatus,
+    TurnEventPayload,
 };
 pub use talos_core::submission::{
     PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
@@ -940,11 +941,11 @@ pub use talos_core::submission::{
 };
 pub use talos_core::tool::{
     AgentTool, AtomicCreateCapability, AuthorizedToolInvocation, BrowserRawArguments,
-    CapabilityProbe, PreparedExecutionOutput, PreparedFailureCode, PreparedInvocationError,
-    PreparedNetworkToolInvocation, PreparedToolInvocation, ProtocolCapabilities,
-    SharedAtomicCreateCapability, ToolAuthorizationScope, ToolBackend, ToolContinuation,
-    ToolExecutionAuthorization, ToolExecutionOutput, ToolFamily, ToolNature, ToolNetworkAuthority,
-    ToolNetworkAuthorizationError, ToolNetworkEndpoint, ToolNetworkManifest,
+    CapabilityProbe, ComputerTask, PreparedExecutionOutput, PreparedFailureCode,
+    PreparedInvocationError, PreparedNetworkToolInvocation, PreparedToolInvocation,
+    ProtocolCapabilities, SharedAtomicCreateCapability, ToolAuthorizationScope, ToolBackend,
+    ToolContinuation, ToolExecutionAuthorization, ToolExecutionOutput, ToolFamily, ToolNature,
+    ToolNetworkAuthority, ToolNetworkAuthorizationError, ToolNetworkEndpoint, ToolNetworkManifest,
     ToolNetworkPreparationError, ToolNetworkScope, ToolPermissionFacet, ToolProtocol,
     ToolProvenance, ToolResourceKind, ToolResult, ToolResultProjection,
 };
@@ -2445,8 +2446,8 @@ impl RuntimeHandle {
     }
 
     /// Shuts down the runtime actor and waits for it to finish.
-    /// Returns [`RuntimeError::ShutdownIncomplete`] if durable Session lease
-    /// release cannot be confirmed after cleanup.
+    /// Returns [`RuntimeError::ShutdownIncomplete`] if cleanup cannot be
+    /// confirmed, including durable Session lease release or Computer withdrawal.
     pub async fn shutdown(mut self) -> RuntimeResult<()> {
         self.primary_drop_armed = false;
         let report = self
@@ -2694,6 +2695,7 @@ mod tests {
     mod http_redirect;
     mod network_invocation;
     mod session_todo;
+    mod single_turn_compaction;
     mod skill_disclosure;
     use std::sync::Mutex as StdMutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

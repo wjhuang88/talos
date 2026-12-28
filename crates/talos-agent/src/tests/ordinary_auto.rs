@@ -224,15 +224,16 @@ async fn real_shell_and_exec_auto_control_effects() {
                 .run("create nested and then create an empty effect file inside it".into())
                 .await
                 .expect("run");
-            let expected_calls =
-                if matches!(scenario, "replay" | "changed_input" | "changed_memory") {
-                    2
-                } else {
-                    usize::from(!matches!(
-                        scenario,
-                        "deny" | "human" | "external" | "replacement"
-                    ))
-                };
+            // A resend of the same admitted invocation is rejected before
+            // assessment. A changed command or memory limit is assessed anew.
+            let expected_calls = if matches!(scenario, "changed_input" | "changed_memory") {
+                2
+            } else {
+                usize::from(!matches!(
+                    scenario,
+                    "deny" | "human" | "external" | "replacement"
+                ))
+            };
             assert_eq!(
                 calls.load(Ordering::SeqCst),
                 expected_calls,

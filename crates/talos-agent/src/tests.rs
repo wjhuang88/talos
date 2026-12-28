@@ -137,6 +137,7 @@ async fn todo_observation_checks_producer_redaction_error_and_preserves_model_by
                 Some(&tx),
                 &mut messages,
                 &mut private,
+                false,
             )
             .await
             .expect("observe");
@@ -565,6 +566,7 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                     talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
                 ),
                 None,
+                None,
             )
             .await;
         assert_eq!(first.output.result.is_error, denied);
@@ -580,9 +582,11 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                             .expect("arguments"),
                     ),
                     None,
+                    None,
                 )
                 .await;
             assert!(replay.output.result.is_error);
+            assert_eq!(approvals.load(Ordering::SeqCst), 1);
             assert_eq!(executions.load(Ordering::SeqCst), 1);
         }
     }
@@ -2844,6 +2848,9 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
             },
         ]);
     }
+    // A completed old batch is now eligible. Reject its summary explicitly
+    // to keep this fixture on the deterministic omission path.
+    responses.push(text_done_events("invalid checkpoint"));
     responses.push(vec![
         AgentEvent::TextDelta {
             delta: "done".into(),
@@ -2862,7 +2869,8 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
         result: ToolExecutionResult::success("x".repeat(12000)),
         execution_log: executions.clone(),
     }));
-    let mut agent = Agent::new(Arc::new(MockModel::new(responses)), registry);
+    let (model, captured) = CapturingMockModel::new(responses);
+    let mut agent = Agent::new(Arc::new(model), registry);
     // This regression targets whole-request recovery after tool projection, not
     // the separate pre-entry output truncation gate.
     agent.tool_output_threshold = 16_000;
@@ -2883,6 +2891,17 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
         .run_prepared_session_turn(prepared, events_tx, Some(snapshots_tx), None, None)
         .await;
     assert_eq!(result.expect("recovered continuation"), "done");
+    let requests = captured.lock().await;
+    assert_eq!(requests.len(), 5);
+    assert!(
+        matches!(requests[3].as_slice(), [Message::User {content}] if content.starts_with("Produce only a JSON checkpoint"))
+    );
+    assert!(
+        requests[4].iter().any(
+            |m| matches!(m,Message::Context {content} if content.contains("exchanges omitted"))
+        )
+    );
+    drop(requests);
     let execution_log = executions.lock().await;
     assert_eq!(
         execution_log
@@ -7083,6 +7102,7 @@ async fn checkpoint_receipt_from_live_observation_rejects_tampering_and_same_nam
             Some(&tx),
             &mut messages,
             &mut private,
+            false,
         )
         .await
         .expect("observe actual result");
@@ -7323,6 +7343,7 @@ async fn output_bounds_do_not_trust_names_or_change_original_protocol_results() 
                 Some(&tx),
                 &mut messages,
                 &mut crate::transient_text::PrivateTokens::default(),
+                false,
             )
             .await
             .expect("observe");
@@ -7399,6 +7420,7 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
             Some(&tx),
             &mut messages,
             &mut crate::transient_text::PrivateTokens::default(),
+            false,
         )
         .await
         .expect("observe");

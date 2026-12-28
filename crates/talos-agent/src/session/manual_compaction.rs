@@ -867,6 +867,7 @@ mod tests {
                     parent_sequence: None,
                     source,
                     covered: vec![],
+                    prefix_len: 0,
                     content: "must not install".into(),
                     context_limit: 30_000,
                     private: crate::transient_text::PrivateTokens::default(),

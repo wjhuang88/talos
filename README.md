@@ -192,6 +192,14 @@ Use `/fork` when you want to try a different approach without losing the discuss
 | `/help` | Show available commands |
 | `/quit` | Exit Talos |
 
+During a long tool run, Talos can summarize older completed calls and continue
+the same turn automatically. It keeps your instructions, follow-up constraints
+and the latest tool results. Automatic compaction starts at 95% of the estimated
+request budget. You can request it with `/compact` from 80%. A summary that skips
+over your instructions stays in memory and can be rebuilt when you resume.
+If the required content still exceeds the window, reduce attachments or output
+reserve, or select a model with a larger context window.
+
 ### Remember a preference across sessions
 
 The optional notebook starts off. Stop older Talos processes before enabling it for the first time.
@@ -222,7 +230,11 @@ You can also drag a local image into the terminal draft between words. Check its
 
 ### Work with a local application
 
-[Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build. In chat, use `/computer enable` to select one application. Review each operation separately, check the selection with `/computer status`, and stop access with `/computer disable`.
+[Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build.
+
+In a [source build with task access](docs/reference/COMPUTER.md#ask-in-ordinary-chat), use `/computer setup` once in the TUI conversation. Then ask “Replace the only text field in the open TestPad app with Meeting at 3.” Check the application locally and confirm the complete replacement separately. Use `/computer stop` to take over. This workflow has been verified on Linux x86_64 GNU.
+
+For manual selection and approval of every step, use `/computer enable`. Check either mode with `/computer status` and turn it off with `/computer disable`.
 
 ## Extensions
 
