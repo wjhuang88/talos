@@ -8,6 +8,7 @@ impl Drop for ApprovalRunGuard<'_> {
         self.0.language.close();
         self.0.computer.close();
         self.0.computer.operations = None;
+        self.0.computer.detach_tasks();
         self.0.retire_all_approvals();
     }
 }

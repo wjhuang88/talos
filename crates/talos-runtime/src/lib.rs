@@ -651,7 +651,7 @@ impl RuntimeFinalizer for BackgroundJobsRuntimeFinalizer {
     }
 }
 
-#[cfg(feature = "shared-composition")]
+#[cfg(feature = "tool-composition")]
 #[doc(hidden)]
 pub mod composition;
 
@@ -931,8 +931,9 @@ pub use talos_core::provider::{
 };
 pub use talos_core::session::TurnCompletionStatus as RuntimeTurnCompletionStatus;
 pub use talos_core::session::{
-    AutomaticCompactFailure, AutomaticCompactState, CompactFailureReason, CompactOutcome,
-    CompactState, SessionEvent, TurnCompletionStatus, TurnEventPayload,
+    AutomaticCompactFailure, AutomaticCompactSkipReason, AutomaticCompactState,
+    CompactFailureReason, CompactOutcome, CompactState, SessionEvent, TurnCompletionStatus,
+    TurnEventPayload,
 };
 pub use talos_core::submission::{
     PendingSubmissionState, StructuredSubmission, SubmissionItem, SubmissionKind,
@@ -940,11 +941,11 @@ pub use talos_core::submission::{
 };
 pub use talos_core::tool::{
     AgentTool, AtomicCreateCapability, AuthorizedToolInvocation, BrowserRawArguments,
-    CapabilityProbe, PreparedExecutionOutput, PreparedFailureCode, PreparedInvocationError,
-    PreparedNetworkToolInvocation, PreparedToolInvocation, ProtocolCapabilities,
-    SharedAtomicCreateCapability, ToolAuthorizationScope, ToolBackend, ToolContinuation,
-    ToolExecutionAuthorization, ToolExecutionOutput, ToolFamily, ToolNature, ToolNetworkAuthority,
-    ToolNetworkAuthorizationError, ToolNetworkEndpoint, ToolNetworkManifest,
+    CapabilityProbe, ComputerTask, PreparedExecutionOutput, PreparedFailureCode,
+    PreparedInvocationError, PreparedNetworkToolInvocation, PreparedToolInvocation,
+    ProtocolCapabilities, SharedAtomicCreateCapability, ToolAuthorizationScope, ToolBackend,
+    ToolContinuation, ToolExecutionAuthorization, ToolExecutionOutput, ToolFamily, ToolNature,
+    ToolNetworkAuthority, ToolNetworkAuthorizationError, ToolNetworkEndpoint, ToolNetworkManifest,
     ToolNetworkPreparationError, ToolNetworkScope, ToolPermissionFacet, ToolProtocol,
     ToolProvenance, ToolResourceKind, ToolResult, ToolResultProjection,
 };
@@ -1602,7 +1603,9 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Replaces the default Talos identity/system prompt.
+    /// Replaces the Talos identity, including its default task guidance.
+    /// The selected tool protocol is included even when the identity omits
+    /// `{{tool_protocol_hint}}`. Tool guidance and runtime context remain.
     ///
     /// This is intended for embedders that reuse the runtime in a product with
     /// its own identity. Use [`RuntimeBuilder::append_prompt`] when the default
@@ -2443,8 +2446,8 @@ impl RuntimeHandle {
     }
 
     /// Shuts down the runtime actor and waits for it to finish.
-    /// Returns [`RuntimeError::ShutdownIncomplete`] if durable Session lease
-    /// release cannot be confirmed after cleanup.
+    /// Returns [`RuntimeError::ShutdownIncomplete`] if cleanup cannot be
+    /// confirmed, including durable Session lease release or Computer withdrawal.
     pub async fn shutdown(mut self) -> RuntimeResult<()> {
         self.primary_drop_armed = false;
         let report = self
@@ -2692,6 +2695,7 @@ mod tests {
     mod http_redirect;
     mod network_invocation;
     mod session_todo;
+    mod single_turn_compaction;
     mod skill_disclosure;
     use std::sync::Mutex as StdMutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -5642,8 +5646,7 @@ mod tests {
                     } else {
                         "Permission denied: approval required but no resolver is configured"
                     };
-                    let guidance = "\n\n[Analyze the error above and try a different approach.]";
-                    assert_eq!(results[0].content, format!("{expected}{guidance}"));
+                    assert_eq!(results[0].content, expected);
                     assert!(!results[0].content.contains("recorded:"));
                 }
                 assert!(
@@ -7977,6 +7980,13 @@ mod tests {
             TurnCompletionStatus::Success { final_text, .. } => {
                 assert!(final_text.contains("You are Obei Buddy"));
                 assert!(final_text.contains("Answer in concise business Chinese."));
+                assert_eq!(
+                    final_text.matches("Native tool calling is enabled").count(),
+                    1
+                );
+                assert_eq!(final_text.matches("# Runtime Context").count(), 1);
+                assert!(final_text.contains("Respect denials"));
+                assert!(!final_text.contains("# Notebook"));
                 assert!(
                     !final_text.contains("You are Talos, an AI coding assistant"),
                     "custom prompt should replace the default Talos identity"

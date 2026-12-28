@@ -183,6 +183,18 @@ impl talos_text::SymbolProvider for LoadedLanguageProvider {
         path: &std::path::Path,
         name: &str,
     ) -> Option<talos_text::symbol_queries::SymbolResult> {
+        self.try_find_symbol(language, source, root, path, name)
+            .ok()
+            .flatten()
+    }
+    fn try_find_symbol(
+        &mut self,
+        language: &str,
+        source: &str,
+        root: &std::path::Path,
+        path: &std::path::Path,
+        name: &str,
+    ) -> Result<Option<talos_text::symbol_queries::SymbolResult>, String> {
         let request = SymbolRequest {
             abi_version: talos_text::wasm_provider::WASM_LANGUAGE_SYMBOL_ABI_VERSION,
             language: language.to_owned(),
@@ -192,20 +204,24 @@ impl talos_text::SymbolProvider for LoadedLanguageProvider {
             },
         };
         self.trace_operation("find_symbol");
-        self.provider
+        let response = self
+            .provider
             .execute_symbol(&self.module, &request)
-            .ok()
-            .and_then(|r| talos_text::decode_symbol_value(r).ok())
-            .map(|mut result: talos_text::symbol_queries::SymbolResult| {
-                let file = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
-                if let Some(definition) = &mut result.definition {
-                    definition.file = file.to_string();
-                }
-                for reference in &mut result.references {
-                    reference.file = file.to_string();
-                }
-                result
-            })
+            .map_err(|e| e.to_string())?;
+        // A guest can return a successful null. Never replay the source to
+        // infer why it did not supply a definition.
+        let mut result: Option<talos_text::symbol_queries::SymbolResult> =
+            talos_text::decode_symbol_value(response)?;
+        if let Some(symbol) = &mut result {
+            let file = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
+            if let Some(definition) = &mut symbol.definition {
+                definition.file = file.to_string();
+            }
+            for reference in &mut symbol.references {
+                reference.file = file.to_string();
+            }
+        }
+        Ok(result)
     }
     fn find_references(
         &mut self,

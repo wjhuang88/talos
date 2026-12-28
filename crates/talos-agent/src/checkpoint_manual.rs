@@ -54,15 +54,15 @@ impl Agent {
             .await
             .ok_or(())?;
             let context = HookContext::new(TurnId::new(), self.workspace_root.clone());
-            let (_, mut definitions, _) =
-                describe_presented_tools(&self.tools, &self.tool_presentation_policy);
-            if !self.image_input_supported {
-                definitions.retain(|definition| definition.name != "read_image");
-            }
+            let (_, definitions, _) = describe_presented_tools(
+                &self.tools,
+                &self.tool_presentation_policy,
+                self.image_input_supported,
+            );
             let protocol = self
                 .resolve_tool_protocol_for_definitions(self.tool_protocol, &definitions)
                 .await;
-            let (messages, _) = self
+            let (messages, _, _) = self
                 .build_provider_messages_with_protocol(
                     Vec::new(),
                     history,
@@ -130,9 +130,6 @@ impl Agent {
         let before = effective
             .as_ref()
             .map_or(plan.estimated_tokens, |(view, _)| view.estimated_tokens);
-        if matches!(effective, Some((_, false))) {
-            return ManualCheckpointResult::Outcome(CompactOutcome::NotEligible { before });
-        }
         if tokio::time::Instant::now() >= deadline {
             return ManualCheckpointResult::Outcome(CompactOutcome::FailedWithEstimate {
                 before,
@@ -142,15 +139,43 @@ impl Agent {
         if RequestPressure::assess(before, limit) == RequestPressure::Normal {
             return ManualCheckpointResult::Outcome(CompactOutcome::NotEligible { before });
         }
+        let deadline = source
+            .deadline()
+            .map_or(deadline, |bound| bound.min(deadline));
+        let previous = effective
+            .as_ref()
+            .map_or(&[][..], |(_, covered)| covered.as_slice());
+        let (coverage, mut attempt) = match self
+            .prepare_checkpoint_attempt(plan, Some(source), limit, previous, deadline)
+            .await
+        {
+            Ok(attempt) => attempt,
+            Err(crate::checkpoint_coverage::Skip::NoEligibleRange) => {
+                return ManualCheckpointResult::Outcome(CompactOutcome::NotEligible { before });
+            }
+            Err(_) => {
+                return ManualCheckpointResult::Outcome(CompactOutcome::FailedWithEstimate {
+                    before,
+                    reason: if tokio::time::Instant::now() >= deadline {
+                        CompactFailureReason::Timeout
+                    } else {
+                        CompactFailureReason::Preparation
+                    },
+                });
+            }
+        };
         let mut projection = None;
         let result = tokio::time::timeout_at(
             deadline,
-            self.checkpoint_request_once_deferred(
+            self.checkpoint_request_bound_deferred(
                 plan,
                 limit,
                 private,
                 Some(source),
+                deadline,
                 Some(&mut projection),
+                coverage,
+                None,
             ),
         )
         .await;
@@ -158,12 +183,15 @@ impl Agent {
             (Ok(Ok(())), Some(_)) if plan.estimated_tokens >= before => {
                 ManualCheckpointResult::Outcome(CompactOutcome::NotEligible { before })
             }
-            (Ok(Ok(())), Some(projection)) => ManualCheckpointResult::Candidate {
-                projection: Box::new(projection),
-                before,
-                after: plan.estimated_tokens,
-                deadline,
-            },
+            (Ok(Ok(())), Some(projection)) => {
+                attempt.succeed();
+                ManualCheckpointResult::Candidate {
+                    projection: Box::new(projection),
+                    before,
+                    after: plan.estimated_tokens,
+                    deadline,
+                }
+            }
             (result, _) => {
                 let reason = match result {
                     _ if tokio::time::Instant::now() >= deadline => CompactFailureReason::Timeout,

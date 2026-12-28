@@ -59,6 +59,7 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
     }
     for name in [
         "other",
+        "go",
         "rs",
         "py",
         ".py",
@@ -80,5 +81,77 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         assert_eq!(rejected.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&rejected.stderr).contains("choose rust or python"));
     }
+    for name in [
+        "golang",
+        ".go",
+        "Go",
+        "go ",
+        "talos-language-go",
+        "cc",
+        "C",
+        "c++",
+        "c#",
+        "cs",
+        "kts",
+        "Java",
+        "talos-language-swift",
+    ] {
+        for action in ["add", "remove"] {
+            let rejected = run(&["bundle", action, name]);
+            assert_eq!(rejected.status.code(), Some(2));
+        }
+    }
+    for name in ["rust", "python"] {
+        let rejected = run(&["bundle", "add", name, "--from-file", "other.tbnd"]);
+        assert!(!rejected.status.success());
+        assert!(
+            String::from_utf8_lossy(&rejected.stderr)
+                .contains("--from-file requires a pinned language release")
+        );
+    }
+    for name in [
+        "go", "c", "cpp", "java", "kotlin", "c-sharp", "dart", "swift",
+    ] {
+        assert_eq!(run(&["bundle", "session", name]).status.code(), Some(2));
+    }
     assert!(!home.join(".talos").exists());
+}
+
+#[test]
+fn direct_release_does_not_expand_the_signed_selector() {
+    use talos_plugin::signed::download::{DirectLanguage, Language};
+
+    // Keep this match exhaustive for downstream signed clients.
+    for signed in [Language::Rust, Language::Python] {
+        let name = match signed {
+            Language::Rust => "rust",
+            Language::Python => "python",
+        };
+        let direct = DirectLanguage::from_name(name).expect("preview");
+        assert_eq!(direct.id(), signed.id());
+        assert_eq!(direct.version(), "0.3.0");
+        assert!(direct.module_pin().is_none());
+    }
+    let names = [
+        "go", "c", "cpp", "java", "kotlin", "c-sharp", "dart", "swift",
+    ];
+    assert_eq!(DirectLanguage::ALL.len(), names.len() + 2);
+    for name in names {
+        assert_eq!(Language::from_name(name), None);
+        let direct = DirectLanguage::from_name(name).expect("release");
+        assert_eq!(direct.version(), "0.1.0");
+        assert_eq!(direct.id(), format!("talos-language-{name}"));
+        let (file, length) = direct.asset();
+        let (sha, filename) = file.split_once('.').expect("archive pin");
+        assert_eq!(filename, format!("{}-0.1.0-portable.tbnd", direct.id()));
+        let (module, size) = direct.module_pin().expect("module pin");
+        for pin in [sha, module.strip_prefix("sha256:").expect("digest")] {
+            assert_eq!(pin.len(), 64);
+            assert!(
+                pin.bytes()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+            );
+        }
+        assert!(length > 0 && size > 0);
+    }
 }

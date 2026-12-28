@@ -13,7 +13,7 @@ use talos_plugin::{
     ResolutionLimits,
     signed::{
         self, Action, Request,
-        download::{self, Language},
+        download::{self, DirectLanguage, Language},
     },
 };
 use tokio_util::sync::CancellationToken;
@@ -22,14 +22,18 @@ use tokio_util::sync::CancellationToken;
 pub(crate) enum BundleCommand {
     /// Download one language from GitHub Releases for future sessions. No publisher verification.
     Add {
-        /// Select rust or python. The isolated WASM guest can process matching source.
-        #[arg(value_parser = language)]
-        language: Language,
+        /// Use a canonical ID from `talos diagnostics languages` with a download ID.
+        /// The isolated WASM guest can process matching source.
+        #[arg(value_parser = direct_language)]
+        language: DirectLanguage,
+        /// Restore a pinned release offline. Unavailable for Rust and Python previews.
+        #[arg(long, value_name = "FILE")]
+        from_file: Option<PathBuf>,
     },
     /// Remove one direct download for future sessions. Signed choices are separate.
     Remove {
-        #[arg(value_parser = language)]
-        language: Language,
+        #[arg(value_parser = direct_language)]
+        language: DirectLanguage,
     },
     /// Check a native TBND for an expected target offline. Never installs or runs it.
     InspectNative {
@@ -176,6 +180,11 @@ pub(crate) struct Refresh {
     approve: Option<String>,
 }
 
+fn direct_language(name: &str) -> Result<DirectLanguage, &'static str> {
+    DirectLanguage::from_name(name)
+        .ok_or("choose a language with a download ID in `talos diagnostics languages`")
+}
+
 fn language(name: &str) -> Result<Language, &'static str> {
     Language::from_name(name).ok_or("choose rust or python")
 }
@@ -309,19 +318,30 @@ fn edit_choice(
 fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<()> {
     let limits = ResolutionLimits::default();
     let (repo, action, approval) = match command {
-        BundleCommand::Add { language } => {
+        BundleCommand::Add {
+            language,
+            from_file,
+        } => {
             let name = language.name();
-            eprintln!("Adding {name} {} from {}", direct::VERSION, direct::NOTICE);
-            direct::add(
-                &direct::directory()?,
-                *language,
-                transport::Client::default(),
-                &cancellation,
-                || Ok(()),
-            )?;
+            let version = language.version();
+            if let Some(file) = from_file {
+                eprintln!(
+                    "Restoring {name} {version} from a local copy of the pinned release. {}",
+                    direct::NOTICE
+                );
+                direct::restore(&direct::directory()?, *language, file, &cancellation)?;
+            } else {
+                eprintln!("Adding {name} {version} from {}", direct::NOTICE);
+                direct::add(
+                    &direct::directory()?,
+                    *language,
+                    transport::Client::default(),
+                    &cancellation,
+                    || Ok(()),
+                )?;
+            }
             println!(
-                "Added {name} {}. Start a new session to use it. To undo, run talos bundle remove {name}.",
-                direct::VERSION
+                "Added {name} {version}. Start a new session to use it. To undo, run talos bundle remove {name}."
             );
             return Ok(());
         }
@@ -397,7 +417,7 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
                 for (language, package) in direct::inventory(&dir) {
                     let version = package.ok().map(|p| p.version);
                     direct.push(serde_json::json!({
-                        "language": language, "version": version, "valid": version.is_some(),
+                        "language": language.name(), "version": version, "valid": version.is_some(),
                         "publisher_verified": false,
                         "enabled": version.is_some() && direct::enabled(&dir, language).is_ok(),
                     }));

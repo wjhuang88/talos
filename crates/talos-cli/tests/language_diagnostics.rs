@@ -45,11 +45,20 @@ fn text_and_json_agree_on_build_capabilities() -> anyhow::Result<()> {
     assert_eq!(rows.len(), KNOWN_LANGUAGES.len());
     assert!(text.contains("this build"));
     for (row, info) in rows.iter().zip(KNOWN_LANGUAGES) {
-        let download = match info.id {
-            "rust" => Some("talos-language-rust"),
-            "python" => Some("talos-language-python"),
-            _ => None,
-        };
+        let download = matches!(
+            info.id,
+            "rust"
+                | "python"
+                | "go"
+                | "c"
+                | "cpp"
+                | "java"
+                | "kotlin"
+                | "c-sharp"
+                | "dart"
+                | "swift"
+        )
+        .then(|| format!("talos-language-{}", info.id));
         let builtin = info.builtin_support();
         let capability = format!("language.{}", info.id);
         assert_eq!(
@@ -76,7 +85,7 @@ fn text_and_json_agree_on_build_capabilities() -> anyhow::Result<()> {
                 } else {
                     "no"
                 },
-                download.unwrap_or("-"),
+                download.as_deref().unwrap_or("-"),
             ]
         );
         if builtin.grammar_available {

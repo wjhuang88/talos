@@ -36,6 +36,13 @@ impl AgentTool for FailingTool {
             ));
         }
         match input["value"].as_str() {
+            Some("denied") => ToolExecutionResult::error("Permission denied: approval denied"),
+            Some("structured-denial") => {
+                ToolExecutionResult::error(r#"{"code":"PermissionDenied"}"#)
+            }
+            Some("unsupported-note") => {
+                ToolExecutionResult::error("unsafe content or missing original user evidence")
+            }
             Some("fixed") => ToolExecutionResult::success("corrected"),
             Some("transient") if attempt >= 2 => ToolExecutionResult::success("recovered"),
             Some("transient") => ToolExecutionResult::error(r#"{"code":"Timeout"}"#),
@@ -104,6 +111,52 @@ fn results(messages: &[Message]) -> Vec<&MessageToolResult> {
             _ => None,
         })
         .collect()
+}
+
+#[tokio::test]
+async fn denial_never_suggests_an_alternate_route_even_before_the_failure_threshold() {
+    let counter = Arc::new(AtomicUsize::new(0));
+    let mut script = Vec::new();
+    for (id, value) in [
+        "denied",
+        "denied",
+        "denied",
+        "denied",
+        "structured-denial",
+        "unsupported-note",
+        "unsupported-note",
+        "unsupported-note",
+        "unsupported-note",
+        "transient-error",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        script.push(batch(&[(id, value)]));
+    }
+    script.push(finish());
+    let (model, requests) = CapturingMockModel::new(script);
+    let agent = Agent::new(Arc::new(model), registry(&counter));
+    agent.run("work".into()).await.expect("turn");
+    let requests = requests.lock().await;
+    let all = results(requests.last().expect("last request"));
+    assert_eq!(all.len(), 10);
+    for result in &all[..9] {
+        assert!(result.is_error);
+        assert!(
+            !result.content.contains("try a different approach"),
+            "{}",
+            result.content
+        );
+        assert!(!result.content.contains("another permitted tool"));
+    }
+    assert_eq!(all[0].content, "Permission denied: approval denied");
+    assert!(all[2].content.contains("Respect the denial"));
+    assert!(all[3].content.contains("suppressed"));
+    assert!(all[7].content.contains("Respect the denial"));
+    assert!(all[8].content.contains("suppressed"));
+    assert!(all[9].content.contains("try a different approach"));
+    assert_eq!(counter.load(Ordering::SeqCst), 8);
 }
 
 #[tokio::test]

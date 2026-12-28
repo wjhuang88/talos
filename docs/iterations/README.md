@@ -1,4 +1,14 @@
-[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · In Progress / Claimed, iteration Active on merge of [#1537](https://github.com/wjhuang88/talos/pull/1537). Align shared guidance with available tools, prior decisions and current task evidence. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
+[COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · In Progress / Claimed. I430 becomes Active on merge of [#1569](https://github.com/wjhuang88/talos/pull/1569). Verify the Rust task API with a host-selected static musl helper.
+
+[I427](I427-computer-tasks.md#verified-merge) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).
+
+[I426](I426-single-turn-compaction.md) · [MEM-013](../backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Continue a single long tool turn after compaction. [Required reads](../backlog/active/MEM-013-single-turn-compaction.md#required-reads).
+
+[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
+
+[I429](I429-compiled-languages.md) · [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for C, C++, Java, Kotlin, C#, Dart and Swift via [#1567](https://github.com/wjhuang88/talos/pull/1567) at `07a4fa3e5` under claim #1565. [Host checks and recovery](I429-compiled-languages.md#verified-merge). [Required reads](../backlog/active/LANG-004-E1-compiled-languages.md#required-reads).
+
+[I425](I425-go.md) · [LANG-004-D](../backlog/active/LANG-004-D-go.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Go via [#1556](https://github.com/wjhuang88/talos/pull/1556) at `731b9f468` under claim #1549. [Host checks and recovery](I425-go.md#verified-merge). [Required reads](../backlog/active/LANG-004-D-go.md#required-reads).
 
 [I421](I421-notebook.md) · [MEM-012](../backlog/active/MEM-012-evolving-memory-experience.md) / [#475](https://github.com/wjhuang88/talos/issues/475) · Complete / Closed via [#1531](https://github.com/wjhuang88/talos/pull/1531) at `6310b9a3c` under claim #1525. [Pages](../backlog/active/MEM-012-B-pages.md) and [hosts](../backlog/active/MEM-012-C-hosts.md) implement the [ADR-161](../decisions/161-model-managed-notebook.md) transition with MEM-010 and MEM-011. The opt-in notebook supports a host-supplied SDK store. Release requires 0.13 or later. [Required reads](../backlog/active/MEM-012-evolving-memory-experience.md#required-reads).
 
@@ -25,6 +35,10 @@
 [SEARCH-001-M2-B](../backlog/active/SEARCH-001-M2-B-offline-wasm.md) / [I416](I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open.
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
+
+[SEARCH-001-M2-E](../backlog/active/SEARCH-001-M2-E-proxy-budget.md) / [I428](I428-search-proxy-budget.md) is Active / Claimed on merge of [#1562](https://github.com/wjhuang88/talos/pull/1562) for offline proxy budget parity only. Live delegation stays NO-GO.
+
+[SEARCH-001-M2-D](../backlog/active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](I423-search-offline-dispatch.md) is Complete / Closed for offline dispatch in [#1545](https://github.com/wjhuang88/talos/pull/1545). M2 and #1392 stay open. Live delegation stays NO-GO.
 
 [SEARCH-001-M1](../backlog/active/SEARCH-001-M1-search-plugin-design.md) / [I405](I405-search-plugin-design.md) completed the [offline proposal](https://github.com/wjhuang88/talos/pull/1475) at [a1ddb0e4](https://github.com/wjhuang88/talos/commit/a1ddb0e4b35adb9b92edf5702cf2ab325ae88d9d). [#1392](https://github.com/wjhuang88/talos/issues/1392) remains open. No live delegation.
 

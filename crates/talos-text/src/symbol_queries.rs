@@ -8,9 +8,19 @@ pub fn find_symbol(
     path: &Path,
     name: &str,
 ) -> Option<SymbolResult> {
-    crate::guarded(|| Ok(find_symbol_inner(language, code, root, path, name)))
+    try_find_symbol(language, code, root, path, name)
         .ok()
         .flatten()
+}
+
+pub(crate) fn try_find_symbol(
+    language: &str,
+    code: &str,
+    root: &Path,
+    path: &Path,
+    name: &str,
+) -> Result<Option<SymbolResult>, String> {
+    crate::guarded(|| find_symbol_inner(language, code, root, path, name))
 }
 
 /// Find references without reading the caller-supplied path label.
@@ -64,8 +74,8 @@ fn find_symbol_inner(
     root: &Path,
     path: &Path,
     name: &str,
-) -> Option<SymbolResult> {
-    let tree = crate::parse_builtin(language, code).ok()?;
+) -> Result<Option<SymbolResult>, String> {
+    let tree = crate::parse_builtin(language, code)?;
 
     let root_node = tree.root_node();
     let source = code.as_bytes();
@@ -102,7 +112,7 @@ fn find_symbol_inner(
         );
     }
 
-    found_def.map(|def| SymbolResult {
+    Ok(found_def.map(|def| SymbolResult {
         name: name.to_string(),
         kind: def.kind,
         definition: Some(SourceLocation {
@@ -111,7 +121,7 @@ fn find_symbol_inner(
             column: 0,
         }),
         references: refs,
-    })
+    }))
 }
 
 struct DefInfo {

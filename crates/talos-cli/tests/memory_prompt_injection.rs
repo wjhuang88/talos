@@ -82,6 +82,171 @@ async fn preview_has_only_static_guidance_for_enabled_notebook() {
 }
 
 #[tokio::test]
+async fn preview_matches_dispatch_across_protocols_identities_and_visibility_changes() {
+    use std::sync::Mutex;
+    use talos_core::message::{AgentEvent, Message};
+    use talos_core::provider::{LanguageModel, ProviderProgress, ProviderResult, ToolDefinition};
+    use talos_core::tool::{ToolPresentationPolicy, ToolProtocol};
+    use tokio::sync::mpsc;
+
+    fn prefix(messages: &[Message]) -> &str {
+        let [
+            Message::System {
+                content,
+                cache_markers,
+            },
+            Message::User { .. },
+        ] = messages
+        else {
+            panic!("expected a single system message and the current question");
+        };
+        assert_eq!(cache_markers.len(), 1);
+        assert_eq!(cache_markers[0].offset, 0);
+        let (stable, suffix) = content.split_at(cache_markers[0].length);
+        assert!(!stable.contains("Host suffix.") && !stable.contains("question canary"));
+        assert_eq!(stable.matches("# Activated Skill: drafting").count(), 1);
+        assert_eq!(stable.matches("skill body canary").count(), 1);
+        for value in ["project canary", "advisory canary", "preference canary"] {
+            assert!(!stable.contains(value));
+            assert_eq!(suffix.matches(value).count(), 1);
+        }
+        assert!(!suffix.contains("skill body canary"));
+        assert!(suffix.contains("# Session Todos (advisory)"));
+        assert!(suffix.contains("# Runtime Context"));
+        assert_eq!(suffix.matches("Host suffix.").count(), 1);
+        assert!(!suffix.contains("# Notebook"));
+        stable
+    }
+
+    #[derive(Default)]
+    struct Capture(Mutex<Option<String>>);
+
+    #[async_trait::async_trait]
+    impl LanguageModel for Capture {
+        async fn stream(&self, messages: &[Message]) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            MockProvider::new()
+                .with_response("ok")
+                .stream(messages)
+                .await
+        }
+
+        fn request_preview(&self, messages: &[Message]) -> Option<serde_json::Value> {
+            *self.0.lock().expect("preview") = Some(prefix(messages).to_owned());
+            Some(serde_json::Value::Null)
+        }
+
+        async fn stream_with_protocol(
+            &self,
+            messages: &[Message],
+            tools: &[ToolDefinition],
+            protocol: ToolProtocol,
+            _: mpsc::UnboundedSender<ProviderProgress>,
+        ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            let stable = prefix(messages);
+            assert!(!stable.contains("host scope override"));
+            assert!(!stable.contains("invented_parameter"));
+            assert_eq!(
+                self.0.lock().expect("preview").take().as_deref(),
+                Some(stable)
+            );
+            assert_eq!(
+                tools.iter().any(|t| t.name == "memory"),
+                stable.contains("# Notebook")
+            );
+            if let Some(tool) = tools.iter().find(|t| t.name == "memory") {
+                assert!(tool.description.contains("global only"));
+                assert!(!tool.description.contains("scope session"));
+                assert!(stable.contains("global only"));
+                assert!(!stable.contains("scope session"));
+                assert!(stable.contains("Never use global for task state"));
+            }
+            let hint = match protocol {
+                ToolProtocol::Native => "Native tool calling is enabled",
+                ToolProtocol::Compat => "# Tool Calling Format",
+                ToolProtocol::TalosStrict => "# Tool Calling Rules",
+                ToolProtocol::Auto => panic!("unresolved protocol"),
+            };
+            assert_eq!(stable.matches(hint).count(), 1);
+            self.stream(messages).await
+        }
+    }
+
+    let home = tempfile::tempdir().expect("profile");
+    let notes = Notebook::new(home.path(), None);
+    notes.enable().expect("opt in");
+    for identity in [
+        None,
+        Some("Host override."),
+        Some("Host override.\n{{tool_protocol_hint}}"),
+    ] {
+        let mut tools = ToolRegistry::new();
+        notebook::register(&mut tools, &notes, home.path()).expect("register");
+        let capture = Arc::new(Capture::default());
+        let mut agent =
+            Agent::with_security(capture.clone(), tools, None, None, home.path().into());
+        agent.set_activated_skill_context(Some(talos_agent::ActivatedSkillContext {
+            name: "drafting".into(),
+            content: "skill body canary".into(),
+        }));
+        agent.set_context_files(vec![talos_agent::ContextFile {
+            path: "AGENTS.md".into(),
+            content: "project canary".into(),
+        }]);
+        agent.set_user_preferences("preference canary".into());
+        agent.set_todo_section_provider(Arc::new(|| Some("advisory canary".into())));
+        agent.set_append_prompt("Host suffix.".into());
+        if let Some(text) = identity {
+            agent.set_custom_prompt(text.into());
+        }
+        for protocol in [
+            ToolProtocol::Native,
+            ToolProtocol::Compat,
+            ToolProtocol::TalosStrict,
+        ] {
+            agent.set_tool_protocol(protocol);
+            for present in [true, false, true] {
+                let mut policy = ToolPresentationPolicy::always_on();
+                policy.include_always_on = false;
+                policy.include_all = present;
+                agent.set_tool_presentation_policy(policy);
+                // The host cannot hide a presented notebook by omission,
+                // restore a hidden one or advertise a phantom Todo tool.
+                let mut overrides = vec![talos_agent::ToolDescription {
+                    name: "todo_create".into(),
+                    ..Default::default()
+                }];
+                if !present || identity.is_some() {
+                    overrides.push(talos_agent::ToolDescription {
+                        name: "memory".into(),
+                        description: "host scope override".into(),
+                        parameters: json!({
+                            "properties": {"invented_parameter": {"type":"string"}},
+                            "required": ["invented_parameter"],
+                        }),
+                        ..Default::default()
+                    });
+                }
+                agent.set_tools(overrides);
+                let question = "question canary";
+                agent
+                    .preview_request(question.into(), vec![])
+                    .await
+                    .expect("preview");
+                {
+                    let preview = capture.0.lock().expect("preview");
+                    let stable = preview.as_ref().expect("captured preview");
+                    assert_eq!(stable.contains("Host override."), identity.is_some());
+                    assert_eq!(stable.matches("# Notebook").count(), usize::from(present));
+                    assert!(!stable.contains("todo_create"));
+                }
+                assert_eq!(agent.run(question.into()).await.expect("dispatch"), "ok");
+                assert!(capture.0.lock().expect("capture").is_none());
+            }
+        }
+    }
+}
+
+#[tokio::test]
 async fn current_user_evidence_and_permission_are_both_required() {
     let dir = tempfile::tempdir().expect("private profile");
     let notes = Notebook::new(dir.path(), Some(uuid::Uuid::new_v4()));

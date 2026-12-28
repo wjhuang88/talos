@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host consumption of the two public GitHub Release attachments (ADR-153).
+# Host consumption of the direct GitHub Release attachments (ADR-153, ADR-163 and ADR-165).
 set -euo pipefail
 unset CDPATH
 cd "$(dirname "$0")/.."
@@ -14,8 +14,24 @@ profile=$(cd "$profile" && pwd -P)
 export TALOS_DIRECT_TEST_ROOT="$profile"
 cargo build --locked -p talos-cli --bin talos
 talos="${CARGO_TARGET_DIR:-target}/debug/talos"
+# A workspace build can share native grammars with Desktop. Check the standalone binary.
+pinned=(go c cpp java kotlin c-sharp dart swift)
+HOME="$profile" PATH="" "$talos" diagnostics languages > "$profile/build.txt"
+for language in "${pinned[@]}"; do
+  grep -E "^language[.]${language}[[:space:]].*[[:space:]]no[[:space:]]+talos-language-${language}$" "$profile/build.txt"
+done
+test ! -e "$profile/.talos"
 for language in rust python; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
+done
+for language in "${pinned[@]}"; do
+  HOME="$profile" PATH="" "$talos" bundle add "$language"
+  file="$profile/.talos/release-languages/$language.tbnd"
+  cp "$file" "$profile/backup.tbnd"
+  HOME="$profile" PATH="" "$talos" bundle remove "$language"
+  test ! -e "$file"
+  HOME="$profile" PATH="" "$talos" bundle add "$language" --from-file "$profile/backup.tbnd"
+  cmp "$file" "$profile/backup.tbnd"
 done
 direct=bundle::direct::acceptance::public_languages_drive_cli_and_tui
 cargo test --locked -p talos-cli --features plugin-acceptance --bin talos \

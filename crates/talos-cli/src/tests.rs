@@ -459,6 +459,29 @@ mod tests {
             }
         }
         assert!(failure_cleared_activity && failure_retained_reason);
+        for generation in [41, 42] {
+            agent_tx
+                .send(SessionEvent::AutomaticCompactSkipped {
+                    session_id: "fixture".into(),
+                    session_generation: generation,
+                    before: generation as u32,
+                    limit: 44,
+                    reason: talos_core::session::AutomaticCompactSkipReason::NoEligibleRange,
+                })
+                .expect("skip");
+        }
+        loop {
+            let output = tokio::time::timeout(std::time::Duration::from_secs(3), ui_rx.recv())
+                .await
+                .expect("skip display deadline")
+                .expect("skip output");
+            if let UiOutput::Tip { text, .. } = output
+                && text.contains("no additional safe history")
+            {
+                assert!(text.contains("42 / 44"), "stale skip must not display");
+                break;
+            }
+        }
         agent_tx
             .send(SessionEvent::CompactStatus {
                 session_id: "session".into(),

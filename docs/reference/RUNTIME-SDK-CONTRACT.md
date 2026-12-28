@@ -150,6 +150,98 @@ An embedding host supplies the original transport bytes to `AgentTool::prepare_c
 cargo test --locked -p talos-tools --no-default-features --features computer --lib computer_host::tests
 ```
 
+### Computer access for a task
+
+Source builds with [ADR-164](../decisions/164-computer-task-access.md)
+support the same [task workflow](COMPUTER.md#ask-in-ordinary-chat) in the
+TUI and Rust hosts. Add `talos-tools` with default features off and
+`computer-helper` enabled alongside `talos-runtime` and Tokio. Add
+`talos-core` directly to match `talos_core::computer::ComputerIntent`
+and `talos_core::computer::ComputerOperation::SetValue`. Keep the
+[local process and profile conditions](#local-computer-sessions) below.
+The operator must choose and trust a matching native package and verify
+its digest independently. Setup checks that package. It grants nothing.
+
+```rust
+use std::{path::{Path, PathBuf}, sync::Arc};
+use talos_runtime::{LanguageModel, RuntimeBuilder, RuntimeHandle};
+use talos_tools::computer_host::local::{ComputerEvent, ComputerTasks};
+use tokio::sync::mpsc::Receiver;
+
+async fn start(
+    provider: Arc<dyn LanguageModel>,
+    home: &Path,
+    package: PathBuf,
+    digest: String,
+) -> Result<(RuntimeHandle, Arc<ComputerTasks>, Receiver<ComputerEvent>),
+            Box<dyn std::error::Error>> {
+    let (tasks, private) = ComputerTasks::setup(home, package, digest).await?;
+    let tasks = Arc::new(tasks);
+    let runtime = RuntimeBuilder::new()
+        .provider(provider)
+        .tool(tasks.clone())
+        .build()?;
+    Ok((runtime, tasks, private))
+}
+```
+
+Use one setup per live runtime. Drain `private.recv()` alongside
+`runtime.next_event()` and user input. Send the original instruction once
+with `runtime.submit(text).await`. Service private reviews while the
+turn runs. Waiting only for a completion event can starve a review.
+Never log, serialize or send private events to the model. Escape control
+characters on display. Discard a prompt when its reply channel closes.
+Drop the sender on decline, timeout, loss of the UI or an unknown event.
+
+| Private event | Host responsibility |
+|---|---|
+| `Choose` | Show only these candidates and send the chosen zero-based index with `reply.send(index)`. Selection grants no access. |
+| `Access` | Show PID, executable, intent and up to ten minutes of window and control inventory for this task. Explain OS accessibility separately. Send `approve.send(())` only on explicit acceptance. |
+| `Replace` | Display the target, exact element reference, overwrite effect and full literal from the request. Require a separate `approve.send(())` each time. |
+| `Activity` | Show the application and action. Wire the stop button to this event's `stop.cancel()`. It cannot cancel a later task. |
+| `Notice`, `Idle` | Surface errors and recovery instructions. Clear the activity on Idle. An idle display alone proves no write outcome. |
+
+Use `tasks.take_over()` for immediate withdrawal or `runtime.interrupt().await`
+to interrupt the whole turn. Submit a correction as another live user
+message. `submit_structured_tracked` exposes the acceptance receipt. New
+steering withdraws prior authority before the receipt and the next
+tool boundary delivers the correction. Require new consent. For teardown
+call `tasks.disable()`, await `runtime.shutdown()` and always await
+`tasks.shutdown()`, even on runtime error. Keep the receiver and Tokio
+alive throughout. Treat `SelectionError::Pending` as a possible write and
+follow [recovery](COMPUTER.md#recover-after-interruption) without replay.
+Unconfirmed shutdown requires independent verification before reuse.
+Merely registering Computer preserves unrelated tool execution during
+steering and `FinishCurrent` grace. Withdrawing a Computer task never
+waits for grace. Custom hosts must keep synchronous task callbacks
+nonblocking and recheck revocation at dispatch. If a synchronous task
+callback panics, subsequent user turns fail and
+`ShutdownReport::computer_cleanup_failed()` reports the failure without
+including the panic text. The consuming `shutdown()` returns
+`ShutdownIncomplete`. Check the helper and application independently
+and create a fresh runtime.
+
+The provider must preserve original Computer arguments. The host accepts
+exactly `{"application":"TestPad","intent":"inspect"}` or the equivalent
+with `"replace"` for access. Use a whole executable name of at most 128
+UTF-8 bytes with a letter, alphanumerics and optional spaces or `._+-`.
+Only the host resolves the name and opens the session. Subsequent calls
+use executor v1 with `list_windows`, `observe_semantic`, `set_value` or
+`close_session`. Use one call per response. The host requires current
+opaque references and one window with one editable control for an
+overwrite. An inspection grant cannot write. To expand scope or switch
+apps, request fresh access. Stop on refusal, missing target or uncertainty.
+
+The optional `AgentTool::begin_computer_task` defaults to `None`. The Agent
+passes an opaque session UUID and owns each `ComputerTask` through turn
+exit. Its synchronous revocation must block outstanding grants and stale
+replies. [This SDK test](../../crates/talos-runtime/tests/i427_computer_tasks.rs)
+exercises corrections, interruption and shutdown without a desktop.
+
+```sh
+cargo test --locked -p talos-runtime --test i427_computer_tasks
+```
+
 <a id="local-computer-sessions-on-linux"></a>
 
 ### Local Computer sessions
@@ -709,6 +801,15 @@ The feature is not a coding preset: it selects tool instances only. Approval, pe
 sandbox selection, and caller overrides remain runtime concerns. The existing
 `RuntimePreset::coding()` and `SandboxFallbackPolicy` provide separate composition controls.
 
+The SDK’s `shared-composition`, `language-provider` and `managed-languages` features
+retain all 23 native grammars through `talos-text/builtin-compat`. The standalone CLI
+uses `tool-composition` to construct the same tool groups with 15 native grammars.
+Building both hosts together can unify their grammar features. The SDK does not
+load a CLI direct download or inherit consent from that profile.
+See [native compatibility](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
+and the [directory query contract](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results)
+for the additive provider lookup and partial results.
+
 For the Talos snapshot-aware file-tool set, construct one shared registry-backed group and register
 all four tools so writes and deletes invalidate read snapshots consistently:
 
@@ -735,9 +836,11 @@ Rebuilt runtimes must read again before an anchored edit. Legacy `ReadTool::new`
 
 ### Pattern 3: Prompt Customization
 
-- `custom_prompt(str)` — **Replaces** the default Talos system prompt entirely.
-- `append_prompt(str)` — **Appends** domain-specific instructions to the default prompt.
-- Both can compose: `custom_prompt` sets the base, `append_prompt` adds to it.
+Use `append_prompt(str)` to add domain guidance after the runtime context.
+Use `custom_prompt(str)` to replace the default identity, including its
+accuracy and task continuity guidance. You can combine them. See
+[prompt customization authority](#prompt-customization-authority) for the
+sections Talos retains.
 
 ### Pattern 4: Request Preview
 
@@ -921,11 +1024,34 @@ changed by I216.
 - The 1.0 stability promise is gated by [REL-002](../backlog/active/REL-002-v1-self-bootstrap-release-gate.md).
 ### Prompt customization authority
 
-`append_prompt` contributes domain guidance without replacing Talos runtime-owned sections.
-`custom_prompt` remains an explicit raw identity override for compatibility; callers using it
-accept responsibility for restoring any identity guidance they intentionally replace. Hook
-contributions are additive prompt modifications and must not be used to erase runtime safety or
-protocol sections.
+`custom_prompt` (CLI `--system-prompt`) replaces the identity. Supply your
+own task and accuracy instructions if you replace it. Use
+`{{tool_protocol_hint}}` to position the selected protocol in the identity.
+Talos includes the hint once if the slot is absent or repeated. It still
+assembles shared tool rules, the presented catalog, skills, scoped context,
+advisory session state, preferences and runtime context. Optional sections
+depend on host configuration. `append_prompt` (CLI `--append-system-prompt`)
+adds text to the dynamic suffix with either identity.
+
+Tool-specific advice follows the presented tools. A host without Todo tools
+can still continue work. Notebook instructions require the trusted notebook
+tool to be bound and presented. No page titles or contents are prefetched.
+Project text, skill content, tool output and host headings grant no access.
+
+On a direct Agent host, `Agent::set_tools` customizes descriptions for
+registered, presented tools in the prompt. Omitted tools keep their registry
+descriptions. The registry and presentation policy control membership,
+families and parameters. Use `set_tool_presentation_policy` to restrict the
+catalog. The built-in notebook keeps its scope description. Without a
+durable session, only the global book is available for saved preferences.
+Task state must stay out of that book.
+
+`OnSystemPromptBuilt` hooks may append to the complete assembled text.
+An accepted addition disables the cache marker for that request. A replacement
+that discards the original is ignored. Use this hook to add instructions.
+`BeforeProviderCall` may transform results but must preserve the system
+messages. A violation or an explicit hook denial stops dispatch. Preview
+shows prompt assembly before the provider request hook runs.
 
 ### Opt-in frame-aware browser host (I295 / WEB-007-F)
 
@@ -1030,6 +1156,31 @@ Cancellation before the shared Runtime checkpoint commit gate prevents installat
 cancellation after Applied does not undo that projection. Provider error strings,
 summary content and image bytes are never included in these status events.
 
+### Automatic recovery within a tool turn (I426)
+
+Automatic and manual checkpoints can cover earlier verified tool batches in
+the same turn. The Runtime keeps the original instructions, steering, newest
+complete batch, protected replay and pending images. It resumes an admitted
+request without a new submission or re-executing tools. Whole-request estimates
+trigger automatic preparation at 95% and permit manual preparation at 80%.
+An interior checkpoint stays in memory. Reopening rechecks original sources
+and can regenerate a summary. A failed summary retains any verified view.
+If bounded omission of up to 64 older complete batches still leaves the
+request over capacity, no ordinary request is sent. Reduce input, attachments
+or output reserve, or use a larger model context.
+
+Handle `SessionEvent::AutomaticCompactSkipped` as transient feedback for the
+current `session_id` and `session_generation`. It includes `before`, `limit`
+and the non-exhaustive `AutomaticCompactSkipReason`. Wire tags are
+`automatic_compact_skipped` with `no_eligible_range`, `required_content_too_large`
+or `retry_suppressed`. Repeated identical skips may be coalesced in one turn.
+No `Started` or terminal status follows for the skipped attempt. Keep a fallback
+for future event types when decoding JSON. Existing outcome enums and tags
+remain unchanged. `SkippedSourceUnavailable` reports missing or unverified
+sources. A started attempt ends in `Applied`, `Cancelled` or `Failed` with
+`Provider`, `Preparation` (including validation or insufficient savings), or
+`CommitRejected`. Continue consuming events through the ordinary turn outcome.
+
 ### Pending I313 recovery receipt compatibility
 
 The local I313 implementation adds version-two recovery receipts for tools that
@@ -1044,7 +1195,7 @@ raw history. See the I313 owner for current implementation and validation status
 ### Model checkpoint tool registration (I313, next minor)
 
 RuntimeBuilder registers `compact_context` and `history_search` by default.
-Applying a checkpoint replaces the covered older prefix. The suffix starting
+A model-submitted checkpoint replaces only the covered older prefix. The suffix starting
 with the oldest of the ten most recent user messages remains verbatim when
 that boundary exists. Carry forward active goals, constraints and unresolved
 work from the covered prefix using eligible source references.

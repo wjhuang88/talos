@@ -2,10 +2,13 @@
 
 ## System prompt and task continuity
 
-[I422](../iterations/I422-system-prompt.md) becomes Active on merge of [#1537](https://github.com/wjhuang88/talos/pull/1537) for
-[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md).
-Verify the tools actually available to each host and guide recovery using
-current evidence, task state and optional notes. Preserve explicit consent.
+[I422](../iterations/I422-system-prompt.md#verified-merge) completed
+[PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) in
+[#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7`.
+The shared prompt follows the presented tools and notebook scope.
+The model chooses when to look up missing details. Consent and ordinary
+tool permissions still apply. [Paired observations](../iterations/I422-system-prompt.md#separate-paired-cases)
+include missed facts and incorrect answers.
 
 ## Notebook transition
 

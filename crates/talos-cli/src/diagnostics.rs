@@ -53,19 +53,19 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
                 );
                 if let Some(target) = talos_plugin::archive::computer_target() {
                     println!(
-                        "For {target}, use /computer enable SHA256 PATH in the TUI or talos computer session --help for a matching local package."
+                        "For {target}, use /computer setup SHA256 PATH for task requests, /computer enable SHA256 PATH for manual selection or talos computer session --help for a matching local package."
                     );
                     #[cfg(target_os = "linux")]
                     if crate::bundle::computer::current().is_some() {
                         println!(
-                            "Use /computer enable to request the qualified Linux AT-SPI download."
+                            "Use /computer setup or /computer enable to request the qualified Linux AT-SPI download."
                         );
                     }
                 } else {
                     println!("This build does not support a local Computer package.");
                 }
                 println!(
-                    "Embedding applications can register a ManagedComputerTool with RuntimeBuilder::tool."
+                    "Embedding applications can register ComputerTasks or a ManagedComputerTool with RuntimeBuilder::tool."
                 );
             }
             Ok(())

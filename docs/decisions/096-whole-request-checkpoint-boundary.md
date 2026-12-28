@@ -363,3 +363,33 @@ The six process-exit phases, independent live-lock owner, cancellation/publicati
 race and parent/child/sibling isolation tests are now enabled on both platforms.
 Their Windows execution, full Actor fork/reopen composition and independent
 exact-head review remain required before merging this candidate.
+
+## MEM-013 completed tool batches
+
+Proposed for [I426](../iterations/I426-single-turn-compaction.md) and
+effective on its reviewed claim merge. The ten-user cutoff can leave
+no prefix after hundreds of calls. Changing the pressure thresholds
+alone cannot create a safe range.
+
+Automatic and manual preparation may additionally select older, verified
+complete tool batches inside the recent window. Preserve current user
+input and steering, the stable prompt, pending calls, protected replay,
+the latest complete batch and pending images. Favor recent evidence
+within the available token budget. Validate the whole request, including
+reserves, after each recovery. Keep the established 80% manual and 95%
+automatic thresholds. Selection headroom is tunable against fixtures.
+The model cannot select these additional ranges. Discovery, reads and
+submitted checkpoints retain the older prefix boundary and permissions.
+
+Only an authenticated contiguous history prefix can enter the existing
+archive path. An interior or discontinuous projection stays in memory,
+bound to its sources, and can be rebuilt from the original records.
+Retain prior valid state on failure and keep the shared folding, privacy,
+attempt and commit checks. Bound fallback by actual omissions and rank
+eligible batches by recoverable tokens and age. Never replay calls or
+approvals to reclaim space.
+
+Preserve existing exhaustive SDK outcome enums and wire tags. Additional
+transient feedback may use the non-exhaustive SessionEvent surface.
+Document the event handling and verify the SDK and terminal consumers.
+No transcript migration. Rollback discards derived state.

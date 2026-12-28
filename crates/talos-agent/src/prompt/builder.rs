@@ -5,8 +5,11 @@ use talos_core::message::{SystemCacheMarker, SystemCacheType};
 use talos_plugin::{HookContext, HookEvent, HookOutcome, HookRegistry};
 use talos_skill::SkillIndex;
 
-use super::assets::{DEFAULT_IDENTITY, TOOL_CALLING_STRICT, TOOL_SELECTION};
-use super::sections::{HarnessReport, PromptSection, PromptSectionKind, run_precedence_harness};
+use super::assets::{DEFAULT_IDENTITY, EXECUTION, TOOL_CALLING_STRICT, TOOL_HINTS, TOOL_SELECTION};
+use super::sections::{
+    HarnessReport, PromptContributionSource as Source, PromptSection, PromptSectionKind,
+    run_precedence_harness,
+};
 use super::types::{ActivatedSkillContext, CacheMarker, CacheType, ContextFile, ToolDescription};
 
 /// Builder for assembling a system prompt from multiple components.
@@ -18,11 +21,10 @@ use super::types::{ActivatedSkillContext, CacheMarker, CacheType, ContextFile, T
 /// # Component Order
 ///
 /// 1. Identity (or custom prompt if provided)
-/// 2. Tool descriptions
-/// 3. Skill index (Level 0)
-/// 4. Context files (AGENTS.md)
-/// 5. User preferences
-/// 6. Append prompt (if provided)
+/// 2. Tool guidance, catalogs and optional notebook guidance
+/// 3. Skill index and activated skill
+/// 4. Context files (AGENTS.md), session todos and preferences
+/// 5. Runtime context and optional append prompt
 ///
 /// # Example
 ///
@@ -35,8 +37,6 @@ use super::types::{ActivatedSkillContext, CacheMarker, CacheType, ContextFile, T
 /// ```
 #[derive(Debug, Clone)]
 pub struct SystemPromptBuilder {
-    /// Agent identity and role instructions.
-    identity: String,
     /// Tool names and descriptions.
     tools: Vec<ToolDescription>,
     notebook_bound: bool,
@@ -82,7 +82,6 @@ impl SystemPromptBuilder {
         );
 
         Self {
-            identity: DEFAULT_IDENTITY.to_string(),
             tools: Vec::new(),
             notebook_bound: false,
             skill_index: Vec::new(),
@@ -97,42 +96,57 @@ impl SystemPromptBuilder {
         }
     }
 
-    // Only patch session-dependent entries on this request's clone. Keep
-    // static descriptions (including caller overrides) and their cache intact.
-    // The sealed definitions, not a second liveness probe, decide membership.
-    pub(crate) fn sync_session_computer(
+    // Reuse host descriptions for unchanged tools. Session computer liveness
+    // and backend disclosures are already reflected in these definitions.
+    pub(crate) fn sync_presented_tools(
         &mut self,
         registry: &talos_core::tool::ToolRegistry,
-        definitions: &[talos_core::provider::ToolDefinition],
+        configured: &[talos_core::provider::ToolDefinition],
+        presented: &[talos_core::provider::ToolDefinition],
     ) -> bool {
-        let Some(tool) = registry
-            .get("computer")
-            .filter(|t| t.session_computer().is_some())
-        else {
+        if configured == presented {
             return false;
-        };
-        let old = self.tools.iter().position(|t| t.name == "computer");
-        let new = definitions.iter().find(|t| t.name == "computer");
-        match (old, new) {
-            (None, Some(def)) => self.tools.push(ToolDescription {
-                name: def.name.clone(),
-                description: def.description.clone(),
-                parameters: def.parameters.clone(),
-                family: tool.family(),
-            }),
-            (Some(index), None) => {
-                self.tools.remove(index);
-            }
-            _ => return false,
         }
+        self.tools = presented
+            .iter()
+            .map(|def| {
+                if configured.contains(def)
+                    && let Some(existing) = self.tools.iter().find(|tool| tool.name == def.name)
+                {
+                    return existing.clone();
+                }
+                ToolDescription {
+                    name: def.name.clone(),
+                    description: def.description.clone(),
+                    parameters: def.parameters.clone(),
+                    family: registry
+                        .get(&def.name)
+                        .map(|t| t.family())
+                        .unwrap_or_default(),
+                }
+            })
+            .collect();
         true
     }
 
+    pub(crate) fn with_protocol(self, protocol: talos_core::tool::ToolProtocol) -> Self {
+        use talos_core::tool::ToolProtocol;
+        self.with_tool_format(match protocol {
+            ToolProtocol::TalosStrict => TOOL_CALLING_STRICT,
+            ToolProtocol::Compat | ToolProtocol::Auto => super::TOOL_CALLING_FORMAT,
+            ToolProtocol::Native => "",
+        })
+    }
+
+    /// Selects the strict text tool protocol.
+    #[must_use]
     pub fn with_strict_tool_format(mut self) -> Self {
         self.tool_call_format = TOOL_CALLING_STRICT;
         self
     }
 
+    /// Selects a text tool protocol, or native calling for an empty format.
+    #[must_use]
     pub fn with_tool_format(mut self, format: &'static str) -> Self {
         self.tool_call_format = format;
         self
@@ -247,17 +261,58 @@ impl SystemPromptBuilder {
         self.append_prompt = prompt;
     }
 
-    fn render_template(&self, template: &str, extra_vars: &[(&str, String)]) -> String {
-        let mut rendered = template.to_string();
-        let mut vars = self.template_vars.clone();
-        for (key, value) in extra_vars {
-            vars.insert((*key).to_string(), value.clone());
+    // Expand the original template once. Slot values may themselves contain
+    // delimiters, for example in a workspace path. They are never templates.
+    fn render_identity(&self) -> String {
+        let mut rest = self.custom_prompt.as_deref().unwrap_or(DEFAULT_IDENTITY);
+        let mut identity = String::with_capacity(rest.len());
+        let mut protocol = Some(self.tool_protocol_hint());
+        while let Some((before, slot)) = rest.split_once("{{")
+            && let Some((key, after)) = slot.split_once("}}")
+        {
+            identity.push_str(before);
+            if key == "tool_protocol_hint" {
+                identity.push_str(protocol.take().unwrap_or_default());
+            } else if let Some(value) = self.template_vars.get(key) {
+                identity.push_str(value);
+            } else {
+                identity.push_str(&rest[before.len()..rest.len() - after.len()]);
+            }
+            rest = after;
         }
+        identity.push_str(rest);
+        // Rendered values can quote the protocol. Only a slot in the template
+        // itself can position the runtime-owned instruction.
+        if let Some(hint) = protocol {
+            identity.push('\n');
+            identity.push_str(hint);
+        }
+        identity
+    }
 
-        for (key, value) in vars {
-            rendered = rendered.replace(&format!("{{{{{key}}}}}"), &value);
+    fn tool_guidance(&self) -> String {
+        let mut text = format!("# Tools\n{TOOL_SELECTION}\n");
+        if self.tools.is_empty() {
+            text.push_str("No tools available.\n");
+            return text;
         }
-        rendered
+        // The Shell family also includes readers of retained output.
+        if self
+            .tools
+            .iter()
+            .any(|tool| crate::command_output::command(&tool.name))
+        {
+            text.push_str(EXECUTION);
+        }
+        for line in TOOL_HINTS.lines() {
+            if let Some((name, _)) = line.strip_prefix('`').and_then(|line| line.split_once('`'))
+                && self.tools.iter().any(|tool| tool.name == name)
+            {
+                text.push_str(line);
+                text.push('\n');
+            }
+        }
+        text
     }
 
     fn current_datetime() -> String {
@@ -268,46 +323,38 @@ impl SystemPromptBuilder {
         format!("unix_seconds={seconds}")
     }
 
-    fn tool_protocol_hint(&self) -> String {
+    fn tool_protocol_hint(&self) -> &'static str {
         if self.tool_call_format.is_empty() {
-            "Native tool calling is enabled. Use provider-native tool calls; do not emit textual tool-call JSON unless the provider requires a fallback.".to_string()
+            "Native tool calling is enabled. Use provider-native calls only for presented tools. Do not emit textual tool-call JSON."
         } else {
-            self.tool_call_format.trim().to_string()
+            self.tool_call_format.trim()
         }
     }
 
-    fn prompt_sections(&self) -> Vec<PromptSection> {
+    fn stable_sections(&self) -> Vec<PromptSection> {
         let mut sections: Vec<PromptSection> = Vec::new();
 
-        let stable_vars = [("tool_protocol_hint", self.tool_protocol_hint())];
-
-        let identity = if let Some(ref custom) = self.custom_prompt {
-            self.render_template(custom, &stable_vars)
-        } else {
-            self.render_template(&self.identity, &stable_vars)
-        };
+        let identity = self.render_identity();
         sections.push(PromptSection {
+            source: if self.custom_prompt.is_some() {
+                Source::Extension
+            } else {
+                Source::Identity
+            },
             text: format!("# Identity\n{identity}\n"),
             kind: PromptSectionKind::Cacheable,
         });
 
-        if self.tools.is_empty() {
-            sections.push(PromptSection {
-                text: format!("# Tools\n{TOOL_SELECTION}\nNo tools available.\n"),
-                kind: PromptSectionKind::Cacheable,
-            });
-        } else {
+        sections.push(PromptSection {
+            source: Source::Tools,
+            text: self.tool_guidance(),
+            kind: PromptSectionKind::Cacheable,
+        });
+        if !self.tools.is_empty() {
             let mut families: BTreeMap<_, Vec<&ToolDescription>> = BTreeMap::new();
             for tool in &self.tools {
                 families.entry(tool.family).or_default().push(tool);
             }
-
-            sections.push(PromptSection {
-                text: format!(
-                    "# Tools\n{TOOL_SELECTION}\nTool definitions are grouped by stable family.\n"
-                ),
-                kind: PromptSectionKind::Cacheable,
-            });
 
             for (family, mut sorted_tools) in families {
                 sorted_tools.sort_by(|a, b| a.name.cmp(&b.name));
@@ -345,6 +392,7 @@ impl SystemPromptBuilder {
                     tools_section.push('\n');
                 }
                 sections.push(PromptSection {
+                    source: Source::ToolCatalog,
                     text: tools_section,
                     kind: PromptSectionKind::Cacheable,
                 });
@@ -353,6 +401,7 @@ impl SystemPromptBuilder {
 
         if self.notebook_bound && self.tools.iter().any(|tool| tool.name == "memory") {
             sections.push(PromptSection {
+                source: Source::Notebook,
                 text: super::MEMORY_PROMPT.to_owned(),
                 kind: PromptSectionKind::Cacheable,
             });
@@ -360,6 +409,7 @@ impl SystemPromptBuilder {
 
         if self.skill_index.is_empty() {
             sections.push(PromptSection {
+                source: Source::Skills,
                 text: String::from("# Skills\nNo skills available.\n"),
                 kind: PromptSectionKind::Cacheable,
             });
@@ -370,6 +420,7 @@ impl SystemPromptBuilder {
             }
             skills_section.push('\n');
             sections.push(PromptSection {
+                source: Source::Skills,
                 text: skills_section,
                 kind: PromptSectionKind::Cacheable,
             });
@@ -377,6 +428,7 @@ impl SystemPromptBuilder {
 
         if let Some(ref skill) = self.activated_skill {
             sections.push(PromptSection {
+                source: Source::Skills,
                 text: format!(
                     "# Activated Skill: {}\n{}\n",
                     skill.name.trim(),
@@ -386,8 +438,14 @@ impl SystemPromptBuilder {
             });
         }
 
+        sections
+    }
+
+    fn dynamic_sections(&self) -> Vec<PromptSection> {
+        let mut sections = Vec::new();
         if self.context_files.is_empty() {
             sections.push(PromptSection {
+                source: Source::Context,
                 text: String::from("# Context\nNo context files loaded.\n"),
                 kind: PromptSectionKind::Dynamic,
             });
@@ -397,6 +455,7 @@ impl SystemPromptBuilder {
                 context_section.push_str(&format!("--- {} ---\n{}\n\n", file.path, file.content));
             }
             sections.push(PromptSection {
+                source: Source::Context,
                 text: context_section,
                 kind: PromptSectionKind::Dynamic,
             });
@@ -404,6 +463,7 @@ impl SystemPromptBuilder {
 
         if let Some(ref todos) = self.todo_section {
             sections.push(PromptSection {
+                source: Source::Session,
                 text: format!("# Session Todos (advisory)\n{todos}\n"),
                 kind: PromptSectionKind::Dynamic,
             });
@@ -411,22 +471,25 @@ impl SystemPromptBuilder {
 
         if !self.user_preferences.is_empty() {
             sections.push(PromptSection {
+                source: Source::Preferences,
                 text: format!("# User Preferences\n{}\n", self.user_preferences),
                 kind: PromptSectionKind::Dynamic,
             });
         }
 
-        let runtime_section = self.render_template(
-            "# Runtime Context\nCurrent datetime: {{datetime}}\n",
-            &[("datetime", Self::current_datetime())],
+        let runtime_section = format!(
+            "# Runtime Context\nCurrent datetime: {}\n",
+            Self::current_datetime()
         );
         sections.push(PromptSection {
+            source: Source::Runtime,
             text: runtime_section,
             kind: PromptSectionKind::Dynamic,
         });
 
         if let Some(ref append) = self.append_prompt {
             sections.push(PromptSection {
+                source: Source::Extension,
                 text: format!("# Additional Instructions\n{append}\n"),
                 kind: PromptSectionKind::Dynamic,
             });
@@ -435,77 +498,23 @@ impl SystemPromptBuilder {
         sections
     }
 
+    pub(super) fn prompt_sections(&self) -> Vec<PromptSection> {
+        let mut sections = self.stable_sections();
+        sections.extend(self.dynamic_sections());
+        sections
+    }
+
     /// Assembles and returns the final system prompt as a string.
     ///
     /// Components are assembled in the optimal order for caching:
     /// 1. Identity (or custom prompt if provided)
-    /// 2. Tools (sorted by name)
-    /// 3. Skill index
-    /// 4. Context files
-    /// 5. User preferences
-    /// 6. Append prompt (if provided)
-    ///
-    /// Empty components are omitted from the output.
+    /// 2. Tool guidance, catalogs by family and optional notebook guidance
+    /// 3. Skill index and activated skill
+    /// 4. Project files, advisory todos and preferences
+    /// 5. Runtime context and optional append prompt
     #[must_use]
     pub fn build(&self) -> String {
-        self.prompt_sections()
-            .into_iter()
-            .map(|section| {
-                // Classify each contribution without altering rendered output.
-                let _metadata = section.metadata();
-                section.text
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
-
-    /// Assembles the system prompt and emits the `OnSystemPromptBuilt` hook.
-    ///
-    /// Handlers may replace the final prompt by returning
-    /// [`talos_plugin::HookResult::Modify`]. `Skip` leaves the prompt unchanged.
-    #[allow(dead_code)]
-    pub(crate) async fn build_with_hooks(
-        &self,
-        hook_registry: &HookRegistry,
-        ctx: &HookContext,
-    ) -> Result<(String, Vec<SystemCacheMarker>), String> {
-        let (prompt, markers) = self.build_with_cache_markers();
-        let original_prompt = prompt.clone();
-        let outcome = hook_registry
-            .dispatch(ctx, HookEvent::OnSystemPromptBuilt { prompt: &prompt })
-            .await;
-
-        match outcome {
-            HookOutcome::Continue(HookEvent::OnSystemPromptBuilt { prompt })
-            | HookOutcome::Skip(HookEvent::OnSystemPromptBuilt { prompt }) => {
-                let prompt = prompt.to_string();
-                // Hooks may contribute advisory text, but cannot erase the
-                // runtime/tool contracts owned by the builder.
-                let required_sections = ["# Tools", "# Runtime Context"];
-                if required_sections
-                    .iter()
-                    .any(|section| original_prompt.contains(section) && !prompt.contains(section))
-                {
-                    tracing::warn!(
-                        "prompt hook attempted to erase runtime-owned sections; ignoring modification"
-                    );
-                    return Ok((
-                        original_prompt,
-                        markers.into_iter().map(Into::into).collect(),
-                    ));
-                }
-                let markers = if prompt == original_prompt {
-                    markers.into_iter().map(Into::into).collect()
-                } else {
-                    Vec::new()
-                };
-                Ok((prompt, markers))
-            }
-            HookOutcome::Deny { reason, .. } => Err(reason),
-            HookOutcome::Continue(_) | HookOutcome::Skip(_) => {
-                Ok((prompt, markers.into_iter().map(Into::into).collect()))
-            }
-        }
+        Self::join_sections(&self.prompt_sections())
     }
 
     /// Runs a pre-assembled prompt through the `OnSystemPromptBuilt` hook.
@@ -520,40 +529,35 @@ impl SystemPromptBuilder {
         prompt: &str,
         stable_prefix_len: usize,
     ) -> Result<(String, Vec<SystemCacheMarker>), String> {
-        let original_prompt = prompt.to_string();
         let outcome = hook_registry
             .dispatch(ctx, HookEvent::OnSystemPromptBuilt { prompt })
             .await;
-
         match outcome {
-            HookOutcome::Continue(HookEvent::OnSystemPromptBuilt { prompt })
-            | HookOutcome::Skip(HookEvent::OnSystemPromptBuilt { prompt }) => {
-                let prompt = prompt.to_string();
-                let markers = if prompt == original_prompt && stable_prefix_len > 0 {
-                    vec![SystemCacheMarker {
-                        offset: 0,
-                        length: stable_prefix_len,
-                        cache_type: SystemCacheType::Ephemeral,
-                    }]
-                } else {
-                    Vec::new()
-                };
-                Ok((prompt, markers))
+            HookOutcome::Deny { reason, .. } => return Err(reason),
+            HookOutcome::Continue(HookEvent::OnSystemPromptBuilt { prompt: modified })
+            | HookOutcome::Skip(HookEvent::OnSystemPromptBuilt { prompt: modified })
+                if modified != prompt =>
+            {
+                // Check the entire original message, including the bodies of the
+                // runtime rules. Matching headings alone cannot establish this.
+                if let Some(extra) = modified.strip_prefix(prompt)
+                    && !extra.contains(prompt)
+                {
+                    return Ok((modified.to_owned(), Vec::new()));
+                }
+                tracing::warn!("ignoring non-additive system prompt hook");
             }
-            HookOutcome::Deny { reason, .. } => Err(reason),
-            HookOutcome::Continue(_) | HookOutcome::Skip(_) => {
-                let markers = if stable_prefix_len > 0 {
-                    vec![SystemCacheMarker {
-                        offset: 0,
-                        length: stable_prefix_len,
-                        cache_type: SystemCacheType::Ephemeral,
-                    }]
-                } else {
-                    Vec::new()
-                };
-                Ok((prompt.to_string(), markers))
-            }
+            _ => {}
         }
+        let markers = (stable_prefix_len > 0)
+            .then_some(SystemCacheMarker {
+                offset: 0,
+                length: stable_prefix_len,
+                cache_type: SystemCacheType::Ephemeral,
+            })
+            .into_iter()
+            .collect();
+        Ok((prompt.to_owned(), markers))
     }
 
     /// Builds only the stable prefix (Identity + Tools + Skills).
@@ -562,47 +566,23 @@ impl SystemPromptBuilder {
     /// tools, skills, or the identity/custom prompt are modified. The result
     /// can be cached by the caller and reused across turns.
     ///
-    /// Returns `None` if there are no stable sections (should not happen in
-    /// practice since Identity is always present).
     #[must_use]
     pub fn build_stable_prefix(&self) -> String {
-        let sections = self.prompt_sections();
-        let mut prefix = String::new();
-        let mut first = true;
-        for section in &sections {
-            if section.kind != PromptSectionKind::Cacheable {
-                break;
-            }
-            if !first {
-                prefix.push('\n');
-            }
-            prefix.push_str(&section.text);
-            first = false;
-        }
-        prefix
+        Self::join_sections(&self.stable_sections())
     }
 
-    /// Builds only the dynamic suffix (Context + User Preferences + Runtime + Append).
-    ///
-    /// These sections change every turn (e.g., datetime) or are semi-stable
-    /// (context files, user preferences). Combined with a cached stable prefix,
-    /// they form the complete system prompt.
+    /// Builds the per-turn suffix without rendering the cached tool catalog.
     #[must_use]
     pub fn build_dynamic_suffix(&self) -> String {
-        let sections = self.prompt_sections();
-        let mut suffix = String::new();
-        let mut first = true;
-        for section in &sections {
-            if section.kind == PromptSectionKind::Cacheable {
-                continue;
-            }
-            if !first {
-                suffix.push('\n');
-            }
-            suffix.push_str(&section.text);
-            first = false;
-        }
-        suffix
+        Self::join_sections(&self.dynamic_sections())
+    }
+
+    fn join_sections(sections: &[PromptSection]) -> String {
+        sections
+            .iter()
+            .map(|section| section.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// Validates the assembled sections against the runtime authority floor.

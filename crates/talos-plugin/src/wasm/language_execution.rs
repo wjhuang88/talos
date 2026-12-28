@@ -258,6 +258,60 @@ mod tests {
         assert!(matches!(result, talos_text::HighlightResult::PlainText));
     }
 
+    #[cfg(feature = "code-intelligence")]
+    #[test]
+    fn optional_definition_distinguishes_null_from_rejection_and_failure() {
+        use std::path::Path;
+        use talos_text::SymbolProvider;
+
+        let allocator =
+            r#"(func (export "talos_language_alloc") (param i32) (result i32) i32.const 1024)"#;
+        let lookup = |module, limits| {
+            let mut guest = crate::wasm::LoadedLanguageProvider {
+                language: "go".into(),
+                provider: WasmLanguageProvider::new(limits),
+                module,
+            };
+            let path = Path::new("main.go");
+            let result =
+                guest.try_find_symbol("go", "package main", Path::new(""), path, "missing");
+            assert!(
+                guest
+                    .find_symbol("go", "package main", Path::new(""), path, "missing")
+                    .is_none()
+            );
+            result
+        };
+        for (payload, miss) in [
+            (r#"{"Result":null}"#, true),
+            (r#"{"Unavailable":"budget"}"#, false),
+            (r#"{"Result":[]}"#, false),
+            ("bad response", false),
+        ] {
+            let packed = (2048u64 << 32) | payload.len() as u64;
+            let module = v2(
+                &format!(
+                    r#"{allocator} (data (i32.const 2048) "{}")"#,
+                    payload.replace('"', r#"\22"#)
+                ),
+                &format!("i64.const {packed}"),
+            );
+            assert_eq!(
+                matches!(lookup(module, Default::default()), Ok(None)),
+                miss,
+                "{payload}"
+            );
+        }
+        for run in ["unreachable", "(loop br 0) i64.const 0"] {
+            let limits = WasmProviderLimits {
+                fuel: u64::MAX,
+                timeout: Duration::from_millis(20),
+                ..Default::default()
+            };
+            assert!(lookup(v2(allocator, run), limits).is_err());
+        }
+    }
+
     #[test]
     fn invalid_allocator_never_retries_legacy_transport() {
         let provider = WasmLanguageProvider::new(WasmProviderLimits::default());

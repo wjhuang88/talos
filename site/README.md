@@ -92,8 +92,9 @@ Keep the default installer path clear when the workspace targets a preview.
 2. Update both languages across the homepage, installation, guide, features,
    safety, roadmap and releases. Check the commands against each build.
 3. Run `sh scripts/validate_public_site.sh` and
-   `bash scripts/validate_installers.sh`, then review desktop/mobile, light/dark,
-   and keyboard focus in both locales. Local validation is not a Pages deployment.
+   `bash scripts/validate_installers.sh`. Check desktop and mobile layouts and
+   keyboard focus in both languages. Switching the system between light and
+   dark mode should leave every page dark.
 4. Open a PR titled `docs(site): sync vX.Y.Z release notes` referencing the
    iteration or release that produced the change.
 5. After the PR merges, GitHub Pages publishes on its normal schedule;

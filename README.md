@@ -117,6 +117,8 @@ Check the path and command, then continue in the same conversation.
 
 When an approval appears, check the command and its working directory. If the test runner is missing, ask Talos to find the setup instructions before installing anything.
 
+The default guidance asks Talos to verify claims, flag uncertainty and follow a correction or stop request immediately. A status question keeps the original task active. Use `--append-system-prompt` to add instructions. `--system-prompt` replaces the default identity and task guidance while keeping the tool rules and runtime context.
+
 ## Working in the terminal
 
 Run these commands from your shell. Use `talos --help` to see the options in your installed version.
@@ -190,6 +192,14 @@ Use `/fork` when you want to try a different approach without losing the discuss
 | `/help` | Show available commands |
 | `/quit` | Exit Talos |
 
+During a long tool run, Talos can summarize older completed calls and continue
+the same turn automatically. It keeps your instructions, follow-up constraints
+and the latest tool results. Automatic compaction starts at 95% of the estimated
+request budget. You can request it with `/compact` from 80%. A summary that skips
+over your instructions stays in memory and can be rebuilt when you resume.
+If the required content still exceeds the window, reduce attachments or output
+reserve, or select a model with a larger context window.
+
 ### Remember a preference across sessions
 
 The optional notebook starts off. Stop older Talos processes before enabling it for the first time.
@@ -201,6 +211,8 @@ talos memory list
 ```
 
 Open a new session and ask Talos to remember “I prefer short reports”. Ask about that preference in a second session. The active model chooses when to use the tool and may need your approval. Global pages follow your local profile. Session pages stay with one durable session, including after resume and compaction.
+
+When you ask Talos to continue, the default guidance tells the model to use the conversation first. If a decision is missing, it can consult the session book. It can check open work with Todo tools when available. A saved status can be stale, so the model should verify current files, checks or job results before reporting success. You can resume without either tool. If evidence is missing or access is denied, the model should say what it cannot verify.
 
 Use `/memory status` or `/memory list session` in the terminal or Desktop to inspect pages locally. Use `talos memory disable` to revoke model access. Disabling keeps your pages. Deleting a page leaves the conversation, old database and backups intact. See [editing, forgetting and upgrading](docs/reference/NOTEBOOK.md) before changing an existing installation.
 
@@ -218,7 +230,11 @@ You can also drag a local image into the terminal draft between words. Check its
 
 ### Work with a local application
 
-[Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build. In chat, use `/computer enable` to select one application. Review each operation separately, check the selection with `/computer status`, and stop access with `/computer disable`.
+[Computer](docs/reference/COMPUTER.md) is off by default. Run `talos diagnostics computer` to check your platform. Windows and macOS require a trusted local helper build.
+
+In a [source build with task access](docs/reference/COMPUTER.md#ask-in-ordinary-chat), use `/computer setup` once in the TUI conversation. Then ask “Replace the only text field in the open TestPad app with Meeting at 3.” Check the application locally and confirm the complete replacement separately. Use `/computer stop` to take over. This workflow has been verified on Linux x86_64 GNU.
+
+For manual selection and approval of every step, use `/computer enable`. Check either mode with `/computer status` and turn it off with `/computer disable`.
 
 ## Extensions
 

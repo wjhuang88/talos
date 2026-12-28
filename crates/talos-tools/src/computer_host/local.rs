@@ -1,9 +1,11 @@
-//! Explicit operator selection and lifecycle of a local Computer helper.
-//! No discovery, installation, automatic grants, relaunch or fallback (ADR-155).
+//! Operator selection and lifecycle of a local Computer helper.
+//! Manual selection follows ADR-155. Opt-in task access follows ADR-164.
 
 mod application;
 mod peer;
 mod profile;
+mod task;
+pub use task::{ComputerEvent, ComputerTarget, ComputerTasks};
 #[cfg(windows)]
 mod token;
 
@@ -64,6 +66,30 @@ impl From<std::io::Error> for SelectionError {
     fn from(_: std::io::Error) -> Self {
         Self::Profile
     }
+}
+
+async fn check_package(
+    package: PathBuf,
+    sha256: String,
+    package_target: ComputerPackageTarget,
+) -> Result<talos_plugin::archive::ComputerPackage, SelectionError> {
+    let stop = CancellationToken::new();
+    let cancel = stop.clone();
+    let guard = stop.clone().drop_guard();
+    let checked = timeout(
+        Duration::from_secs(35),
+        tokio::task::spawn_blocking(move || {
+            #[cfg(windows)]
+            profile::check_package_location(&package).map_err(|_| SelectionError::Package)?;
+            read_computer_package_for(&package, &sha256, package_target, || cancel.is_cancelled())
+                .map_err(|_| SelectionError::Package)
+        }),
+    )
+    .await
+    .map_err(|_| SelectionError::Package)?
+    .map_err(|_| SelectionError::Package)??;
+    guard.disarm();
+    Ok(checked)
 }
 
 struct Target {
@@ -167,26 +193,10 @@ impl LocalComputer {
             return Err(SelectionError::Pending);
         }
         let stop = CancellationToken::new();
-        let cancel = stop.clone();
-        let guard = stop.clone().drop_guard();
-        let checked = timeout(
-            Duration::from_secs(35),
-            tokio::task::spawn_blocking(move || {
-                #[cfg(windows)]
-                profile::check_package_location(&package).map_err(|_| SelectionError::Package)?;
-                read_computer_package_for(&package, &sha256, package_target, || {
-                    cancel.is_cancelled()
-                })
-                .map_err(|_| SelectionError::Package)
-            }),
-        )
-        .await
-        .map_err(|_| SelectionError::Package)?
-        .map_err(|_| SelectionError::Package)??;
+        let checked = check_package(package, sha256, package_target).await?;
         if !target.app.live() {
             return Err(SelectionError::Target);
         }
-        guard.disarm();
         let ended = CancellationToken::new();
         let backend = Arc::new(Backend {
             host_target: checked.host_target,

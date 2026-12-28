@@ -63,6 +63,7 @@ pub mod auto_resolver;
 pub mod caching;
 mod checkpoint_attempts;
 mod checkpoint_context;
+mod checkpoint_coverage;
 mod checkpoint_manual;
 mod checkpoint_progress;
 mod checkpoint_projection;
@@ -97,6 +98,7 @@ pub fn notebook_submission() -> Option<(String, Vec<String>)> {
         })
         .ok()
 }
+mod computer_task;
 mod persistence_snapshot;
 mod private_replay;
 pub mod prompt;
@@ -131,6 +133,14 @@ use crate::configuration::describe_presented_tools;
 pub use compression::{CompressionMetrics, RetrievalMetrics};
 pub use prompt::{ActivatedSkillContext, ContextFile, SystemPromptBuilder, ToolDescription};
 pub(crate) use request_plan::PreparedSessionTurn;
+
+/// Identifies only the prompt inserted by this turn, independently of host
+/// headings, prior system messages and provider cache eligibility.
+pub(crate) struct TurnPrompt {
+    index: usize,
+    prefix_len: usize,
+    protocol: talos_core::tool::ToolProtocol,
+}
 
 pub(crate) struct SubmittedCheckpoint {
     pub(crate) payload: String,
@@ -259,7 +269,9 @@ pub enum AgentError {
     TurnBudgetExceeded,
 
     /// The next provider request would exceed the configured model context.
-    #[error("request context budget exceeded: estimated {estimated} tokens, limit {limit}")]
+    #[error(
+        "request context budget exceeded: estimated {estimated} tokens, limit {limit}. Safe recovery could not fit the request. Reduce input, attachments or the output reserve, or use a larger context window."
+    )]
     ContextBudgetExceeded {
         /// Estimated request tokens, including tool definitions and output reserve.
         estimated: u32,
@@ -423,6 +435,7 @@ pub struct Agent {
     protocol_capability_cache: talos_core::tool::ProtocolCapabilityCache,
     /// Per-turn custody ledger preventing replay after ambiguous execution.
     execution_ledger: execution_ledger::ExecutionLedger,
+    computer_session: uuid::Uuid,
     tool_cleanup: tool_cleanup::ToolCleanup,
 }
 impl Agent {
@@ -504,13 +517,7 @@ impl Agent {
                 Arc::new(crate::checkpoint_tools::HistorySearchTool),
             ),
         ])?;
-        let (descriptions, definitions, names) = crate::configuration::describe_presented_tools(
-            &self.tools,
-            &self.tool_presentation_policy,
-        );
-        self.tool_definitions = definitions;
-        self.presented_tool_names = names;
-        self.update_prompt_builder(true, |builder| builder.with_tools(descriptions));
+        self.refresh_presented_tools(&[]);
         Ok(())
     }
 
@@ -531,13 +538,7 @@ impl Agent {
             // registration to trusted Auto evidence.
             self.tools.register(process);
         }
-        let (descriptions, definitions, names) = crate::configuration::describe_presented_tools(
-            &self.tools,
-            &self.tool_presentation_policy,
-        );
-        self.tool_definitions = definitions;
-        self.presented_tool_names = names;
-        self.update_prompt_builder(true, |builder| builder.with_tools(descriptions));
+        self.refresh_presented_tools(&[]);
     }
 
     pub fn provider(&self) -> &dyn LanguageModel {
@@ -642,20 +643,32 @@ impl Agent {
     ) -> AgentResult<u32> {
         let input_messages = Self::structured_session_inputs(items);
         let hook_ctx = HookContext::new(TurnId::new(), self.workspace_root.clone());
-        let (messages, _) = self
-            .build_provider_messages(input_messages, history, &hook_ctx)
+        let (_, tool_definitions, _) = describe_presented_tools(
+            &self.tools,
+            &self.tool_presentation_policy,
+            self.image_input_supported,
+        );
+        let (messages, _, _) = self
+            .build_provider_messages_with_protocol(
+                input_messages,
+                history,
+                &hook_ctx,
+                self.tool_protocol,
+                &tool_definitions,
+            )
             .await?;
-
-        let (_, mut tool_definitions, _) =
-            describe_presented_tools(&self.tools, &self.tool_presentation_policy);
-        if !self.image_input_supported {
-            tool_definitions.retain(|definition| definition.name != "read_image");
-        }
         Ok(self.estimate_provider_request_tokens(&messages, &tool_definitions))
     }
 
     fn estimate_provider_request_tokens(
         &self,
+        messages: &[Message],
+        tool_definitions: &[talos_core::provider::ToolDefinition],
+    ) -> u32 {
+        self.with_request_reserves(Self::request_input_tokens(messages, tool_definitions))
+    }
+
+    fn request_input_tokens(
         messages: &[Message],
         tool_definitions: &[talos_core::provider::ToolDefinition],
     ) -> u32 {
@@ -671,9 +684,12 @@ impl Agent {
                     &definition.parameters.to_string(),
                 ))
         });
-        let raw_input = crate::token::TokenEstimator::new()
+        crate::token::TokenEstimator::new()
             .estimate(messages)
-            .saturating_add(tool_tokens);
+            .saturating_add(tool_tokens)
+    }
+
+    fn with_request_reserves(&self, raw_input: u32) -> u32 {
         let proportional_margin = u64::from(raw_input)
             .saturating_mul(u64::from(self.request_budget_spec.input_safety_margin_bps))
             .div_ceil(10_000);
@@ -695,7 +711,7 @@ impl Agent {
     ) -> AgentResult<Option<String>> {
         let turn_id = TurnId::new();
         let hook_ctx = HookContext::new(turn_id, self.workspace_root.clone());
-        let (messages, _) = self
+        let (messages, _, _) = self
             .build_provider_messages(
                 vec![Message::User {
                     content: user_message,
@@ -717,9 +733,12 @@ impl Agent {
         input_messages: Vec<Message>,
         history: Vec<Message>,
         hook_ctx: &HookContext,
-    ) -> AgentResult<(Vec<Message>, usize)> {
-        let (_, definitions, _) =
-            describe_presented_tools(&self.tools, &self.tool_presentation_policy);
+    ) -> AgentResult<(Vec<Message>, usize, TurnPrompt)> {
+        let (_, definitions, _) = describe_presented_tools(
+            &self.tools,
+            &self.tool_presentation_policy,
+            self.image_input_supported,
+        );
         self.build_provider_messages_with_protocol(
             input_messages,
             history,
@@ -737,18 +756,9 @@ impl Agent {
         hook_ctx: &HookContext,
         protocol: talos_core::tool::ToolProtocol,
         definitions: &[talos_core::provider::ToolDefinition],
-    ) -> AgentResult<(Vec<Message>, usize)> {
-        let mut prompt_builder = self.prompt_builder.clone();
-        prompt_builder = prompt_builder.with_tool_format(match protocol {
-            talos_core::tool::ToolProtocol::TalosStrict => prompt::TOOL_CALLING_STRICT,
-            talos_core::tool::ToolProtocol::Compat => prompt::TOOL_CALLING_FORMAT,
-            _ => "",
-        });
-        if let Some(ref todo_provider) = self.todo_section_provider {
-            prompt_builder = prompt_builder.with_todo_section(todo_provider());
-        }
-
-        let stable_prefix = if prompt_builder.sync_session_computer(&self.tools, definitions) {
+    ) -> AgentResult<(Vec<Message>, usize, TurnPrompt)> {
+        let (prompt_builder, reusable) = self.prompt_for_request(protocol, definitions);
+        let stable_prefix = if !reusable {
             prompt_builder.build_stable_prefix()
         } else {
             let mut cache = self
@@ -785,13 +795,15 @@ impl Agent {
             .map_err(AgentError::HookDenied)?;
 
         let mut messages = history;
-
-        if !system_prompt.is_empty() {
-            messages.push(Message::System {
-                content: system_prompt,
-                cache_markers,
-            });
-        }
+        let prompt = TurnPrompt {
+            index: messages.len(),
+            prefix_len: stable_prefix_len,
+            protocol,
+        };
+        messages.push(Message::System {
+            content: system_prompt,
+            cache_markers,
+        });
 
         if let Some(ref context) = self.workspace_context
             && !context.is_empty()
@@ -805,7 +817,7 @@ impl Agent {
 
         messages.extend(input_messages);
 
-        Ok((messages, persist_start))
+        Ok((messages, persist_start, prompt))
     }
 
     /// Internal implementation shared by [`run`] and [`run_streaming`].
@@ -915,9 +927,12 @@ impl Agent {
             hook_ctx,
             mut messages,
             persist_start,
+            mut prompt,
             mut active_tool_presentation_policy,
             mut active_tool_definitions,
             computer,
+            computer_control,
+            computer_eligible,
             mut active_presented_tool_names,
             initial_plan,
             request_context_limit,
@@ -925,6 +940,29 @@ impl Agent {
             checkpoint_observer,
             private_replays,
         } = prepared;
+        let begin_task = |eligible, delivered: Option<&str>| {
+            let control = computer_control.as_ref()?;
+            let tool = computer.as_ref()?.upgrade()?;
+            let turn = computer_task::Turn::start(
+                tool.as_ref(),
+                self.computer_session,
+                control.clone(),
+                eligible,
+                delivered,
+            )?;
+            if boundary_tx.is_some()
+                && let Some(receipt) = control.host(|| tool.cleanup_receipt()).flatten()
+            {
+                self.tool_cleanup.register(hook_ctx.turn_id, receipt);
+            }
+            Some(turn)
+        };
+        let mut desktop = begin_task(computer_eligible, None);
+        let computer_error = || {
+            computer_control
+                .as_ref()
+                .and_then(computer_task::Control::failure)
+        };
         let mut repeats = repetition::Repetition::default();
         let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
@@ -988,7 +1026,21 @@ impl Agent {
         let mut pending_checkpoint_receipt = None;
         let mut boundary_observation_error = None;
         let (result, final_status) = 'turn_loop: loop {
+            if let Some(error) = computer_error() {
+                break (Err(error), TurnStatus::Denied);
+            }
             if let Some(error) = boundary_observation_error.take() {
+                break (Err(error), TurnStatus::Denied);
+            }
+            let requested_protocol = protocol_override.take().unwrap_or(self.tool_protocol);
+            if requested_protocol != prompt.protocol
+                && let Err(error) = self.refresh_turn_prompt(
+                    &mut messages,
+                    &mut prompt,
+                    &active_tool_definitions,
+                    requested_protocol,
+                )
+            {
                 break (Err(error), TurnStatus::Denied);
             }
             let plan = if let Some(plan) = initial_plan.take() {
@@ -1016,6 +1068,7 @@ impl Agent {
                 };
                 let sealed = match observed {
                     Ok(mut observed) => {
+                        observed.tool_protocol = requested_protocol;
                         if let Some(text) = pending_checkpoint_receipt.take() {
                             observed
                                 .origins
@@ -1076,9 +1129,7 @@ impl Agent {
                     },
                 });
             }
-            if let Some(protocol) = protocol_override.take() {
-                plan.tool_protocol = protocol;
-            }
+            debug_assert_eq!(plan.tool_protocol, prompt.protocol);
             tracing::trace!(
                 estimated_tokens = plan.estimated_tokens,
                 "dispatching sealed provider request plan"
@@ -1711,6 +1762,14 @@ impl Agent {
                 break (Ok(private_tokens.project(&turn_text)), TurnStatus::Success);
             }
 
+            if desktop.as_ref().is_some_and(computer_task::Turn::stopped) {
+                break 'turn_loop (
+                    Err(AgentError::ToolError(
+                        "Computer task stopped. No further tools were run.".into(),
+                    )),
+                    TurnStatus::Denied,
+                );
+            }
             let proposed_tool_calls: Vec<ToolCall> = turn_tool_calls
                 .iter()
                 .map(|pending| pending.call.clone())
@@ -1758,6 +1817,16 @@ impl Agent {
                 }
             };
 
+            let denied_desktop_batch = desktop
+                .as_mut()
+                .is_some_and(|turn| !turn.admit(&projected_tool_calls, &effective_tool_calls));
+            // A hook cannot rename or suppress the request whose refusal
+            // must reach the provider, including private signed replays.
+            let effective_tool_calls = if denied_desktop_batch {
+                projected_tool_calls
+            } else {
+                effective_tool_calls
+            };
             failures.plan(&effective_tool_calls, &original_tool_names);
             let mut proposed = repeats.clone();
             let mut repeat_keys = Vec::with_capacity(effective_tool_calls.len());
@@ -1837,7 +1906,31 @@ impl Agent {
             };
             messages.push(assistant_msg);
 
-            let tool_results = if !original_calls.is_empty() {
+            let tool_results = if denied_desktop_batch {
+                let mut results = Vec::new();
+                for call in &effective_tool_calls {
+                    let result = talos_core::tool::PreparedInvocationError::Denied
+                        .into_output()
+                        .result;
+                    match self
+                        .observe_tool_result(
+                            &hook_ctx,
+                            call,
+                            result,
+                            &mut failures,
+                            event_tx.as_ref(),
+                            &mut messages,
+                            &mut private_tokens,
+                            true,
+                        )
+                        .await
+                    {
+                        Ok(result) => results.push(result),
+                        Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
+                    }
+                }
+                results
+            } else if !original_calls.is_empty() {
                 let user_intent = messages.iter().rev().find_map(|message| match message {
                     Message::User { content } => Some(content.clone()),
                     _ => None,
@@ -1859,6 +1952,7 @@ impl Agent {
                                 call,
                                 arguments,
                                 computer.as_ref(),
+                                desktop.as_ref(),
                             )
                             .await
                         } else {
@@ -1869,6 +1963,12 @@ impl Agent {
                             .into_output()
                             .into()
                         };
+                        if call.name == "computer"
+                            && output.output.result.is_error
+                            && let Some(turn) = &mut desktop
+                        {
+                            turn.revoke();
+                        }
                         let result = match self
                             .observe_tool_result(
                                 &hook_ctx,
@@ -1878,6 +1978,7 @@ impl Agent {
                                 Some(tx),
                                 &mut messages,
                                 &mut private_tokens,
+                                desktop.is_some() && call.name == "computer",
                             )
                             .await
                         {
@@ -2002,6 +2103,7 @@ impl Agent {
                             None,
                             &mut messages,
                             &mut private_tokens,
+                            false,
                         )
                         .await
                     {
@@ -2021,12 +2123,23 @@ impl Agent {
                     repeats.record(key, &call.id, outcome.is_error);
                 }
             }
-            self.apply_tool_continuations(
+            let changed = self.apply_tool_continuations(
                 &tool_results,
                 &mut active_tool_presentation_policy,
                 &mut active_tool_definitions,
                 &mut active_presented_tool_names,
             );
+            // The actor can observe and budget the next request at this boundary.
+            if (changed || prompt.protocol != self.tool_protocol)
+                && let Err(error) = self.refresh_turn_prompt(
+                    &mut messages,
+                    &mut prompt,
+                    &active_tool_definitions,
+                    self.tool_protocol,
+                )
+            {
+                break (Err(error), TurnStatus::Denied);
+            }
 
             let projected_batch = effective_tool_calls
                 .iter()
@@ -2228,6 +2341,11 @@ impl Agent {
                     boundary_observed_plan = None;
                     boundary_observation_error = None;
                     let injected_messages = Self::structured_session_inputs(&batch.items);
+                    drop(desktop.take());
+                    desktop = begin_task(
+                        computer_task::actionable(&injected_messages),
+                        Some(batch.submission_id.as_str()),
+                    );
                     messages.extend(injected_messages);
                     if let Some(snapshot_tx) = &snapshot_tx {
                         let _ = snapshot_tx.send(self.persistence_snapshot(
@@ -2260,6 +2378,12 @@ impl Agent {
             }
         };
 
+        drop(desktop);
+        let (result, final_status) = if let Some(error) = computer_error() {
+            (Err(error), TurnStatus::Denied)
+        } else {
+            (result, final_status)
+        };
         if final_status == TurnStatus::DoomLoopDetected
             && let Ok(reason) = &result
         {
@@ -2393,13 +2517,46 @@ impl Agent {
             .collect()
     }
 
+    // Reuse the existing dynamic suffix and hook output. Rebuilding the whole
+    // message would read a new Todo snapshot and rerun potentially effectful hooks.
+    fn refresh_turn_prompt(
+        &self,
+        messages: &mut [Message],
+        prompt: &mut TurnPrompt,
+        definitions: &[talos_core::provider::ToolDefinition],
+        protocol: talos_core::tool::ToolProtocol,
+    ) -> AgentResult<()> {
+        let Some(Message::System {
+            content,
+            cache_markers,
+        }) = messages.get_mut(prompt.index)
+        else {
+            return Err(AgentError::UnexpectedEvent("missing turn prompt".into()));
+        };
+        if !content.is_char_boundary(prompt.prefix_len) {
+            return Err(AgentError::UnexpectedEvent(
+                "invalid turn prompt boundary".into(),
+            ));
+        }
+        let mut builder = self.prompt_builder.clone().with_protocol(protocol);
+        builder.sync_presented_tools(&self.tools, &self.tool_definitions, definitions);
+        let prefix = builder.build_stable_prefix();
+        content.replace_range(..prompt.prefix_len, &prefix);
+        if let Some(marker) = cache_markers.first_mut() {
+            marker.length = prefix.len();
+        }
+        prompt.prefix_len = prefix.len();
+        prompt.protocol = protocol;
+        Ok(())
+    }
+
     fn apply_tool_continuations(
         &self,
         results: &[talos_core::tool::ToolResult],
         policy: &mut ToolPresentationPolicy,
         tool_definitions: &mut Vec<talos_core::provider::ToolDefinition>,
         presented_tool_names: &mut HashSet<String>,
-    ) {
+    ) -> bool {
         let mut changed = false;
         for continuation in results
             .iter()
@@ -2425,7 +2582,8 @@ impl Agent {
         }
 
         if changed {
-            let (_, mut definitions, mut names) = describe_presented_tools(&self.tools, policy);
+            let (_, mut definitions, mut names) =
+                describe_presented_tools(&self.tools, policy, self.image_input_supported);
             // A disclosure for another tool cannot add, remove or retarget
             // the desktop bound to this turn's prompt and original calls.
             if self
@@ -2441,9 +2599,13 @@ impl Agent {
                     definitions.sort_by(|a, b| a.name.cmp(&b.name));
                 }
             }
+            if *tool_definitions == definitions {
+                return false;
+            }
             *tool_definitions = definitions;
             *presented_tool_names = names;
         }
+        changed
     }
 }
 

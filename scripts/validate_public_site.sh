@@ -213,11 +213,20 @@ if grep -rEn 'url\([\"'\'']?https?://' "$site_root/assets" 2>/dev/null >/dev/nul
   log_error "site/assets has url() pointing at an external host; not allowed"
 fi
 
-# 6. A new page must not reuse the previous deployment's cached stylesheet.
+# 6. Keep the same dark palette before and after the stylesheet loads.
+if ! grep -Eq '^[[:space:]]*color-scheme:[[:space:]]*dark;' "$site_root/assets/styles.css" ||
+   grep -Fq 'prefers-color-scheme' "$site_root/assets/styles.css"; then
+  log_error "site/assets/styles.css must keep the dark theme for both system preferences"
+fi
+
+# A new page must not reuse the previous deployment's cached stylesheet.
 # Ignore checkout line endings so the URL is identical on all platforms.
 css_version=$(tr -d '\r' < "$site_root/assets/styles.css" | cksum | awk '{print $1}')
 for html in $(find "$site_root" -name '*.html' -type f | sort); do
   rel=${html#"$site_root"/}
+  if ! grep -Fq '<meta name="color-scheme" content="dark"' "$html"; then
+    log_error "site/$rel must declare a dark color scheme"
+  fi
   if [ -z "$css_version" ] || ! grep -Fq "assets/styles.css?v=$css_version\"" "$html"; then
     log_error "site/$rel must reference assets/styles.css?v=$css_version"
   fi

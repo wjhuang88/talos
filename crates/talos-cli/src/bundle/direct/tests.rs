@@ -88,7 +88,7 @@ fn updates_are_per_language_and_sessions_own_checked_bytes() -> Result<()> {
     guest.context.deactivate();
     assert!(!guest.context.supports(&id));
     assert_eq!(fs::read(path(&dir, Python))?, python);
-    File::create(path(&dir, Rust))?.set_len(asset(Rust).1 as u64 + 1)?;
+    File::create(path(&dir, Rust))?.set_len(Rust.asset().1 as u64 + 1)?;
     let state = inventory(&dir)
         .map(|(lang, p)| (lang, p.is_ok()))
         .collect::<Vec<_>>();
@@ -170,5 +170,142 @@ fn unsafe_local_paths_do_not_redirect_reads_writes_or_removal() -> Result<()> {
     symlink(profile.path(), &dir)?;
     reject();
     assert_eq!(fs::read(target)?, bytes);
+    Ok(())
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn go_recovery_rejects_hard_links_to_source_target_and_lock() -> Result<()> {
+    let (profile, dir) = profile()?;
+    check_dir(&dir, true)?;
+    let original = profile.path().join("original");
+    fs::write(&original, b"unchanged")?;
+    let alias = profile.path().join("alias");
+    fs::hard_link(&original, &alias)?;
+    let error =
+        restore(&dir, Language::Go, &alias, &CancellationToken::new()).expect_err("linked source");
+    assert!(error.to_string().contains("linked file"));
+    let target = path(&dir, Language::Go);
+    assert!(!target.exists());
+    fs::hard_link(&original, &target)?;
+    assert!(remove(&dir, Language::Go).is_err());
+    assert!(
+        install(
+            &dir,
+            Language::Go,
+            "0.1.0",
+            || panic!("no fetch"),
+            || Ok(())
+        )
+        .is_err()
+    );
+    let lock = dir.join("go.lock");
+    fs::remove_file(&lock)?;
+    fs::hard_link(&original, &lock)?;
+    assert!(writer(&dir, Language::Go).is_err());
+    assert_eq!(fs::read(&original)?, b"unchanged");
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn go_recovery_rejects_remote_devices_and_streams_before_creating_a_store() -> Result<()> {
+    let (_profile, dir) = profile()?;
+    for path in [
+        r"\\server\share\package.tbnd",
+        r"\\?\UNC\server\share\go",
+        r"\\.\pipe\go",
+        r"C:\go.tbnd:extra",
+    ] {
+        assert!(
+            restore(
+                &dir,
+                Language::Go,
+                Path::new(path),
+                &CancellationToken::new()
+            )
+            .is_err()
+        );
+        assert!(!dir.exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn pinned_recovery_checks_policy_cancellation_and_writer_before_switch() -> Result<()> {
+    for &language in Language::ALL {
+        if language.module_pin().is_some() {
+            check_recovery(language)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_recovery(language: Language) -> Result<()> {
+    let (profile, dir) = profile()?;
+    let preview = language_file(language.name(), language.version());
+    // A structurally valid guest with the right language and version is insufficient.
+    PortableArchive::read(&preview)?.release_guest()?;
+    assert!(decode(language, &preview).is_err());
+    let target = path(&dir, language);
+    let from = profile.path().join("copy.tbnd");
+    let token = CancellationToken::new();
+    let try_restore = || restore(&dir, language, &from, &token);
+    fs::write(&from, &preview)?;
+    check_dir(&dir, true)?;
+    fs::write(&target, b"original")?;
+    assert!(try_restore().is_err());
+    assert!(read(&dir, language, language.version()).is_err());
+    File::create(&from)?.set_len(language.asset().1 as u64 + 1)?;
+    assert!(try_restore().is_err());
+    File::create(&from)?.set_len(language.asset().1 as u64)?;
+    assert!(try_restore().is_err());
+    let busy = writer(&dir, language)?;
+    assert!(
+        try_restore()
+            .expect_err("busy")
+            .to_string()
+            .contains("in progress")
+    );
+    assert!(remove(&dir, language).is_err());
+    drop(busy);
+    let root = dir.with_file_name("bundles");
+    check_dir(&root, true)?;
+    let policy = root.join("discovery.json");
+    for contents in [
+        r#"{"schema_version":1,"exclusions":{"DIRECT_ID":"disabled"}}"#,
+        r#"{"schema_version":2,"exclusions":{"DIRECT_ID":"removed"},"revisions":{"talos-language-rust":0,"talos-language-python":1}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-python":1,"DIRECT_ID":0}}"#,
+        "{",
+    ] {
+        let contents = contents.replace("DIRECT_ID", language.id());
+        fs::write(&policy, &contents)?;
+        assert!(enabled(&dir, language).is_err());
+        assert!(
+            install(
+                &dir,
+                language,
+                language.version(),
+                || panic!("no fetch"),
+                || Ok(())
+            )
+            .is_err()
+        );
+        assert_eq!(fs::read_to_string(&policy)?, contents);
+    }
+    fs::remove_file(&policy)?;
+    let pending = root.join("discovery.pending");
+    fs::write(&pending, b"")?;
+    assert!(enabled(&dir, language).is_err());
+    fs::remove_file(pending)?;
+    assert!(enabled(&dir, language).is_ok());
+    token.cancel();
+    assert!(
+        try_restore()
+            .expect_err("cancelled")
+            .to_string()
+            .contains("cancelled")
+    );
+    assert_eq!(fs::read(target)?, b"original");
     Ok(())
 }

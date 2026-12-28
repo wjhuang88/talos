@@ -798,7 +798,7 @@ pub(crate) async fn prepare_plugins(
             let dir = root.with_file_name("release-languages");
             let mut selected = Vec::new();
             for (language, package) in direct::inventory(&dir) {
-                selected.push(language);
+                selected.push(language.name());
                 match package {
                     Ok(package) if direct::enabled(&dir, language).is_ok() => {
                         loaded.direct.push(direct::Binding::new(language, package));
@@ -830,8 +830,8 @@ pub(crate) async fn prepare_plugins(
             ) {
                 Ok(mut saved) => {
                     // A broken direct selection must not silently switch sources.
-                    saved.bindings.retain(|b| !selected.contains(&b.language()));
-                    for language in saved.unavailable.into_iter().filter(|l| !selected.contains(l))
+                    saved.bindings.retain(|b| !selected.contains(&b.language().name()));
+                    for language in saved.unavailable.into_iter().filter(|l| !selected.contains(&l.name()))
                     {
                         eprintln!(
                             "Saved {} choice unavailable. Review bundle list and bundle remember.",

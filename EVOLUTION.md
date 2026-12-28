@@ -5,6 +5,95 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Check C and C++ language support separately
+
+- In [I429](docs/iterations/I429-compiled-languages.md#build-profiles),
+  `cargo tree` showed `arborium-c` with only `builtin-cpp` enabled.
+  [Arborium C++ 2.18.2](https://docs.rs/crate/arborium-cpp/2.18.2/source/src/lib.rs)
+  inherits C highlighting queries. Its dependency alone cannot tell you
+  whether the host registers a C parser.
+- Check the enabled features with `cargo tree --locked -p talos-cli --features builtin-cpp -e features -i arborium`.
+  Compare the executable’s diagnostics and use both `.h` and `.hpp` fixtures.
+- The [language identity tests](crates/talos-text/tests/language_identity.rs)
+  check availability against each feature. Exercise them with one switch at a time.
+
+## 2026-12-28 - Test withdrawal before and after the host signals cancellation
+
+- In [I427](docs/iterations/I427-computer-tasks.md#review-corrections),
+  an SDK host panic during withdrawal could leave a shutdown plan without
+  a driver. Catching the panic alone still left a pending approval waiting
+  for the same host to cancel it.
+- Keep an independent cancellation signal and preserve failure in the
+  shared shutdown report. The [SDK regressions](crates/talos-runtime/tests/i427_computer_tasks.rs)
+  exercise both orders, a joining caller and steering during approval.
+
+## 2026-12-28 - Check grammar features on the shipped binary
+
+- [I425](docs/iterations/I425-go.md#c-build-and-recovery-controls) removed native Go
+  from the standalone CLI. A workspace build still reported it because Desktop
+  enabled the compatibility grammar on their shared text dependency.
+- Compare `cargo tree --locked -e normal -p talos-cli` with the workspace tree.
+  [The host check](scripts/validate_language_plugins.sh) builds the CLI alone
+  and verifies the executable’s grammar and download columns before installation.
+
+## 2026-12-28 - Isolate Cargo builds for copied SDK fixtures
+
+- During [I426](docs/iterations/I426-single-turn-compaction.md#additional-recovery-checks),
+  a temporary consumer copied the external fixture's package name and
+  reused its Cargo target directory. The default SDK check ran the
+  temporary binary. The script exited successfully with only five
+  expected fixture messages.
+- Give scratch consumers a distinct package name and target directory.
+  Check the output of each configuration. A fresh build produced all six
+  expected SDK messages without the scratch consumer's output.
+
+## 2026-12-28 - Measure checkpoint reuse with real read snapshots
+
+- In [I426](docs/iterations/I426-single-turn-compaction.md), a one-turn fixture
+  finished 44 real reads but made 43 summary requests. The synthetic SDK tool
+  did not issue the new private snapshot handles that invalidated each cache hit.
+- Count summary calls separately from ordinary dispatches. Recheck the wire
+  and decoded checkpoint against additional private tokens before reuse.
+  Removing private bindings still invalidates the projection. The same trace
+  then needed four summary calls and used the checkpoint in 31 requests.
+- Promoted to rule/check: [offline CLI and TUI regression](scripts/test_compact_cli.py).
+
+## 2026-12-28 - Preserve embedded prompt bytes on checkout
+
+- The [I422 Windows Desktop test](docs/iterations/I422-system-prompt.md#windows-checkout-correction)
+  could not find the tool guidance heading. Git line ending conversion
+  changed the bytes embedded by Rust and the digests of the evaluation files.
+- Reproduce with a fresh checkout using `core.autocrlf=true`. Pin LF
+  for those inputs in `.gitattributes` and compare both checkout forms.
+- The [Agent regression](crates/talos-agent/src/prompt/continuity.rs)
+  checks all seven embedded assets. The host assertion still checks the
+  exact heading and the advice for each presented tool.
+
+## 2026-12-28 - Account for external build space
+
+- During [I422](docs/iterations/I422-system-prompt.md#local-preflight-and-base-refresh)
+  all workspace tests passed, then Cargo reported permission denied
+  launching the sixth SDK fixture. The earlier strip warning identified
+  exhausted disk space and the supposed executable was only 512 bytes.
+- Check the first failed tool and its output before changing permissions.
+  On a tight volume, separate the disposable workspace build cache from
+  the external clients and reclaim it once the workspace phase finishes.
+  The unmodified preflight passed in this arrangement.
+- Promoted to rule/check: none.
+
+## 2026-12-28 - Verify the prompt at dispatch
+
+- [I422](docs/iterations/I422-system-prompt.md) found an assembly check
+  that never ran on the cached Agent path. A hook could discard runtime
+  rules. Later tool disclosures could leave the catalog out of date.
+- [Pair previews and captured calls](crates/talos-cli/tests/memory_prompt_injection.rs)
+  on the same Agent. Compare the actual definitions and cache range, then
+  change visibility and repeat. [Exercise request hooks and retries](crates/talos-agent/src/request_plan/tests.rs)
+  with history and a dynamic suffix.
+- When comparing two source trees, verify the prompt received from each
+  binary before sampling. Cargo reused the first tree's embedded assets
+  in a shared target until the affected packages were rebuilt.
+
 ## 2026-12-27 - Fence session deletion before first consent
 
 - In [I421](docs/iterations/I421-notebook.md), deleting a session before
@@ -81,6 +170,11 @@ repeating known mistakes.
   [workflow](.github/workflows/ci.yml) and its [routing tests](scripts/test_ci_change_classifier.py)
   before classifying a skipped job. Follow [ADR-071](docs/decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26)
   and the [testing SOP](docs/sop/TESTING.md#pull-request-ci-routing) when updating the dependency.
+- After #1528 merged, the [governance job](https://github.com/wjhuang88/talos/actions/runs/52130580783/job/161196526240)
+  called `scripts/test_ci_workflows.py` on a PR head that predated the file.
+  GitHub had evaluated the workflow from the merge ref. The job checked out the PR
+  head for validation. Compare both revisions and follow the
+  [testing SOP](docs/sop/TESTING.md#pull-request-ci-routing) before a retry.
 
 ## 2026-12-24 - Verify both the producing command and the installed terminal
 
@@ -530,6 +624,11 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Check C and C++ language support separately](#2026-12-28---check-c-and-c-language-support-separately) (I429).
+- [Check grammar features on the shipped binary](#2026-12-28---check-grammar-features-on-the-shipped-binary) (I425).
+
+- [Verify the prompt at dispatch](#2026-12-28---verify-the-prompt-at-dispatch) (I422).
 
 - [Fence session deletion before first consent](#2026-12-27---fence-session-deletion-before-first-consent) (I421).
 

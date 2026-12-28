@@ -137,6 +137,7 @@ async fn todo_observation_checks_producer_redaction_error_and_preserves_model_by
                 Some(&tx),
                 &mut messages,
                 &mut private,
+                false,
             )
             .await
             .expect("observe");
@@ -565,6 +566,7 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                     talos_core::tool::BrowserRawArguments::parse_original("{}").expect("arguments"),
                 ),
                 None,
+                None,
             )
             .await;
         assert_eq!(first.output.result.is_error, denied);
@@ -580,9 +582,11 @@ async fn prepared_execution_obeys_final_gate_and_never_replays() {
                             .expect("arguments"),
                     ),
                     None,
+                    None,
                 )
                 .await;
             assert!(replay.output.result.is_error);
+            assert_eq!(approvals.load(Ordering::SeqCst), 1);
             assert_eq!(executions.load(Ordering::SeqCst), 1);
         }
     }
@@ -1059,6 +1063,10 @@ struct NormalPreparedFixture {
 }
 
 struct NormalPreparedOperation {
+    first_identity: Option<(
+        std::sync::atomic::AtomicBool,
+        talos_core::tool::PreparedPlanIdentity,
+    )>,
     identity: talos_core::tool::PreparedPlanIdentity,
     expose_identity: bool,
     executions: Arc<std::sync::atomic::AtomicUsize>,
@@ -1072,6 +1080,12 @@ struct NormalPreparedOperation {
 #[async_trait]
 impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation {
     fn plan_identity(&self) -> Option<&talos_core::tool::PreparedPlanIdentity> {
+        // A second lookup would silently exchange HumanOnce for the ordinary plan.
+        if let Some((seen, first)) = &self.first_identity
+            && !seen.swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Some(first);
+        }
         self.expose_identity.then_some(&self.identity)
     }
     fn permission_profile(&self) -> &[ToolPermissionFacet] {
@@ -1084,6 +1098,7 @@ impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation 
     ) -> talos_core::tool::PreparedNormalStage {
         let next = (self.stages > 1).then(|| {
             Box::new(Self {
+                first_identity: None,
                 identity: if self.reuse_identity {
                     self.identity.clone()
                 } else {
@@ -1154,6 +1169,12 @@ impl AgentTool for NormalPreparedFixture {
         input: &Value,
     ) -> Result<Option<Box<dyn talos_core::tool::PreparedNormalToolInvocation>>, String> {
         Ok(Some(Box::new(NormalPreparedOperation {
+            first_identity: (input["swap_identity"] == true).then(|| {
+                (
+                    Default::default(),
+                    talos_core::tool::PreparedPlanIdentity::new_human_once(),
+                )
+            }),
             identity: talos_core::tool::PreparedPlanIdentity::new(),
             expose_identity: self.expose_identity,
             executions: self.executions.clone(),
@@ -1174,6 +1195,7 @@ async fn normal_prepared_operation_rejects_forged_direct_admission() {
 
     let executions = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let operation: Box<dyn PreparedNormalToolInvocation> = Box::new(NormalPreparedOperation {
+        first_identity: None,
         identity: talos_core::tool::PreparedPlanIdentity::new(),
         expose_identity: true,
         executions: executions.clone(),
@@ -1191,7 +1213,13 @@ async fn normal_prepared_operation_rejects_forged_direct_admission() {
 #[tokio::test]
 async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    for (with_pipeline, expose_identity) in [(false, true), (true, true), (true, false)] {
+    for (with_pipeline, expose_identity, swap_identity) in [
+        (false, true, false),
+        (true, true, false),
+        (true, false, false),
+        (true, true, true),
+    ] {
+        let allowed = with_pipeline && expose_identity && !swap_identity;
         let executions = Arc::new(AtomicUsize::new(0));
         let mut registry = ToolRegistry::new();
         registry.register(Arc::new(NormalPreparedFixture {
@@ -1214,7 +1242,7 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
         let calls = [ToolCall {
             id: "normal-prepared-id".into(),
             name: "normal_prepared_fixture".into(),
-            input: serde_json::json!({}),
+            input: serde_json::json!({"swap_identity": swap_identity}),
         }];
         let policy = talos_core::tool::ToolPresentationPolicy::default();
         let names = std::collections::HashSet::from(["normal_prepared_fixture".to_string()]);
@@ -1225,16 +1253,8 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
             )
             .await
             .expect("execution");
-        assert_eq!(
-            results[0].is_error,
-            !with_pipeline || !expose_identity,
-            "{}",
-            results[0].content
-        );
-        assert_eq!(
-            executions.load(Ordering::SeqCst),
-            usize::from(with_pipeline && expose_identity)
-        );
+        assert_eq!(results[0].is_error, !allowed, "{}", results[0].content);
+        assert_eq!(executions.load(Ordering::SeqCst), usize::from(allowed));
         let (results, _) = agent
             .execute_tools_with_presentation(
                 None, &context, &calls, None, &policy, &names, &private,
@@ -1242,10 +1262,7 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
             .await
             .expect("replay");
         assert!(results[0].is_error);
-        assert_eq!(
-            executions.load(Ordering::SeqCst),
-            usize::from(with_pipeline && expose_identity)
-        );
+        assert_eq!(executions.load(Ordering::SeqCst), usize::from(allowed));
     }
 }
 
@@ -1636,6 +1653,36 @@ impl AgentTool for FamilyMockTool {
     }
 }
 
+#[tokio::test]
+#[allow(deprecated)]
+async fn unbound_memory_never_enables_notebook_guidance_in_either_agent_constructor() {
+    for legacy in [false, true] {
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(FamilyMockTool {
+            tool_name: "memory".into(),
+            family: ToolFamily::Extension,
+            always_on: true,
+            execution_log: Arc::new(Mutex::new(Vec::new())),
+        }));
+        let (model, captured) = ToolDefinitionCapturingModel::new(vec![vec![
+            AgentEvent::TurnStart,
+            AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Usage::default(),
+            },
+        ]]);
+        let agent = if legacy {
+            Agent::new(Arc::new(model), registry)
+        } else {
+            Agent::with_security(Arc::new(model), registry, None, None, ".".into())
+        };
+        assert!(!agent.build_system_prompt().contains("# Notebook"));
+        agent.run("continue".into()).await.expect("turn");
+        let requests = captured.lock().expect("requests");
+        assert!(requests[0].iter().any(|t| t.name == "memory"));
+    }
+}
+
 /// Mock tool with a conditional backend for TOOL-014 tests.
 struct BackendMockTool {
     execution_log: Arc<Mutex<Vec<String>>>,
@@ -1831,6 +1878,24 @@ impl LanguageModel for ToolDefinitionCapturingModel {
         messages: &[Message],
         tools: &[ToolDefinition],
     ) -> ProviderResult<Receiver<AgentEvent>> {
+        let system = messages
+            .iter()
+            .rev()
+            .find_map(|message| match message {
+                Message::System { content, .. } => Some(content),
+                _ => None,
+            })
+            .expect("current system guidance");
+        for tool in tools {
+            assert!(
+                system.contains(&format!("## {}\n{}", tool.name, tool.description)),
+                "stale catalog for {}",
+                tool.name
+            );
+        }
+        if tools.iter().any(|t| t.name == "memory") {
+            assert!(!system.contains("# Notebook"));
+        }
         self.captured_tools
             .lock()
             .expect("lock poisoned")
@@ -2783,6 +2848,9 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
             },
         ]);
     }
+    // A completed old batch is now eligible. Reject its summary explicitly
+    // to keep this fixture on the deterministic omission path.
+    responses.push(text_done_events("invalid checkpoint"));
     responses.push(vec![
         AgentEvent::TextDelta {
             delta: "done".into(),
@@ -2801,7 +2869,8 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
         result: ToolExecutionResult::success("x".repeat(12000)),
         execution_log: executions.clone(),
     }));
-    let mut agent = Agent::new(Arc::new(MockModel::new(responses)), registry);
+    let (model, captured) = CapturingMockModel::new(responses);
+    let mut agent = Agent::new(Arc::new(model), registry);
     // This regression targets whole-request recovery after tool projection, not
     // the separate pre-entry output truncation gate.
     agent.tool_output_threshold = 16_000;
@@ -2822,6 +2891,17 @@ async fn continuation_budget_recovers_without_reexecuting_tools_or_losing_histor
         .run_prepared_session_turn(prepared, events_tx, Some(snapshots_tx), None, None)
         .await;
     assert_eq!(result.expect("recovered continuation"), "done");
+    let requests = captured.lock().await;
+    assert_eq!(requests.len(), 5);
+    assert!(
+        matches!(requests[3].as_slice(), [Message::User {content}] if content.starts_with("Produce only a JSON checkpoint"))
+    );
+    assert!(
+        requests[4].iter().any(
+            |m| matches!(m,Message::Context {content} if content.contains("exchanges omitted"))
+        )
+    );
+    drop(requests);
     let execution_log = executions.lock().await;
     assert_eq!(
         execution_log
@@ -4971,6 +5051,11 @@ async fn test_todo_section_provider_reaches_system_prompt() {
     agent.set_todo_section_provider(Arc::new(|| {
         Some("- [in_progress][high] abc123 Finish bounded todo prompt".to_string())
     }));
+    assert!(
+        agent
+            .build_system_prompt()
+            .contains("Finish bounded todo prompt")
+    );
 
     let response = agent
         .run("continue".into())
@@ -5816,7 +5901,14 @@ async fn test_stable_prefix_changes_after_set_tools() {
 
     let (model, captured) =
         CapturingModel::new(vec![response_events.clone(), response_events.clone()]);
-    let mut agent = Agent::new(Arc::new(model), ToolRegistry::new());
+    let mut registry = ToolRegistry::new();
+    registry.register(Arc::new(FamilyMockTool {
+        tool_name: "new_tool".into(),
+        family: ToolFamily::Extension,
+        always_on: true,
+        execution_log: Arc::new(Mutex::new(Vec::new())),
+    }));
+    let mut agent = Agent::new(Arc::new(model), registry);
 
     // Run first turn
     let _ = agent
@@ -5825,11 +5917,17 @@ async fn test_stable_prefix_changes_after_set_tools() {
         .expect("operation should succeed");
 
     // Change tools — should invalidate cache
-    agent.set_tools(vec![ToolDescription {
-        name: "new_tool".into(),
-        description: "A new tool".into(),
-        ..Default::default()
-    }]);
+    agent.set_tools(vec![
+        ToolDescription {
+            name: "new_tool".into(),
+            description: "A new tool".into(),
+            ..Default::default()
+        },
+        ToolDescription {
+            name: "todo_create".into(),
+            ..Default::default()
+        },
+    ]);
 
     // Run second turn
     let _ = agent
@@ -5852,6 +5950,9 @@ async fn test_stable_prefix_changes_after_set_tools() {
     let stable_0 = stable_part(&prompts[0]);
     let stable_1 = stable_part(&prompts[1]);
 
+    assert!(stable_0.contains("Mock tool with family metadata"));
+    assert!(stable_1.contains("A new tool"));
+    assert!(!stable_1.contains("todo_create"));
     assert_ne!(
         stable_0, stable_1,
         "stable prefix should differ after set_tools()"
@@ -5860,6 +5961,13 @@ async fn test_stable_prefix_changes_after_set_tools() {
         stable_1.contains("new_tool"),
         "new stable prefix should contain the new tool"
     );
+    agent.set_tools(vec![ToolDescription {
+        name: "new_tool".into(),
+        description: "   ".into(),
+        ..Default::default()
+    }]);
+    let reset = agent.build_system_prompt();
+    assert_eq!(stable_part(&reset), stable_0);
 }
 
 #[tokio::test]
@@ -6812,14 +6920,14 @@ async fn capability_gate_hides_read_image_when_unsupported() {
     }));
 
     let policy = ToolPresentationPolicy::full();
-    let (descs, defs, names) = crate::describe_presented_tools(&registry, &policy);
+    let (descs, defs, names) = crate::describe_presented_tools(&registry, &policy, true);
 
     let has_read = descs.iter().any(|d| d.name == "read");
     let has_read_image = descs.iter().any(|d| d.name == "read_image");
     assert!(has_read, "text read must be presented");
     assert!(
         has_read_image,
-        "read_image must be in describe_presented_tools (filtering happens in Agent)"
+        "read_image must be presented with supported image input"
     );
 
     let mut agent = Agent::with_security_and_hooks(
@@ -6849,6 +6957,12 @@ async fn capability_gate_hides_read_image_when_unsupported() {
         "read_image must NOT be in tool_definitions when !image_input_supported"
     );
 
+    agent.set_tool_presentation_policy(ToolPresentationPolicy::full());
+    assert!(!agent.build_system_prompt().contains("## read_image"));
+    agent = agent.with_image_input_supported(true);
+    assert!(agent.build_system_prompt().contains("## read_image"));
+    agent.set_image_input_supported(false);
+    assert!(!agent.build_system_prompt().contains("## read_image"));
     agent.set_image_input_supported(true);
     assert!(
         agent.presented_tool_names.contains("read_image"),
@@ -6988,6 +7102,7 @@ async fn checkpoint_receipt_from_live_observation_rejects_tampering_and_same_nam
             Some(&tx),
             &mut messages,
             &mut private,
+            false,
         )
         .await
         .expect("observe actual result");
@@ -7228,6 +7343,7 @@ async fn output_bounds_do_not_trust_names_or_change_original_protocol_results() 
                 Some(&tx),
                 &mut messages,
                 &mut crate::transient_text::PrivateTokens::default(),
+                false,
             )
             .await
             .expect("observe");
@@ -7304,6 +7420,7 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
             Some(&tx),
             &mut messages,
             &mut crate::transient_text::PrivateTokens::default(),
+            false,
         )
         .await
         .expect("observe");

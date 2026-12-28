@@ -1,6 +1,8 @@
 # CI workflow gates
 
-Status: Review
+Status: Complete
+
+Completion Commit: cfd4ad0c0bdd51399166b1b21115b25abf1bf65c
 
 Keep failed prerequisites from running dependent tests. Preserve the native
 platform checks and reduce repeated work on documentation and SDK changes.
@@ -86,11 +88,62 @@ passed three times locally and all 431 Session tests passed together. The
 passed on the same revision. No Session change or root-cause claim follows
 from that retry. The Windows summary remained red because Desktop failed.
 
+## Verification on 2026-12-27
+
+[PR #1528](https://github.com/wjhuang88/talos/pull/1528) merged the reviewed
+head `685e95c2ffa81b6979361dd58febbceb694192d2` against
+`58ac3a645e80180d1f5e333df35384108615247c`. The merge preserved
+the reviewed tree. The [review record](https://github.com/wjhuang88/talos/pull/1528#issuecomment-8123776253)
+distinguishes the independent agent's technical, security and API assessment
+from the sole maintainer's authorization under a shared account.
+
+All 22 jobs passed on the first [run for that head](https://github.com/wjhuang88/talos/actions/runs/52121108366).
+The two native workspaces, three Desktop jobs and five targets each for
+Computer and Test Kit passed. [Windows Desktop](https://github.com/wjhuang88/talos/actions/runs/52121108366/job/161166828870)
+passed all 130 tests, including Auto, with no ignored or filtered cases.
+The names matched two default and two serial local runs on the same Rust
+tree and a final serial run on the reviewed head. This confirms coverage
+and one successful hosted run. The cause of the earlier timeouts remains
+unknown. [Windows workspace](https://github.com/wjhuang88/talos/actions/runs/52121108366/job/161166828845)
+passed its tests, WAL diagnostic and subsequent checks.
+
+The [first main push](https://github.com/wjhuang88/talos/actions/runs/52130049936)
+selected the reduced route. Reconciliation and both governance checks
+passed. The next push from #1530 superseded the run during documentation
+and installer checks. Those jobs were cancelled and the summary failed.
+The installer step passed but the cancelled job and skipped tests do not
+count as successful jobs.
+Read-only verification of the merge with and without the prior main SHA
+returned the full PR run in both cases.
+
+The [next push](https://github.com/wjhuang88/talos/actions/runs/52130355028)
+lacked the #1536 registration. Reconciliation failed, 11 jobs stayed
+skipped and both summaries failed. Replaying the report counted one
+governance failure. [#1537](https://github.com/wjhuang88/talos/pull/1537)
+owned that registration separately. After the branch included the current
+validation scripts, its [six selected checks](https://github.com/wjhuang88/talos/actions/runs/52131297321)
+passed.
+
+Local checks used Rust 1.99.0 with locked dependencies. The untagged
+preflight passed 6,458 tests with one existing ignore. Both governance
+validators, native PowerShell governance, 63 Linux script tests, 14 Linux
+lease tests, five installed language checks and 45 named SDK, replay,
+profile and storage checks passed. The platform guide covers 24 members
+and 42 declared features. The two existing collaboration warnings remain.
+
+Local WSL runs used wide process output, four Rust test threads and
+synchronous temporary writes for Session with directory synchronization
+elsewhere. These settings made it possible to repeat the local checks after
+truncated process output and filesystem-sensitive history failures. An intermittent
+long-history failure was not attributed to a product change. Product code stayed
+unchanged. No test assertion or deadline was relaxed. Cleanup, release and site deployment
+checks used fixtures. No history was deleted or release published.
+
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Talos CI prerequisites, routing, workflow maintenance and artifact checks |
@@ -103,4 +156,4 @@ from that retry. The Windows summary remained red because Desktop failed.
 | Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Record the merged checks and evidence here or hand off the remaining checks explicitly. |
 
-Assignment takes effect only when [#1524](https://github.com/wjhuang88/talos/pull/1524) reaches main.
+[#1524](https://github.com/wjhuang88/talos/pull/1524) established the assignment on main.

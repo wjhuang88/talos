@@ -117,6 +117,8 @@ talos
 
 收到授权请求时，请检查命令和工作目录。如果缺少测试工具，可以先让 Talos 找出项目的环境搭建说明，再决定是否安装。
 
+默认提示会引导 Talos 核实结论、说明不确定之处，并立即遵循你的纠正或停止要求。询问进度时，原任务仍然保留。用 `--append-system-prompt` 可以追加要求。用 `--system-prompt` 可以替换默认身份和任务指引，工具规则和运行时上下文仍会保留。
+
 ## 终端使用方式
 
 在系统终端中运行以下命令。使用 `talos --help` 查看已安装版本支持的选项。
@@ -190,6 +192,8 @@ output_limit = 4096
 | `/help` | 查看可用命令 |
 | `/quit` | 退出 Talos |
 
+一次任务连续调用很多工具时，Talos 可以整理较早完成的调用并在原回合自动继续，保留你的原始指令、补充要求和最新一批工具结果。完整请求的估算用量达到窗口的 95% 时会触发自动压缩，从 80% 起可用 `/compact` 手动请求。跳过指令原文的摘要只保存在内存中，恢复会话时可从原始记录重建。若必留内容仍超出窗口，可减少附件或输出预留，或选择上下文窗口更大的模型。
+
 ### 让 Talos 跨会话记住偏好
 
 笔记本默认关闭。首次启用前，请先退出旧版 Talos 进程。
@@ -201,6 +205,8 @@ talos memory list
 ```
 
 新开会话，告诉 Talos“请记住，我喜欢简短的报告”。在第二个会话里询问报告偏好。当前模型自行决定何时读写笔记，操作可能需要你批准。全局笔记属于当前用户的本地配置目录。会话笔记只在同一个持久会话中可见，恢复会话或压缩上下文后仍然保留。
+
+当你说“继续”时，默认提示会引导模型先用对话中已有的信息。缺少先前的决定时，可以查会话笔记。有待办工具时，可以核对尚未完成的工作。旧进度可能已经过时，报告完成前应核实当前文件、测试或任务结果。没有笔记本或待办工具也能继续。证据不足或访问被拒绝时，模型应说明哪些结果无法核实。
 
 在交互终端或桌面端输入 `/memory status` 或 `/memory list session`，可以直接在本机查看笔记。执行 `talos memory disable` 可撤销模型访问权限，并保留已有笔记。删除笔记不会清除聊天记录、旧库和备份。编辑、彻底遗忘或升级旧版前，请阅读[笔记本操作与迁移说明](docs/reference/NOTEBOOK.md)。
 
@@ -218,7 +224,11 @@ SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_stor
 
 ### 操作本机应用
 
-[本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。在对话中输入 `/computer enable` 选择一个应用，逐次确认操作。用 `/computer status` 查看当前选择，用 `/computer disable` 停止访问。
+[本机应用控制](docs/reference/COMPUTER.md)默认关闭。运行 `talos diagnostics computer` 检查平台支持情况。Windows 和 macOS 需要使用可信的本地构建版辅助程序。
+
+在[支持按任务授权的源码构建版](docs/reference/COMPUTER.md#ask-in-ordinary-chat)中，先在当前 TUI 对话执行一次 `/computer setup`。之后可以直接说「把已打开的 TestPad 里唯一的文本框改成『下午三点开会』」。在本机核对应用后，Talos 会继续执行原指令，覆盖前还需要单独确认完整内容。用 `/computer stop` 接管。此流程已在 Linux x86_64 GNU 上验证。
+
+如需手动选择应用并逐次确认，用 `/computer enable`。两种模式都可以用 `/computer status` 查看状态，用 `/computer disable` 关闭。
 
 ## 扩展能力
 

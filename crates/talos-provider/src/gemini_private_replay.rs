@@ -238,6 +238,28 @@ mod tests {
     }
 
     #[test]
+    fn signed_computer_access_hides_the_hint_and_rejects_changed_intent() {
+        let raw = r#"{"application":"PrivateNote","intent":"inspect"}"#;
+        let text = format!(r#"<tool_call>{{"name":"computer","id":"c","args":{raw}}}</tool_call>"#);
+        let events = prepare_text(&text, ToolProtocol::TalosStrict, StopReason::EndTurn)
+            .expect("signed access request");
+        let [
+            ProviderInvocationEvent::TransientReplay(replay),
+            ProviderInvocationEvent::ComputerToolCall { arguments, .. },
+            ProviderInvocationEvent::Legacy(AgentEvent::TurnEnd { .. }),
+        ] = events.as_slice()
+        else {
+            panic!("expected protected access request")
+        };
+        assert_eq!(arguments.as_ref(), raw.as_bytes());
+        assert!(replay.matches_computer_call("c", arguments));
+        assert!(!replay.matches_computer_call("c", raw.replace("inspect", "replace").as_bytes()));
+        assert!(replay.private_values().any(|v| v == "PrivateNote"));
+        let public = serde_json::to_string(replay.projected_message()).expect("projection");
+        assert!(!public.contains("PrivateNote") && !public.contains("inspect"));
+    }
+
+    #[test]
     fn signed_computer_call_binds_original_and_hides_nested_values() {
         let session = "00112233-4455-6677-8899-aabbccddeeff";
         let raw = format!(

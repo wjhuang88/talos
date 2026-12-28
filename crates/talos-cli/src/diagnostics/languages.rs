@@ -3,7 +3,7 @@
 use std::io::{self, Write};
 
 use serde::Serialize;
-use talos_plugin::signed::download::Language;
+use talos_plugin::signed::download::DirectLanguage;
 use talos_text::KNOWN_LANGUAGES;
 
 #[derive(Serialize)]
@@ -41,7 +41,7 @@ pub(super) fn run(json: bool) -> anyhow::Result<()> {
                     aliases: info.aliases,
                     grammar_available: builtin.grammar_available,
                     builtin_operations: builtin.operations,
-                    download_id: Language::from_name(info.id).map(Language::id),
+                    download_id: DirectLanguage::from_name(info.id).map(DirectLanguage::id),
                 }
             })
             .collect(),

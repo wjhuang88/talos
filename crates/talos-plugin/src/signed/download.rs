@@ -10,7 +10,10 @@ use serde::Serialize;
 use std::path::Path;
 
 pub(super) const MAX_HISTORY: u64 = 64;
+mod direct;
 pub mod mirror;
+
+pub use direct::DirectLanguage;
 
 pub(super) trait Fetch {
     fn get(
@@ -51,20 +54,13 @@ impl Language {
 
     /// Stable Bundle ID and expected sole component ID.
     pub fn id(self) -> &'static str {
-        match self {
-            Self::Rust => "talos-language-rust",
-            Self::Python => "talos-language-python",
-        }
+        DirectLanguage::from(self).id()
     }
 
     /// Stable GitHub Releases asset base for an exact numeric tag (ADR-138).
     /// This identifies a location only. Authenticate the publisher separately.
     pub fn github_base(self, version: &str) -> Result<String> {
-        super::target::version(version)?;
-        Ok(format!(
-            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-{}-v{version}/",
-            self.id()
-        ))
+        DirectLanguage::from(self).github_base(version)
     }
 
     pub(super) fn for_id(id: &str) -> Result<Self> {
@@ -76,10 +72,7 @@ impl Language {
 
     /// Canonical language name accepted by the download and session commands.
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Rust => "rust",
-            Self::Python => "python",
-        }
+        DirectLanguage::from(self).name()
     }
 }
 

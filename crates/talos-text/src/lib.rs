@@ -141,6 +141,19 @@ pub trait SymbolProvider {
         path: &std::path::Path,
         name: &str,
     ) -> Option<symbol_queries::SymbolResult>;
+    /// Find a definition, distinguishing a reported failure from a successful miss.
+    /// The default preserves the original optional result of existing providers.
+    /// Override this method when failure is distinguishable without another request.
+    fn try_find_symbol(
+        &mut self,
+        language: &str,
+        source: &str,
+        root: &std::path::Path,
+        path: &std::path::Path,
+        name: &str,
+    ) -> Result<Option<symbol_queries::SymbolResult>, String> {
+        Ok(self.find_symbol(language, source, root, path, name))
+    }
     /// Find all references.
     fn find_references(
         &mut self,
@@ -349,6 +362,16 @@ impl SymbolProvider for BuiltinHighlighter {
         n: &str,
     ) -> Option<symbol_queries::SymbolResult> {
         <Self as LanguageProvider>::find_symbol(self, l, s, r, p, n)
+    }
+    fn try_find_symbol(
+        &mut self,
+        language: &str,
+        source: &str,
+        root: &std::path::Path,
+        path: &std::path::Path,
+        name: &str,
+    ) -> Result<Option<symbol_queries::SymbolResult>, String> {
+        symbol_queries::try_find_symbol(language, source, root, path, name)
     }
     fn find_references(
         &mut self,

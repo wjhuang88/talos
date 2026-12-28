@@ -1,0 +1,25 @@
+`read` supports offset and limit. Preview large files in bounded ranges.
+`write` creates new files only.
+`edit` changes existing files. Respect the current read snapshot.
+`grep` searches file contents. Narrow results with include and max_results.
+`delete` refuses to delete the workspace root.
+`ls` lists sizes. Use them to plan bounded reads.
+`find_symbol` locates a code symbol by name.
+`find_references` locates uses of a supported symbol.
+`list_symbols` shows the structure of a supported source file.
+`web_search` discovers sources.
+`fetch_url` retrieves readable content.
+`save_url` downloads a resource.
+`http_request` handles custom methods, headers, bodies and HTTP inspection. Use a dedicated service tool for operations it covers.
+`validate_project` runs supported validation profiles.
+`exec` takes literal argv. Never wrap an available matching shell through it. Explain why a particular script entrypoint or interpreter version is required.
+`bash` handles shell syntax directly. Avoid redundant shell or interpreter wrappers.
+`powershell` handles shell syntax directly. Avoid redundant shell or interpreter wrappers.
+`process` manages session jobs. Use the returned job ID and next_cursor to follow progress.
+`history_search` can verify an earlier conversation when a missing detail matters. Discover the current snapshot first. Skip searches that only repeat visible history.
+`compact_context` preserves older goals, decisions and unfinished work in a checkpoint. Only Applied confirms installation. Admitted means the request is pending.
+`todo_query` checks live work when prior items may still be open and the supplied snapshot is insufficient.
+`todo_create` tracks new work with 3 or more distinct steps, multiple deliverables or nontrivial dependencies. Skip todo tracking for simple questions and single actions.
+`todo_create_batch` groups independent new items for complex work. Avoid duplicating active items.
+`todo_update_status` marks one item in_progress before work starts. Mark it completed as soon as verification passes and do not batch completions.
+`todo_add_dependency` records a prerequisite when one item cannot start until another finishes.

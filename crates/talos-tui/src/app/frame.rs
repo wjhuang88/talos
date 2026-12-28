@@ -526,7 +526,16 @@ impl Tui {
                     input_pad_bot.render(frame, area);
                 }
                 if let Some(area) = app_layout.status {
-                    status_comp.render(frame, area);
+                    if let Some(activity) = self.computer.activity() {
+                        frame.render_widget(
+                            Paragraph::new(activity).style(
+                                ratatui::style::Style::default().fg(ratatui::style::Color::Cyan),
+                            ),
+                            area,
+                        );
+                    } else {
+                        status_comp.render(frame, area);
+                    }
                 }
                 if let Some((start, end)) = selection {
                     frame.highlight_selection(start, end);

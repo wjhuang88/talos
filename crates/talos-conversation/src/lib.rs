@@ -114,6 +114,24 @@ pub fn format_compact_status(id: u64, state: talos_core::session::CompactState) 
     format!("Compaction {id}: {status}")
 }
 
+/// Render a skipped automatic checkpoint without exposing source text.
+pub fn format_automatic_compact_skip(
+    reason: talos_core::session::AutomaticCompactSkipReason,
+    before: u32,
+    limit: u32,
+) -> String {
+    use talos_core::session::AutomaticCompactSkipReason as Reason;
+    let detail = match reason {
+        Reason::NoEligibleRange => "no additional safe history or completed tool batch",
+        Reason::RequiredContentTooLarge => {
+            "required content exceeds capacity. Reduce the input, attachments or output reserve"
+        }
+        Reason::RetrySuppressed => "retry limit reached or attempt already pending",
+        _ => "unavailable",
+    };
+    format!("Automatic compaction skipped ({detail}), estimated tokens {before} / {limit}")
+}
+
 /// Format automatic checkpoint metadata without revealing derived context.
 pub fn format_automatic_compact_status(
     state: talos_core::session::AutomaticCompactState,
@@ -125,13 +143,15 @@ pub fn format_automatic_compact_status(
             format!("applied: estimated tokens {before} → {after}")
         }
         AutomaticCompactState::SkippedSourceUnavailable { before } => {
-            format!("skipped: no verified eligible source; estimated tokens {before}")
+            format!("skipped: source unavailable or unverified, estimated tokens {before}")
         }
         AutomaticCompactState::Failed { before, reason } => {
             use talos_core::session::AutomaticCompactFailure;
             let reason = match reason {
                 AutomaticCompactFailure::Provider => "provider failure",
-                AutomaticCompactFailure::Preparation => "preparation or validation rejected",
+                AutomaticCompactFailure::Preparation => {
+                    "preparation, validation or token savings rejected"
+                }
                 AutomaticCompactFailure::CommitRejected => "candidate installation rejected",
             };
             format!("failed ({reason}): prior context retained; estimated tokens {before}")

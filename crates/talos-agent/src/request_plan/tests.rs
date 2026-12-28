@@ -146,7 +146,10 @@ fn recovery_refuses_incomplete_or_duplicate_tool_results() {
     let mut malformed = tool_exchange("old", &"x".repeat(20_000));
     malformed.push(malformed[1].clone());
     malformed.extend(tool_exchange("latest", "latest"));
-    assert_eq!(complete_tool_exchanges(&malformed), vec![3..5]);
+    assert_eq!(
+        complete_tool_exchanges(&malformed).collect::<Vec<_>>(),
+        vec![3..5]
+    );
     let mut plan = budget_plan(&agent, malformed.clone());
     assert!(
         agent
@@ -172,12 +175,18 @@ fn recovery_removes_parallel_calls_and_results_atomically() {
     }
     history.push(other[1].clone());
     history.extend(tool_exchange("latest", "latest"));
-    assert_eq!(complete_tool_exchanges(&history), vec![0..3, 3..5]);
+    assert_eq!(
+        complete_tool_exchanges(&history).collect::<Vec<_>>(),
+        vec![0..3, 3..5]
+    );
     let mut plan = budget_plan(&agent, history);
     agent
         .recover_request_budget(&mut plan, Some(1_000))
         .expect("recovery");
-    assert_eq!(complete_tool_exchanges(&plan.messages), vec![0..2]);
+    assert_eq!(
+        complete_tool_exchanges(&plan.messages).collect::<Vec<_>>(),
+        vec![0..2]
+    );
     assert!(!plan.messages.iter().any(|message| matches!(message, Message::Tool { result } if result.tool_use_id == "a" || result.tool_use_id == "b")));
 }
 
@@ -335,11 +344,227 @@ struct BeforeProviderCounter {
     calls: Arc<AtomicUsize>,
 }
 
+#[tokio::test]
+async fn prompt_hooks_cannot_erase_the_runtime_on_the_dispatch_path() {
+    #[derive(Clone, Copy)]
+    enum Change {
+        Append,
+        Duplicate,
+        Replace,
+        Refuse,
+        StripOnDispatch,
+    }
+    #[async_trait]
+    impl HookHandler for Change {
+        fn name(&self) -> &str {
+            "test-host"
+        }
+
+        fn subscribed(&self) -> &'static [HookEventKind] {
+            match self {
+                Self::StripOnDispatch => &[HookEventKind::BeforeProviderCall],
+                _ => &[HookEventKind::OnSystemPromptBuilt],
+            }
+        }
+
+        async fn on_event(&self, _: &HookContext, event: &mut HookEvent<'_>) -> HookResult {
+            match self {
+                Self::Append => {
+                    static APPENDED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+                    let HookEvent::OnSystemPromptBuilt { prompt } = event else {
+                        panic!("prompt");
+                    };
+                    HookResult::Modify(HookEvent::OnSystemPromptBuilt {
+                        prompt: APPENDED.get_or_init(|| format!("{prompt}\nUse the glossary.")),
+                    })
+                }
+                Self::Duplicate => {
+                    static DUPLICATE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+                    let HookEvent::OnSystemPromptBuilt { prompt } = event else {
+                        panic!("prompt");
+                    };
+                    HookResult::Modify(HookEvent::OnSystemPromptBuilt {
+                        prompt: DUPLICATE.get_or_init(|| format!("{prompt}\n{prompt}")),
+                    })
+                }
+                Self::Replace => HookResult::Modify(HookEvent::OnSystemPromptBuilt {
+                    prompt: "# Tools\n# Runtime Context\nUse the glossary.",
+                }),
+                Self::Refuse => HookResult::Deny {
+                    reason: "blocked".into(),
+                },
+                Self::StripOnDispatch => {
+                    HookResult::Modify(HookEvent::BeforeProviderCall { messages: &[] })
+                }
+            }
+        }
+    }
+
+    for change in [
+        Change::Append,
+        Change::Duplicate,
+        Change::Replace,
+        Change::Refuse,
+        Change::StripOnDispatch,
+    ] {
+        let mut hooks = HookRegistry::new();
+        hooks.register(Arc::new(change));
+        let (model, requests) = CapturingModel::new();
+        let mut agent = Agent::with_security_and_hooks(
+            Arc::new(model),
+            ToolRegistry::new(),
+            None,
+            None,
+            ".".into(),
+            Arc::new(hooks),
+        );
+        agent.set_custom_prompt("测试身份".into());
+        agent.set_append_prompt("Host suffix.".into());
+        let result = agent.run("resume".into()).await;
+        let requests = requests.lock().expect("requests");
+        if matches!(change, Change::Refuse | Change::StripOnDispatch) {
+            assert!(
+                requests.is_empty(),
+                "denied or stripped request reached provider"
+            );
+            assert!(matches!(result, Err(AgentError::HookDenied(_))));
+            continue;
+        }
+        assert_eq!(result.expect("dispatch"), "done");
+        assert_eq!(requests.len(), 1);
+        let Message::System {
+            content,
+            cache_markers,
+        } = &requests[0].messages[0]
+        else {
+            panic!("missing system message");
+        };
+        for rule in [
+            "测试身份",
+            "Native tool calling",
+            "Respect denials",
+            "# Runtime Context",
+            "Host suffix.",
+        ] {
+            assert_eq!(content.matches(rule).count(), 1, "{rule}");
+        }
+        assert_eq!(
+            content.ends_with("Use the glossary."),
+            matches!(change, Change::Append)
+        );
+        assert_eq!(cache_markers.is_empty(), matches!(change, Change::Append));
+    }
+}
+
 struct ProtocolEvidenceModel {
     probe: talos_core::tool::CapabilityProbe,
     probes: Arc<AtomicUsize>,
     expected: talos_core::tool::ToolProtocol,
     dispatches: Arc<AtomicUsize>,
+}
+
+#[tokio::test]
+async fn compatibility_retry_refreshes_the_current_prefix_only() {
+    use talos_core::provider::{DecisionRequestLimits, ProviderError, ProviderProgress};
+    use talos_core::tool::ToolProtocol;
+
+    struct Retry(AtomicUsize);
+    #[async_trait]
+    impl LanguageModel for Retry {
+        async fn stream(&self, _: &[Message]) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            panic!("expected protocol dispatch")
+        }
+
+        async fn stream_decision(
+            &self,
+            _: &[Message],
+            _: DecisionRequestLimits,
+        ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            let (tx, rx) = mpsc::channel(2);
+            tx.try_send(AgentEvent::TextDelta {
+                delta: "fallback".into(),
+            })
+            .expect("decision");
+            tx.try_send(AgentEvent::TurnEnd {
+                stop_reason: StopReason::EndTurn,
+                usage: Usage::default(),
+            })
+            .expect("decision end");
+            Ok(rx)
+        }
+
+        async fn stream_with_protocol(
+            &self,
+            messages: &[Message],
+            _: &[ToolDefinition],
+            protocol: ToolProtocol,
+            _: mpsc::UnboundedSender<ProviderProgress>,
+        ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
+            let index = self.0.fetch_add(1, Ordering::SeqCst);
+            let retry = index == 1;
+            assert_eq!(
+                protocol,
+                if retry {
+                    ToolProtocol::Compat
+                } else {
+                    ToolProtocol::Native
+                }
+            );
+            let [
+                Message::System { content: old, .. },
+                Message::System {
+                    content,
+                    cache_markers,
+                },
+                Message::User { .. },
+            ] = messages
+            else {
+                panic!("history or user message changed");
+            };
+            assert_eq!(old, "旧的系统消息");
+            assert_eq!(cache_markers.len(), 1);
+            let (stable, suffix) = content.split_at(cache_markers[0].length);
+            assert_eq!(
+                stable.matches("# Tool Calling Format").count(),
+                usize::from(retry)
+            );
+            assert_eq!(stable.contains("Native tool calling"), !retry);
+            assert!(stable.contains("宿主身份"));
+            assert!(!stable.contains("dynamic canary"));
+            assert_eq!(suffix.matches("dynamic canary").count(), 1);
+            assert_eq!(suffix.matches("append canary").count(), 1);
+            if index == 0 {
+                return Err(ProviderError::InvalidResponse(
+                    "malformed tool frame".into(),
+                ));
+            }
+            Ok(CapturingModel::response())
+        }
+    }
+
+    let model = Arc::new(Retry(AtomicUsize::new(0)));
+    let mut agent =
+        Agent::with_security(model.clone(), ToolRegistry::new(), None, None, ".".into());
+    agent.set_custom_prompt("宿主身份".into());
+    agent.set_append_prompt("append canary".into());
+    let snapshots = Arc::new(AtomicUsize::new(0));
+    let observed = snapshots.clone();
+    agent.set_todo_section_provider(Arc::new(move || {
+        observed.fetch_add(1, Ordering::SeqCst);
+        Some("dynamic canary".into())
+    }));
+    for _ in 0..2 {
+        let history = vec![Message::System {
+            content: "旧的系统消息".into(),
+            cache_markers: vec![],
+        }];
+        let (answer, _) = agent
+            .run_inner("continue".into(), history, None, None)
+            .await;
+        assert_eq!(answer.expect("answer"), "done");
+    }
+    assert_eq!(model.0.load(Ordering::SeqCst), 3);
+    assert_eq!(snapshots.load(Ordering::SeqCst), 2);
 }
 
 #[async_trait]
@@ -903,8 +1128,12 @@ async fn transformed_tool_and_host_continuation_survive_budget_recovery_with_ori
             &[HookEventKind::BeforeProviderCall]
         }
         async fn on_event(&self, _: &HookContext, event: &mut HookEvent<'_>) -> HookResult {
+            // Only the projection ending in a tool result is being filtered.
+            // Never replay it over the following user submission.
             static REWRITTEN: std::sync::OnceLock<Vec<Message>> = std::sync::OnceLock::new();
-            if let HookEvent::BeforeProviderCall { messages } = event {
+            if let HookEvent::BeforeProviderCall { messages } = event
+                && matches!(messages.last(), Some(Message::Tool { .. }))
+            {
                 *messages = REWRITTEN.get_or_init(|| {
                     let mut rewritten = messages.to_vec();
                     let Some(Message::Tool { result }) = rewritten.last_mut() else {
@@ -972,6 +1201,20 @@ async fn transformed_tool_and_host_continuation_survive_budget_recovery_with_ori
         .prepare_session_turn(&items, history, 8000)
         .await
         .expect("turn");
+    assert!(
+        prepared
+            .initial_plan
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::System { .. }))
+    );
+    assert!(
+        prepared
+            .initial_plan
+            .messages
+            .iter()
+            .any(|m| matches!(m, Message::User { content } if content == "continue"))
+    );
     let expected = plan.messages.clone();
     prepared.initial_plan = plan;
     let (events, _rx) = mpsc::unbounded_channel();
@@ -1085,4 +1328,104 @@ fn notebook_evidence_preserves_user_runs_excludes_role_context_and_is_bounded() 
         }])
         .is_empty()
     );
+}
+
+#[test]
+fn recovery_ranks_savings_before_age_and_counts_only_actual_omissions() {
+    use talos_core::message::{AssistantReasoning, ReasoningBlock};
+    let agent = budget_test_agent();
+    for protected in [true, false] {
+        for tiny_first in [true, false] {
+            let mut raw = vec![Message::User {
+                content: "one task".into(),
+            }];
+            for i in 0..84 {
+                let tiny = if tiny_first { i < 64 } else { i >= 20 };
+                let mut pair =
+                    tool_exchange(&format!("r{i}"), &"x".repeat(if tiny { 2 } else { 4000 }));
+                if tiny
+                    && protected
+                    && let Message::Assistant { reasoning, .. } = &mut pair[0]
+                {
+                    *reasoning = Some(AssistantReasoning {
+                        provider: "fixture".into(),
+                        model: "fixture".into(),
+                        blocks: vec![ReasoningBlock::Plain {
+                            text: "internal".into(),
+                        }],
+                    });
+                }
+                raw.extend(pair);
+            }
+            let limit = agent.estimate_provider_request_tokens(&raw, &[]) + 500;
+            raw.extend(tool_exchange("latest", &"y".repeat(16_000)));
+            let mut plan = budget_plan(&agent, raw.clone());
+            agent
+                .recover_request_budget(&mut plan, Some(limit))
+                .expect("enough safe savings");
+            assert_eq!(plan.omitted_tool_exchanges, 4);
+            assert_eq!(plan.omitted_messages, 8);
+            assert_eq!(
+                plan.estimated_tokens,
+                agent.estimate_provider_request_tokens(&plan.messages, &[])
+            );
+            assert!(plan.estimated_tokens <= limit);
+            let start = if tiny_first { 129 } else { 1 };
+            raw.drain(start..start + 8);
+            assert_eq!(plan.messages[..plan.messages.len() - 1], raw);
+        }
+    }
+}
+
+#[tokio::test]
+async fn single_turn_binding_refreshes_the_byte_budget_atomically() {
+    use crate::compaction::HistorySource;
+    let mut raw = vec![Message::User {
+        content: "one task".into(),
+    }];
+    let mut live = HistorySource::bind(1, 1, &raw, vec!["input".into()]).expect("initial binding");
+    for i in 0..36 {
+        raw.extend(tool_exchange(&format!("r{i}"), &"x".repeat(60_000)));
+    }
+    assert!(serde_json::to_vec(&raw).expect("serialized").len() > 2 * 1024 * 1024);
+    assert!(live.bind_continuation(&raw, 1).await);
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+    let recovered = HistorySource::bind_recovered_until(1, raw.len() as u64, &raw, None, deadline)
+        .await
+        .expect("recovered");
+    let last = raw.len() - 1;
+    assert!(live.same_entry(&recovered, last));
+    let previous = live.deadline();
+    let mut changed = raw.clone();
+    changed[1] = Message::User {
+        content: "changed".into(),
+    };
+    {
+        let pending = live.bind_continuation_until(&changed, 1, deadline);
+        tokio::pin!(pending);
+        tokio::select! {biased;
+            _ = &mut pending => panic!("yield before the second batch"),
+            _ = std::future::ready(()) => {}
+        }
+    }
+    assert!(live.same_entry(&recovered, 1));
+    changed.push(Message::User {
+        content: "x".repeat(2 * 1024 * 1024),
+    });
+    assert!(!live.bind_continuation_until(&changed, 1, deadline).await);
+    assert_eq!(live.deadline(), previous);
+    assert!(live.same_entry(&recovered, 1));
+    assert!(live.same_entry(&recovered, last));
+}
+
+#[test]
+fn recovery_refuses_more_than_sixty_four_omissions_without_partial_mutation() {
+    let agent = budget_test_agent();
+    let raw: Vec<_> = (0..66)
+        .flat_map(|i| tool_exchange(&format!("old-{i}"), &"x".repeat(4000)))
+        .collect();
+    let mut plan = budget_plan(&agent, raw.clone());
+    assert!(agent.recover_request_budget(&mut plan, Some(2000)).is_err());
+    assert_eq!(plan.messages, raw);
+    assert_eq!(plan.omitted_tool_exchanges, 0);
 }
