@@ -25,7 +25,8 @@
 //! - `computer-helper`: supervise a local Computer process on Linux, Windows and macOS.
 //!   Selection matches the host by default. A Linux GNU host on x86_64 or aarch64
 //!   can request a same-CPU static musl executable via
-//!   `computer_host::local::LocalComputer::select_application_for`.
+//!   `computer_host::local::ComputerTasks::setup_for` for task access or
+//!   `computer_host::local::LocalComputer::select_application_for` for manual selection.
 //! - `coding`: all capability features used by the Talos CLI product.
 //!
 //! Cargo features control which code and dependencies are compiled. They never

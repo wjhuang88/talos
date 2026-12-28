@@ -1,6 +1,6 @@
 # I430 Host-selected Computer packages for Rust tasks
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-28
 > Planned objective: Keep one explicit package target through setup and application changes.
 > MVP deliverable: A GNU Rust client continues an approved task with a same-CPU static musl helper.
@@ -58,3 +58,56 @@ Issue synchronization. No real desktop, paid provider, release or plugin
 repository change. Retry transient failures on the same inputs. Verify
 ownership and review feedback before each merge. Resume at the first
 unverified step. If necessary revert the opt-in through review.
+
+## Local verification
+
+On 2026-12-28 verified both parents and the tree of [claim #1569](https://github.com/wjhuang88/talos/pull/1569)
+at `70bead8174a8a76615e08e5a630f7c7c308ec600` before branching.
+The [independent review](https://github.com/wjhuang88/talos/pull/1569#issuecomment-8153159138)
+and [delegated decision](https://github.com/wjhuang88/talos/pull/1569#issuecomment-8153215540)
+were separate.
+
+**A.** The [GNU integration test](../../crates/talos-tools/tests/computer_musl.rs)
+first failed to compile without `setup_for`. Changing setup alone failed
+before the first access prompt. Passing the stored target to
+`select_application_for` let the same task approve two distinct test
+processes, close the second session with its receipt and reject a changed
+file before another approval. Verified cleanup on a private D-Bus session.
+The [unit tests](../../crates/talos-tools/src/computer_host/local/task/tests.rs)
+also reject a model-supplied target.
+
+An independent x86_64 GNU client checked local rebuilds from the pinned
+[I418 musl](I418-computer-gnu-musl.md#verified-merge) and
+[I412 GNU](I412-tui-computer.md#linux-acceptance) sources. Both matched
+their recorded digests. Default setup and explicit Host accepted only GNU.
+StaticMusl accepted only musl. A native x86_64 musl client accepted its
+package by default and with Host, and rejected StaticMusl.
+
+With correct whole-file digests, setup rejected the aarch64 release
+attachment on x86_64 and a musl package containing the dynamic GNU image.
+The downloaded file was data only. In another run a second local static
+package passed inspection with its own digest. Swapping it in after setup
+denied the first binding with no access prompt, child or write. An
+unresolved write remained pending across setup attempts.
+
+**B.** Compiled both [SDK examples](../reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)
+in an external Rust workspace on Linux x86_64 GNU. Ran each with a
+scripted original-argument provider, private PID and network namespaces,
+Xvfb, GTK 4, AT-SPI, an empty executable search path and two single-field
+applications. One submission made two replacements in TestPad, switched
+to OtherPad and closed it. Two application decisions and two separate
+overwrite reviews produced exactly two `SetTextContents` calls. GTK
+reported `second ✓` and an unchanged second application. Declining access,
+taking over or declining a replacement added no writes. No helper, run
+directory or pending write remained. No user desktop or external provider.
+
+**C.** On Rust 1.99.0 the locked native archive tests (13), Computer host
+and process tests (37), I427 runtime tests (4), CLI Computer tests (14)
+and CLI entry tests (2) passed. Both GNU integration tests passed locally
+with `computer-helper,plugin-acceptance`. Clippy checked the integration
+test. Test compilation passed for x86_64 musl and Windows x64 MSVC with
+`cargo xwin` for Windows. Rustdoc links resolved. The built
+`talos diagnostics computer` still reports x86_64 GNU and no default
+executor. The SDK contract, Computer guide and both READMEs now describe
+the opt-in. Keep the native aarch64 run, CI, reviews and merge verification
+open here until confirmed.

@@ -1,4 +1,4 @@
-[COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · In Progress / Claimed. I430 becomes Active on merge of [#1569](https://github.com/wjhuang88/talos/pull/1569). Verify the Rust task API with a host-selected static musl helper.
+[COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Review / Claimed. The Rust task API keeps the host-selected package target across bindings. Local x86_64 checks passed under #1569. Native aarch64 and merge verification remain open.
 
 [I427](I427-computer-tasks.md#verified-merge) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).
 
