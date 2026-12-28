@@ -1,6 +1,6 @@
 # I427 Computer access from ordinary tasks
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-28
 > Planned objective: Resolve and approve an application for one user task.
 > MVP deliverable: An installed Talos TUI and a minimal Rust SDK host complete a semantic edit through shared task consent.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I427 / COMPUTER-006 task access, application resolution, scoped approvals and revocation in ordinary TUI chat and the Rust SDK |
@@ -17,10 +17,10 @@
 | Source Issue | #1546 |
 | Governance Claim PR | #1555 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28 subject to independent Agent permission, security, API and technical review, passing exact-head checks and a separate decision for each merge. |
+| Authorization Evidence | The sole maintainer delegated #1546 on 2026-12-28. See the [independent Agent technical, permission, security and API reviews](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8148809427) and [separate delegated decision](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8150023950) for #1561. |
 | Implementation PR | #1561 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Verify the merged TUI and SDK implementation on isolated Linux. Retain unmet task acceptance with #1546. |
+| Handoff / Release Condition | Verified the merged TUI and SDK on isolated Linux x86_64 GNU. Helper and OS adapter work stays with talos-plugins#10. No release. |
 
 The finalized claim and activation take effect together on main. Start
 implementation from that merge or later. Preserve this plan and append
@@ -273,3 +273,50 @@ example compiled.
 Incorporated #1565 and #1560 from `966176aa9` without changes to Rust
 sources or Cargo inputs. Keep the claim in Review pending checks on
 the new PR head, independent reviews, merge and verification on main.
+
+## Verified merge
+
+Completion Commit: 472b986a0c75e4dec0aa2e9cb30672ca7208aa48
+
+**D · 2026-12-28.** [#1561](https://github.com/wjhuang88/talos/pull/1561)
+merged into main with parents `966176aa9547acf290daa06f94975fa262038b45`
+and `369fa1ab41a357ab0bcfddd88755cd48ee66b401`. The merge tree
+`4cb203a1337c76021dd08d4777a0ac393499ed2a` matched the reviewed head.
+The [three independent Agent reviews](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8148809427)
+approved the revised technical, permission, security and SDK behavior
+after checking the earlier findings. The reviewers shared the sole
+maintainer's GitHub identity. The [delegated merge decision](https://github.com/wjhuang88/talos/pull/1561#issuecomment-8150023950)
+was separate.
+
+The untagged `./scripts/release_preflight.sh` on the submitted head
+passed with Rust 1.99.0, locked workspace checks, Clippy, 6,526 top-level
+test passes, three nested passes, six external SDK configurations and
+the SQLite client. The isolated parent ran the existing ignored Git
+fixture. Both governance validators passed with the two existing
+SEARCH-001 warnings. [PR CI](https://github.com/wjhuang88/talos/actions/runs/52285147326)
+passed all 22 jobs on the first attempt. [Main CI](https://github.com/wjhuang88/talos/actions/runs/52293760162)
+passed six jobs and skipped nine.
+
+In an additional real-time test on the reviewed build, each client
+approved access and left an overwrite review open with a running helper.
+After 123 seconds, a late confirmation yielded no write, pending record
+or remaining helper. One fixture startup timed out. Increasing the
+fixture's window startup allowance left the product deadlines unchanged.
+
+Reinstalled the merged CLI offline and rebuilt the external SDK client.
+Both binaries matched their tested SHA-256 digests. Repeated the
+[isolated desktop cases](#local-acceptance) in both clients, including
+cross-app consent, takeover, correction and recovery without replay.
+Each client again made five writes across the main table. Independent
+GTK readback and bus counts agreed. Multiple windows, multiple editable
+controls, consumed references and reused call IDs produced no additional
+write. Quoted edits, help questions, manual TUI use, cache checks, both
+text protocols and TUI access expiry passed again. No helper remained.
+All six Agent session tests and four I427 Runtime tests passed on main.
+
+All five [acceptance rows](../backlog/active/COMPUTER-006-task-access.md#acceptance)
+are complete for the documented semantic controls. A mistaken model
+proposal can still prompt for consent. Custom SDK hosts must keep
+synchronous callbacks nonblocking and check withdrawal at dispatch.
+Interactive evidence covers Linux x86_64 GNU only. No helper change,
+other platform qualification or version release.
