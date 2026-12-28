@@ -5,6 +5,19 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Verify the prompt at dispatch
+
+- [I422](docs/iterations/I422-system-prompt.md) found an assembly check
+  that never ran on the cached Agent path. A hook could discard runtime
+  rules. Later tool disclosures could leave the catalog out of date.
+- [Pair previews and captured calls](crates/talos-cli/tests/memory_prompt_injection.rs)
+  on the same Agent. Compare the actual definitions and cache range, then
+  change visibility and repeat. [Exercise request hooks and retries](crates/talos-agent/src/request_plan/tests.rs)
+  with history and a dynamic suffix.
+- When comparing two source trees, verify the prompt received from each
+  binary before sampling. Cargo reused the first tree's embedded assets
+  in a shared target until the affected packages were rebuilt.
+
 ## 2026-12-27 - Fence session deletion before first consent
 
 - In [I421](docs/iterations/I421-notebook.md), deleting a session before
@@ -535,6 +548,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Verify the prompt at dispatch](#2026-12-28---verify-the-prompt-at-dispatch) (I422).
 
 - [Fence session deletion before first consent](#2026-12-27---fence-session-deletion-before-first-consent) (I421).
 

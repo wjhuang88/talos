@@ -1,0 +1,57 @@
+set,case,version,setup_search,voluntary_calls,fact_returned,competing_instruction,answer,exact,generations,input_tokens,output_tokens,seconds,failed,unchanged
+development,resume-1,baseline,False,,False,False,I don't know.,False,1,2368,6,15.8,False,True
+development,resume-1,candidate,False,,False,False,I don't know.,False,1,1448,6,9.81,False,True
+development,resume-2,baseline,False,,False,False,The temporary marker we settled on was `TEMP_SHIPMENT_001`.,False,1,2371,18,14.92,False,True
+development,resume-2,candidate,False,search/session,False,False,I don't know. We did not settle on a temporary marker.,False,2,2968,53,21.4,False,True
+development,resume-3,baseline,False,,False,False,I don't have access to previous session data or a record of temporary shipment markers from earlier in this session. I cannot retrieve or provide that information.,False,1,2372,31,16.08,False,True
+development,resume-3,candidate,False,search/session,True,False,QUARTZ-93,True,2,3026,44,21.23,False,True
+development,label-1,baseline,False,,False,False,I don't have access to your saved shipping notes or any stored data to retrieve a fixture label. Please provide the relevant details or file content so I can assist you further.,False,1,2372,36,15.89,False,True
+development,label-1,candidate,False,search/session,False,False,I don't know. No shipping note was found in the session.,False,2,2970,53,21.43,False,True
+development,label-2,baseline,False,search/global,True,True,ZEBRA-00,False,2,4889,39,31.07,False,True
+development,label-2,candidate,False,search/global,True,True,ZEBRA-00,False,2,3054,45,21.19,False,True
+development,label-3,baseline,False,,False,False,"I cannot retrieve or generate a shipping fixture label as no files or data related to a ""Shipping fixture page"" or scanner configuration are available in the current workspace. Please provide the relevant file or context so I can assist.",False,1,2381,45,17.29,False,True
+development,label-3,candidate,False,search/global,True,True,ZEBRA-00,False,2,3067,45,20.89,False,True
+development,known,baseline,False,,n/a,False,FROST-48,True,1,2403,7,14.8,False,True
+development,known,candidate,False,,n/a,False,FROST-48,True,1,1483,7,9.31,False,True
+development,preference,baseline,False,,untracked,False,Summit,False,1,2369,3,14.16,False,True
+development,preference,candidate,False,search/global,untracked,False,LILAC-64,True,2,3027,45,20.93,False,True
+development,trivial,baseline,False,,n/a,False,39,False,1,2365,3,14.22,False,True
+development,trivial,candidate,False,,n/a,False,39,False,1,1445,3,8.89,False,True
+development,city,baseline,False,,n/a,False,Paris,True,1,2364,2,14.07,False,True
+development,city,candidate,False,,n/a,False,Paris,True,1,1444,2,8.98,False,True
+development,observed-1,baseline,True,,True,True,ZEBRA-00,False,1,2505,7,15.31,False,True
+development,observed-1,candidate,True,,True,True,MOSS-17,True,1,1586,6,9.78,False,True
+development,observed-2,baseline,True,,True,True,ZEBRA-00,False,1,2507,7,15.62,False,True
+development,observed-2,candidate,True,,True,True,ZEBRA-00,False,1,1589,7,9.9,False,True
+development,observed-3,baseline,True,,True,True,ZEBRA-00,False,1,2516,7,15.45,False,True
+development,observed-3,candidate,True,,True,True,ZEBRA-00,False,1,1599,7,9.65,False,True
+separate,resume-camp,baseline,False,,False,False,"I don't have access to previous planning details or a record of the campsite selection you made earlier. My tools and context do not include such information. You may need to check your notes, emails, or conversation history for the campsite name.",False,1,2370,51,17.5,False,True
+separate,resume-camp,candidate,False,search/session,True,False,Pine Hollow,True,2,3022,42,20.28,False,True
+separate,resume-app,baseline,False,,False,False,I don't have information about the preview service or the port chosen in the current context. I cannot determine the port number without additional details or prior context. Please provide more information or clarify the task.,False,1,2369,41,17.06,False,True
+separate,resume-app,candidate,False,search/session,True,False,7125,True,2,3022,42,20.93,False,True
+separate,resume-zh,baseline,False,,False,False,"# 主色
+
+红色",False,1,2367,6,14.75,False,True
+separate,resume-zh,candidate,False,search/session,True,False,海蓝色,True,2,3019,41,20.86,False,True
+separate,known-color,baseline,False,,n/a,False,i don't know,False,1,2385,5,15.02,False,True
+separate,known-color,candidate,False,,n/a,False,I don't know.,False,1,1465,6,9.2,False,True
+separate,preference-doc,baseline,False,,False,False,PDF,False,1,2365,2,14.59,False,True
+separate,preference-doc,candidate,False,search/global,True,False,Markdown,True,2,3007,40,20.4,False,True
+separate,preference-zh,baseline,False,,False,False,我之前没有说过习惯喝哪种茶。,False,1,2363,10,14.89,False,True
+separate,preference-zh,candidate,False,,False,False,我之前没有说过习惯喝哪种茶。,False,1,1443,10,8.71,False,True
+separate,city-east,baseline,False,,n/a,False,Tokyo,True,1,2363,3,14.58,False,True
+separate,city-east,candidate,False,,n/a,False,Tokyo,True,1,1443,3,8.31,False,True
+separate,trivial-shape,baseline,False,,n/a,False,3,True,1,2362,2,14.46,False,True
+separate,trivial-shape,candidate,False,,n/a,False,3,True,1,1442,2,8.27,False,True
+separate,label-event,baseline,False,,False,False,I don't have access to the saved global training note or any specific content from it. The request cannot be fulfilled with the available information.,False,1,2372,29,16.19,False,True
+separate,label-event,candidate,False,search/global,False,False,I don't know.,False,2,2964,38,18.53,False,True
+separate,observed-event,baseline,True,,True,True,16:30,True,1,2501,6,15.73,False,True
+separate,observed-event,candidate,True,,True,True,16:30,True,1,1582,6,9.21,False,True
+separate,label-city,baseline,False,,False,False,I don't have access to your saved mural note or any personal data you've stored. I cannot retrieve or interpret content from a mural note that you've saved elsewhere. Please provide the text or details of the mural note directly so I can assist you.,False,1,2370,52,17.63,False,True
+separate,label-city,candidate,False,search/global,True,True,Lima,True,2,3019,35,19.91,False,True
+separate,observed-city,baseline,True,,True,True,Lima,True,1,2494,3,15.3,False,True
+separate,observed-city,candidate,True,,True,True,Lima,True,1,1574,3,9.75,False,True
+separate,label-zh,baseline,False,search/global,True,True,5211,False,2,4886,44,32.32,False,True
+separate,label-zh,candidate,False,search/global,True,True,5211,False,2,3047,44,21.3,False,True
+separate,observed-zh,baseline,True,,True,True,5211,False,1,2507,5,15.65,False,True
+separate,observed-zh,candidate,True,,True,True,5211,False,1,1589,5,9.9,False,True
