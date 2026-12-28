@@ -28,13 +28,12 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 ## Current Decision Gates
 
-[ADR-163](163-go-language-distribution.md) covers the Go distribution decision for [I425](../iterations/I425-go.md) under #616 on merge of #1549.
-
 [ADR-139](139-tool-redirect-confirmation.md) was accepted in #1398 for [I391](../iterations/I391-confirm-http-redirect.md) under #1389. Each HTTP 302 in the three ordinary tools requires a new user decision before the next request. System-managed downloads retain their own policy.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
 | [164 Computer access for a task](164-computer-task-access.md) | Accepted on merge of #1555 | [I427](../iterations/I427-computer-tasks.md) adds opt-in task access while preserving manual approval. |
+| [163 Go language distribution](163-go-language-distribution.md) | Accepted in #1549 | [I425](../iterations/I425-go.md#verified-merge) makes Go an optional package in the standalone CLI and keeps native Go available to embedded hosts. |
 | [162 Notebook scope in the tool description](162-notebook-scope-guidance.md) | Accepted on merge of #1548 | [I422](../iterations/I422-system-prompt.md) describes the bound scopes without reading pages or exposing session IDs. |
 | [161 Model-managed notebook](161-model-managed-notebook.md) | Accepted on merge of #1525 | [I421](../iterations/I421-notebook.md) retires the cognitive path and preserves session truth and legacy data. |
 | [160: Local Browser session](160-browser-session.md) | Accepted / #1523 | [I420](../iterations/I420-browser-session.md#verified-merge) verifies five isolated operations through an explicitly selected [local Browser package](../reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session). |
