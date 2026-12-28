@@ -241,3 +241,35 @@ submission. Independent GTK readback, method counts and cleanup passed.
 [First PR run](https://github.com/wjhuang88/talos/actions/runs/52268471783)
 passed all 22 jobs for the superseded head. Require fresh PR checks and
 technical, permission, security and API review after the corrections.
+
+## Integrated verification
+
+The untagged preflight after the corrections passed with 6,513
+top-level passes, three nested passes, six external SDK configurations
+and the SQLite client. [#1559](https://github.com/wjhuang88/talos/pull/1559)
+then changed the shared Agent call path. Integrated main `3173bdbc9`
+at `48fa99e04`. Kept both Review rows in the Issue matrix and verified
+identical additions and removals for the 50 Computer paths and the 39
+incoming paths against their respective bases.
+
+Rebuilt both clients and repeated the Linux desktop checks including
+the quoted replacements and expiry. An additional pair of tasks per
+client reused a completed write's call ID. One repeated the same request.
+The other used a fresh observation and a different value. Each task had
+one access review, one overwrite confirmation and one observed write.
+Both repeats were rejected before another prompt. The approved values
+remained in GTK with no pending write or remaining helper.
+
+All 65 focused and eight integration tests, the MSVC test cross-check,
+governance checks and workflow fixtures passed again. The full untagged
+preflight passed with 6,526 top-level passes, three nested passes,
+six external SDK configurations and the SQLite client. The existing
+ignored Git fixture ran under its parent. A separate Rustdoc comparison
+initially reused the baseline's Core metadata from a shared target
+directory. Rebuilt the baseline and candidate in separate empty target
+directories. Both reported the same nine warnings and the external SDK
+example compiled.
+
+Incorporated #1565 and #1560 from `966176aa9` without changes to Rust
+sources or Cargo inputs. Keep the claim in Review pending checks on
+the new PR head, independent reviews, merge and verification on main.
