@@ -1,6 +1,6 @@
 # I422 System prompt and task continuity
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-27
 > Planned objective: Align shared agent guidance with available capabilities and the opt-in notebook.
 > MVP deliverable: A user can resume a task in Talos, consult a missing decision when appropriate and verify the current state without being directed to unavailable tools.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Align shared system guidance, authority and task continuity across tool sets and hosts |
@@ -17,10 +17,10 @@
 | Source Issue | #1536 |
 | Governance Claim PR | #1537 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer authorized parallel I422, GitHub publication, independent Agent review and delegated merge after checks. [#1537](https://github.com/wjhuang88/talos/pull/1537) records the review and decision separately. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and prompt-authority review](https://github.com/wjhuang88/talos/pull/1548#issuecomment-8139653356) and [delegated decision](https://github.com/wjhuang88/talos/pull/1548#issuecomment-8140611524) for `78d9eb2a3`. All 17 selected CI jobs passed. |
+| Implementation PR | #1548 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Require verified implementation evidence and a separate owner closeout. |
+| Handoff / Release Condition | Verified #1548 on main. Release and personal migration remain separate. |
 
 Claim and activation took effect on main through [#1537](https://github.com/wjhuang88/talos/pull/1537) at `9a07286bf`.
 
@@ -438,3 +438,53 @@ matched the LF originals byte for byte. Keep the host assertion unchanged
 and cover every embedded asset in an Agent regression. The earlier
 model observations use the unchanged LF text. Require native Windows
 execution on the corrected revision before acceptance.
+
+## Verified merge
+
+Completion Commit: 38e5f26b7fb98c437f629bd2b646f7015161122a
+
+[Implementation #1548](https://github.com/wjhuang88/talos/pull/1548) merged on 2026-12-28.
+The reviewed head `78d9eb2a3b45b4ef0aad52efac2da751619e5613`
+and the merge into `72bbafa18f9f94aa213d9f1bfb08ba2c10dff956`
+share tree `ab0844b055eaa14e75ede4cdaa8f6d076b30ee4c`.
+The [independent Agent review](https://github.com/wjhuang88/talos/pull/1548#issuecomment-8139653356)
+covered technical behavior, the API addition and prompt authority. The
+[delegated decision](https://github.com/wjhuang88/talos/pull/1548#issuecomment-8140611524)
+used the sole-maintainer path with a shared GitHub account.
+
+### Validation on the corrected revision
+
+- The first [Windows workspace run](https://github.com/wjhuang88/talos/actions/runs/52210512511/job/161454000763)
+  failed the same check as Desktop in the TUI scenario. The corrected
+  [native workspace](https://github.com/wjhuang88/talos/actions/runs/52227855863/job/161509404678)
+  passed the LF regression, CLI, TUI and SDK scenarios, permission
+  refusal and preview checks. The original host assertion remains in place.
+- [CI 52227855863](https://github.com/wjhuang88/talos/actions/runs/52227855863) passed all 17 selected jobs,
+  including both governance validators, owner reconciliation and the
+  Windows aggregate. The classifier excluded the plugin testkit.
+  Desktop passed 130 tests on [Windows](https://github.com/wjhuang88/talos/actions/runs/52227855863/job/161509404564),
+  136 on [macOS](https://github.com/wjhuang88/talos/actions/runs/52227855863/job/161509404656) and
+  136 on [Linux](https://github.com/wjhuang88/talos/actions/runs/52227855863/job/161509404750).
+  All three suites included the shared notebook scenario.
+- On macOS, `cargo xwin check --locked --tests` for `x86_64-pc-windows-msvc`
+  covered Agent, CLI, TUI, Runtime with local storage and Desktop with
+  its UI using LLVM 21 and SDK 22621. One existing unused-function
+  warning in `checkpoint_history.rs` remained.
+- Local Rust 1.99.0 `./scripts/release_preflight.sh` passed 6,442 workspace
+  tests with zero failures. One Git child fixture ran through its passing
+  parent. All six external Runtime configurations and SQLite passed.
+  Two macOS Computer self-inspection tests failed on an earlier attempt,
+  passed in the same binary with one and two test threads, then passed
+  in the full run. The initial cause remains unconfirmed.
+
+### Outcome and remaining limits
+
+The [Story](../backlog/active/PROMPT-002-task-continuity.md#acceptance-by-case)
+maps all six cases to evidence. The correction preserved the exact bytes
+of the evaluated prompt and fixtures. Across 27 paired questions the
+candidate retained all previously correct answers. Separate-set exact
+answers improved from 4/14 to 9/14. Some lookups and answers still
+failed. Exact answers after deliberate exposure stayed at 2/3 in that
+set. See [observations and costs](#separate-paired-cases). The sample
+does not establish general recall or resistance to embedded instructions.
+No paid inference, release, deployment or migration was performed.

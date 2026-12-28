@@ -34,7 +34,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [162 Notebook scope in the tool description](162-notebook-scope-guidance.md) | Proposed | [I422](../iterations/I422-system-prompt.md) describes the bound scopes without reading pages or exposing session IDs. |
+| [162 Notebook scope in the tool description](162-notebook-scope-guidance.md) | Accepted on merge of #1548 | [I422](../iterations/I422-system-prompt.md) describes the bound scopes without reading pages or exposing session IDs. |
 | [161 Model-managed notebook](161-model-managed-notebook.md) | Accepted on merge of #1525 | [I421](../iterations/I421-notebook.md) retires the cognitive path and preserves session truth and legacy data. |
 | [160: Local Browser session](160-browser-session.md) | Accepted / #1523 | [I420](../iterations/I420-browser-session.md#verified-merge) verifies five isolated operations through an explicitly selected [local Browser package](../reference/I295-BROWSER-HOST-MIGRATION.md#isolated-browser-session). |
 | [159: Linux GNU helper selection](159-computer-gnu-musl.md) | Accepted on merge of #1513 | [I418](../iterations/I418-computer-gnu-musl.md) adds explicit static musl selection to the embedding API. |

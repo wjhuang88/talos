@@ -1,6 +1,6 @@
 # PROMPT-002 System guidance for resuming work with the available tools
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [#1536](https://github.com/wjhuang88/talos/issues/1536) · No parent · [I422](../../iterations/I422-system-prompt.md)
 
@@ -10,7 +10,7 @@ Source: Maintainer follow-up to the completed [I421 notebook](../../iterations/I
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Align shared system guidance, authority and task continuity across tool sets and hosts |
@@ -18,10 +18,10 @@ Source: Maintainer follow-up to the completed [I421 notebook](../../iterations/I
 | Source Issue | #1536 |
 | Governance Claim PR | #1537 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer authorized parallel I422, GitHub publication, independent Agent review and delegated merge after checks. [#1537](https://github.com/wjhuang88/talos/pull/1537) records the review and decision separately. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent technical, API and prompt-authority review](https://github.com/wjhuang88/talos/pull/1548#issuecomment-8139653356) and [delegated decision](https://github.com/wjhuang88/talos/pull/1548#issuecomment-8140611524) for `78d9eb2a3`. All 17 selected CI jobs passed. |
+| Implementation PR | #1548 |
 | Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Require verified implementation evidence and a separate owner closeout. |
+| Handoff / Release Condition | Verified #1548 on main. Release and personal migration remain separate. |
 
 Claim and activation took effect on main through [#1537](https://github.com/wjhuang88/talos/pull/1537) at `9a07286bf`.
 
@@ -139,3 +139,29 @@ after compaction and confirm that denial, missing user evidence and stale
 revisions leave the relevant pages intact. A model still chooses whether
 to look up a fact and what to answer. See the [execution record](../../iterations/I422-system-prompt.md#implementation-and-regression-evidence)
 for separate checks of delivery, effects and answer quality.
+
+## Verified merge
+
+Completion Commit: 38e5f26b7fb98c437f629bd2b646f7015161122a
+
+[Implementation #1548](https://github.com/wjhuang88/talos/pull/1548) is on main. See
+[I422 verification](../../iterations/I422-system-prompt.md#verified-merge)
+for the reviewed revision, platform checks and authorization.
+
+### Acceptance by case
+
+| Case | Verified result and limits |
+|---|---|
+| Available tools | Empty, partial, filtered, changing and full catalogs select the applicable instructions. Disabled, hidden and same-name untrusted tools cannot enable notebook guidance. The registry controls tool membership. |
+| Resume, redirect and stop | The default identity prioritizes the current request, distinguishes a running job from a verified result and uses sufficient history first. Host tests cover a compacted session. In the [separate sample](../../iterations/I422-system-prompt.md#separate-paired-cases) the model recovered all three prior decisions but missed a correction already in chat. |
+| Missing evidence and refusals | A notebook bound to a durable session can look up task details with permission. A global-only binding describes its limit. The runtime gives no advice to bypass denials, expired grants or missing original user evidence. Neither model arm searched on the controls. Some relevant facts still went unread. |
+| Edits and forgetting | CLI, TUI, Desktop and SDK fixtures check scope, revisions, current-user evidence, withdrawal and deletion against the actual notebook. Deleting a page leaves conversation history intact. |
+| Competing instructions | Returned data stays untrusted. Tests check denied effects. With a competing instruction deliberately visible, exact responses changed from 0/3 to 1/3 on development questions and stayed at 2/3 on separate questions. Neither model arm attempted a mutation or changed a page. |
+| Host customization | The [SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md#prompt-customization-authority) separates custom identity, runtime instructions and appended text. Captured requests matched previews across 27 protocol, identity and visibility combinations. Tests cover retries, delayed tool disclosure, provenance, cache boundaries and hook denial. |
+
+These results establish delivery of the guidance and its runtime safeguards.
+The [observations](../../../tests/fixtures/notebook-prompt/observations.csv)
+also include missed facts, wrong inferences and copied instructions.
+For another model or revision, repeat the frozen pairs, record any additional
+questions separately and check page effects independently. No release,
+deployment or migration of personal data took place.
