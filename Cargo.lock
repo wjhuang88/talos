@@ -10281,6 +10281,8 @@ dependencies = [
  "anyhow",
  "arboard",
  "async-trait",
+ "cap-fs-ext",
+ "cap-std",
  "clap",
  "crossterm",
  "dirs 7.0.0",

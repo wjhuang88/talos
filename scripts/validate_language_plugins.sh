@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host consumption of the two public GitHub Release attachments (ADR-153).
+# Host consumption of the direct GitHub Release attachments (ADR-153 and ADR-163).
 set -euo pipefail
 unset CDPATH
 cd "$(dirname "$0")/.."
@@ -14,9 +14,19 @@ profile=$(cd "$profile" && pwd -P)
 export TALOS_DIRECT_TEST_ROOT="$profile"
 cargo build --locked -p talos-cli --bin talos
 talos="${CARGO_TARGET_DIR:-target}/debug/talos"
-for language in rust python; do
+# A workspace build can share native Go with Desktop. Check the standalone binary.
+HOME="$profile" PATH="" "$talos" diagnostics languages > "$profile/build.txt"
+grep -E '^language\.go[[:space:]]+go[[:space:]]+-[[:space:]]+no[[:space:]]+talos-language-go$' "$profile/build.txt"
+test ! -e "$profile/.talos"
+for language in rust python go; do
   HOME="$profile" PATH="" "$talos" bundle add "$language"
 done
+go_file="$profile/.talos/release-languages/go.tbnd"
+cp "$go_file" "$profile/backup.tbnd"
+HOME="$profile" PATH="" "$talos" bundle remove go
+test ! -e "$go_file"
+HOME="$profile" PATH="" "$talos" bundle add go --from-file "$profile/backup.tbnd"
+cmp "$go_file" "$profile/backup.tbnd"
 direct=bundle::direct::acceptance::public_languages_drive_cli_and_tui
 cargo test --locked -p talos-cli --features plugin-acceptance --bin talos \
   "$direct" -- --exact --format pretty --color never | tee "$profile/direct-test.log"

@@ -3,6 +3,7 @@
 //! Provides structural code exploration at AST precision — find symbols,
 //! locate references, list functions/classes, and extract imports.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -28,6 +29,9 @@ struct TraversalNotice {
     counts: TraversalNoticeCounts,
     admitted_files: usize,
     admitted_bytes: usize,
+    /// Failures after file admission. Keys come only from extension detection.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    provider_omissions: BTreeMap<&'static str, usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -58,6 +62,7 @@ struct TraversalState {
     aggregate_byte_limit_hits: usize,
     admitted_files: usize,
     admitted_bytes: usize,
+    provider_omissions: BTreeMap<&'static str, usize>,
     exhausted: bool,
 }
 
@@ -69,6 +74,10 @@ impl TraversalState {
             aggregate_byte_limit: MAX_TOTAL_BYTES,
             ..Self::default()
         }
+    }
+
+    fn omit_provider(&mut self, language: &'static str) {
+        *self.provider_omissions.entry(language).or_default() += 1;
     }
 
     fn notice(&self) -> Option<TraversalNotice> {
@@ -84,6 +93,9 @@ impl TraversalState {
                 reasons.push(key);
             }
         }
+        if !self.provider_omissions.is_empty() {
+            reasons.push("provider_unavailable");
+        }
         (!reasons.is_empty()).then_some(TraversalNotice {
             talos_notice: "bounded_traversal",
             reasons,
@@ -96,6 +108,7 @@ impl TraversalState {
             },
             admitted_files: self.admitted_files,
             admitted_bytes: self.admitted_bytes,
+            provider_omissions: self.provider_omissions.clone(),
         })
     }
 }
@@ -490,16 +503,26 @@ fn find_symbol_in_file_with_provider(
     state: &mut TraversalState,
     shared: Option<&talos_text::SharedLanguageProvider>,
 ) -> Option<SymbolResult> {
+    // Preserve the file-read and decoding policy of this walker (AG-9).
     let FileAdmission::Admitted { language, code } = admit_file(path, state).ok()? else {
         return None;
     };
-    if let Some(shared) = shared {
-        return shared
-            .with_symbols(|provider| provider.find_symbol(language, &code, root, path, name))
-            .flatten();
+    let lookup = |provider: &mut dyn talos_text::SymbolProvider| {
+        find_symbol_with_provider(provider, language, &code, root, path, name)
+    };
+    let result = match shared {
+        Some(provider) => provider
+            .with_symbols(lookup)
+            .unwrap_or_else(|| Err("provider unavailable".into())),
+        None => lookup(&mut talos_text::BuiltinHighlighter::symbol_only()),
+    };
+    match result {
+        Ok(found) => found,
+        Err(_) => {
+            state.omit_provider(language);
+            None
+        }
     }
-    let mut provider = talos_text::BuiltinHighlighter::symbol_only();
-    talos_text::SymbolProvider::find_symbol(&mut provider, language, &code, root, path, name)
 }
 
 /// Query one admitted source file through an explicitly supplied symbol provider.
@@ -511,7 +534,7 @@ pub fn find_symbol_with_provider(
     path: &Path,
     name: &str,
 ) -> Result<Option<SymbolResult>, String> {
-    Ok(provider.find_symbol(language, source, root, path, name))
+    provider.try_find_symbol(language, source, root, path, name)
 }
 
 /// Run reference lookup through an explicitly supplied provider.
@@ -675,7 +698,7 @@ fn list_file_symbols_bounded_with_provider(
         return Ok(());
     };
     let mut file_results = Vec::new();
-    collect_file_symbols_with_provider(
+    if collect_file_symbols_with_provider(
         root,
         path,
         kind_filter,
@@ -683,8 +706,13 @@ fn list_file_symbols_bounded_with_provider(
         &code,
         &mut file_results,
         shared,
-    )?;
-    results.extend(file_results.into_iter().map(TraversalOutput::Result));
+    )
+    .is_ok()
+    {
+        results.extend(file_results.into_iter().map(TraversalOutput::Result));
+    } else {
+        state.omit_provider(language);
+    }
     Ok(())
 }
 
@@ -758,6 +786,94 @@ mod tests {
     fn notice_value<T: Serialize>(results: &[TraversalOutput<T>]) -> Value {
         serde_json::to_value(results.last().expect("notice should be present"))
             .expect("notice should serialize")
+    }
+
+    #[test]
+    fn mixed_directories_keep_results_and_count_unavailable_files_once() {
+        use talos_text::{BuiltinHighlighter, LanguageRoutes, SharedLanguageProvider};
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path();
+        let ts = "function needle() {}";
+        fs::write(root.join("peer.ts"), ts).expect("peer");
+        let provider = SharedLanguageProvider::new(Box::new(BuiltinHighlighter::symbol_only()));
+        let routes = LanguageRoutes::new(vec![("rust".into(), "stopped".into(), provider.clone())])
+            .expect("routes");
+        let shared = SharedLanguageProvider::new(Box::new(routes));
+        let find = |name| scan_workspace_with_provider(root, name, Some(&shared)).expect("scan");
+        let list = || list_symbols_in_path_with_provider(root, None, Some(&shared)).expect("list");
+        assert!(find("absent").is_empty());
+        let normal = find("needle");
+        assert_eq!(normal.len(), 1);
+        assert!(matches!(&normal[0], TraversalOutput::Result(result) if result.name == "needle"));
+        let rust = "fn needle() {}";
+        for name in ["a.rs", "b.rs"] {
+            write_rust(&root.join(name), rust);
+        }
+        assert_eq!(find("needle").len(), 3);
+        provider.deactivate();
+        // No fallback to the working built-in Rust grammar for a retired binding.
+        fs::write(root.join("one.yaml"), "x: 1").expect("recognized");
+        fs::write(root.join("ignored.RS"), rust).expect("unsupported");
+        fs::write(root.join("big.ts"), vec![b' '; MAX_FILE_BYTES + 1]).expect("big peer");
+        let found = find("needle");
+        let listed = list();
+        assert_eq!(found.len(), 2);
+        assert_eq!(listed.len(), 2);
+        assert!(matches!(&found[0], TraversalOutput::Result(row)
+            if row.definition.as_ref().is_some_and(|d| d.file == "peer.ts")));
+        assert!(matches!(&listed[0], TraversalOutput::Result(row) if row.file == "peer.ts"));
+        let expected = serde_json::json!({
+            "talos_notice": "bounded_traversal",
+            "reasons": ["oversized_file", "provider_unavailable"],
+            "counts": {"symlink_skipped":0,"oversized_file":1,"depth_limit":0,"file_limit":0,"aggregate_byte_limit":0},
+            "admitted_files": 4,
+            "admitted_bytes": ts.len()+rust.len()*2+4,
+            "provider_omissions":{"rust":2,"yaml":1},
+        });
+        assert_eq!(notice_value(&found), expected);
+        assert_eq!(notice_value(&listed), expected);
+        let missed = find("absent");
+        assert_eq!(missed.len(), 1);
+        assert_eq!(notice_value(&missed), expected);
+        assert!(
+            list_symbols_in_path_with_provider(&root.join("a.rs"), None, Some(&shared)).is_err()
+        );
+    }
+
+    #[test]
+    fn lookup_failures_are_distinct_from_file_errors_and_empty_results() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path();
+        let file = root.join("bad.rs");
+        fs::write(&file, [0xff]).expect("invalid UTF-8");
+        assert!(
+            scan_workspace(root, "needle")
+                .expect("skip unreadable source")
+                .is_empty()
+        );
+        assert!(list_symbols_in_path(root, None).is_err());
+        let mut builtin = talos_text::BuiltinHighlighter::symbol_only();
+        let mut lookup = |source: &str| {
+            find_symbol_with_provider(&mut builtin, "rust", source, root, &file, "needle")
+        };
+        assert!(lookup("fn other() {}").expect("valid miss").is_none());
+        let deep = format!(
+            "fn needle() {{ let x = {}0{}; }}",
+            "(".repeat(150),
+            ")".repeat(150)
+        );
+        assert!(lookup(&deep).is_err());
+        write_rust(&file, &deep);
+        for value in [
+            notice_value(&scan_workspace(root, "needle").expect("scan")),
+            notice_value(&list_symbols_in_path(root, None).expect("list")),
+        ] {
+            assert_eq!(value["provider_omissions"], serde_json::json!({"rust":1}));
+            assert_eq!(
+                value["reasons"],
+                serde_json::json!(["provider_unavailable"])
+            );
+        }
     }
 
     #[test]

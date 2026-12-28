@@ -119,9 +119,21 @@ impl SymbolProvider for Provider {
         path: &Path,
         name: &str,
     ) -> Option<SymbolResult> {
-        self.guest(language)
-            .ok()?
-            .find_symbol(language, source, root, path, name)
+        self.try_find_symbol(language, source, root, path, name)
+            .ok()
+            .flatten()
+    }
+
+    fn try_find_symbol(
+        &mut self,
+        language: &str,
+        source: &str,
+        root: &Path,
+        path: &Path,
+        name: &str,
+    ) -> Result<Option<SymbolResult>, String> {
+        self.guest(language)?
+            .try_find_symbol(language, source, root, path, name)
     }
 
     fn find_references(

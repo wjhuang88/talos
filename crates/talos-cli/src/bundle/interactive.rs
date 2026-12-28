@@ -15,7 +15,7 @@ use talos_plugin::{
     signed::{
         Error, demand,
         discovery::{self, Evidence, Exclusion},
-        download::Language,
+        download::{DirectLanguage as Language, Language as SignedLanguage},
     },
 };
 use talos_text::{HighlightProvider, LanguageId};
@@ -86,7 +86,7 @@ impl Session {
             && let Some(package) = routes.bound_package(name)
         {
             bound = true;
-            let managed = routes.managed.iter().find(|b| b.language() == language);
+            let managed = routes.managed.iter().find(|b| b.language().name() == name);
             let available = managed.is_none_or(|b| b.recheck(|| !self.current()).is_ok())
                 && LanguageId::parse(name).is_some_and(|id| routes.context.supports(&id));
             let label = if discovery::is_display_label(package) {
@@ -130,31 +130,56 @@ impl Session {
             if builtin {
                 "Built-in support available. Keep using it by default.".to_owned()
             } else {
-                "No local route. Plain text or unavailable operations remain available as fallbacks.".to_owned()
+                "No local provider. Source stays plain text and symbol queries are unavailable."
+                    .to_owned()
             }
         };
-        let inspection = demand::inspect(
-            &self.root,
-            language,
-            &self.plugins.sources,
-            ResolutionLimits::default(),
-            || !self.current(),
-        )?;
-        let report = inspection.report;
+        let (report, managed_offer) = if let Some(signed) = SignedLanguage::from_name(name) {
+            let inspection = demand::inspect(
+                &self.root,
+                signed,
+                &self.plugins.sources,
+                ResolutionLimits::default(),
+                || !self.current(),
+            )?;
+            (inspection.report, inspection.offer)
+        } else {
+            // Direct-only targets have no signed catalog row. Still account
+            // for local exclusions, conflicting components and incomplete scans.
+            (
+                discovery::inspect(&self.root, Some(&self.plugins.sources), || !self.current()),
+                None,
+            )
+        };
         let id = language.id();
         let mut text = format!("{name}   /   {id}\n{route}\n");
+        let collision = report
+            .rows
+            .iter()
+            .any(|r| r.component_id.as_deref() == Some(id) && r.bundle_id.as_deref() != Some(id));
         let Some(row) = report
             .rows
             .iter()
             .find(|row| row.bundle_id.as_deref() == Some(id))
         else {
-            text.push_str("Unknown package state. Check /plugins.");
+            if language == Language::Go && !bound && !collision && report.issues.is_empty() {
+                return Ok(self.direct_offer(text, builtin));
+            }
+            if !bound {
+                text.push_str("Unknown or conflicting package state. Check /plugins.");
+            }
             return Ok((text, builtin, None));
         };
-        let collision = report
-            .rows
-            .iter()
-            .any(|r| r.component_id.as_deref() == Some(id) && r.bundle_id.as_deref() != Some(id));
+        // An unrecognized managed ID can also be a verified local package.
+        // Only the signed selector can authorize a managed language session.
+        if language == Language::Go {
+            text.push_str(match row.exclusion {
+                Some(Exclusion::Disabled) => "Disabled by local policy. Review talos bundle policy.",
+                Some(Exclusion::Removed) => "Removal recorded. Review talos bundle policy.",
+                None => "Managed Go entry found. Check /plugins and talos bundle list. Go supports direct downloads only.",
+            });
+            return Ok((text, builtin, None));
+        }
         let status = match (row.exclusion, row.evidence) {
             (Some(Exclusion::Disabled), _) => {
                 "Disabled by local policy. Review the exclusion with talos bundle policy."
@@ -173,7 +198,7 @@ impl Session {
             (_, Evidence::Verified) if row.eligible == Some(true) => {
                 let active = self.plugins.languages.as_ref().is_some_and(|routes| {
                     routes.managed.iter().any(|b| {
-                        b.language() == language
+                        b.language().name() == name
                             && b.is_active()
                             && Some(b.version()) == row.version.as_deref()
                     })
@@ -189,8 +214,7 @@ impl Session {
             _ => "Package unavailable or uncertain. Inspect /plugins and bundle status.",
         };
         text.push_str(status);
-        let offer = inspection
-            .offer
+        let offer = managed_offer
             .filter(|_| !bound)
             .map(|o| Offer::Managed(Box::new(o)));
         if !bound
@@ -203,12 +227,19 @@ impl Session {
             text.push_str(
                 "\nNo approved official package in the signed catalog. No network request.",
             );
-            if self.default_store {
-                text.push_str("\nA direct GitHub Release is available separately, without publisher verification.");
-                return Ok((text, builtin, Some(Offer::Direct)));
-            }
+            return Ok(self.direct_offer(text, builtin));
         }
         Ok((text, builtin, offer))
+    }
+
+    fn direct_offer(&self, mut text: String, builtin: bool) -> (String, bool, Option<Offer>) {
+        if !self.default_store {
+            return (text, builtin, None);
+        }
+        text.push_str(
+            "\nA direct GitHub Release is available separately, without publisher verification.",
+        );
+        (text, builtin, Some(Offer::Direct))
     }
 }
 
@@ -259,10 +290,10 @@ impl Dialog {
         let Offer::Managed(mut offer) = offer else {
             // A separate decision, never a retry after a failed signed request.
             let info = format!(
-                "Download {} {} from {}?\n{}\nThis replaces the direct {name} download and selects it for future sessions. The current session stays unchanged. Undo with talos bundle remove {name}.",
+                "{text}\nDownload {} {} from {}?\n{}\nThis replaces the direct {name} download and selects it for future sessions. The current session stays unchanged. Undo with talos bundle remove {name}.",
                 self.language.id(),
-                direct::VERSION,
-                self.language.github_base(direct::VERSION)?,
+                self.language.version(),
+                self.language.github_base(self.language.version())?,
                 direct::NOTICE
             );
             if self.ask(info, vec![Choice::Install])? != Choice::Install {
@@ -279,7 +310,7 @@ impl Dialog {
                 ) {
                     Ok(()) => format!(
                         "Added {name} {}. Start a new session to use it.",
-                        direct::VERSION
+                        self.language.version()
                     ),
                     Err(_) => format!(
                         "Direct {name} download stopped. No selection changed. Check talos bundle list and retry with talos bundle add {name}."
@@ -408,7 +439,7 @@ pub(crate) fn handler(route: watch::Sender<Sender>) -> impl FnMut(&str, bool) ->
     move |name, retry| {
         let Some(language) = Language::from_name(name) else {
             return unavailable(
-                "Use /language rust or /language python. Add retry to revisit a skipped choice.",
+                "Use /language rust, /language python or /language go. Add retry to revisit a skipped choice.",
             );
         };
         let origin = route.borrow().clone();

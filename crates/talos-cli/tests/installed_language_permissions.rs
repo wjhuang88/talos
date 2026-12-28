@@ -56,10 +56,15 @@ async fn installed_language_tool_obeys_production_agent_deny() {
             .expect("provide real packaged Bundles for plugin-acceptance"),
     );
     let temp = tempfile::tempdir().expect("test directory");
-    for (language, extension, source) in [
+    let mut cases = vec![
         ("rust", "rs", "fn acceptance_symbol() {}"),
         ("python", "py", "def acceptance_symbol():\n    pass\n"),
-    ] {
+    ];
+    // The standalone development-directory check still accepts a preview pair.
+    if std::env::var_os("TALOS_DIRECT_TEST_ROOT").is_some() {
+        cases.push(("go", "go", "package demo\nfunc acceptance_symbol() {}\n"));
+    }
+    for (language, extension, source) in cases {
         let package = temp.path().join(format!("package-{language}"));
         install_bundle(&bundles.join(language), &package).expect("verified install");
         let mut lifecycle =

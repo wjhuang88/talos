@@ -48,6 +48,7 @@ fn text_and_json_agree_on_build_capabilities() -> anyhow::Result<()> {
         let download = match info.id {
             "rust" => Some("talos-language-rust"),
             "python" => Some("talos-language-python"),
+            "go" => Some("talos-language-go"),
             _ => None,
         };
         let builtin = info.builtin_support();

@@ -59,6 +59,7 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
     }
     for name in [
         "other",
+        "go",
         "rs",
         "py",
         ".py",
@@ -80,5 +81,36 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         assert_eq!(rejected.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&rejected.stderr).contains("choose rust or python"));
     }
+    for name in ["golang", ".go", "Go", "go ", "talos-language-go"] {
+        for action in ["add", "remove"] {
+            let rejected = run(&["bundle", action, name]);
+            assert_eq!(rejected.status.code(), Some(2));
+        }
+    }
+    for name in ["rust", "python"] {
+        let rejected = run(&["bundle", "add", name, "--from-file", "other.tbnd"]);
+        assert!(!rejected.status.success());
+        assert!(String::from_utf8_lossy(&rejected.stderr).contains("--from-file requires go"));
+    }
+    assert_eq!(run(&["bundle", "session", "go"]).status.code(), Some(2));
     assert!(!home.join(".talos").exists());
+}
+
+#[test]
+fn direct_release_does_not_expand_the_signed_selector() {
+    use talos_plugin::signed::download::{DirectLanguage, Language};
+
+    // Keep this match exhaustive for downstream signed clients.
+    for signed in [Language::Rust, Language::Python] {
+        let name = match signed {
+            Language::Rust => "rust",
+            Language::Python => "python",
+        };
+        let direct = DirectLanguage::from_name(name).expect("preview");
+        assert_eq!(direct.id(), signed.id());
+        assert_eq!(direct.version(), "0.3.0");
+    }
+    assert_eq!(Language::from_name("go"), None);
+    assert_eq!(DirectLanguage::from_name("go"), Some(DirectLanguage::Go));
+    assert_eq!(DirectLanguage::Go.version(), "0.1.0");
 }
