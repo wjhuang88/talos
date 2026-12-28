@@ -1602,7 +1602,9 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Replaces the default Talos identity/system prompt.
+    /// Replaces the Talos identity, including its default task guidance.
+    /// The selected tool protocol is included even when the identity omits
+    /// `{{tool_protocol_hint}}`. Tool guidance and runtime context remain.
     ///
     /// This is intended for embedders that reuse the runtime in a product with
     /// its own identity. Use [`RuntimeBuilder::append_prompt`] when the default
@@ -5642,8 +5644,7 @@ mod tests {
                     } else {
                         "Permission denied: approval required but no resolver is configured"
                     };
-                    let guidance = "\n\n[Analyze the error above and try a different approach.]";
-                    assert_eq!(results[0].content, format!("{expected}{guidance}"));
+                    assert_eq!(results[0].content, expected);
                     assert!(!results[0].content.contains("recorded:"));
                 }
                 assert!(
@@ -7977,6 +7978,13 @@ mod tests {
             TurnCompletionStatus::Success { final_text, .. } => {
                 assert!(final_text.contains("You are Obei Buddy"));
                 assert!(final_text.contains("Answer in concise business Chinese."));
+                assert_eq!(
+                    final_text.matches("Native tool calling is enabled").count(),
+                    1
+                );
+                assert_eq!(final_text.matches("# Runtime Context").count(), 1);
+                assert!(final_text.contains("Respect denials"));
+                assert!(!final_text.contains("# Notebook"));
                 assert!(
                     !final_text.contains("You are Talos, an AI coding assistant"),
                     "custom prompt should replace the default Talos identity"

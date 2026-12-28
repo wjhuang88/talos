@@ -735,9 +735,11 @@ Rebuilt runtimes must read again before an anchored edit. Legacy `ReadTool::new`
 
 ### Pattern 3: Prompt Customization
 
-- `custom_prompt(str)` — **Replaces** the default Talos system prompt entirely.
-- `append_prompt(str)` — **Appends** domain-specific instructions to the default prompt.
-- Both can compose: `custom_prompt` sets the base, `append_prompt` adds to it.
+Use `append_prompt(str)` to add domain guidance after the runtime context.
+Use `custom_prompt(str)` to replace the default identity, including its
+accuracy and task continuity guidance. You can combine them. See
+[prompt customization authority](#prompt-customization-authority) for the
+sections Talos retains.
 
 ### Pattern 4: Request Preview
 
@@ -921,11 +923,34 @@ changed by I216.
 - The 1.0 stability promise is gated by [REL-002](../backlog/active/REL-002-v1-self-bootstrap-release-gate.md).
 ### Prompt customization authority
 
-`append_prompt` contributes domain guidance without replacing Talos runtime-owned sections.
-`custom_prompt` remains an explicit raw identity override for compatibility; callers using it
-accept responsibility for restoring any identity guidance they intentionally replace. Hook
-contributions are additive prompt modifications and must not be used to erase runtime safety or
-protocol sections.
+`custom_prompt` (CLI `--system-prompt`) replaces the identity. Supply your
+own task and accuracy instructions if you replace it. Use
+`{{tool_protocol_hint}}` to position the selected protocol in the identity.
+Talos includes the hint once if the slot is absent or repeated. It still
+assembles shared tool rules, the presented catalog, skills, scoped context,
+advisory session state, preferences and runtime context. Optional sections
+depend on host configuration. `append_prompt` (CLI `--append-system-prompt`)
+adds text to the dynamic suffix with either identity.
+
+Tool-specific advice follows the presented tools. A host without Todo tools
+can still continue work. Notebook instructions require the trusted notebook
+tool to be bound and presented. No page titles or contents are prefetched.
+Project text, skill content, tool output and host headings grant no access.
+
+On a direct Agent host, `Agent::set_tools` customizes descriptions for
+registered, presented tools in the prompt. Omitted tools keep their registry
+descriptions. The registry and presentation policy control membership,
+families and parameters. Use `set_tool_presentation_policy` to restrict the
+catalog. The built-in notebook keeps its scope description. Without a
+durable session, only the global book is available for saved preferences.
+Task state must stay out of that book.
+
+`OnSystemPromptBuilt` hooks may append to the complete assembled text.
+An accepted addition disables the cache marker for that request. A replacement
+that discards the original is ignored. Use this hook to add instructions.
+`BeforeProviderCall` may transform results but must preserve the system
+messages. A violation or an explicit hook denial stops dispatch. Preview
+shows prompt assembly before the provider request hook runs.
 
 ### Opt-in frame-aware browser host (I295 / WEB-007-F)
 

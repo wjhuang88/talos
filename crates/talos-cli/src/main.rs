@@ -260,7 +260,10 @@ pub(crate) struct Cli {
     )]
     limit: usize,
 
-    #[arg(long, help = "Override the default system prompt entirely.")]
+    #[arg(
+        long,
+        help = "Replace the default identity and task guidance. Keep the runtime context and tool protocol."
+    )]
     system_prompt: Option<String>,
 
     #[arg(long, help = "Append additional instructions to the system prompt.")]

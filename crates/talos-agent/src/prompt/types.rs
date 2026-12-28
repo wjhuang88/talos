@@ -3,13 +3,16 @@ use talos_core::tool::ToolFamily;
 
 /// A description of a tool for inclusion in the system prompt.
 ///
-/// Contains only the name and human-readable description, without the full
-/// JSON Schema parameters. This is sufficient for the system prompt context.
+/// The builder renders a summary of the parameter schema in the catalog.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ToolDescription {
+    /// Exact tool name used for dispatch.
     pub name: String,
+    /// Human-readable description displayed in the system prompt.
     pub description: String,
+    /// JSON Schema for the tool's arguments.
     pub parameters: serde_json::Value,
+    /// Presentation group used for stable catalog ordering.
     pub family: ToolFamily,
 }
 

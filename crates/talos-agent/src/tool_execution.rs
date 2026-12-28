@@ -525,7 +525,7 @@ impl Agent {
                 } else {
                     format!("\n\n{advice}")
                 };
-            } else {
+            } else if !failures.access_refused() {
                 suffix.push_str("\n\n[Analyze the error above and try a different approach.]");
             }
         } else if !protected

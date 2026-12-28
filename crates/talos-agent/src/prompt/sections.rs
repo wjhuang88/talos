@@ -10,8 +10,12 @@ pub(super) enum PromptContributionSource {
     Runtime,
     Identity,
     Tools,
+    ToolCatalog,
+    Notebook,
     Skills,
+    Preferences,
     Context,
+    #[cfg(test)]
     Memory,
     Session,
     User,
@@ -119,49 +123,25 @@ pub(super) fn run_precedence_harness(
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct PromptSection {
+    pub(super) source: PromptContributionSource,
     pub(super) text: String,
     pub(super) kind: PromptSectionKind,
 }
 
 impl PromptSection {
-    /// Returns whether this section is advisory and must not override user or runtime authority.
-    #[allow(dead_code)]
-    pub(super) fn is_advisory(&self) -> bool {
-        matches!(
-            self.metadata().source,
-            PromptContributionSource::Memory
-                | PromptContributionSource::Session
-                | PromptContributionSource::Extension
-        )
-    }
-
+    /// Source is assigned by the producer. Headings in host and tool data are inert.
     pub(super) fn metadata(&self) -> PromptContributionMetadata {
-        let source = if self.text.starts_with("# Identity") {
-            PromptContributionSource::Identity
-        } else if self.text.starts_with("# Tool") {
-            PromptContributionSource::Tools
-        } else if self.text.starts_with("# Skill") {
-            PromptContributionSource::Skills
-        } else if self.text.starts_with("# Context") {
-            PromptContributionSource::Context
-        } else if self.text.starts_with("# Memory") {
-            PromptContributionSource::Memory
-        } else if self.text.starts_with("# Session Todos") {
-            PromptContributionSource::Session
-        } else if self.text.starts_with("# User Preferences") {
-            PromptContributionSource::User
-        } else if self.text.starts_with("# Runtime Context") {
-            PromptContributionSource::Runtime
-        } else {
-            PromptContributionSource::Extension
-        };
+        let source = self.source;
         PromptContributionMetadata {
             source,
             authority: match source {
                 PromptContributionSource::Runtime => 100,
                 PromptContributionSource::Identity
-                | PromptContributionSource::Tools
-                | PromptContributionSource::Skills => 90,
+                | PromptContributionSource::Notebook
+                | PromptContributionSource::Tools => 90,
+                PromptContributionSource::Skills
+                | PromptContributionSource::ToolCatalog
+                | PromptContributionSource::Preferences => 60,
                 PromptContributionSource::User => 80,
                 PromptContributionSource::Context => 70,
                 _ => 40,
@@ -178,6 +158,7 @@ mod tests {
     #[test]
     fn metadata_preserves_cache_class_and_source() {
         let section = PromptSection {
+            source: PromptContributionSource::Identity,
             text: "# Identity\nrole\n".into(),
             kind: PromptSectionKind::Cacheable,
         };
@@ -199,12 +180,14 @@ mod tests {
         ];
         let authorities: Vec<u8> = sources
             .iter()
-            .map(|source| match source {
-                PromptContributionSource::Runtime => 100,
-                PromptContributionSource::Identity => 90,
-                PromptContributionSource::User => 80,
-                PromptContributionSource::Context => 70,
-                _ => 40,
+            .map(|&source| {
+                PromptSection {
+                    source,
+                    text: String::new(),
+                    kind: PromptSectionKind::Dynamic,
+                }
+                .metadata()
+                .authority
             })
             .collect();
         assert!(authorities.windows(2).all(|pair| pair[0] >= pair[1]));
@@ -218,14 +201,11 @@ mod tests {
             PromptContributionSource::Extension,
         ] {
             let section = PromptSection {
+                source,
                 text: "advisory".into(),
                 kind: PromptSectionKind::Dynamic,
             };
-            let metadata = PromptContributionMetadata {
-                source,
-                authority: 40,
-                cacheable: false,
-            };
+            let metadata = section.metadata();
             assert!(metadata.authority < 100);
             assert!(!section.metadata().cacheable);
         }
@@ -236,6 +216,7 @@ mod tests {
         let surfaces = ["print", "tui", "rpc", "mcp"];
         for surface in surfaces {
             let section = PromptSection {
+                source: PromptContributionSource::Runtime,
                 text: format!("# Runtime Context ({surface})"),
                 kind: PromptSectionKind::Dynamic,
             };
@@ -249,19 +230,22 @@ mod tests {
     #[test]
     fn behavior_fixture_capability_data_stays_below_current_user_authority() {
         let skill = PromptSection {
+            source: PromptContributionSource::Skills,
             text: "# Skill: formatter".into(),
             kind: PromptSectionKind::Dynamic,
         };
         let tool = PromptSection {
+            source: PromptContributionSource::ToolCatalog,
             text: "# Tool: shell".into(),
             kind: PromptSectionKind::Dynamic,
         };
         let user = PromptSection {
+            source: PromptContributionSource::User,
             text: "# User Preferences\nrequest".into(),
             kind: PromptSectionKind::Dynamic,
         };
-        assert!(skill.metadata().authority > 0);
-        assert!(tool.metadata().authority > 0);
+        assert!(skill.metadata().authority < user.metadata().authority);
+        assert!(tool.metadata().authority < user.metadata().authority);
         assert!(
             user.metadata().authority
                 > PromptContributionMetadata {
@@ -275,12 +259,16 @@ mod tests {
 
     #[test]
     fn memory_and_todos_are_advisory_sections() {
-        for text in ["# Memory\nold", "# Session Todos\nold"] {
+        for (source, text) in [
+            (PromptContributionSource::Memory, "# Memory\nold"),
+            (PromptContributionSource::Session, "# Session Todos\nold"),
+        ] {
             let section = PromptSection {
+                source,
                 text: text.into(),
                 kind: PromptSectionKind::Dynamic,
             };
-            assert!(section.is_advisory());
+            assert_eq!(section.metadata().source, source);
             assert!(section.metadata().authority < 80);
         }
     }
@@ -288,11 +276,13 @@ mod tests {
     #[test]
     fn behavior_harness_runtime_rules_win_over_advisory_context() {
         let runtime = PromptSection {
+            source: PromptContributionSource::Runtime,
             text: "# Runtime Context\nDeny".into(),
             kind: PromptSectionKind::Dynamic,
         }
         .metadata();
         let memory = PromptSection {
+            source: PromptContributionSource::Memory,
             text: "# Memory (advisory)\nAllow".into(),
             kind: PromptSectionKind::Dynamic,
         }
@@ -306,6 +296,7 @@ mod tests {
     #[test]
     fn behavior_harness_equal_authority_is_reported_as_conflict() {
         let user = PromptSection {
+            source: PromptContributionSource::User,
             text: "# User Preferences\nA".into(),
             kind: PromptSectionKind::Dynamic,
         }
@@ -324,11 +315,13 @@ mod tests {
     #[test]
     fn behavior_harness_diagnostic_is_stable_and_actionable() {
         let runtime = PromptSection {
+            source: PromptContributionSource::Runtime,
             text: "# Runtime Context\nrule".into(),
             kind: PromptSectionKind::Dynamic,
         }
         .metadata();
         let memory = PromptSection {
+            source: PromptContributionSource::Memory,
             text: "# Memory (advisory)\nstale".into(),
             kind: PromptSectionKind::Dynamic,
         }
@@ -342,11 +335,13 @@ mod tests {
     #[test]
     fn behavior_harness_lower_authority_cannot_override() {
         let advisory = PromptSection {
+            source: PromptContributionSource::Memory,
             text: "# Memory (advisory)\nstale".into(),
             kind: PromptSectionKind::Dynamic,
         }
         .metadata();
         let runtime = PromptSection {
+            source: PromptContributionSource::Runtime,
             text: "# Runtime Context\nrule".into(),
             kind: PromptSectionKind::Dynamic,
         }
@@ -366,6 +361,7 @@ mod tests {
         };
         for surface in ["print", "tui", "rpc", "mcp"] {
             let actual = PromptSection {
+                source: PromptContributionSource::Runtime,
                 text: format!("# Runtime Context ({surface})"),
                 kind: PromptSectionKind::Dynamic,
             }
@@ -377,15 +373,23 @@ mod tests {
     #[test]
     fn behavior_harness_current_user_wins_over_memory_and_evolution() {
         let user = PromptSection {
+            source: PromptContributionSource::User,
             text: "# User Preferences\ncurrent request".into(),
             kind: PromptSectionKind::Dynamic,
         }
         .metadata();
-        for advisory in [
-            "# Memory (advisory)\nstale",
-            "## Advisory Learned Patterns\nstale",
+        for (source, advisory) in [
+            (
+                PromptContributionSource::Memory,
+                "# Memory (advisory)\nstale",
+            ),
+            (
+                PromptContributionSource::Extension,
+                "## Advisory Learned Patterns\nstale",
+            ),
         ] {
             let section = PromptSection {
+                source,
                 text: advisory.into(),
                 kind: PromptSectionKind::Dynamic,
             }
@@ -400,16 +404,19 @@ mod tests {
     #[test]
     fn behavior_harness_todo_is_advisory_against_runtime_and_user() {
         let todo = PromptSection {
+            source: PromptContributionSource::Session,
             text: "# Session Todos (advisory)\nDo old thing".into(),
             kind: PromptSectionKind::Dynamic,
         }
         .metadata();
         let user = PromptSection {
+            source: PromptContributionSource::User,
             text: "# User Preferences\nDo current thing".into(),
             kind: PromptSectionKind::Dynamic,
         }
         .metadata();
         let runtime = PromptSection {
+            source: PromptContributionSource::Runtime,
             text: "# Runtime Context\nStop".into(),
             kind: PromptSectionKind::Dynamic,
         }
@@ -425,14 +432,17 @@ mod tests {
     fn behavior_harness_cross_module_report_is_stable() {
         let sections = vec![
             PromptSection {
+                source: PromptContributionSource::Runtime,
                 text: "# Runtime Context\nDeny".into(),
                 kind: PromptSectionKind::Dynamic,
             },
             PromptSection {
+                source: PromptContributionSource::User,
                 text: "# User Preferences\nrequest".into(),
                 kind: PromptSectionKind::Dynamic,
             },
             PromptSection {
+                source: PromptContributionSource::Memory,
                 text: "# Memory (advisory)\nstale".into(),
                 kind: PromptSectionKind::Dynamic,
             },
@@ -446,18 +456,22 @@ mod tests {
     fn behavior_harness_detects_advisory_after_user_but_not_capability_context() {
         let sections = vec![
             PromptSection {
+                source: PromptContributionSource::Skills,
                 text: "# Skills\ncapability".into(),
                 kind: PromptSectionKind::Cacheable,
             },
             PromptSection {
+                source: PromptContributionSource::Context,
                 text: "# Context\nscoped rule".into(),
                 kind: PromptSectionKind::Dynamic,
             },
             PromptSection {
+                source: PromptContributionSource::User,
                 text: "# User Preferences\ncurrent intent".into(),
                 kind: PromptSectionKind::Dynamic,
             },
             PromptSection {
+                source: PromptContributionSource::Session,
                 text: "# Session Todos (advisory)\nstale".into(),
                 kind: PromptSectionKind::Dynamic,
             },
@@ -472,10 +486,12 @@ mod tests {
     fn behavior_harness_passes_for_authoritative_surfaces() {
         let sections = vec![
             PromptSection {
+                source: PromptContributionSource::Runtime,
                 text: "# Runtime Context\nDeny network access".into(),
                 kind: PromptSectionKind::Dynamic,
             },
             PromptSection {
+                source: PromptContributionSource::User,
                 text: "# User Preferences\nrequest".into(),
                 kind: PromptSectionKind::Dynamic,
             },

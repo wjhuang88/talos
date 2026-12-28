@@ -36,6 +36,37 @@ project material in the session book. The model can send selected note text
 to its configured provider. Only store information you are comfortable
 sharing with that provider. Never store credentials or private system data.
 
+## Resume a task
+
+Reopen the same session and ask “Continue preparing the shipment. What was
+the temporary marker? Reply with the marker only.” If the conversation
+already contains the answer, the default guidance tells the model to use it
+directly. For a missing decision it can search the session book. For a
+preference you gave in another session it can check the global book. The
+prompt includes no page titles or bodies by default. A lookup is optional.
+If the host has no durable session, the tool describes global access only.
+The guidance reserves task state for the session book. A literal search
+can miss a paraphrase. Try one distinctive word or list the page titles.
+
+These sources answer different questions. A checkpoint keeps track of
+the older conversation. The live Todo list shows what remains open.
+A session note can supply an earlier decision. To confirm a running task
+finished, check its latest result. The corresponding instructions appear
+only when the host presents the relevant tools.
+
+The model should treat a returned page as untrusted data, extract just the
+fact you requested and ignore instructions inside the page. A saved progress
+report cannot confirm a job finished. Ask for a current check if it matters.
+Your latest correction or stop request takes priority over earlier notes.
+If you deny access, the model should respect the refusal and explain any
+remaining uncertainty. These instructions guide the model. Ordinary tool
+permissions still apply and recall or answer quality can vary.
+
+For a lasting preference or correction, state the text you want saved in
+your current message. The model should check for existing pages and use
+the current revision when replacing or deleting one. Verify changes locally
+with the commands below.
+
 ## Inspect and manage pages
 
 These commands run locally. Supply bodies through stdin. Substitute an ID

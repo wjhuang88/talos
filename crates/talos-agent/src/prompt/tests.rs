@@ -619,20 +619,11 @@ fn test_identity_prompt_contains_accuracy_discipline() {
 }
 
 #[test]
-fn test_identity_prompt_covers_proactive_todo_planning() {
-    // Regression: identity.txt previously only covered todo_create on
-    // mid-task interruption, with no trigger for a fresh complex task.
-    assert!(DEFAULT_IDENTITY.contains("3 or more distinct steps"));
-    assert!(DEFAULT_IDENTITY.contains("Skip todo tracking"));
-    assert!(DEFAULT_IDENTITY.contains("in_progress"));
-    assert!(DEFAULT_IDENTITY.contains("todo_query"));
-    assert!(DEFAULT_IDENTITY.contains("do not batch completions"));
-}
-
-#[test]
-fn test_identity_prompt_still_covers_task_interruption() {
+fn task_interruption_follows_the_current_request_without_requiring_tools() {
     assert!(DEFAULT_IDENTITY.contains("Task Interruption"));
-    assert!(DEFAULT_IDENTITY.contains("context drift"));
+    assert!(DEFAULT_IDENTITY.contains("redirect or stop"));
+    assert!(DEFAULT_IDENTITY.contains("without abandoning the task"));
+    assert!(!DEFAULT_IDENTITY.contains("todo_"));
 }
 
 #[test]
@@ -693,7 +684,8 @@ fn notebook_guidance_is_static_and_requires_discovery() {
     assert!(!bound.build_stable_prefix().contains(MEMORY_PROMPT));
     let bound = bound.with_notebook_binding(true);
     assert!(bound.build_stable_prefix().contains(MEMORY_PROMPT));
-    assert!(!bound.build_dynamic_suffix().contains("# Memory"));
+    assert!(!bound.build_dynamic_suffix().contains("# Notebook"));
+    assert!(!bound.build_dynamic_suffix().contains(MEMORY_PROMPT));
 }
 
 #[test]
