@@ -709,6 +709,14 @@ The feature is not a coding preset: it selects tool instances only. Approval, pe
 sandbox selection, and caller overrides remain runtime concerns. The existing
 `RuntimePreset::coding()` and `SandboxFallbackPolicy` provide separate composition controls.
 
+The SDK’s `shared-composition`, `language-provider` and `managed-languages` features retain
+native Go. The CLI uses the internal `tool-composition` feature to construct the same tool
+groups without enabling the SDK’s native Go option. Building both hosts together can
+unify their grammar features. The SDK does not load a CLI direct download or inherit
+consent from that profile. See [Go builds](LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds)
+and the [directory query contract](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results)
+for the additive provider lookup and partial results.
+
 For the Talos snapshot-aware file-tool set, construct one shared registry-backed group and register
 all four tools so writes and deletes invalidate read snapshots consistently:
 

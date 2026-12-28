@@ -651,7 +651,7 @@ impl RuntimeFinalizer for BackgroundJobsRuntimeFinalizer {
     }
 }
 
-#[cfg(feature = "shared-composition")]
+#[cfg(feature = "tool-composition")]
 #[doc(hidden)]
 pub mod composition;
 

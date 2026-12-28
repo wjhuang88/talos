@@ -4,7 +4,9 @@ use std::{
     net::{IpAddr, SocketAddr, ToSocketAddrs},
     time::Duration,
 };
-use talos_plugin::signed::{Error, download::Language};
+#[cfg(test)]
+use talos_plugin::signed::download::Language;
+use talos_plugin::signed::{Error, download::DirectLanguage};
 use tokio::sync::oneshot;
 
 mod github;
@@ -52,14 +54,14 @@ impl Client {
     pub(super) fn configure(
         &mut self,
         (primary, alternate): (&str, Option<&str>),
-        language: Language,
+        language: impl Into<DirectLanguage>,
         release: &str,
     ) -> Result<(), Error> {
         if let Some(site) = alternate {
             return self.allow_mirror(primary, site);
         }
         if Self::endpoint(primary)?.domain() == Some("github.com") {
-            let expected = language.github_base(release)?;
+            let expected = language.into().github_base(release)?;
             if primary != expected {
                 return Err(Error::Endpoint);
             }

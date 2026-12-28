@@ -89,7 +89,10 @@ fn inventory_is_unique_and_consistent_with_lookups() {
             let provider = talos_text::BuiltinHighlighter::symbol_only();
             let id = LanguageId::parse(info.id).expect("canonical");
             assert_eq!(support.grammar_available, provider.supports(&id));
-            assert_eq!(support.grammar_available, info.id != "yaml");
+            assert_eq!(
+                support.grammar_available,
+                info.id != "yaml" && (info.id != "go" || cfg!(feature = "builtin-go"))
+            );
             if support.grammar_available {
                 assert_eq!(
                     support.operations,
@@ -131,11 +134,14 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         let imports = provider.list_imports(id, source, path);
         let refs = provider.find_references(id, source, path, "sample");
         let def = provider.find_symbol(id, source, Path::new(""), path, "sample");
-        if id == "yaml" {
+        let lookup = provider.try_find_symbol(id, source, Path::new(""), path, "sample");
+        if id == "yaml" || (id == "go" && !cfg!(feature = "builtin-go")) {
+            assert!(lookup.is_err());
             assert_eq!(highlights, HighlightResult::PlainText);
             assert!(symbols.is_err() && imports.is_err() && refs.is_err() && def.is_none());
             continue;
         }
+        assert_eq!(lookup.expect("available").is_some(), def.is_some());
         assert!(matches!(highlights, HighlightResult::Spans(_)));
         let outline = symbols.expect("outline");
         assert!(imports.is_ok() && refs.is_ok());

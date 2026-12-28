@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-28 - Check grammar features on the shipped binary
+
+- [I425](docs/iterations/I425-go.md#c-build-and-recovery-controls) removed native Go
+  from the standalone CLI. A workspace build still reported it because Desktop
+  enabled the compatibility grammar on their shared text dependency.
+- Compare `cargo tree --locked -e normal -p talos-cli` with the workspace tree.
+  [The host check](scripts/validate_language_plugins.sh) builds the CLI alone
+  and verifies the executable’s grammar and download columns before installation.
+
 ## 2026-12-28 - Preserve embedded prompt bytes on checkout
 
 - The [I422 Windows Desktop test](docs/iterations/I422-system-prompt.md#windows-checkout-correction)
@@ -571,6 +580,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Check grammar features on the shipped binary](#2026-12-28---check-grammar-features-on-the-shipped-binary) (I425).
 
 - [Verify the prompt at dispatch](#2026-12-28---verify-the-prompt-at-dispatch) (I422).
 

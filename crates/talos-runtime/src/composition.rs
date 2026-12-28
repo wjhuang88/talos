@@ -74,7 +74,6 @@ pub fn contribution_groups_with_search(
 }
 
 /// Selects shared contributions with an optional directory capability for new-file creation.
-#[cfg(feature = "shared-composition")]
 pub fn contribution_groups_with_capability(
     profile: SharedToolProfile,
     workspace_root: PathBuf,
@@ -84,7 +83,6 @@ pub fn contribution_groups_with_capability(
 }
 
 /// Build contributions with one shared language provider for symbol consumers.
-#[cfg(feature = "shared-composition")]
 pub fn contribution_groups_with_language_provider(
     profile: SharedToolProfile,
     workspace_root: PathBuf,
@@ -102,7 +100,6 @@ pub fn contribution_groups_with_language_provider(
 }
 
 /// Build contributions with one shared language provider and explicit protected-search intent.
-#[cfg(feature = "shared-composition")]
 pub fn contribution_groups_with_language_provider_and_search(
     profile: SharedToolProfile,
     workspace_root: PathBuf,
@@ -180,7 +177,6 @@ fn flatten(groups: SharedToolContributions) -> Vec<ToolContribution> {
 }
 
 /// Builds shared contributions with an optional atomic-create capability.
-#[cfg(feature = "shared-composition")]
 #[must_use]
 pub fn tool_contributions_with_capability(
     profile: SharedToolProfile,

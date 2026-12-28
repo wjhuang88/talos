@@ -51,20 +51,13 @@ impl Language {
 
     /// Stable Bundle ID and expected sole component ID.
     pub fn id(self) -> &'static str {
-        match self {
-            Self::Rust => "talos-language-rust",
-            Self::Python => "talos-language-python",
-        }
+        DirectLanguage::from(self).id()
     }
 
     /// Stable GitHub Releases asset base for an exact numeric tag (ADR-138).
     /// This identifies a location only. Authenticate the publisher separately.
     pub fn github_base(self, version: &str) -> Result<String> {
-        super::target::version(version)?;
-        Ok(format!(
-            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-{}-v{version}/",
-            self.id()
-        ))
+        DirectLanguage::from(self).github_base(version)
     }
 
     pub(super) fn for_id(id: &str) -> Result<Self> {
@@ -76,10 +69,94 @@ impl Language {
 
     /// Canonical language name accepted by the download and session commands.
     pub fn name(self) -> &'static str {
+        DirectLanguage::from(self).name()
+    }
+}
+
+/// Exact direct release targets (ADR-153 and ADR-163). A direct installation
+/// does not create a signed selection or grant publisher trust.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DirectLanguage {
+    /// The Rust preview.
+    Rust,
+    /// The Python preview.
+    Python,
+    /// The Go release.
+    Go,
+}
+
+impl From<Language> for DirectLanguage {
+    fn from(value: Language) -> Self {
+        match value {
+            Language::Rust => Self::Rust,
+            Language::Python => Self::Python,
+        }
+    }
+}
+
+impl DirectLanguage {
+    /// Direct targets in local inventory order.
+    pub const ALL: &'static [Self] = &[Self::Rust, Self::Python, Self::Go];
+
+    /// Match a canonical download name without accepting aliases.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|lang| lang.name() == name)
+    }
+
+    /// Canonical language name for the single guest.
+    pub fn name(self) -> &'static str {
         match self {
             Self::Rust => "rust",
             Self::Python => "python",
+            Self::Go => "go",
         }
+    }
+
+    /// Exact GitHub Release file name and byte count. A digest prefix is part
+    /// of the name. Callers still need to verify the actual bytes.
+    pub fn asset(self) -> (&'static str, usize) {
+        match self {
+            Self::Rust => (
+                "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd",
+                535_922,
+            ),
+            Self::Python => (
+                "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd",
+                430_942,
+            ),
+            Self::Go => (
+                "da56be8159a8bdb2d9bc273544754336ab37d5d48685703b75f3e3f08c78b4f2.talos-language-go-0.1.0-portable.tbnd",
+                390_781,
+            ),
+        }
+    }
+
+    /// Version offered by the direct installer. Never resolve a moving tag.
+    pub const fn version(self) -> &'static str {
+        match self {
+            Self::Rust | Self::Python => "0.3.0",
+            Self::Go => "0.1.0",
+        }
+    }
+
+    /// Stable Bundle ID and expected sole component ID.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Rust => "talos-language-rust",
+            Self::Python => "talos-language-python",
+            Self::Go => "talos-language-go",
+        }
+    }
+
+    /// Stable GitHub Releases asset base for an exact numeric tag (ADR-138).
+    /// This identifies a location only. Authenticate the publisher separately.
+    pub fn github_base(self, version: &str) -> Result<String> {
+        super::target::version(version)?;
+        Ok(format!(
+            "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-{}-v{version}/",
+            self.id()
+        ))
     }
 }
 

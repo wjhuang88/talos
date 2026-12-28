@@ -59,10 +59,10 @@ pub(crate) fn menu_item() -> crate::panel_state::PanelItem {
     use crate::panel_state::{PanelItem, PanelItemAction};
     PanelItem {
         label: "/language".into(),
-        description: "Check rust or python locally in this session".into(),
+        description: "Check rust, python or go locally in this session".into(),
         action: PanelItemAction::SlashCommand {
             command: "/language".into(),
-            arg_hint: Some("rust|python [retry]".into()),
+            arg_hint: Some("rust|python|go [retry]".into()),
             execution_mode: talos_conversation::CommandExecutionMode::RequireInput,
         },
         is_current: false,

@@ -2,19 +2,44 @@
 
 ## Add a GitHub Release
 
-Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) or a current source build. Run just the command for the language you want, or both for a mixed project. No model setup is necessary.
+For Go, [build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds). Run `talos diagnostics languages` and check that the `language.go` row names `talos-language-go`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) already has native Go and supports direct installation of Rust and Python only.
+
+Choose the language you need. Each `add` downloads one portable archive. No model setup is necessary.
 
 ```sh
-talos bundle add rust
-talos bundle add python
+talos bundle add go
 talos bundle list
 ```
 
-Each command downloads one portable `.tbnd` from the [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) or [Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0) 0.3.0 GitHub Release. Talos uses HTTPS, allows one bounded GitHub asset redirect, checks size, package identity, version, contents and the WASM ABI, then replaces that language's file atomically. If the transfer or check fails the previous file stays in place. No key, separate metadata, mirror, external downloader or interpreter is needed. The prebuilt v0.12.0-preview.2 only supports the earlier signed path.
+| Command | Release | When to use it |
+|---|---|---|
+| `talos bundle add go` | [Go 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-go-v0.1.0) | Restore Go highlighting and syntax queries in the standalone CLI and TUI. |
+| `talos bundle add rust` | [Rust 0.3.0 preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) | Select the Rust guest in place of the built-in. |
+| `talos bundle add python` | [Python 0.3.0 preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0) | Select the Python guest in place of the built-in. |
 
-**No publisher verification.** Use this path only if you accept GitHub delivery and control your local profile. Another valid module could be supplied if either is compromised. There is no signed expiry, withdrawal check or automatic update on this path. A guest receives matching source for highlighting and symbol queries. The isolated module has no host imports. Tool permissions still apply. This command cannot install or run native programs.
+**No publisher verification.** Use direct releases only if you trust the delivery source and control the local profile. A selected WASM guest can process matching source across projects. It has no host imports. Tool permissions still apply. The direct path has no signed expiry, withdrawal check or automatic update.
 
-Start a new CLI or TUI session. Talos reads the selected files offline and initializes each guest on its first matching call. Use `/plugins` to inspect the session. Existing sessions keep the bytes they started with. See [offline management](LOCAL-BUNDLES.md#direct-language-downloads) for bypass, priorities, exclusions and removal.
+Talos uses HTTPS, allows one bounded GitHub asset redirect, checks size, package identity, version, contents and ABI, then replaces that language’s file atomically. Go also requires the exact archive and module digests below. Rust and Python retain their preview checks, so a different valid module could be supplied if the source or profile were compromised. A failed transfer or check preserves the previous file.
+
+Start a new CLI or TUI session. Talos reads the files offline and initializes each guest on its first matching call. Inspect the session with `/plugins`. Existing sessions keep their checked bytes. See [local management](LOCAL-BUNDLES.md#direct-language-downloads) for priorities, exclusions and removal.
+
+## Restore Go offline
+
+Before removing Go or moving to an offline machine, keep a separate copy of `~/.talos/release-languages/go.tbnd` in a private local directory. You can also save the [exact portable release asset](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-go-v0.1.0/da56be8159a8bdb2d9bc273544754336ab37d5d48685703b75f3e3f08c78b4f2.talos-language-go-0.1.0-portable.tbnd). Use a regular file without symbolic or hard links. On Unix, make sure other users cannot write the file. Use a stable local path and keep its parent directories under your control.
+
+```sh
+talos bundle add go --from-file /path/to/go.tbnd
+talos bundle list
+```
+
+Check that `go` is valid and enabled under `direct_languages`, then restart. Only Go supports `--from-file`. Recovery uses the same checks and local exclusions as online installation and never falls back to a download. Go 0.1.0 is the only accepted version.
+
+| [Pinned release](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json) | Bytes | SHA-256 |
+|---|---:|---|
+| Portable archive | 390,781 | `da56be8159a8bdb2d9bc273544754336ab37d5d48685703b75f3e3f08c78b4f2` |
+| ABI 2 module | 1,396,676 | `55cbead158c7034fbcbb0cfec853ca59668119f901b6146c6d7ebd9f1c96ac6d` |
+
+To undo the selection, run `talos bundle remove go` and restart. The standard build keeps recognizing `.go` but shows plain text without an available provider. To keep native Go, use the [compatibility build](LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds) or return to the earlier reviewed host. The earlier host ignores the direct Go file. Upgrading again can reactivate that file unless you removed it or opted out.
 
 ## Earlier signed downloads
 
@@ -26,9 +51,9 @@ Use [local discovery](LOCAL-BUNDLES.md) to inspect selections, exclusions and co
 
 ## Ask in the TUI
 
-In an interactive Talos session, select `/language` from the slash menu and enter `rust` or `python`. You can also type `/language rust` or `/language python` directly. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. Opening the panel stays offline.
+In an interactive Talos session, enter `/language go`, `/language rust` or `/language python`. You can also select `/language` from the slash menu. The private panel shows the provider bound to the session and the package in the current store. Press Esc to close it. Opening the panel stays offline.
 
-In v0.12.0-preview.5, if the default store has no managed installation, conflict or exclusion and the language has no bound provider, the panel can offer a direct GitHub Release. With a built-in, press **E** to view the offer. Check the version, release URL and warning about publisher verification. Read the whole page and type the displayed six digits followed by Enter to install for **future sessions**. Press Esc to skip. Use `/language rust retry` or `/language python retry` to revisit a skipped offer. On a small terminal, use Page Down and Page Up. A late cancellation cannot undo a completed replacement.
+With no bound provider and a clean default store, the panel can offer a direct GitHub Release. The standard build shows the Go offer directly. With a built-in, press **E** to view the offer. Check the version, release URL and warning about publisher verification. Read the whole page and type the displayed six digits followed by Enter to install for **future sessions**. Press Esc to skip. Use `/language go retry`, `/language rust retry` or `/language python retry` to revisit a skipped offer. On a small terminal, use Page Down and Page Up. A late cancellation cannot undo a completed replacement.
 
 ### Signed catalog
 
@@ -48,6 +73,8 @@ In v0.12.0-preview.5, the GitHub address in the panel can end in `-v0.3.1/` whil
 The host uses Rust libraries for transport, verification and installation. No Python interpreter, Node.js, shell command or external unpacker is required. Keep the operating system's CA certificates available for HTTPS. On Linux, v0.12.0-preview.2 can also fail during model client startup without those certificates, even with a loopback provider. Ordinary startup, highlighting, symbol searches, `/plugins` and noninteractive runs never ask for these choices.
 
 ## Choose the package
+
+The signed commands below accept only Rust and Python. Go uses the [direct path](#add-a-github-release).
 
 | Argument | Bundle and sole guest ID | Required capability | Portable developer preview |
 |---|---|---|---|

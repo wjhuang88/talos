@@ -1,6 +1,6 @@
 # LANG-004-D Use a separate Go language package
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I425](../../iterations/I425-go.md)
@@ -22,7 +22,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Require verified host behavior and a reachable implementation commit before closeout. Keep both migration trackers open. |
 
-Claim and activation take effect only on the reviewed [#1549](https://github.com/wjhuang88/talos/pull/1549) merge into main.
+The claim and activation took effect when [#1549](https://github.com/wjhuang88/talos/pull/1549) merged into main.
 
 ## User outcome
 
@@ -71,3 +71,13 @@ parser only after the installation and compatibility checks pass.
    [local management](../../reference/LOCAL-BUNDLES.md) and affected
    API references. Report the tested distribution and remaining limits.
    Keep other migrations with #616 and plugin production with #197.
+
+## Delivery evidence
+
+[Host verification](../../iterations/I425-go.md#host-verification-on-2026-12-28)
+records the public package, real terminal, directory queries, build
+comparisons and rollback. See [Go builds](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#go-builds)
+for the native compatibility option and [offline recovery](../../reference/LANGUAGE-DOWNLOAD.md#restore-go-offline)
+for the exact download. The standalone CLI keeps 22 built-in grammars.
+One unassigned Go file can now produce an omission alongside successful
+directory results. Keep embedded captures and ambiguous nulls with #616.

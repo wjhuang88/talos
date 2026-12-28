@@ -4,7 +4,6 @@ use crate::language_routing::{LanguageRoutes, SessionHighlighter, SessionLanguag
 use crate::session_transition::{
     SessionPlugins, attach_session_plugins, register_generation_bound_sender,
 };
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use talos_text::{HighlightProvider, LanguageId};
 use tokio::sync::{mpsc, watch};
@@ -16,8 +15,9 @@ fn fixture(root: &Path, language: Language, wasm: &[u8]) -> Result<()> {
     let dir = root.join(name);
     fs::create_dir(&dir)?;
     let id = language.id();
+    let version = language.version();
     let identity = format!(
-        "name = \"{id}\"\nversion = \"{VERSION}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\n"
+        "name = \"{id}\"\nversion = \"{version}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\n"
     );
     let provider =
         format!("\n[language_provider]\nlanguage = \"{name}\"\nartifact = \"provider.wasm\"\n");
@@ -39,7 +39,11 @@ fn fixture(root: &Path, language: Language, wasm: &[u8]) -> Result<()> {
 fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
     let mut bindings = vec![];
     let mut entries = vec![];
-    for (language, version) in [Language::Rust, Language::Python].into_iter().zip(versions) {
+    for (language, version) in [
+        (Language::Rust, versions[0]),
+        (Language::Python, versions[1]),
+        (Language::Go, Language::Go.version()),
+    ] {
         enabled(dir, language)?;
         let package = read(dir, language, version)?.context("missing expected TBND")?;
         let binding = Binding::new(language, package);
@@ -70,10 +74,15 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
     let mut tui = SessionHighlighter(tx);
     assert!(tui.saved_routes().is_empty());
     session.publish();
-    assert_eq!(tui.saved_routes().len(), 2);
-    for (i, source) in ["// 注释\nfn sample() {}", "# 注释\ndef sample():\n    pass"]
-        .iter()
-        .enumerate()
+    assert_eq!(tui.saved_routes().len(), 3);
+    let go = "package main\nimport \"fmt\"\nfunc sample() { fmt.Println(\"ok\") }\nfunc other() { sample() }\n";
+    for (i, source) in [
+        "// 注释\nfn sample() {}",
+        "# 注释\ndef sample():\n    pass",
+        go,
+    ]
+    .iter()
+    .enumerate()
     {
         let binding = &session.direct[i];
         let name = binding.language.name();
@@ -95,6 +104,56 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
         assert_eq!(result[0].name, "sample");
         assert_eq!(result[0].file, "example");
     }
+    let file = Path::new("example.go");
+    let lang = LanguageId::parse("go").expect("go");
+    let symbols = &session.context;
+    let definition = symbols
+        .with_symbols(|p| p.find_symbol("go", go, Path::new(""), file, "sample"))
+        .flatten()
+        .context("missing definition")?;
+    assert_eq!(definition.name, "sample");
+    assert_eq!(
+        symbols
+            .with_symbols(|p| p.find_references("go", go, file, "sample"))
+            .context("inactive")?
+            .map_err(anyhow::Error::msg)?
+            .len(),
+        2
+    );
+    assert!(
+        symbols
+            .with_symbols(|p| p.list_imports("go", go, file))
+            .context("inactive")?
+            .map_err(anyhow::Error::msg)?
+            .iter()
+            .any(|row| row.symbols.iter().any(|s| s == "fmt"))
+    );
+    let find = |source: &str, name: &str| {
+        symbols
+            .with_symbols(|p| p.try_find_symbol("go", source, Path::new(""), file, name))
+            .expect("published route")
+    };
+    assert!(find(go, "missing").expect("normal miss").is_none());
+    assert!(find(&" ".repeat(256 * 1024 + 1), "sample").is_err());
+    assert!(find(go, "sample").expect("subsequent request").is_some());
+    session.direct[2].context.deactivate();
+    assert!(find(go, "sample").is_err());
+    assert_eq!(
+        tui.highlight(&lang, go),
+        talos_text::HighlightResult::PlainText
+    );
+    assert!(
+        symbols
+            .with_symbols(|p| p.list_symbols("go", go, "example", None))
+            .context("inactive")?
+            .is_err()
+    );
+    assert!(
+        symbols
+            .with_symbols(|p| p.list_symbols("typescript", "function sample() {}", "peer", None))
+            .context("inactive")?
+            .is_ok()
+    );
     session.retire();
     assert!(tui.saved_routes().is_empty());
     assert!(session.direct.iter().all(|b| !b.context.is_active()));
@@ -112,11 +171,13 @@ fn public_languages_drive_cli_and_tui() -> Result<()> {
     fs::create_dir(&fixtures)?;
     assert!(!root.join(".talos/bundles").exists());
     exercise(&dir, [VERSION; 2])?;
-    for lang in [Language::Rust, Language::Python] {
+    for &lang in Language::ALL {
         fixture(
             &fixtures,
             lang,
-            &read(&dir, lang, VERSION)?.context("missing release")?.wasm,
+            &read(&dir, lang, lang.version())?
+                .context("missing release")?
+                .wasm,
         )?;
     }
     // Optional migration rehearsal with the independent 0.3.2 build. Never

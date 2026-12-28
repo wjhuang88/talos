@@ -679,6 +679,7 @@ async fn cancellation_at_release_asset_never_writes() -> Result<()> {
 #[tokio::test]
 async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses() -> Result<()> {
     use crate::bundle::direct;
+    use talos_plugin::signed::download::DirectLanguage as Language;
     let tmp = tempfile::tempdir()?;
     let dir = private_root(&tmp)?.with_file_name("release-languages");
     fs::create_dir(&dir)?;
@@ -700,13 +701,25 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
             "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd",
             430_942,
         ),
+        (
+            Language::Go,
+            "da56be8159a8bdb2d9bc273544754336ab37d5d48685703b75f3e3f08c78b4f2.talos-language-go-0.1.0-portable.tbnd",
+            390_781,
+        ),
     ] {
         let file = dir.join(format!("{}.tbnd", language.name()));
         let original = language_file(language.name(), V1);
         let temp = tempfile::NamedTempFile::new_in(&dir)?;
         fs::write(temp.path(), &original)?;
         temp.persist(&file)?;
-        let tag = BASE_PATH.replace("rust", language.name());
+        let tag = BASE_PATH.replace("rust", language.name()).replace(
+            V1,
+            if language == Language::Go {
+                "0.1.0"
+            } else {
+                V1
+            },
+        );
         for data in [
             None,
             Some(vec![0; size - 1]),
