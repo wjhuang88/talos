@@ -20,7 +20,7 @@
 | Source Issue | #1392 |
 | Governance Claim PR | #1562 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer requested continuation of SEARCH on 2026-12-28. Separate merge decision, independent review, exact-head CI and final ownership checks remain required. |
+| Authorization Evidence | On 2026-12-28 the maintainer authorized independent review, governance merge and offline development conditional on passing review, CI and final branch checks. Implementation merge requires separate authorization. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-28 |
 | Handoff / Release Condition | Record reproducible offline results and evidence limits, or document the blocker and successor scope. Keep live delegation NO-GO. |
