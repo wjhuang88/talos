@@ -95,3 +95,59 @@ async fn prepared_router_honors_pre_cancellation_before_any_authority_check() {
     );
     assert_eq!(authority.checks.load(Ordering::SeqCst), 0);
 }
+
+#[tokio::test(start_paused = true)]
+async fn i435_expired_prepared_budget_precedes_cancellation_and_authority() {
+    let prepared = SearchCompositionConfiguration::new(None)
+        .expect("config")
+        .prepare("offline", 1, limits())
+        .expect("prepared");
+    let authority = Arc::new(CountingRejectAuthority::default());
+    let running = prepared.start(authority.clone());
+    let (cancel, mut cancellation) = oneshot::channel();
+    tokio::time::advance(Duration::from_secs(5)).await;
+    cancel.send(()).expect("receiver still held");
+    assert_eq!(
+        search_prepared(running, policy(), &mut cancellation).await,
+        Err(SearchRouterError::Deadline)
+    );
+    assert_eq!(authority.checks.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn i435_invalidated_grant_surfaces_as_controlled_failure() {
+    #[derive(Default)]
+    struct Revoked(AtomicUsize);
+
+    impl ToolNetworkAuthority for Revoked {
+        fn check(
+            &self,
+            _: Uuid,
+            _: &ToolNetworkEndpoint,
+        ) -> Result<(), ToolNetworkAuthorizationError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Err(ToolNetworkAuthorizationError::Invalidated)
+        }
+    }
+
+    let prepared = SearchCompositionConfiguration::new(None)
+        .expect("config")
+        .prepare("offline", 1, limits())
+        .expect("prepared");
+    let authority = Arc::new(Revoked::default());
+    let running = prepared.start(authority.clone());
+    let (_cancel, mut cancellation) = oneshot::channel();
+    let error = search_prepared(running, policy(), &mut cancellation)
+        .await
+        .expect_err("invalidated grant");
+    assert_eq!(
+        error,
+        SearchRouterError::Exhausted(vec![SearchRouterFailure {
+            backend: SearchBackendId::DuckDuckGo,
+            kind: SearchRouterFailureKind::Backend(SearchBackendError::RequestFailed(
+                "controlled search transport failed".into(),
+            )),
+        }])
+    );
+    assert!(authority.0.load(Ordering::SeqCst) > 0);
+}
