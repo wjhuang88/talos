@@ -153,7 +153,8 @@ foreground adapter through review if compatible execution cannot be maintained.
 
 ## I434 native pipeline decoding and status
 
-Proposed for [#1557](https://github.com/wjhuang88/talos/issues/1557).
+Accepted for [#1557](https://github.com/wjhuang88/talos/issues/1557) in [#1591](https://github.com/wjhuang88/talos/pull/1591).
+See [I434 verification](../iterations/I434-powershell-native-pipeline.md#verified-merge).
 I419 controls the final writers. The .NET Framework
 [redirected readers](https://github.com/microsoft/referencesource/blob/main/System/services/monitoring/system/diagnosticts/Process.cs#L2158-L2162)
 can use `Console.OutputEncoding` earlier, when PowerShell turns native

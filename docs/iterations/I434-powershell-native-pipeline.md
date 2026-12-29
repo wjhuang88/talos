@@ -1,6 +1,6 @@
 # I434 Native output and exit status in PowerShell pipelines
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-29
 > Planned objective: Preserve the PowerShell result and help Windows users read native command output through a pipeline.
 > MVP deliverable: The Talos CLI shows known UTF-8 text, shell status and the limits of native exit attribution after stderr merging and filtering.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I434 verify foreground PowerShell pipeline text and attributable status through the Windows CLI |
@@ -17,10 +17,10 @@
 | Source Issue | #1557 |
 | Governance Claim PR | #1584 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
+| Authorization Evidence | The [independent reviews](https://github.com/wjhuang88/talos/pull/1591#issuecomment-8188391821) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1591#issuecomment-8188402659) cover `e6a0790ea` against `8baa2f3e0`. All 17 applicable checks passed on the candidate. |
 | Implementation PR | #1591 |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
+| Handoff / Release Condition | Close #1557 once both completion records reach main. No release. |
 
 Claim and activation take effect together only when the finalized record
 reaches main. Begin implementation on a separate branch from that merge
@@ -160,3 +160,43 @@ Fail the test if setup fails. No change to production or native inventory.
 Integrated the independent I433 language work from #1586 at `aeed4ed77`.
 Keep #1557 in Review pending the complete matrix, isolation, full CI and
 independent reviews of the new head.
+
+## Verified merge
+
+Completion Commit: f3a87ddfeb262de6442aca638625758ab7d911d4
+
+[PR #1591](https://github.com/wjhuang88/talos/pull/1591) merged after
+[17 applicable checks](https://github.com/wjhuang88/talos/actions/runs/52532195747)
+passed on `e6a0790ea2d33fc57fb76a2ac0c6fe7f52dd4c22`.
+The tested base was `aeed4ed77`. [#1592](https://github.com/wjhuang88/talos/pull/1592)
+then changed seven I433 documents. Both reviewers verified the combined
+tree against `8baa2f3e0` and the same implementation patch. The merge
+parents match that base and candidate. The merged tree matches
+`838ef8d37385e30d07276d8ca921515c6a9e1f8d`.
+The two governance validators, skill and local links passed with two
+existing Search claim warnings. The pinned Linux preflight passed
+6,533 unfiltered tests and both external fixtures. Locked MSVC checks
+covered the corrected shell and all-feature tests.
+
+The [Windows job](https://github.com/wjhuang88/talos/actions/runs/52532195747/job/162530132030)
+recorded the candidate SHA and the [64 native pipeline results](../backlog/active/TOOL-034-powershell-native-pipeline.md#verified-merge).
+The corrected attached host had a non-null window handle. Three fresh
+default shells reported CP936 before, during and after the private CP65001
+child. The separate detached host had no console window. Compound scripts,
+stale native status, explicit exit 17, stderr on success, invalid input,
+timeout, cancellation and Job cleanup passed. The direct-child timeout
+walkthrough and the Job grandchild cleanup test check separate guarantees.
+
+The [real CLI](../../crates/talos-cli/tests/responses_agent.rs) used a
+loopback model. It showed the original command and UTF-8 option for
+approval. A marker verified that the native producer ran once. The
+1,200,000 bytes of stdout lost 151,428 bytes at capture. Each preview
+stayed within 4,000 bytes. Four separately authorized reads sampled
+`0..3742`, `524581..528325`, `528325..532069` and `1048939..1049038`
+of the 1,049,038-byte retained report. They verified the original source,
+the capture gap, continuation, Chinese stderr and final shell status.
+
+Close #1557 after confirming both owner records on main. No deferred
+acceptance, release or changes to #1516. For a regression, retain the
+failing inputs and environment, then review a rollback of the option
+and private launch together.

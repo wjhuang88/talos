@@ -20,7 +20,8 @@ Compare foreground and background commands from an isolated host, attached-conso
 
 ## I434 private console for native UTF-8
 
-Proposed for [#1557](https://github.com/wjhuang88/talos/issues/1557).
+Accepted for [#1557](https://github.com/wjhuang88/talos/issues/1557) in [#1591](https://github.com/wjhuang88/talos/pull/1591).
+See [I434 verification](../iterations/I434-powershell-native-pipeline.md#verified-merge).
 The [explicit foreground decoder](057-windows-powershell-process-boundary.md#i434-native-pipeline-decoding-and-status)
 is the exception to attached console inheritance. The Framework
 [setter](https://github.com/microsoft/referencesource/blob/main/mscorlib/system/console.cs#L638-L647)
