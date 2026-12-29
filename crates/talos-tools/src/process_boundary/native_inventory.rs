@@ -20,12 +20,12 @@ const SOURCES: [&str; 16] = [
     include_str!("../browser_executor/local.rs"),
 ];
 const EXPECTED: [u64; 16] = [
-    0x9ba51ab60a02e819,
+    0x9f83fdf94b1d17fc,
     0xaaf4ee820de4ea11,
     0x77b368f79911fbee,
     0xa95c60b55dcdf0fc,
-    0xa57422967a45dcb8,
-    0x5a1e35f9d914bf30,
+    0x59f91eeabd9ff484,
+    0x95ad68a49a2c6970,
     0xf780897f2c787c92,
     0x4dbbc3c4bc8a6bf7,
     0x03639dfe87ff12b6,

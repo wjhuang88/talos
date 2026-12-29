@@ -1,6 +1,6 @@
 # TOOL-034 Native output and exit status in PowerShell pipelines
 
-Status: In Progress
+Status: Review
 
 Source: [GitHub Issue #1557](https://github.com/wjhuang88/talos/issues/1557)
 
@@ -60,7 +60,7 @@ here and in I434. Claim and activation require the finalized merge into main.
 | Governance Claim PR | #1584 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
-| Implementation PR | Not started |
+| Implementation PR | #1591 |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 
@@ -70,3 +70,23 @@ Read [#1557](https://github.com/wjhuang88/talos/issues/1557),
 [I419](../../iterations/I419-command-utf8.md),
 [ADR-057](../../decisions/057-windows-powershell-process-boundary.md) and
 [ADR-132](../../decisions/132-tool-output-continuation.md).
+
+## Candidate on 2026-12-29
+
+Claim [#1584](https://github.com/wjhuang88/talos/pull/1584) took effect
+at `00916697e`. The [Windows adapter](../../../crates/talos-tools/src/process_boundary/windows_foreground.rs)
+and [bootstrap](../../../crates/talos-tools/src/process_boundary/foreground.ps1)
+pair the opt-in `native_output_encoding` value `"utf-8"` with a private
+console. The [tool](../../../crates/talos-tools/src/bash_tool.rs) validates
+the option and adds a separate exact Execute resource. The shell owns
+the reported status. A native exit remains unknown under PowerShell.
+Direct `exec` has a supervised per-step exit code. See the
+[decision](../../decisions/057-windows-powershell-process-boundary.md#i434-native-pipeline-decoding-and-status)
+and [preview](../../../crates/talos-agent/src/tool_output.rs).
+
+The [Windows matrix](../../../crates/talos-tools/src/process_boundary/native_pipeline.rs)
+checks producer bytes, direct status, unmodified shell results and separate
+probes. The [CLI test](../../../crates/talos-cli/tests/responses_agent.rs)
+checks single execution, command and option approval, bounded output, and
+four authorized reads. Keep the issue open for the [I434 checks](../../iterations/I434-powershell-native-pipeline.md#candidate-checkpoint),
+independent review, Windows evidence and verified merges.

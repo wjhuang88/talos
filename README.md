@@ -315,7 +315,9 @@ Compare `talos --version` and `talos --help` with the version you intended to ru
 
 For long shell and `exec` results, Talos counts omitted source bytes, including any partial UTF-8 character at a cut. When a continuation is available, ask Talos to read more in the same turn. Each read checks permissions again and uses the retained report without rerunning the command. It cannot recover discarded bytes.
 
-On Windows, the foreground `powershell` tool uses UTF-8 for redirected PowerShell text. It stops before running the command if it cannot prepare the writers, including in restricted language modes. Set native tools to emit UTF-8 when possible. Raw bytes, other encodings and programs that replace the writers can still produce replacement characters. Check the exit code separately from stderr.
+On Windows, the foreground `powershell` tool writes PowerShell text as UTF-8. With `2>&1` or `| Select-Object -Last 6`, PowerShell can decode a native program's bytes before writing the result. If **all native programs in this command emit UTF-8**, set `"native_output_encoding": "utf-8"` on this tool call. Talos uses a private console for the call and stops before running the command if setup fails. Omit the option to keep the default code page. Talos cannot infer a legacy encoding, fix text already decoded incorrectly or convert arbitrary binary data.
+
+`PowerShell (native exit: unknown) [exit 1]` means the shell failed. A merged error stream can affect shell status even when the program succeeded. A later command can leave a stale `$LASTEXITCODE`. For the program's own `exit_code`, choose `exec` with the executable and literal arguments up front. Configure the program to emit UTF-8 if possible. For a long result, use `read_command_output` when offered. Avoid repeating commands with side effects.
 
 **Why does the provider reject my request?**
 

@@ -1,6 +1,6 @@
 # I434 Native output and exit status in PowerShell pipelines
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-29
 > Planned objective: Preserve the PowerShell result and help Windows users read native command output through a pipeline.
 > MVP deliverable: The Talos CLI shows known UTF-8 text, shell status and the limits of native exit attribution after stderr merging and filtering.
@@ -18,7 +18,7 @@
 | Governance Claim PR | #1584 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
-| Implementation PR | Not started |
+| Implementation PR | #1591 |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 
@@ -92,3 +92,71 @@ on the same PR. Resume from the last verified commit.
    Append evidence here. Keep failed checks open and resume at the
    first pending one. Revert the affected change through review if
    console isolation, status, approval or cleanup regresses.
+
+## Candidate checkpoint
+
+The claim merged in [#1584](https://github.com/wjhuang88/talos/pull/1584)
+at `00916697ea8a3e8172663a1d4379b6f43cc30d09`. Rechecked at
+`91ca8cba4` after #1574 and I435. Neither changes this Work Slice.
+
+- On Linux x86_64, PowerShell 7.7.1 controls covered CP936 and CP65001,
+  UTF-8 and GBK bytes, both stderr choices, exits 0 and 7 and all four
+  command shapes. The 64 default results matched the earlier bootstrap.
+  The 16 explicit UTF-8 runs matched the isolated CP65001 controls.
+  Separate probes showed a successful final command after native 7 and
+  a failed final command after native 0. These are comparison data only.
+- Before updating [inventory](../../crates/talos-tools/src/process_boundary/native_inventory.rs)
+  entries 0, 4 and 5 an independent Agent reviewed the launcher, foreground
+  adapter and bootstrap blobs `d3ffad798`, `9964541cb` and `45b8dbea0`.
+  No new unsafe operation or handle transfer. Preserve the suspended Job,
+  stream handles, cancellation, deadlines and confirmed cleanup.
+- The original admission check accepted an invalid encoding field. The
+  regression now rejects unsupported calls before dispatch. Pinned Linux
+  focused checks passed 197 shell package tests, ten preview tests and
+  the real CLI continuation test. Locked MSVC checks included tools with
+  shell and all features, Agent and CLI tests. Strict MSVC library Clippy
+  passed. Extra strict all-feature test Clippy found existing findings in
+  `i423_search_dispatch.rs`, `proxy_snapshot_tests.rs` and Git
+  `config_state_tests/parsing.rs`. Leave those to Search and Git owners.
+- Require Windows PowerShell 5.1 raw
+  streams, object types, separate status probes, private console checks
+  and real CLI continuation in CI. Keep #1557 open until implementation
+  and owner closeout have merged and the trees match.
+
+### Synchronization with I436
+
+Candidate [#1591](https://github.com/wjhuang88/talos/pull/1591) at
+`aae31b666` passed [independent reviews](https://github.com/wjhuang88/talos/pull/1591#issuecomment-8185356775)
+and local governance checks. In the initial Linux preflight, two unchanged
+checkpoint history tests failed at preparation and recovery. Both passed
+alone on the same binary and in the unchanged full rerun of 6,533 tests.
+The cause is unconfirmed.
+
+[#1590](https://github.com/wjhuang88/talos/pull/1590) introduced I436 at
+`0e9a66ce4` during [CI](https://github.com/wjhuang88/talos/actions/runs/52519869104).
+Keep both index entries. The combined tree preserves each product file.
+Resume with fresh governance, preflight, review and native CI on the
+synchronized head.
+
+### Windows fixture correction
+
+On `0993ff59f`, the [Windows run](https://github.com/wjhuang88/talos/actions/runs/52522199051/job/162496152230)
+passed the CLI round, admission, compound command, explicit exit and
+timeout checks. The first default shell in the attached fixture reported
+437 instead of 936 **before** the explicit child started. The detached
+matrix never ran. The log did not record the parent window handle.
+
+A [hidden console](../decisions/134-windows-command-console.md#i434-private-console-for-native-utf-8)
+alone did not establish that the test host would take the attached path.
+The launcher uses [GetConsoleWindow](https://learn.microsoft.com/en-us/windows/console/getconsolewindow)
+to choose that path. Separate the two tests. Only the attached fixture
+uses PowerShell `Start-Process` with hidden window and redirected files
+to request a [new console](https://learn.microsoft.com/en-us/windows/console/creation-of-a-console).
+The [PowerShell 7.1.7 implementation](https://github.com/PowerShell/PowerShell/blob/v7.1.7/src/Microsoft.PowerShell.Commands.Management/commands/management/Process.cs#L2386-L2423)
+illustrates the flags. Require a non-null window on 5.1, then a fresh
+default shell for each CP936 reading to avoid the [Framework cache](https://github.com/microsoft/referencesource/blob/main/mscorlib/system/console.cs#L594-L610).
+Fail the test if setup fails. No change to production or native inventory.
+
+Integrated the independent I433 language work from #1586 at `aeed4ed77`.
+Keep #1557 in Review pending the complete matrix, isolation, full CI and
+independent reviews of the new head.

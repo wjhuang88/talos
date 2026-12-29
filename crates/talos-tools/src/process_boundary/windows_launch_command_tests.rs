@@ -1,5 +1,15 @@
 use super::*;
 
+#[cfg(feature = "shell")]
+#[path = "native_pipeline.rs"]
+mod native_pipeline;
+
+#[cfg(feature = "shell")]
+fn console_window() -> windows_sys::Win32::Foundation::HWND {
+    // SAFETY: no arguments, inspect only the borrowed console window (ADR-134).
+    unsafe { windows_sys::Win32::System::Console::GetConsoleWindow() }
+}
+
 // Exercise the production foreground and background adapters in an isolated
 // console-less host. Only the fixture host uses DETACHED_PROCESS (ADR-134).
 #[cfg(feature = "shell")]
@@ -7,7 +17,6 @@ use super::*;
 async fn console_visibility_in_command_hosts() {
     use std::time::Duration;
     use talos_core::tool::AgentTool;
-    use windows_sys::Win32::System::Console::GetConsoleWindow;
     use windows_sys::Win32::System::Threading::DETACHED_PROCESS;
     use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 
@@ -19,8 +28,7 @@ async fn console_visibility_in_command_hosts() {
     let cwd = std::env::current_dir().expect("test workspace");
     let exec = crate::ExecTool::new(cwd.clone());
 
-    // SAFETY: no arguments, inspect only the borrowed console window (ADR-134).
-    let console = unsafe { GetConsoleWindow() };
+    let console = console_window();
     match std::env::var(STAGE).as_deref() {
         Ok("utf8") => {
             println!("原生输出");
@@ -169,7 +177,7 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
     };
     let run = async |source: &str, exit: i32| {
         let result = op
-            .execute_powershell(source, &cwd, timeout, 16384, Default::default())
+            .execute_powershell(source, false, &cwd, timeout, 16384, Default::default())
             .await
             .expect("foreground PowerShell");
         assert!(
@@ -216,7 +224,7 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
     // The producer controls explicit binary writes. Never transcode them as GBK.
     let raw = op.execute_powershell(
         "$b = [byte[]](0xcb,0xf9,0xd4,0xda); [Console]::OpenStandardError().Write($b,0,$b.Length)",
-        &cwd, timeout, 16384, Default::default(),
+        false, &cwd, timeout, 16384, Default::default(),
     ).await.expect("explicit bytes");
     assert!(raw.status.success() && raw.stdout.bytes().is_empty());
     assert_eq!(raw.stderr.bytes(), &[0xcb, 0xf9, 0xd4, 0xda]);
@@ -248,7 +256,9 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
         !err.is_empty() && !err.contains("$pipeline.Invoke"),
         "{err}"
     );
-    let incomplete = include_str!("foreground.ps1").replace("__UNITS__", "100");
+    let incomplete = include_str!("foreground.ps1")
+        .replace("__UNITS__", "100")
+        .replace("__NATIVE_UTF8__", "$false");
     let rejected = plain(&incomplete, Some(write.as_bytes().to_vec())).await;
     assert_eq!(rejected.status.code(), Some(1));
     assert!(
@@ -259,7 +269,7 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
         format!("{write}; #{}", "中".repeat(32767)),
     ] {
         let error = op
-            .execute_powershell(&invalid, &cwd, timeout, 16384, Default::default())
+            .execute_powershell(&invalid, false, &cwd, timeout, 16384, Default::default())
             .await
             .expect_err("original command-line admission");
         assert_eq!(error.start_state, CommandStartState::NotStarted);
