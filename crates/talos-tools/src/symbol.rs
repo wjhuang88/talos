@@ -779,6 +779,21 @@ fn list_imports_in_file_with_provider(
 mod tests {
     use super::*;
 
+    fn native(language: &str) -> bool {
+        let id = talos_text::LanguageId::parse(language).expect("known language");
+        talos_text::BuiltinHighlighter::symbol_only().supports(&id)
+    }
+
+    fn assert_one_rust_file<T>(rows: &[TraversalOutput<T>], state: &TraversalState) {
+        if native("rust") {
+            assert!(matches!(rows, [TraversalOutput::Result(_)]));
+            assert!(state.provider_omissions.is_empty());
+        } else {
+            assert!(rows.is_empty());
+            assert_eq!(state.provider_omissions, BTreeMap::from([("rust", 1)]));
+        }
+    }
+
     fn write_rust(path: &Path, source: &str) {
         fs::write(path, source).expect("Rust fixture should be writable");
     }
@@ -793,8 +808,8 @@ mod tests {
         use talos_text::{BuiltinHighlighter, LanguageRoutes, SharedLanguageProvider};
         let workspace = tempfile::tempdir().expect("workspace");
         let root = workspace.path();
-        let ts = talos_text::LanguageId::parse("typescript").expect("TypeScript");
-        let native_ts = BuiltinHighlighter::symbol_only().supports(&ts);
+        let native_ts = native("typescript");
+        let has_peer = native_ts || native("python");
         let (peer, source) = if native_ts {
             ("peer.ts", "function needle() {}")
         } else {
@@ -807,15 +822,35 @@ mod tests {
         let shared = SharedLanguageProvider::new(Box::new(routes));
         let find = |name| scan_workspace_with_provider(root, name, Some(&shared)).expect("scan");
         let list = || list_symbols_in_path_with_provider(root, None, Some(&shared)).expect("list");
-        assert!(find("absent").is_empty());
         let normal = find("needle");
         assert_eq!(normal.len(), 1);
-        assert!(matches!(&normal[0], TraversalOutput::Result(result) if result.name == "needle"));
+        if has_peer {
+            assert!(find("absent").is_empty());
+            assert!(
+                matches!(&normal[0], TraversalOutput::Result(result) if result.name == "needle")
+            );
+        } else {
+            assert_eq!(
+                notice_value(&normal)["provider_omissions"],
+                serde_json::json!({"python": 1})
+            );
+        }
         let rust = "fn needle() {}";
         for name in ["a.rs", "b.rs"] {
             write_rust(&root.join(name), rust);
         }
-        assert_eq!(find("needle").len(), 3);
+        let live = find("needle");
+        if native("rust") {
+            assert_eq!(live.len(), 3);
+            assert_eq!(
+                live.iter()
+                    .filter(|r| matches!(r, TraversalOutput::Result(_)))
+                    .count(),
+                2 + usize::from(has_peer)
+            );
+        } else {
+            assert_eq!(notice_value(&live)["provider_omissions"]["rust"], 2);
+        }
         provider.deactivate();
         // No fallback to the working built-in Rust grammar for a retired binding.
         fs::write(root.join("one.yaml"), "x: 1").expect("recognized");
@@ -823,18 +858,23 @@ mod tests {
         fs::write(root.join("big.ts"), vec![b' '; MAX_FILE_BYTES + 1]).expect("big peer");
         let found = find("needle");
         let listed = list();
-        assert_eq!(found.len(), 2);
-        assert_eq!(listed.len(), 2);
-        assert!(matches!(&found[0], TraversalOutput::Result(row)
-            if row.definition.as_ref().is_some_and(|d| d.file == peer)));
-        assert!(matches!(&listed[0], TraversalOutput::Result(row) if row.file == peer));
+        assert_eq!(found.len(), 1 + usize::from(has_peer));
+        assert_eq!(listed.len(), found.len());
+        let mut omissions = serde_json::json!({"rust":2,"yaml":1});
+        if has_peer {
+            assert!(matches!(&found[0], TraversalOutput::Result(row)
+                if row.definition.as_ref().is_some_and(|d| d.file == peer)));
+            assert!(matches!(&listed[0], TraversalOutput::Result(row) if row.file == peer));
+        } else {
+            omissions["python"] = 1.into();
+        }
         let expected = serde_json::json!({
             "talos_notice": "bounded_traversal",
             "reasons": ["oversized_file", "provider_unavailable"],
             "counts": {"symlink_skipped":0,"oversized_file":1,"depth_limit":0,"file_limit":0,"aggregate_byte_limit":0},
             "admitted_files": 4,
             "admitted_bytes": source.len()+rust.len()*2+4,
-            "provider_omissions":{"rust":2,"yaml":1},
+            "provider_omissions":omissions,
         });
         assert_eq!(notice_value(&found), expected);
         assert_eq!(notice_value(&listed), expected);
@@ -846,11 +886,9 @@ mod tests {
             fs::write(&missing, "function needle() {}").expect("unavailable peer");
             assert!(list_symbols_in_path_with_provider(&missing, None, Some(&shared)).is_err());
             let partial = find("needle");
-            assert_eq!(partial.len(), 2);
-            assert_eq!(
-                notice_value(&partial)["provider_omissions"],
-                serde_json::json!({"rust":2,"typescript":1,"yaml":1})
-            );
+            assert_eq!(partial.len(), found.len());
+            omissions["typescript"] = 1.into();
+            assert_eq!(notice_value(&partial)["provider_omissions"], omissions);
         }
         assert!(
             list_symbols_in_path_with_provider(&root.join("a.rs"), None, Some(&shared)).is_err()
@@ -873,7 +911,12 @@ mod tests {
         let mut lookup = |source: &str| {
             find_symbol_with_provider(&mut builtin, "rust", source, root, &file, "needle")
         };
-        assert!(lookup("fn other() {}").expect("valid miss").is_none());
+        let missing = lookup("fn other() {}");
+        if native("rust") {
+            assert!(missing.expect("valid miss").is_none());
+        } else {
+            assert_eq!(missing.expect_err("no Rust grammar"), "language not loaded");
+        }
         let deep = format!(
             "fn needle() {{ let x = {}0{}; }}",
             "(".repeat(150),
@@ -907,7 +950,21 @@ mod tests {
         write_rust(&workspace.path().join("sample.rs"), "fn needle() {}\n");
 
         let found = scan_workspace(workspace.path(), "needle").expect("scan should succeed");
+        let listed = list_symbols_in_path(workspace.path(), None).expect("listing should succeed");
         let found_json = serde_json::to_string_pretty(&found).expect("result should serialize");
+        let listed_json = serde_json::to_string_pretty(&listed).expect("result should serialize");
+        if !native("rust") {
+            assert_eq!(found_json, listed_json);
+            assert_eq!(found.len(), 1);
+            let notice = notice_value(&found);
+            assert_eq!(
+                notice["reasons"],
+                serde_json::json!(["provider_unavailable"])
+            );
+            assert_eq!(notice["provider_omissions"], serde_json::json!({"rust":1}));
+            assert_eq!(notice["admitted_files"], 1);
+            return;
+        }
         assert_eq!(
             found_json,
             r#"[
@@ -924,8 +981,6 @@ mod tests {
 ]"#
         );
 
-        let listed = list_symbols_in_path(workspace.path(), None).expect("listing should succeed");
-        let listed_json = serde_json::to_string_pretty(&listed).expect("result should serialize");
         assert_eq!(
             listed_json,
             r#"[
@@ -998,7 +1053,7 @@ mod tests {
         )
         .expect("listing should succeed");
 
-        assert_eq!(results.len(), 1);
+        assert_one_rust_file(&results, &state);
         assert!(state.exhausted);
         assert_eq!(state.file_limit_hits, 1);
         assert_eq!(state.aggregate_byte_limit_hits, 0);
@@ -1019,7 +1074,7 @@ mod tests {
             0,
         )
         .expect("scan should succeed");
-        assert_eq!(scan_results.len(), 1);
+        assert_one_rust_file(&scan_results, &scan_state);
         assert!(scan_state.exhausted);
         assert_eq!(scan_state.file_limit_hits, 1);
         assert_eq!(scan_state.admitted_files, 1);
@@ -1047,7 +1102,7 @@ mod tests {
         )
         .expect("listing should succeed");
 
-        assert_eq!(results.len(), 1);
+        assert_one_rust_file(&results, &state);
         assert!(state.exhausted);
         assert_eq!(state.file_limit_hits, 0);
         assert_eq!(state.aggregate_byte_limit_hits, 1);
@@ -1068,7 +1123,7 @@ mod tests {
             0,
         )
         .expect("scan should succeed");
-        assert_eq!(scan_results.len(), 1);
+        assert_one_rust_file(&scan_results, &scan_state);
         assert!(scan_state.exhausted);
         assert_eq!(scan_state.aggregate_byte_limit_hits, 1);
         assert_eq!(scan_state.admitted_bytes, source.len());
@@ -1192,16 +1247,22 @@ mod tests {
         symlink(&real_root, &root_link).expect("root symlink should be created");
 
         let listed = list_symbols_in_path(&root_link, None).expect("listing should succeed");
-        assert_eq!(listed.len(), 2);
-        assert!(matches!(listed[0], TraversalOutput::Result(_)));
+        assert_eq!(listed.len(), 1 + usize::from(native("rust")));
+        assert_eq!(
+            matches!(listed[0], TraversalOutput::Result(_)),
+            native("rust")
+        );
         assert_eq!(
             notice_value(&listed)["counts"]["symlink_skipped"],
             serde_json::json!(2)
         );
 
         let found = scan_workspace(&root_link, "needle").expect("scan should succeed");
-        assert_eq!(found.len(), 2);
-        assert!(matches!(found[0], TraversalOutput::Result(_)));
+        assert_eq!(found.len(), 1 + usize::from(native("rust")));
+        assert_eq!(
+            matches!(found[0], TraversalOutput::Result(_)),
+            native("rust")
+        );
         assert_eq!(
             notice_value(&found)["counts"]["symlink_skipped"],
             serde_json::json!(2)
@@ -1220,11 +1281,14 @@ mod tests {
         source.push_str(&" ".repeat(MAX_FILE_BYTES));
         fs::write(&path, source).expect("large direct-file fixture should be writable");
 
-        let error = list_symbols_in_path(&path, None)
-            .expect_err("parser budget should reject adversarial nesting");
-        assert!(
-            error == "parse budget exceeded" || error == "parse failed",
-            "unexpected parser failure: {error}"
-        );
+        let error = list_symbols_in_path(&path, None).expect_err("no successful outline");
+        if native("rust") {
+            assert!(
+                error == "parse budget exceeded" || error == "parse failed",
+                "unexpected parser failure: {error}"
+            );
+        } else {
+            assert_eq!(error, "language not loaded");
+        }
     }
 }

@@ -189,12 +189,14 @@ mod tests {
         let id = LanguageId::parse("rust").expect("id");
         let source = "fn demo() {}";
         let path = Path::new("file.rs");
-        assert!(routes.supports(&id));
-        assert!(
-            routes
-                .find_symbol("rust", source, Path::new(""), path, "demo")
-                .is_some()
-        );
+        let native = BuiltinHighlighter::symbol_only();
+        assert_eq!(routes.supports(&id), native.supports(&id));
+        let initial = routes.try_find_symbol("rust", source, Path::new(""), path, "demo");
+        if native.supports(&id) {
+            assert!(initial.expect("Rust lookup").is_some());
+        } else {
+            assert!(initial.is_err());
+        }
         rust.deactivate();
         assert!(!routes.supports(&id));
         assert_eq!(routes.highlight(&id, source), HighlightResult::PlainText);
@@ -215,13 +217,9 @@ mod tests {
         );
         assert!(routes.list_imports("rust", source, path).is_err());
         assert!(routes.list_symbols("rs", source, "file.rs", None).is_err());
-        let python = routes
-            .list_symbols("python", "def demo():\n    pass", "file.py", None)
-            .expect("unrelated selection");
-        assert!(python.iter().any(|s| s.name == "demo"));
-        // Cargo can unify features with an embedding host in a workspace build.
-        let native = BuiltinHighlighter::symbol_only();
+        // The Python test selection also wraps this build's native provider.
         for (language, file, input) in [
+            ("python", "file.py", "def demo():\n    pass"),
             ("go", "file.go", "package demo\nfunc demo() {}"),
             ("javascript", "file.js", "function demo() {}"),
             ("typescript", "file.ts", "function demo() {}"),

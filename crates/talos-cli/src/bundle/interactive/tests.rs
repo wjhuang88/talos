@@ -98,7 +98,7 @@ fn publication_keeps_the_original_sender_and_blocks_late_cancellation() {
 }
 
 #[test]
-fn bound_alternate_id_survives_guest_failure_and_unbound_language_uses_builtin()
+fn bound_alternate_id_survives_guest_failure_and_unbound_language_follows_build()
 -> anyhow::Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?.join("store");
@@ -130,8 +130,18 @@ fn bound_alternate_id_survives_guest_failure_and_unbound_language_uses_builtin()
     assert!(text.contains("other-rust stopped"), "{text}");
     assert!(!builtin && offer.is_none());
     let (text, builtin, offer) = session.local(Language::Python)?;
+    assert!(offer.is_none());
+    let python = LanguageId::parse("python").expect("python");
+    assert_eq!(
+        builtin,
+        talos_text::BuiltinHighlighter::symbol_only().supports(&python)
+    );
     assert!(
-        builtin && offer.is_none() && text.contains("Built-in"),
+        text.contains(if builtin {
+            "Built-in"
+        } else {
+            "No local provider"
+        }),
         "{text}"
     );
     routes.retire();
@@ -256,7 +266,7 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
         session_store(Some(other.clone()), default),
         Some((other, false))
     );
-    let (text, _, offer) = active.session.local(Language::Rust)?;
+    let (text, builtin, offer) = active.session.local(Language::Rust)?;
     assert!(matches!(offer, Some(Offer::Direct)));
     assert!(text.contains("without publisher verification"));
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -268,13 +278,15 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
     };
     std::thread::scope(|scope| {
         let work = scope.spawn(|| dialog.run(false));
-        let first = rx.blocking_recv().expect("local info");
-        assert_eq!(first.choices, [Choice::External]);
-        first
-            .reply
-            .expect("reply")
-            .send(Choice::External)
-            .expect("local click");
+        if builtin {
+            let first = rx.blocking_recv().expect("local info");
+            assert_eq!(first.choices, [Choice::External]);
+            first
+                .reply
+                .expect("reply")
+                .send(Choice::External)
+                .expect("local click");
+        }
         let page = rx.blocking_recv().expect("direct choice");
         assert_eq!(page.choices, [Choice::Install]);
         assert!(page.text.contains("https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.2/"));

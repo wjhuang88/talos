@@ -11,11 +11,13 @@ rust-version.workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-arborium = { version = "2.18.2", default-features = false, optional = true, features = ["lang-rust", "lang-python"] }
+arborium = { version = "2.18.2", default-features = false, optional = true }
 
 [features]
 code-intelligence = ["dep:arborium"]
-# Explicit native compatibility for hosts without CLI package selection (ADR-163, ADR-165, ADR-166, ADR-168, ADR-170).
+# Explicit native compatibility for hosts without CLI package selection (ADR-163, ADR-165, ADR-166, ADR-168, ADR-170, ADR-171).
+builtin-rust = ["code-intelligence", "arborium/lang-rust"]
+builtin-python = ["code-intelligence", "arborium/lang-python"]
 builtin-go = ["code-intelligence", "arborium/lang-go"]
 builtin-c = ["code-intelligence", "arborium/lang-c"]
 builtin-cpp = ["code-intelligence", "arborium/lang-cpp"]
@@ -38,6 +40,7 @@ builtin-markdown = ["code-intelligence", "arborium/lang-markdown"]
 builtin-javascript = ["code-intelligence", "arborium/lang-javascript"]
 builtin-typescript = ["code-intelligence", "arborium/lang-typescript"]
 builtin-compat = [
+    "builtin-rust", "builtin-python",
     "builtin-go", "builtin-c", "builtin-cpp", "builtin-java",
     "builtin-kotlin", "builtin-c-sharp", "builtin-dart", "builtin-swift",
     "builtin-bash", "builtin-powershell", "builtin-lua", "builtin-php", "builtin-ruby",
