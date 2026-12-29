@@ -245,17 +245,21 @@ For Vertex, set `GOOGLE_APPLICATION_CREDENTIALS` to a local `service_account` or
 JSON file. Without that variable, discovery uses `$HOME/.config/gcloud/application_default_credentials.json`
 on Unix or `%APPDATA%/gcloud/application_default_credentials.json` on Windows. An invalid explicit
 file fails; it does not fall through to another account. File discovery is delayed until the first
-request. Token acquisition/refresh and cache locking share the request deadline; cancelling the
-request cancels its token exchange. The local synchronous service-account signer cannot be
+request. Clones share a file-backed resolver. Each caller waits under its own deadline.
+Only departure of the last waiter cancels a pending shared refresh. The local synchronous service-account signer cannot be
 preempted; its input bounds and integration limits are recorded in ADR-094.
 
 For both file types, Talos sends a form-encoded POST to the fixed Google OAuth token endpoint.
 A service account exchanges a signed JWT assertion. An authorized user exchanges a refresh token.
 The credential file remains JSON. File OAuth exchange and Vertex inference bypass environment
 proxies and require direct connectivity. A changed Vertex URL is rejected before token acquisition.
+A buffered file-backed request may recover once from a 401 with a single explicit
+`Bearer error="invalid_token"` challenge if retry credit remains. Other 401 responses
+and all 403 responses are terminal. No recovery occurs after streaming starts.
 
 Metadata authentication is disabled by default. `allow_metadata = true` permits the fixed metadata
-service only when no local ADC file exists. Environment metadata-host overrides, external-account
+service only when no local ADC file exists. The response must carry exactly one
+`Metadata-Flavor: Google` header. Environment metadata-host overrides, external-account
 executables, impersonation and arbitrary token destinations are not supported. Talos does not run
 `gcloud` or perform an interactive login. ADC is never used for AI Studio or a replacement gateway.
 Do not set a custom provider/model `base_url` for Vertex; it is rejected before credential discovery.

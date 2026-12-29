@@ -17,16 +17,17 @@ pub(crate) fn initialized(client: &Option<Client>) -> ProviderResult<&Client> {
     })
 }
 
-// I340's dynamic lease path is an explicitly library-only sub-deliverable.
-// D–G supply trusted enrollment and runtime wiring; keep the private API compiled.
+// Vertex uses final dispatch directly so Gemini owns the common retry budget.
+// Keep the generic replay adapter compiled for other providers.
 #[cfg_attr(
     not(test),
     allow(
         dead_code,
-        reason = "I340 library-only dynamic admission; D–G host wiring pending"
+        reason = "generic replay adapter reserved for additional providers"
     )
 )]
 mod dynamic;
+pub(crate) use dynamic::vertex::VertexAdmission;
 
 // The final inference handoff consumes the request. Dynamic admission may attach
 // credentials before this point; legacy adapters retain endpoint/header/signing semantics.

@@ -8,10 +8,22 @@ use talos_core::provider::{ProviderError, ProviderResult};
 
 use crate::{gemini_auth::VertexTokenSource, gemini_endpoint};
 
+use crate::inference_http::VertexAdmission;
+use std::sync::Arc;
+
+// Only this module can seal the generated URL for dynamic admission.
+pub(crate) struct VertexEndpoint(String);
+impl VertexEndpoint {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 #[derive(Clone)]
 enum Authentication {
     AiStudio(reqwest::header::HeaderValue),
-    Vertex {
+    File(Arc<VertexAdmission>),
+    Metadata {
         source: VertexTokenSource,
         destination: String,
     },
@@ -37,13 +49,26 @@ impl std::fmt::Debug for GeminiTransport {
     }
 }
 
+impl Authentication {
+    fn vertex(source: VertexTokenSource, endpoint: &str) -> ProviderResult<Self> {
+        match source.into_grant() {
+            Ok(grant) => Ok(Self::File(Arc::new(VertexAdmission::new(
+                grant,
+                &VertexEndpoint(endpoint.to_owned()),
+            )?))),
+            Err(source) => Ok(Self::Metadata {
+                source,
+                destination: endpoint.to_owned(),
+            }),
+        }
+    }
+}
+
 impl GeminiTransport {
     #[cfg(test)]
     pub(crate) fn with_test_vertex_source(mut self, source: VertexTokenSource) -> Self {
-        self.authentication = Authentication::Vertex {
-            source,
-            destination: self.endpoint.clone(),
-        };
+        self.authentication =
+            Authentication::vertex(source, &self.endpoint).expect("fixture enrollment");
         self
     }
 
@@ -64,7 +89,9 @@ impl GeminiTransport {
     pub(crate) fn preview_connection(&self) -> Value {
         let headers = match &self.authentication {
             Authentication::AiStudio(_) => serde_json::json!({"x-goog-api-key":"***"}),
-            Authentication::Vertex { .. } => serde_json::json!({"Authorization":"Bearer ***"}),
+            Authentication::File(_) | Authentication::Metadata { .. } => {
+                serde_json::json!({"Authorization":"Bearer ***"})
+            }
         };
         serde_json::json!({"method":"POST","url":self.endpoint,"headers":headers})
     }
@@ -108,7 +135,7 @@ impl GeminiTransport {
         // Test binary only: exercise real factory/ADC initialization against local HTTP fixtures.
         #[cfg(test)]
         let (source, endpoint) = crate::gemini_factory_tests::redirect_transport(source, endpoint)?;
-        let destination = endpoint.clone();
+        let authentication = Authentication::vertex(source, &endpoint)?;
         Ok(Self {
             endpoint,
             streaming: stream,
@@ -117,30 +144,61 @@ impl GeminiTransport {
                 .no_proxy()
                 .build()
                 .map_err(|_| invalid("Vertex HTTP client initialization failed"))?,
-            authentication: Authentication::Vertex {
-                source,
-                destination,
-            },
+            authentication,
         })
+    }
+
+    #[cfg(test)]
+    async fn dispatch(&self, body: &Value, deadline: Instant) -> ProviderResult<Response> {
+        self.attempt(body, deadline, false)
+            .await?
+            .ok_or_else(|| invalid("unexpected recovery"))
+    }
+
+    async fn send_direct(
+        &self,
+        request: reqwest::RequestBuilder,
+        deadline: Instant,
+    ) -> ProviderResult<Response> {
+        if Instant::now() >= deadline {
+            return Err(invalid("Gemini dispatch timed out"));
+        }
+        crate::inference_http::send(&self.client, request)
+            .await
+            .map_err(|_| ProviderError::NetworkError("Gemini request failed".into()))
     }
 
     /// Dispatch only this profile; callers own body reading/stream deadlines and protocol retry.
     /// Token acquisition and HTTP headers share one deadline; no cross-protocol fallback occurs.
-    pub(crate) async fn dispatch(
+    pub(crate) async fn attempt(
         &self,
         body: &Value,
         deadline: Instant,
-    ) -> ProviderResult<Response> {
+        allow_recovery: bool,
+    ) -> ProviderResult<Option<Response>> {
         if deadline <= Instant::now() {
             return Err(invalid("Gemini dispatch timed out"));
         }
         tokio::time::timeout_at(deadline.into(), async {
-            let mut request = self.client.post(&self.endpoint).json(body);
-            match &self.authentication {
-                Authentication::AiStudio(key) => {
-                    request = request.header("x-goog-api-key", key);
+            let request = self.client.post(&self.endpoint).json(body);
+            let response = match &self.authentication {
+                Authentication::File(admission) => {
+                    let request = request
+                        .build()
+                        .map_err(|_| invalid("invalid Vertex request"))?;
+                    let Some(response) = admission
+                        .send(request, deadline.into(), allow_recovery)
+                        .await?
+                    else {
+                        return Ok(None);
+                    };
+                    response
                 }
-                Authentication::Vertex {
+                Authentication::AiStudio(key) => {
+                    self.send_direct(request.header("x-goog-api-key", key), deadline)
+                        .await?
+                }
+                Authentication::Metadata {
                     source,
                     destination,
                 } => {
@@ -152,15 +210,13 @@ impl GeminiTransport {
                         reqwest::header::HeaderValue::from_str(&format!("Bearer {token}"))
                             .map_err(|_| invalid("invalid Vertex access token"))?;
                     value.set_sensitive(true);
-                    request = request.header(reqwest::header::AUTHORIZATION, value);
+                    self.send_direct(
+                        request.header(reqwest::header::AUTHORIZATION, value),
+                        deadline,
+                    )
+                    .await?
                 }
-            }
-            if Instant::now() >= deadline {
-                return Err(invalid("Gemini dispatch timed out"));
-            }
-            let response = crate::inference_http::send(&self.client, request)
-                .await
-                .map_err(|_| ProviderError::NetworkError("Gemini request failed".into()))?;
+            };
             if !response.status().is_success() {
                 // Upstream error bodies can contain request text/signatures or credentials.
                 return Err(match response.status().as_u16() {
@@ -174,7 +230,7 @@ impl GeminiTransport {
                     ),
                 });
             }
-            Ok(response)
+            Ok(Some(response))
         })
         .await
         .map_err(|_| invalid("Gemini dispatch timed out"))?

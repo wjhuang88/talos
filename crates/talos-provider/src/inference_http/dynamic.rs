@@ -1,4 +1,5 @@
 //! Private, explicit dynamic bearer admission. No vendor source or host enrollment.
+pub(super) mod vertex;
 use std::{sync::Arc, time::Duration};
 
 use reqwest::{Client, Method, Request, Response, Url, header};

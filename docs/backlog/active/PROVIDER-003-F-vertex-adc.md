@@ -1,6 +1,6 @@
 # PROVIDER-003-F Vertex ADC integration
 
-**Status**: Review / Claimed (destination binding checkpoint)
+**Status**: Review / Claimed (file-backed integration)
 **Source Issue**: #1539
 **Parent Epic**: PROVIDER-003 / #132
 **Selected Iteration**: [I424](../../iterations/I424-vertex-adc.md)
@@ -65,3 +65,18 @@ Draft #1541 binds the generated Vertex URL to the credential profile before toke
 acquisition. A loopback test changes the path and expects zero POSTs. The file OAuth
 client disables automatic retries and proxies. Vertex inference also bypasses proxies.
 Shared resolver integration, final admission, recovery and metadata policy remain open.
+
+## File-backed integration (2026-12-29)
+
+Draft #1541 connects file ADC to B's shared resolver and C's final admission checks.
+Each transport owns one context. Clones share a lease and independent transports use distinct bindings.
+The Gemini retry loop spends one existing credit for a buffered 401 recovery under
+[RFC 6750 §3.1](https://www.rfc-editor.org/rfc/rfc6750.html#section-3.1).
+A stale response cannot invalidate a replacement lease. Loopback tests cover cancellation,
+late 401 ordering, repeated rejection, exhausted budgets and successful SSE continuation.
+
+At 03fdfd08 with only the new response tests, 88 Gemini tests passed and two failed.
+Duplicate metadata flavor headers and duplicate token fields were accepted.
+Require one Google flavor and deserialize named fields before publishing a token.
+The opt-in link-local metadata path remains separate pending a policy decision.
+No live Google validation, independent security acceptance or completion claimed.

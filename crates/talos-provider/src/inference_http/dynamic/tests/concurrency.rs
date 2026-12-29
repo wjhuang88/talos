@@ -584,3 +584,64 @@ async fn lease_changes_after_attachment_are_rejected_at_final_admission() {
         }
     }
 }
+
+#[tokio::test]
+async fn vertex_late_401_preserves_already_rotated_file_lease() {
+    use crate::{gemini_auth::VertexTokenSource, gemini_transport::GeminiTransport};
+    let (listener, url) = listener().await;
+    let mut tokens = mockito::Server::new_async().await;
+    let first = tokens
+        .mock("POST", "/")
+        .with_body(r#"{"access_token":"one","token_type":"Bearer","expires_in":3600}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let second = tokens
+        .mock("POST", "/")
+        .with_body(r#"{"access_token":"two","token_type":"Bearer","expires_in":3600}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let source=VertexTokenSource::from_bytes(br#"{"type":"authorized_user","client_id":"client","client_secret":"secret","refresh_token":"refresh"}"#).expect("fixture").with_test_endpoint(tokens.url());
+    let transport = GeminiTransport::ai_studio("fixture", "key", true)
+        .expect("fixture")
+        .with_test_endpoint(url.to_string())
+        .with_test_vertex_source(source);
+    let body = serde_json::from_str(PAYLOAD).expect("JSON");
+    let end = deadline().into_std();
+    let attempt = || transport.attempt(&body, end, true);
+    let operation = async {
+        let recover = async {
+            assert!(attempt().await.expect("401").is_none());
+            assert_eq!(
+                attempt().await.expect("retry").expect("response").status(),
+                200
+            );
+        };
+        let other = async {
+            assert!(attempt().await.expect("401").is_none());
+            assert_eq!(
+                attempt().await.expect("retry").expect("response").status(),
+                200
+            );
+        };
+        tokio::join!(recover, other);
+    };
+    let wire = async {
+        let mut delayed = accept(&listener, "Bearer one").await;
+        let mut fast = accept(&listener, "Bearer one").await;
+        let challenge=b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer error=\"invalid_token\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let ok = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        reply(&mut fast, challenge).await;
+        reply(&mut accept(&listener, "Bearer two").await, ok).await;
+        reply(&mut delayed, challenge).await;
+        reply(&mut accept(&listener, "Bearer two").await, ok).await;
+    };
+    tokio::time::timeout_at(end.into(), async {
+        tokio::join!(operation, wire);
+    })
+    .await
+    .expect("bounded rotation");
+    first.assert_async().await;
+    second.assert_async().await;
+}
