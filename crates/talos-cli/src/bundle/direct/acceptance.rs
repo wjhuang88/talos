@@ -113,6 +113,42 @@ fn check_direct_releases(session: &SessionLanguages, tui: &mut SessionHighlighte
             "require 'json'\ndef probe\n  JSON.generate(42)\nend\nprobe\n",
             [0, 0, 2, 0],
         ),
+        (
+            Language::Json,
+            "sample.json",
+            "{\"Probe\": 42, \"enabled\": true}\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::Toml,
+            "sample.toml",
+            "[fixture]\nProbe = 42\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::Sql,
+            "sample.sql",
+            "CREATE TABLE Probe (id INTEGER);\nSELECT id FROM Probe;\n",
+            [1, 0, 2, 0],
+        ),
+        (
+            Language::Html,
+            "sample.html",
+            "<!DOCTYPE html><html><body><p id=\"Probe\">Prüfung</p></body></html>\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::Css,
+            "sample.css",
+            "@import url(\"layout.css\");\n@media screen { .Probe { color: teal; } }\n",
+            [0, 0, 1, 2],
+        ),
+        (
+            Language::Markdown,
+            "sample.md",
+            "# Probe\n\nSome **bold** text.\n",
+            [0, 0, 0, 0],
+        ),
     ] {
         let binding = session
             .direct
