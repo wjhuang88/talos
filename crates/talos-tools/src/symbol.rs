@@ -793,8 +793,14 @@ mod tests {
         use talos_text::{BuiltinHighlighter, LanguageRoutes, SharedLanguageProvider};
         let workspace = tempfile::tempdir().expect("workspace");
         let root = workspace.path();
-        let ts = "function needle() {}";
-        fs::write(root.join("peer.ts"), ts).expect("peer");
+        let ts = talos_text::LanguageId::parse("typescript").expect("TypeScript");
+        let native_ts = BuiltinHighlighter::symbol_only().supports(&ts);
+        let (peer, source) = if native_ts {
+            ("peer.ts", "function needle() {}")
+        } else {
+            ("peer.py", "def needle(): pass")
+        };
+        fs::write(root.join(peer), source).expect("peer");
         let provider = SharedLanguageProvider::new(Box::new(BuiltinHighlighter::symbol_only()));
         let routes = LanguageRoutes::new(vec![("rust".into(), "stopped".into(), provider.clone())])
             .expect("routes");
@@ -820,14 +826,14 @@ mod tests {
         assert_eq!(found.len(), 2);
         assert_eq!(listed.len(), 2);
         assert!(matches!(&found[0], TraversalOutput::Result(row)
-            if row.definition.as_ref().is_some_and(|d| d.file == "peer.ts")));
-        assert!(matches!(&listed[0], TraversalOutput::Result(row) if row.file == "peer.ts"));
+            if row.definition.as_ref().is_some_and(|d| d.file == peer)));
+        assert!(matches!(&listed[0], TraversalOutput::Result(row) if row.file == peer));
         let expected = serde_json::json!({
             "talos_notice": "bounded_traversal",
             "reasons": ["oversized_file", "provider_unavailable"],
             "counts": {"symlink_skipped":0,"oversized_file":1,"depth_limit":0,"file_limit":0,"aggregate_byte_limit":0},
             "admitted_files": 4,
-            "admitted_bytes": ts.len()+rust.len()*2+4,
+            "admitted_bytes": source.len()+rust.len()*2+4,
             "provider_omissions":{"rust":2,"yaml":1},
         });
         assert_eq!(notice_value(&found), expected);
@@ -835,6 +841,17 @@ mod tests {
         let missed = find("absent");
         assert_eq!(missed.len(), 1);
         assert_eq!(notice_value(&missed), expected);
+        if !native_ts {
+            let missing = root.join("peer.ts");
+            fs::write(&missing, "function needle() {}").expect("unavailable peer");
+            assert!(list_symbols_in_path_with_provider(&missing, None, Some(&shared)).is_err());
+            let partial = find("needle");
+            assert_eq!(partial.len(), 2);
+            assert_eq!(
+                notice_value(&partial)["provider_omissions"],
+                serde_json::json!({"rust":2,"typescript":1,"yaml":1})
+            );
+        }
         assert!(
             list_symbols_in_path_with_provider(&root.join("a.rs"), None, Some(&shared)).is_err()
         );

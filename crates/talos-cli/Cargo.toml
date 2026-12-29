@@ -33,6 +33,8 @@ builtin-sql = ["talos-text/builtin-sql"]
 builtin-html = ["talos-text/builtin-html"]
 builtin-css = ["talos-text/builtin-css"]
 builtin-markdown = ["talos-text/builtin-markdown"]
+builtin-javascript = ["talos-text/builtin-javascript"]
+builtin-typescript = ["talos-text/builtin-typescript"]
 
 [dependencies]
 talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }
