@@ -10,7 +10,7 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
-[I438](I438-rust-python-native-options.md) · [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1598](https://github.com/wjhuang88/talos/pull/1598) for Rust and Python native options. [Required reads](../backlog/active/LANG-004-E6-rust-python-native-options.md#required-reads).
+[I438](I438-rust-python-native-options.md) · [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Rust and Python native options via [#1599](https://github.com/wjhuang88/talos/pull/1599) at `cbac0d832` under claim #1598. [Required reads](../backlog/active/LANG-004-E6-rust-python-native-options.md#required-reads).
 
 [I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JavaScript and TypeScript via [#1595](https://github.com/wjhuang88/talos/pull/1595) at `ffed6cbf9` under claim #1594. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
 

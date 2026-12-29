@@ -1,6 +1,6 @@
 # LANG-004-E6 Choose Rust and Python analysis
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I438](../../iterations/I438-rust-python-native-options.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E6 make native Rust and Python analysis optional in the standalone CLI |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1598 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1599#issuecomment-8199166399) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1599#issuecomment-8199187461). |
+| Implementation PR | #1599 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Verified both native options, absence, installation, replacement and recovery on main. Leave the final matrix under #616. |
 
-Both claim and activation take effect only on the reviewed [#1598](https://github.com/wjhuang88/talos/pull/1598) merge into main.
+The claim and activation took effect when [#1598](https://github.com/wjhuang88/talos/pull/1598) merged into main.
 
 ## User outcome
 
@@ -83,6 +83,16 @@ cover both native options, the standalone build with no native grammars,
 saved 0.3.0 choices, 0.3.2 installation and recovery. See the
 [download guide](../../reference/LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python)
 and [native build options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
-Keep YAML recognition only. Require CI, independent review, a separate
-delegated merge decision and verification of both main installations
-before completion. Keep the final distribution matrix under #616.
+Keep YAML recognition only. The final distribution matrix remains under #616.
+
+## Acceptance on main
+
+Completion Commit: cbac0d832fd5c00dbb721de8b32250def4159be2
+
+[Implementation #1599](https://github.com/wjhuang88/talos/pull/1599) and the
+[installation checks](../../iterations/I438-rust-python-native-options.md#verified-merge)
+cover the five acceptance rows. Rust and Python are optional individually
+in the standalone CLI. Users may install either release, restore an
+earlier archive offline or build with the corresponding native option.
+Retain the [query and highlight limits](../../iterations/I438-rust-python-native-options.md#limits-and-repeat-checks).
+Keep the final distribution matrix under #616.
