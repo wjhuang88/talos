@@ -109,6 +109,26 @@ fn reject_path_aliases_special_names_and_nested_authorities() {
 }
 
 #[test]
+fn version_is_checked_before_expansion() {
+    let bytes = envelope(manifest(b"abc").as_bytes(), b"invalid frame");
+    let error = |version| {
+        PortableArchive::read_version(&bytes, version)
+            .err()
+            .expect("reject")
+            .to_string()
+    };
+    assert_eq!(error("0.3.0"), "unexpected TBND version");
+    assert_eq!(
+        error("0.2.0"),
+        PortableArchive::read(&bytes)
+            .err()
+            .expect("bad frame")
+            .to_string()
+    );
+    assert_ne!(error("0.2.0"), error("0.3.0"));
+}
+
+#[test]
 fn header_and_exact_lengths() {
     let good = tbnd("x", b"data");
     assert_eq!(container::split(&good).expect("valid").0, b"x");
