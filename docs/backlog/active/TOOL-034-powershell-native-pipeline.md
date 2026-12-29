@@ -60,7 +60,7 @@ here and in I434. Claim and activation require the finalized merge into main.
 | Governance Claim PR | #1584 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
-| Implementation PR | Not started |
+| Implementation PR | #1591 |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 

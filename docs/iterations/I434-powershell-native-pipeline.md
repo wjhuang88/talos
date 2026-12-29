@@ -18,7 +18,7 @@
 | Governance Claim PR | #1584 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
-| Implementation PR | Not started |
+| Implementation PR | #1591 |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 
@@ -118,8 +118,22 @@ at `00916697ea8a3e8172663a1d4379b6f43cc30d09`. Rechecked at
   passed. Extra strict all-feature test Clippy found existing findings in
   `i423_search_dispatch.rs`, `proxy_snapshot_tests.rs` and Git
   `config_state_tests/parsing.rs`. Leave those to Search and Git owners.
-- Resume with locked preflight, both validators and independent technical,
-  API and process security review. Require Windows PowerShell 5.1 raw
+- Require Windows PowerShell 5.1 raw
   streams, object types, separate status probes, private console checks
   and real CLI continuation in CI. Keep #1557 open until implementation
   and owner closeout have merged and the trees match.
+
+### Synchronization with I436
+
+Candidate [#1591](https://github.com/wjhuang88/talos/pull/1591) at
+`aae31b666` passed [independent reviews](https://github.com/wjhuang88/talos/pull/1591#issuecomment-8185356775)
+and local governance checks. In the initial Linux preflight, two unchanged
+checkpoint history tests failed at preparation and recovery. Both passed
+alone on the same binary and in the unchanged full rerun of 6,533 tests.
+The cause is unconfirmed.
+
+[#1590](https://github.com/wjhuang88/talos/pull/1590) introduced I436 at
+`0e9a66ce4` during [CI](https://github.com/wjhuang88/talos/actions/runs/52519869104).
+Keep both index entries. The combined tree preserves each product file.
+Resume with fresh governance, preflight, review and native CI on the
+synchronized head.
