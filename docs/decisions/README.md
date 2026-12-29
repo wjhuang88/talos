@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [170 JavaScript and TypeScript packages](170-javascript-typescript-languages.md) | Accepted on merge of #1594 | [I437](../iterations/I437-javascript-typescript-languages.md) checks separate installation, native routing and recovery for JavaScript and TypeScript. |
 | [169 Computer task actions](169-computer-actions.md) | Accepted on merge of #1590 | [I436](../iterations/I436-computer-actions.md) requires opt-in Windows action setup and separate capture and disclosure. |
 | [168 Data and markup languages](168-data-markup-languages.md) | Accepted on merge of #1581 | [I433](../iterations/I433-data-markup-languages.md) checks separate distribution and native recovery for JSON, TOML, SQL, HTML, CSS and Markdown. |
 | [167 Rust and Python direct releases](167-rust-python-releases.md) | Accepted on merge of #1578 | [I432](../iterations/I432-rust-python-releases.md) keeps existing selections and verifies offline rollback. |
