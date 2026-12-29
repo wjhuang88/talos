@@ -1,6 +1,6 @@
 # I436 Computer task actions in chat
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-29
 > Planned objective: Act on current controls and window observations in an approved application.
 > MVP deliverable: Use ordinary TUI chat and an external Rust application to choose To-do, scroll to Sample B, open its details and verify its status.
@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I436 COMPUTER-008 A through D, Windows task actions and observation in ordinary TUI and SDK chat |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #1583 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1590 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-29 the sole maintainer authorized parallel work on #1583 and delegated merges only after independent Agent technical, security, permission and API reviews, CI and separate merge decisions. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Keep open through the installed Windows checks and verified merge. Plugin work remains with talos-plugins#210. |
@@ -37,7 +37,7 @@ At `91ca8cba4`, checked 427 numbered iterations and the historical
 index. Keep I164 and I404 paused. Defer Planned I249. Retain I277,
 I302 and I318 in Review. Preserve active I324 with its blocked decision,
 I363, I424, I433, I434 and I435 under their owners. No other Blocked header.
-No overlap with #1445, #1541, #1586, #1588 or the native work proposed
+No overlap with #1445, #1541, #1586, #1588 or the native work claimed
 in [plugin #211](https://github.com/wjhuang88/talos-plugins/pull/211).
 The maintainer authorized parallel execution, independent Agent reviews
 and separate delegated merge decisions on 2026-12-29.

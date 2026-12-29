@@ -1,6 +1,6 @@
 # COMPUTER-008 Observe and act on a window in an ordinary chat task
 
-Status: Intake / Unclaimed
+Status: In Progress
 
 Source: [GitHub Issue #1583](https://github.com/wjhuang88/talos/issues/1583)
 
@@ -9,11 +9,11 @@ item, open its details and verify the result in the approved application.
 The [operation types](../../../crates/talos-core/src/computer.rs) cover
 more actions than the [task inventory](../../../crates/talos-tools/src/computer_host/local/task.rs)
 currently admits. [ADR-164](../../decisions/164-computer-task-access.md)
-still limits task access. This Epic needs refinement, child Stories and
-a reviewed permission decision before activation. This record grants
-no new capability and keeps setup off by default.
+limits legacy access. [#1590](https://github.com/wjhuang88/talos/pull/1590)
+activates the four child Stories only on reviewed merge to main. Setup
+stays off by default. Native acceptance depends on plugin #210.
 
-## Proposed acceptance
+## Acceptance
 
 1. Offer only supported and authorized actions. Prefer semantic controls
    and verify an invocation without screenshots. Distinguish insertion
@@ -40,15 +40,15 @@ review. Keep open questions and any later decomposition here.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I436 COMPUTER-008 A through D, Windows task actions and observation in ordinary TUI and SDK chat |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #1583 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1590 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-29 the sole maintainer authorized parallel work on #1583 and delegated merges only after independent Agent technical, security, permission and API reviews, CI and separate merge decisions. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Keep open through the installed Windows checks and verified merge. Plugin work remains with talos-plugins#210. |

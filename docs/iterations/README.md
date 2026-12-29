@@ -1,4 +1,4 @@
-[I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Planned / Unclaimed. Observe and operate an approved window in TUI and SDK chat.
+[I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Active / Claimed under #1590. Observe and operate an approved window in TUI and SDK chat.
 
 [I434](I434-powershell-native-pipeline.md) · [TOOL-034](../backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Active / Claimed. Claim #1584. Check Windows PowerShell pipeline text and status. [Required reads](../backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
 

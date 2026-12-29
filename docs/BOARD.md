@@ -10,7 +10,7 @@
 
 [MEM-013](backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](iterations/I426-single-turn-compaction.md) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](backlog/active/MEM-013-single-turn-compaction.md#required-reads).
 
-[COMPUTER-008](backlog/active/COMPUTER-008-task-observation.md) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Intake / Unclaimed. Observe and act on an approved window in ordinary TUI and SDK tasks. [Required reads](backlog/active/COMPUTER-008-task-observation.md#required-reads).
+[COMPUTER-008](backlog/active/COMPUTER-008-task-observation.md) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · In Progress / Claimed. [I436](iterations/I436-computer-actions.md) · Claim #1590. Observe and act on an approved window in ordinary TUI and SDK tasks. [Required reads](backlog/active/COMPUTER-008-task-observation.md#required-reads).
 
 [COMPUTER-007](backlog/active/COMPUTER-007-task-package-target.md) / [I430](iterations/I430-computer-task-target.md#verified-merge) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Complete / Closed. [PR #1570](https://github.com/wjhuang88/talos/pull/1570) at `f358b48bb` added host-only static musl selection for Rust tasks. Verified both GNU architectures and the merged SDK. Default setup and TUI stay strict.
 

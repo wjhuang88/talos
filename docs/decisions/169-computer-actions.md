@@ -1,6 +1,6 @@
 # ADR-169 Window observation and actions for a Computer task
 
-Status: Proposed for [I436](../iterations/I436-computer-actions.md).
+Status: Accepted on merge of [#1590](https://github.com/wjhuang88/talos/pull/1590) for [I436](../iterations/I436-computer-actions.md).
 Effective only on independently reviewed claim merge for
 [#1583](https://github.com/wjhuang88/talos/issues/1583).
 
