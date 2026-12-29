@@ -256,6 +256,16 @@ proxies and require direct connectivity. A changed Vertex URL is rejected before
 A buffered file-backed request may recover once from a 401 with a single explicit
 `Bearer error="invalid_token"` challenge if retry credit remains. Other 401 responses
 and all 403 responses are terminal. No recovery occurs after streaming starts.
+Gemini requests with ephemeral tool images get a single dispatch, even on authentication
+failure, rate limiting or transport failure. This applies to AI Studio and Vertex.
+
+Hosts that own a configured model can use
+`openai_responses::factory::build_configured_provider_with_shutdown` to receive the
+model and an optional `VertexShutdown` handle. Keep the handle with the owner. Call
+`shutdown(deadline).await` before tearing down its executor. All clones stop admitting
+new requests. On timeout, keep the executor alive and retry shutdown with a new
+absolute deadline. Already delivered streams are outside this operation. Dropping the
+handle alone does not close the model. The original factory remains available.
 
 Metadata authentication is disabled by default. `allow_metadata = true` permits the fixed metadata
 service only when no local ADC file exists. The response must carry exactly one

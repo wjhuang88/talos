@@ -28,10 +28,44 @@ struct VertexProfile {
     project: String,
     location: String,
     allow_metadata: bool,
-    transport: tokio::sync::OnceCell<GeminiTransport>,
+    transport: tokio::sync::OnceCell<Option<GeminiTransport>>,
+    closed: tokio::sync::watch::Sender<bool>,
+}
+
+/// Owner-only control for a factory-created Vertex profile and all its clones.
+/// Dropping this handle does not close the model. Call shutdown before runtime teardown.
+pub struct VertexShutdown(std::sync::Arc<VertexProfile>);
+
+fn closed_error() -> ProviderError {
+    ProviderError::AuthenticationFailed("Vertex profile closed".into())
+}
+
+impl VertexShutdown {
+    /// Permanently stop new dispatch and wait for file credential producers until the
+    /// absolute deadline. On timeout the profile stays closed and shutdown can be retried.
+    /// This does not recall transmitted bytes or drain already admitted response streams.
+    pub async fn shutdown(&self, deadline: Instant) -> ProviderResult<()> {
+        self.0.closed.send_replace(true);
+        // A terminal empty cell prevents discovery after close. If a discovery already
+        // owns the slot, wait for its cancellation or take responsibility for its result.
+        let transport = tokio::time::timeout_at(
+            deadline.into(),
+            self.0.transport.get_or_init(|| async { None }),
+        )
+        .await
+        .map_err(|_| ProviderError::InvalidResponse("Vertex shutdown incomplete".into()))?;
+        if let Some(transport) = transport {
+            transport.shutdown(deadline).await?;
+        }
+        Ok(())
+    }
 }
 
 impl GeminiProvider {
+    pub(crate) fn shutdown_handle(&self) -> Option<VertexShutdown> {
+        self.vertex.clone().map(VertexShutdown)
+    }
+
     /// Transport must already be admitted for the same provider/model identity.
     pub(crate) fn new(
         transport: GeminiTransport,
@@ -80,6 +114,7 @@ impl GeminiProvider {
                 location,
                 allow_metadata,
                 transport: tokio::sync::OnceCell::new(),
+                closed: tokio::sync::watch::channel(false).0,
             })),
             provider,
             model,
@@ -202,6 +237,12 @@ impl GeminiProvider {
             body["generationConfig"]["thinkingConfig"] = thinking.clone();
         }
         let image_deadline = crate::image_io::append_gemini_ephemeral_images(&mut body, images)?;
+        // ADR-051: an ephemeral overlay is consumed on its first dispatch, even on error.
+        let max_attempts = if image_deadline.is_some() {
+            0
+        } else {
+            self.timeout.max_attempts
+        };
         // Image lifetime bounds initialization, credentials and every retry, not the response stream.
         let dispatch_deadline = image_deadline.map_or(deadline, |expires| expires.min(deadline));
         let send = async {
@@ -223,14 +264,24 @@ impl GeminiProvider {
                                 dispatch_deadline,
                             )
                             .await
+                            .map(Some)
                         }),
                     )
                     .await
                     .map_err(|_| {
                         ProviderError::InvalidResponse("Vertex initialization timed out".into())
                     })??
+                    .as_ref()
+                    .ok_or_else(closed_error)?
                 }
             };
+            if self
+                .vertex
+                .as_ref()
+                .is_some_and(|profile| *profile.closed.borrow())
+            {
+                return Err(closed_error());
+            }
             let mut attempt = 0;
             let mut recovered = false;
             loop {
@@ -243,18 +294,18 @@ impl GeminiProvider {
                     let event = if attempt == 0 {
                         ProviderProgress::InitialDispatch {
                             attempt,
-                            max_attempts: self.timeout.max_attempts,
+                            max_attempts,
                         }
                     } else {
                         ProviderProgress::RetryDispatch {
                             attempt,
-                            max_attempts: self.timeout.max_attempts,
+                            max_attempts,
                         }
                     };
                     let _ = tx.send(event);
                 }
                 let attempt_started = Instant::now();
-                let allow_recovery = !recovered && attempt < self.timeout.max_attempts;
+                let allow_recovery = !recovered && attempt < max_attempts;
                 match transport
                     .attempt(&body, dispatch_deadline, allow_recovery)
                     .await
@@ -267,7 +318,7 @@ impl GeminiProvider {
                     Err(error) => match crate::retry::classify_retry_with_backoff(
                         &error,
                         attempt,
-                        self.timeout.max_attempts,
+                        max_attempts,
                         self.timeout.backoff_base_ms,
                         self.timeout.backoff_max_ms,
                     ) {
@@ -279,7 +330,7 @@ impl GeminiProvider {
                             if let Some(tx) = progress {
                                 let _ = tx.send(ProviderProgress::ScheduledBackoff {
                                     attempt: next,
-                                    max_attempts: self.timeout.max_attempts,
+                                    max_attempts,
                                     delay_ms,
                                 });
                             }
@@ -297,6 +348,20 @@ impl GeminiProvider {
                         }
                     },
                 }
+            }
+        };
+        let send = async {
+            let Some(profile) = &self.vertex else {
+                return send.await;
+            };
+            let mut closing = profile.closed.subscribe();
+            if *closing.borrow_and_update() {
+                return Err(closed_error());
+            }
+            tokio::select! {
+                biased;
+                _ = closing.changed()=> Err(closed_error()),
+                result=send=>result,
             }
         };
         let (response, attempt_started, attempt) = if let Some(expires) = image_deadline {
@@ -320,7 +385,7 @@ impl GeminiProvider {
         if let Some(tx) = progress {
             let _ = tx.send(ProviderProgress::FirstPacketWait {
                 attempt,
-                max_attempts: self.timeout.max_attempts,
+                max_attempts,
             });
         }
         let first_deadline = attempt_started
@@ -1116,48 +1181,81 @@ mod tests {
         never.assert_async().await;
     }
 
-    #[tokio::test]
-    async fn ephemeral_expiry_cancels_retry_before_another_dispatch() {
+    async fn assert_single_use_image(vertex: bool, status: usize) {
         let mut server = mockito::Server::new_async().await;
+        let mut tokens = mockito::Server::new_async().await;
+        let grant = tokens
+            .mock("POST", "/")
+            .with_body(r#"{"access_token":"one","token_type":"Bearer","expires_in":3600}"#)
+            .expect(usize::from(vertex))
+            .create_async()
+            .await;
         let rejected = server
             .mock("POST", "/")
-            .with_status(503)
+            .with_status(status)
+            .with_header("www-authenticate", r#"Bearer error="invalid_token""#)
             .expect(1)
             .create_async()
             .await;
-        let mut provider = fixture_provider(server.url());
-        provider.timeout.backoff_base_ms = 5000;
-        provider.timeout.backoff_max_ms = 5000;
+        let mut provider = if vertex {
+            vertex_fixture(&server.url(), &tokens.url(), 2)
+        } else {
+            fixture_provider(server.url())
+        };
+        provider.timeout.backoff_base_ms = 1;
+        provider.timeout.backoff_max_ms = 1;
         provider.timeout.max_attempts = 2;
-        let (progress, mut progress_rx) = mpsc::unbounded_channel();
-        let result = tokio::time::timeout(
-            Duration::from_secs(2),
-            provider.stream_with_ephemeral_images(
+        let (progress, mut events) = mpsc::unbounded_channel();
+        let result = provider
+            .stream_with_ephemeral_images(
                 &[Message::User {
                     content: "look".into(),
                 }],
                 &[],
-                talos_core::tool::ToolProtocol::Native,
+                ToolProtocol::Native,
                 progress,
                 &[],
                 vec![ephemeral_fixture(
                     b"\x89PNG\r\n\x1a\nprivate",
-                    Duration::from_millis(250),
+                    Duration::from_secs(30),
                 )],
-            ),
-        )
-        .await
-        .expect("bounded expiry");
-        assert!(
-            matches!(result,Err(ProviderError::InvalidResponse(message)) if message.contains("ephemeral image expired"))
-        );
-        let mut backoff = false;
-        while let Ok(event) = progress_rx.try_recv() {
-            assert!(!matches!(event, ProviderProgress::RetryDispatch { .. }));
-            backoff |= matches!(event, ProviderProgress::ScheduledBackoff { .. });
-        }
-        assert!(backoff);
+            )
+            .await;
         rejected.assert_async().await;
+        grant.assert_async().await;
+        match status {
+            401 => assert!(matches!(
+                result,
+                Err(ProviderError::AuthenticationFailed(_))
+            )),
+            429 => assert!(matches!(result, Err(ProviderError::RateLimited(_)))),
+            _ => assert!(matches!(result, Err(ProviderError::ServerError(_)))),
+        }
+        assert!(matches!(
+            events.recv().await,
+            Some(ProviderProgress::InitialDispatch {
+                attempt: 0,
+                max_attempts: 0
+            })
+        ));
+        assert!(events.recv().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn ephemeral_single_use_vertex_invalid_token() {
+        assert_single_use_image(true, 401).await;
+    }
+
+    #[tokio::test]
+    async fn ephemeral_single_use_vertex_transient() {
+        for status in [503, 429] {
+            assert_single_use_image(true, status).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn ephemeral_single_use_studio_transient() {
+        assert_single_use_image(false, 503).await;
     }
 
     #[tokio::test]
@@ -1463,6 +1561,95 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    fn lazy_vertex() -> GeminiProvider {
+        GeminiProvider::vertex(
+            "project".into(),
+            "global".into(),
+            false,
+            "google-vertex".into(),
+            "model".into(),
+            None,
+            Default::default(),
+        )
+        .expect("lazy profile")
+    }
+
+    #[tokio::test]
+    async fn vertex_shutdown_timeout_during_discovery_stays_closed_and_can_be_retried() {
+        let provider = lazy_vertex();
+        let owner = provider.shutdown_handle().expect("owner");
+        let profile = provider.vertex.as_ref().expect("profile");
+        let mut discovery = Box::pin(profile.transport.get_or_init(std::future::pending));
+        tokio::select! {
+            biased;
+            _=&mut discovery=>panic!("discovery must be parked"),
+            ()=std::future::ready(())=>{}
+        }
+        assert!(owner.shutdown(Instant::now()).await.is_err());
+        let messages = [Message::User {
+            content: "hello".into(),
+        }];
+        assert!(matches!(
+            provider.clone().stream(&messages).await,
+            Err(ProviderError::AuthenticationFailed(_))
+        ));
+        drop(discovery);
+        owner
+            .shutdown(Instant::now() + Duration::from_secs(2))
+            .await
+            .expect("retry shutdown");
+        assert!(matches!(profile.transport.get(), Some(None)));
+    }
+
+    #[tokio::test]
+    async fn vertex_shutdown_joins_active_refresh_before_success() {
+        use tokio::io::AsyncReadExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener");
+        let token = format!("http://{}", listener.local_addr().expect("addr"));
+        let mut server = mockito::Server::new_async().await;
+        let never = server.mock("POST", "/").expect(0).create_async().await;
+        let provider = lazy_vertex();
+        let owner = provider.shutdown_handle().expect("owner");
+        let profile = provider.vertex.as_ref().expect("profile");
+        let fixture = vertex_fixture(&server.url(), &token, 2);
+        assert!(profile.transport.set(fixture.transport).is_ok());
+        let messages = [Message::User {
+            content: "hello".into(),
+        }];
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let mut call = Box::pin(provider.stream(&messages));
+            let (mut socket, _) = tokio::select! {
+                _=&mut call=>panic!("ended before acquisition"),
+                result=listener.accept()=>result.expect("token request"),
+            };
+            let mut buffer = [0; 4096];
+            assert!(socket.read(&mut buffer).await.expect("read") > 0);
+            // Keep the borrower parked. Owner shutdown itself must cancel and join.
+            owner
+                .shutdown(Instant::now() + Duration::from_secs(3))
+                .await
+                .expect("join");
+            while let Ok(n) = socket.read(&mut buffer).await {
+                if n == 0 {
+                    break;
+                }
+            }
+            assert!(matches!(
+                call.await,
+                Err(ProviderError::AuthenticationFailed(_))
+            ));
+            assert!(matches!(
+                provider.clone().stream(&messages).await,
+                Err(ProviderError::AuthenticationFailed(_))
+            ));
+            never.assert_async().await;
+        })
+        .await
+        .expect("bounded shutdown");
     }
 
     fn vertex_fixture(server: &str, token: &str, retries: u32) -> GeminiProvider {

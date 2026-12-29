@@ -19,7 +19,7 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Independent Agent governance review and CI #6317 passed on 019b87b20cb99ebaed18a058d9c256d7d93be388. The sole maintainer authorized parallel activation, governance merge and development. #1540 merged at 7b39d5ea24283287d72c2aebdb837ed9d587f8b2. Implementation merge requires separate authorization. |
 | Implementation PR | #1541 (draft) |
-| Last Updated | 2026-12-29 |
+| Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Activate only on #1540 merge. Release after verified implementation and separate closeout, or record a blocker and handoff. |
 
 The proposed claim and activation take effect only when [#1540](https://github.com/wjhuang88/talos/pull/1540) merges. No implementation branch before then.
@@ -80,3 +80,22 @@ Duplicate metadata flavor headers and duplicate token fields were accepted.
 Require one Google flavor and deserialize named fields before publishing a token.
 The opt-in link-local metadata path remains separate pending a policy decision.
 No live Google validation, independent security acceptance or completion claimed.
+
+## Independent review and remediation (2026-12-30)
+
+The maintainer authorized independent read-only review of #1541 and retained the
+opt-in fixed HTTP metadata path. Unified metadata admission is deferred. The HTTPS
+policy for the shared sender remains unchanged.
+
+Review of e2ee216e identified three blockers. F06 violated ADR-051 for ephemeral
+images. With only the new controls applied, Vertex 401 sent two POSTs and transient
+failures sent three on Vertex and AI Studio. The shared Gemini loop now gives these
+requests zero retry credits. Ordinary calls retain their configured budget.
+F07 now checks cancellation and deadline after encoding and before OAuth handoff.
+
+F04 introduces an optional factory owner handle. Closing stops lazy initialization,
+signals active dispatch and awaits file refresh termination or reports incomplete
+shutdown. A timed-out close can be retried without reopening admission. The metadata
+path checks closure before inference and clears its token cache on shutdown.
+Existing CLI and Desktop callers still use the original factory. Factory coverage
+does not establish that either host awaits shutdown. Keep #1539 in review.

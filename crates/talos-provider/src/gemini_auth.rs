@@ -209,6 +209,7 @@ pub(crate) struct VertexTokenSource {
     cache: std::sync::Arc<tokio::sync::Mutex<Option<CachedToken>>>,
     endpoint: String,
     metadata: bool,
+    stop: (tokio::sync::watch::Sender<bool>, Cancellation),
 }
 
 struct CachedToken {
@@ -319,6 +320,7 @@ impl VertexTokenSource {
             cache: std::sync::Arc::new(tokio::sync::Mutex::new(None)),
             endpoint: "https://oauth2.googleapis.com/token".into(),
             metadata: false,
+            stop: crate::credential_lifecycle::cancellation_pair(),
         })
     }
 
@@ -368,7 +370,27 @@ impl VertexTokenSource {
                 "http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token"
                     .into(),
             metadata: true,
+            stop: crate::credential_lifecycle::cancellation_pair(),
         })
+    }
+
+    pub(crate) fn check_open(&self) -> ProviderResult<()> {
+        if self.stop.1.is_cancelled() {
+            return Err(auth_error("Vertex profile closed"));
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn shutdown_metadata(
+        &self,
+        deadline: std::time::Instant,
+    ) -> ProviderResult<()> {
+        self.stop.0.send_replace(true);
+        let mut cache = tokio::time::timeout_at(deadline.into(), self.cache.lock())
+            .await
+            .map_err(|_| auth_error("Vertex shutdown incomplete"))?;
+        *cache = None;
+        Ok(())
     }
 
     /// Lock acquisition and refresh share the caller's deadline. No background refresh is spawned.
@@ -376,14 +398,18 @@ impl VertexTokenSource {
         if deadline <= std::time::Instant::now() {
             return Err(auth_error("Vertex credential acquisition timed out"));
         }
-        tokio::time::timeout_at(deadline.into(), self.refresh(deadline))
-            .await
-            .map_err(|_| auth_error("Vertex credential acquisition timed out"))?
+        let mut stop = self.stop.1.clone();
+        tokio::select! {
+            biased;
+            ()=stop.cancelled()=>Err(auth_error("Vertex profile closed")),
+            result=tokio::time::timeout_at(deadline.into(),self.refresh(deadline))=>result.map_err(|_|auth_error("Vertex credential acquisition timed out"))?,
+        }
     }
 
     async fn refresh(&self, deadline: std::time::Instant) -> ProviderResult<String> {
         use std::time::{Duration, Instant};
         let mut cached = self.cache.lock().await;
+        self.check_open()?;
         if let Some(token) = cached.as_ref().filter(|t| Instant::now() < t.refresh_at) {
             return Ok(token.token.clone());
         }
@@ -394,8 +420,10 @@ impl VertexTokenSource {
             &self.endpoint,
             self.metadata,
             deadline,
+            Some(&self.stop.1),
         )
         .await?;
+        self.check_open()?;
         *cached = Some(CachedToken {
             token: token.clone(),
             refresh_at: started + lifetime.saturating_sub(Duration::from_secs(60)),
@@ -440,11 +468,12 @@ impl CredentialSource for FileGrant {
         mut cancellation: Cancellation,
         deadline: tokio::time::Instant,
     ) -> CredentialResult<AcquiredCredential> {
+        let handoff = cancellation.clone();
         let (token, ttl) = tokio::select! {
             biased;
             () = cancellation.cancelled() => return Err(CredentialError::Cancelled),
             () = tokio::time::sleep_until(deadline) => return Err(CredentialError::Deadline),
-            result = exchange(&self.client,&self.credentials,&self.endpoint,false,deadline.into_std()) => result.map_err(|_| CredentialError::Acquisition)?,
+            result = exchange(&self.client,&self.credentials,&self.endpoint,false,deadline.into_std(),Some(&handoff)) => result.map_err(|_| CredentialError::Acquisition)?,
         };
         Ok(AcquiredCredential {
             material: CredentialMaterial::new(token.as_bytes())?,
@@ -454,12 +483,32 @@ impl CredentialSource for FileGrant {
     }
 }
 
+// Signing and form encoding can finish in the same poll. Recheck at handoff
+// because the outer select cannot interrupt synchronous work.
+async fn send_exchange(
+    request: reqwest::RequestBuilder,
+    deadline: std::time::Instant,
+    cancellation: Option<&Cancellation>,
+) -> ProviderResult<reqwest::Response> {
+    if cancellation.is_some_and(Cancellation::is_cancelled) {
+        return Err(auth_error("Vertex credential acquisition cancelled"));
+    }
+    if std::time::Instant::now() >= deadline {
+        return Err(auth_error("Vertex credential acquisition timed out"));
+    }
+    request
+        .send()
+        .await
+        .map_err(|_| auth_error("Vertex token request failed"))
+}
+
 async fn exchange(
     client: &reqwest::Client,
     credentials: &Value,
     endpoint: &str,
     metadata: bool,
     deadline: std::time::Instant,
+    cancellation: Option<&Cancellation>,
 ) -> ProviderResult<(String, std::time::Duration)> {
     use std::time::{Duration, Instant};
     let started = Instant::now();
@@ -486,10 +535,7 @@ async fn exchange(
     } else {
         client.post(endpoint).form(&body)
     };
-    let mut response = request
-        .send()
-        .await
-        .map_err(|_| auth_error("Vertex token request failed"))?;
+    let mut response = send_exchange(request, deadline, cancellation).await?;
     if metadata {
         let mut values = response.headers().get_all("Metadata-Flavor").iter();
         if values.next().map(|v| v.as_bytes()) != Some(b"Google".as_slice())
@@ -560,6 +606,28 @@ mod refresh_tests {
     }
     fn deadline() -> Instant {
         Instant::now() + Duration::from_secs(5)
+    }
+
+    #[tokio::test]
+    async fn cancelled_or_expired_after_encoding_sends_no_exchange() {
+        let mut server = mockito::Server::new_async().await;
+        let never = server.mock("POST", "/").expect(0).create_async().await;
+        let client = source().client;
+        let encoded = || {
+            client
+                .post(server.url())
+                .form(&[("grant_type", "refresh_token")])
+        };
+        let (cancel, signal) = crate::credential_lifecycle::cancellation_pair();
+        let pending = send_exchange(encoded(), deadline(), Some(&signal));
+        cancel.send_replace(true);
+        assert!(pending.await.is_err());
+        assert!(
+            send_exchange(encoded(), Instant::now(), None)
+                .await
+                .is_err()
+        );
+        never.assert_async().await;
     }
 
     #[test]

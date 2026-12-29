@@ -210,8 +210,31 @@ async fn positive_factory_child() {
     let key = config.api_key().expect("keyless Vertex host admission");
     assert!(key.is_empty());
     assert!(!path.exists());
-    let provider = crate::openai_responses::factory::build_configured_provider(&config, &key)
-        .expect("lazy factory with absent ADC");
+    use crate::openai_responses::factory::build_configured_provider_with_shutdown;
+    let (closed, control) =
+        build_configured_provider_with_shutdown(&config, &key).expect("independent profile");
+    let end = || std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let control = control.expect("Vertex control");
+    control.shutdown(end()).await.expect("before discovery");
+    let check_closed = |model: std::sync::Arc<dyn talos_core::provider::LanguageModel>| async move {
+        assert!(
+            matches!(model.stream(&[talos_core::message::Message::User{content:"closed".into()}]).await,
+            Err(ProviderError::AuthenticationFailed(message)) if message=="Vertex profile closed")
+        );
+    };
+    check_closed(closed).await;
+    let (provider, control) = if mode.ends_with("service-account") {
+        (
+            crate::openai_responses::factory::build_configured_provider(&config, &key)
+                .expect("legacy factory"),
+            None,
+        )
+    } else {
+        let (model, handle) =
+            build_configured_provider_with_shutdown(&config, &key).expect("lazy factory");
+        (model, Some(handle.expect("Vertex shutdown")))
+    };
+    let borrower = provider.clone();
     let credentials = if mode.ends_with("service-account") {
         json!({"type":"service_account","client_email":"fixture@example.invalid","private_key_id":"fixture-key","project_id":"fixture-project","private_key":include_str!("../tests/fixtures/gemini/test-only-service-account.pem")})
     } else {
@@ -245,6 +268,11 @@ async fn positive_factory_child() {
     .expect("bounded Agent round")
     .expect("factory Agent round");
     assert_eq!(answer, "factory ok");
+    if let Some(control) = control {
+        control.shutdown(end()).await.expect("close warmed profile");
+        control.shutdown(end()).await.expect("idempotent close");
+        check_closed(borrower).await;
+    }
     assert!(history.iter().any(|message| matches!(message, talos_core::message::Message::Tool { result } if !result.is_error && result.content.contains("LAZY_FACTORY_READ_OK"))));
     assert!(!format!("{history:?}").contains("factory-private-signature"));
     let durable = serde_json::to_string(&history).expect("history");

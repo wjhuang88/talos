@@ -65,6 +65,14 @@ impl Authentication {
 }
 
 impl GeminiTransport {
+    pub(crate) async fn shutdown(&self, deadline: Instant) -> ProviderResult<()> {
+        match &self.authentication {
+            Authentication::File(admission) => admission.shutdown(deadline.into()).await,
+            Authentication::Metadata { source, .. } => source.shutdown_metadata(deadline).await,
+            Authentication::AiStudio(_) => Ok(()),
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn with_test_vertex_source(mut self, source: VertexTokenSource) -> Self {
         self.authentication =
@@ -163,6 +171,9 @@ impl GeminiTransport {
         if Instant::now() >= deadline {
             return Err(invalid("Gemini dispatch timed out"));
         }
+        if let Authentication::Metadata { source, .. } = &self.authentication {
+            source.check_open()?;
+        }
         crate::inference_http::send(&self.client, request)
             .await
             .map_err(|_| ProviderError::NetworkError("Gemini request failed".into()))
@@ -244,6 +255,38 @@ mod tests {
 
     fn deadline() -> Instant {
         Instant::now() + Duration::from_secs(3)
+    }
+
+    #[tokio::test]
+    async fn metadata_shutdown_between_token_and_inference_blocks_both_handoffs() {
+        let mut server = mockito::Server::new_async().await;
+        let grant = server
+            .mock("GET", "/")
+            .with_header("Metadata-Flavor", "Google")
+            .with_body(r#"{"access_token":"fixture","token_type":"Bearer","expires_in":3600}"#)
+            .expect(1)
+            .create_async()
+            .await;
+        let never = server.mock("POST", "/").expect(0).create_async().await;
+        let source = VertexTokenSource::metadata()
+            .expect("metadata")
+            .with_test_endpoint(server.url());
+        let transport = GeminiTransport::ai_studio("model", "key", true)
+            .expect("fixture")
+            .with_test_endpoint(server.url())
+            .with_test_vertex_source(source.clone());
+        let token = source.token(deadline()).await.expect("grant");
+        let request = transport.client.post(server.url()).bearer_auth(token);
+        let pending = transport.send_direct(request, deadline());
+        transport
+            .clone()
+            .shutdown(deadline())
+            .await
+            .expect("shutdown");
+        assert!(pending.await.is_err());
+        assert!(source.token(deadline()).await.is_err());
+        grant.assert_async().await;
+        never.assert_async().await;
     }
 
     #[tokio::test]

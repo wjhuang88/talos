@@ -19,6 +19,13 @@ fn denied() -> ProviderError {
 }
 
 impl VertexAdmission {
+    pub(crate) async fn shutdown(&self, deadline: Instant) -> ProviderResult<()> {
+        self.context
+            .shutdown(deadline)
+            .await
+            .map_err(|_| ProviderError::InvalidResponse("Vertex shutdown incomplete".into()))
+    }
+
     pub(crate) fn new(
         grant: FileGrant,
         endpoint: &crate::gemini_transport::VertexEndpoint,

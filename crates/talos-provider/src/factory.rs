@@ -36,11 +36,24 @@ pub fn build_configured_provider(
     config: &Config,
     api_key: &str,
 ) -> ProviderResult<Arc<dyn LanguageModel>> {
-    build_with_connection(config, api_key, crate::copilot::connection)
+    build_configured_provider_with_shutdown(config, api_key).map(|(model, _)| model)
 }
 
-// The production entry point always supplies the origin-checked Copilot connection builder.
-// Keeping this composition private also lets tests route its real headers through a local server.
+pub use crate::gemini_provider::VertexShutdown;
+
+/// Build a configured model and return its exclusive Vertex shutdown control, if applicable.
+/// Retain the control at the owning host, never with individual model borrowers.
+/// Other providers return no control and retain their existing lifecycle.
+pub fn build_configured_provider_with_shutdown(
+    config: &Config,
+    api_key: &str,
+) -> ProviderResult<(Arc<dyn LanguageModel>, Option<VertexShutdown>)> {
+    let mut shutdown = None;
+    let model = build_with_owner(config, api_key, crate::copilot::connection, &mut shutdown)?;
+    Ok((model, shutdown))
+}
+
+#[cfg(test)]
 fn build_with_connection(
     config: &Config,
     api_key: &str,
@@ -48,6 +61,20 @@ fn build_with_connection(
         Option<&str>,
         &ProviderProtocol,
     ) -> ProviderResult<Option<crate::copilot::CopilotConnection>>,
+) -> ProviderResult<Arc<dyn LanguageModel>> {
+    build_with_owner(config, api_key, connect, &mut None)
+}
+
+// The production entry point always supplies the origin-checked Copilot connection builder.
+// Keeping this composition private also lets tests route its real headers through a local server.
+fn build_with_owner(
+    config: &Config,
+    api_key: &str,
+    connect: impl FnOnce(
+        Option<&str>,
+        &ProviderProtocol,
+    ) -> ProviderResult<Option<crate::copilot::CopilotConnection>>,
+    shutdown: &mut Option<VertexShutdown>,
 ) -> ProviderResult<Arc<dyn LanguageModel>> {
     let provider_config = config.active_provider_config();
     let model_config = provider_config.models.get(&config.model).cloned();
@@ -268,6 +295,7 @@ fn build_with_connection(
                     )?
                 }
             };
+            *shutdown = provider.shutdown_handle();
             Ok(Arc::new(
                 provider
                     .with_reasoning(reasoning.as_ref())?
