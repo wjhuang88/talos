@@ -1,6 +1,6 @@
 //! The direct release pins are independent of the signed catalog.
 //! The 0.1.0 entries come from talos-plugins at 7535cd755,
-//! docs/releases/languages-0.1.0.json (ADR-163 and ADR-165).
+//! docs/releases/languages-0.1.0.json (ADR-163, ADR-165 and ADR-166).
 
 use super::{Language, Result};
 
@@ -29,6 +29,16 @@ pub enum DirectLanguage {
     Dart,
     /// The Swift release.
     Swift,
+    /// The Bash release.
+    Bash,
+    /// The PowerShell release.
+    PowerShell,
+    /// The Lua release.
+    Lua,
+    /// The PHP release.
+    Php,
+    /// The Ruby release.
+    Ruby,
 }
 
 impl From<Language> for DirectLanguage {
@@ -85,6 +95,11 @@ impl DirectLanguage {
         Self::CSharp,
         Self::Dart,
         Self::Swift,
+        Self::Bash,
+        Self::PowerShell,
+        Self::Lua,
+        Self::Php,
+        Self::Ruby,
     ];
 
     const fn release(self) -> Release {
@@ -181,6 +196,56 @@ impl DirectLanguage {
                 Some((
                     "sha256:ce7903b1cd80c096a1e650d4b562acf4c7c37f75dd7a0b92620be215a73a9827",
                     4_579_330,
+                )),
+            ),
+            Self::Bash => package!(
+                "bash",
+                "0.1.0",
+                "f4288c1ae901879dfd0a0784a7aac785b04b18f6131f516ec6428c90d286b9c5",
+                516_212,
+                Some((
+                    "sha256:e46ead7b447c982cf0252c1cd7f15e44f92115263f2399d455b4be5886ac5c36",
+                    2_597_006,
+                )),
+            ),
+            Self::PowerShell => package!(
+                "powershell",
+                "0.1.0",
+                "3ac6aa5a1411b1b249411151a4b46b9a2642cc166fcb26c2f0ff654c73796280",
+                436_449,
+                Some((
+                    "sha256:6cdf975c64b66cf85a4672b84b7ed51a5c46d302049f13083460bc281365af81",
+                    2_264_010,
+                )),
+            ),
+            Self::Lua => package!(
+                "lua",
+                "0.1.0",
+                "9ce4587d2035f1b33ecb6d716bddea2107a9561e0577b6dadccd4dc72cb9adcf",
+                371_720,
+                Some((
+                    "sha256:5f8590c6fbc308cc132eee277545dddf5056e033b3524f68dc23be29e3e38318",
+                    1_233_344,
+                )),
+            ),
+            Self::Php => package!(
+                "php",
+                "0.1.0",
+                "8add88615860010c874fedfc2fd8628daf4ecad892c6342a2b5a8bec7234a06a",
+                445_063,
+                Some((
+                    "sha256:bb2c8e531f61aa479a2edda7e967fbd107fc17b05c08bc3a338eaa15dfa3c755",
+                    2_234_640,
+                )),
+            ),
+            Self::Ruby => package!(
+                "ruby",
+                "0.1.0",
+                "93787f43313b981fdf551769d337ab4fee47a46a489d06727a74e2c0c361e3dd",
+                486_627,
+                Some((
+                    "sha256:639b4b980acc6e367a2f9e7302c3094a45a45a8672383a5b5827d3d224846c1b",
+                    3_312_816,
                 )),
             ),
         }

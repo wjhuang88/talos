@@ -22,6 +22,11 @@ builtin-kotlin = ["talos-text/builtin-kotlin"]
 builtin-c-sharp = ["talos-text/builtin-c-sharp"]
 builtin-dart = ["talos-text/builtin-dart"]
 builtin-swift = ["talos-text/builtin-swift"]
+builtin-bash = ["talos-text/builtin-bash"]
+builtin-powershell = ["talos-text/builtin-powershell"]
+builtin-lua = ["talos-text/builtin-lua"]
+builtin-php = ["talos-text/builtin-php"]
+builtin-ruby = ["talos-text/builtin-ruby"]
 
 [dependencies]
 talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }

@@ -38,10 +38,7 @@ fn fixture(root: &Path, language: Language, wasm: &[u8]) -> Result<()> {
 
 // Counts come from the native fixtures. Empty results for recognized
 // source are intentional and distinct from an unavailable operation.
-fn check_compiled_languages(
-    session: &SessionLanguages,
-    tui: &mut SessionHighlighter,
-) -> Result<()> {
+fn check_direct_releases(session: &SessionLanguages, tui: &mut SessionHighlighter) -> Result<()> {
     for (language, file, source, expected) in [
         (
             Language::C,
@@ -85,6 +82,36 @@ fn check_compiled_languages(
             "import Foundation\nfunc Probe() { print(\"ok\") }\nProbe()\n",
             [1, 0, 0, 1],
         ),
+        (
+            Language::Bash,
+            "sample.sh",
+            "#!/bin/sh\nProbe() { echo ok; }\nProbe\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::PowerShell,
+            "sample.ps1",
+            "function Probe { Write-Output 'ok' }\nProbe\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::Lua,
+            "sample.lua",
+            "local m = require('ref')\nfunction Probe() return m end\nProbe()\n",
+            [1, 1, 2, 0],
+        ),
+        (
+            Language::Php,
+            "sample.php",
+            "<?php\nuse Foo\\Bar;\nfunction Probe() { return 42; }\nProbe();\n",
+            [1, 1, 2, 1],
+        ),
+        (
+            Language::Ruby,
+            "sample.rb",
+            "require 'json'\ndef probe\n  JSON.generate(42)\nend\nprobe\n",
+            [0, 0, 2, 0],
+        ),
     ] {
         let binding = session
             .direct
@@ -92,6 +119,11 @@ fn check_compiled_languages(
             .find(|b| b.language == language)
             .context("missing selection")?;
         let name = language.name();
+        let symbol = if language == Language::Ruby {
+            "probe"
+        } else {
+            "Probe"
+        };
         let id = LanguageId::parse(name).context("canonical ID")?;
         assert_eq!(session.bound_package(name), Some(language.id()));
         assert!(tui.supports(&id) && !binding.is_initialized(), "{name}");
@@ -107,10 +139,10 @@ fn check_compiled_languages(
                 Ok([
                     p.list_symbols(name, source, file, None)?.len(),
                     usize::from(
-                        p.try_find_symbol(name, source, Path::new(""), path, "Probe")?
+                        p.try_find_symbol(name, source, Path::new(""), path, symbol)?
                             .is_some(),
                     ),
-                    p.find_references(name, source, path, "Probe")?.len(),
+                    p.find_references(name, source, path, symbol)?.len(),
                     p.list_imports(name, source, path)?.len(),
                 ])
             })
@@ -125,7 +157,7 @@ fn check_compiled_languages(
         assert!(
             session
                 .context
-                .with_symbols(|p| p.try_find_symbol(name, source, Path::new(""), path, "Probe"))
+                .with_symbols(|p| p.try_find_symbol(name, source, Path::new(""), path, symbol))
                 .context("unpublished")?
                 .is_err(),
             "{name}"
@@ -174,7 +206,7 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
     assert!(tui.saved_routes().is_empty());
     session.publish();
     assert_eq!(tui.saved_routes().len(), Language::ALL.len());
-    check_compiled_languages(&session, &mut tui)?;
+    check_direct_releases(&session, &mut tui)?;
     let go = "package main\nimport \"fmt\"\nfunc sample() { fmt.Println(\"ok\") }\nfunc other() { sample() }\n";
     for (i, source) in [
         "// 注释\nfn sample() {}",

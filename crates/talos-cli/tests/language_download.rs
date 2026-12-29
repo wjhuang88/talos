@@ -95,6 +95,12 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         "kts",
         "Java",
         "talos-language-swift",
+        "sh",
+        "zsh",
+        "ps1",
+        "PowerShell",
+        "PHP",
+        "rb",
     ] {
         for action in ["add", "remove"] {
             let rejected = run(&["bundle", action, name]);
@@ -109,13 +115,27 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
                 .contains("--from-file requires a pinned language release")
         );
     }
-    for name in [
-        "go", "c", "cpp", "java", "kotlin", "c-sharp", "dart", "swift",
-    ] {
+    for &name in DIRECT_RELEASES {
         assert_eq!(run(&["bundle", "session", name]).status.code(), Some(2));
     }
     assert!(!home.join(".talos").exists());
 }
+
+const DIRECT_RELEASES: &[&str] = &[
+    "go",
+    "c",
+    "cpp",
+    "java",
+    "kotlin",
+    "c-sharp",
+    "dart",
+    "swift",
+    "bash",
+    "powershell",
+    "lua",
+    "php",
+    "ruby",
+];
 
 #[test]
 fn direct_release_does_not_expand_the_signed_selector() {
@@ -132,11 +152,8 @@ fn direct_release_does_not_expand_the_signed_selector() {
         assert_eq!(direct.version(), "0.3.0");
         assert!(direct.module_pin().is_none());
     }
-    let names = [
-        "go", "c", "cpp", "java", "kotlin", "c-sharp", "dart", "swift",
-    ];
-    assert_eq!(DirectLanguage::ALL.len(), names.len() + 2);
-    for name in names {
+    assert_eq!(DirectLanguage::ALL.len(), DIRECT_RELEASES.len() + 2);
+    for &name in DIRECT_RELEASES {
         assert_eq!(Language::from_name(name), None);
         let direct = DirectLanguage::from_name(name).expect("release");
         assert_eq!(direct.version(), "0.1.0");

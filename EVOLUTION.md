@@ -5,6 +5,19 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-29 - Check file extensions and fence labels separately
+
+- In [I431](docs/iterations/I431-script-languages.md#script-queries),
+  all four symbol operations on a `.sh` file reached Bash. A terminal
+  check also expected a highlight for a fence labeled `sh` and failed.
+- [ADR-123](docs/decisions/123-language-capabilities.md) distinguishes
+  exact extensions, neutral aliases and canonical fence labels.
+  Test both `sh` and `zsh` as plain fences alongside a `bash` control.
+  Inspect dispatch to distinguish a skipped highlight from a failed one.
+- The [TUI regression](crates/talos-tui/src/highlight.rs)
+  `aliases_keep_the_previous_plain_fallback_boundary` covers both labels.
+  Run it with and without `talos-text/builtin-bash`.
+
 ## 2026-12-28 - Check C and C++ language support separately
 
 - In [I429](docs/iterations/I429-compiled-languages.md#build-profiles),
@@ -35,6 +48,12 @@ repeating known mistakes.
 - Compare `cargo tree --locked -e normal -p talos-cli` with the workspace tree.
   [The host check](scripts/validate_language_plugins.sh) builds the CLI alone
   and verifies the executable’s grammar and download columns before installation.
+- In [I431](docs/iterations/I431-script-languages.md#local-preflight) an independent
+  CLI build replaced the workspace executable while integration tests were
+  running. The same diagnostics test failed with 10 native grammars and
+  passed with 23 after restoring the workspace build. Finish testing before
+  building a different feature set into the same target directory, or set
+  a separate `CARGO_TARGET_DIR` for the other build.
 
 ## 2026-12-28 - Isolate Cargo builds for copied SDK fixtures
 
@@ -625,6 +644,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Check file extensions and fence labels separately](#2026-12-29---check-file-extensions-and-fence-labels-separately) (I431).
 - [Check C and C++ language support separately](#2026-12-28---check-c-and-c-language-support-separately) (I429).
 - [Check grammar features on the shipped binary](#2026-12-28---check-grammar-features-on-the-shipped-binary) (I425).
 
