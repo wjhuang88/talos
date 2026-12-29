@@ -8,6 +8,8 @@
 
 [MEM-013](active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](../iterations/I426-single-turn-compaction.md) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](active/MEM-013-single-turn-compaction.md#required-reads).
 
+[COMPUTER-008](active/COMPUTER-008-task-observation.md) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Intake / Unclaimed. Observe and act on an approved window in ordinary TUI and SDK tasks. [Required reads](active/COMPUTER-008-task-observation.md#required-reads).
+
 [COMPUTER-007](active/COMPUTER-007-task-package-target.md) / [I430](../iterations/I430-computer-task-target.md#verified-merge) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Complete / Closed. [PR #1570](https://github.com/wjhuang88/talos/pull/1570) at `f358b48bb` added host-only static musl selection for Rust tasks. Verified both GNU architectures and the merged SDK. Default setup and TUI stay strict. [Required reads](active/COMPUTER-007-task-package-target.md#required-reads).
 
 [COMPUTER-006](active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · [I427](../iterations/I427-computer-tasks.md#verified-merge) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task-based application selection and approval in ordinary TUI chat and the Rust SDK. [Required reads](active/COMPUTER-006-task-access.md#required-reads).
@@ -40,7 +42,7 @@
 
 [SEARCH-001-M2-C](active/SEARCH-001-M2-C-offline-observation.md) / [I417](../iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO. [Required reads](active/SEARCH-001-M2-C-offline-observation.md#required-reads).
 
-[SEARCH-001-M2-E](active/SEARCH-001-M2-E-proxy-budget.md) / [I428](../iterations/I428-search-proxy-budget.md) is Active / Claimed on merge of [#1562](https://github.com/wjhuang88/talos/pull/1562) for offline proxy budget parity only. Live delegation stays NO-GO.
+[SEARCH-001-M2-E](active/SEARCH-001-M2-E-proxy-budget.md) / [I428](../iterations/I428-search-proxy-budget.md) is Complete / Closed for offline proxy budget parity in [#1573](https://github.com/wjhuang88/talos/pull/1573). M2 remains open. Live delegation stays NO-GO.
 
 [SEARCH-001-M2-D](active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](../iterations/I423-search-offline-dispatch.md) is Complete / Closed for offline dispatch in [#1545](https://github.com/wjhuang88/talos/pull/1545). M2 and #1392 stay open. Live delegation stays NO-GO.
 
