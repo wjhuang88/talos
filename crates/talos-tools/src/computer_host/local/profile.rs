@@ -272,64 +272,73 @@ mod tests {
             }
         }
 
-        for (writable, revoked) in [(true, false), (false, false), (true, true)] {
-            let (_root, dir) = test_home();
-            Profile::lock(dir.as_path())
-                .expect("session")
-                .begin()
-                .expect("durable pending");
-            // Use a real read-only descriptor to make the final truncate fail.
-            let profile = Profile::open(dir.as_path(), writable)
-                .expect("lock")
-                .expect("record");
-            let ended = CancellationToken::new();
-            let writer = Arc::new(Writer {
-                dispatch: DesktopDispatch {
-                    journal: Some((Arc::new(profile), ended.clone())),
-                    ..Default::default()
+        let target = ElementRef {
+            observation: ObservationRef {
+                window: WindowRef {
+                    session: uuid::Uuid::new_v4(),
+                    window: uuid::Uuid::new_v4(),
                 },
-                revoke: CancellationToken::new(),
-                revoke_on_reply: revoked,
-            });
-            let host = ComputerHost::new(writer.clone(), writer);
-            let request = ComputerRequest::new(ComputerOperation::SetValue {
-                target: ElementRef {
-                    observation: ObservationRef {
-                        window: WindowRef {
-                            session: uuid::Uuid::new_v4(),
-                            window: uuid::Uuid::new_v4(),
-                        },
-                        observation: uuid::Uuid::new_v4(),
-                    },
-                    element: uuid::Uuid::new_v4(),
-                },
+                observation: uuid::Uuid::new_v4(),
+            },
+            element: uuid::Uuid::new_v4(),
+        };
+        for op in [
+            ComputerOperation::SetValue {
+                target: target.clone(),
                 value: "value".into(),
-            })
-            .expect("valid");
-            let result = host
-                .prepare(
-                    &serde_json::to_vec(&request).expect("encode"),
-                    Instant::now() + std::time::Duration::from_secs(20),
-                    CancellationToken::new(),
-                )
-                .expect("prepare")
-                .execute()
-                .await;
-            let unresolved = !writable || revoked;
-            if unresolved {
-                assert!(matches!(
-                    result,
-                    Err(ComputerHostError::Execution(ComputerFailure::Indeterminate))
-                ));
-            } else {
-                assert!(result.is_ok());
+            },
+            ComputerOperation::TypeText {
+                observation: target.observation.clone(),
+                text: "x".into(),
+            },
+            ComputerOperation::InvokeElement(target),
+        ] {
+            let request = ComputerRequest::new(op).expect("valid");
+            for (writable, revoked) in [(true, false), (false, false), (true, true)] {
+                let (_root, dir) = test_home();
+                Profile::lock(dir.as_path())
+                    .expect("session")
+                    .begin()
+                    .expect("durable pending");
+                // Use a real read-only descriptor to make the final truncate fail.
+                let profile = Profile::open(dir.as_path(), writable)
+                    .expect("lock")
+                    .expect("record");
+                let ended = CancellationToken::new();
+                let writer = Arc::new(Writer {
+                    dispatch: DesktopDispatch {
+                        journal: Some((Arc::new(profile), ended.clone())),
+                        ..Default::default()
+                    },
+                    revoke: CancellationToken::new(),
+                    revoke_on_reply: revoked,
+                });
+                let host = ComputerHost::new(writer.clone(), writer);
+                let result = host
+                    .prepare(
+                        &serde_json::to_vec(&request).expect("encode"),
+                        Instant::now() + std::time::Duration::from_secs(20),
+                        CancellationToken::new(),
+                    )
+                    .expect("prepare")
+                    .execute()
+                    .await;
+                let unresolved = !writable || revoked;
+                if unresolved {
+                    assert!(matches!(
+                        result,
+                        Err(ComputerHostError::Execution(ComputerFailure::Indeterminate))
+                    ));
+                } else {
+                    assert!(result.is_ok());
+                }
+                assert_eq!(ended.is_cancelled(), unresolved);
+                drop(host);
+                assert_eq!(
+                    Reconciliation::needs_recovery(dir.as_path()).expect("check"),
+                    unresolved
+                );
             }
-            assert_eq!(ended.is_cancelled(), unresolved);
-            drop(host);
-            assert_eq!(
-                Reconciliation::needs_recovery(dir.as_path()).expect("check"),
-                unresolved
-            );
         }
     }
 

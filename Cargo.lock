@@ -10724,6 +10724,7 @@ dependencies = [
  "libc",
  "objc2-core-foundation",
  "objc2-core-graphics",
+ "proptest",
  "rcgen",
  "regex",
  "reqwest",

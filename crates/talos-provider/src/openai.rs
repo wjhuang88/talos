@@ -258,7 +258,7 @@ impl OpenAIProvider {
         body: &Value,
         progress_tx: Option<&mpsc::UnboundedSender<ProviderProgress>>,
     ) -> ProviderResult<reqwest::Response> {
-        self.send_request_with_deadline(body, progress_tx, None)
+        self.send_request_with_deadline(body, progress_tx, Default::default())
             .await
     }
 
@@ -266,9 +266,10 @@ impl OpenAIProvider {
         &self,
         body: &Value,
         progress_tx: Option<&mpsc::UnboundedSender<ProviderProgress>>,
-        deadline: Option<std::time::Instant>,
+        dispatch: crate::image_io::ImageDispatch,
     ) -> ProviderResult<reqwest::Response> {
-        let request = self.send_request_before_deadline(body, progress_tx, deadline);
+        let deadline = dispatch.deadline;
+        let request = self.send_request_before_deadline(body, progress_tx, dispatch);
         match deadline {
             Some(expires) => tokio::time::timeout_at(expires.into(), request)
                 .await
@@ -283,9 +284,10 @@ impl OpenAIProvider {
         &self,
         body: &Value,
         progress_tx: Option<&mpsc::UnboundedSender<ProviderProgress>>,
-        deadline: Option<std::time::Instant>,
+        dispatch: crate::image_io::ImageDispatch,
     ) -> ProviderResult<reqwest::Response> {
-        let max_attempts = self.timeout_config.max_attempts;
+        let deadline = dispatch.deadline;
+        let max_attempts = dispatch.retries(self.timeout_config.max_attempts);
         let dispatch_timeout = Duration::from_secs(self.timeout_config.dispatch_timeout_secs);
         let mut attempt = 0u32;
         loop {
@@ -318,6 +320,7 @@ impl OpenAIProvider {
                     .header("Content-Type", "application/json")
                     .json(&body)
             };
+            dispatch.check()?;
             let request_fut = crate::inference_http::send(client, builder);
 
             let remaining = deadline

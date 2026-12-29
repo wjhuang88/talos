@@ -201,7 +201,9 @@ impl GeminiProvider {
         if let Some(thinking) = &self.thinking {
             body["generationConfig"]["thinkingConfig"] = thinking.clone();
         }
-        let image_deadline = crate::image_io::append_gemini_ephemeral_images(&mut body, images)?;
+        let dispatch = crate::image_io::append_gemini_ephemeral_images(&mut body, images)?;
+        let image_deadline = dispatch.deadline;
+        let max_attempts = dispatch.retries(self.timeout.max_attempts);
         // Image lifetime bounds initialization, credentials and every retry, not the response stream.
         let dispatch_deadline = image_deadline.map_or(deadline, |expires| expires.min(deadline));
         let send = async {
@@ -242,23 +244,26 @@ impl GeminiProvider {
                     let event = if attempt == 0 {
                         ProviderProgress::InitialDispatch {
                             attempt,
-                            max_attempts: self.timeout.max_attempts,
+                            max_attempts,
                         }
                     } else {
                         ProviderProgress::RetryDispatch {
                             attempt,
-                            max_attempts: self.timeout.max_attempts,
+                            max_attempts,
                         }
                     };
                     let _ = tx.send(event);
                 }
                 let attempt_started = Instant::now();
-                match transport.dispatch(&body, dispatch_deadline).await {
+                match transport
+                    .dispatch(&body, dispatch_deadline, &dispatch)
+                    .await
+                {
                     Ok(response) => break Ok((response, attempt_started, attempt)),
                     Err(error) => match crate::retry::classify_retry_with_backoff(
                         &error,
                         attempt,
-                        self.timeout.max_attempts,
+                        max_attempts,
                         self.timeout.backoff_base_ms,
                         self.timeout.backoff_max_ms,
                     ) {
@@ -270,7 +275,7 @@ impl GeminiProvider {
                             if let Some(tx) = progress {
                                 let _ = tx.send(ProviderProgress::ScheduledBackoff {
                                     attempt: next,
-                                    max_attempts: self.timeout.max_attempts,
+                                    max_attempts,
                                     delay_ms,
                                 });
                             }

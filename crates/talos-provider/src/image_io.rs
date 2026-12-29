@@ -38,12 +38,46 @@ pub(crate) fn preview_messages(
     messages.to_vec()
 }
 
+/// Only the transport keeps this temporary authority after encoding.
+/// A restricted snapshot is never batched or automatically replayed.
+#[derive(Default)]
+pub(crate) struct ImageDispatch {
+    pub(crate) deadline: Option<std::time::Instant>,
+    disclosure: Option<std::sync::Arc<dyn talos_core::provider::ImageDisclosure>>,
+}
+
+impl ImageDispatch {
+    pub(crate) fn retries(&self, configured: u32) -> u32 {
+        if self.disclosure.is_some() {
+            0
+        } else {
+            configured
+        }
+    }
+
+    pub(crate) fn check(&self) -> talos_core::provider::ProviderResult<()> {
+        if self
+            .disclosure
+            .as_ref()
+            .is_some_and(|grant| !grant.permitted())
+            || self
+                .deadline
+                .is_some_and(|t| std::time::Instant::now() >= t)
+        {
+            return Err(talos_core::provider::ProviderError::InvalidResponse(
+                "ephemeral image expired before dispatch".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Consumes bounded attachments into wire-only blocks, retaining the earliest deadline.
 pub(crate) fn append_ephemeral_images(
     body: &mut serde_json::Value,
     images: Vec<talos_core::provider::EphemeralImage>,
     anthropic: bool,
-) -> talos_core::provider::ProviderResult<Option<std::time::Instant>> {
+) -> talos_core::provider::ProviderResult<ImageDispatch> {
     append_images(
         body,
         images,
@@ -59,7 +93,7 @@ pub(crate) fn append_ephemeral_images(
 pub(crate) fn append_responses_ephemeral_images(
     body: &mut serde_json::Value,
     images: Vec<talos_core::provider::EphemeralImage>,
-) -> talos_core::provider::ProviderResult<Option<std::time::Instant>> {
+) -> talos_core::provider::ProviderResult<ImageDispatch> {
     append_images(body, images, ImageWire::Responses)
 }
 
@@ -67,14 +101,14 @@ pub(crate) fn append_responses_ephemeral_images(
 pub(crate) fn append_gemini_ephemeral_images(
     body: &mut serde_json::Value,
     images: Vec<talos_core::provider::EphemeralImage>,
-) -> talos_core::provider::ProviderResult<Option<std::time::Instant>> {
+) -> talos_core::provider::ProviderResult<ImageDispatch> {
     append_images(body, images, ImageWire::Gemini)
 }
 
 pub(crate) fn append_bedrock_ephemeral_images(
     body: &mut serde_json::Value,
     images: Vec<talos_core::provider::EphemeralImage>,
-) -> talos_core::provider::ProviderResult<Option<std::time::Instant>> {
+) -> talos_core::provider::ProviderResult<ImageDispatch> {
     append_images(body, images, ImageWire::Bedrock)
 }
 
@@ -91,14 +125,18 @@ fn append_images(
     body: &mut serde_json::Value,
     images: Vec<talos_core::provider::EphemeralImage>,
     wire: ImageWire,
-) -> talos_core::provider::ProviderResult<Option<std::time::Instant>> {
+) -> talos_core::provider::ProviderResult<ImageDispatch> {
     let anthropic = matches!(wire, ImageWire::Anthropic);
     use base64::Engine;
     use talos_core::provider::ProviderError;
     if images.is_empty() {
-        return Ok(None);
+        return Ok(ImageDispatch::default());
     }
-    if images.len() > 32 {
+    let disclosure = images
+        .iter()
+        .find_map(|image| image.disclosure())
+        .map(|(grant, _)| grant);
+    if images.len() > 32 || (disclosure.is_some() && images.len() != 1) {
         return Err(ProviderError::InvalidResponse(
             "ephemeral image resource limit".into(),
         ));
@@ -178,7 +216,10 @@ fn append_images(
         }
         messages.push(message);
     }
-    Ok(deadline)
+    Ok(ImageDispatch {
+        deadline,
+        disclosure,
+    })
 }
 
 /// Outcome of a TOCTOU-guarded image read.
@@ -312,6 +353,7 @@ mod tests {
             let mut body = serde_json::json!({"messages":[{"role":"user","content":[{"type":"text","text":"hello"}]}]});
             let deadline = append_ephemeral_images(&mut body, vec![ephemeral_fixture()], anthropic)
                 .expect("wire projection")
+                .deadline
                 .expect("deadline");
             assert!(deadline > std::time::Instant::now());
             let messages = body["messages"].as_array().expect("messages");

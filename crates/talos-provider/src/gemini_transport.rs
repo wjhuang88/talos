@@ -117,6 +117,7 @@ impl GeminiTransport {
         &self,
         body: &Value,
         deadline: Instant,
+        images: &crate::image_io::ImageDispatch,
     ) -> ProviderResult<Response> {
         if deadline <= Instant::now() {
             return Err(invalid("Gemini dispatch timed out"));
@@ -139,6 +140,7 @@ impl GeminiTransport {
             if Instant::now() >= deadline {
                 return Err(invalid("Gemini dispatch timed out"));
             }
+            images.check()?;
             let response = crate::inference_http::send(&self.client, request)
                 .await
                 .map_err(|_| ProviderError::NetworkError("Gemini request failed".into()))?;
@@ -188,7 +190,11 @@ mod tests {
         assert!(!format!("{transport:?}").contains("fixture-secret"));
         assert_eq!(
             transport
-                .dispatch(&serde_json::json!({"contents":[]}), deadline())
+                .dispatch(
+                    &serde_json::json!({"contents":[]}),
+                    deadline(),
+                    &Default::default()
+                )
                 .await
                 .expect("response")
                 .status(),
@@ -215,12 +221,16 @@ mod tests {
         transport.endpoint = server.url();
         assert!(
             transport
-                .dispatch(&Value::Null, Instant::now() - Duration::from_secs(1))
+                .dispatch(
+                    &Value::Null,
+                    Instant::now() - Duration::from_secs(1),
+                    &Default::default()
+                )
                 .await
                 .is_err()
         );
         let error = transport
-            .dispatch(&Value::Null, deadline())
+            .dispatch(&Value::Null, deadline(), &Default::default())
             .await
             .expect_err("redirect");
         assert!(!error.to_string().contains("fixture-secret"));
@@ -243,7 +253,7 @@ mod tests {
                 GeminiTransport::ai_studio("model", "fixture-key", false).expect("transport");
             transport.endpoint = server.url();
             let error = transport
-                .dispatch(&Value::Null, deadline())
+                .dispatch(&Value::Null, deadline(), &Default::default())
                 .await
                 .expect_err("status");
             assert!(!error.to_string().contains("fixture-upstream-secret"));

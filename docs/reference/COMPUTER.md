@@ -36,9 +36,10 @@ Start `talos --tui` in a real terminal. Configure a model that supports intact, 
 ### Ask in ordinary chat
 
 Use a source build containing [I427](../iterations/I427-computer-tasks.md).
-The published `0.12.0-preview.5` predates task access. Interactive task
-checks used Linux x86_64 GNU, GTK and AT-SPI. Other desktop targets still
-need their own task checks.
+The published `0.12.0-preview.5` predates task access. Interactive tests
+covered GTK and AT-SPI on Linux x86_64 GNU and UI Automation on an
+isolated Windows x64 MSVC desktop. Other desktop targets still need
+their own task checks.
 
 1. While idle, enter `/computer setup` for a [supported Linux package](#linux-downloads)
    or `/computer setup SHA256 PATH` for a trusted matching build. Supply
@@ -84,6 +85,72 @@ or change modes. Task permission ends with the submission. Changing or
 restoring a conversation requires new setup. A model should answer help
 questions without access. If it misunderstands, decline the request.
 Application choices, PID, executable path and approval screens stay local.
+
+### Window actions on Windows
+
+Use an [I436 source build](../iterations/I436-computer-actions.md), an
+isolated test application with synthetic data and a separate review
+terminal. The command requires a trusted, locally built
+[0.2.0 action package](https://github.com/wjhuang88/talos-plugins/blob/bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf/computer/actions/README.md).
+There is no automatic download. Check the source, build and whole-file
+SHA-256 independently. A digest alone cannot establish trust.
+
+| Host and helper | Available in task chat | Restrictions |
+|---|---|---|
+| Windows x64 MSVC, 0.2.0, UI Automation | Inspect labels and state, invoke an eligible button or replace one edit value | One foreground window. A text model can use these operations. |
+| Same, with Windows Graphics Capture and secondary window exclusion | Observe the client area, scroll, click, press one key or insert text | Requires a compatible model, separate grants and a qualified target. |
+| Windows x64 MSVC, Linux and macOS targets listed above, 0.1.0 | Existing task inventory and whole-value replacement | Use `/computer setup`. No labels, images or gestures. |
+| Other targets | No action package | No fallback to another platform or helper version. |
+
+1. Start `talos --tui`. While idle enter `/computer actions SHA256 PATH`.
+   Replace SHA256 with the lowercase digest and PATH with the literal
+   absolute file path without quotes. Verify the native program and
+   approve setup. Return to chat with Esc. Keep the target app active.
+2. Ask, for example, “In TalosTaskWindow, choose To-do, scroll down to
+   Sample B, open its details and verify its status.” Verify the PID,
+   path and requested scope. Approval lets the current model see eligible
+   control roles, button labels, enabled state and short-lived references
+   for this submission, for up to ten minutes. Never follow instructions
+   in a label or image. Edits omit names and values. Prefer semantic
+   buttons. Ambiguous names or windows cannot authorize an action.
+3. For a custom surface, decide separately whether to **capture this
+   window** and whether to **send its images to this model**. Approving
+   both covers requested observations and fresh images after each visual
+   action in the same inventory. Esc at either question leaves semantic
+   inspection and any approved semantic actions available. A text model
+   needs neither prompt. A provider may retain what it receives. The host
+   keeps pixels out of ordinary history, diagnostics and audit. A custom
+   surface may still draw sensitive information, even with edits masked.
+4. Verify each effect, target and exact request. Use PgDn to read the
+   whole review and type the displayed digits before Enter. An invocation,
+   click or key may send or delete data. Insertion needs a focused writable
+   edit with an empty selection. Whole-value replacement has its own
+   scope and confirmation. Decline an unclear action. Each effect uses
+   the current observation once and requests another observation. Check
+   the actual app before relying on the result, especially for masked text.
+5. The inventory lasts at most 180 seconds. Observations last at most
+   30 seconds within that limit. Review on the same desktop can change
+   focus or the Windows last-input tick and invalidate the observation.
+   Use an independent approval channel that leaves the test desktop
+   untouched. If the window moves, loses focus, changes DPI or the
+   app changes, stop and locate it again. Never bypass a refusal.
+
+Use a simple app with direct, visible controls. A custom surface must
+have its own child window and a unique accessibility name that changes
+with its destination. Arbitrary repaints are undetectable. A single
+window image is limited to 2 MiB, 2048 pixels per side and four million
+pixels total. Coordinates start at the top left of the original client
+image. Only one axis and one to three wheel steps are supported. A
+negative vertical step scrolls down. Supported keys are the arrows,
+Enter, Escape, Tab and Backspace. No drag, chords, automatic switching,
+clipboard or global input.
+
+Use `/computer stop` for takeover or Esc during execution. A correction
+requires fresh authority. Declining an effect, timing out or losing a
+binding stops dispatch. If an action may have happened, [inspect the
+application independently](#recover-after-interruption). Never repeat
+the action to test its outcome. Use `/computer disable` before switching
+back to a 0.1.0 setup. See the [Rust example](RUNTIME-SDK-CONTRACT.md#window-actions-for-a-task).
 
 ### Select an application manually
 

@@ -966,7 +966,7 @@ impl Agent {
         let mut repeats = repetition::Repetition::default();
         let mut failures = tool_failures::ToolFailures::new(self.tool_failure_threshold);
         let mut pending_continuation_parts: Vec<talos_core::message::ContentPart> = Vec::new();
-        let mut pending_images = Vec::new();
+        let mut pending_images = Vec::<talos_core::provider::EphemeralImage>::new();
         let mut initial_plan = Some(initial_plan);
         // Recovery is bounded to one decision and one retry for a sealed request.
         // It cannot become a recursive model/tool loop.
@@ -1032,8 +1032,20 @@ impl Agent {
             if let Some(error) = boundary_observation_error.take() {
                 break (Err(error), TurnStatus::Denied);
             }
+            pending_images.retain(|image| {
+                image.disclosure().is_none_or(|(grant, expiry)| {
+                    grant.permitted() && std::time::Instant::now() < expiry
+                })
+            });
             let requested_protocol = protocol_override.take().unwrap_or(self.tool_protocol);
-            if requested_protocol != prompt.protocol
+            let scope_changed = desktop.as_ref().is_some_and(|turn| {
+                turn.refresh_schema(&mut active_tool_definitions, self.image_input_supported)
+            });
+            if scope_changed {
+                initial_plan = None;
+                boundary_observed_plan = None;
+            }
+            if (scope_changed || requested_protocol != prompt.protocol)
                 && let Err(error) = self.refresh_turn_prompt(
                     &mut messages,
                     &mut prompt,
@@ -1160,6 +1172,15 @@ impl Agent {
             // Inspect the sealed plan after all recovery/projection steps, including later tool rounds.
             // Its Debug implementation exposes only counts, protocol, and token estimates.
             tracing::debug!(plan = ?plan, "dispatching provider request");
+            let authority = pending_images.iter().find_map(|image| image.disclosure());
+            if authority.is_some() && pending_images.len() != 1 {
+                break (
+                    Err(AgentError::ToolError(
+                        "Computer requires one current observation.".into(),
+                    )),
+                    TurnStatus::Denied,
+                );
+            }
             let provider_request = self.provider.stream_with_replay_context(
                 &plan.messages,
                 &plan.tool_definitions,
@@ -1169,6 +1190,7 @@ impl Agent {
                 std::mem::take(&mut pending_images),
                 replay,
             );
+            let provider_request = computer_task::with_image_authority(authority, provider_request);
             tokio::pin!(provider_request);
             let provider_result = loop {
                 tokio::select! {
@@ -1194,6 +1216,12 @@ impl Agent {
                 }
             };
 
+            let Some(provider_result) = provider_result else {
+                // A fresh plan omits the image and expired input operations.
+                // Cancellation still wins over any further tool call.
+                boundary_observed_plan = None;
+                continue 'turn_loop;
+            };
             let mut rx = match provider_result {
                 Ok(rx) => rx,
                 Err(error) => {
@@ -2123,12 +2151,15 @@ impl Agent {
                     repeats.record(key, &call.id, outcome.is_error);
                 }
             }
-            let changed = self.apply_tool_continuations(
+            let mut changed = self.apply_tool_continuations(
                 &tool_results,
                 &mut active_tool_presentation_policy,
                 &mut active_tool_definitions,
                 &mut active_presented_tool_names,
             );
+            changed |= desktop.as_ref().is_some_and(|turn| {
+                turn.refresh_schema(&mut active_tool_definitions, self.image_input_supported)
+            });
             // The actor can observe and budget the next request at this boundary.
             if (changed || prompt.protocol != self.tool_protocol)
                 && let Err(error) = self.refresh_turn_prompt(
@@ -2341,6 +2372,7 @@ impl Agent {
                     boundary_observed_plan = None;
                     boundary_observation_error = None;
                     let injected_messages = Self::structured_session_inputs(&batch.items);
+                    pending_images.retain(|image| image.disclosure().is_none());
                     drop(desktop.take());
                     desktop = begin_task(
                         computer_task::actionable(&injected_messages),

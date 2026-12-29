@@ -6,7 +6,7 @@ use super::{
 use anyhow::{Result, ensure};
 use std::sync::Arc;
 use talos_core::computer::{ComputerIntent, ComputerOperation};
-use talos_tools::computer_host::local::{ComputerEvent, ComputerTarget};
+use talos_tools::computer_host::local::{ComputerActionScope, ComputerEvent, ComputerTarget};
 use talos_tui::computer::TaskUpdate;
 use tokio::sync::{mpsc, watch};
 
@@ -43,6 +43,94 @@ impl SessionUi {
                     .try_send(Operation {
                         review,
                         replacement: None,
+                        approve,
+                    })
+                    .ok()
+            }
+            ComputerEvent::ActionAccess {
+                target,
+                scope,
+                approve,
+            } => {
+                let scope = match scope {
+                    ComputerActionScope::Inspect => "Inspect only. No changes.",
+                    ComputerActionScope::Replace => {
+                        "Ask before each complete replacement of an editable value."
+                    }
+                    ComputerActionScope::Act => {
+                        "Ask before each control invocation, click, scroll, key or insertion."
+                    }
+                    _ => return None,
+                };
+                let review = format!(
+                    "{}\nAllow this task to inspect this isolated app and share eligible control labels and state with the current model?\n{scope}\nUp to 10 minutes. Only use synthetic content. Screenshots require two additional decisions. Check the process independently. Esc declines.",
+                    identity(&target)
+                );
+                self.operations
+                    .try_send(Operation {
+                        review,
+                        replacement: None,
+                        approve,
+                    })
+                    .ok()
+            }
+            ComputerEvent::Capture {
+                target,
+                window,
+                approve,
+            } => {
+                let review = format!(
+                    "{}\nWindow {}\nAllow local capture of this one approved client area for the current task, including verification after each visual action? Only use an isolated window with synthetic content. Esc keeps semantic access only. A separate decision controls sending images.",
+                    identity(&target),
+                    window.window
+                );
+                self.operations
+                    .try_send(Operation {
+                        review,
+                        replacement: None,
+                        approve,
+                    })
+                    .ok()
+            }
+            ComputerEvent::Disclose {
+                target,
+                window,
+                approve,
+            } => {
+                let review = format!(
+                    "{}\nWindow {}\nSend each requested image of this window, including verification images, to this conversation's current model for the task? The provider can retain it. Esc continues with semantic controls only.",
+                    identity(&target),
+                    window.window
+                );
+                self.operations
+                    .try_send(Operation {
+                        review,
+                        replacement: None,
+                        approve,
+                    })
+                    .ok()
+            }
+            ComputerEvent::Action {
+                target,
+                request,
+                effect,
+                approve,
+            } => {
+                let exact = serde_json::to_string(&request).ok()?;
+                let replacement = match request.into_operation() {
+                    ComputerOperation::SetValue { value, .. }
+                    | ComputerOperation::TypeText { text: value, .. } => Some(value),
+                    ComputerOperation::InvokeElement(_) => Some(effect.clone()),
+                    _ => None,
+                };
+                let review = format!(
+                    "{}\n{effect}\nExact request\n{exact}\nVerify the target and impact. Allow this action once? Esc declines.",
+                    identity(&target)
+                );
+                self.operations
+                    .try_send(Operation {
+                        review,
+                        replacement,
                         approve,
                     })
                     .ok()

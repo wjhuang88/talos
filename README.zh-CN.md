@@ -230,7 +230,9 @@ SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_stor
 
 在 x86_64 和 aarch64 上，Linux GNU 应用可通过 [Rust 任务接口](docs/reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)显式选择可信的同架构静态 musl 辅助程序。SDK 默认初始化和 TUI 仍要求目标平台完全匹配。
 
-如需手动选择应用并逐次确认，用 `/computer enable`。两种模式都可以用 `/computer status` 查看状态，用 `/computer disable` 关闭。
+Windows x64 MSVC 上，[支持窗口操作的源码构建版](docs/reference/COMPUTER.md#window-actions-on-windows)可通过 `/computer actions SHA256 PATH` 选择可信的本地 0.2.0 辅助程序。可以试试「选择测试应用里的『待办』并核对状态」。每次操作都需确认。采集窗口画面、把画面发给模型需要分别授权。请在隔离测试窗口中使用，通过独立终端复核。
+
+如需手动选择应用并逐次确认，用 `/computer enable`。用 `/computer status` 查看当前模式，用 `/computer disable` 关闭。
 
 ## 扩展能力
 

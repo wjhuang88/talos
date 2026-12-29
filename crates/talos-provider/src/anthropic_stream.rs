@@ -161,7 +161,8 @@ fn original_tool_input(event_text: &str, protected: bool) -> Result<String, ()> 
             .and_then(|inner| inner.strip_suffix('}'))
             .is_some_and(|inner| inner.trim().is_empty())
         {
-            talos_core::computer::ComputerToolRequest::parse(raw.as_bytes()).map_err(|_| ())?;
+            talos_core::computer::ComputerToolRequest::validate_original(raw.as_bytes())
+                .map_err(|_| ())?;
         }
     } else {
         talos_core::tool::BrowserRawArguments::parse_original(raw).map_err(|_| ())?;

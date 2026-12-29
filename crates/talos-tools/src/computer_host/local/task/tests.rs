@@ -243,7 +243,10 @@ async fn dropped_reply_and_expired_authority_never_grant_a_write() {
     let mut policy = Policy {
         app: Arc::new(LocalApplication::inspect(std::process::id()).expect("current")),
         session: host.0.clone(),
-        intent: ComputerIntent::Inspect,
+        scope: Scope::Inspect,
+        actions: None,
+        visual: AtomicBool::new(false),
+        image_input: Arc::default(),
         task: CancellationToken::new(),
         expires: Instant::now() + SCOPE,
         stop: CancellationToken::new(),
@@ -272,7 +275,7 @@ async fn dropped_reply_and_expired_authority_never_grant_a_write() {
             .await
             .is_none()
     );
-    policy.intent = ComputerIntent::Replace;
+    policy.scope = Scope::Replace;
     let empty = ComputerRequest::new(Op::SetValue {
         target: element(),
         value: String::new(),
@@ -331,5 +334,260 @@ async fn failed_cleanup_is_sticky_and_pending_requires_explicit_recovery() {
             host.shutdown().await,
             Err(SelectionError::Shutdown)
         ));
+    }
+}
+
+fn action_policy(host: &ComputerTasks, window: &WindowRef, images: bool) -> Policy {
+    let actions = Arc::new(Actions::new(Scope::Act));
+    for (op, reply) in [
+        (
+            Op::Capabilities {},
+            serde_json::json!({"capabilities":["capabilities","open_session","list_windows","observe_semantic","invoke_element","set_value","close_session","observe","click","scroll","type_text","press_key"]}),
+        ),
+        (
+            Op::OpenSession {},
+            serde_json::json!({"session_opened":window.session}),
+        ),
+        (
+            Op::ListWindows {
+                session: window.session,
+            },
+            serde_json::json!({"windows":[window]}),
+        ),
+    ] {
+        actions
+            .accept(&op, &reply.to_string(), Instant::now())
+            .expect("fixture");
+    }
+    let task = CancellationToken::new();
+    Policy {
+        app: Arc::new(LocalApplication::inspect(std::process::id()).expect("current process")),
+        scope: Scope::Act,
+        actions: Some(actions),
+        session: host.0.clone(),
+        visual: AtomicBool::new(true),
+        image_input: Arc::new(AtomicBool::new(images)),
+        expires: Instant::now() + SCOPE,
+        stop: task.child_token(),
+        task,
+    }
+}
+
+#[tokio::test]
+async fn capture_and_disclosure_are_separate_optional_decisions() {
+    for (images, capture, disclose) in [
+        (false, false, false),
+        (true, false, false),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let (host, mut events) = setup();
+        let w = window();
+        let policy = action_policy(&host, &w, images);
+        let semantic = ComputerRequest::new(Op::ObserveSemantic(w.clone())).expect("semantic");
+        let observe = ComputerRequest::new(Op::Observe(w.clone())).expect("observe");
+        assert!(!policy.allows_image_disclosure(&observe));
+        let (read, ()) = tokio::join!(policy.request_grant(&semantic), async {
+            if images {
+                let Some(ComputerEvent::Capture {
+                    window, approve, ..
+                }) = events.recv().await
+                else {
+                    panic!("capture")
+                };
+                assert!(window == w);
+                if capture {
+                    approve.send(()).expect("consent");
+                    let Some(ComputerEvent::Disclose {
+                        window, approve, ..
+                    }) = events.recv().await
+                    else {
+                        panic!("disclosure")
+                    };
+                    assert!(window == w);
+                    assert!(!policy.allows_image_disclosure(&observe));
+                    if disclose {
+                        approve.send(()).expect("consent");
+                    }
+                }
+            }
+        });
+        assert!(read.is_some());
+        assert!(matches!(
+            events.try_recv(),
+            Ok(ComputerEvent::Activity { .. })
+        ));
+        assert_eq!(policy.allows_image_disclosure(&observe), disclose);
+        assert_eq!(policy.request_grant(&observe).await.is_some(), disclose);
+        policy.image_input.store(false, Ordering::Release);
+        assert!(!policy.allows_image_disclosure(&observe));
+        assert!(policy.request_grant(&observe).await.is_none());
+        assert!(policy.request_grant(&semantic).await.is_some());
+        policy.task.cancel();
+        assert!(read.expect("read").revoked.is_cancelled());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn late_effect_confirmation_cannot_reuse_expired_observation() {
+    let (host, mut events) = setup();
+    let w = window();
+    let policy = action_policy(&host, &w, true);
+    let id = ObservationRef {
+        window: w.clone(),
+        observation: Uuid::new_v4(),
+    };
+    let actions = policy.actions.as_ref().expect("actions");
+    actions.allow_vision();
+    let receipt = serde_json::json!({"observed":{"observation":id,"width":10,"height":10,"scale_milli":1000,"elements":[],"png_bytes":72}});
+    actions
+        .accept(
+            &Op::Observe(w.clone()),
+            &receipt.to_string(),
+            Instant::now(),
+        )
+        .expect("observe");
+    let op = Op::TypeText {
+        observation: id,
+        text: "中文✓".into(),
+    };
+    assert!(review::verification(&op) == Some(Op::Observe(w)));
+    let request = ComputerRequest::new(op).expect("insert");
+    let (grant, ()) = tokio::join!(policy.request_grant(&request), async {
+        let Some(ComputerEvent::Action {
+            request: shown,
+            approve,
+            ..
+        }) = events.recv().await
+        else {
+            panic!("private review")
+        };
+        assert!(shown == request);
+        tokio::time::advance(Duration::from_secs(31)).await;
+        let _ = approve.send(());
+    });
+    assert!(grant.is_none());
+    assert!(events.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn vision_downgrade_retires_preparations_grants_and_images_without_revival() {
+    use crate::computer_host::{DesktopDispatch, ManagedComputerExecutor};
+    use talos_core::computer::{ComputerExecutor, ComputerFailure, ComputerOutput};
+
+    #[derive(Default)]
+    struct Device(DesktopDispatch, AtomicBool);
+
+    #[async_trait::async_trait]
+    impl ComputerExecutor for Device {
+        async fn execute(&self, _: ComputerRequest) -> Result<ComputerOutput, ComputerFailure> {
+            self.1.store(true, Ordering::Release);
+            Err(ComputerFailure::Unsupported)
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl ManagedComputerExecutor for Device {
+        fn desktop_dispatch(&self) -> &DesktopDispatch {
+            &self.0
+        }
+        async fn execute_managed(
+            &self,
+            request: ComputerRequest,
+            _: CancellationToken,
+        ) -> Result<ComputerOutput, ComputerFailure> {
+            self.execute(request).await
+        }
+    }
+
+    for stage in ["idle", "prepared", "authorized"] {
+        let (mut host, mut events) = setup();
+        Arc::get_mut(&mut host.0).expect("new").package_target =
+            ComputerPackageTarget::WindowsActions;
+        let w = window();
+        let policy = Arc::new(action_policy(&host, &w, true));
+        let actions = policy.actions.as_ref().expect("actions");
+        actions.allow_vision();
+        let id = ObservationRef {
+            window: w.clone(),
+            observation: Uuid::new_v4(),
+        };
+        let receipt = serde_json::json!({"observed":{"observation":id,"width":10,"height":10,"scale_milli":1000,"elements":[],"png_bytes":72}});
+        actions
+            .accept(
+                &Op::Observe(w.clone()),
+                &receipt.to_string(),
+                Instant::now(),
+            )
+            .expect("image");
+        let op = Op::TypeText {
+            observation: id.clone(),
+            text: "x".into(),
+        };
+        let device = Arc::new(Device::default());
+        let computer = Arc::new(ComputerHost::new(device.clone(), policy.clone()));
+        let binding = Binding {
+            host: Arc::downgrade(&computer),
+            policy: policy.clone(),
+            inventory: Inventory::default(),
+        };
+        let task = Arc::new(Task {
+            session: host.0.clone(),
+            image_input: policy.image_input.clone(),
+            stop: policy.task.clone(),
+            binding: Arc::new(tokio::sync::Mutex::new(Some(binding))),
+        });
+        assert!(
+            task.parameters_for_model(true)
+                .expect("schema")
+                .to_string()
+                .contains("type_text")
+        );
+        let downgrade = || {
+            for images in [false, true] {
+                let schema = task.parameters_for_model(images).expect("schema");
+                assert!(!schema.to_string().contains("type_text"));
+            }
+        };
+        if stage == "idle" {
+            downgrade();
+            assert!(!task.revoked());
+            assert!(!policy.visual.load(Ordering::Acquire));
+            assert!(!actions.current_image(&id));
+            assert!(!actions.permits(&op));
+            assert!(!actions.permits(&Op::Observe(w.clone())));
+            let read = ComputerRequest::new(Op::ObserveSemantic(w)).expect("semantic");
+            assert!(policy.request_grant(&read).await.is_some());
+            assert!(matches!(
+                events.try_recv(),
+                Ok(ComputerEvent::Activity { .. })
+            ));
+        } else {
+            let bytes =
+                serde_json::to_vec(&ComputerRequest::new(op).expect("input")).expect("wire");
+            let prepared = task.clone().prepare(&bytes).expect("prepared");
+            if stage == "prepared" {
+                downgrade();
+                assert!(prepared.authorize().await.is_err());
+            } else {
+                let (approved, ()) = tokio::join!(prepared.authorize(), async {
+                    let Some(ComputerEvent::Action { approve, .. }) = events.recv().await else {
+                        panic!("action review")
+                    };
+                    approve.send(()).expect("consent");
+                });
+                let dispatch = approved.expect("one-use grant");
+                assert!(matches!(
+                    events.try_recv(),
+                    Ok(ComputerEvent::Activity { .. })
+                ));
+                downgrade();
+                assert!(policy.stop.is_cancelled());
+                assert!(dispatch.execute().await.result.is_error);
+            }
+            assert!(task.revoked());
+        }
+        assert!(events.try_recv().is_err());
+        assert!(!device.1.load(Ordering::Acquire));
     }
 }

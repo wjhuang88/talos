@@ -182,6 +182,7 @@ impl Peer {
                 &program,
                 directory.path(),
                 target.app.pid,
+                target.actions.is_some(),
                 &mut exited,
                 || target.app.live() && approval.live(),
             ) {
@@ -272,6 +273,34 @@ impl Peer {
             .await;
         }
         Err(())
+    }
+
+    // The action profile appends exactly the validated byte count to an
+    // observe result. Reuse the original exchange deadline, including I/O.
+    pub(super) async fn read_png(
+        &mut self,
+        length: usize,
+        limit: Instant,
+        approval: &Approval<'_>,
+    ) -> Result<Vec<u8>> {
+        if !(33..=2 * 1024 * 1024).contains(&length) {
+            return Err(());
+        }
+        let output = self
+            .child
+            .as_mut()
+            .and_then(|child| child.stdout.as_mut())
+            .ok_or(())?;
+        let mut data = vec![0; length];
+        tokio::select! {
+            biased;
+            ()=approval.expired()=>return Err(()),
+            result=tokio::time::timeout_at(limit, output.read_exact(&mut data))=>result.map_err(|_|())?.map_err(|_|())?,
+        };
+        if !approval.live() || Instant::now() >= limit {
+            return Err(());
+        }
+        Ok(data)
     }
 
     // A clean EOF alone is not a process receipt. No waits race a group signal.

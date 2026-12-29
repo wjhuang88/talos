@@ -236,7 +236,9 @@ In a [source build with task access](docs/reference/COMPUTER.md#ask-in-ordinary-
 
 Linux GNU applications on x86_64 and aarch64 can use the [Rust task API](docs/reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task) to select a trusted static musl helper for the same CPU. The default SDK setup and TUI still require an exact target match.
 
-For manual selection and approval of every step, use `/computer enable`. Check either mode with `/computer status` and turn it off with `/computer disable`.
+On Windows x64 MSVC, [source builds with task actions](docs/reference/COMPUTER.md#window-actions-on-windows) can use `/computer actions SHA256 PATH` with a trusted local 0.2.0 helper. Try “Select To-do in the test app and check the status.” Each action needs your approval. Capturing a window and sending it to the model require separate decisions. Use an isolated test window and an independent terminal for review.
+
+For manual selection and approval of every step, use `/computer enable`. Check the current mode with `/computer status` and turn it off with `/computer disable`.
 
 ## Extensions
 

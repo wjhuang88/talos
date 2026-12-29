@@ -569,6 +569,20 @@ fn pin_and_validate_exactly_one_local_computer_image() {
         assert!(read_computer_package(&link, &hash, || false).is_err());
     }
     let selected = read_computer_package(&path, &hash, || false).expect("test fixture");
+    let actions = |digest: &str| {
+        read_computer_package_for(&path, digest, ComputerPackageTarget::WindowsActions, || {
+            false
+        })
+    };
+    assert!(actions(&hash).is_err());
+    let extended = publish(&manifest.replace("0.1.0", "0.2.0"));
+    assert!(read_computer_package(&path, &extended, || false).is_err());
+    assert!(actions(&hash).is_err());
+    assert_eq!(
+        actions(&extended).is_ok(),
+        platform.3 == "x86_64-pc-windows-msvc"
+    );
+    assert!(actions(&publish(&manifest.replace("0.1.0", "0.2.1"))).is_err());
     for (a, b) in [
         ("talos-computer", "talos-computer-fixture"),
         ("\"computer\"", "\"test.computer\""),

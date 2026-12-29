@@ -38,7 +38,7 @@ pub(crate) async fn dispatch(
     region: &str,
     model: &str,
     payload: bytes::Bytes,
-    expires: Option<std::time::Instant>,
+    images: &crate::image_io::ImageDispatch,
     #[cfg(test)] fixture: Option<&reqwest::Url>,
 ) -> ProviderResult<reqwest::Response> {
     let url = crate::bedrock_endpoint::converse_stream(region, model).map_err(invalid)?;
@@ -79,9 +79,7 @@ pub(crate) async fn dispatch(
     #[cfg(test)]
     let now = fixture.map_or(now, |_| SystemTime::UNIX_EPOCH);
     sign_request(&mut request, "bedrock", region, credentials, now)?;
-    if expires.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
-        return Err(invalid("Bedrock ephemeral image expired before dispatch"));
-    }
+    images.check()?;
     crate::inference_http::execute(&client, request)
         .await
         .map_err(|_| ProviderError::NetworkError("Bedrock dispatch failed".into()))
@@ -231,7 +229,7 @@ mod tests {
                 "us-east-1",
                 "example/profile",
                 payload.into(),
-                None,
+                &Default::default(),
                 Some(&endpoint),
             ),
         )

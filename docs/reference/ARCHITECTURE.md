@@ -227,6 +227,19 @@ adapts the same [SDK events](RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)
 to private TUI screens and a stop control. Neither durable history nor
 ordinary tool events can recreate a grant. See the [operator guide](COMPUTER.md#ask-in-ordinary-chat).
 
+[ADR-169](../decisions/169-computer-actions.md) adds an explicit Windows
+x64 action profile. The package selector binds the local 0.2.0 image
+to the separate action handshake. Only the approved process can receive
+executor requests. Tools intersects negotiated capabilities, task
+scope, the current observation and model support for both the live tool
+schema and dispatch. It consumes observations before effects, journals
+each effect and requests fresh state on completion. A visual observation
+can carry a bounded PNG outside the JSON frame. Agent moves a separately
+approved image through the next request only. The provider checks its
+revocable authority after encoding and suppresses automatic retries.
+The [SDK](RUNTIME-SDK-CONTRACT.md#window-actions-for-a-task) and TUI
+share the same private decisions and cleanup owner.
+
 ### MCP Session Boundary
 
 `talos-mcp` owns transport, dispatch, Talos-owned MCP DTOs, startup discovery, and remote tool

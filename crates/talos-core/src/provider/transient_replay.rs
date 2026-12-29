@@ -75,7 +75,8 @@ impl TransientReplay {
                 // Only admit known domain keys before collecting private scalar values.
                 // The provider separately validates duplicates against original transport bytes.
                 let bytes = serde_json::to_vec(&raw.input).map_err(|_| invalid())?;
-                crate::computer::ComputerToolRequest::parse(&bytes).map_err(|_| invalid())?;
+                crate::computer::ComputerToolRequest::validate_original(&bytes)
+                    .map_err(|_| invalid())?;
                 fn collect(value: &serde_json::Value, values: &mut Vec<String>) {
                     match value {
                         serde_json::Value::Object(fields) => {
@@ -243,7 +244,7 @@ impl TransientReplay {
 
     /// Checks original computer argument bytes against the selected private signed call.
     pub fn matches_computer_call(&self, id: &str, original: &[u8]) -> bool {
-        if crate::computer::ComputerToolRequest::parse(original).is_err() {
+        if crate::computer::ComputerToolRequest::validate_original(original).is_err() {
             return false;
         }
         let Ok(input) = serde_json::from_slice::<serde_json::Value>(original) else {
