@@ -29,6 +29,15 @@
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
 
+## Data and markup analysis
+
+[LANG-004-E4](LANG-004-E4-data-markup-languages.md) and
+[I433](../../iterations/I433-data-markup-languages.md) take effect on merge
+of [#1581](https://github.com/wjhuang88/talos/pull/1581). [ADR-168](../../decisions/168-data-markup-languages.md)
+covers independent checks for JSON, TOML, SQL, HTML, CSS and Markdown.
+Keep JavaScript, TypeScript, Rust, Python, YAML and the final matrix
+under #616. Preserve CLI configuration, storage and TUI rendering.
+
 ## Rust and Python direct releases
 
 [LANG-004-E3](LANG-004-E3-rust-python-releases.md) and
@@ -148,7 +157,7 @@ The first child combines the router and TUI integration into one runnable result
 | [LANG-004-B](LANG-004-B-cli-language-routing.md) | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
 | [LANG-004-C](LANG-004-C-language-capabilities.md) | A | Consolidate canonical IDs, extensions, aliases, actual grammar and operation support. Supply local capability observations for first use without execution. Coordinate with #317. |
 | [LANG-004-D](LANG-004-D-go.md) | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
-| LANG-004-E including [E1](LANG-004-E1-compiled-languages.md), [E2](LANG-004-E2-script-languages.md) and [E3](LANG-004-E3-rust-python-releases.md) | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
+| LANG-004-E including [E1](LANG-004-E1-compiled-languages.md), [E2](LANG-004-E2-script-languages.md), [E3](LANG-004-E3-rust-python-releases.md) and [E4](LANG-004-E4-data-markup-languages.md) | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
 | LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
 
 Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [Rust and Python handoff](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/language-extraction.md#current-language-handoff) records the package and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).
