@@ -1,6 +1,6 @@
 # I434 Native output and exit status in PowerShell pipelines
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-29
 > Planned objective: Preserve the PowerShell result and help Windows users read native command output through a pipeline.
 > MVP deliverable: The Talos CLI shows known UTF-8 text, shell status and the limits of native exit attribution after stderr merging and filtering.
@@ -9,18 +9,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I434 verify foreground PowerShell pipeline text and attributable status through the Windows CLI |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #1557 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1584 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | A separate effective claim and activation are required before implementation. |
+| Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 
 Claim and activation take effect together only when the finalized record
 reaches main. Begin implementation on a separate branch from that merge
@@ -43,6 +43,12 @@ registered in [#1558](https://github.com/wjhuang88/talos/pull/1558).
 [I384](I384-windows-console-visibility.md) supplies the detached test
 host. Keep #1516 closed. The Windows reporter's exact code page and
 native exit remain unknown.
+
+The maintainer authorized this parallel Work Slice on 2026-12-29.
+Rechecked at `2bf91603d`. #1573 merged and #1582 tracks the unrelated
+I428 closeout. [#1584](https://github.com/wjhuang88/talos/pull/1584)
+proposes the Story and iteration together. Limit pushes, reviews,
+comments and merges to #1557 and its associated PRs. No release.
 
 ## Execution plan
 

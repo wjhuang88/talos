@@ -1,6 +1,6 @@
 # TOOL-034 Native output and exit status in PowerShell pipelines
 
-Status: Ready / Unclaimed
+Status: In Progress
 
 Source: [GitHub Issue #1557](https://github.com/wjhuang88/talos/issues/1557)
 
@@ -51,18 +51,18 @@ here and in I434. Claim and activation require the finalized merge into main.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Windows foreground PowerShell native pipeline decoding and status reporting |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #1557 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1584 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | A separate effective claim and activation are required before implementation. |
+| Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 
 ## Required reads
 
