@@ -65,6 +65,8 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
     for name in [
         "other",
         "go",
+        "javascript",
+        "typescript",
         "rs",
         "py",
         ".py",
@@ -119,6 +121,14 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         "CSS",
         "md",
         "talos-language-markdown",
+        "js",
+        "jsx",
+        "mjs",
+        "JavaScript",
+        "ts",
+        "tsx",
+        "TypeScript",
+        "talos-language-typescript",
     ] {
         for action in ["add", "remove"] {
             let rejected = run(&["bundle", action, name]);
@@ -151,6 +161,8 @@ const DIRECT_RELEASES: &[&str] = &[
     "html",
     "css",
     "markdown",
+    "javascript",
+    "typescript",
 ];
 
 #[test]
