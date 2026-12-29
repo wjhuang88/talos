@@ -1,6 +1,6 @@
 # LANG-004-E6 Choose Rust and Python analysis
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I438](../../iterations/I438-rust-python-native-options.md)
@@ -74,3 +74,15 @@ of a missing selection visible to both terminal and tool users.
    and affected embedding and API references. Install and verify the
    merged GNU and musl CLI. Record YAML as recognition only. Leave
    the final distribution and size matrix under #616.
+
+## Implementation review
+
+[Query and highlight results](../../iterations/I438-rust-python-native-options.md#rust-and-python-queries)
+and [installed behavior](../../iterations/I438-rust-python-native-options.md#installed-behavior)
+cover both native options, the standalone build with no native grammars,
+saved 0.3.0 choices, 0.3.2 installation and recovery. See the
+[download guide](../../reference/LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python)
+and [native build options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Keep YAML recognition only. Require CI, independent review, a separate
+delegated merge decision and verification of both main installations
+before completion. Keep the final distribution matrix under #616.
