@@ -1,6 +1,6 @@
 # I433 Choose analysis for data and markup files
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-29
 
 [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E4 separate JSON, TOML, SQL, HTML, CSS and Markdown analysis from the standalone CLI |
@@ -19,12 +19,12 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1581 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1586#issuecomment-8185852676) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1586#issuecomment-8185873337). |
+| Implementation PR | #1586 |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Verified six independent packages, native options and installed recovery. Leave the four native decisions, YAML and the final matrix with #616. |
 
-Both claim and activation take effect only on the reviewed [#1581](https://github.com/wjhuang88/talos/pull/1581) merge into main.
+The claim and activation took effect when [#1581](https://github.com/wjhuang88/talos/pull/1581) merged into main.
 
 ## Selection
 
@@ -307,11 +307,84 @@ for seven `--mock --no-context --no-init --print trial` runs were
 candidate, 100.0 ms with all six switches and 184.4 ms
 with all six packages selected. The mock runs made no guest calls.
 
-### Resume and remaining checks
+At candidate review the remaining checks were preflight, independent
+assessment, CI, a merge decision and installation on main.
 
-Repeat `./scripts/release_preflight.sh` on the reviewed candidate and
-check CI on its exact revision. Recheck shared ownership and the merge
-tree before the delegated decision. Install the verified main commit
-on both targets and repeat the release and offline exercises. Keep the
-parent open for JavaScript, TypeScript, Rust, Python, YAML and the
-final matrix. No Talos tag or plugin publication belongs to this change.
+## Verified merge
+
+Completion Commit: aeed4ed779aabe3cb6c29b2cd3ec04f98ae90744
+
+[Implementation #1586](https://github.com/wjhuang88/talos/pull/1586) merged
+`8b0c53d9b0ba29c50df1593c845444b7c0a760d6` into
+`0e9a66ce41357aafa1196a99b9975a37425b5bc1`. Verified both parents and tree
+`08a34aa63a424a6424fbff679b526ea8cc0e96d9`. The [independent assessment](https://github.com/wjhuang88/talos/pull/1586#issuecomment-8185852676)
+and delegated merge decision cover this revision. Locked workspace
+preflight passed 6,530 unfiltered tests and 3 filtered child checks.
+One existing fixture runs through its isolated parent.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52514142359) passed 22 jobs
+on attempt 1. [Main CI](https://github.com/wjhuang88/talos/actions/runs/52523224687) passed
+12 jobs on attempt 3 with 3 skipped.
+
+[The first CI run](https://github.com/wjhuang88/talos/actions/runs/52512066390)
+stopped on a missing matrix entry for #1583 before platform tests ran.
+[Computer intake #1585](https://github.com/wjhuang88/talos/pull/1585)
+owned that registration. Synchronized main after #1582 and #1585.
+Compared both sets of changes, repeated independent review and locked
+preflight and submitted a new revision. Also verified that the
+[PowerShell claim](https://github.com/wjhuang88/talos/pull/1584)
+and I433 both survive in the shared indexes.
+[Search #1587](https://github.com/wjhuang88/talos/pull/1587) added documentation.
+[Agent #1574](https://github.com/wjhuang88/talos/pull/1574) added a test
+for one permission profile per prepared stage. The combined tree
+`7c89682726436f0d35b160ef4251cdf09931d780` passed full locked
+preflight with 6,531 unfiltered tests, including that additional
+test, and three filtered checks. The installed sources and manifests
+matched the PR candidate.
+[Computer claim #1590](https://github.com/wjhuang88/talos/pull/1590)
+added only documentation after that preflight. Checked both sides of
+the final merge and repeated governance and independent review.
+
+The [first main run](https://github.com/wjhuang88/talos/actions/runs/52523224687/job/162499161117)
+reported a missing or invalid HTTPS response while adding Swift 0.1.0
+after Dart. The log gives no status or specific cause. The language
+job and its dependent check failed. This change did not touch Swift’s
+pin or the transport. Both main installations downloaded the expected
+588,516 bytes. Repeated the entire unmodified
+`bash scripts/validate_language_plugins.sh` on the clean merge locally.
+All 21 downloads and restores and the five host tests passed.
+On the [second run](https://github.com/wjhuang88/talos/actions/runs/52523224687/job/162527326405)
+Swift succeeded and the same error appeared while adding PHP 0.1.0.
+Both jobs stopped before the six new languages. The immutable release
+records for Swift and PHP matched the sizes and digests observed on
+both local installations. PHP was 445,063 bytes. No URL, response
+check, pin or timeout changed between attempts.
+The [third attempt](https://github.com/wjhuang88/talos/actions/runs/52523224687/job/162531131424)
+on the same commit passed all 21 downloads and local restores,
+all five host tests and the dependent check.
+
+From a clean checkout of this merge, installed with
+`cargo install --offline --locked --path crates/talos-cli --bin talos`
+using a separate root and shared target per platform. Added
+`--target x86_64-unknown-linux-musl` for musl. Both installations
+matched the [candidate bytes and hashes](#installed-behavior).
+The 24 IDs, four native grammars and 21 direct targets also matched.
+
+Each run combined the installed CLI and an I432 reader of the same
+libc. These counts cover the comparison only.
+
+| Reader per run | Sessions | Tool operations | Guest dispatches |
+|---|---:|---:|---:|
+| Installed CLI | 50 | 280 | 256 |
+| Previous CLI | 4 | 49 | 15 |
+| Total | 54 | 329 | 271 |
+
+Separately repeated online installation and offline restoration of
+all 21 packages, the three mixed projects, each input limit, private
+terminal choices and application checks. Each build installed all
+six new languages for the other to query and remove. Neither build
+changed the older selections implicitly.
+
+Keep JavaScript, TypeScript, Rust and Python native pending their own
+decisions. YAML remains recognition only. Keep #616, plugin #197 and
+TOOL-008 open. No runtime index lookup, trust change or Talos release.
