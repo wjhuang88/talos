@@ -1,6 +1,6 @@
 # LANG-004-E3 Install and restore the Rust and Python releases
 
-Status: Ready
+Status: In Progress
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I432](../../iterations/I432-rust-python-releases.md)
@@ -9,20 +9,20 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E3 offer pinned Rust and Python releases with explicit upgrade and recovery |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Governance draft only. |
+| Governance Claim PR | #1578 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer directed host acceptance and direct installation of Rust and Python under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Verify both public packages and recovery on the installed merge. Leave #616 and plugin #197 open. |
 
-Both claim and activation take effect only on the reviewed merge into main.
+Both claim and activation take effect only on the reviewed [#1578](https://github.com/wjhuang88/talos/pull/1578) merge into main.
 
 ## User outcome
 

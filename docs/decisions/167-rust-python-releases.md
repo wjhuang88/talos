@@ -1,6 +1,6 @@
 # ADR-167 Direct updates for Rust and Python
 
-Proposed for [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md) and
+Accepted on merge of [#1578](https://github.com/wjhuang88/talos/pull/1578) for [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md) and
 [I432](../iterations/I432-rust-python-releases.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context
