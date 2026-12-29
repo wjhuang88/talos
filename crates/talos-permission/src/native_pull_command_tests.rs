@@ -392,3 +392,41 @@ fn checkout_and_commit_command_proofs_reject_cross_stage_and_policy_drift() {
         }
     }
 }
+
+#[test]
+fn i363_checkout_and_commit_replies_are_not_interchangeable() {
+    let root = std::env::current_dir().expect("workspace");
+    let state = PermissionSessionState::new(PermissionEngine::with_workspace_root(root.clone()));
+    let context = PermissionContext::new(
+        crate::PermissionMode::Interactive,
+        crate::InteractionCapability::Available,
+    );
+    let input = serde_json::json!({});
+    let mut checkout = profile(&root);
+    checkout.last_mut().expect("capability").resource = Some("git:checkout-command".into());
+    let mut commit = profile(&root);
+    commit.last_mut().expect("capability").resource = Some("git:commit-command".into());
+    let checkout = PermissionRequest::native("git_checkout", &checkout, &input);
+    let commit = PermissionRequest::native("git_commit", &commit, &input);
+    for (request, other) in [(&checkout, &commit), (&commit, &checkout)] {
+        let plan = PreparedPlanIdentity::new_human_once();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let issue = || {
+            crate::HumanOnceChallenge::begin(&state, request, &context, &plan, deadline)
+                .expect("challenge")
+        };
+        let challenge = issue();
+        let id = challenge.request_id();
+        assert!(
+            challenge
+                .check_reply(id, &state, other, &context, &plan)
+                .is_err()
+        );
+        let challenge = issue();
+        let id = challenge.request_id();
+        challenge
+            .check_reply(id, &state, request, &context, &plan)
+            .expect("matching reply");
+    }
+    assert_eq!(state.grant_count().expect("store"), 0);
+}
