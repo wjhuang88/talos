@@ -10,6 +10,8 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
+[I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1594](https://github.com/wjhuang88/talos/pull/1594) for JavaScript and TypeScript. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
+
 [I433](I433-data-markup-languages.md) · [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JSON, TOML, SQL, HTML, CSS and Markdown via [#1586](https://github.com/wjhuang88/talos/pull/1586) at `aeed4ed77` under claim #1581. [Required reads](../backlog/active/LANG-004-E4-data-markup-languages.md#required-reads).
 
 [I432](I432-rust-python-releases.md) · [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Rust and Python installation and recovery via [#1579](https://github.com/wjhuang88/talos/pull/1579) at `863887a25` under claim #1578. [Required reads](../backlog/active/LANG-004-E3-rust-python-releases.md#required-reads).

@@ -1,6 +1,6 @@
 # ADR-170 Separate JavaScript and TypeScript packages
 
-Proposed for [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md)
+Accepted on merge of [#1594](https://github.com/wjhuang88/talos/pull/1594) for [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md)
 and [I437](../iterations/I437-javascript-typescript-languages.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context
