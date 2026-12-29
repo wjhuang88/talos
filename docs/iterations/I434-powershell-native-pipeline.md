@@ -1,6 +1,6 @@
 # I434 Native output and exit status in PowerShell pipelines
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-29
 > Planned objective: Preserve the PowerShell result and help Windows users read native command output through a pipeline.
 > MVP deliverable: The Talos CLI shows known UTF-8 text, shell status and the limits of native exit attribution after stderr merging and filtering.
@@ -92,3 +92,34 @@ on the same PR. Resume from the last verified commit.
    Append evidence here. Keep failed checks open and resume at the
    first pending one. Revert the affected change through review if
    console isolation, status, approval or cleanup regresses.
+
+## Candidate checkpoint
+
+The claim merged in [#1584](https://github.com/wjhuang88/talos/pull/1584)
+at `00916697ea8a3e8172663a1d4379b6f43cc30d09`. Rechecked at
+`91ca8cba4` after #1574 and I435. Neither changes this Work Slice.
+
+- On Linux x86_64, PowerShell 7.7.1 controls covered CP936 and CP65001,
+  UTF-8 and GBK bytes, both stderr choices, exits 0 and 7 and all four
+  command shapes. The 64 default results matched the earlier bootstrap.
+  The 16 explicit UTF-8 runs matched the isolated CP65001 controls.
+  Separate probes showed a successful final command after native 7 and
+  a failed final command after native 0. These are comparison data only.
+- Before updating [inventory](../../crates/talos-tools/src/process_boundary/native_inventory.rs)
+  entries 0, 4 and 5 an independent Agent reviewed the launcher, foreground
+  adapter and bootstrap blobs `d3ffad798`, `9964541cb` and `45b8dbea0`.
+  No new unsafe operation or handle transfer. Preserve the suspended Job,
+  stream handles, cancellation, deadlines and confirmed cleanup.
+- The original admission check accepted an invalid encoding field. The
+  regression now rejects unsupported calls before dispatch. Pinned Linux
+  focused checks passed 197 shell package tests, ten preview tests and
+  the real CLI continuation test. Locked MSVC checks included tools with
+  shell and all features, Agent and CLI tests. Strict MSVC library Clippy
+  passed. Extra strict all-feature test Clippy found existing findings in
+  `i423_search_dispatch.rs`, `proxy_snapshot_tests.rs` and Git
+  `config_state_tests/parsing.rs`. Leave those to Search and Git owners.
+- Resume with locked preflight, both validators and independent technical,
+  API and process security review. Require Windows PowerShell 5.1 raw
+  streams, object types, separate status probes, private console checks
+  and real CLI continuation in CI. Keep #1557 open until implementation
+  and owner closeout have merged and the trees match.

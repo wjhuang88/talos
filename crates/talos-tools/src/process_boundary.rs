@@ -963,7 +963,7 @@ fn create_windows_job_with_memory(
         windows_environment(extra_env)?,
         false,
     )?;
-    command.non_interactive_tool = true;
+    command.console = WindowsConsole::NonInteractiveTool;
     command.memory_bytes = Some(memory_bytes);
     create_windows_job_native(
         command,
@@ -1000,6 +1000,16 @@ fn create_windows_job_with_hooks(
     )
 }
 
+#[cfg(windows)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum WindowsConsole {
+    #[default]
+    Inherit,
+    NonInteractiveTool,
+    // Setting Console.OutputEncoding must never touch the caller's console.
+    Isolated,
+}
+
 /// Fully encoded launch inputs. Native resource ownership never re-reads PATH
 /// or the environment; foreground callers can supply their approved snapshot.
 #[cfg(windows)]
@@ -1009,7 +1019,7 @@ struct WindowsLaunchCommand {
     cwd: Vec<u16>,
     environment: Vec<u16>,
     input: WindowsInput,
-    non_interactive_tool: bool,
+    console: WindowsConsole,
     // None preserves non-shell consumers' existing resource contract.
     memory_bytes: Option<u64>,
 }
@@ -1042,7 +1052,7 @@ impl WindowsLaunchCommand {
         }
         Ok(Self {
             memory_bytes: None,
-            non_interactive_tool: false,
+            console: WindowsConsole::Inherit,
             executable,
             command: windows_command_line::encode(&arguments)?,
             cwd,
@@ -1377,11 +1387,13 @@ fn create_windows_job_tracked(
         let mut flags =
             CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
         // ADR-134. GetConsoleWindow takes no inputs. Only inspect its borrowed
-        // handle for null. Preserve attached consoles, including pseudoconsoles.
+        // handle for null. Preserve attached consoles unless an explicit
+        // native decoder needs its own hidden console, even under ConPTY.
         // ADR-158. A selected Computer peer only communicates over private
         // pipes and must never attach to the operator's console.
         if private_peer_exited.is_some()
-            || (command.non_interactive_tool
+            || command.console == WindowsConsole::Isolated
+            || (command.console == WindowsConsole::NonInteractiveTool
                 && windows_sys::Win32::System::Console::GetConsoleWindow().is_null())
         {
             flags |= CREATE_NO_WINDOW;

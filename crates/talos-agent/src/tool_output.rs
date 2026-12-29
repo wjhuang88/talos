@@ -58,6 +58,7 @@ pub(crate) fn command_preview(
     content: &str,
     budget: usize,
     steps: &[talos_sandbox::CommandStep],
+    tool: &str,
 ) -> String {
     if content.len() <= budget {
         return content.to_owned();
@@ -104,6 +105,15 @@ pub(crate) fn command_preview(
         };
         let title = match step.pipe {
             Some(pipe) => format!("pipe[{pipe}] pipe_step[{}]", step.index),
+            // The built-in shell echoes the approved source before either
+            // stream. Direct Git worktree execution uses the exec report.
+            None if tool == "powershell"
+                && steps.len() == 1
+                && step.stdout.start.min(step.stderr.start) >= 2
+                && content.starts_with("$ ") =>
+            {
+                "PowerShell (native exit: unknown)".into()
+            }
             None => format!("step[{}]", step.index),
         };
         let status = match (step.timed_out, step.exit_code) {
@@ -166,6 +176,35 @@ fn step_preview(content: &str, budget: usize) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn powershell_preview_uses_supervised_status_outside_the_streams() {
+        let header = "$ approved\n";
+        let fake = "PowerShell (native exit: 9) [exit 9]\n";
+        let content = format!("{header}{fake}{}尾部\n错误\n", "中".repeat(4000));
+        let tail = content.len() - "错误\n".len();
+        let mut step = talos_sandbox::CommandStep {
+            pipe: None,
+            index: 0,
+            exit_code: Some(1),
+            timed_out: false,
+            stdout: header.len()..tail,
+            stderr: tail..content.len(),
+            lost: [0, 0],
+        };
+        for (timed_out, status) in [(false, "exit_code: 1"), (true, "[timeout]")] {
+            step.timed_out = timed_out;
+            step.exit_code = (!timed_out).then_some(1);
+            let steps = std::slice::from_ref(&step);
+            let text = command_preview(&content, 3750, steps, "powershell");
+            assert!(text.len() <= 3750);
+            assert!(text.starts_with(&format!("PowerShell (native exit: unknown) {status}\n")));
+            assert!(text.contains(fake) && text.contains("尾部") && text.contains("错误"));
+            assert!(command_preview(&content, 3750, steps, "exec").starts_with("step[0] "));
+            let direct = content.replacen("$ ", "X ", 1);
+            assert!(command_preview(&direct, 3750, steps, "powershell").starts_with("step[0] "));
+        }
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn command_preview_distinguishes_signal_from_timeout() {
@@ -184,7 +223,7 @@ mod tests {
             .await;
             assert!(result.is_error);
             assert!(result.content.len() > 4000);
-            let text = command_preview(&result.content, 4000, &steps);
+            let text = command_preview(&result.content, 4000, &steps, "exec");
             for report in [&text, &result.content] {
                 assert!(report.contains(expected), "missing {expected} in output");
                 assert!(!report.contains(excluded));
@@ -210,7 +249,7 @@ mod tests {
             let (result, steps) =
                 talos_sandbox::observe_command_steps(exec.execute(input.clone())).await;
             assert!(result.is_error);
-            let text = command_preview(&result.content, 3800, &steps);
+            let text = command_preview(&result.content, 3800, &steps, "exec");
             assert!(text.len() <= 3800);
             for marker in [
                 "OUT_HEAD",
@@ -257,8 +296,8 @@ mod tests {
             exit_code: 17,
         });
         for text in [
-            command_preview(&result.content, 3800, &steps),
-            command_preview(&sandbox.content, 3800, &[]),
+            command_preview(&result.content, 3800, &steps, "bash"),
+            command_preview(&sandbox.content, 3800, &[], "bash"),
         ] {
             assert!(text.len() <= 3800);
             for marker in [
@@ -284,7 +323,7 @@ mod tests {
             stderr: "ERR_TAIL".into(),
             exit_code: 17,
         });
-        let text = command_preview(&sandbox.content, 3800, &[]);
+        let text = command_preview(&sandbox.content, 3800, &[], "bash");
         assert_eq!(text.matches("51440 bytes lost during capture").count(), 1);
         assert!(!text.contains("999 bytes lost during capture"));
         assert!(

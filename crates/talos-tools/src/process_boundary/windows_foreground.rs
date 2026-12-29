@@ -9,7 +9,7 @@ use talos_core::tool::{ToolCleanupError, ToolCleanupOwner, ToolCleanupReceipt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Notify, oneshot};
 
-use super::{BackgroundProcessControl, WindowsJobControl, WindowsLaunchCommand};
+use super::{BackgroundProcessControl, WindowsConsole, WindowsJobControl, WindowsLaunchCommand};
 
 #[derive(Default)]
 struct State {
@@ -149,8 +149,16 @@ impl ToolCleanupReceipt for CleanupReceipt {
 
 struct CancelOnDrop(Option<oneshot::Sender<()>>);
 
+#[cfg(feature = "shell")]
+enum CaptureMode {
+    Display,
+    PipeStdout,
+    IsolatedUtf8,
+}
+
 #[derive(Default)]
 struct ToolCapture {
+    console: WindowsConsole,
     #[cfg(feature = "windows-shell-test-observer")]
     stage: Option<Arc<std::sync::atomic::AtomicU8>>,
     stdout: Mutex<talos_sandbox::CommandStream>,
@@ -200,6 +208,7 @@ impl OwnedCommandOperation {
     pub(crate) async fn execute_powershell(
         &self,
         source: &str,
+        native_utf8: bool,
         cwd: &std::path::Path,
         deadline: Duration,
         limit: usize,
@@ -217,15 +226,24 @@ impl OwnedCommandOperation {
         super::windows_command_line::encode(&original)?;
 
         let mut command = Self::tool_command(program, cwd, &Default::default())?;
-        command
-            .args(options)
-            .arg(include_str!("foreground.ps1").replace("__UNITS__", &len.to_string()));
+        // Select the fixed bootstrap and console policy together. Never
+        // interpolate user text into the bootstrap or retry a failed launch.
+        let (decode, mode) = if native_utf8 {
+            ("$true", CaptureMode::IsolatedUtf8)
+        } else {
+            ("$false", CaptureMode::Display)
+        };
+        command.args(options).arg(
+            include_str!("foreground.ps1")
+                .replace("__UNITS__", &len.to_string())
+                .replace("__NATIVE_UTF8__", decode),
+        );
         self.execute_captured(
             command,
             Some(source.as_bytes().to_vec()),
             deadline,
             limit,
-            false,
+            mode,
             memory,
         )
         .await
@@ -250,7 +268,12 @@ impl OwnedCommandOperation {
         let executable = super::resolve_windows_program(program)?;
         let mut command = Self::tool_command(executable, cwd, environment)?;
         command.args(args);
-        self.execute_captured(command, input, deadline, limit, pipe_stdout, memory)
+        let mode = if pipe_stdout {
+            CaptureMode::PipeStdout
+        } else {
+            CaptureMode::Display
+        };
+        self.execute_captured(command, input, deadline, limit, mode, memory)
             .await
     }
 
@@ -284,15 +307,22 @@ impl OwnedCommandOperation {
         input: Option<Vec<u8>>,
         deadline: Duration,
         limit: usize,
-        pipe_stdout: bool,
+        mode: CaptureMode,
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
         let capture = Arc::new(ToolCapture {
+            console: match mode {
+                CaptureMode::IsolatedUtf8 => WindowsConsole::Isolated,
+                _ => WindowsConsole::NonInteractiveTool,
+            },
             #[cfg(feature = "windows-shell-test-observer")]
             stage: command
                 .get_current_dir()
                 .and_then(crate::windows_shell_test_observer::for_workspace),
-            stdout: Mutex::new(talos_sandbox::CommandStream::new(limit, pipe_stdout)),
+            stdout: Mutex::new(talos_sandbox::CommandStream::new(
+                limit,
+                matches!(mode, CaptureMode::PipeStdout),
+            )),
             stderr: Mutex::new(talos_sandbox::CommandStream::new(limit, false)),
             ..Default::default()
         });
@@ -423,7 +453,9 @@ impl OwnedCommandOperation {
         )?;
         // Only execute_captured supplies ToolCapture. Git and validation
         // also redirect streams, but retain their default console behavior.
-        command.non_interactive_tool = capture.is_some();
+        if let Some(capture) = &capture {
+            command.console = capture.console;
+        }
         command.memory_bytes = memory_bytes;
         // Register before handing any launch authority to the detached supervisor.
         let mut reservation = self.scope.register()?;

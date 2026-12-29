@@ -78,8 +78,19 @@ impl ProcessMemoryPolicy {
     pub(crate) fn annotate(
         self,
         mut result: talos_core::tool::ToolResult,
+        command: Option<&str>,
     ) -> talos_core::tool::ToolResult {
-        let position = if result.content.starts_with("$ ") {
+        let position = if cfg!(windows)
+            && let Some(source) = command
+            && result
+                .content
+                .strip_prefix("$ ")
+                .and_then(|text| text.strip_prefix(source))
+                .is_some_and(|tail| tail.starts_with('\n'))
+        {
+            // The approved PowerShell source may span multiple lines.
+            "$ \n".len() + source.len()
+        } else if result.content.starts_with("$ ") {
             result.content.find('\n').map_or(0, |index| index + 1)
         } else {
             0
@@ -114,7 +125,7 @@ impl ProcessMemoryPolicy {
             if let Some(evidence) = evidence {
                 result.content.push_str(&format!("\n{evidence}"));
             }
-            self.annotate(result)
+            self.annotate(result, None)
         }
     }
 }

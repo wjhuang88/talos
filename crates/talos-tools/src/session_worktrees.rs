@@ -882,6 +882,17 @@ mod tests {
         let host =
             SessionWorktrees::open(&root, "test-session", &store, state.clone()).expect("host");
         let input = serde_json::json!({"command":"git worktree add -b linked ../linked"});
+        #[cfg(windows)]
+        {
+            use talos_core::tool::AgentTool;
+            let shell = crate::BashTool::new(root.clone()).with_session_worktrees(host.clone());
+            let mut unsupported = input.clone();
+            unsupported["native_output_encoding"] = serde_json::json!("utf-8");
+            assert!(shell.execution_admission(&unsupported).is_err());
+            let refused = shell.execute(unsupported).await;
+            assert!(refused.is_error && refused.content.contains("native_output_encoding"));
+            assert!(!temp.path().join("linked").exists());
+        }
         let output = host.execute(&input).await.expect("recognized");
         assert!(!output.is_error, "{}", output.content);
         let target = temp.path().join("linked/new.txt");
