@@ -32,11 +32,17 @@
 ## Data and markup analysis
 
 [LANG-004-E4](LANG-004-E4-data-markup-languages.md) and
-[I433](../../iterations/I433-data-markup-languages.md) take effect on merge
-of [#1581](https://github.com/wjhuang88/talos/pull/1581). [ADR-168](../../decisions/168-data-markup-languages.md)
-covers independent checks for JSON, TOML, SQL, HTML, CSS and Markdown.
-Keep JavaScript, TypeScript, Rust, Python, YAML and the final matrix
-under #616. Preserve CLI configuration, storage and TUI rendering.
+[I433](../../iterations/I433-data-markup-languages.md#verified-merge) completed
+[#1586](https://github.com/wjhuang88/talos/pull/1586) at `aeed4ed77` under
+[claim #1581](https://github.com/wjhuang88/talos/pull/1581) and [ADR-168](../../decisions/168-data-markup-languages.md).
+The standalone CLI now offers separate packages for JSON, TOML, SQL,
+HTML, CSS and Markdown. GNU and musl verified installation, application
+behavior and recovery. Including all six archives, the GNU CLI saves
+7,521,677 bytes over I432. SQL accounts for most of the reduction.
+Keep the [query and highlighting limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
+visible. Of the 21 original candidates, 19 have left the default.
+JavaScript, TypeScript, Rust and Python remain built in. Keep those
+decisions, YAML recognition and the final matrix under #616.
 
 ## Rust and Python direct releases
 
