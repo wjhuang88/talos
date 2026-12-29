@@ -70,3 +70,52 @@ changes, tags or release. Retry transient failures with unchanged
 inputs and revalidate changed candidates. Record the results here,
 then update the Story, derived views and #616. Resume from the last
 verified commit.
+
+## Rust and Python queries
+
+[Claim #1598](https://github.com/wjhuang88/talos/pull/1598) took effect at `2ec1599fb`.
+The previous CLI at `4f3a8400c` has the same executable sources.
+Compared its native results on x86-64 Linux GNU and musl with the two
+[0.3.2 releases](https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json)
+from [plugin #205](https://github.com/wjhuang88/talos-plugins/issues/205#issuecomment-8182995830).
+Checked archive and module sizes and SHA-256 against the manifest.
+Each 0.3.0 archive has a different digest and contains the same ABI 2
+module as the corresponding 0.3.2 package. The [direct pins](../../crates/talos-plugin/src/signed/download/direct.rs)
+and signed preview choices stay separate.
+
+| ID | Release | Asset | Archive bytes | WASM bytes |
+|---|---:|---:|---:|---:|
+| `rust` | 501188030 | 959726963 | 535,922 | 3,304,357 |
+| `python` | 501188468 | 959728681 | 430,942 | 1,721,507 |
+
+The four counts show outline entries, definitions of `probe`, references
+and import rows. The last two columns count raw highlight spans.
+The native and 0.3.2 symbol results matched on these inputs.
+
+| Input | Query counts | Native spans | Guest spans |
+|---|---|---:|---:|
+| Rust function with a `use` declaration | 2, 1, 2, 1 | 19 | 14 |
+| Rust generic function with a trait bound | 2, 1, 2, 1 | 47 | 35 |
+| Rust method on a unit struct | 2, 1, 1, 0 | 32 | 28 |
+| Rust macro definition and invocation | 2, 1, 2, 0 | 25 | 15 |
+| Rust async function in a module | 2, 1, 2, 0 | 25 | 20 |
+| Rust Unicode parameter and format string | 2, 1, 2, 1 | 37 | 30 |
+| Python function with a module import | 1, 1, 2, 1 | 13 | 8 |
+| Decorated async Python function | 1, 1, 2, 2 | 30 | 22 |
+| Python instance method with an f-string | 2, 1, 2, 0 | 21 | 15 |
+| Two Python imports with aliases | 1, 1, 2, 6 | 21 | 18 |
+| Python lambda assignment | 0, 0, 2, 0 | 11 | 8 |
+| Python Unicode parameter and docstring | 1, 1, 2, 0 | 14 | 12 |
+
+Ran both simple functions through print, pipe, inline and RPC with native
+grammars, regular packages, development directories and local 0.3.0
+archives. Ran the ten other inputs in print mode with native and 0.3.2
+providers. Each platform produced the same 208 results across 52 sessions
+with 136 guest dispatches. Neither provider found the lambda definition.
+The six import rows represent two source statements.
+
+All 12 guest outputs passed [span validation](../../crates/talos-text/src/lib.rs).
+Ten native outputs contained overlapping captures. Only the simple Rust
+function and the Rust async function passed. The native Unicode Rust sample
+also included an empty range, which is legal. The TUI can show plain text
+for overlapping output. These checks establish no visual equivalence.

@@ -2,7 +2,9 @@
 
 ## Add a GitHub Release
 
-[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes all 21 grammars in the table and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
+The [standalone CLI built from current source](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility) starts with no built-in grammars by default. Install the languages you use for code highlighting and symbol queries. Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`.
+
+[Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes native grammars for the languages in the table and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
 
 Choose one language. Each `add` downloads one portable package. No model setup is necessary.
 
@@ -15,6 +17,8 @@ Use the exact lowercase name in the command. Choose `cpp` for C++ and `c-sharp` 
 
 | Command | Release | Files | Download bytes |
 |---|---|---|---:|
+| `talos bundle add rust` | [Rust 0.3.2](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.2) | `.rs` | 535,922 |
+| `talos bundle add python` | [Python 0.3.2](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.2) | `.py` | 430,942 |
 | `talos bundle add go` | [Go 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-go-v0.1.0) | `.go` | 390,781 |
 | `talos bundle add c` | [C 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-c-v0.1.0) | `.c`, `.h` | 413,979 |
 | `talos bundle add cpp` | [C++ 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-cpp-v0.1.0) | `.cc`, `.cpp`, `.cxx`, `.hpp` | 649,564 |
@@ -43,7 +47,7 @@ Use `markdown` for installation, `/language markdown` in the TUI and `markdown` 
 
 For shell scripts, use `bash` for installation, `/language bash` in the TUI and `bash` on a code fence. The file extensions `.sh` and `.zsh` select Bash analysis. Fences labeled `sh` or `zsh` stay plain. Installing a language package never runs a script or grants permission to execute commands.
 
-Rust and Python are also available as [optional 0.3.2 releases](#update-or-roll-back-rust-and-python) for `.rs` and `.py` files.
+For Rust and Python, use `/language rust` and `/language python` in the TUI. Label code fences `rust` or `python`. The short labels `rs` and `py` stay plain.
 
 **No publisher verification.** Use direct releases only if you trust the delivery source and control the local profile. A selected WASM guest can process matching source across projects. It has no host imports. Tool permissions still apply. The direct path has no signed expiry, withdrawal check or automatic update.
 
@@ -66,7 +70,7 @@ To stop using C++, close affected sessions, run `talos bundle remove cpp` and re
 
 ## Update or roll back Rust and Python
 
-The current standalone build includes both native grammars. To use a direct guest instead, run `talos bundle add rust` or `talos bundle add python`. Each command replaces only that language’s direct file. Use the [private TUI](#ask-in-the-tui) for a first installation. A session with a bound provider shows its status. Use the CLI to replace it.
+If you relied on built-in Rust or Python, run `talos bundle add rust` or `talos bundle add python` and start a new session. Each command replaces only that language’s direct file. You can also keep either [native grammar](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility) by building with `builtin-rust` or `builtin-python`. Use the [private TUI](#ask-in-the-tui) for a first installation. A session with a bound provider shows its status. Use the CLI to replace it.
 
 | Language | Current archive | Original preview | Bytes per version |
 |---|---|---|---:|
@@ -125,7 +129,7 @@ A provider under a different package name can serve the requested language. If t
 
 The following choices require an approved record in the host and a clean absence in the store. They are exercised with isolated test publishers.
 
-1. Keep a working built-in by default. Press **E** to consider an external package. Check the publisher, package ID, version and sites. Press **M** to put the alternate first, for example a regional site. Stay offline by pressing **Esc**. Use `/language rust retry` or `/language python retry` to revisit a skipped choice in this session.
+1. If the build includes the grammar, keep it or press **E** to consider an external package. Check the publisher, package ID, version and sites. Press **M** to put the alternate first, for example a regional site. Stay offline by pressing **Esc**. Use `/language rust retry` or `/language python retry` to revisit a skipped choice in this session.
 2. To review online, read the entire page, type its six digits, then press Enter after they appear. Use Page Down and Page Up on small displays. This authorizes metadata requests only. **D** instead previews a persistent [disable decision](LOCAL-BUNDLES.md#record-exclusions) with its own confirmation. Check the warning about older clients before changing policy.
 3. Check the signed version, portable ABI, publisher, sites, destination, new trust, expiry, cache status, size and hashes. A new code confirms installation. The result identifies the supplying site. The package stays inactive. The panel rejects pasted approvals. If the session changes, the terminal loses focus or a tool needs approval, the panel cancels the request and discards the preview. Press Esc to dismiss the interruption. Until then, typing cannot answer a tool prompt or enter chat.
 4. Esc cancels pending work. A completed installation remains on disk. Check `talos bundle status` for the ID after an interruption. Authenticated trust can survive a failed transfer. Use the manual procedure below to resume from that state with a fresh preview.

@@ -53,8 +53,11 @@ Talos owns the SDK, permission checks, sandbox, lifecycle, Test Kit and consumer
 C, C++, Java, Kotlin, C#, Dart, Swift, Bash, PowerShell, Lua, PHP, Ruby, JSON,
 TOML, SQL, HTML, CSS, Markdown, JavaScript and TypeScript from the
 [plugin repository](https://github.com/wjhuang88/talos-plugins/blob/b81af3dbbcce7f91bb842a6152cbb1a33c065913/docs/releases/languages-0.1.0.md#packages).
-The direct selector is separate from the signed Rust and Python selector. Embedded hosts
-retain their [existing grammar options](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+[ADR-171](../decisions/171-rust-python-native-options.md) makes Rust and Python optional as well.
+The standalone CLI and TUI retain the language registry and routing APIs with
+zero native grammars by default. The [Rust and Python direct releases](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python)
+remain separate from signed selections. Embedded hosts retain their
+[existing grammar options](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
 
 The root `Cargo.toml` is the source of truth for workspace membership.
 The tables describe each member's current responsibility. The origin column preserves the

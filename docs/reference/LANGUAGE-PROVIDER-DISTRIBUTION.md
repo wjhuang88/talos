@@ -1,10 +1,11 @@
 # Language Provider Distribution Matrix
 
-The current standalone CLI recognizes 24 language IDs. It includes native
-grammars for Rust and Python. For 21 other languages,
-[install individual packages](LANGUAGE-DOWNLOAD.md) or enable the corresponding
+The standalone CLI built from current source recognizes 24 language IDs and
+ships no native grammars by default. For 23 languages, including Rust and Python,
+[install individual packages](LANGUAGE-DOWNLOAD.md) or enable their
 [native switches](#native-compatibility). YAML has extension recognition only.
-Check the binary before choosing a provider.
+Without a provider, code stays plain, single-file queries report an error and
+[directory queries report omissions](#partial-directory-results).
 
 ## Historical fixture
 
@@ -63,7 +64,11 @@ cargo build --locked --release -p talos-cli --features builtin-c,builtin-cpp
 ./target/release/talos diagnostics languages
 ```
 
-The switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
+To keep the previous Rust and Python defaults, build with
+`--features builtin-rust,builtin-python`. Either switch works independently.
+A new CLI build leaves saved language selections intact.
+
+The other switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
 `builtin-kotlin`, `builtin-c-sharp`, `builtin-dart`, `builtin-swift`,
 `builtin-bash`, `builtin-powershell`, `builtin-lua`, `builtin-php`,
 `builtin-ruby`, `builtin-json`, `builtin-toml`, `builtin-sql`, `builtin-html`,
@@ -85,19 +90,22 @@ and omit explicit plugin and language arguments.
 
 | Host | Behavior without an external selection |
 |---|---|
-| Standalone CLI and its TUI | Two built-in grammars plus any individual switches you specify. |
+| Standalone CLI and its TUI | Only the native grammars you enable at build time. |
 | Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | All 23 native grammars. The CLI profile grants no permission to these hosts. |
 | CLI built with Desktop, including `cargo build --locked --workspace` | Cargo combines features. Build the CLI separately to reproduce the standalone configuration. |
 
-For a library using `talos-text`, `code-intelligence` gives the standalone grammar set.
-Enable individual switches on that dependency or use `builtin-compat` for all 23.
-This also applies when `talos-tools` or `talos-plugin` enables code intelligence.
+For a library using `talos-text`, `code-intelligence` provides the routing,
+highlighting and symbol APIs without selecting a grammar. If you relied on it
+for Rust or Python, enable `builtin-rust`, `builtin-python` or both on your
+`talos-text` dependency. Use `builtin-compat` for all 23. The same rule applies
+when `talos-tools` or `talos-plugin` enables code intelligence.
 The default SDK does not opt into these grammars.
 See [ADR-163](../decisions/163-go-language-distribution.md),
 [ADR-165](../decisions/165-compiled-languages.md),
 [ADR-166](../decisions/166-script-languages.md),
-[ADR-168](../decisions/168-data-markup-languages.md) and
-[ADR-170](../decisions/170-javascript-typescript-languages.md).
+[ADR-168](../decisions/168-data-markup-languages.md),
+[ADR-170](../decisions/170-javascript-typescript-languages.md) and
+[ADR-171](../decisions/171-rust-python-native-options.md).
 
 ### Limits of the direct packages
 
@@ -139,6 +147,11 @@ from the outlines. The TSX sample had two references but no definition.
 One import statement can produce several rows. Overlapping native
 highlights left some code plain even when the guest could color it.
 
+In the [Rust and Python samples](../iterations/I438-rust-python-native-options.md#rust-and-python-queries),
+both providers found a generic Rust function and a Python method. Both missed
+a Python lambda definition. Two Python import statements produced six rows.
+Native highlights can overlap even when the guest returns valid spans.
+
 ## Go builds
 
 To restore native Go, run `cargo build --locked -p talos-cli --features builtin-go`
@@ -148,7 +161,7 @@ build. An installation leaves the build report unchanged.
 
 ## Installed languages
 
-For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. Rust and Python still have native grammars in the standalone CLI. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 23 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 23 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
 
 ### Saved signed packages
 
@@ -275,8 +288,8 @@ fits this traversal limit but exceeds the 0.1.0 guest limit. Both reasons
 can occur in a single notice. With only traversal omissions the new field
 is absent. A complete response has no notice.
 
-A 0.1.0 guest can also return a successful `null` for a deeply nested definition
-query that exhausted its parse budget. The host cannot distinguish this from
+Both 0.1.0 and 0.3.2 guests can return a successful `null` for a deeply nested
+definition query. The host cannot distinguish this from
 a miss. An outline for the same file may report an omission. Single-file
 operations still report explicit failures directly. Permission denials,
 invalid paths and file decoding retain their own behavior.
