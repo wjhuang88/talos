@@ -803,6 +803,20 @@ fn two_real_guests_keep_independent_lifetimes() {
             if stopped {
                 selected.owners[0].stop().expect("stop first");
             }
+            // With only Rust and Python selected, TypeScript must follow the build.
+            let ts = LanguageId::parse("typescript").expect("known language");
+            let native = BuiltinHighlighter::symbol_only().supports(&ts);
+            assert_eq!(retained.supports(&ts), native);
+            let source = "function peer() {}";
+            let symbols = retained
+                .with_symbols(|p| p.list_symbols("typescript", source, "peer.ts", None))
+                .expect("session active");
+            if native {
+                assert_eq!(symbols.expect("native TypeScript")[0].name, "peer");
+            } else {
+                assert!(symbols.is_err());
+                assert_eq!(retained.highlight(&ts, source), HighlightResult::PlainText);
+            }
             for (i, (language, a, b)) in samples.iter().enumerate() {
                 let id = LanguageId::parse(language).expect("known language");
                 let available = !stopped || i != first;

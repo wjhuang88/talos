@@ -1,6 +1,6 @@
 # LANG-004-E5 Choose JavaScript and TypeScript analysis
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I437](../../iterations/I437-javascript-typescript-languages.md)
@@ -78,3 +78,14 @@ installing a package.
    and affected API references. Install and exercise the merged GNU
    and musl CLI. Keep Rust, Python, YAML and the final matrix under
    #616.
+
+## Implementation review
+
+The [host comparison](../../iterations/I437-javascript-typescript-languages.md#javascript-and-typescript-queries)
+records both packages, the five extensions, query misses, highlighter
+differences and mixed results. See [installation](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release)
+and [native recovery](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Keep Rust and Python built in for separate review. YAML remains
+recognition only. Verify CI, independent review, the delegated decision
+and both main installations before completion. Retain #616 and plugin
+#197 for the remaining decisions.

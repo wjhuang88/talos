@@ -2,7 +2,7 @@
 
 ## Add a GitHub Release
 
-[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes all 19 grammars in the table and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
+[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes all 21 grammars in the table and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
 
 Choose one language. Each `add` downloads one portable package. No model setup is necessary.
 
@@ -34,6 +34,10 @@ Use the exact lowercase name in the command. Choose `cpp` for C++ and `c-sharp` 
 | `talos bundle add html` | [HTML 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-html-v0.1.0) | `.html` | 366,437 |
 | `talos bundle add css` | [CSS 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-css-v0.1.0) | `.css` | 377,761 |
 | `talos bundle add markdown` | [Markdown 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-markdown-v0.1.0) | `.md` | 409,293 |
+| `talos bundle add javascript` | [JavaScript 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-javascript-v0.1.0) | `.js`, `.jsx`, `.mjs` | 403,965 |
+| `talos bundle add typescript` | [TypeScript 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-typescript-v0.1.0) | `.ts`, `.tsx` | 478,895 |
+
+For a project with both `.tsx` and `.js` files, install **both** TypeScript and JavaScript. In the TUI, use `/language typescript` and `/language javascript`. Label code fences `typescript` or `javascript`. Short labels such as `ts`, `tsx`, `js`, `jsx` and `mjs` stay plain.
 
 Use `markdown` for installation, `/language markdown` in the TUI and `markdown` on a code fence. Files ending in `.md` use Markdown. A fence labeled `md` stays plain. Installing HTML or Markdown does not install the languages inside it. See [query and highlighting limits](LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
 

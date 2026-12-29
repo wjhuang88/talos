@@ -215,29 +215,31 @@ mod tests {
         );
         assert!(routes.list_imports("rust", source, path).is_err());
         assert!(routes.list_symbols("rs", source, "file.rs", None).is_err());
-        for (language, input) in [
-            ("python", "def demo():\n    pass"),
-            ("typescript", "function demo() {}"),
-        ] {
-            let symbols = routes
-                .list_symbols(language, input, "file", None)
-                .expect("unrelated");
-            assert!(symbols.iter().any(|s| s.name == "demo"), "{language}");
-        }
+        let python = routes
+            .list_symbols("python", "def demo():\n    pass", "file.py", None)
+            .expect("unrelated selection");
+        assert!(python.iter().any(|s| s.name == "demo"));
         // Cargo can unify features with an embedding host in a workspace build.
-        let go = LanguageId::parse("go").expect("go");
-        let input = "package demo\nfunc demo() {}";
-        let symbols = routes.list_symbols("go", input, "file.go", None);
-        if routes.supports(&go) {
-            assert!(symbols.expect("native Go").iter().any(|s| s.name == "demo"));
-        } else {
-            assert!(symbols.is_err());
-            assert_eq!(routes.highlight(&go, input), HighlightResult::PlainText);
-            assert!(
-                routes
-                    .try_find_symbol("go", input, Path::new(""), Path::new("file.go"), "demo")
-                    .is_err()
-            );
+        let native = BuiltinHighlighter::symbol_only();
+        for (language, file, input) in [
+            ("go", "file.go", "package demo\nfunc demo() {}"),
+            ("javascript", "file.js", "function demo() {}"),
+            ("typescript", "file.ts", "function demo() {}"),
+        ] {
+            let id = LanguageId::parse(language).expect("known language");
+            let symbols = routes.list_symbols(language, input, file, None);
+            assert_eq!(routes.supports(&id), native.supports(&id), "{language}");
+            if native.supports(&id) {
+                assert!(symbols.expect("native").iter().any(|s| s.name == "demo"));
+            } else {
+                assert!(symbols.is_err());
+                assert_eq!(routes.highlight(&id, input), HighlightResult::PlainText);
+                assert!(
+                    routes
+                        .try_find_symbol(language, input, Path::new(""), Path::new(file), "demo")
+                        .is_err()
+                );
+            }
         }
         let unknown = LanguageId::parse("unrecognized").expect("nonempty");
         assert!(!routes.supports(&unknown));

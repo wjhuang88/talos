@@ -1,6 +1,6 @@
 //! The direct release pins are independent of the signed catalog.
 //! The 0.1.0 entries come from talos-plugins at 7535cd755,
-//! docs/releases/languages-0.1.0.json (ADR-163, ADR-165, ADR-166 and ADR-168).
+//! docs/releases/languages-0.1.0.json (ADR-163, ADR-165, ADR-166, ADR-168 and ADR-170).
 //! Rust and Python follow languages-0.3.2.json at 10127a8a5 (ADR-167).
 
 use super::{Language, Result};
@@ -52,6 +52,10 @@ pub enum DirectLanguage {
     Css,
     /// The Markdown release.
     Markdown,
+    /// The JavaScript release.
+    JavaScript,
+    /// The TypeScript release.
+    TypeScript,
 }
 
 impl From<Language> for DirectLanguage {
@@ -119,6 +123,8 @@ impl DirectLanguage {
         Self::Html,
         Self::Css,
         Self::Markdown,
+        Self::JavaScript,
+        Self::TypeScript,
     ];
 
     const fn release(self) -> Release {
@@ -331,6 +337,26 @@ impl DirectLanguage {
                 Some((
                     "sha256:059c5ce5c555a98445d40731308a5f8647970805f793750727316089745962c9",
                     1_595_029,
+                )),
+            ),
+            Self::JavaScript => package!(
+                "javascript",
+                "0.1.0",
+                "f684d365b01172b9e417b49a1562cab90d6cecace92cb8b3c4a2638834006a1a",
+                403_965,
+                Some((
+                    "sha256:47e96cb15b372c329e1d793f189585eae634824349ac35d19f3e154bdebc1327",
+                    1_592_541,
+                )),
+            ),
+            Self::TypeScript => package!(
+                "typescript",
+                "0.1.0",
+                "bdb10c87cac705ec4865fd362f99fc30ee7bc08ac59625e87c19d207495b55b6",
+                478_895,
+                Some((
+                    "sha256:07da01d16b0c6e8579d0ecb46c0615bba53adbe1c53bee9d314cc4fb9f5a9a72",
+                    2_627_960,
                 )),
             ),
         }

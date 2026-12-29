@@ -87,6 +87,8 @@ fn expects_grammar(id: &str) -> bool {
         "html" => cfg!(feature = "builtin-html"),
         "css" => cfg!(feature = "builtin-css"),
         "markdown" => cfg!(feature = "builtin-markdown"),
+        "javascript" => cfg!(feature = "builtin-javascript"),
+        "typescript" => cfg!(feature = "builtin-typescript"),
         _ => true,
     }
 }
@@ -152,6 +154,7 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         ("rust", "fn sample() {}"),
         ("python", "import sys\ndef sample(): pass\nsample()\n"),
         ("typescript", "function sample() {}"),
+        ("javascript", "function sample() {}"),
         ("go", "package demo\nfunc sample() {}"),
         ("c", "void sample(void) {}"),
         ("cpp", "void sample() {}"),
