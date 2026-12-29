@@ -1,6 +1,6 @@
 # LANG-004-E2 Separate analysis packages for Bash, PowerShell, Lua, PHP and Ruby
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I431](../../iterations/I431-script-languages.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E2 separate Bash, PowerShell, Lua, PHP and Ruby grammars from the standalone CLI |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1572 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1576#issuecomment-8176265852) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1576#issuecomment-8176282712). |
+| Implementation PR | #1576 |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify the installed merge per language and record its commit. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Main installation and recovery verified for five script languages. Keep remaining decisions under #616 and plugin #197. No Talos release. |
 
-Both claim and activation take effect only on the reviewed [#1572](https://github.com/wjhuang88/talos/pull/1572) merge into main.
+The claim and activation took effect when [#1572](https://github.com/wjhuang88/talos/pull/1572) merged into main.
 
 ## User outcome
 
@@ -72,7 +72,7 @@ the ability to read plain text without analysis.
    and relevant API guides with verified choices and limits. Preserve
    the remaining decisions under #616.
 
-## Standalone candidate
+## Standalone checks
 
 The standalone CLI offers Bash, PowerShell, Lua, PHP and Ruby as
 separate 0.1.0 packages. Choose a matching package, restore a checked
@@ -82,4 +82,15 @@ cover installation, permissions, per-language recovery and unrelated
 providers. The GNU build plus five archives saves 3,288,889 bytes.
 See [limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
 for missed symbols, partial highlighting and input budgets.
-Verify the installed merge on main before closure.
+
+## Acceptance on main
+
+Completion Commit: f24ebd2f1e12476eb552533f80356b3b28b708dd
+
+[Implementation #1576](https://github.com/wjhuang88/talos/pull/1576) and the
+[installed checks](../../iterations/I431-script-languages.md#verified-merge)
+cover all five acceptance rows. The standalone CLI now has 10 native
+grammars and offers 15 direct downloads. Add or restore each requested
+package and restart. [Native builds](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
+can restore each grammar independently. Shell execution and permissions
+are unchanged. Keep the remaining languages and final matrix under #616.

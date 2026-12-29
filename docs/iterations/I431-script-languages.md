@@ -1,6 +1,6 @@
 # I431 Choose language analysis for scripts
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-29
 
 [LANG-004-E2](../backlog/active/LANG-004-E2-script-languages.md)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E2 separate Bash, PowerShell, Lua, PHP and Ruby grammars from the standalone CLI |
@@ -19,12 +19,12 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1572 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1576#issuecomment-8176265852) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1576#issuecomment-8176282712). |
+| Implementation PR | #1576 |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify the installed merge per language and record its commit. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Main installation and recovery verified for five script languages. Keep remaining decisions under #616 and plugin #197. No Talos release. |
 
-Both claim and activation take effect only on the reviewed [#1572](https://github.com/wjhuang88/talos/pull/1572) merge into main.
+The claim and activation took effect when [#1572](https://github.com/wjhuang88/talos/pull/1572) merged into main.
 
 ## Selection
 
@@ -328,6 +328,49 @@ Three filtered subprocess checks passed separately. Formatting,
 workspace check and Clippy, SDK and SQLite fixtures and both governance
 validators passed. Two pre-existing Search intake warnings remain.
 
-Next verify CI and independent technical, API and security review on
-the proposed commit. Check the merge decision, both parents, the tree
-and the installed main builds before closing E2.
+## Verified merge
+
+Completion Commit: f24ebd2f1e12476eb552533f80356b3b28b708dd
+
+[Implementation #1576](https://github.com/wjhuang88/talos/pull/1576) merged
+`2e7dc3569a4c0f60b33b514e2728664dec625c8a` into
+`444fb2e20073af04651d1a331f0486324fa3ffaa`. Both parents
+and tree `6ed99a5205bdde0ae0671162bacb22fea2f24a0f` matched
+the [integrated review](https://github.com/wjhuang88/talos/pull/1576#issuecomment-8176265852).
+The language changes and the six files in [#1575](https://github.com/wjhuang88/talos/pull/1575)
+both survived the merge, including four shared indexes. Both validators
+passed on the combined tree. The clean candidate preflight recorded
+6,527 unfiltered passes, three child checks and one existing ignored
+fixture.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52456545220) passed 22 jobs
+on attempt 1. [Main CI](https://github.com/wjhuang88/talos/actions/runs/52461744030) passed
+12 jobs on attempt 1 with 3 skipped.
+
+Installed both builds from a clean checkout of the merge using the
+offline locked install command above. The musl build added
+`--target x86_64-unknown-linux-musl` with
+`CC_x86_64_unknown_linux_musl=musl-gcc` in a separate target directory.
+Each installed binary matched the corresponding reviewed build byte
+for byte. Both reported 24 IDs, 10 native grammars and 15 direct choices.
+
+| Installed CLI | Bytes | SHA-256 |
+|---|---:|---|
+| GNU | 77,425,272 | `d062454e4412cc06eba90b204b53d8b98eec64836f500e5b6ee82c51c657f585` |
+| musl | 77,547,440 | `114cc55a85bf192a90f06bf4d1f7ee34337bbd28fc10bc7737fa79344f8dcbcc` |
+
+Each installation passed 46 sessions with 268 tool calls and 224 guest
+dispatches. Compared the results and dispatch counts to the candidate
+and across builds. Repeated 36 mixed directory cases, 11 input size
+checks and 20 depth observations per build. Checked Bash aliases,
+script markers, terminal cancellation, missing languages, individual
+and combined selections and bursts. Each build read the other's five
+saved files offline, returned all 20 expected results and removed the
+files. Both downloaded all 15 archives with an empty PATH. All five
+private terminal confirmations on each build installed the exact file
+without a model request.
+
+This changes the standalone source build. No Talos release. Retain
+#616, plugin #197 and TOOL-008, including the known query and highlight
+limits. Decide the remaining eight 0.1.0 languages and Rust and Python
+separately. YAML still has no direct grammar to retire.

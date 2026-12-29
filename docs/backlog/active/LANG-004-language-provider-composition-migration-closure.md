@@ -32,11 +32,15 @@
 ## Script language packages
 
 [LANG-004-E2](LANG-004-E2-script-languages.md) and
-[I431](../../iterations/I431-script-languages.md) take effect on merge
-of [#1572](https://github.com/wjhuang88/talos/pull/1572). [ADR-166](../../decisions/166-script-languages.md)
-requires separate evidence for Bash, PowerShell, Lua, PHP and Ruby.
-Preserve script execution behavior and existing permissions. Keep the
-other eight releases, Rust, Python, YAML and the final matrix separate.
+[I431](../../iterations/I431-script-languages.md#verified-merge) completed
+[#1576](https://github.com/wjhuang88/talos/pull/1576) at `f24ebd2f1` under
+[claim #1572](https://github.com/wjhuang88/talos/pull/1572) and [ADR-166](../../decisions/166-script-languages.md).
+Bash, PowerShell, Lua, PHP and Ruby now have separate packages for
+the standalone CLI. GNU and musl verified installation and recovery.
+The GNU build including these five archives saves 3,288,889 bytes.
+Thirteen of the 21 original candidates have left the standalone
+default. Keep the other eight, Rust, Python, YAML and the final matrix
+under #616. Script execution and permissions are unchanged.
 
 ## Compiled language packages
 
