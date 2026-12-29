@@ -103,6 +103,7 @@ struct Session {
     home: PathBuf,
     package: PathBuf,
     digest: String,
+    package_target: ComputerPackageTarget,
     events: mpsc::Sender<ComputerEvent>,
     owner: OnceLock<uuid::Uuid>,
     sealed: CancellationToken,
@@ -179,6 +180,7 @@ impl ComputerTasks {
         })
     }
 
+    /// Require an exact match for the host platform, including its ABI.
     /// Supply the operator's trusted package and an independently checked
     /// digest under the same trust and process conditions as LocalComputer.
     /// The operator must understand the native-code risk. Keep the private
@@ -188,15 +190,33 @@ impl ComputerTasks {
         package: PathBuf,
         digest: String,
     ) -> Result<(Self, mpsc::Receiver<ComputerEvent>), SelectionError> {
+        Self::setup_for(home, package, digest, ComputerPackageTarget::Host).await
+    }
+
+    /// Check a trusted package for a host-selected target under the same
+    /// conditions as [Self::setup]. Every application binding rechecks the
+    /// file against this target and digest before asking for access.
+    ///
+    /// On Linux GNU x86_64 and aarch64, [ComputerPackageTarget::StaticMusl]
+    /// selects a separate static musl helper for the same CPU. Never delegate
+    /// this choice to the model or infer it from the package. Setup grants
+    /// no access and never falls back to another target.
+    pub async fn setup_for(
+        home: &Path,
+        package: PathBuf,
+        digest: String,
+        package_target: ComputerPackageTarget,
+    ) -> Result<(Self, mpsc::Receiver<ComputerEvent>), SelectionError> {
         if Profile::lock(home)?.pending()? {
             return Err(SelectionError::Pending);
         }
-        super::check_package(package.clone(), digest.clone(), ComputerPackageTarget::Host).await?;
+        super::check_package(package.clone(), digest.clone(), package_target).await?;
         let (events, requests) = mpsc::channel(16);
         let tool = Self(Arc::new(Session {
             home: home.to_owned(),
             package,
             digest,
+            package_target,
             events,
             owner: OnceLock::new(),
             sealed: CancellationToken::new(),
@@ -612,11 +632,12 @@ impl Task {
         drop(apps);
         // Re-verify the file and retain the selected process and profile
         // during review. This constructs no peer and grants no access.
-        let selected = match LocalComputer::select_application(
+        let selected = match LocalComputer::select_application_for(
             &session.home,
             session.package.clone(),
             session.digest.clone(),
             app.clone(),
+            session.package_target,
         )
         .await
         {

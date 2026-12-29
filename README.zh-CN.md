@@ -228,6 +228,8 @@ SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_stor
 
 在[支持按任务授权的源码构建版](docs/reference/COMPUTER.md#ask-in-ordinary-chat)中，先在当前 TUI 对话执行一次 `/computer setup`。之后可以直接说「把已打开的 TestPad 里唯一的文本框改成『下午三点开会』」。在本机核对应用后，Talos 会继续执行原指令，覆盖前还需要单独确认完整内容。用 `/computer stop` 接管。此流程已在 Linux x86_64 GNU 上验证。
 
+在 x86_64 和 aarch64 上，Linux GNU 应用可通过 [Rust 任务接口](docs/reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)显式选择可信的同架构静态 musl 辅助程序。SDK 默认初始化和 TUI 仍要求目标平台完全匹配。
+
 如需手动选择应用并逐次确认，用 `/computer enable`。两种模式都可以用 `/computer status` 查看状态，用 `/computer disable` 关闭。
 
 ## 扩展能力

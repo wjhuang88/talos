@@ -1,6 +1,7 @@
 //! The direct release pins are independent of the signed catalog.
 //! The 0.1.0 entries come from talos-plugins at 7535cd755,
-//! docs/releases/languages-0.1.0.json (ADR-163 and ADR-165).
+//! docs/releases/languages-0.1.0.json (ADR-163, ADR-165 and ADR-166).
+//! Rust and Python follow languages-0.3.2.json at 10127a8a5 (ADR-167).
 
 use super::{Language, Result};
 
@@ -9,9 +10,9 @@ use super::{Language, Result};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DirectLanguage {
-    /// The Rust preview.
+    /// The Rust release.
     Rust,
-    /// The Python preview.
+    /// The Python release.
     Python,
     /// The Go release.
     Go,
@@ -29,6 +30,16 @@ pub enum DirectLanguage {
     Dart,
     /// The Swift release.
     Swift,
+    /// The Bash release.
+    Bash,
+    /// The PowerShell release.
+    PowerShell,
+    /// The Lua release.
+    Lua,
+    /// The PHP release.
+    Php,
+    /// The Ruby release.
+    Ruby,
 }
 
 impl From<Language> for DirectLanguage {
@@ -85,23 +96,34 @@ impl DirectLanguage {
         Self::CSharp,
         Self::Dart,
         Self::Swift,
+        Self::Bash,
+        Self::PowerShell,
+        Self::Lua,
+        Self::Php,
+        Self::Ruby,
     ];
 
     const fn release(self) -> Release {
         match self {
             Self::Rust => package!(
                 "rust",
-                "0.3.0",
-                "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210",
+                "0.3.2",
+                "e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47",
                 535_922,
-                None,
+                Some((
+                    "sha256:9fc56d315df56ca4a26eddce40ed24ad97cfc559ef656d70070c95ba26531fd5",
+                    3_304_357,
+                )),
             ),
             Self::Python => package!(
                 "python",
-                "0.3.0",
-                "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645",
+                "0.3.2",
+                "8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933",
                 430_942,
-                None,
+                Some((
+                    "sha256:ecb167f943fb30997eff752d97341225f11021fab396c96bdcd51f9f1a1932ef",
+                    1_721_507,
+                )),
             ),
             Self::Go => package!(
                 "go",
@@ -183,6 +205,56 @@ impl DirectLanguage {
                     4_579_330,
                 )),
             ),
+            Self::Bash => package!(
+                "bash",
+                "0.1.0",
+                "f4288c1ae901879dfd0a0784a7aac785b04b18f6131f516ec6428c90d286b9c5",
+                516_212,
+                Some((
+                    "sha256:e46ead7b447c982cf0252c1cd7f15e44f92115263f2399d455b4be5886ac5c36",
+                    2_597_006,
+                )),
+            ),
+            Self::PowerShell => package!(
+                "powershell",
+                "0.1.0",
+                "3ac6aa5a1411b1b249411151a4b46b9a2642cc166fcb26c2f0ff654c73796280",
+                436_449,
+                Some((
+                    "sha256:6cdf975c64b66cf85a4672b84b7ed51a5c46d302049f13083460bc281365af81",
+                    2_264_010,
+                )),
+            ),
+            Self::Lua => package!(
+                "lua",
+                "0.1.0",
+                "9ce4587d2035f1b33ecb6d716bddea2107a9561e0577b6dadccd4dc72cb9adcf",
+                371_720,
+                Some((
+                    "sha256:5f8590c6fbc308cc132eee277545dddf5056e033b3524f68dc23be29e3e38318",
+                    1_233_344,
+                )),
+            ),
+            Self::Php => package!(
+                "php",
+                "0.1.0",
+                "8add88615860010c874fedfc2fd8628daf4ecad892c6342a2b5a8bec7234a06a",
+                445_063,
+                Some((
+                    "sha256:bb2c8e531f61aa479a2edda7e967fbd107fc17b05c08bc3a338eaa15dfa3c755",
+                    2_234_640,
+                )),
+            ),
+            Self::Ruby => package!(
+                "ruby",
+                "0.1.0",
+                "93787f43313b981fdf551769d337ab4fee47a46a489d06727a74e2c0c361e3dd",
+                486_627,
+                Some((
+                    "sha256:639b4b980acc6e367a2f9e7302c3094a45a45a8672383a5b5827d3d224846c1b",
+                    3_312_816,
+                )),
+            ),
         }
     }
 
@@ -203,9 +275,30 @@ impl DirectLanguage {
     }
 
     /// Expected `sha256:` digest and byte count of the unpacked WASM guest.
-    /// The legacy Rust and Python previews have no separate module pin.
+    /// Rust and Python 0.3.0 and 0.3.2 use identical modules.
     pub fn module_pin(self) -> Option<(&'static str, usize)> {
         self.release().module
+    }
+
+    /// Match a complete archive to a reviewed direct release, including the
+    /// original Rust and Python previews for offline recovery. A match grants
+    /// no trust. Online callers must also require [`Self::version`].
+    pub fn pinned_version(self, bytes: &[u8]) -> Option<&'static str> {
+        let (asset, len) = self.asset();
+        // The two 0.3.0 previews have the same lengths as their successors.
+        if bytes.len() != len {
+            return None;
+        }
+        let sha = super::super::digest(bytes);
+        if sha == asset.split_once('.')?.0 {
+            return Some(self.version());
+        }
+        let preview = match self {
+            Self::Rust => "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210",
+            Self::Python => "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645",
+            _ => return None,
+        };
+        (sha == preview).then_some("0.3.0")
     }
 
     /// Version offered by the direct installer. Never resolve a moving tag.

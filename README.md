@@ -234,6 +234,8 @@ You can also drag a local image into the terminal draft between words. Check its
 
 In a [source build with task access](docs/reference/COMPUTER.md#ask-in-ordinary-chat), use `/computer setup` once in the TUI conversation. Then ask “Replace the only text field in the open TestPad app with Meeting at 3.” Check the application locally and confirm the complete replacement separately. Use `/computer stop` to take over. This workflow has been verified on Linux x86_64 GNU.
 
+Linux GNU applications on x86_64 and aarch64 can use the [Rust task API](docs/reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task) to select a trusted static musl helper for the same CPU. The default SDK setup and TUI still require an exact target match.
+
 For manual selection and approval of every step, use `/computer enable`. Check either mode with `/computer status` and turn it off with `/computer disable`.
 
 ## Extensions

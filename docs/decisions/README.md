@@ -32,6 +32,9 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [168 Data and markup languages](168-data-markup-languages.md) | Accepted on merge of #1581 | [I433](../iterations/I433-data-markup-languages.md) checks separate distribution and native recovery for JSON, TOML, SQL, HTML, CSS and Markdown. |
+| [167 Rust and Python direct releases](167-rust-python-releases.md) | Accepted on merge of #1578 | [I432](../iterations/I432-rust-python-releases.md) keeps existing selections and verifies offline rollback. |
+| [166 Script language packages](166-script-languages.md) | Accepted on merge of #1572 | [I431](../iterations/I431-script-languages.md) requires comparison and recovery per language. |
 | [165 Compiled language packages](165-compiled-languages.md) | Accepted on merge of #1565 | [I429](../iterations/I429-compiled-languages.md) requires separate host and recovery checks per language. |
 | [164 Computer access for a task](164-computer-task-access.md) | Accepted on merge of #1555 | [I427](../iterations/I427-computer-tasks.md) adds opt-in task access while preserving manual approval. |
 | [163 Go language distribution](163-go-language-distribution.md) | Accepted in #1549 | [I425](../iterations/I425-go.md#verified-merge) makes Go an optional package in the standalone CLI and keeps native Go available to embedded hosts. |

@@ -75,6 +75,15 @@ async fn installed_language_tool_obeys_production_agent_deny() {
             ),
             ("dart", "dart", "void acceptance_symbol() {}"),
             ("swift", "swift", "func acceptance_symbol() {}"),
+            ("bash", "sh", "acceptance_symbol() { echo ok; }"),
+            (
+                "powershell",
+                "ps1",
+                "function acceptance_symbol { Write-Output 1 }",
+            ),
+            ("lua", "lua", "function acceptance_symbol() end"),
+            ("php", "php", "<?php function acceptance_symbol() {}"),
+            ("ruby", "rb", "def acceptance_symbol\n  42\nend\n"),
         ]);
     }
     for (language, extension, source) in cases {
@@ -147,7 +156,10 @@ async fn installed_language_tool_obeys_production_agent_deny() {
                 // traversal notice would indicate a provider failure.
                 let rows: Vec<Value> =
                     serde_json::from_str(&results[0].content).expect("symbol list");
-                if matches!(language, "c" | "cpp" | "kotlin" | "dart" | "swift") {
+                if matches!(
+                    language,
+                    "c" | "cpp" | "kotlin" | "dart" | "swift" | "bash" | "powershell" | "ruby"
+                ) {
                     assert!(rows.is_empty(), "{language}: {rows:?}");
                 } else {
                     assert_eq!(rows.len(), 1, "{language}: {rows:?}");

@@ -1,5 +1,5 @@
 //! Native Linux GNU acceptance with a pinned, locally rebuilt musl helper.
-//! Use a private session bus and the test's own PID. Never request desktop data.
+//! Use a private session bus and test-owned processes. Never request desktop data.
 #![cfg(all(
     target_os = "linux",
     target_env = "gnu",
@@ -11,19 +11,22 @@
 use std::{
     fs,
     os::unix::fs::PermissionsExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::Stdio,
     sync::{Arc, Mutex},
     time::Duration,
 };
 use talos_core::computer::{ComputerOperation as Op, ComputerRequest, ComputerSuccess as Success};
+use talos_core::tool::{AgentTool, PreparedInvocationError};
 use talos_plugin::archive::{computer_target, read_computer_package, read_computer_package_for};
 use talos_tools::computer_host::{
     ComputerGrant, ComputerHost, ComputerHostError, ComputerPermissionResolver,
     local::{
-        ComputerPackageTarget::StaticMusl, LocalApplication, LocalComputer, Reconciliation,
-        SelectionError,
+        ComputerEvent, ComputerPackageTarget::StaticMusl, ComputerTasks, LocalApplication,
+        LocalComputer, Reconciliation, SelectionError,
     },
 };
+use tokio::process::{Child, Command};
 use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
@@ -72,7 +75,7 @@ async fn gnu_host_runs_only_the_selected_static_musl_helper() {
         .expect("bounded session");
 }
 
-async fn exercise() {
+fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let input = PathBuf::from(
         std::env::var_os("TALOS_TEST_LOCAL_COMPUTER_TBND").expect("locally built musl TBND"),
     );
@@ -83,6 +86,11 @@ async fn exercise() {
     let home = dir.path().canonicalize().expect("canonical home");
     let file = home.join("selected.tbnd");
     fs::copy(input, &file).expect("fixture");
+    (dir, home, file)
+}
+
+async fn exercise() {
+    let (_dir, home, file) = fixture();
     let app = Arc::new(LocalApplication::inspect(std::process::id()).expect("test PID"));
     let cpu = std::env::consts::ARCH;
     let host_target = format!("{cpu}-unknown-linux-gnu");
@@ -116,6 +124,10 @@ async fn exercise() {
             StaticMusl
         )
         .await,
+        Err(SelectionError::Pending)
+    ));
+    assert!(matches!(
+        ComputerTasks::setup_for(&home, file.clone(), DIGEST.into(), StaticMusl).await,
         Err(SelectionError::Pending)
     ));
     assert_eq!(fs::read(&pending).expect("preserve pending"), [0]);
@@ -193,4 +205,136 @@ async fn exercise() {
     println!(
         "PASS {host_target} selected {package_target} {DIGEST} denial, capabilities, open, close, cleanup"
     );
+}
+
+// Discovery excludes the host. Run two copies of this test under distinct
+// names and keep them alive until the parent closes the pipes.
+fn application(home: &Path, label: &str) -> (Child, Vec<u8>) {
+    let name = format!("{label}-{}", std::process::id());
+    let path = home.join(&name);
+    fs::copy(std::env::current_exe().expect("test executable"), &path).expect("copy");
+    let child = Command::new(path)
+        .arg("task_access_rechecks")
+        .env_clear()
+        .env("TALOS_TEST_COMPUTER_TARGET_CHILD", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("test target");
+    let request = serde_json::json!({"application": name, "intent": "inspect"});
+    (child, serde_json::to_vec(&request).expect("access request"))
+}
+
+#[tokio::test]
+async fn task_access_rechecks_the_static_musl_package_for_each_application() {
+    if std::env::var_os("TALOS_TEST_COMPUTER_TARGET_CHILD").is_some() {
+        assert!(std::env::var_os("TALOS_TEST_LOCAL_COMPUTER_TBND").is_none());
+        std::io::stdin()
+            .read_line(&mut String::new())
+            .expect("parent pipe");
+        return;
+    }
+    timeout(Duration::from_secs(60), task_access())
+        .await
+        .expect("bounded task");
+}
+
+async fn task_access() {
+    let (_dir, home, file) = fixture();
+    assert!(matches!(
+        ComputerTasks::setup(&home, file.clone(), DIGEST.into()).await,
+        Err(SelectionError::Package)
+    ));
+    assert!(matches!(
+        ComputerTasks::setup_for(&home, file.clone(), "0".repeat(64), StaticMusl).await,
+        Err(SelectionError::Package)
+    ));
+    let (tasks, mut events) =
+        ComputerTasks::setup_for(&home, file.clone(), DIGEST.into(), StaticMusl)
+            .await
+            .expect("host opt-in");
+    assert!(events.try_recv().is_err());
+
+    let (mut first, first_request) = application(&home, "FirstPad");
+    let (mut second, second_request) = application(&home, "SecondPad");
+    let task = tasks
+        .begin_computer_task(uuid::Uuid::new_v4())
+        .expect("one task");
+    let mut previous = None;
+    for (child, request) in [(&first, &first_request), (&second, &second_request)] {
+        let call = task.clone().prepare(request).expect("access");
+        let (authorized, ()) = tokio::join!(call.authorize(), async {
+            if previous.is_some() {
+                assert!(matches!(events.recv().await, Some(ComputerEvent::Idle)));
+            }
+            let Some(ComputerEvent::Access {
+                target, approve, ..
+            }) = events.recv().await
+            else {
+                panic!("each binding needs its own approval");
+            };
+            assert_eq!(Some(target.pid), child.id());
+            approve.send(()).expect("approve");
+        });
+        let result = authorized.expect("authorized").execute().await.result;
+        assert!(!result.is_error, "{}", result.content);
+        let Success::SessionOpened(id) = serde_json::from_str(&result.content).expect("receipt")
+        else {
+            panic!("expected open")
+        };
+        assert_ne!(previous, Some(id));
+        previous = Some(id);
+        assert!(
+            matches!(events.try_recv(), Ok(ComputerEvent::Activity { target, .. })
+            if Some(target.pid) == child.id())
+        );
+    }
+
+    // The original turn can use the second receipt without another access prompt.
+    let close = ComputerRequest::new(Op::CloseSession {
+        session: previous.expect("second"),
+    })
+    .expect("close");
+    let call = task
+        .clone()
+        .prepare(&serde_json::to_vec(&close).expect("request"))
+        .expect("continue");
+    let authorized = call.authorize().await.expect("current binding");
+    let result = authorized.execute().await.result;
+    assert!(!result.is_error, "{}", result.content);
+    assert!(matches!(
+        serde_json::from_str(&result.content),
+        Ok(Success::Completed {})
+    ));
+    assert!(
+        matches!(events.recv().await, Some(ComputerEvent::Activity { target, .. })
+        if Some(target.pid) == second.id())
+    );
+    assert!(matches!(events.recv().await, Some(ComputerEvent::Idle)));
+
+    // Replacing the file must fail the next binding before it asks for consent.
+    fs::write(&file, b"replaced").expect("replace after setup");
+    let switch = task.clone().prepare(&first_request).expect("switch");
+    tokio::select! {
+        biased;
+        outcome = switch.authorize() => assert!(matches!(outcome, Err(PreparedInvocationError::Denied))),
+        _ = events.recv() => panic!("a replaced file must fail before another approval"),
+    }
+    assert!(task.revoked());
+    assert!(
+        matches!(events.try_recv(), Ok(ComputerEvent::Notice(text)) if text.contains("package"))
+    );
+    assert!(events.try_recv().is_err());
+    tasks.shutdown().await.expect("shutdown");
+    for child in [&mut first, &mut second] {
+        assert!(child.wait().await.expect("reap target").success());
+    }
+    assert!(
+        fs::read_to_string("/proc/thread-self/children")
+            .expect("children")
+            .trim()
+            .is_empty()
+    );
+    assert!(!Reconciliation::needs_recovery(&home).expect("profile released"));
 }

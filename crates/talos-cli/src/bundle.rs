@@ -26,7 +26,7 @@ pub(crate) enum BundleCommand {
         /// The isolated WASM guest can process matching source.
         #[arg(value_parser = direct_language)]
         language: DirectLanguage,
-        /// Restore a pinned release offline. Unavailable for Rust and Python previews.
+        /// Restore a pinned release offline, including the original Rust or Python 0.3.0 preview.
         #[arg(long, value_name = "FILE")]
         from_file: Option<PathBuf>,
     },
@@ -323,23 +323,26 @@ fn execute(command: &BundleCommand, cancellation: CancellationToken) -> Result<(
             from_file,
         } => {
             let name = language.name();
-            let version = language.version();
-            if let Some(file) = from_file {
+            let version = if let Some(file) = from_file {
                 eprintln!(
-                    "Restoring {name} {version} from a local copy of the pinned release. {}",
+                    "Restoring {name} from a local copy of a pinned release. {}",
                     direct::NOTICE
                 );
-                direct::restore(&direct::directory()?, *language, file, &cancellation)?;
+                direct::restore(&direct::directory()?, *language, file, &cancellation)?
             } else {
-                eprintln!("Adding {name} {version} from {}", direct::NOTICE);
+                eprintln!(
+                    "Adding {name} {} from {}",
+                    language.version(),
+                    direct::NOTICE
+                );
                 direct::add(
                     &direct::directory()?,
                     *language,
                     transport::Client::default(),
                     &cancellation,
                     || Ok(()),
-                )?;
-            }
+                )?
+            };
             println!(
                 "Added {name} {version}. Start a new session to use it. To undo, run talos bundle remove {name}."
             );

@@ -20,10 +20,15 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         &["--help"][..],
         &["--version"],
         &["bundle", "--help"],
+        &["bundle", "add", "--help"],
         &["bundle", "download", "--help"],
     ] {
         let result = run(args);
         assert!(result.status.success());
+        if args.contains(&"add") {
+            let help = String::from_utf8_lossy(&result.stdout);
+            assert!(help.contains("--from-file") && help.contains("0.3.0"));
+        }
         if args.contains(&"download") {
             let help = String::from_utf8_lossy(&result.stdout);
             assert!(
@@ -82,6 +87,12 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         assert!(String::from_utf8_lossy(&rejected.stderr).contains("choose rust or python"));
     }
     for name in [
+        "rs",
+        "py",
+        ".py",
+        "Rust",
+        " python ",
+        "talos-language-rust",
         "golang",
         ".go",
         "Go",
@@ -95,27 +106,39 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         "kts",
         "Java",
         "talos-language-swift",
+        "sh",
+        "zsh",
+        "ps1",
+        "PowerShell",
+        "PHP",
+        "rb",
     ] {
         for action in ["add", "remove"] {
             let rejected = run(&["bundle", action, name]);
             assert_eq!(rejected.status.code(), Some(2));
         }
     }
-    for name in ["rust", "python"] {
-        let rejected = run(&["bundle", "add", name, "--from-file", "other.tbnd"]);
-        assert!(!rejected.status.success());
-        assert!(
-            String::from_utf8_lossy(&rejected.stderr)
-                .contains("--from-file requires a pinned language release")
-        );
-    }
-    for name in [
-        "go", "c", "cpp", "java", "kotlin", "c-sharp", "dart", "swift",
-    ] {
+    for &name in DIRECT_RELEASES {
         assert_eq!(run(&["bundle", "session", name]).status.code(), Some(2));
     }
     assert!(!home.join(".talos").exists());
 }
+
+const DIRECT_RELEASES: &[&str] = &[
+    "go",
+    "c",
+    "cpp",
+    "java",
+    "kotlin",
+    "c-sharp",
+    "dart",
+    "swift",
+    "bash",
+    "powershell",
+    "lua",
+    "php",
+    "ruby",
+];
 
 #[test]
 fn direct_release_does_not_expand_the_signed_selector() {
@@ -127,23 +150,26 @@ fn direct_release_does_not_expand_the_signed_selector() {
             Language::Rust => "rust",
             Language::Python => "python",
         };
-        let direct = DirectLanguage::from_name(name).expect("preview");
+        let direct = DirectLanguage::from_name(name).expect("release");
         assert_eq!(direct.id(), signed.id());
-        assert_eq!(direct.version(), "0.3.0");
-        assert!(direct.module_pin().is_none());
+        assert_eq!(direct.version(), "0.3.2");
     }
-    let names = [
-        "go", "c", "cpp", "java", "kotlin", "c-sharp", "dart", "swift",
-    ];
-    assert_eq!(DirectLanguage::ALL.len(), names.len() + 2);
-    for name in names {
+    assert_eq!(DirectLanguage::ALL.len(), DIRECT_RELEASES.len() + 2);
+    for &name in DIRECT_RELEASES {
         assert_eq!(Language::from_name(name), None);
         let direct = DirectLanguage::from_name(name).expect("release");
         assert_eq!(direct.version(), "0.1.0");
+    }
+    for &direct in DirectLanguage::ALL {
+        let name = direct.name();
         assert_eq!(direct.id(), format!("talos-language-{name}"));
         let (file, length) = direct.asset();
         let (sha, filename) = file.split_once('.').expect("archive pin");
-        assert_eq!(filename, format!("{}-0.1.0-portable.tbnd", direct.id()));
+        assert_eq!(
+            filename,
+            format!("{}-{}-portable.tbnd", direct.id(), direct.version())
+        );
+        assert!(direct.pinned_version(&vec![0; length]).is_none());
         let (module, size) = direct.module_pin().expect("module pin");
         for pin in [sha, module.strip_prefix("sha256:").expect("digest")] {
             assert_eq!(pin.len(), 64);

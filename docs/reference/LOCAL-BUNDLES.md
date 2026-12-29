@@ -1,6 +1,6 @@
 # Manage local Bundles offline
 
-You can inspect [direct downloads](LANGUAGE-DOWNLOAD.md) and [offline installations](OFFLINE-BUNDLES.md) before setting up a model. Use a current source build for the 0.1.0 packages. Talos v0.12.0-preview.5 supports direct downloads of Rust and Python. The v0.11.7 release predates discovery and policy editing.
+You can inspect [direct downloads](LANGUAGE-DOWNLOAD.md) and [offline installations](OFFLINE-BUNDLES.md) before setting up a model. Use a current source build for 0.1.0 and 0.3.2 direct packages. Talos v0.12.0-preview.5 supports direct downloads of Rust and Python 0.3.0. The v0.11.7 release predates discovery and policy editing.
 
 ```sh
 talos bundle list
@@ -16,10 +16,10 @@ In a running TUI, use [`/language` with a canonical download name, such as `/lan
 
 After [adding a language](LANGUAGE-DOWNLOAD.md#add-a-github-release), `talos bundle list` includes a separate `direct_languages` array when direct files are present or unreadable. Inspect the language, version, `valid` (static checks), `enabled` (valid and clear of local exclusions) and `publisher_verified` (always false). This does not prove a successful guest call. The managed rows, `status` and any explicit `list --root` describe the separate signed store.
 
-Talos stores one file per language under `~/.talos/release-languages/`, for example `cpp.tbnd` or `c-sharp.tbnd`. Go, C, C++, Java, Kotlin, C#, Dart and Swift each require their own pinned 0.1.0 archive on restart. Rust and Python are 0.3.0 previews. Keep the profile private and free of links. Only one writer per language can replace or remove a file at a time. A remaining lock file is normal. No startup operation downloads a replacement.
+Talos stores one file per language under `~/.talos/release-languages/`, for example `cpp.tbnd` or `c-sharp.tbnd`. Direct releases at 0.1.0 and 0.3.2 require their exact archive and WASM digests and sizes on restart. The same `bash.tbnd` serves `.sh`, `.bash` and `.zsh`. Existing Rust and Python 0.3.0 files retain their previous structural checks without automatic upgrades. Use the [update and rollback guide](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) to switch versions explicitly. Keep the profile private and free of links. Only one writer per language can replace or remove a file at a time. A remaining lock file is normal. No startup operation downloads a replacement.
 
 - Use `--no-saved-languages` for one invocation. Any explicit `--plugin` or `--use-language` also bypasses all direct and saved selections.
-- Otherwise a direct selection takes precedence over a saved signed choice of that language. A broken direct file reports an error and suppresses that signed choice. Reinstall the affected language with `talos bundle add <id>`, for example `talos bundle add kotlin`. You can also [restore a 0.1.0 package offline](LANGUAGE-DOWNLOAD.md#restore-a-package-offline). Existing operator exclusions block installation and selection of that package in new sessions. Resolve unclear policy before retrying.
+- Otherwise a direct selection takes precedence over a saved signed choice of that language. A broken direct file reports an error and suppresses that signed choice. Reinstall the affected language with `talos bundle add <id>`, for example `talos bundle add kotlin`. You can also [restore a pinned package offline](LANGUAGE-DOWNLOAD.md#restore-a-package-offline). Existing operator exclusions block installation and selection of that package in new sessions. Resolve unclear policy before retrying.
 - To stop using a direct file, close affected sessions and run `talos bundle remove <id>`, for example `talos bundle remove kotlin`. Other files and the signed store stay intact. For Rust or Python, a previously saved signed choice may resume on the next startup. For a language without a built-in grammar or another selection, the standalone build returns to plain text and [reports incomplete directory queries](LANGUAGE-PROVIDER-DISTRIBUTION.md#partial-directory-results). Clearing an exclusion can also make an existing direct file usable again. Remove it first if that is unwanted.
 
 ## Inspect a native file
@@ -160,7 +160,7 @@ A different installation, rollback or uninstall clears the choice. A changed tru
 
 ## Record exclusions
 
-Use `bundle policy` to change the preference for one managed ID, even if the package is missing or damaged. Choose `disabled` to exclude the package, `removed` to remember a removal decision, or `clear` to forget that choice. All three leave installed files, selected versions and trust history alone. Managed sessions check the policy before use and during local diagnostics. Clearing a record never activates a provider. Explicit installations still work. These choices have no effect on a built-in provider or a directory passed with `--plugin`.
+Use `bundle policy` to change the preference for one managed ID, even if the package is missing or damaged. Choose `disabled` to exclude the package, `removed` to remember a removal decision, or `clear` to forget that choice. All three leave installed files, selected versions and trust history alone. Managed sessions check the policy before use and during local diagnostics. A change leaves active direct sessions alone. Clearing an exclusion allows an existing direct file to be selected on restart. A direct add or offline restore requires a clear policy. Explicit managed installations still work. These choices have no effect on a built-in provider or a directory passed with `--plugin`.
 
 First preview the change. This example excludes Python in the default private store. For a different store, pass the same absolute `--root` to every command.
 

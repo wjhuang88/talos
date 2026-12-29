@@ -57,6 +57,11 @@ fn text_and_json_agree_on_build_capabilities() -> anyhow::Result<()> {
                 | "c-sharp"
                 | "dart"
                 | "swift"
+                | "bash"
+                | "powershell"
+                | "lua"
+                | "php"
+                | "ruby"
         )
         .then(|| format!("talos-language-{}", info.id));
         let builtin = info.builtin_support();

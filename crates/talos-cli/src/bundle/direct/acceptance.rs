@@ -4,6 +4,7 @@ use crate::language_routing::{LanguageRoutes, SessionHighlighter, SessionLanguag
 use crate::session_transition::{
     SessionPlugins, attach_session_plugins, register_generation_bound_sender,
 };
+use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use talos_text::{HighlightProvider, LanguageId};
 use tokio::sync::{mpsc, watch};
@@ -38,10 +39,7 @@ fn fixture(root: &Path, language: Language, wasm: &[u8]) -> Result<()> {
 
 // Counts come from the native fixtures. Empty results for recognized
 // source are intentional and distinct from an unavailable operation.
-fn check_compiled_languages(
-    session: &SessionLanguages,
-    tui: &mut SessionHighlighter,
-) -> Result<()> {
+fn check_direct_releases(session: &SessionLanguages, tui: &mut SessionHighlighter) -> Result<()> {
     for (language, file, source, expected) in [
         (
             Language::C,
@@ -85,6 +83,36 @@ fn check_compiled_languages(
             "import Foundation\nfunc Probe() { print(\"ok\") }\nProbe()\n",
             [1, 0, 0, 1],
         ),
+        (
+            Language::Bash,
+            "sample.sh",
+            "#!/bin/sh\nProbe() { echo ok; }\nProbe\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::PowerShell,
+            "sample.ps1",
+            "function Probe { Write-Output 'ok' }\nProbe\n",
+            [0, 0, 0, 0],
+        ),
+        (
+            Language::Lua,
+            "sample.lua",
+            "local m = require('ref')\nfunction Probe() return m end\nProbe()\n",
+            [1, 1, 2, 0],
+        ),
+        (
+            Language::Php,
+            "sample.php",
+            "<?php\nuse Foo\\Bar;\nfunction Probe() { return 42; }\nProbe();\n",
+            [1, 1, 2, 1],
+        ),
+        (
+            Language::Ruby,
+            "sample.rb",
+            "require 'json'\ndef probe\n  JSON.generate(42)\nend\nprobe\n",
+            [0, 0, 2, 0],
+        ),
     ] {
         let binding = session
             .direct
@@ -92,6 +120,11 @@ fn check_compiled_languages(
             .find(|b| b.language == language)
             .context("missing selection")?;
         let name = language.name();
+        let symbol = if language == Language::Ruby {
+            "probe"
+        } else {
+            "Probe"
+        };
         let id = LanguageId::parse(name).context("canonical ID")?;
         assert_eq!(session.bound_package(name), Some(language.id()));
         assert!(tui.supports(&id) && !binding.is_initialized(), "{name}");
@@ -107,10 +140,10 @@ fn check_compiled_languages(
                 Ok([
                     p.list_symbols(name, source, file, None)?.len(),
                     usize::from(
-                        p.try_find_symbol(name, source, Path::new(""), path, "Probe")?
+                        p.try_find_symbol(name, source, Path::new(""), path, symbol)?
                             .is_some(),
                     ),
-                    p.find_references(name, source, path, "Probe")?.len(),
+                    p.find_references(name, source, path, symbol)?.len(),
                     p.list_imports(name, source, path)?.len(),
                 ])
             })
@@ -125,7 +158,7 @@ fn check_compiled_languages(
         assert!(
             session
                 .context
-                .with_symbols(|p| p.try_find_symbol(name, source, Path::new(""), path, "Probe"))
+                .with_symbols(|p| p.try_find_symbol(name, source, Path::new(""), path, symbol))
                 .context("unpublished")?
                 .is_err(),
             "{name}"
@@ -134,17 +167,13 @@ fn check_compiled_languages(
     Ok(())
 }
 
-fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
+fn exercise(dir: &Path) -> Result<()> {
     let mut bindings = vec![];
     let mut entries = vec![];
     for &language in Language::ALL {
-        let version = match language {
-            Language::Rust => versions[0],
-            Language::Python => versions[1],
-            _ => language.version(),
-        };
         enabled(dir, language)?;
-        let package = read(dir, language, version)?.context("missing expected TBND")?;
+        let package = read(dir, language)?.context("missing expected TBND")?;
+        assert_eq!(package.version, language.version());
         let binding = Binding::new(language, package);
         entries.push((
             language.name().into(),
@@ -174,7 +203,7 @@ fn exercise(dir: &Path, versions: [&str; 2]) -> Result<()> {
     assert!(tui.saved_routes().is_empty());
     session.publish();
     assert_eq!(tui.saved_routes().len(), Language::ALL.len());
-    check_compiled_languages(&session, &mut tui)?;
+    check_direct_releases(&session, &mut tui)?;
     let go = "package main\nimport \"fmt\"\nfunc sample() { fmt.Println(\"ok\") }\nfunc other() { sample() }\n";
     for (i, source) in [
         "// 注释\nfn sample() {}",
@@ -270,34 +299,120 @@ fn public_languages_drive_cli_and_tui() -> Result<()> {
     let fixtures = root.join("fixtures");
     fs::create_dir(&fixtures)?;
     assert!(!root.join(".talos/bundles").exists());
-    exercise(&dir, [VERSION; 2])?;
+    exercise(&dir)?;
     for &lang in Language::ALL {
+        let bytes = fs::read(path(&dir, lang))?;
+        assert_eq!(lang.pinned_version(&bytes), Some(lang.version()));
         fixture(
             &fixtures,
             lang,
-            &read(&dir, lang, lang.version())?
-                .context("missing release")?
-                .wasm,
+            &read(&dir, lang)?.context("missing release")?.wasm,
         )?;
     }
-    // Optional migration rehearsal with the independent 0.3.2 build. Never
-    // offer an unpublished build through the user's download command.
-    if let Some(next) = std::env::var_os("TALOS_DIRECT_TEST_SUCCESSOR") {
-        let mut versions = [VERSION; 2];
-        let mut originals = vec![];
-        for (i, lang) in [Language::Rust, Language::Python].into_iter().enumerate() {
-            originals.push(fs::read(path(&dir, lang))?);
-            let file = Path::new(&next).join(format!("{}-0.3.2-portable.tbnd", lang.id()));
-            versions[i] = "0.3.2";
-            install(&dir, lang, versions[i], || Ok(fs::read(file)?), || Ok(()))?;
-            exercise(&dir, versions)?;
+    // These two published previews differ from the corresponding 0.3.2
+    // archives in one manifest byte. Require the original public digests.
+    for lang in [Language::Rust, Language::Python] {
+        let file = path(&dir, lang);
+        let current = fs::read(&file)?;
+        let mut preview = current.clone();
+        let marker = b"version = \"0.3.2\"";
+        let offset = preview
+            .windows(marker.len())
+            .position(|s| s == marker)
+            .context("expected 0.3.2 manifest")?;
+        preview[offset + marker.len() - 2] = b'0';
+        assert_eq!(lang.pinned_version(&preview), Some("0.3.0"));
+        let live = Binding::new(lang, read(&dir, lang)?.context("missing current file")?);
+        let copy = root.join("rollback.tbnd");
+        fs::write(&copy, &preview)?;
+        // A valid preview supplied for an online 0.3.2 offer is a mismatch.
+        assert!(
+            install(
+                &dir,
+                lang,
+                Install::Download,
+                || Ok(preview.clone()),
+                || Ok(())
+            )
+            .is_err()
+        );
+        assert_eq!(fs::read(&file)?, current);
+        let restored = restore(&dir, lang, &copy, &CancellationToken::new())?;
+        assert_eq!(restored, "0.3.0");
+        let saved = read(&dir, lang)?.context("missing restored file")?;
+        assert_eq!(saved.version, restored);
+        assert_eq!(fs::read(&file)?, preview);
+        assert_eq!(live.version, "0.3.2");
+        let id = LanguageId::parse(lang.name()).context("canonical ID")?;
+        let source = if lang == Language::Rust {
+            "fn sample() {}"
+        } else {
+            "def sample():\n    pass"
+        };
+        let restarted = Binding::new(lang, saved);
+        for binding in [&live, &restarted] {
+            assert!(!binding.is_initialized());
+            assert!(
+                !binding
+                    .context
+                    .highlight(&id, source)
+                    .validated_spans(source)
+                    .context("invalid spans")?
+                    .is_empty()
+            );
+            assert!(binding.is_initialized());
+            binding.context.deactivate();
         }
-        for (i, lang) in [Language::Rust, Language::Python].into_iter().enumerate() {
-            versions[i] = VERSION;
-            install(&dir, lang, VERSION, || Ok(originals[i].clone()), || Ok(()))?;
-            assert_eq!(fs::read(path(&dir, lang))?, originals[i]);
-            exercise(&dir, versions)?;
-        }
+
+        // Reach the last cancellation check with real checked bytes.
+        let entries = fs::read_dir(&dir)?.count();
+        let cancelled = install(
+            &dir,
+            lang,
+            Install::Download,
+            || Ok(current.clone()),
+            || -> Result<()> { anyhow::bail!("cancelled at commit") },
+        )
+        .expect_err("cancel");
+        assert_eq!(cancelled.to_string(), "cancelled at commit");
+        assert_eq!(fs::read_dir(&dir)?.count(), entries);
+        assert_eq!(fs::read(&file)?, preview);
+        fs::write(&copy, &current)?;
+        let stop = CancellationToken::new();
+        stop.cancel();
+        assert!(restore(&dir, lang, &copy, &stop).is_err());
+        assert_eq!(fs::read(&file)?, preview);
+        // A new exclusion during the download must stop publication.
+        let store = dir.with_file_name("bundles");
+        fs::create_dir(&store)?;
+        let policy = store.join("discovery.json");
+        let excluded = install(
+            &dir,
+            lang,
+            Install::Download,
+            || {
+                fs::write(
+                    &policy,
+                    format!(
+                        r#"{{"schema_version":1,"exclusions":{{"{}":"disabled"}}}}"#,
+                        lang.id()
+                    ),
+                )?;
+                Ok(current.clone())
+            },
+            || -> Result<()> { panic!("must check final exclusion") },
+        )
+        .expect_err("excluded");
+        assert!(excluded.to_string().contains("excluded by local policy"));
+        assert_eq!(fs::read_dir(&dir)?.count(), entries);
+        assert_eq!(fs::read(&file)?, preview);
+        fs::remove_file(policy)?;
+        fs::remove_dir(store)?;
+        assert_eq!(
+            restore(&dir, lang, &copy, &CancellationToken::new())?,
+            lang.version()
+        );
+        assert_eq!(fs::read(&file)?, current);
     }
     Ok(())
 }

@@ -150,6 +150,9 @@ async fn missing_session_and_unrecognized_language_are_local_reports() {
         ("rs", "Use /language rust"),
         ("c++", "talos diagnostics languages"),
         ("c-sharp", "Session information unavailable"),
+        ("sh", "talos diagnostics languages"),
+        ("zsh", "talos diagnostics languages"),
+        ("powershell", "Session information unavailable"),
     ] {
         let page = request(name, false).pages.recv().await.expect("report");
         assert!(page.text.contains(expected));
@@ -267,7 +270,7 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
             .expect("local click");
         let page = rx.blocking_recv().expect("direct choice");
         assert_eq!(page.choices, [Choice::Install]);
-        assert!(page.text.contains("https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/"));
+        assert!(page.text.contains("https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.2/"));
         assert!(
             page.text.contains("future sessions")
                 && page.text.contains("no publisher verification")

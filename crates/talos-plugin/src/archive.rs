@@ -164,6 +164,19 @@ impl PortableArchive {
         Self::read_guarded(bytes, &|| start.elapsed() >= timeout)
     }
 
+    /// Apply the same checks as [`Self::read`], rejecting a different manifest
+    /// version before expanding the payload. This does not verify its origin.
+    pub fn read_version(bytes: &[u8], expected: &str) -> Result<Self> {
+        let start = std::time::Instant::now();
+        let timeout = crate::ResolutionLimits::default().timeout;
+        Self::read_checked(
+            bytes,
+            &|| start.elapsed() >= timeout,
+            &|_| true,
+            Some(expected),
+        )
+    }
+
     pub(crate) fn read_guarded(bytes: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Self> {
         Self::read_metered(bytes, cancelled, &|_| true)
     }
@@ -172,6 +185,15 @@ impl PortableArchive {
         bytes: &[u8],
         cancelled: &dyn Fn() -> bool,
         reserve: &dyn Fn(usize) -> bool,
+    ) -> Result<Self> {
+        Self::read_checked(bytes, cancelled, reserve, None)
+    }
+
+    fn read_checked(
+        bytes: &[u8],
+        cancelled: &dyn Fn() -> bool,
+        reserve: &dyn Fn(usize) -> bool,
+        expected: Option<&str>,
     ) -> Result<Self> {
         if bytes.len() > MAX_ARCHIVE_BYTES {
             return Err(ArchiveError::invalid("archive exceeds 128 MiB".into()));
@@ -186,7 +208,7 @@ impl PortableArchive {
             Ok(())
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            Self::validate(bytes, &check, reserve)
+            Self::validate(bytes, &check, reserve, expected)
         }))
         .map_err(|_| ArchiveError::invalid("archive validation dependency panicked".into()))?
     }
@@ -257,11 +279,15 @@ impl PortableArchive {
         bytes: &[u8],
         check: &dyn Fn() -> Result<()>,
         reserve: &dyn Fn(usize) -> bool,
+        expected: Option<&str>,
     ) -> Result<Self> {
         check()?;
         let (text, frame) = container::split(bytes)?;
         let manifest = parse(text)?;
         check()?;
+        if expected.is_some_and(|version| manifest.bundle.version != version) {
+            return Err(ArchiveError::unsupported("unexpected TBND version".into()));
+        }
         // Account for the full declaration even if a later entry or frame fails.
         let sizes = manifest
             .components
