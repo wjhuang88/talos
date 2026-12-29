@@ -26,17 +26,21 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested this coordination claim. [#1535](https://github.com/wjhuang88/talos/pull/1535) records the checks and merge decision. The claim takes effect on main. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-29 |
+| Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
 
 ## JavaScript and TypeScript
 
 [LANG-004-E5](LANG-004-E5-javascript-typescript-languages.md) and
-[I437](../../iterations/I437-javascript-typescript-languages.md) take effect on merge
-of [#1594](https://github.com/wjhuang88/talos/pull/1594). [ADR-170](../../decisions/170-javascript-typescript-languages.md)
-covers independent installation and recovery for both languages.
-Keep native routing controls in compatible builds. Retain Rust,
-Python, YAML and the final matrix under #616.
+[I437](../../iterations/I437-javascript-typescript-languages.md#verified-merge) completed
+[#1595](https://github.com/wjhuang88/talos/pull/1595) at `ffed6cbf9` under
+[claim #1594](https://github.com/wjhuang88/talos/pull/1594) and [ADR-170](../../decisions/170-javascript-typescript-languages.md).
+GNU and musl verified separate installation, queries and recovery
+for both languages. The standalone CLI with both archives saves
+986,964 bytes on GNU and 980,820 on musl over the preceding builds.
+All 21 languages in the 0.1.0 set now have optional native grammars.
+Rust and Python remain native by default. Keep their separate
+decisions, YAML recognition and the final matrix under #616.
 
 ## Data and markup analysis
 
@@ -49,9 +53,8 @@ HTML, CSS and Markdown. GNU and musl verified installation, application
 behavior and recovery. Including all six archives, the GNU CLI saves
 7,521,677 bytes over I432. SQL accounts for most of the reduction.
 Keep the [query and highlighting limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
-visible. Of the 21 original candidates, 19 have left the default.
-JavaScript, TypeScript, Rust and Python remain built in. Keep those
-decisions, YAML recognition and the final matrix under #616.
+visible. After I433, 19 of the original 21 had left the default.
+JavaScript, TypeScript, Rust and Python were still built in.
 
 ## Rust and Python direct releases
 

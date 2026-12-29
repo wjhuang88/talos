@@ -1,6 +1,6 @@
 # I437 Choose JavaScript and TypeScript analysis
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-29
 
 [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E5 separate JavaScript and TypeScript analysis from the standalone CLI |
@@ -19,12 +19,12 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1594 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1595#issuecomment-8192897455) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1595#issuecomment-8192923313). |
+| Implementation PR | #1595 |
+| Last Updated | 2026-12-30 |
+| Handoff / Release Condition | Verified both packages, independent build options and recovery on main. Leave Rust, Python, YAML and the final matrix under #616. |
 
-Both claim and activation take effect only on the reviewed [#1594](https://github.com/wjhuang88/talos/pull/1594) merge into main.
+The claim and activation took effect when [#1594](https://github.com/wjhuang88/talos/pull/1594) merged into main.
 
 ## Selection
 
@@ -279,11 +279,71 @@ for seven `--mock --no-context --no-init --print trial` runs were
 candidate, 102.7 ms with both switches and 152.5 ms
 with both packages selected. The mock runs made no guest calls.
 
-### Resume and remaining checks
+At candidate review the remaining checks were preflight, independent
+assessment, CI, a merge decision and installation on main.
 
-Repeat `./scripts/release_preflight.sh` on the reviewed candidate and
-check CI on its exact revision. Recheck shared ownership and the merge
-tree before the delegated decision. Install the verified main commit
-on both targets and repeat the release and offline exercises. Keep the
-parent open for Rust, Python, YAML and the final matrix. No Talos
-tag or plugin publication belongs to this change.
+## Verified merge
+
+Completion Commit: ffed6cbf91363e43d879324b9a70cbf826363aa6
+
+[Implementation #1595](https://github.com/wjhuang88/talos/pull/1595) merged
+`f7af51e36fb0c54e9bc13d3a74847621c3b2d17a` into
+`4036237099a3cdfddfbd7164f849dc7810c99ad6`. Verified both parents and tree
+`dab4b913ea57fe8c1ad9bac796b5a4bbdbf9e20f`. The [independent assessment](https://github.com/wjhuang88/talos/pull/1595#issuecomment-8192897455)
+and delegated merge decision cover this revision. Locked workspace
+preflight passed 6,533 unfiltered tests and 3 filtered child checks.
+One existing fixture runs through its isolated parent.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52559839178) passed 22 jobs
+on attempt 1. [Main CI](https://github.com/wjhuang88/talos/actions/runs/52568326885) passed
+12 jobs on attempt 2 with 3 skipped.
+
+[Initial CI](https://github.com/wjhuang88/talos/actions/runs/52557383644)
+stopped at Issue reconciliation. The candidate still showed #1557
+in Review after its closure. Integrated the [PowerShell records](https://github.com/wjhuang88/talos/pull/1593)
+from main. Both directions of the diff matched the reviewed patches.
+Repeated independent assessment and full preflight on the updated
+head. No executable changes came from that integration.
+
+[Search #1588](https://github.com/wjhuang88/talos/pull/1588) added
+three tests and an offline coverage note on main while CI ran.
+Both code additions are under test-only modules. Checked the
+diff in both directions, verified ownership, obtained independent
+integration review and ran locked preflight on the combined tree.
+All 6,536 unfiltered tests and three focused checks passed with
+the same existing isolated fixture. GitHub still showed the
+older merge preview. The actual parents and tree matched the
+independently verified combination.
+
+The [first main run](https://github.com/wjhuang88/talos/actions/runs/52568326885/attempts/1)
+was cancelled during the Windows and macOS workspace checks when
+[#1589](https://github.com/wjhuang88/talos/pull/1589) reached main.
+The dependent summaries failed. After the newer run finished, retried
+the affected jobs on the unchanged merge. The final result includes
+the eight successes from the first attempt.
+
+From a clean checkout of this merge, installed with
+`cargo install --offline --locked --path crates/talos-cli --bin talos`
+using a separate root and shared target per platform. Added
+`--target x86_64-unknown-linux-musl` for musl. Both installations
+matched the [candidate bytes and hashes](#installed-behavior).
+The 24 IDs, two native grammars and 23 direct targets also matched.
+
+Each run combined the installed CLI and an I433 reader of the same
+libc. These counts cover the comparison only.
+
+| Reader per run | Sessions | Tool operations | Guest dispatches |
+|---|---:|---:|---:|
+| Installed CLI | 36 | 171 | 139 |
+| Previous CLI | 4 | 38 | 21 |
+| Total | 40 | 209 | 160 |
+
+Separately repeated online installation and offline restoration of
+all 23 packages, mixed projects, the five extensions, input limits,
+private terminal choices and application checks. Each build installed
+both packages for the other to query and remove. The previous host
+preserved the two new files.
+
+Rust and Python remain native pending separate decisions. Keep YAML
+recognition only and leave #616, plugin #197 and TOOL-008 open.
+No runtime index lookup, trust change or Talos release.
