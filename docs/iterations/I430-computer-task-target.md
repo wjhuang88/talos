@@ -1,6 +1,6 @@
 # I430 Host-selected Computer packages for Rust tasks
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-28
 > Planned objective: Keep one explicit package target through setup and application changes.
 > MVP deliverable: A GNU Rust client continues an approved task with a same-CPU static musl helper.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I430 / COMPUTER-007 explicit package target for Rust ComputerTasks setup and every application binding |
@@ -17,10 +17,10 @@
 | Source Issue | #1568 |
 | Governance Claim PR | #1569 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-28 the sole maintainer delegated #1568, including parallel work, GitHub updates, independent Agent review and separate merge decisions after successful checks. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-28 |
-| Handoff / Release Condition | Verify both GNU architectures, per-application consent and cleanup on the merged SDK before closing #1568. |
+| Authorization Evidence | The sole maintainer delegated #1568 on 2026-12-28. See the [technical, API and security reviews](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8155246276), [integration reviews](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8156611640) and [separate delegated decision](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8156678279) for #1570. |
+| Implementation PR | #1570 |
+| Last Updated | 2026-12-29 |
+| Handoff / Release Condition | Verified native bindings on both GNU architectures and the merged SDK on isolated Linux x86_64 GNU. No release. |
 
 Claim and activation take effect together only when the finalized record
 reaches main. Branch for implementation from that merge or later.
@@ -109,5 +109,82 @@ test. Test compilation passed for x86_64 musl and Windows x64 MSVC with
 `cargo xwin` for Windows. Rustdoc links resolved. The built
 `talos diagnostics computer` still reports x86_64 GNU and no default
 executor. The SDK contract, Computer guide and both READMEs now describe
-the opt-in. Keep the native aarch64 run, CI, reviews and merge verification
-open here until confirmed.
+the opt-in. At that point native aarch64, CI, independent review and
+verification on main were still pending.
+
+## Verified merge
+
+Completion Commit: f358b48bb5bd5af5b798bc9ef67075f5d580cb21
+
+**2026-12-29.** [#1570](https://github.com/wjhuang88/talos/pull/1570)
+merged head `6a3583a43bd9ace7d34174a06f694a1c8f981997` onto
+`1ba6451700b27f68020ee2f3d42d0cd96ad00b02`. Verified both parents and
+tree `a59305353c2cbc2f37b19108ee8e1e45497d69f8`. After integrating
+#1567, the [three Agent reviews](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8155246276)
+checked the updated SDK features. The PR preview retained the older
+base `07a4fa3e5`. Git and the live GitHub refs agreed on the actual base.
+The [integration reviews](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8156611640)
+confirmed all 14 I430 changes and the 14 documentation changes from
+#1571, #1562 and #1572 survived, including the four shared indexes.
+Both governance validators passed with two existing SEARCH-001 warnings.
+The Agents shared the sole maintainer's GitHub identity. The
+[delegated decision](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8156678279)
+was separate.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52325957255)
+passed all 17 selected jobs on attempt 1. Test Kit was outside the
+selected scope. The [x86_64](https://github.com/wjhuang88/talos/actions/runs/52325957255/job/161833968419)
+and [aarch64](https://github.com/wjhuang88/talos/actions/runs/52325957255/job/161833968547)
+GNU jobs each passed 13 archive tests and both native integration tests
+with local builds from `ae68a51c2`. The task test opened two processes,
+obtained fresh consent, used the second receipt and refused a changed
+file before another approval. CI inspected public downloads as data only.
+
+On the merged SDK, repeated the 13 archive, 37 host and process, six
+Agent session, four I427 Runtime, 14 CLI, two CLI entry and two native GNU
+tests on x86_64. All passed. The CLI and six SDK test binaries matched
+their pre-merge digests. In the isolated GTK desktop both documented
+clients again produced exactly two approved writes per submission.
+Declining the switch left the second application unchanged. Takeover
+during an overwrite review and a late reply after 120 seconds caused
+zero writes. Substitution during access review preserved the checked
+image and blocked the next binding before consent.
+
+One setup also served four inspection turns. The second turn refused
+a replacement package. Restoring the original bytes required fresh
+approval. The fourth turn rejected the first turn's receipt. All three
+opened sessions shut down and the bus recorded zero writes. No helper
+or pending write remained. GTK readback covers Linux x86_64 GNU only.
+The aarch64 job used a private bus and test processes. No release.
+
+## Validation retries
+
+Two Linux preflights stopped in different unchanged Agent tests. The
+command-output test reported a broken stdin pipe before checking the
+output markers. The CLI history test reached its two-second idle deadline
+before turn completion. Each passed in the other run and five isolated
+runs of the same binary. The full untagged preflight passed with
+`RUST_TEST_THREADS=4`, six external SDK configurations and the SQLite
+client. The [default-parallel rerun](https://github.com/wjhuang88/talos/pull/1570#issuecomment-8155552152)
+of `cargo test --locked --workspace` also passed. Both runs recorded
+6,527 top-level passes and three nested passes. The isolated parent ran
+the existing ignored Git fixture. No deadline or assertion changed.
+
+On the first main run, [macOS](https://github.com/wjhuang88/talos/actions/runs/52335724857/job/161867580590)
+failed the [missing-record check](../../crates/talos-plugin/src/signed/tests/review_tests.rs#L472)
+after the concurrent proof and verified-state assertions passed. The log
+does not show what the status operation returned instead of `Replay`.
+The partial-record check was not reached.
+[Windows](https://github.com/wjhuang88/talos/actions/runs/52335724857/job/161867580610)
+failed the [highlight assertion](../../crates/talos-text/tests/language_identity.rs#L170)
+before checking the outline. Its log does not identify the language.
+Both tests passed on the PR. Neither subsystem changed in I430. On
+Linux the first test passed 20 isolated runs and three four-thread runs
+of all 278 plugin tests. All three language identity tests passed 20 runs.
+
+[Main CI](https://github.com/wjhuang88/talos/actions/runs/52335724857)
+passed all 12 selected jobs after retrying failed jobs on the same merge.
+Verified both test results in the [macOS retry](https://github.com/wjhuang88/talos/actions/runs/52335724857/job/161885112055)
+and [Windows retry](https://github.com/wjhuang88/talos/actions/runs/52335724857/job/161885112367).
+Each used the same runner image version as its first attempt, Rust 1.99.0
+and the full checkpoint fixture. The intermittent causes remain unknown.
