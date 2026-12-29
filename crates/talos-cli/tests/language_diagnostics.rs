@@ -62,6 +62,12 @@ fn text_and_json_agree_on_build_capabilities() -> anyhow::Result<()> {
                 | "lua"
                 | "php"
                 | "ruby"
+                | "json"
+                | "toml"
+                | "sql"
+                | "html"
+                | "css"
+                | "markdown"
         )
         .then(|| format!("talos-language-{}", info.id));
         let builtin = info.builtin_support();
