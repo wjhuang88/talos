@@ -149,9 +149,13 @@ fn admitted_identity_survives_manifest_change_and_guest_failure_never_retries() 
         let other = selected
             .context
             .with_symbols(|p| p.list_symbols("python", "def still_here():\n    pass", "x.py", None))
-            .expect("published route")
-            .expect("other built-in");
-        assert_eq!(other[0].name, "still_here");
+            .expect("published route");
+        let python = LanguageId::parse("python").expect("python");
+        if BuiltinHighlighter::symbol_only().supports(&python) {
+            assert_eq!(other.expect("other built-in")[0].name, "still_here");
+        } else {
+            assert_eq!(other.expect_err("no Python grammar"), "language not loaded");
+        }
     }
 }
 
@@ -275,7 +279,13 @@ async fn cli_registry_retires_retained_symbols_and_mixed_tools_together() {
     fs::write(manifest, "changed after admission").expect("mutate manifest");
     for _ in 0..2 {
         assert!(symbols.execute(json!({"path":"x.rs"})).await.is_error);
-        assert!(python().await.content.contains("other"));
+        let result = python().await;
+        let id = LanguageId::parse("python").expect("python");
+        if BuiltinHighlighter::symbol_only().supports(&id) {
+            assert!(!result.is_error && result.content.contains("other"));
+        } else {
+            assert!(result.is_error && result.content.contains("language not loaded"));
+        }
         assert!(
             answer
                 .execute(json!({}))
@@ -747,14 +757,20 @@ async fn same_session_rebuild_uses_only_the_published_selection() {
     assert_eq!(owner.active_generation(), 1);
     assert!(outline(&old).is_none());
     assert!(unused_context.with_symbols(|_| ()).is_none());
-    assert_eq!(
-        outline(&proposed).expect("published").expect("built-in")[0].name,
-        "example"
-    );
-    assert!(matches!(
-        renderer.highlight(&rust, source),
-        HighlightResult::Spans(_)
-    ));
+    let symbols = outline(&proposed).expect("published");
+    if BuiltinHighlighter::symbol_only().supports(&rust) {
+        assert_eq!(symbols.expect("built-in")[0].name, "example");
+        assert!(matches!(
+            renderer.highlight(&rust, source),
+            HighlightResult::Spans(_)
+        ));
+    } else {
+        assert_eq!(symbols.expect_err("no Rust grammar"), "language not loaded");
+        assert_eq!(
+            renderer.highlight(&rust, source),
+            HighlightResult::PlainText
+        );
+    }
     let plugins = current();
     assert_eq!(plugins.loaded[0].name, "second");
     assert!(
@@ -803,19 +819,23 @@ fn two_real_guests_keep_independent_lifetimes() {
             if stopped {
                 selected.owners[0].stop().expect("stop first");
             }
-            // With only Rust and Python selected, TypeScript must follow the build.
-            let ts = LanguageId::parse("typescript").expect("known language");
-            let native = BuiltinHighlighter::symbol_only().supports(&ts);
-            assert_eq!(retained.supports(&ts), native);
-            let source = "function peer() {}";
-            let symbols = retained
-                .with_symbols(|p| p.list_symbols("typescript", source, "peer.ts", None))
-                .expect("session active");
-            if native {
-                assert_eq!(symbols.expect("native TypeScript")[0].name, "peer");
-            } else {
-                assert!(symbols.is_err());
-                assert_eq!(retained.highlight(&ts, source), HighlightResult::PlainText);
+            // Unselected languages keep their own build settings.
+            for (name, source, file) in [
+                ("typescript", "function peer() {}", "peer.ts"),
+                ("go", "package sample\nfunc peer() {}", "peer.go"),
+            ] {
+                let id = LanguageId::parse(name).expect("known language");
+                let native = BuiltinHighlighter::symbol_only().supports(&id);
+                assert_eq!(retained.supports(&id), native);
+                let symbols = retained
+                    .with_symbols(|p| p.list_symbols(name, source, file, None))
+                    .expect("session active");
+                if native {
+                    assert_eq!(symbols.expect("native")[0].name, "peer");
+                } else {
+                    assert!(symbols.is_err());
+                    assert_eq!(retained.highlight(&id, source), HighlightResult::PlainText);
+                }
             }
             for (i, (language, a, b)) in samples.iter().enumerate() {
                 let id = LanguageId::parse(language).expect("known language");

@@ -68,6 +68,8 @@ fn file_spellings_do_not_expand_the_neutral_alias_set() {
 fn expects_grammar(id: &str) -> bool {
     match id {
         "yaml" => false,
+        "rust" => cfg!(feature = "builtin-rust"),
+        "python" => cfg!(feature = "builtin-python"),
         "go" => cfg!(feature = "builtin-go"),
         "c" => cfg!(feature = "builtin-c"),
         "cpp" => cfg!(feature = "builtin-cpp"),
@@ -89,7 +91,7 @@ fn expects_grammar(id: &str) -> bool {
         "markdown" => cfg!(feature = "builtin-markdown"),
         "javascript" => cfg!(feature = "builtin-javascript"),
         "typescript" => cfg!(feature = "builtin-typescript"),
-        _ => true,
+        _ => panic!("missing grammar expectation for {id}"),
     }
 }
 

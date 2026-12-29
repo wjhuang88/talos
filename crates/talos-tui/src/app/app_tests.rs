@@ -6724,10 +6724,31 @@ fn compaction_activity_remains_visible_after_tip_expires_without_a_fake_turn() {
 
 #[tokio::test]
 async fn saved_highlights_do_not_run_during_replay_or_recolor_a_retired_stream() {
+    use std::sync::Arc;
     use std::time::Duration;
-    use talos_text::{BuiltinHighlighter, LanguageId, SharedLanguageProvider};
+    use talos_plugin::wasm::{
+        LoadedLanguageProvider, WasmLanguageProvider, WasmModule, WasmRuntime,
+    };
+    use talos_text::{LanguageId, SharedLanguageProvider};
+
+    // A saved guest can return highlights even in a build without native grammars.
     let rust = LanguageId::parse("rust").expect("rust");
-    let handle = SharedLanguageProvider::new(Box::new(BuiltinHighlighter::default()));
+    let response = r#"{"Spans":[[0,2,"keyword"]]}"#;
+    let wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (data (i32.const 2048) "{}")
+            (func (export "talos_language_abi_version") (result i32) i32.const 1)
+            (func (export "talos_language_run") (param i32 i32) (result i64) i64.const {}))"#,
+        response.replace('"', r#"\22"#),
+        (2048u64 << 32) | response.len() as u64
+    );
+    let runtime = Arc::new(WasmRuntime::new(100_000, 1000).expect("runtime"));
+    let handle = SharedLanguageProvider::new(Box::new(LoadedLanguageProvider {
+        language: "rust".into(),
+        provider: WasmLanguageProvider::new(Default::default()),
+        module: WasmModule::from_wat(runtime, &wat).expect("highlight fixture"),
+    }));
     let provider = handle.clone();
     let mut tui = crate::app::Tui::for_test(TuiState::new(), None);
     tui.set_background_highlights(move || vec![(rust.clone(), provider.clone())]);
