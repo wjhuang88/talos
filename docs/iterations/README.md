@@ -1,3 +1,5 @@
+[I434](I434-powershell-native-pipeline.md) · [TOOL-034](../backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Active / Claimed. Claim #1584. Check Windows PowerShell pipeline text and status. [Required reads](../backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
+
 [COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md#verified-merge) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Complete / Closed. [PR #1570](https://github.com/wjhuang88/talos/pull/1570) at `f358b48bb` added host-only static musl selection for Rust tasks. Verified both GNU architectures and the merged SDK. Default setup and TUI stay strict.
 
 [I427](I427-computer-tasks.md#verified-merge) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).

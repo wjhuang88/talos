@@ -1,6 +1,6 @@
 # TOOL-034 Native output and exit status in PowerShell pipelines
 
-Status: Intake / Unclaimed
+Status: In Progress
 
 Source: [GitHub Issue #1557](https://github.com/wjhuang88/talos/issues/1557)
 
@@ -15,7 +15,9 @@ are unknown. The [foreground script](../../../crates/talos-tools/src/process_bou
 at `ba196b881` sets the final writers. Native decoding earlier in the
 pipeline still needs a Windows PowerShell 5.1 control.
 
-## Proposed acceptance
+Product Story · No parent · [I434](../../iterations/I434-powershell-native-pipeline.md)
+
+## Acceptance
 
 1. Given a console-less Windows PowerShell 5.1 foreground tool, compare
    direct invocation, stderr merge, a pipeline and both together. Use
@@ -31,28 +33,36 @@ pipeline still needs a Windows PowerShell 5.1 control.
    only when attributable to this invocation. Otherwise mark it unknown.
    Neither stderr nor a stale `$LASTEXITCODE` determines pipeline success.
    Preserve the approved command, one execution, cancellation and cleanup.
+4. Given a mixed script, an explicit shell exit, a failed command or
+   a timeout, verify the user sees the shell result and no invented
+   native code. Exercise the actual CLI, including approval and reading
+   retained output without executing the source again.
 
-Keep unresolved evidence here. Future implementation should verify the
-real tool and update the [English](../../../README.md) and
-[Chinese](../../../README.zh-CN.md) user guides. No iteration, design
-choice, permission change or implementation is authorized by this intake.
+Keep the [I419](../../iterations/I419-command-utf8.md) redirected writers,
+[Job ownership](../../decisions/068-windows-job-object-process-ownership.md),
+[console isolation](../../decisions/134-windows-command-console.md) and
+[continuation limits](../../decisions/132-tool-output-continuation.md).
+No background, Unix, shell selection, grant expansion or release changes.
+Document verified behavior and limits in the [English](../../../README.md)
+and [Chinese](../../../README.zh-CN.md) guides. Keep unresolved checks
+here and in I434. Claim and activation require the finalized merge into main.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Windows foreground PowerShell native pipeline decoding and status reporting |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #1557 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1584 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized parallel work on #1557, independent Agent reviews, PRs and delegated merges after CI and review. Require separate merge decisions and independent security review of protected changes. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-28 |
-| Handoff / Release Condition | A separate effective claim and activation are required before implementation. |
+| Last Updated | 2026-12-29 |
+| Handoff / Release Condition | Keep #1557 open until the Windows evidence, implementation and closure records reach main. |
 
 ## Required reads
 
