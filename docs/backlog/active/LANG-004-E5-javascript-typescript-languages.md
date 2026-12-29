@@ -1,0 +1,80 @@
+# LANG-004-E5 Choose JavaScript and TypeScript analysis
+
+Status: Ready
+
+Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
+· [#616](https://github.com/wjhuang88/talos/issues/616) · [I437](../../iterations/I437-javascript-typescript-languages.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | LANG-004-E5 separate JavaScript and TypeScript analysis from the standalone CLI |
+| Claimed At | Not applicable |
+| Source Issue | #616 |
+| Governance Claim PR | Pending |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Governance draft only. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-29 |
+| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+
+Both claim and activation take effect only on the reviewed merge into main.
+
+## User outcome
+
+A standalone CLI user can install and restore JavaScript and TypeScript
+separately. Keep the existing file extensions and fence spellings.
+A user can also build either native parser for offline use without
+installing a package.
+
+## Required reads
+
+- [Producer receipt](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511),
+  [public packages](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json) and
+  [host comparison](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311).
+- [Default distribution](../../decisions/076-language-provider-default-distribution-policy.md),
+  [direct delivery](../../decisions/153-direct-releases.md),
+  [native compatibility](../../decisions/163-go-language-distribution.md)
+  and [both decisions](../../decisions/170-javascript-typescript-languages.md).
+- [TUI](../../decisions/121-explicit-language-routing.md),
+  [CLI](../../decisions/122-cli-language-routing.md),
+  [language inventory](../../decisions/123-language-capabilities.md)
+  and [the previous group](LANG-004-E4-data-markup-languages.md#acceptance-on-main).
+
+## Acceptance
+
+1. Verify the two release and asset statements, original IDs, lengths
+   and digests for both archives and modules. Offer each canonical ID
+   through explicit CLI add and private TUI confirmation. Verify skip,
+   retry, cancellation, confirmation, list, removal, restart, local
+   restore, policy exclusions, writer contention and failure without
+   replacing existing files. Keep signed selection unchanged.
+2. Compare highlights and all four symbol operations for JavaScript
+   and TypeScript. Check every file extension, aliases and canonical
+   fences, including the distinct treatment of `mjs`. Include a JSDoc
+   comment, ES modules, JSX, generics, an interface and TSX with JSX.
+   Record misses, repeated imports, span differences, deep expressions
+   and the source limit. Separate empty results from unavailability.
+3. Test print, pipe, inline, RPC and TUI, production permission denial,
+   mixed directories, both explicit orders, priority, opt-out, stopped
+   providers, restart and the previous host. Retain useful results
+   with one omission notice. Verify unrelated native and external
+   providers after a failure. Include selected Rust and Python with
+   native TypeScript in a compatibility build. Do not switch providers
+   in the same request.
+4. Compare standalone default, no-default and release builds, individual
+   and combined native recovery, Desktop and the SDK. Measure static
+   bytes, installed archives, modules and first use. Check JavaScript’s
+   dependency on JSDoc and its use by TypeScript, HTML and Markdown.
+   Distinguish parser dependencies from registered languages. Keep
+   each native default until its own evidence is sufficient.
+5. Update [downloads](../../reference/LANGUAGE-DOWNLOAD.md),
+   [local management](../../reference/LOCAL-BUNDLES.md),
+   [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
+   and affected API references. Install and exercise the merged GNU
+   and musl CLI. Keep Rust, Python, YAML and the final matrix under
+   #616.
