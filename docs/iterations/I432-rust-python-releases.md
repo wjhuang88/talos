@@ -1,6 +1,6 @@
 # I432 Install and restore Rust and Python releases
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-29
 
 [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md)
@@ -72,3 +72,111 @@ signed store changes, moving index, package production, tags or
 release. Retry transient failures on the same inputs. Revalidate
 changed candidates. Append evidence here, update the Story, derived
 views and #616, and resume from the last verified commit.
+
+## Installed candidate
+
+Built from `fc5b6e5d1df14ed4c2ad3f45e72e8c816087962c` after claim merge
+`162a4b6e596f87e7e69f346d69e13f0df56d69da`. The [release run](https://github.com/wjhuang88/talos-plugins/actions/runs/52457024623)
+and [manifest](https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json)
+identify the two portable 0.3.2 archives at source `b81af3dbb`.
+The list SHA-256 is `6c92aabe5116efd63c4dbe264bdd3485b31f3045c384f6beed1e19a2ffaabc61`.
+Anonymous downloads matched the earlier host inputs. GitHub release
+and asset verification passed for both. This evidence grants no Talos
+publisher trust.
+
+| Language | Archive bytes | Module bytes | Archive SHA-256 |
+|---|---:|---:|---|
+| Rust | 535,922 | 3,304,357 | `e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47` |
+| Python | 430,942 | 1,721,507 | `8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933` |
+
+Each differs from its public preview in one manifest byte. The module
+digests match the [recorded values](https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json).
+The host checks the full archive before expansion on install.
+An unpinned file already in the profile must have the old 0.3.0
+manifest and pass the existing structural checks. This exception
+cannot authorize installation. Keep profiles private.
+
+Use Rust 1.99.0 on Linux x86_64. Run
+`cargo install --offline --locked --path crates/talos-cli --bin talos --root "$OUT"`
+in a clean tree. Use separate roots and target directories. For musl add
+`--target x86_64-unknown-linux-musl` with `musl-gcc`. Use empty workspaces,
+private temporary homes and an empty PATH when invoking the installed CLI.
+
+| CLI | Bytes | SHA-256 |
+|---|---:|---|
+| GNU | 77,424,504 | `7b8645458ebbb2f91044082a2a2a1e72774774863d1dac04f6b203d4e4bb6b36` |
+| musl | 77,547,440 | `2d2aebc5ae881f25a597cb05e82c89f97957bee8011a520ef6823763a30bed8e` |
+
+### Checks per installation
+
+1. Match `talos diagnostics languages --json` to I431. Both report
+   24 known IDs, ten native grammars and 15 direct packages. Install
+   all 15 by name and compare bytes. Repeat with the [offline commands](../reference/LANGUAGE-DOWNLOAD.md#restore-a-package-offline).
+   Each rejected incorrect lengths, damaged contents, wrong IDs,
+   busy writers, links, special files, unsafe modes and unclear policy.
+   Verify removal and repair independently. GNU first stopped at Swift
+   with a missing or invalid HTTPS response. The full unchanged retry
+   passed. The cause is unknown.
+2. Start from both public 0.3.0 files. Without external connectivity
+   use `bundle add <id> --from-file <copy>` for Rust then Python,
+   then restore both previews in that order. Repeat in reverse.
+   Check all five states per order with `bundle list`, both new readers
+   and the corresponding [I431 binary](I431-script-languages.md#verified-merge).
+   The earlier host leaves 0.3.2 invalid without dispatch and reads
+   restored previews again. Preserve the other 13 files.
+3. Compare the four symbol operations with a loopback model fixture in
+   print, pipe, inline and RPC modes. Check dispatch traces against the
+   chosen provider. Include explicit directories in both orders,
+   `--no-saved-languages`, disabled and removed records, changed bytes
+   and independent removal. The upgrade script exercised 198 sessions,
+   792 operations and 680 guest dispatches per binary.
+4. Use the repository’s disposable signed test fixtures for separate
+   Rust and Python choices. In 44 additional calls check 24 signed,
+   eight direct and twelve built-in routes. Explicit `--use-language`
+   bypasses saved choices. Both direct versions shadow the matching
+   saved signed guest. A damaged direct file still blocks it. Removing
+   that file restores it next session. The other language remains
+   independent. Signed files and timestamps stayed unchanged.
+5. In real terminal sessions check both built-ins and both archive
+   versions, then ten mixed sessions with Rust, Python, Go and native
+   TypeScript. Check lazy loading, dispatch and highlights. Inspect
+   `/language rust` and `/language python` separately. Verify the
+   release URL, warning, skip, retry, cancellation and six-digit
+   confirmation. Both confirmed files matched exact bytes. These
+   private commands made no model request.
+
+### Reproduction and limits
+
+`bash scripts/validate_language_plugins.sh` passed on the candidate.
+It installs, removes and restores all 15 files, tests the direct
+session and runs six consumer checks including production permission
+denial. The regression derives each preview by changing the single
+manifest byte and checks its full original digest. The installed
+tests above use separately downloaded files. The older optional
+successor exercise from I406 has been superseded. A valid preview
+cannot satisfy an online offer. The original file survives an early
+cancel, a cancellation at publication and an exclusion during fetch.
+Running and restarted bindings highlight independently.
+
+The guest limit is 262,144 source bytes. A space-padded outline
+worked at that length. At 262,145 bytes both guests reported failure
+and directory results retained TypeScript with omission counts.
+There was no retry through native Rust or Python. Near the limit,
+comment-heavy highlights can fall back to plain text and references
+and imports can exhaust fuel. Use [smaller inputs or native analysis](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
+
+The targeted locked runs passed 11 archive, 50 signed download,
+25 CLI and four integration tests. Archive-only compilation, format,
+targeted strict Clippy and `cargo xwin check --locked --tests` for
+both packages with `talos-cli/plugin-acceptance` on MSVC passed.
+The optional strict all-targets check stopped on `useless_concat`
+in `i340_provider_admission.rs:47`. Diagnostic comparison with the
+base found that and `unwrap_used` in `transport/tests/github.rs:800`
+on both trees. No new diagnostic or lint override. Native Windows
+and workspace validation remain separate gates.
+
+Resume with workspace preflight, independent review, CI and the
+separate merge decision. Install the resulting main merge again.
+Retain #616, plugin #197, the eight other package decisions, both
+native retirements, YAML and the final matrix. No release or index
+lookup.
