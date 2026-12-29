@@ -1,6 +1,6 @@
 # I431 Choose language analysis for scripts
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-29
 
 [LANG-004-E2](../backlog/active/LANG-004-E2-script-languages.md)
@@ -186,3 +186,148 @@ The focused suite passed 42 bundle, 11 language routing, four diagnostic
 and download, and seven compatibility panel tests. The identity suite
 passed without code intelligence, with code intelligence and with
 `builtin-compat`. Focused Clippy checks used `-D warnings`.
+
+### Cost and native recovery
+
+Linux x86-64, Rust 1.99.0 and the tracked lockfile. Used
+`cargo build --locked --offline --release -p talos-cli --bin talos`
+and repeated with `--no-default-features`. Installed with
+`cargo install --offline --locked --path crates/talos-cli --target-dir "$CARGO_TARGET_DIR" --root "$PREFIX" --bin talos`.
+Cargo warned that the locked async-executor 1.14.0 was yanked.
+
+| Build | Bytes | SHA-256 |
+|---|---:|---|
+| GNU before migration, `f358b48bb` | 82,970,232 | `ae0a8a3d297a7b719b793f14f8dbdaaa7b0be7f2f3fe36e00a13ce6c8984879b` |
+| GNU standalone, reduced and installed, `a62cc2c50` | 77,425,272 | `d062454e4412cc06eba90b204b53d8b98eec64836f500e5b6ee82c51c657f585` |
+| GNU with all five grammars restored on the same revision | 82,968,824 | `6af211131b3f8174590486875ac93bdf1ddc0fb9c227c761a5d65e64cd0011be` |
+| Static PIE, `--target x86_64-unknown-linux-musl` with musl-gcc | 77,547,440 | `114cc55a85bf192a90f06bf4d1f7ee34337bbd28fc10bc7737fa79344f8dcbcc` |
+
+The first GNU build started before the feature edits were committed.
+Repeated all three GNU commands in the clean tree at `a62cc2c50` and
+compared each binary byte for byte. Restoring the five native features
+adds 5,543,552 bytes on that revision. Relative to the previous main,
+the standalone CLI saves 5,544,960 bytes. Adding five archives takes
+2,256,071 bytes plus five empty locks. The total is 79,681,343 bytes,
+3,288,889 below baseline, excluding backups and filesystem overhead.
+The five unpacked WASM modules total 11,641,816 bytes. Selected guests
+hold their checked bytes before first use. Keep the separate
+[TOOL-008](../backlog/active/TOOL-008-tree-sitter-on-demand.md) target open.
+
+Enabled each feature separately with `--features` on the GNU build.
+Each restored one native grammar for a total of 11. The increases are
+relative to the same standalone binary and are not additive.
+
+| Feature | Bytes | Increase in bytes |
+|---|---:|---:|
+| `builtin-bash` | 78,795,896 | 1,370,624 |
+| `builtin-powershell` | 78,367,352 | 942,080 |
+| `builtin-lua` | 77,479,416 | 54,144 |
+| `builtin-php` | 78,488,312 | 1,063,040 |
+| `builtin-ruby` | 79,549,304 | 2,124,032 |
+
+With an empty profile, all seven extensions in each build used the
+expected native route or reported unavailable analysis. Missing file
+queries failed explicitly. Directory queries reported one omission for
+the correct ID. Each external selection took precedence over its native
+grammar for all four tools. Removal followed by restart restored the
+native results with zero guest calls. The command monitor stopped
+before collecting two exit statuses. Both logs contained their final
+success markers. Verified each saved binary against its build digest
+and repeated the selection, removal and seven-extension checks in an
+isolated network. The results matched and the repeat exited zero.
+
+### Standalone sessions
+
+Both GNU and musl downloaded all 15 files without PATH tools.
+Each binary installed the five files offline for the other to check,
+query and remove. All 20 results matched in each direction.
+Repeated the 46 sessions, 268 tool calls and 224 guest dispatches on
+each binary. With the latest pre-migration binary, a further 14 GNU
+sessions covered 103 calls and 75 dispatches. All eight other released
+languages kept their native results across 11 extensions and 44 calls.
+
+As a separate coexistence check, supplied all 23 trusted development
+directories explicitly in both orders on GNU and musl. Each run made
+23 matching outline dispatches, returned identical rows and reported
+YAML unavailable. The inputs used [21 verified modules](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
+and [two 0.3.2 candidates](https://github.com/wjhuang88/talos/issues/616#issuecomment-8156830437).
+Direct installation for the two candidates remains separate.
+
+Print, pipe, inline and RPC covered both shells, the other three scripts
+and all five with TypeScript. Checked complete selections and partial
+ones missing PowerShell, PHP or both. Each partial directory result kept
+the available rows and added one notice with per-language counts.
+All five accepted small samples padded to 262,144 bytes. One more byte
+yielded an explicit failure. With all five over that limit, a YAML
+input and another TypeScript file over 2 MiB, each directory search
+kept the small TypeScript match. It reported six provider omissions and
+one traversal omission. The deep lookup limitation above remained.
+
+Both terminal runs covered single and mixed selections, missing analysis,
+the Bash aliases, cancellation and bursts. GNU also installed all five
+through separate confirmed prompts. In the marker checks, all four
+analysis tools processed source for seven script extensions without
+writing any of the markers the scripts would have created if executed.
+The tests used a private HOME, empty PATH and a loopback model.
+No shell execution path changed.
+
+### First use
+
+Seven fresh GNU processes per case. Medians in milliseconds.
+The mock run used `--mock --no-context --no-init --print trial` with
+no matching file or guest dispatch. In a separate print session we
+measured two identical `list_symbols` requests on the small sample,
+including loopback transport. The native column uses all five switches
+on the same revision. Each selected request dispatched once.
+
+| ID | Native first | Mock with one | First with one | Repeat with one | First with five | Repeat with five |
+|---|---:|---:|---:|---:|---:|---:|
+| bash | 3.0 | 160.8 | 720.9 | 3.1 | 507.4 | 2.9 |
+| powershell | 3.3 | 120.8 | 894.0 | 2.9 | 760.7 | 3.2 |
+| lua | 3.0 | 126.3 | 438.4 | 3.1 | 470.5 | 3.3 |
+| php | 2.8 | 135.8 | 481.7 | 3.2 | 482.3 | 2.8 |
+| ruby | 3.3 | 137.3 | 469.3 | 2.9 | 513.4 | 3.1 |
+
+Median mock print was 135.5 ms on the previous main, 136.5 ms standalone,
+143.1 ms with all five native features, and 189.2 ms with the five files.
+The first baseline mock took 8,958 ms. The other six took 133 to 139 ms.
+In a repeat with 21 fresh processes per configuration, the slowest
+baseline mock took 299 ms. All 84 finished within half a second. The
+initial delay remains unexplained. Other builds shared the machine.
+The timing cgroup had a 350% CPU quota, a 12 GiB limit and no recorded
+CPU throttling or memory high, max or OOM events. These observations
+are local.
+
+### Local preflight
+
+`bash scripts/validate_language_plugins.sh` passed the real release checks,
+CLI and TUI consumers, four symbol tools, production permission checks
+and independent provider lifetimes. A combined
+`cargo build --locked -p talos-cli -p talos-desktop` exposed all 23
+native grammars. A separate CLI rebuild returned to 10. The three
+`language_identity` tests passed with each of the 13 native switches.
+`cargo xwin check --locked --tests --target x86_64-pc-windows-msvc`
+passed for talos-cli, talos-plugin, talos-text, talos-tui and
+talos-runtime. The CLI passed separately with `plugin-acceptance` and
+with all 13 switches. Native Windows runs remain a CI gate.
+
+The first `./scripts/release_preflight.sh` failed at
+[`text_and_json_agree_on_build_capabilities`](../../crates/talos-cli/tests/language_diagnostics.rs).
+An overlapping standalone build replaced `target/debug/talos` while the
+workspace tests ran. The workspace test expected 23 native grammars
+and the standalone binary `acc74dfe70b1` reported 10. Reproduced that
+failure. `cargo test --locked --workspace --test language_diagnostics --no-run`
+restored the workspace binary `83c078382d0d`. The unchanged test binary
+`63d61f835724` passed both cases. Kept other debug builds out of that
+directory for the full repeat.
+
+At `a62cc2c50` the full repeat passed. The 185 unfiltered summaries
+from `cargo test --locked --workspace` recorded 6,527 passes and no
+failures. The one ignored Git fixture belongs to its parent test.
+Three filtered subprocess checks passed separately. Formatting,
+workspace check and Clippy, SDK and SQLite fixtures and both governance
+validators passed. Two pre-existing Search intake warnings remain.
+
+Next verify CI and independent technical, API and security review on
+the proposed commit. Check the merge decision, both parents, the tree
+and the installed main builds before closing E2.

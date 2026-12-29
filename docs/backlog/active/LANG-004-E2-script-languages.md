@@ -1,6 +1,6 @@
 # LANG-004-E2 Separate analysis packages for Bash, PowerShell, Lua, PHP and Ruby
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I431](../../iterations/I431-script-languages.md)
@@ -71,3 +71,15 @@ the ability to read plain text without analysis.
    [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
    and relevant API guides with verified choices and limits. Preserve
    the remaining decisions under #616.
+
+## Standalone candidate
+
+The standalone CLI offers Bash, PowerShell, Lua, PHP and Ruby as
+separate 0.1.0 packages. Choose a matching package, restore a checked
+file offline or use a native build. Restart to change a selection.
+The [host results](../../iterations/I431-script-languages.md#script-queries)
+cover installation, permissions, per-language recovery and unrelated
+providers. The GNU build plus five archives saves 3,288,889 bytes.
+See [limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
+for missed symbols, partial highlighting and input budgets.
+Verify the installed merge on main before closure.

@@ -48,6 +48,12 @@ repeating known mistakes.
 - Compare `cargo tree --locked -e normal -p talos-cli` with the workspace tree.
   [The host check](scripts/validate_language_plugins.sh) builds the CLI alone
   and verifies the executable’s grammar and download columns before installation.
+- In [I431](docs/iterations/I431-script-languages.md#local-preflight) an independent
+  CLI build replaced the workspace executable while integration tests were
+  running. The same diagnostics test failed with 10 native grammars and
+  passed with 23 after restoring the workspace build. Finish testing before
+  building a different feature set into the same target directory, or set
+  a separate `CARGO_TARGET_DIR` for the other build.
 
 ## 2026-12-28 - Isolate Cargo builds for copied SDK fixtures
 
