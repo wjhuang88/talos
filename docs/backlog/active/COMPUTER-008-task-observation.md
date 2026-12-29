@@ -1,6 +1,6 @@
 # COMPUTER-008 Observe and act on a window in an ordinary chat task
 
-Status: Intake / Unclaimed
+Status: In Progress
 
 Source: [GitHub Issue #1583](https://github.com/wjhuang88/talos/issues/1583)
 
@@ -9,11 +9,11 @@ item, open its details and verify the result in the approved application.
 The [operation types](../../../crates/talos-core/src/computer.rs) cover
 more actions than the [task inventory](../../../crates/talos-tools/src/computer_host/local/task.rs)
 currently admits. [ADR-164](../../decisions/164-computer-task-access.md)
-still limits task access. This Epic needs refinement, child Stories and
-a reviewed permission decision before activation. This record grants
-no new capability and keeps setup off by default.
+limits legacy access. [#1590](https://github.com/wjhuang88/talos/pull/1590)
+activates the four child Stories only on reviewed merge to main. Setup
+stays off by default. Native acceptance depends on plugin #210.
 
-## Proposed acceptance
+## Acceptance
 
 1. Offer only supported and authorized actions. Prefer semantic controls
    and verify an invocation without screenshots. Distinguish insertion
@@ -40,23 +40,70 @@ review. Keep open questions and any later decomposition here.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Task-scoped observation and action in TUI and SDK chat |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | I436 COMPUTER-008 A through D, Windows task actions and observation in ordinary TUI and SDK chat |
+| Claimed At | 2026-12-29 |
 | Source Issue | #1583 |
-| Governance Claim PR | Not applicable |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1590 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | On 2026-12-29 the sole maintainer authorized parallel work on #1583 and delegated merges only after independent Agent technical, security, permission and API reviews, CI and separate merge decisions. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Separate effective claim and activation required before implementation. |
+| Handoff / Release Condition | Keep open through the installed Windows checks and verified merge. Plugin work remains with talos-plugins#210. |
+
+## Child Stories for I436
+
+One delivery owner for the [I436](../../iterations/I436-computer-actions.md)
+children below. Each belongs to COMPUTER-008. They share the same
+permission and interruption boundary under
+[ADR-169](../../decisions/169-computer-actions.md). Keep the Epic open
+through D. Record unfinished gates here and detailed evidence in I436.
+
+### COMPUTER-008-A Semantic control
+
+Given explicit setup and an approved test app, when a user asks for
+the to-do button with capture disabled, the SDK and TUI negotiate only
+supported actions, show a private target review, invoke that button
+once and read the changed status. Reject ambiguous and ineligible
+controls. Keep existing setup, manual sessions and overwrite checks.
+Requires the reviewed host decision and the existing v1 contract.
+
+### COMPUTER-008-B Window observation
+
+After A, given distinct capture and disclosure decisions, when a capable
+model requests the approved window, it receives one current image with
+dimensions, scale and a short-lived reference. With either grant absent,
+a text model, expired image or withdrawn authority, send no pixels.
+Retain permitted semantics. Check history, diagnostics and audit.
+
+### COMPUTER-008-C Consecutive actions and recovery
+
+After A and B, given a valid observation, when the user approves a
+gesture or literal, distinguish click, scroll, one key, insertion and
+replacement. Consume the observation and verify the outcome with fresh
+state before more input. No stale delivery on focus, geometry, owner,
+turn or intent change. Exercise correction, denial, timeout, cancellation,
+takeover and an uncertain result. Require independent recovery without
+replay and cleanup before reuse.
+
+### COMPUTER-008-D Installed clients
+
+After A through C and a compatible local build from
+[plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210),
+run the Windows scenario in ordinary TUI chat and a minimal external
+Rust client. Independently verify status, effect counts, untouched
+neighbor, helper exit, negative cases and compatibility. Keep this gate
+open if native evidence is unavailable. Publish a platform matrix and
+SDK example in the [operator guide](../../reference/COMPUTER.md) and
+[SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md).
 
 ## Required reads
 
 Read [#1583](https://github.com/wjhuang88/talos/issues/1583),
 [COMPUTER-006](COMPUTER-006-task-access.md),
 [COMPUTER-007](COMPUTER-007-task-package-target.md),
-[ADR-164](../../decisions/164-computer-task-access.md) and
+[ADR-164](../../decisions/164-computer-task-access.md),
+[ADR-169](../../decisions/169-computer-actions.md) and
 [the operator guide](../../reference/COMPUTER.md).
