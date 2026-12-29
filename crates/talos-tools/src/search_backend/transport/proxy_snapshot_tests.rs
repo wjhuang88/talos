@@ -78,6 +78,64 @@ impl SearchDns for LoopbackDns {
     }
 }
 
+#[derive(Default)]
+struct RejectingDns(AtomicUsize);
+
+#[async_trait]
+impl SearchDns for RejectingDns {
+    async fn resolve(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, TransportError> {
+        let expected = [("proxy.invalid", 8080), ("direct.invalid", 443)];
+        assert_eq!(
+            (host, port),
+            expected[self.0.fetch_add(1, Ordering::Relaxed)]
+        );
+        Err(TransportError::Dns)
+    }
+}
+
+#[tokio::test]
+async fn i428_proxy_reservation_is_atomic_before_dns_and_survives_failure() {
+    let targets = vec![
+        endpoint("origin.invalid", "/"),
+        endpoint("direct.invalid", "/"),
+    ];
+    let proxy =
+        TransportProxy::from_snapshot("http://proxy.invalid:8080", "direct.invalid", &targets)
+            .expect("snapshot")
+            .expect("one proxied target");
+    let manifest = ToolNetworkManifest::new(
+        ToolNetworkScope::new_configuration(targets, Some(proxy.endpoint().clone()), vec![], 0)
+            .expect("scope"),
+    );
+    let dns = Arc::new(RejectingDns::default());
+    let budget = Arc::new(TransportBudget::new(Duration::from_secs(30), 3, 1024).expect("budget"));
+    let transport = SearchTransport::new_with_proxy(
+        manifest.clone(),
+        Arc::new(Authority(manifest)),
+        budget.clone(),
+        dns.clone(),
+        Some(proxy),
+    )
+    .expect("transport");
+    let proxied = Url::parse("https://origin.invalid/").unwrap();
+    let direct = Url::parse("https://direct.invalid/").unwrap();
+    // A failed CONNECT route consumes both units. Reject its retry before DNS,
+    // leaving exactly one unit for the NO_PROXY destination.
+    for (url, error, spent, calls) in [
+        (proxied.clone(), TransportError::Dns, 2, 1),
+        (proxied, TransportError::RequestLimit, 2, 1),
+        (direct.clone(), TransportError::Dns, 3, 2),
+        (direct, TransportError::RequestLimit, 3, 2),
+    ] {
+        assert_eq!(
+            transport.execute(url, Method::GET, None).await.err(),
+            Some(error)
+        );
+        assert_eq!(budget.attempts.load(Ordering::Relaxed), spent);
+        assert_eq!(dns.0.load(Ordering::Relaxed), calls);
+    }
+}
+
 struct Fixture {
     ports: serde_json::Value,
     child: Option<Child>,
