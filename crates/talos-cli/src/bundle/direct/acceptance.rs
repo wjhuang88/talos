@@ -149,6 +149,18 @@ fn check_direct_releases(session: &SessionLanguages, tui: &mut SessionHighlighte
             "# Probe\n\nSome **bold** text.\n",
             [0, 0, 0, 0],
         ),
+        (
+            Language::JavaScript,
+            "sample.js",
+            "import ref from './ref.js';\nfunction Probe() { return ref(); }\nProbe();\n",
+            [1, 1, 2, 2],
+        ),
+        (
+            Language::TypeScript,
+            "sample.ts",
+            "import {ref} from './ref';\nfunction Probe(): number { return ref(); }\nProbe();\n",
+            [1, 1, 2, 4],
+        ),
     ] {
         let binding = session
             .direct
@@ -313,12 +325,19 @@ fn exercise(dir: &Path) -> Result<()> {
             .context("inactive")?
             .is_err()
     );
+    // The selected TypeScript guest was stopped in check_direct_releases.
+    // Even a compatible native grammar must not take over. Python remains live.
     assert!(
         symbols
             .with_symbols(|p| p.list_symbols("typescript", "function sample() {}", "peer", None))
             .context("inactive")?
-            .is_ok()
+            .is_err()
     );
+    let peer = symbols
+        .with_symbols(|p| p.list_symbols("python", "def sample(): pass", "peer", None))
+        .context("inactive")?
+        .map_err(anyhow::Error::msg)?;
+    assert_eq!(peer[0].name, "sample");
     session.retire();
     assert!(tui.saved_routes().is_empty());
     assert!(session.direct.iter().all(|b| !b.context.is_active()));
