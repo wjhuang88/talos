@@ -830,7 +830,7 @@ sandbox selection, and caller overrides remain runtime concerns. The existing
 
 The SDK’s `shared-composition`, `language-provider` and `managed-languages` features
 retain all 23 native grammars through `talos-text/builtin-compat`. The standalone CLI
-uses `tool-composition` to construct the same tool groups with four native grammars.
+uses `tool-composition` to construct the same tool groups with two native grammars by default.
 Building both hosts together can unify their grammar features. The SDK does not
 load a CLI direct download or inherit consent from that profile.
 See [native compatibility](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
