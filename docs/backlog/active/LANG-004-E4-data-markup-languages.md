@@ -1,6 +1,6 @@
 # LANG-004-E4 Choose analysis for data and markup files
 
-Status: In Progress
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I433](../../iterations/I433-data-markup-languages.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E4 separate JSON, TOML, SQL, HTML, CSS and Markdown analysis from the standalone CLI |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1581 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1586#issuecomment-8185852676) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1586#issuecomment-8185873337). |
+| Implementation PR | #1586 |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Verified six independent packages, native options and installed recovery. Leave the four native decisions, YAML and the final matrix with #616. |
 
-Both claim and activation take effect only on the reviewed [#1581](https://github.com/wjhuang88/talos/pull/1581) merge into main.
+The claim and activation took effect when [#1581](https://github.com/wjhuang88/talos/pull/1581) merged into main.
 
 ## User outcome
 
@@ -77,3 +77,27 @@ Talos storage and displaying Markdown messages must keep working.
    [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
    and affected API references. Install and exercise the merged GNU and
    musl CLI. Record remaining decisions under #616.
+
+## Implementation review
+
+[Host results](../../iterations/I433-data-markup-languages.md#data-and-markup-queries)
+cover individual offers, native switches, permission denial, parser
+dependencies, installation, restart and recovery. The [download guide](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release)
+lists the six packages. See [limitations](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
+for empty matches, embedded highlights and nested Markdown.
+
+Independent review, CI, a merge decision and both installed main builds
+were pending at this stage.
+
+## Acceptance on main
+
+Completion Commit: aeed4ed779aabe3cb6c29b2cd3ec04f98ae90744
+
+[Implementation #1586](https://github.com/wjhuang88/talos/pull/1586) and the
+[installation checks](../../iterations/I433-data-markup-languages.md#verified-merge)
+cover the five acceptance rows. The standalone CLI now offers each
+of the six languages separately. Use a package or the individual
+[native option](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Configuration loading, storage and TUI message layout still work
+without these packages. Retain the embedded highlighting and Markdown
+lookup limitations. Keep #616 and plugin #197 open.

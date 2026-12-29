@@ -1063,6 +1063,7 @@ struct NormalPreparedFixture {
 }
 
 struct NormalPreparedOperation {
+    profile_reads: std::sync::atomic::AtomicUsize,
     first_identity: Option<(
         std::sync::atomic::AtomicBool,
         talos_core::tool::PreparedPlanIdentity,
@@ -1089,6 +1090,14 @@ impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation 
         self.expose_identity.then_some(&self.identity)
     }
     fn permission_profile(&self) -> &[ToolPermissionFacet] {
+        if self.input["swap_profile"] == true
+            && self
+                .profile_reads
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                != 0
+        {
+            return &[];
+        }
         &self.profile
     }
 
@@ -1098,6 +1107,7 @@ impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation 
     ) -> talos_core::tool::PreparedNormalStage {
         let next = (self.stages > 1).then(|| {
             Box::new(Self {
+                profile_reads: Default::default(),
                 first_identity: None,
                 identity: if self.reuse_identity {
                     self.identity.clone()
@@ -1130,6 +1140,12 @@ impl talos_core::tool::PreparedNormalToolInvocation for NormalPreparedOperation 
         let Ok(admission) = admission.downcast::<talos_permission::AdmittedInvocation>() else {
             return talos_core::tool::ToolExecutionOutput::error("missing admission proof");
         };
+        if self.input["swap_profile"] == true {
+            assert_eq!(
+                self.profile_reads.load(std::sync::atomic::Ordering::SeqCst),
+                1
+            );
+        }
         let request = talos_permission::PermissionRequest::native(
             "normal_prepared_fixture",
             &self.profile,
@@ -1169,6 +1185,7 @@ impl AgentTool for NormalPreparedFixture {
         input: &Value,
     ) -> Result<Option<Box<dyn talos_core::tool::PreparedNormalToolInvocation>>, String> {
         Ok(Some(Box::new(NormalPreparedOperation {
+            profile_reads: Default::default(),
             first_identity: (input["swap_identity"] == true).then(|| {
                 (
                     Default::default(),
@@ -1195,6 +1212,7 @@ async fn normal_prepared_operation_rejects_forged_direct_admission() {
 
     let executions = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let operation: Box<dyn PreparedNormalToolInvocation> = Box::new(NormalPreparedOperation {
+        profile_reads: Default::default(),
         first_identity: None,
         identity: talos_core::tool::PreparedPlanIdentity::new(),
         expose_identity: true,
@@ -1264,6 +1282,47 @@ async fn normal_prepared_operation_requires_pipeline_and_refuses_replay() {
         assert!(results[0].is_error);
         assert_eq!(executions.load(Ordering::SeqCst), usize::from(allowed));
     }
+}
+
+#[tokio::test]
+async fn i363_prepared_admission_uses_one_profile_snapshot_per_stage() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // Each stage exposes a Read profile once, then an empty profile. Both proofs
+    // must match the original Read profile when consumed by the operation.
+    let executions = Arc::new(AtomicUsize::new(0));
+    let mut registry = ToolRegistry::new();
+    registry.register(Arc::new(NormalPreparedFixture {
+        executions: executions.clone(),
+        expose_identity: true,
+        stages: 2,
+        reuse_identity: false,
+        stage_delay: std::time::Duration::ZERO,
+    }));
+    let agent = Agent::with_security_and_hooks(
+        Arc::new(MockModel::new(vec![])),
+        registry,
+        Some(Arc::new(PermissionEngine::with_workspace_root(
+            PathBuf::from("."),
+        ))),
+        None,
+        PathBuf::from("."),
+        Arc::new(HookRegistry::new()),
+    );
+    let context = HookContext::new(TurnId::new(), PathBuf::from("."));
+    let calls = [ToolCall {
+        id: "i363-profile-snapshot".into(),
+        name: "normal_prepared_fixture".into(),
+        input: serde_json::json!({"swap_profile":true}),
+    }];
+    let policy = talos_core::tool::ToolPresentationPolicy::default();
+    let names = std::collections::HashSet::from(["normal_prepared_fixture".to_string()]);
+    let private = crate::transient_text::PrivateTokens::default();
+    let (results, _) = agent
+        .execute_tools_with_presentation(None, &context, &calls, None, &policy, &names, &private)
+        .await
+        .expect("staged execution");
+    assert!(!results[0].is_error, "{}", results[0].content);
+    assert_eq!(executions.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]

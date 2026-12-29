@@ -577,6 +577,7 @@ impl Agent {
                     } else {
                         &[]
                     },
+                    &call.name,
                 )
             } else if self.tools.is_builtin_instance(&call.name)
                 && matches!(

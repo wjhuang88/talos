@@ -84,6 +84,12 @@ async fn installed_language_tool_obeys_production_agent_deny() {
             ("lua", "lua", "function acceptance_symbol() end"),
             ("php", "php", "<?php function acceptance_symbol() {}"),
             ("ruby", "rb", "def acceptance_symbol\n  42\nend\n"),
+            ("json", "json", r#"{"acceptance_symbol": 42}"#),
+            ("toml", "toml", "acceptance_symbol = 42"),
+            ("sql", "sql", "CREATE TABLE Probe (acceptance_symbol INT);"),
+            ("html", "html", "<p>acceptance_symbol</p>"),
+            ("css", "css", ".acceptance_symbol { color: teal; }"),
+            ("markdown", "md", "# acceptance_symbol"),
         ]);
     }
     for (language, extension, source) in cases {
@@ -123,12 +129,13 @@ async fn installed_language_tool_obeys_production_agent_deny() {
                     PermissionDecision::Deny("blocked by plugin acceptance".into())
                 },
             ));
-            let kind = match language {
-                "java" | "c-sharp" => "method",
-                _ => "function",
+            let query = match language {
+                "java" | "c-sharp" => json!({"path":".", "kind":"method"}),
+                "json" | "toml" | "sql" | "html" | "css" | "markdown" => json!({"path":"."}),
+                _ => json!({"path":".", "kind":"function"}),
             };
             let model = MockProvider::new()
-                .with_tool_call("list_symbols", json!({"path":".", "kind":kind}))
+                .with_tool_call("list_symbols", query)
                 .with_response("done");
             let agent = Agent::with_security(
                 Arc::new(model),
@@ -139,7 +146,7 @@ async fn installed_language_tool_obeys_production_agent_deny() {
             );
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
             agent
-                .run_streaming("list functions".into(), vec![], tx)
+                .run_streaming("list symbols".into(), vec![], tx)
                 .await
                 .expect("agent turn");
             let mut results = Vec::new();
@@ -158,7 +165,18 @@ async fn installed_language_tool_obeys_production_agent_deny() {
                     serde_json::from_str(&results[0].content).expect("symbol list");
                 if matches!(
                     language,
-                    "c" | "cpp" | "kotlin" | "dart" | "swift" | "bash" | "powershell" | "ruby"
+                    "c" | "cpp"
+                        | "kotlin"
+                        | "dart"
+                        | "swift"
+                        | "bash"
+                        | "powershell"
+                        | "ruby"
+                        | "json"
+                        | "toml"
+                        | "html"
+                        | "css"
+                        | "markdown"
                 ) {
                     assert!(rows.is_empty(), "{language}: {rows:?}");
                 } else {

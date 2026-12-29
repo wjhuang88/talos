@@ -309,7 +309,9 @@ talos permissions preflight --operation 'bash={"command":"cargo test"}'
 
 前台 shell 和 `exec` 会标明省略的原始字节数，包括截断处未保留完整的 UTF-8 字符。如果预览提示可以续读，可在同一轮让 Talos 继续查看。每次续读都会重新检查权限，只读取保留的报告，不会重跑命令，也无法恢复已丢弃的内容。
 
-Windows 前台 `powershell` 工具用 UTF-8 输出重定向的 PowerShell 文本。如果受限语言模式等原因导致无法设置输出，Talos 会在执行命令前停止。请尽量让外部程序直接输出 UTF-8。原始二进制数据、其他编码或自行替换输出方式的程序仍可能产生乱码。判断命令是否成功时请查看退出码，标准错误里也可能只有提示信息。
+Windows 前台 `powershell` 工具用 UTF-8 写出 PowerShell 文本。使用 `2>&1` 或 `| Select-Object -Last 6` 时，PowerShell 可能在写出结果前就按其他代码页解码。**确认本次命令中的所有原生程序都输出 UTF-8** 后，可在这次工具调用中加上 `"native_output_encoding": "utf-8"`。Talos 会为此次调用使用独立控制台，设置失败会在执行命令前停止。省略该参数会保留默认代码页。Talos 无法推断传统编码、还原已误解码的文本或转换任意二进制数据。
+
+`PowerShell (native exit: unknown) [exit 1]` 表示 PowerShell 执行失败。原生程序即使成功，合并错误流也可能影响 shell 状态。复合命令中的 `$LASTEXITCODE` 还可能来自较早的程序。如果需要程序自身的 `exit_code`，请一开始就用 `exec` 直接传入可执行文件和参数，并尽量让程序输出 UTF-8。长结果可按提示使用 `read_command_output` 续读，避免重复执行有副作用的命令。
 
 **服务商为什么拒绝请求？**
 

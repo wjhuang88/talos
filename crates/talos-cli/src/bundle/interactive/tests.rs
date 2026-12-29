@@ -153,6 +153,8 @@ async fn missing_session_and_unrecognized_language_are_local_reports() {
         ("sh", "talos diagnostics languages"),
         ("zsh", "talos diagnostics languages"),
         ("powershell", "Session information unavailable"),
+        ("md", "talos diagnostics languages"),
+        ("markdown", "Session information unavailable"),
     ] {
         let page = request(name, false).pages.recv().await.expect("report");
         assert!(page.text.contains(expected));

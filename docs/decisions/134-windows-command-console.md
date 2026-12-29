@@ -17,3 +17,22 @@ Keep [ADR-057](057-windows-powershell-process-boundary.md) command identity and 
 ## Verification and reversal
 
 Compare foreground and background commands from an isolated host, attached-console behavior, streams, status, cancellation, denial and lifecycle tests. Require independent review of the changed native inventory. Follow the [desktop procedure](../backlog/active/TOOL-030-windows-console-visibility.md#windows-evidence) for attribution and focus. Revert the flag selection and binding feature if console inheritance, I/O or ownership regresses. Reassess the scope if a different launcher owns the reported window.
+
+## I434 private console for native UTF-8
+
+Accepted for [#1557](https://github.com/wjhuang88/talos/issues/1557) in [#1591](https://github.com/wjhuang88/talos/pull/1591).
+See [I434 verification](../iterations/I434-powershell-native-pipeline.md#verified-merge).
+The [explicit foreground decoder](057-windows-powershell-process-boundary.md#i434-native-pipeline-decoding-and-status)
+is the exception to attached console inheritance. The Framework
+[setter](https://github.com/microsoft/referencesource/blob/main/mscorlib/system/console.cs#L638-L647)
+can change the shared console's output code page. Force `CREATE_NO_WINDOW`
+on the same suspended launch for the explicit option even if the parent
+has a console. Microsoft's [allocation policy](https://github.com/microsoft/terminal/blob/main/doc/specs/%237335%20-%20Console%20Allocation%20Policy.md#L104-L110)
+describes a separate invisible console with no inheritance. Do not combine
+this with `DETACHED_PROCESS` or `CREATE_NEW_CONSOLE`. Preserve the existing
+three-handle list, Job and no-retry behavior. No new native call.
+
+Keep default PowerShell, direct exec, Git, validation, private peers and
+background selection unchanged. Test a detached host and a separately
+provisioned CP936 parent before, during and after the UTF-8 child. Revert
+the option and its bootstrap selection together if isolation fails.

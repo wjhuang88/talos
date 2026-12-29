@@ -150,3 +150,47 @@ checks the actual 5.1 behavior. Preparation failures stop before execution.
 No retry, language policy change, new executable, background change or
 relaxation of the supervised Job, deadline or permission rules. Revert the
 foreground adapter through review if compatible execution cannot be maintained.
+
+## I434 native pipeline decoding and status
+
+Accepted for [#1557](https://github.com/wjhuang88/talos/issues/1557) in [#1591](https://github.com/wjhuang88/talos/pull/1591).
+See [I434 verification](../iterations/I434-powershell-native-pipeline.md#verified-merge).
+I419 controls the final writers. The .NET Framework
+[redirected readers](https://github.com/microsoft/referencesource/blob/main/System/services/monitoring/system/diagnosticts/Process.cs#L2158-L2162)
+can use `Console.OutputEncoding` earlier, when PowerShell turns native
+bytes into strings or error records. Valid UTF-8 at the final writers
+cannot establish that this conversion was correct.
+
+Offer the additive JSON field `native_output_encoding` with one value,
+`"utf-8"`, on foreground Windows PowerShell calls only. The caller must
+know the producers' encoding. Reject null, unknown values, unsupported
+hosts, background use and direct Session worktree creation. Preserve the
+public Rust `BashInput` fields, original command facet and approval input.
+Require an additional exact command resource scoped to the working
+directory for this option. A normal command template alone cannot grant it.
+
+Keep the default I419 behavior. For the explicit option only, pair a
+fixed bootstrap choice with [private console creation](134-windows-command-console.md#i434-private-console-for-native-utf-8).
+After strict EOF and length validation, set the child's output encoding
+and check code page 65001 on the console and both writers. Stop on error.
+Keep `$OutputEncoding`, the approved script, runspace and Job lifetime.
+Programs that bypass these readers, replace the writers or change the
+encoding still control their own bytes. Never guess GBK, reverse decoded
+text, inject a status probe or retry the source.
+
+Report the supervised PowerShell exit and mark native exit unknown,
+including in the [bounded preview](132-tool-output-continuation.md).
+Preserve explicit exits, final pipeline success, timeouts and output ranges.
+A merged native error record can make the shell fail, and a script can
+leave or overwrite `$LASTEXITCODE`. Different failures can collapse to
+[the same shell status](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1#-command).
+Keep [TOOL-019](../backlog/active/TOOL-019-bash-exit-code-classification.md)
+negative-result classification for Unix. On Windows even `diff` can be a
+cmdlet alias. Treat a nonzero PowerShell status as failure regardless of
+the first word. Direct `exec` reports each supervised program's exit code.
+
+See [I434](../iterations/I434-powershell-native-pipeline.md) for the
+[Windows matrix](../../crates/talos-tools/src/process_boundary/native_pipeline.rs)
+and [CLI proof](../../crates/talos-cli/tests/responses_agent.rs).
+Withdraw the option and restore the reviewed I419 launcher if isolation,
+source identity, status or cleanup regresses.

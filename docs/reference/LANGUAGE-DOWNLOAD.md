@@ -2,7 +2,7 @@
 
 ## Add a GitHub Release
 
-[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) has the 13 grammars in the table built in and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
+[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes all 19 grammars in the table and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
 
 Choose one language. Each `add` downloads one portable package. No model setup is necessary.
 
@@ -28,6 +28,14 @@ Use the exact lowercase name in the command. Choose `cpp` for C++ and `c-sharp` 
 | `talos bundle add lua` | [Lua 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-lua-v0.1.0) | `.lua` | 371,720 |
 | `talos bundle add php` | [PHP 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-php-v0.1.0) | `.php` | 445,063 |
 | `talos bundle add ruby` | [Ruby 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-ruby-v0.1.0) | `.rb` | 486,627 |
+| `talos bundle add json` | [JSON 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-json-v0.1.0) | `.json` | 361,877 |
+| `talos bundle add toml` | [TOML 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-toml-v0.1.0) | `.toml` | 366,731 |
+| `talos bundle add sql` | [SQL 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-sql-v0.1.0) | `.sql` | 882,688 |
+| `talos bundle add html` | [HTML 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-html-v0.1.0) | `.html` | 366,437 |
+| `talos bundle add css` | [CSS 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-css-v0.1.0) | `.css` | 377,761 |
+| `talos bundle add markdown` | [Markdown 0.1.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-markdown-v0.1.0) | `.md` | 409,293 |
+
+Use `markdown` for installation, `/language markdown` in the TUI and `markdown` on a code fence. Files ending in `.md` use Markdown. A fence labeled `md` stays plain. Installing HTML or Markdown does not install the languages inside it. See [query and highlighting limits](LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
 
 For shell scripts, use `bash` for installation, `/language bash` in the TUI and `bash` on a code fence. The file extensions `.sh` and `.zsh` select Bash analysis. Fences labeled `sh` or `zsh` stay plain. Installing a language package never runs a script or grants permission to execute commands.
 

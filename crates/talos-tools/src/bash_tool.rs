@@ -153,6 +153,8 @@ fn render_shell(
         stderr,
         lost: [out_lost, err_lost],
     }]);
+    #[cfg(windows)]
+    output.push_str("PowerShell (native exit: unknown) ");
     if timed_out {
         output.push_str("[timeout]");
         return ToolResult::error(output);
@@ -282,9 +284,40 @@ impl BashTool {
         bash_permission_resource(command, &self.working_dir)
     }
 
+    // Keep the additive Windows wire option out of the public BashInput
+    // struct. Validate before dispatch, including the direct Git route.
+    fn check_native_output(&self, input: &Value) -> Result<(), String> {
+        let Some(value) = input.get("native_output_encoding") else {
+            return Ok(());
+        };
+        if !cfg!(windows)
+            || value.as_str() != Some("utf-8")
+            || input
+                .get("background")
+                .is_some_and(|v| v.as_bool() != Some(false))
+        {
+            return Err(
+                "native_output_encoding accepts only \"utf-8\" for foreground Windows PowerShell"
+                    .into(),
+            );
+        }
+        #[cfg(feature = "git")]
+        if self
+            .worktrees
+            .as_ref()
+            .is_some_and(|host| host.destination(input).is_some())
+        {
+            return Err(
+                "native_output_encoding does not apply to direct Git worktree creation".into(),
+            );
+        }
+        Ok(())
+    }
+
     async fn run_command(
         &self,
         command: &str,
+        #[cfg(windows)] native_utf8: bool,
         timeout_duration: Duration,
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> ToolResult {
@@ -297,7 +330,7 @@ impl BashTool {
         }
         #[cfg(windows)]
         {
-            self.run_command_windows(command, timeout_duration, memory)
+            self.run_command_windows(command, native_utf8, timeout_duration, memory)
                 .await
         }
         #[cfg(not(windows))]
@@ -478,6 +511,7 @@ impl BashTool {
     async fn run_command_windows(
         &self,
         command: &str,
+        native_utf8: bool,
         timeout_duration: Duration,
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> ToolResult {
@@ -487,6 +521,7 @@ impl BashTool {
             .operation()
             .execute_powershell(
                 command,
+                native_utf8,
                 &self.working_dir,
                 timeout_duration,
                 STREAM_LIMIT,
@@ -560,11 +595,25 @@ impl AgentTool for BashTool {
     }
 
     fn description(&self) -> &str {
+        #[cfg(windows)]
+        return "Run shell commands directly in PowerShell (fallback). Prefer dedicated tools or direct exec for native argv and exit codes. For known UTF-8 programs, set native_output_encoding to utf-8 before merging stderr or filtering (foreground only). PowerShell reports shell status. Use read_command_output for retained output without repeating commands. Background only for independent concurrency or service coordination. Optional memory_limit_mib limits committed memory per process (64..65536, default 2048 MiB). Setup failure prevents startup.";
+        #[cfg(not(windows))]
         "Run shell commands (fallback); prefer dedicated tools. Call directly, not via exec/nested shell. Foreground by default; background only for independent concurrency or service/client coordination. Optional memory_limit_mib: integer 64..65536, default 2048 MiB per process; not RSS or a process-tree quota. Explicit setup failure refuses startup; omitted Unix limits are best-effort."
     }
 
     fn parameters(&self) -> Value {
-        talos_core::tool_parameters!(BashInput)
+        let schema = talos_core::tool_parameters!(BashInput);
+        #[cfg(windows)]
+        let schema = {
+            let mut schema = schema;
+            schema["properties"]["native_output_encoding"] = serde_json::json!({
+                "type": "string",
+                "enum": ["utf-8"],
+                "description": "Foreground PowerShell only. Decode known UTF-8 native output in a private console. Omit to keep the default code page. Applies to the entire command."
+            });
+            schema
+        };
+        schema
     }
 
     fn is_read_only(&self) -> bool {
@@ -608,6 +657,22 @@ impl AgentTool for BashTool {
             ]
         } else {
             let mut profile = vec![foreground];
+            #[cfg(windows)]
+            if input.get("native_output_encoding").is_some() {
+                // Keep existing denials. A normal template alone must not
+                // authorize a change to the child console and native decoder.
+                let mut hasher = DefaultHasher::new();
+                self.working_dir.hash(&mut hasher);
+                command.hash(&mut hasher);
+                profile.push(
+                    ToolPermissionFacet::with_resource(
+                        ToolNature::Execute,
+                        format!("powershell:native-utf-8:exact:{:016x}", hasher.finish()),
+                        ToolResourceKind::Command,
+                    )
+                    .with_description("PowerShell private console for UTF-8 native output"),
+                );
+            }
             #[cfg(feature = "git")]
             if let Some(target) = self
                 .worktrees
@@ -628,10 +693,19 @@ impl AgentTool for BashTool {
     }
 
     fn summary_fields(&self) -> &'static [&'static str] {
+        #[cfg(windows)]
+        return &[
+            "command",
+            "native_output_encoding",
+            "background",
+            "memory_limit_mib",
+        ];
+        #[cfg(not(windows))]
         &["command", "background", "memory_limit_mib"]
     }
 
     fn execution_admission(&self, input: &Value) -> Result<ToolExecutionAdmission, String> {
+        self.check_native_output(input)?;
         let parsed = parse_input(input.clone()).map_err(|error| error.to_string())?;
         if !parsed.background {
             return Ok(ToolExecutionAdmission::Foreground);
@@ -672,6 +746,9 @@ impl AgentTool for BashTool {
         permit: Box<dyn BackgroundJobPermit>,
         _authorizations: &[ToolExecutionAuthorization],
     ) -> ToolExecutionOutput {
+        if let Err(error) = self.check_native_output(&input) {
+            return ToolExecutionOutput::error(error);
+        }
         #[cfg(windows)]
         {
             let parsed = match parse_input(input) {
@@ -736,6 +813,11 @@ impl AgentTool for BashTool {
     }
 
     async fn execute(&self, input: Value) -> ToolResult {
+        if let Err(error) = self.check_native_output(&input) {
+            return ToolResult::error(error);
+        }
+        #[cfg(windows)]
+        let native_utf8 = input.get("native_output_encoding").is_some();
         #[cfg(feature = "git")]
         if let Some(host) = &self.worktrees
             && let Some(result) = host.execute(&input).await
@@ -761,8 +843,15 @@ impl AgentTool for BashTool {
             Err(error) => return ToolResult::error(error),
         };
         memory.annotate(
-            self.run_command(&bash_input.command, timeout_duration, memory)
-                .await,
+            self.run_command(
+                &bash_input.command,
+                #[cfg(windows)]
+                native_utf8,
+                timeout_duration,
+                memory,
+            )
+            .await,
+            Some(&bash_input.command),
         )
     }
 }
@@ -1068,7 +1157,9 @@ fn is_expected_exit_code(command: &str, exit_code: i32) -> bool {
     if exit_code == 0 {
         return true;
     }
-    if command.is_empty() || has_shell_control_syntax(command) {
+    // PowerShell collapses different native failures to 1 and can resolve
+    // names such as diff to cmdlets. Only trust its own exit on Windows.
+    if cfg!(windows) || command.is_empty() || has_shell_control_syntax(command) {
         return false;
     }
 
@@ -1168,14 +1259,20 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn cancelled_windows_shell_is_owned_until_cleanup_confirmation() {
+        check_windows_cancellation(serde_json::json!({})).await;
+        check_windows_cancellation(serde_json::json!({"native_output_encoding":"utf-8"})).await;
+    }
+
+    #[cfg(windows)]
+    async fn check_windows_cancellation(mut input: Value) {
         let directory = tempfile::tempdir().expect("workspace");
         let tool = std::sync::Arc::new(BashTool::new(directory.path().to_path_buf()));
         let receipt = tool.cleanup_receipt().expect("aggregate owner");
         let running = tool.clone();
-        let task = tokio::spawn(async move {
-            running.execute(serde_json::json!({"command":
-                "[IO.File]::WriteAllText('started','yes'); Start-Sleep -Seconds 3; [IO.File]::WriteAllText('escaped','bad')"})).await
-        });
+        input["command"] = serde_json::json!(
+            "[IO.File]::WriteAllText('started','yes'); Start-Sleep -Seconds 3; [IO.File]::WriteAllText('escaped','bad')"
+        );
+        let task = tokio::spawn(async move { running.execute(input).await });
         let started = tokio::time::timeout(Duration::from_secs(15), async {
             while !directory.path().join("started").exists() {
                 tokio::time::sleep(Duration::from_millis(10)).await;
@@ -1267,6 +1364,116 @@ mod tests {
             .await;
         assert!(refused.is_error);
         assert!(!directory.path().join("forbidden").exists());
+    }
+
+    #[tokio::test]
+    async fn native_output_encoding_requires_an_explicit_supported_foreground_call() {
+        use serde_json::json;
+        let directory = tempfile::tempdir().expect("workspace");
+        let tool = BashTool::new(directory.path().into());
+        let mut invalid = vec![
+            json!(null),
+            json!(true),
+            json!("gbk"),
+            json!(65001),
+            json!(""),
+        ];
+        #[cfg(not(windows))]
+        invalid.push(json!("utf-8"));
+        for encoding in invalid {
+            let request = json!({"command":"echo wrong > ran", "native_output_encoding":encoding});
+            assert!(tool.execution_admission(&request).is_err());
+            let result = tool.execute(request).await;
+            assert!(result.is_error && result.content.contains("native_output_encoding"));
+        }
+        for background in [json!(true), json!("false"), json!(null)] {
+            let request = json!({"command":"echo wrong > ran", "native_output_encoding":"utf-8","background":background});
+            assert!(tool.execution_admission(&request).is_err());
+            assert!(tool.execute(request).await.is_error);
+        }
+        assert!(!directory.path().join("ran").exists());
+        let schema = tool.parameters();
+        let field = schema["properties"].get("native_output_encoding");
+        assert_eq!(field.is_some(), cfg!(windows));
+        #[cfg(windows)]
+        {
+            assert_eq!(field.expect("Windows option")["enum"], json!(["utf-8"]));
+            assert!(tool.summary_fields().contains(&"native_output_encoding"));
+            let plain = tool.permission_profile(&json!({"command":"cat a"}));
+            let explicit = json!({"command":"cat a", "native_output_encoding":"utf-8"});
+            assert!(matches!(
+                tool.execution_admission(&explicit),
+                Ok(ToolExecutionAdmission::Foreground)
+            ));
+            let profile = tool.permission_profile(&explicit);
+            assert_eq!(profile.len(), 2);
+            assert_eq!(profile[0], plain[0]);
+            assert!(
+                profile[1]
+                    .resource
+                    .as_deref()
+                    .expect("encoding grant")
+                    .contains(":exact:")
+            );
+            let other = tool
+                .permission_profile(&json!({"command":"cat b", "native_output_encoding":"utf-8"}));
+            assert_eq!(profile[0], other[0]);
+            assert_ne!(profile[1].resource, other[1].resource);
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn powershell_owns_only_the_outer_exit() {
+        use serde_json::json;
+        let root = tempfile::tempdir().expect("workspace");
+        let tool = BashTool::new(root.path().into());
+        for (source, exit) in [
+            ("cmd.exe /d /c exit 7\nWrite-Output 'done'", 0),
+            ("cmd.exe /d /c exit 0; Write-Error 'later failure'", 1),
+            ("$LASTEXITCODE = 42; Write-Output 'native exit: 42'", 0),
+            ("[Console]::Error.WriteLine('note')", 0),
+            ("cmd.exe /d /c exit 7 | Select-Object -Last 6", 1),
+            ("cmd.exe /d /c exit 7; exit 17", 17),
+            ("[IO.File]::AppendAllText('ran','x'); (", 1),
+            ("throw 'stop'", 1),
+            ("diff -NoSuchParameter", 1),
+            ("grep missing file-that-does-not-exist", 1),
+        ] {
+            let (result, steps) = talos_sandbox::observe_command_steps(
+                tool.execute(json!({"command":source,"native_output_encoding":"utf-8"})),
+            )
+            .await;
+            assert_eq!(result.is_error, exit != 0, "{}", result.content);
+            assert!(
+                result.content.starts_with(&format!("$ {source}\n")),
+                "{}",
+                result.content
+            );
+            assert_eq!(steps.len(), 1);
+            assert_eq!(steps[0].exit_code, Some(exit));
+            assert_eq!(
+                &result.content[steps[0].stderr.end..],
+                format!("PowerShell (native exit: unknown) [exit {exit}]")
+            );
+        }
+        assert!(!root.path().join("ran").exists());
+        let (result, steps) = talos_sandbox::observe_command_steps(tool.execute(
+            json!({"command":"Start-Sleep -Seconds 30","native_output_encoding":"utf-8","timeout_secs":1}),
+        )).await;
+        assert!(
+            result.is_error
+                && result
+                    .content
+                    .ends_with("PowerShell (native exit: unknown) [timeout]")
+        );
+        assert!(steps[0].timed_out && steps[0].exit_code.is_none());
+        let owner = tool.cleanup_receipt().expect("cleanup receipt");
+        owner.seal();
+        owner
+            .wait(Duration::from_secs(5))
+            .await
+            .expect("confirmed cleanup");
     }
 
     #[test]
@@ -2018,7 +2225,7 @@ mod tests {
     // --- TOOL-019: Expected exit code classification ---
 
     #[tokio::test]
-    async fn test_grep_no_match_is_not_error() {
+    async fn grep_no_match_uses_platform_status() {
         let tool = BashTool::new(test_dir());
         // grep a pattern that cannot appear in any file — predictable "no match"
         let result = tool
@@ -2026,13 +2233,13 @@ mod tests {
                 "command": "grep XYZZY_NONEXISTENT_PATTERN_42 Cargo.toml"
             }))
             .await;
-        // exit code 1 = no match; should not be flagged as error
-        assert!(!result.is_error);
+        // Unix sh forwards grep status. PowerShell can also map a real failure to 1.
+        assert_eq!(result.is_error, cfg!(windows), "{}", result.content);
         assert!(result.content.ends_with("[exit 1]"));
     }
 
     #[tokio::test]
-    async fn test_rg_no_match_is_not_error() {
+    async fn rg_no_match_uses_platform_status() {
         // rg (ripgrep) is not pre-installed on all CI runners (macOS 14+).
         // Skip the test when rg is unavailable rather than failing on exit 127.
         if std::process::Command::new("rg")
@@ -2040,7 +2247,7 @@ mod tests {
             .output()
             .is_err()
         {
-            eprintln!("rg not found in PATH; skipping test_rg_no_match_is_not_error");
+            eprintln!("rg not found in PATH; skipping rg_no_match_uses_platform_status");
             return;
         }
 
@@ -2050,7 +2257,7 @@ mod tests {
                 "command": "rg XYZZY_NONEXISTENT_PATTERN_42 Cargo.toml"
             }))
             .await;
-        assert!(!result.is_error);
+        assert_eq!(result.is_error, cfg!(windows), "{}", result.content);
         assert!(result.content.ends_with("[exit 1]"));
     }
 
@@ -2069,7 +2276,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_cargo_fmt_check_difference_is_not_error() {
+    async fn cargo_fmt_check_difference_uses_platform_status() {
         let dir = tempfile::tempdir().expect("temp dir");
         std::fs::write(
             dir.path().join("Cargo.toml"),
@@ -2090,7 +2297,7 @@ mod tests {
             }))
             .await;
 
-        assert!(!result.is_error);
+        assert_eq!(result.is_error, cfg!(windows), "{}", result.content);
         assert!(result.content.contains("[exit 1]"));
     }
 
@@ -2137,11 +2344,14 @@ mod tests {
     fn test_is_expected_exit_code_unit() {
         // Exit 0 is always expected
         assert!(is_expected_exit_code("grep foo file", 0));
-        // Exit 1 is expected for grep/rg/diff
-        assert!(is_expected_exit_code("grep foo file", 1));
-        assert!(is_expected_exit_code("rg foo file", 1));
-        assert!(is_expected_exit_code("diff a b", 1));
-        assert!(is_expected_exit_code("cargo fmt --check", 1));
+        for command in [
+            "grep foo file",
+            "rg foo file",
+            "diff a b",
+            "cargo fmt --check",
+        ] {
+            assert_eq!(is_expected_exit_code(command, 1), !cfg!(windows));
+        }
         // Exit 2 is not expected for grep/rg/diff
         assert!(!is_expected_exit_code("grep foo file", 2));
         assert!(!is_expected_exit_code("rg foo file", 2));

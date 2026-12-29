@@ -1,3 +1,7 @@
+[I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Active / Claimed under #1590. Observe and operate an approved window in TUI and SDK chat.
+
+[I434](I434-powershell-native-pipeline.md) · [TOOL-034](../backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Complete / Closed. Windows PowerShell native UTF-8 and shell status verified in [#1591](https://github.com/wjhuang88/talos/pull/1591) at `f3a87ddfe`. [Required reads](../backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
+
 [COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md#verified-merge) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Complete / Closed. [PR #1570](https://github.com/wjhuang88/talos/pull/1570) at `f358b48bb` added host-only static musl selection for Rust tasks. Verified both GNU architectures and the merged SDK. Default setup and TUI stay strict.
 
 [I427](I427-computer-tasks.md#verified-merge) · [COMPUTER-006](../backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task access in ordinary TUI chat and the Rust SDK. [Required reads](../backlog/active/COMPUTER-006-task-access.md#required-reads).
@@ -6,7 +10,9 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
-[I433](I433-data-markup-languages.md) · [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1581](https://github.com/wjhuang88/talos/pull/1581) for JSON, TOML, SQL, HTML, CSS and Markdown. [Required reads](../backlog/active/LANG-004-E4-data-markup-languages.md#required-reads).
+[I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1594](https://github.com/wjhuang88/talos/pull/1594) for JavaScript and TypeScript. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
+
+[I433](I433-data-markup-languages.md) · [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JSON, TOML, SQL, HTML, CSS and Markdown via [#1586](https://github.com/wjhuang88/talos/pull/1586) at `aeed4ed77` under claim #1581. [Required reads](../backlog/active/LANG-004-E4-data-markup-languages.md#required-reads).
 
 [I432](I432-rust-python-releases.md) · [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Rust and Python installation and recovery via [#1579](https://github.com/wjhuang88/talos/pull/1579) at `863887a25` under claim #1578. [Required reads](../backlog/active/LANG-004-E3-rust-python-releases.md#required-reads).
 
@@ -42,7 +48,9 @@
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
-[SEARCH-001-M2-E](../backlog/active/SEARCH-001-M2-E-proxy-budget.md) / [I428](I428-search-proxy-budget.md) is Active / Claimed on merge of [#1562](https://github.com/wjhuang88/talos/pull/1562) for offline proxy budget parity only. Live delegation stays NO-GO.
+[SEARCH-001-M2-F](../backlog/active/SEARCH-001-M2-F-host-parity.md) / [I435](I435-search-host-parity.md) is Active / Claimed on merge of [#1587](https://github.com/wjhuang88/talos/pull/1587) for offline host parity only. Live delegation stays NO-GO.
+
+[SEARCH-001-M2-E](../backlog/active/SEARCH-001-M2-E-proxy-budget.md) / [I428](I428-search-proxy-budget.md) is Complete / Closed for offline proxy budget parity in [#1573](https://github.com/wjhuang88/talos/pull/1573). M2 remains open. Live delegation stays NO-GO.
 
 [SEARCH-001-M2-D](../backlog/active/SEARCH-001-M2-D-offline-dispatch.md) / [I423](I423-search-offline-dispatch.md) is Complete / Closed for offline dispatch in [#1545](https://github.com/wjhuang88/talos/pull/1545). M2 and #1392 stay open. Live delegation stays NO-GO.
 

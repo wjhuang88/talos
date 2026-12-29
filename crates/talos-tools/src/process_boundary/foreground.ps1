@@ -1,8 +1,7 @@
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     throw 'PowerShell cannot prepare redirected UTF-8 output in this language mode.'
 }
-# Only the child owns these writers. Console.OutputEncoding can change
-# the code page of a console shared with the caller.
+# Only the child owns these writers. The default leaves the code page alone.
 $ErrorActionPreference = 'Stop'
 try {
     $utf8 = [Text.UTF8Encoding]::new($false)
@@ -16,6 +15,17 @@ try {
     $reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false, $true), $false)
     $source = $reader.ReadToEnd()
     if ($source.Length -ne __UNITS__) { throw 'Incomplete PowerShell command.' }
+    # Only selected together with a private CREATE_NO_WINDOW console.
+    # Framework native readers use this encoding before objects reach the
+    # pipeline. $OutputEncoding controls input to programs and stays intact.
+    if (__NATIVE_UTF8__) {
+        [Console]::OutputEncoding = $utf8
+        if ([Console]::OutputEncoding.CodePage -ne 65001 -or
+            [Console]::Out.Encoding.CodePage -ne 65001 -or
+            [Console]::Error.Encoding.CodePage -ne 65001) {
+            throw 'Cannot prepare UTF-8 native output in PowerShell.'
+        }
+    }
     # Match ConsoleHost's top-level pipeline. A nested script block resets
     # $? on return. Out-Default streams results instead of collecting them.
     $space = [RunspaceFactory]::CreateRunspace($Host)

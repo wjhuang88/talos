@@ -588,7 +588,7 @@ async fn shell_round() {
     #[cfg(windows)]
     let (shell, source) = (
         "powershell",
-        "[IO.File]::AppendAllText('runs','x'); [Console]::Out.Write(('中' * 400000)); [Console]::Error.Write('错误')",
+        "[Console]::Write(((./a.cmd 2>&1|select -Last 6)*400000));[Console]::Error.Write('错误')",
     );
     #[cfg(not(windows))]
     let (shell, source) = ("bash", "printf x >> runs; cat source; printf '错误' >&2");
@@ -597,6 +597,13 @@ async fn shell_round() {
     let config = home.path().join(".talos");
     std::fs::create_dir(&work).expect("workspace");
     std::fs::create_dir(&config).expect("config");
+    #[cfg(windows)]
+    {
+        // The marker belongs to the producer. A continuation must not launch it again.
+        std::fs::write(work.join("x"), "中\r\n").expect("UTF-8 native input");
+        std::fs::write(work.join("a.cmd"), b"@echo x>>runs\r\n@type x\r\n")
+            .expect("native producer");
+    }
     #[cfg(not(windows))]
     std::fs::write(work.join("source"), "中".repeat(400000)).expect("UTF-8 input");
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -675,7 +682,11 @@ enabled = false
             .expect("message");
         let (name, args) = if round == 0 {
             assert_eq!(last["role"], "user");
-            (shell, json!({"command": source}))
+            #[cfg(windows)]
+            let args = json!({"command": source, "native_output_encoding":"utf-8"});
+            #[cfg(not(windows))]
+            let args = json!({"command": source});
+            (shell, args)
         } else {
             assert_eq!(last["role"], "tool");
             let text = last["content"].as_str().expect("tool result");
@@ -696,6 +707,11 @@ enabled = false
                 )
             };
             if round == 1 {
+                #[cfg(windows)]
+                assert!(
+                    body.starts_with("PowerShell (native exit: unknown) exit_code: 0\n"),
+                    "{body}"
+                );
                 assert!(body.contains("stdout [151428 bytes lost during capture]:\n中"));
                 assert!(body.contains("stderr:\n错误"));
                 assert_eq!(next["offset"], 0);
@@ -709,9 +725,14 @@ enabled = false
                     let start = page.find(label).expect("raw byte count") + label.len();
                     // Each 524288-byte half contains 174762 whole characters.
                     let half = "中".repeat(174762);
+                    let attribution = if cfg!(windows) {
+                        "PowerShell (native exit: unknown) "
+                    } else {
+                        ""
+                    };
                     expected = format!(
                         "{}{half}\n[stdout truncated at 1048576 bytes] \
-                             [151428 bytes lost during capture]\n{half}\n\nstderr (6 bytes):\n错误\n[exit 0]",
+                             [151428 bytes lost during capture]\n{half}\n\nstderr (6 bytes):\n错误\n{attribution}[exit 0]",
                         &page[..start]
                     );
                 }
@@ -766,6 +787,11 @@ enabled = false
                 prompt.contains(source) && !prompt.contains("$pipeline.Invoke"),
                 "{prompt}"
             );
+            #[cfg(windows)]
+            assert!(
+                prompt.contains("native_output_encoding") && prompt.contains("utf-8"),
+                "{prompt}"
+            );
             assert_eq!(
                 prompt.contains("Read retained command output only"),
                 round > 0
@@ -776,7 +802,11 @@ enabled = false
     until(&mut stdout, "I419-DONE\n> ").await;
     assert_eq!(
         std::fs::read(work.join("runs")).expect("execution marker"),
-        b"x"
+        if cfg!(windows) {
+            &b"x\r\n"[..]
+        } else {
+            &b"x"[..]
+        }
     );
     // The line REPL waits for two console interrupts even after stdin EOF.
     cli.kill().await.expect("stop idle test REPL and reap it");

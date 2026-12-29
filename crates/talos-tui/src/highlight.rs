@@ -297,7 +297,7 @@ mod tests {
     fn aliases_keep_the_previous_plain_fallback_boundary() {
         let mut engine = HighlightEngine::new();
         for language in [
-            "rs", "py", "TSX", "tsx", ".rs", "RUST", " rust ", "sh", "zsh",
+            "rs", "py", "TSX", "tsx", ".rs", "RUST", " rust ", "sh", "zsh", "md",
         ] {
             assert!(!engine.supports(language), "{language}");
             assert!(engine.highlight(language, "fn main() {}\n").is_none());
