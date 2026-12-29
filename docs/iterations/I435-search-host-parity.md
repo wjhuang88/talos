@@ -1,6 +1,6 @@
 # I435 Offline Search host parity
 
-> Document status: Active
+> Document status: Complete
 > Published plan date: 2026-12-29
 > Planned objective: Compare applicable synthetic host guarantees with both built-in Search paths.
 > Baseline rule: Preserve this objective. Different work requires a new iteration.
@@ -12,7 +12,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M2-F offline prepared router and guarded BingDual conformance tests |
@@ -20,12 +20,12 @@
 | Source Issue | #1392 |
 | Governance Claim PR | #1587 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-29 the maintainer authorized independent review, governance merge and offline development after CI and branch checks. Implementation merge requires separate approval. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-29 |
+| Authorization Evidence | On 2026-12-29 the maintainer authorized independent review, governance merge and offline development after CI and branch checks. The maintainer separately authorized #1588 and I435 closeout on 2026-12-30. |
+| Implementation PR | #1588 |
+| Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Record reproducible offline results and evidence limits, or document the blocker and successor scope. Keep live delegation NO-GO. |
 
-Activation requires merge of [#1587](https://github.com/wjhuang88/talos/pull/1587). No implementation before merge.
+Claim #1587 activated I435 at `2bc2d9fa`.
 
 ## Acceptance
 
@@ -41,3 +41,11 @@ At talos 00916697, I428 closed in #1582. Keep I164 and I404 paused, I249 deferre
 ## Execution after activation
 
 Follow the [required reads](../backlog/active/SEARCH-001-M2-F-host-parity.md#required-reads). Inspect existing authority and resolver doubles before adding tests. Run `cargo test --locked --offline -p talos-tools --lib i435`, I414 host and Kit targets and I423 dispatch. Require independent technical, API and security review, CI and final branch checks. No user-facing behavior change. Revert only the new tests and evidence through review to roll back.
+
+## Offline acceptance on 2026-12-30
+
+Completion Commit: `4036237099a3cdfddfbd7164f849dc7810c99ad6`
+
+[Implementation #1588](https://github.com/wjhuang88/talos/pull/1588) merged after independent technical, API and security review of `50c3e6ad252284e7a23a4fcfd09b775efd279c91`. CI #6433 reported a formatting difference. After rustfmt corrections [CI #6436](https://github.com/wjhuang88/talos/actions/runs/52519272487) passed all 12 executed jobs. The [Windows log](https://github.com/wjhuang88/talos/actions/runs/52519272487/job/162486088872) records the three I435 tests passing.
+
+The [matrix](../reference/SEARCH-001-M2-F-OFFLINE.md) maps 39 synthetic cases. The tests cover deadline precedence, invalidated authority and guarded fallback before DNS. They do not establish guest compatibility, runtime confinement or revocation inside CONNECT. Only I435 / M2-F closes. M2, #1392 and #624 remain open. Live delegation stays NO-GO.
