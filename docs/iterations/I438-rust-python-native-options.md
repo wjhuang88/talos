@@ -1,6 +1,6 @@
 # I438 Choose Rust and Python analysis
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-30
 
 [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E6 make native Rust and Python analysis optional in the standalone CLI |
@@ -19,12 +19,12 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1598 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1599#issuecomment-8199166399) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1599#issuecomment-8199187461). |
+| Implementation PR | #1599 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Verified both native options, absence, installation, replacement and recovery on main. Leave the final matrix under #616. |
 
-Both claim and activation take effect only on the reviewed [#1598](https://github.com/wjhuang88/talos/pull/1598) merge into main.
+The claim and activation took effect when [#1598](https://github.com/wjhuang88/talos/pull/1598) merged into main.
 
 ## Selection
 
@@ -275,3 +275,47 @@ Median process wall time over seven invocations with
 both native options and 154.8 ms with both packages installed.
 Both executables exceed the independent [TOOL-008](../backlog/active/TOOL-008-tree-sitter-on-demand.md)
 35 MB target.
+
+## Verified merge
+
+Completion Commit: cbac0d832fd5c00dbb721de8b32250def4159be2
+
+[Implementation #1599](https://github.com/wjhuang88/talos/pull/1599) merged
+`a73146eaf0889a7bfea2f4509f89a0925d1ea333` into
+`2ec1599fb77de33dbe4c5e924f823b527b9f4a70`. Verified both parents and tree
+`a0f8e567643f7caa913eb11f95d7941223870ade`. The [independent assessment](https://github.com/wjhuang88/talos/pull/1599#issuecomment-8199166399)
+and delegated merge decision cover this revision. Locked workspace
+preflight passed 6,539 unfiltered tests and 3 filtered child checks.
+One existing fixture runs through its isolated parent.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52602884728) passed 22 jobs
+on attempt 1. [Main CI](https://github.com/wjhuang88/talos/actions/runs/52609202582) passed
+6 jobs on attempt 1 with 9 skipped.
+
+Both first online runs on the installed merge stopped with a missing
+or invalid HTTPS response. GNU stopped on C and musl on SQL.
+The cause is unknown. Repeated each whole run in a fresh profile
+with the unchanged binary. Both completed 23 downloads with exact
+file comparisons and both private terminal confirmations.
+
+From a clean checkout of this merge, installed with
+`cargo install --offline --locked --path crates/talos-cli --bin talos`
+using a separate root and shared target per platform. Added
+`--target x86_64-unknown-linux-musl` for musl. Each installed binary
+matched the corresponding [candidate](#size-and-first-use) byte for byte.
+
+| Target | CLI bytes | SHA-256 |
+|---|---:|---|
+| GNU | 62,676,344 | `3575a5c34d0761664b98ef659c0460b205513bea500d63493eee86eef4e5661b` |
+| musl | 62,789,552 | `d9f4eafdb5b16d8c81ffaa6bc71e6e1d65f97728760fab5c644713c9ec9dd7e3` |
+
+Both reported 24 IDs, no native grammars and 23 direct targets.
+Repeated the [selection and recovery checks](#selection-and-recovery),
+including 23 public downloads, offline restore, private confirmations,
+mixed results, order and opt-out. Each target repeated the 64-session
+comparison and took a turn as the primary CLI in a 198-session version
+and recovery check. The responses at the size and nesting boundaries
+matched the candidate. Configuration and message rendering still worked.
+
+Keep YAML recognition only. Keep #616, plugin #197 and TOOL-008 open.
+No runtime index lookup, trust change or Talos release.

@@ -32,11 +32,17 @@
 ## Native Rust and Python options
 
 [LANG-004-E6](LANG-004-E6-rust-python-native-options.md) and
-[I438](../../iterations/I438-rust-python-native-options.md) take effect on merge
-of [#1598](https://github.com/wjhuang88/talos/pull/1598). [ADR-171](../../decisions/171-rust-python-native-options.md)
-covers native recovery for each language and existing saved choices.
-Check the CLI with neither grammar and preserve both in compatibility
-builds. Keep YAML recognition and the final matrix under #616.
+[I438](../../iterations/I438-rust-python-native-options.md#verified-merge) completed
+[#1599](https://github.com/wjhuang88/talos/pull/1599) at `cbac0d832` under
+[claim #1598](https://github.com/wjhuang88/talos/pull/1598) and [ADR-171](../../decisions/171-rust-python-native-options.md).
+The standalone CLI has no native grammars by default. Choose any of
+the [23 packages](../../reference/LANGUAGE-DOWNLOAD.md) or enable
+[individual native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Installing both 0.3.2 packages still saves 1,626,928 bytes on GNU
+and 1,638,192 on musl over the corresponding I437 builds.
+YAML remains recognition only. Keep #616 for LANG-004-F and
+the remaining [query and highlight limitations](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
+TOOL-008 remains open.
 
 ## JavaScript and TypeScript
 
@@ -47,9 +53,8 @@ builds. Keep YAML recognition and the final matrix under #616.
 GNU and musl verified separate installation, queries and recovery
 for both languages. The standalone CLI with both archives saves
 986,964 bytes on GNU and 980,820 on musl over the preceding builds.
-All 21 languages in the 0.1.0 set now have optional native grammars.
-Rust and Python remain native by default. Keep their separate
-decisions, YAML recognition and the final matrix under #616.
+After I437, all 21 languages in the 0.1.0 set had optional native
+grammars. Rust and Python were the last native defaults.
 
 ## Data and markup analysis
 
