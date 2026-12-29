@@ -309,10 +309,9 @@ impl Dialog {
                     &session.cancel,
                     || Ok(session.permit()?),
                 ) {
-                    Ok(()) => format!(
-                        "Added {name} {}. Start a new session to use it.",
-                        self.language.version()
-                    ),
+                    Ok(version) => {
+                        format!("Added {name} {version}. Start a new session to use it.")
+                    }
                     Err(_) => format!(
                         "Direct {name} download stopped. No selection changed. Check talos bundle list and retry with talos bundle add {name}."
                     ),
