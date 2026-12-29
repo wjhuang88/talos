@@ -5,6 +5,21 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-29 - Measure PowerShell status before adding probes
+
+- In [I434](docs/backlog/active/TOOL-034-powershell-native-pipeline.md#verified-merge),
+  merging native stderr produced a PowerShell failure even when the
+  program exited 0. Appending a successful diagnostic can hide that
+  failure. Adding a pipe to inspect the objects can change decoding.
+- Record the unmodified result first. Use separate, side-effect-free
+  fixtures for raw bytes, status and object types. Never replay a user's
+  command to obtain these measurements.
+- The first isolation fixture read 437 before the UTF-8 child started.
+  A hidden launcher alone did not establish the attached path.
+  The [Windows tests](crates/talos-tools/src/process_boundary/native_pipeline.rs)
+  check the window handle and sample the shared code page in fresh shells.
+  The detached matrix runs independently.
+
 ## 2026-12-29 - Check nested parsers separately from file support
 
 - In [I433](docs/iterations/I433-data-markup-languages.md#data-and-markup-queries),
@@ -658,6 +673,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Measure PowerShell status before adding probes](#2026-12-29---measure-powershell-status-before-adding-probes) (I434).
 - [Check file extensions and fence labels separately](#2026-12-29---check-file-extensions-and-fence-labels-separately) (I431).
 - [Check C and C++ language support separately](#2026-12-28---check-c-and-c-language-support-separately) (I429).
 - [Check grammar features on the shipped binary](#2026-12-28---check-grammar-features-on-the-shipped-binary) (I425).

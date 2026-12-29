@@ -22,7 +22,7 @@
 
 [TOOL-032](backlog/active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](iterations/I419-command-utf8.md) · **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. [Required reads](backlog/active/TOOL-032-windows-powershell-output.md#required-reads).
 
-[TOOL-034](backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Review / Claimed. [I434](iterations/I434-powershell-native-pipeline.md) · Claim #1584. Opt-in UTF-8 native decoding and PowerShell status await Windows CI. [Required reads](backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
+[TOOL-034](backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Complete / Closed. [I434](iterations/I434-powershell-native-pipeline.md) · Windows PowerShell native UTF-8 and shell status verified in [#1591](https://github.com/wjhuang88/talos/pull/1591) at `f3a87ddfe`. [Required reads](backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
 
 [TOOL-033](backlog/active/TOOL-033-utf8-capture-boundaries.md) / [#1517](https://github.com/wjhuang88/talos/issues/1517) · UTF-8 at shell and exec capture boundaries. [I419](iterations/I419-command-utf8.md) · **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. [Required reads](backlog/active/TOOL-033-utf8-capture-boundaries.md#required-reads).
 
