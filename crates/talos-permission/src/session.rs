@@ -243,6 +243,14 @@ impl PermissionSessionState {
         request: &PermissionRequest<'_>,
         context: &PermissionContext,
     ) -> Result<crate::GrantPreview, GrantError> {
+        Ok(self.try_once_proposal(request, context)?.preview)
+    }
+
+    fn try_once_proposal(
+        &self,
+        request: &PermissionRequest<'_>,
+        context: &PermissionContext,
+    ) -> Result<ProposedGrant, GrantError> {
         let state = self.try_lock_state()?;
         if matches!(
             evaluate_locked(&state, request, context)?.decision(),
@@ -250,7 +258,7 @@ impl PermissionSessionState {
         ) {
             return Err(GrantError::AdmissionInvalidated);
         }
-        Ok(compile_proposal(
+        compile_proposal(
             request,
             state.engine.workspace_root(),
             GrantScope::Once,
@@ -260,8 +268,7 @@ impl PermissionSessionState {
                 mode: context.mode(),
                 interaction: context.interaction(),
             },
-        )?
-        .preview)
+        )
     }
 
     fn lock_state(&self) -> Result<MutexGuard<'_, State>, GrantError> {
@@ -909,6 +916,85 @@ fn admit_locked(
         .map_err(|_| GrantError::AdmissionInvalidated)
 }
 
+/// Single-use correlation state held by the host while awaiting a HumanOnce reply.
+/// Never send this object to the responder. Its ID is public correlation data,
+/// not evidence of human input. Neither creation nor validation grants authority.
+#[must_use]
+pub struct HumanOnceChallenge {
+    proposal: ProposedGrant,
+    profile: Vec<ToolPermissionFacet>,
+    plan: talos_core::tool::PreparedPlanIdentity,
+    deadline: std::time::Instant,
+}
+
+impl HumanOnceChallenge {
+    /// Captures the current permission fence and the caller's existing absolute deadline.
+    /// The host must separately bind and display the complete command evidence.
+    pub fn begin(
+        session: &PermissionSessionState,
+        request: &PermissionRequest<'_>,
+        context: &PermissionContext,
+        plan: &talos_core::tool::PreparedPlanIdentity,
+        deadline: std::time::Instant,
+    ) -> Result<Self, GrantError> {
+        if !plan.requires_human_once()
+            || context.interaction() != crate::InteractionCapability::Available
+            || matches!(
+                context.mode(),
+                crate::PermissionMode::ReadOnly | crate::PermissionMode::Headless
+            )
+            || std::time::Instant::now() >= deadline
+        {
+            return Err(GrantError::AdmissionInvalidated);
+        }
+        let proposal = session.try_once_proposal(request, context)?;
+        let profile = request.facets().to_vec();
+        if std::time::Instant::now() >= deadline {
+            return Err(GrantError::AdmissionInvalidated);
+        }
+        Ok(Self {
+            proposal,
+            profile,
+            plan: plan.clone(),
+            deadline,
+        })
+    }
+
+    /// Fresh identifier even when the same plan is presented again.
+    pub fn request_id(&self) -> Uuid {
+        self.proposal.request_id
+    }
+
+    /// Consumes the challenge on success or failure. Only checks correlation
+    /// and freshness. This does not authenticate the responder or admit a tool.
+    pub fn check_reply(
+        self,
+        response_id: Uuid,
+        session: &PermissionSessionState,
+        request: &PermissionRequest<'_>,
+        context: &PermissionContext,
+        plan: &talos_core::tool::PreparedPlanIdentity,
+    ) -> Result<(), GrantError> {
+        if self.request_id() != response_id
+            || !self.plan.same_plan(plan)
+            || self.profile != request.facets()
+            || std::time::Instant::now() >= self.deadline
+        {
+            return Err(GrantError::StaleApproval);
+        }
+        let state = session.try_lock_state()?;
+        validate_proposal(&state, &self.proposal, request, context)?;
+        if matches!(
+            evaluate_locked(&state, request, context)?.decision(),
+            PermissionDecision::Deny(_)
+        ) || std::time::Instant::now() >= self.deadline
+        {
+            return Err(GrantError::StaleApproval);
+        }
+        Ok(())
+    }
+}
+
 /// Non-clone authority waiting at the official tool admission fence.
 pub struct PendingInvocation {
     session_id: PermissionSessionId,
@@ -1303,6 +1389,126 @@ mod tests {
         assert!(
             admit()
                 .consume_for(&PermissionRequest::native("git_pull", &facets, &input))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn i363_reply_is_bound_to_the_original_challenge_and_permission_fence() {
+        use talos_core::tool::PreparedPlanIdentity;
+        let state = PermissionSessionState::new(PermissionEngine::new());
+        let ctx = context();
+        let input = json!({"id": 1});
+        let facets = [ToolPermissionFacet::new(ToolNature::Read)];
+        let request = PermissionRequest::native("read", &facets, &input);
+        let plan = PreparedPlanIdentity::new_human_once();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let issue = || {
+            let challenge = HumanOnceChallenge::begin(&state, &request, &ctx, &plan, deadline)
+                .expect("challenge");
+            let id = challenge.request_id();
+            (challenge, id)
+        };
+        let (first, id) = issue();
+        let (second, other_id) = issue();
+        assert_ne!(id, other_id);
+        assert!(
+            second
+                .check_reply(id, &state, &request, &ctx, &plan)
+                .is_err()
+        );
+        first
+            .check_reply(id, &state, &request, &ctx, &plan.clone())
+            .expect("matching reply");
+        assert_eq!(state.grant_count().expect("store"), 0);
+
+        let (reply, id) = issue();
+        assert!(
+            reply
+                .check_reply(
+                    id,
+                    &state,
+                    &request,
+                    &ctx,
+                    &PreparedPlanIdentity::new_human_once()
+                )
+                .is_err()
+        );
+        let (reply, id) = issue();
+        let other = PermissionSessionState::new(PermissionEngine::new());
+        assert!(
+            reply
+                .check_reply(id, &other, &request, &ctx, &plan)
+                .is_err()
+        );
+        let (reply, id) = issue();
+        let changed = json!({"id": 2});
+        let changed_request = PermissionRequest::native("read", &facets, &changed);
+        assert!(
+            reply
+                .check_reply(id, &state, &changed_request, &ctx, &plan)
+                .is_err()
+        );
+        let (reply, id) = issue();
+        let changed = [ToolPermissionFacet::new(ToolNature::Read).with_description("changed")];
+        let changed_request = PermissionRequest::native("read", &changed, &input);
+        assert!(
+            reply
+                .check_reply(id, &state, &changed_request, &ctx, &plan)
+                .is_err()
+        );
+        let (mut reply, id) = issue();
+        reply.deadline = std::time::Instant::now();
+        assert!(
+            reply
+                .check_reply(id, &state, &request, &ctx, &plan)
+                .is_err()
+        );
+        let (reply, id) = issue();
+        state.invalidate_pending().expect("reset");
+        assert!(
+            reply
+                .check_reply(id, &state, &request, &ctx, &plan)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn i363_challenge_rejects_missing_interaction_expiry_and_deny() {
+        use talos_core::tool::PreparedPlanIdentity;
+        let state = PermissionSessionState::new(PermissionEngine::new());
+        let ctx = context();
+        let input = json!({});
+        let facets = [ToolPermissionFacet::new(ToolNature::Read)];
+        let request = PermissionRequest::native("read", &facets, &input);
+        let plan = PreparedPlanIdentity::new_human_once();
+        let now = std::time::Instant::now();
+        let deadline = now + std::time::Duration::from_secs(30);
+        let begin = |context, identity, until| {
+            HumanOnceChallenge::begin(&state, &request, context, identity, until)
+        };
+        assert!(begin(&ctx, &plan, now).is_err());
+        let ordinary = PreparedPlanIdentity::new();
+        assert!(begin(&ctx, &ordinary, deadline).is_err());
+        let unavailable =
+            PermissionContext::new(ctx.mode(), crate::InteractionCapability::Unavailable);
+        assert!(begin(&unavailable, &plan, deadline).is_err());
+        let challenge = begin(&ctx, &plan, deadline).expect("challenge");
+        let id = challenge.request_id();
+        state
+            .lock_state()
+            .expect("state")
+            .engine
+            .add_rule(crate::PermissionRule::new_nature(
+                ToolNature::Read,
+                None,
+                None,
+                PermissionDecision::Deny("blocked".into()),
+            ));
+        assert!(begin(&ctx, &plan, deadline).is_err());
+        assert!(
+            challenge
+                .check_reply(id, &state, &request, &ctx, &plan)
                 .is_err()
         );
     }
