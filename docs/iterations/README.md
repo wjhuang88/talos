@@ -6,6 +6,8 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
+[I432](I432-rust-python-releases.md) · [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1578](https://github.com/wjhuang88/talos/pull/1578) for Rust and Python release installation and recovery. [Required reads](../backlog/active/LANG-004-E3-rust-python-releases.md#required-reads).
+
 [I431](I431-script-languages.md) · [LANG-004-E2](../backlog/active/LANG-004-E2-script-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Bash, PowerShell, Lua, PHP and Ruby via [#1576](https://github.com/wjhuang88/talos/pull/1576) at `f24ebd2f1` under claim #1572. [Required reads](../backlog/active/LANG-004-E2-script-languages.md#required-reads).
 
 [I429](I429-compiled-languages.md) · [LANG-004-E1](../backlog/active/LANG-004-E1-compiled-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for C, C++, Java, Kotlin, C#, Dart and Swift via [#1567](https://github.com/wjhuang88/talos/pull/1567) at `07a4fa3e5` under claim #1565. [Host checks and recovery](I429-compiled-languages.md#verified-merge). [Required reads](../backlog/active/LANG-004-E1-compiled-languages.md#required-reads).

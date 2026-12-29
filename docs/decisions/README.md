@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [167 Rust and Python direct releases](167-rust-python-releases.md) | Accepted on merge of #1578 | [I432](../iterations/I432-rust-python-releases.md) keeps existing selections and verifies offline rollback. |
 | [166 Script language packages](166-script-languages.md) | Accepted on merge of #1572 | [I431](../iterations/I431-script-languages.md) requires comparison and recovery per language. |
 | [165 Compiled language packages](165-compiled-languages.md) | Accepted on merge of #1565 | [I429](../iterations/I429-compiled-languages.md) requires separate host and recovery checks per language. |
 | [164 Computer access for a task](164-computer-task-access.md) | Accepted on merge of #1555 | [I427](../iterations/I427-computer-tasks.md) adds opt-in task access while preserving manual approval. |
