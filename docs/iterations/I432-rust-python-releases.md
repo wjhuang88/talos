@@ -128,8 +128,10 @@ private temporary homes and an empty PATH when invoking the installed CLI.
    print, pipe, inline and RPC modes. Check dispatch traces against the
    chosen provider. Include explicit directories in both orders,
    `--no-saved-languages`, disabled and removed records, changed bytes
-   and independent removal. The upgrade script exercised 198 sessions,
-   792 operations and 680 guest dispatches per binary.
+   and independent removal. Each upgrade run exercised 198 sessions,
+   792 operations and 680 guest dispatches across three executables.
+   The primary candidate handled 144 sessions, the other libc build
+   handled 20 and the previous I431 CLI handled 34.
 4. Use the repository’s disposable signed test fixtures for separate
    Rust and Python choices. In 44 additional calls check 24 signed,
    eight direct and twelve built-in routes. Explicit `--use-language`
