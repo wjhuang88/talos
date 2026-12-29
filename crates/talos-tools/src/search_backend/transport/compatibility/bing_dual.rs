@@ -333,13 +333,9 @@ mod tests {
                 revoke_after_dns,
             };
             let budget = TransportBudget::new(Duration::from_secs(5), units, 1024).expect("budget");
-            let transport = SearchTransport::new(
-                manifest,
-                Arc::new(authority),
-                Arc::new(budget),
-                dns.clone(),
-            )
-            .expect("transport");
+            let transport =
+                SearchTransport::new(manifest, Arc::new(authority), Arc::new(budget), dns.clone())
+                    .expect("transport");
             assert!(matches!(
                 plan.execute(&transport).await,
                 Err(CompatibilityError::Transport(error)) if error == expected
