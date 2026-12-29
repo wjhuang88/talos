@@ -1,9 +1,10 @@
 # Language Provider Distribution Matrix
 
-The standalone CLI recognizes 24 language IDs. Its current source build has
-10 built-in grammars. Go, C, C++, Java, Kotlin, C#, Dart, Swift, Bash,
-PowerShell, Lua, PHP and Ruby are available as [separate packages](LANGUAGE-DOWNLOAD.md).
-YAML has extension recognition only. Check the binary before choosing a provider.
+The current standalone CLI recognizes 24 language IDs. It includes native
+grammars for Rust, Python, JavaScript and TypeScript. For 19 other languages,
+[install individual packages](LANGUAGE-DOWNLOAD.md) or enable the corresponding
+[native switches](#native-compatibility). YAML has extension recognition only.
+Check the binary before choosing a provider.
 
 ## Historical fixture
 
@@ -39,7 +40,7 @@ installation evidence and `/plugins` in a running TUI for the current session.
 | `aliases` | Additional names accepted by `LanguageId::parse`. For example, `.PY` normalizes to `python`, while `h` remains a distinct ID. Use canonical names for fences and provider declarations. |
 | `grammar_available` | A direct lookup succeeded in this build. A recognized extension alone does not imply a built-in grammar. |
 | `builtin_operations` | Operations the built-in can attempt. Highlighting may return plain text. Symbol, import, definition and reference results are syntax candidates and can be empty. They cannot establish compiler-level resolution. |
-| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include 13 packages at 0.1.0 and Rust and Python at 0.3.2. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
+| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include 19 packages at 0.1.0 and Rust and Python at 0.3.2. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
 
 The JSON object has `schema_version: 1`, `scope: "build"`, `operation_semantics: "attempt_only"`
 and a `languages` array sorted by canonical ID. The text report shows each ID after the
@@ -49,7 +50,7 @@ declare other canonical IDs. This list neither selects a provider nor requests a
 Use [`/language` with a download name](LANGUAGE-DOWNLOAD.md#ask-in-the-tui) to compare
 the actual session assignment with local installation evidence. A provider under a different
 ID still owns the language after a failed call. A stopped provider requires a new session.
-With no assignment, the panel reports built-in support. It can also offer a direct GitHub Release in a clean default profile.
+With no assignment, the panel reports whether built-in support is available. It can also offer a direct GitHub Release in a clean default profile.
 
 ## Native compatibility
 
@@ -64,10 +65,16 @@ cargo build --locked --release -p talos-cli --features builtin-c,builtin-cpp
 
 The switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
 `builtin-kotlin`, `builtin-c-sharp`, `builtin-dart`, `builtin-swift`,
-`builtin-bash`, `builtin-powershell`, `builtin-lua`, `builtin-php` and
-`builtin-ruby`.
+`builtin-bash`, `builtin-powershell`, `builtin-lua`, `builtin-php`,
+`builtin-ruby`, `builtin-json`, `builtin-toml`, `builtin-sql`, `builtin-html`,
+`builtin-css` and `builtin-markdown`.
+
 C++ uses some of C’s highlighting queries, but `builtin-cpp` only
 enables C++ parsing. A project with `.h` and `.hpp` files needs both switches.
+Arborium builds extra parsers for embedded content. For example,
+`builtin-markdown` also compiles HTML and TOML. To analyze standalone
+`.html` and `.toml` files, enable their own switches or install their packages.
+
 A selected provider takes priority over its built-in grammar.
 To return to the native parser, remove that selection and start a new
 session. For a single run without saved choices, pass `--no-saved-languages`
@@ -75,7 +82,7 @@ and omit explicit plugin and language arguments.
 
 | Host | Behavior without an external selection |
 |---|---|
-| Standalone CLI and its TUI | 10 built-in grammars plus any individual switches you specify. |
+| Standalone CLI and its TUI | Four built-in grammars plus any individual switches you specify. |
 | Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | All 23 native grammars. The CLI profile grants no permission to these hosts. |
 | CLI built with Desktop, including `cargo build --locked --workspace` | Cargo combines features. Build the CLI separately to reproduce the standalone configuration. |
 
@@ -84,8 +91,9 @@ Enable individual switches on that dependency or use `builtin-compat` for all 23
 This also applies when `talos-tools` or `talos-plugin` enables code intelligence.
 The default SDK does not opt into these grammars.
 See [ADR-163](../decisions/163-go-language-distribution.md),
-[ADR-165](../decisions/165-compiled-languages.md) and
-[ADR-166](../decisions/166-script-languages.md).
+[ADR-165](../decisions/165-compiled-languages.md),
+[ADR-166](../decisions/166-script-languages.md) and
+[ADR-168](../decisions/168-data-markup-languages.md).
 
 ### Limits of the direct packages
 
@@ -111,6 +119,15 @@ Ruby still found two references to a method. Lua and PHP found the function
 and its references. PHP also listed the import. A successful empty result
 produces no omission notice.
 
+In the [data and markup samples](../iterations/I433-data-markup-languages.md#data-and-markup-queries),
+both providers listed an SQL column and found two references to the table.
+CSS reported a class reference and two entries for one import. JSON, TOML,
+HTML and Markdown returned empty results for all four queries. HTML scripts
+and styles and Markdown fences can lose highlighting inside the host document.
+Even a successful lookup can miss a definition. With 145 nested Markdown
+block quotes, the guest reported an unavailable outline and a successful
+empty definition lookup for the same input.
+
 ## Go builds
 
 To restore native Go, run `cargo build --locked -p talos-cli --features builtin-go`
@@ -120,7 +137,7 @@ build. An installation leaves the build report unchanged.
 
 ## Installed languages
 
-For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. Rust and Python still have native grammars in the standalone CLI. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 15 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. Rust and Python still have native grammars in the standalone CLI. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 21 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
 
 ### Saved signed packages
 

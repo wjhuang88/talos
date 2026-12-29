@@ -1,6 +1,6 @@
 //! The direct release pins are independent of the signed catalog.
 //! The 0.1.0 entries come from talos-plugins at 7535cd755,
-//! docs/releases/languages-0.1.0.json (ADR-163, ADR-165 and ADR-166).
+//! docs/releases/languages-0.1.0.json (ADR-163, ADR-165, ADR-166 and ADR-168).
 //! Rust and Python follow languages-0.3.2.json at 10127a8a5 (ADR-167).
 
 use super::{Language, Result};
@@ -40,6 +40,18 @@ pub enum DirectLanguage {
     Php,
     /// The Ruby release.
     Ruby,
+    /// The JSON release.
+    Json,
+    /// The TOML release.
+    Toml,
+    /// The SQL release.
+    Sql,
+    /// The HTML release.
+    Html,
+    /// The CSS release.
+    Css,
+    /// The Markdown release.
+    Markdown,
 }
 
 impl From<Language> for DirectLanguage {
@@ -101,6 +113,12 @@ impl DirectLanguage {
         Self::Lua,
         Self::Php,
         Self::Ruby,
+        Self::Json,
+        Self::Toml,
+        Self::Sql,
+        Self::Html,
+        Self::Css,
+        Self::Markdown,
     ];
 
     const fn release(self) -> Release {
@@ -253,6 +271,66 @@ impl DirectLanguage {
                 Some((
                     "sha256:639b4b980acc6e367a2f9e7302c3094a45a45a8672383a5b5827d3d224846c1b",
                     3_312_816,
+                )),
+            ),
+            Self::Json => package!(
+                "json",
+                "0.1.0",
+                "818a7fcd2abe1a189e746becc2ee5311c1978addde69bcf0f969041927202f3f",
+                361_877,
+                Some((
+                    "sha256:c66538435999138e6d72c8dcf502a98e489bb62bbf1d68ce07c6e7b4022d9322",
+                    1_187_294,
+                )),
+            ),
+            Self::Toml => package!(
+                "toml",
+                "0.1.0",
+                "bb54744442052262f9b937414f0a6feaebdbfa9c5fbbd86356148976daedc85c",
+                366_731,
+                Some((
+                    "sha256:d0c7be152e2b9218d3d360b9f7a02cd37a9ea3ec2791dc09e00541f5bdd3214e",
+                    1_206_723,
+                )),
+            ),
+            Self::Sql => package!(
+                "sql",
+                "0.1.0",
+                "61cff60df2147387d7280cb43798d3ef25b205b53b28f7815bc1f4d16076d80b",
+                882_688,
+                Some((
+                    "sha256:c0f4b78f2d6e26cebf98278bce4ada5e731b06693821af2a6e2cad7e61639b6a",
+                    10_886_188,
+                )),
+            ),
+            Self::Html => package!(
+                "html",
+                "0.1.0",
+                "75fdb7044bcddc9dd9d9d126ffc6c3837f67c2c8c1f642be9282375e3555efc7",
+                366_437,
+                Some((
+                    "sha256:3881cec62b41630d09148db1a19b33d63cbb35fd8e368c71ff41c917b164c6f6",
+                    1_201_608,
+                )),
+            ),
+            Self::Css => package!(
+                "css",
+                "0.1.0",
+                "3d206bb3b9ab890da83915f04eda833f86aa66e327e1125c60dfaf2dafccd79a",
+                377_761,
+                Some((
+                    "sha256:9d08a927287443e53f9053babf81d296babaf5504883c1470751b03799915066",
+                    1_327_961,
+                )),
+            ),
+            Self::Markdown => package!(
+                "markdown",
+                "0.1.0",
+                "ba4ed688ffa125df0f3d0218fea181fab9a443344064d12fdc6aa256e39df7a6",
+                409_293,
+                Some((
+                    "sha256:059c5ce5c555a98445d40731308a5f8647970805f793750727316089745962c9",
+                    1_595_029,
                 )),
             ),
         }

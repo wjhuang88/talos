@@ -81,6 +81,12 @@ fn expects_grammar(id: &str) -> bool {
         "lua" => cfg!(feature = "builtin-lua"),
         "php" => cfg!(feature = "builtin-php"),
         "ruby" => cfg!(feature = "builtin-ruby"),
+        "json" => cfg!(feature = "builtin-json"),
+        "toml" => cfg!(feature = "builtin-toml"),
+        "sql" => cfg!(feature = "builtin-sql"),
+        "html" => cfg!(feature = "builtin-html"),
+        "css" => cfg!(feature = "builtin-css"),
+        "markdown" => cfg!(feature = "builtin-markdown"),
         _ => true,
     }
 }
@@ -160,6 +166,11 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         ("php", "<?php function sample() { return 42; }\nsample();\n"),
         ("ruby", "def sample\n  42\nend\nsample\n"),
         ("json", r#"{"sample":true}"#),
+        ("toml", "sample = 42\n"),
+        ("sql", "CREATE TABLE items (sample INT);\n"),
+        ("html", "<p>sample</p>"),
+        ("css", ".sample { color: teal; }"),
+        ("markdown", "# sample\n"),
         ("yaml", "sample: true\n"),
     ] {
         let lang = LanguageId::parse(id).expect("language");
@@ -180,9 +191,24 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         assert!(matches!(highlights, HighlightResult::Spans(_)));
         let outline = symbols.expect("outline");
         assert!(imports.is_ok() && refs.is_ok());
-        if matches!(
+        if id == "sql" {
+            assert_eq!(outline.len(), 1);
+            assert_eq!(outline[0].name, "sample");
+        } else if matches!(
             id,
-            "json" | "c" | "cpp" | "kotlin" | "dart" | "swift" | "bash" | "powershell" | "ruby"
+            "json"
+                | "toml"
+                | "html"
+                | "css"
+                | "markdown"
+                | "c"
+                | "cpp"
+                | "kotlin"
+                | "dart"
+                | "swift"
+                | "bash"
+                | "powershell"
+                | "ruby"
         ) {
             assert!(outline.is_empty() && def.is_none(), "{id}");
         } else {

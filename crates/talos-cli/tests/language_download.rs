@@ -112,6 +112,13 @@ fn help_and_invalid_download_do_not_bootstrap_or_echo_the_source() {
         "PowerShell",
         "PHP",
         "rb",
+        "JSON",
+        ".toml",
+        "SQL",
+        "htm",
+        "CSS",
+        "md",
+        "talos-language-markdown",
     ] {
         for action in ["add", "remove"] {
             let rejected = run(&["bundle", action, name]);
@@ -138,6 +145,12 @@ const DIRECT_RELEASES: &[&str] = &[
     "lua",
     "php",
     "ruby",
+    "json",
+    "toml",
+    "sql",
+    "html",
+    "css",
+    "markdown",
 ];
 
 #[test]

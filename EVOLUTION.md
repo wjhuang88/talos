@@ -5,6 +5,20 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-29 - Check nested parsers separately from file support
+
+- In [I433](docs/iterations/I433-data-markup-languages.md#data-and-markup-queries),
+  a dependency check treated a compiled parser as a registered language.
+  Enabling Markdown also compiles HTML, TOML, CSS and YAML, even when
+  those languages have no separate provider in the CLI.
+- Compare the `lang-*` features on Arborium itself with the executable’s
+  `diagnostics languages` report. Exercise both an embedded fragment
+  and the same language in its own file. A successful symbol lookup
+  says nothing about the accuracy of embedded highlights.
+- The [language identity checks](crates/talos-text/tests/language_identity.rs)
+  compare actual registration with the requested switches. Run them with
+  `builtin-markdown` alone and with `builtin-compat`.
+
 ## 2026-12-29 - Check file extensions and fence labels separately
 
 - In [I431](docs/iterations/I431-script-languages.md#script-queries),
