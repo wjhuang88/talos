@@ -1,6 +1,6 @@
 # I437 Choose JavaScript and TypeScript analysis
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-29
 
 [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md)
@@ -171,3 +171,119 @@ unchanged. The SDK retained both native grammars.
 Three `cargo xwin check --locked --tests` runs for
 `x86_64-pc-windows-msvc` covered the five affected crates and the runtime, CLI acceptance features and the full set of CLI switches.
 Native Windows execution belongs to CI.
+
+### Installed behavior
+
+Built on x86-64 Linux with Rust 1.99.0 and `--locked`. The baseline
+is `f3a87ddfe`. The GNU `cargo build --locked --release -p talos-cli --bin talos`
+output matched the `--no-default-features` build and a separate
+`cargo install --offline --locked --path crates/talos-cli --bin talos`
+using the same target directory. Cargo warned about the existing
+yanked `async-executor` 1.14.0. The lockfile did not change.
+The musl build used `musl-gcc` and `--target x86_64-unknown-linux-musl`.
+
+| CLI | Baseline bytes | Candidate bytes | Reduction | With both archives | Candidate SHA-256 |
+|---|---:|---:|---:|---:|---|
+| GNU | 67,139,960 | 65,270,136 | 1,869,824 | 66,152,996 | `26091d5b8a2b9af298306a729799a09361be4af9b7376ec72b29868f5cd89583` |
+| musl | 67,258,288 | 65,394,608 | 1,863,680 | 66,277,468 | `10d7a348fd72f1effd67a4d932b70dd1ed57678911c499247b05ee8b2db7d060` |
+
+Both archives total 882,860 bytes. The uncompressed modules total
+4,220,501 bytes. Direct installation keeps the archives and one
+empty lock file per ID. Excluding filesystem overhead and other
+profile data, installing both saves 986,964 bytes on GNU and
+980,820 on musl compared with each baseline. Both executables
+exceed [TOOL-008](../backlog/active/TOOL-008-tree-sitter-on-demand.md)'s 35 MB target.
+
+For each target, ran 40 sessions with a loopback model in temporary
+profiles with up to 23 direct selections. The
+candidate ran 36 sessions with 171 tool calls and 139 symbol
+dispatches. The [I433](I433-data-markup-languages.md#verified-merge)
+host ran four with 38 calls and 21 dispatches. It used the 21
+familiar packages, retained native JavaScript and TypeScript and
+left the two additional files intact. Checked explicit order in
+both directions, opt-out, removal, exclusions, unusable files and
+repair. With no provider, each of the five extensions gave an
+explicit error on file queries. Mixed directory scans kept useful
+results with one notice counting each unavailable language.
+Repeated partial and full selection in print, inline, pipe and RPC.
+
+Each target installed all 23 releases from GitHub. Separate offline
+runs used only loopback and local copies of the same files. Tested wrong identities and bytes, links,
+file type and access checks, writer contention, disabled packages
+and recovery without overwriting a good file on failure. Verified
+private TUI skip, retry, cancel, confirmation, mixed fences, absent
+selections and bursts. No model request was needed for installation.
+Configuration, storage and Markdown message rendering worked with
+both new guests selected and with neither selected.
+
+The first two musl online comparisons stopped at Go with the
+cancellation or timeout message. The next two reported an invalid
+or missing HTTPS response at HTML and Go respectively. In separate
+checks both baseline and candidate binaries and a direct download
+matched each digest. The cause remains unknown. A fresh musl run
+completed all 23 installs without retrying any file.
+The temporary test driver could repeat individual requests after a
+failure. It did not need to do so. Product deadlines, transport and
+validation remained unchanged. The offline runs and the GNU installation suite passed without these errors.
+
+Both targets reproduced the development-directory results for
+each language on shallow and 145-level inputs and the two
+function samples padded to 262,144 and 262,145 bytes. At the
+limit both guests answered. Above it, file queries failed and a
+directory query retained Rust results with a single omission notice.
+The two deeply nested examples returned empty outlines and misses.
+
+The JavaScript package covers `.js`, `.jsx` and `.mjs`. The
+TypeScript package covers `.ts` and `.tsx`. Each passed its own
+routing, fallback and recovery checks. Under [ADR-170](../decisions/170-javascript-typescript-languages.md)
+keep both native grammars optional in the standalone CLI.
+
+### Individual cost and recovery
+
+Ran the [installed suite](../../scripts/validate_language_plugins.sh)
+on the changed defaults. The 23 online adds, removals, local restores
+and file comparisons passed. The direct, terminal, symbol tool,
+production permission and independent lifetime tests each ran and passed.
+Also verified a GNU writer and musl reader, then the reverse, with the
+same disposable profile. Both readers exercised four queries for each
+new language and removed the two packages separately.
+
+To measure a native option, add the corresponding
+[feature](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
+to the standalone release command. For example, use
+`--features builtin-javascript`. Each single-switch build reported
+three native grammars. For each switch, queried the native sample,
+selected its local package, repeated the queries, removed the guest and
+verified native results again on restart. The two-switch release
+reported four grammars and repeated the full 40-session comparison.
+
+The native delta is the increase over the 65,270,136-byte
+GNU executable. Archive and module columns are bytes. Timing pairs
+show median milliseconds for first and repeated `list_symbols` requests.
+For each measurement, seven fresh processes used a loopback model that sent
+the request twice. The interval between model requests includes host
+and tool work as well as the guest. These local observations used
+three Cargo jobs, a 350% CPU quota and a 12 GiB memory limit. They
+do not predict interactive latency on another machine.
+
+| Language | Native delta | Archive | WASM | Both native | One installed | Both installed |
+|---|---:|---:|---:|---:|---:|---:|
+| JavaScript | 420,864 | 403,965 | 1,592,541 | 2.7 / 2.2 | 384.8 / 2.8 | 385.4 / 2.7 |
+| TypeScript | 1,451,264 | 478,895 | 2,627,960 | 2.7 / 2.2 | 384.0 / 2.7 | 382.9 / 3.0 |
+
+The combined build measured 67,135,224 bytes, a
+1,865,088-byte increase. Shared dependencies
+and linking make the individual deltas nonadditive. Median wall times
+for seven `--mock --no-context --no-init --print trial` runs were
+109.5 ms for the baseline build, 98.8 ms for the standalone
+candidate, 102.7 ms with both switches and 152.5 ms
+with both packages selected. The mock runs made no guest calls.
+
+### Resume and remaining checks
+
+Repeat `./scripts/release_preflight.sh` on the reviewed candidate and
+check CI on its exact revision. Recheck shared ownership and the merge
+tree before the delegated decision. Install the verified main commit
+on both targets and repeat the release and offline exercises. Keep the
+parent open for Rust, Python, YAML and the final matrix. No Talos
+tag or plugin publication belongs to this change.
