@@ -1,4 +1,4 @@
-//! One versioned GitHub Release asset per language (ADR-153).
+//! Direct GitHub Releases and offline recovery (ADR-153 and ADR-167).
 //! A TBND is self-contained. Its structural checks cannot identify a publisher.
 
 #[cfg(all(test, feature = "plugin-acceptance"))]
@@ -9,7 +9,6 @@ mod tests;
 
 use super::{ResolutionLimits, requests, transport::Client};
 use anyhow::{Context, Result, ensure};
-use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{ErrorKind, Read, Write},
@@ -20,8 +19,6 @@ use talos_plugin::{archive::PortableArchive, signed::policy};
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use provider::Binding;
-#[cfg(test)]
-const VERSION: &str = Language::Rust.version();
 pub(super) const NOTICE: &str = "GitHub Releases, no publisher verification. The isolated WASM guest can process matching source code in future CLI and TUI sessions.";
 
 pub(super) fn directory() -> Result<PathBuf> {
@@ -187,28 +184,32 @@ pub(crate) struct Package {
     wasm: Vec<u8>,
 }
 
-fn decode(language: Language, bytes: &[u8]) -> Result<Package> {
-    // Check the exact public releases before decompressing, including on
-    // restart. Keep the previews' existing version and admission rules.
-    let module = language.module_pin();
-    if module.is_some() {
-        let (file, size) = language.asset();
-        let (digest, _) = file.split_once('.').context("missing archive pin")?;
-        ensure!(
-            bytes.len() == size && hex::encode(Sha256::digest(bytes)) == digest,
-            "expected the pinned {} {} archive",
-            language.name(),
-            language.version()
-        );
-    }
-    let archive =
-        PortableArchive::read(bytes).map_err(|_| anyhow::anyhow!("invalid portable TBND"))?;
+enum Install {
+    Download,
+    Restore,
+}
+
+fn decode(language: Language, bytes: &[u8], install: Option<Install>) -> Result<Package> {
+    let pin = language.pinned_version(bytes);
+    let version = match (pin, install) {
+        (Some(v), Some(Install::Download)) if v != language.version() => {
+            anyhow::bail!("wrong release version")
+        }
+        (Some(v), _) => v,
+        // Only an existing profile can contain an unpinned preview. Check
+        // the previous version before decompressing any guest.
+        (None, None) if matches!(language, Language::Rust | Language::Python) => "0.3.0",
+        _ => anyhow::bail!("expected a pinned {} archive", language.name()),
+    };
+    let archive = PortableArchive::read_version(bytes, version)
+        .map_err(|_| anyhow::anyhow!("invalid portable TBND or unexpected version"))?;
     let guest = archive.release_guest()?;
     ensure!(
         archive.id() == language.id() && guest.language == language.name(),
         "unexpected language package"
     );
-    if let Some((digest, size)) = module {
+    if pin.is_some() {
+        let (digest, size) = language.module_pin().context("missing module pin")?;
         ensure!(
             guest.bytes.len() == size && guest.digest == digest,
             "unexpected {} module",
@@ -216,12 +217,12 @@ fn decode(language: Language, bytes: &[u8]) -> Result<Package> {
         );
     }
     Ok(Package {
-        version: archive.version().to_owned(),
+        version: version.to_owned(),
         wasm: guest.bytes.to_vec(),
     })
 }
 
-fn read(dir: &Path, language: Language, version: &str) -> Result<Option<Package>> {
+fn read(dir: &Path, language: Language) -> Result<Option<Package>> {
     if !check_dir(dir, false)? {
         return Ok(None);
     }
@@ -230,9 +231,7 @@ fn read(dir: &Path, language: Language, version: &str) -> Result<Option<Package>
         return Ok(None);
     };
     let bytes = read_bytes(&target, info, language.asset().1)?;
-    let package = decode(language, &bytes)?;
-    ensure!(package.version == version, "unexpected installed version");
-    Ok(Some(package))
+    decode(language, &bytes, None).map(Some)
 }
 
 fn read_bytes(path: &Path, info: fs::Metadata, limit: usize) -> Result<Vec<u8>> {
@@ -279,11 +278,7 @@ pub(super) fn restore(
     language: Language,
     from: &Path,
     cancel: &CancellationToken,
-) -> Result<()> {
-    ensure!(
-        language.module_pin().is_some(),
-        "--from-file requires a pinned language release"
-    );
+) -> Result<String> {
     // Reject remote Windows device paths and alternate streams before I/O.
     #[cfg(windows)]
     for part in from.components() {
@@ -308,7 +303,7 @@ pub(super) fn restore(
     install(
         dir,
         language,
-        language.version(),
+        Install::Restore,
         || {
             let info = metadata(from)?.context("missing local language archive")?;
             read_bytes(from, info, language.asset().1)
@@ -319,7 +314,7 @@ pub(super) fn restore(
 
 pub(crate) fn inventory(dir: &Path) -> impl Iterator<Item = (Language, Result<Package>)> + '_ {
     Language::ALL.iter().copied().filter_map(|language| {
-        read(dir, language, language.version())
+        read(dir, language)
             .transpose()
             .map(|package| (language, package))
     })
@@ -331,7 +326,7 @@ pub(super) fn add<G>(
     mut client: Client,
     cancel: &CancellationToken,
     permit: impl FnOnce() -> Result<G>,
-) -> Result<()> {
+) -> Result<String> {
     let version = language.version();
     let base = language.github_base(version)?;
     client.configure((&base, None), language, version)?;
@@ -341,7 +336,7 @@ pub(super) fn add<G>(
     install(
         dir,
         language,
-        version,
+        Install::Download,
         || {
             let bytes =
                 fetch(&base, &format!("targets/{name}"), size)?.context("missing release asset")?;
@@ -364,10 +359,10 @@ pub(super) fn add<G>(
 fn install<G>(
     dir: &Path,
     language: Language,
-    version: &str,
+    source: Install,
     fetch: impl FnOnce() -> Result<Vec<u8>>,
     permit: impl FnOnce() -> Result<G>,
-) -> Result<()> {
+) -> Result<String> {
     ensure!(check_dir(dir, true)?, "language directory unavailable");
     let _lock = writer(dir, language)?;
     let target = path(dir, language);
@@ -377,15 +372,12 @@ fn install<G>(
     );
     enabled(dir, language)?;
     let bytes = fetch()?;
-    ensure!(
-        decode(language, &bytes)?.version == version,
-        "wrong release version"
-    );
+    let version = decode(language, &bytes, Some(source))?.version;
     let mut temp = tempfile::NamedTempFile::new_in(dir)?;
     temp.write_all(&bytes)?;
     temp.as_file().sync_all()?;
     enabled(dir, language)?;
     let _guard = permit()?;
     temp.persist(target).map_err(|e| e.error)?;
-    Ok(())
+    Ok(version)
 }

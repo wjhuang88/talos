@@ -2,7 +2,7 @@
 
 ## Add a GitHub Release
 
-[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) has the 13 grammars in the table built in and supports direct installation of Rust and Python only.
+[Build the current CLI separately](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility). Run `talos diagnostics languages` and check the Download ID column. For example, `language.cpp` should name `talos-language-cpp`. [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) has the 13 grammars in the table built in and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
 
 Choose one language. Each `add` downloads one portable package. No model setup is necessary.
 
@@ -31,26 +31,49 @@ Use the exact lowercase name in the command. Choose `cpp` for C++ and `c-sharp` 
 
 For shell scripts, use `bash` for installation, `/language bash` in the TUI and `bash` on a code fence. The file extensions `.sh` and `.zsh` select Bash analysis. Fences labeled `sh` or `zsh` stay plain. Installing a language package never runs a script or grants permission to execute commands.
 
-For a preview that replaces a built-in, use `talos bundle add rust` ([Rust 0.3.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0)) or `talos bundle add python` ([Python 0.3.0](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0)).
+Rust and Python are also available as [optional 0.3.2 releases](#update-or-roll-back-rust-and-python) for `.rs` and `.py` files.
 
 **No publisher verification.** Use direct releases only if you trust the delivery source and control the local profile. A selected WASM guest can process matching source across projects. It has no host imports. Tool permissions still apply. The direct path has no signed expiry, withdrawal check or automatic update.
 
-Talos uses HTTPS, allows one bounded GitHub asset redirect, checks size, package identity, version, contents and ABI, then replaces that language’s file atomically. Every 0.1.0 release also requires the exact SHA-256 digests and lengths of the archive and module. Rust and Python retain their preview checks, so a different valid module could be supplied if the source or profile were compromised. A failed transfer or check preserves the previous file.
+Talos uses HTTPS and allows one bounded GitHub asset redirect. It checks the pinned length and SHA-256 digest of the entire package before unpacking it. It checks the package identity, version, ABI, contents and pinned WASM module length and digest before replacing one file atomically. A failed transfer, cancellation before replacement or a failed check preserves the previous file.
 
 Start a new CLI or TUI session. Talos reads the files offline and initializes each guest on its first matching call. Inspect the session with `/plugins`. Existing sessions keep their checked bytes. See [local management](LOCAL-BUNDLES.md#direct-language-downloads) for priorities, exclusions and removal.
 
 ## Restore a package offline
 
-For any 0.1.0 language above, keep a separate copy of `~/.talos/release-languages/<id>.tbnd` before removal or moving to an offline machine. You can also save the matching asset from the [pinned release list](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json). The list gives each archive URL and the sizes and SHA-256 digests of both the archive and its WASM module. Keep a private regular file without symbolic or hard links. On Unix, prevent other users from writing it. Use stable paths in directories you control.
+Keep a separate copy of `~/.talos/release-languages/<id>.tbnd` before removal or moving to an offline machine. You can also save the matching asset from the [Rust and Python table](#update-or-roll-back-rust-and-python) or the [0.1.0 release list](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json). The list gives each archive URL and the sizes and SHA-256 digests of both the archive and its WASM module. Keep a private regular file without symbolic or hard links. On Unix, prevent other users from writing it. Use stable paths in directories you control.
 
 ```sh
 talos bundle add cpp --from-file /path/to/cpp.tbnd
 talos bundle list
 ```
 
-Check that `cpp` is valid and enabled under `direct_languages`, then restart. Substitute the exact ID and file for another language. Recovery applies the same checks and exclusions as online installation. It never fetches a replacement. Rust and Python previews do not support `--from-file`.
+Check that `cpp` is valid and enabled under `direct_languages`, then restart. Substitute the exact ID and file for another language. Recovery applies the same checks and exclusions as online installation. It never fetches a replacement.
 
 To stop using C++, close affected sessions, run `talos bundle remove cpp` and restart. A standard build still recognizes the file extension. It shows plain text and reports missing analysis when no provider is available. The 0.1.0 guests accept at most 256 KiB per call. Use a [native compatibility build](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility) for larger files. Older binaries ignore unfamiliar packages. Upgrading again can reactivate the files unless you removed them or opted out.
+
+## Update or roll back Rust and Python
+
+The current standalone build includes both native grammars. To use a direct guest instead, run `talos bundle add rust` or `talos bundle add python`. Each command replaces only that language’s direct file. Use the [private TUI](#ask-in-the-tui) for a first installation. A session with a bound provider shows its status. Use the CLI to replace it.
+
+| Language | Current archive | Original preview | Bytes per version |
+|---|---|---|---:|
+| `rust` | [0.3.2](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.2/e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47.talos-language-rust-0.3.2-portable.tbnd) | [0.3.0](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd) | 535,922 |
+| `python` | [0.3.2](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.2/8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933.talos-language-python-0.3.2-portable.tbnd) | [0.3.0](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.0/fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd) | 430,942 |
+
+**Save a copy before updating.** Both versions of each language have the same file length and WASM module. The complete archive digests differ. Check the [0.3.2 manifest](https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json) and [0.3.0 record](https://github.com/wjhuang88/talos-plugins/blob/5cb96f91d93e603fd84ef476d44d6262049ab121/docs/releases/language-0.3.0.md#published-files). A CLI upgrade leaves saved files alone. A 0.3.0 file already in the profile keeps its original structural checks. A different valid guest could run if someone changes that profile. The installer accepts only the exact public archives above.
+
+To restore either version offline, use the corresponding file. These examples roll back Rust and install the current Python release independently.
+
+```sh
+talos bundle add rust --from-file /path/to/rust-0.3.0.tbnd
+talos bundle add python --from-file /path/to/python-0.3.2.tbnd
+talos bundle list
+```
+
+Check the actual version in `direct_languages` and restart. **Before switching to a CLI that only accepts 0.3.0**, use the current CLI to restore each original preview or remove the direct file with `talos bundle remove rust` or `talos bundle remove python`. A preview-only reader rejects 0.3.2 and leaves the file in place. A broken direct file also blocks the same language’s saved signed choice. Removing the file can expose that choice again. See [local management](LOCAL-BUNDLES.md#direct-language-downloads).
+
+The [signed download](#earlier-signed-downloads) still uses 0.3.0. Neither installing 0.3.2 nor restoring a file with `--from-file` changes signed selections or publisher trust.
 
 ## Restore Go offline
 
@@ -101,7 +124,7 @@ The host uses Rust libraries for transport, verification and installation. No Py
 
 ## Choose the package
 
-The signed commands below accept only Rust and Python. The 0.1.0 languages use the [direct path](#add-a-github-release).
+The signed commands below accept only Rust and Python. The 0.1.0 and 0.3.2 releases use the [direct path](#add-a-github-release).
 
 | Argument | Bundle and sole guest ID | Required capability | Portable developer preview |
 |---|---|---|---|

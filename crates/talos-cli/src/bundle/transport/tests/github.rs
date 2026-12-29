@@ -693,12 +693,12 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
     for (language, name, size) in [
         (
             Language::Rust,
-            "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd",
+            "e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47.talos-language-rust-0.3.2-portable.tbnd",
             535_922,
         ),
         (
             Language::Python,
-            "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd",
+            "8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933.talos-language-python-0.3.2-portable.tbnd",
             430_942,
         ),
         (
@@ -717,7 +717,7 @@ async fn direct_add_requests_only_the_selected_asset_and_refuses_bad_responses()
             if language == Language::Go {
                 "0.1.0"
             } else {
-                V1
+                "0.3.2"
             },
         );
         for data in [

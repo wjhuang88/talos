@@ -1,6 +1,6 @@
 # LANG-004-E3 Install and restore the Rust and Python releases
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I432](../../iterations/I432-rust-python-releases.md)
@@ -70,3 +70,16 @@ version before restarting. Keep native analysis during this transition.
    [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
    Explain old-client behavior, source exposure and recovery. Repeat
    the checks with independently installed GNU and musl builds of main.
+
+## Candidate for review on 2026-12-29
+
+Under [#1578](https://github.com/wjhuang88/talos/pull/1578),
+`e11f0532b` pins the two public versions and
+`fc5b6e5d1` implements CLI and private terminal installation,
+startup compatibility and offline rollback. Both GNU and musl passed
+the [host checks](../../iterations/I432-rust-python-releases.md#installed-candidate).
+See [how to change versions](../../reference/LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python).
+Retain the signed 0.3.0 route and both native grammars. An existing
+preview still has weaker admission than a fresh installation.
+Leave main installation, the independent review, the merge decision
+and final evidence pending under I432. Keep #616 and plugin #197 open.

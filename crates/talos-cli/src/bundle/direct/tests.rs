@@ -9,57 +9,80 @@ fn profile() -> Result<(tempfile::TempDir, PathBuf)> {
     Ok((temp, dir))
 }
 
-fn write(dir: &Path, language: Language, bytes: &[u8]) -> Result<()> {
-    install(dir, language, VERSION, || Ok(bytes.to_vec()), || Ok(()))
+const PREVIEW: &str = "0.3.0";
+
+// Seed a pre-upgrade profile without going through the new installer.
+fn existing(dir: &Path, language: Language) -> Result<Vec<u8>> {
+    check_dir(dir, true)?;
+    let bytes = language_file(language.name(), PREVIEW);
+    fs::write(path(dir, language), &bytes)?;
+    Ok(bytes)
 }
 
 #[test]
-fn replacement_validates_before_switch_and_handles_cancellation() -> Result<()> {
+fn only_existing_profiles_accept_unpinned_previews() -> Result<()> {
     let (_profile, dir) = profile()?;
-    let file = path(&dir, Rust);
-    let initial = language_file("rust", VERSION);
-    let newer = language_file("rust", "0.3.2");
     assert_eq!(inventory(&dir).count(), 0);
     remove(&dir, Rust)?;
     assert!(!dir.exists());
-    write(&dir, Rust, &initial)?;
-    let mut wrong_abi = initial.clone();
-    let pos = wrong_abi
-        .windows(7)
-        .position(|s| s == b"abi = 2")
-        .expect("manifest");
-    wrong_abi[pos + 6] = b'1';
-    for invalid in [
-        &initial[..initial.len() - 1],
-        &language_file("python", VERSION),
-        &newer,
-        &wrong_abi,
-        &language_file_with_tables("rust", VERSION, "(table 16385 funcref)"),
-        &language_file_with_tables("rust", VERSION, "(table 1 funcref) (table 1 funcref)"),
-        b"native",
-        b"",
-    ] {
-        assert!(write(&dir, Rust, invalid).is_err());
+    for language in [Rust, Python] {
+        let name = language.name();
+        let initial = existing(&dir, language)?;
+        let file = path(&dir, language);
+        let saved = read(&dir, language)?.expect("existing file");
+        assert_eq!(saved.version, PREVIEW);
+        assert_eq!(fs::read(&file)?, initial);
+        let newer = language_file(name, language.version());
+        PortableArchive::read(&newer)?.release_guest()?;
+        for bytes in [&initial, &newer] {
+            for source in [Install::Restore, Install::Download] {
+                assert!(
+                    install(
+                        &dir,
+                        language,
+                        source,
+                        || Ok(bytes.clone()),
+                        || -> Result<()> { panic!("must check pins before final approval") }
+                    )
+                    .is_err()
+                );
+                assert_eq!(fs::read(&file)?, initial);
+            }
+        }
+        let mut wrong_abi = initial.clone();
+        let pos = wrong_abi
+            .windows(7)
+            .position(|s| s == b"abi = 2")
+            .expect("manifest");
+        wrong_abi[pos + 6] = b'1';
+        for invalid in [
+            &initial[..initial.len() - 1],
+            &language_file(if language == Rust { "python" } else { "rust" }, PREVIEW),
+            &language_file(name, "0.3.1"),
+            &newer,
+            &wrong_abi,
+            &language_file_with_tables(name, PREVIEW, "(table 16385 funcref)"),
+            &language_file_with_tables(name, PREVIEW, "(table 1 funcref) (table 1 funcref)"),
+            b"native",
+            b"",
+        ] {
+            fs::write(&file, invalid)?;
+            assert!(read(&dir, language).is_err());
+            assert_eq!(fs::read(&file)?, invalid);
+        }
+        fs::write(&file, &initial)?;
+        assert!(
+            install(
+                &dir,
+                language,
+                Install::Download,
+                || anyhow::bail!("offline"),
+                || Ok(())
+            )
+            .is_err()
+        );
         assert_eq!(fs::read(&file)?, initial);
     }
-    assert!(install(&dir, Rust, VERSION, || anyhow::bail!("offline"), || Ok(())).is_err());
-    assert!(
-        install(
-            &dir,
-            Rust,
-            "0.3.2",
-            || Ok(newer.clone()),
-            || -> Result<()> { anyhow::bail!("cancelled") }
-        )
-        .is_err()
-    );
-    assert_eq!(fs::read_dir(&dir)?.count(), 2);
-    assert_eq!(fs::read(&file)?, initial);
-    install(&dir, Rust, "0.3.2", || Ok(newer.clone()), || Ok(()))?;
-    assert_eq!(fs::read(&file)?, newer);
-    assert!(read(&dir, Rust, VERSION).is_err());
-    write(&dir, Rust, &initial)?;
-    assert_eq!(fs::read(&file)?, initial);
     assert!(!dir.with_file_name("bundles").exists());
     Ok(())
 }
@@ -67,14 +90,12 @@ fn replacement_validates_before_switch_and_handles_cancellation() -> Result<()> 
 #[test]
 fn updates_are_per_language_and_sessions_own_checked_bytes() -> Result<()> {
     let (_profile, dir) = profile()?;
-    let rust = language_file("rust", VERSION);
-    let python = language_file("python", VERSION);
-    write(&dir, Rust, &rust)?;
+    existing(&dir, Rust)?;
     let busy = writer(&dir, Rust)?;
     assert!(remove(&dir, Rust).is_err());
-    assert!(write(&dir, Rust, &rust).is_err());
-    write(&dir, Python, &python)?;
-    let guest = Binding::new(Rust, read(&dir, Rust, VERSION)?.expect("installed"));
+    assert!(install(&dir, Rust, Install::Restore, || panic!("busy"), || Ok(())).is_err());
+    let python = existing(&dir, Python)?;
+    let guest = Binding::new(Rust, read(&dir, Rust)?.expect("installed"));
     let id = LanguageId::parse("rust").expect("rust");
     drop(busy);
     remove(&dir, Rust)?;
@@ -103,7 +124,7 @@ fn first_use_failure_retires_the_session_binding() {
     let guest = Binding::new(
         Rust,
         Package {
-            version: VERSION.into(),
+            version: PREVIEW.into(),
             wasm: Vec::new(),
         },
     );
@@ -119,8 +140,7 @@ fn first_use_failure_retires_the_session_binding() {
 fn operator_exclusions_are_respected_without_touching_other_records() -> Result<()> {
     let (_profile, dir) = profile()?;
     let root = dir.with_file_name("bundles");
-    let bytes = language_file("rust", VERSION);
-    write(&dir, Rust, &bytes)?;
+    existing(&dir, Rust)?;
     check_dir(&root, true)?;
     let policy = root.join("discovery.json");
     let disabled = br#"{"schema_version":1,"exclusions":{"talos-language-rust":"disabled"}}"#;
@@ -129,7 +149,16 @@ fn operator_exclusions_are_respected_without_touching_other_records() -> Result<
         fs::write(&policy, data)?;
         assert!(enabled(&dir, Rust).is_err());
         assert!(enabled(&dir, Python).is_ok());
-        assert!(install(&dir, Rust, VERSION, || panic!("no download"), || Ok(())).is_err());
+        assert!(
+            install(
+                &dir,
+                Rust,
+                Install::Download,
+                || panic!("no download"),
+                || Ok(())
+            )
+            .is_err()
+        );
         assert_eq!(fs::read(&policy)?, data);
     }
     fs::write(&policy, b"{")?;
@@ -148,12 +177,21 @@ fn unsafe_local_paths_do_not_redirect_reads_writes_or_removal() -> Result<()> {
     use std::os::unix::fs::{PermissionsExt, symlink};
     let (profile, dir) = profile()?;
     let target = profile.path().join("other");
-    let bytes = language_file("python", VERSION);
+    let bytes = language_file("python", PREVIEW);
     fs::write(&target, &bytes)?;
     check_dir(&dir, true)?;
     let reject = || {
-        assert!(read(&dir, Python, VERSION).is_err());
-        assert!(write(&dir, Python, &bytes).is_err());
+        assert!(read(&dir, Python).is_err());
+        assert!(
+            install(
+                &dir,
+                Python,
+                Install::Restore,
+                || panic!("invalid path"),
+                || Ok(())
+            )
+            .is_err()
+        );
         assert!(remove(&dir, Python).is_err());
     };
     let file = path(&dir, Python);
@@ -193,7 +231,7 @@ fn go_recovery_rejects_hard_links_to_source_target_and_lock() -> Result<()> {
         install(
             &dir,
             Language::Go,
-            "0.1.0",
+            Install::Restore,
             || panic!("no fetch"),
             || Ok(())
         )
@@ -234,9 +272,7 @@ fn go_recovery_rejects_remote_devices_and_streams_before_creating_a_store() -> R
 #[test]
 fn pinned_recovery_checks_policy_cancellation_and_writer_before_switch() -> Result<()> {
     for &language in Language::ALL {
-        if language.module_pin().is_some() {
-            check_recovery(language)?;
-        }
+        check_recovery(language)?;
     }
     Ok(())
 }
@@ -246,7 +282,7 @@ fn check_recovery(language: Language) -> Result<()> {
     let preview = language_file(language.name(), language.version());
     // A structurally valid guest with the right language and version is insufficient.
     PortableArchive::read(&preview)?.release_guest()?;
-    assert!(decode(language, &preview).is_err());
+    assert!(language.pinned_version(&preview).is_none());
     let target = path(&dir, language);
     let from = profile.path().join("copy.tbnd");
     let token = CancellationToken::new();
@@ -255,7 +291,7 @@ fn check_recovery(language: Language) -> Result<()> {
     check_dir(&dir, true)?;
     fs::write(&target, b"original")?;
     assert!(try_restore().is_err());
-    assert!(read(&dir, language, language.version()).is_err());
+    assert!(read(&dir, language).is_err());
     File::create(&from)?.set_len(language.asset().1 as u64 + 1)?;
     assert!(try_restore().is_err());
     File::create(&from)?.set_len(language.asset().1 as u64)?;
@@ -275,7 +311,7 @@ fn check_recovery(language: Language) -> Result<()> {
     for contents in [
         r#"{"schema_version":1,"exclusions":{"DIRECT_ID":"disabled"}}"#,
         r#"{"schema_version":2,"exclusions":{"DIRECT_ID":"removed"},"revisions":{"talos-language-rust":0,"talos-language-python":1}}"#,
-        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-python":1,"DIRECT_ID":0}}"#,
+        r#"{"schema_version":2,"exclusions":{},"revisions":{"talos-language-rust":0,"talos-language-python":1,"talos-language-go":0}}"#,
         "{",
     ] {
         let contents = contents.replace("DIRECT_ID", language.id());
@@ -285,7 +321,7 @@ fn check_recovery(language: Language) -> Result<()> {
             install(
                 &dir,
                 language,
-                language.version(),
+                Install::Download,
                 || panic!("no fetch"),
                 || Ok(())
             )

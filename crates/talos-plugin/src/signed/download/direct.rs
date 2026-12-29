@@ -1,6 +1,7 @@
 //! The direct release pins are independent of the signed catalog.
 //! The 0.1.0 entries come from talos-plugins at 7535cd755,
 //! docs/releases/languages-0.1.0.json (ADR-163, ADR-165 and ADR-166).
+//! Rust and Python follow languages-0.3.2.json at 10127a8a5 (ADR-167).
 
 use super::{Language, Result};
 
@@ -9,9 +10,9 @@ use super::{Language, Result};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DirectLanguage {
-    /// The Rust preview.
+    /// The Rust release.
     Rust,
-    /// The Python preview.
+    /// The Python release.
     Python,
     /// The Go release.
     Go,
@@ -106,17 +107,23 @@ impl DirectLanguage {
         match self {
             Self::Rust => package!(
                 "rust",
-                "0.3.0",
-                "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210",
+                "0.3.2",
+                "e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47",
                 535_922,
-                None,
+                Some((
+                    "sha256:9fc56d315df56ca4a26eddce40ed24ad97cfc559ef656d70070c95ba26531fd5",
+                    3_304_357,
+                )),
             ),
             Self::Python => package!(
                 "python",
-                "0.3.0",
-                "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645",
+                "0.3.2",
+                "8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933",
                 430_942,
-                None,
+                Some((
+                    "sha256:ecb167f943fb30997eff752d97341225f11021fab396c96bdcd51f9f1a1932ef",
+                    1_721_507,
+                )),
             ),
             Self::Go => package!(
                 "go",
@@ -268,9 +275,30 @@ impl DirectLanguage {
     }
 
     /// Expected `sha256:` digest and byte count of the unpacked WASM guest.
-    /// The legacy Rust and Python previews have no separate module pin.
+    /// Rust and Python 0.3.0 and 0.3.2 use identical modules.
     pub fn module_pin(self) -> Option<(&'static str, usize)> {
         self.release().module
+    }
+
+    /// Match a complete archive to a reviewed direct release, including the
+    /// original Rust and Python previews for offline recovery. A match grants
+    /// no trust. Online callers must also require [`Self::version`].
+    pub fn pinned_version(self, bytes: &[u8]) -> Option<&'static str> {
+        let (asset, len) = self.asset();
+        // The two 0.3.0 previews have the same lengths as their successors.
+        if bytes.len() != len {
+            return None;
+        }
+        let sha = super::super::digest(bytes);
+        if sha == asset.split_once('.')?.0 {
+            return Some(self.version());
+        }
+        let preview = match self {
+            Self::Rust => "c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210",
+            Self::Python => "fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645",
+            _ => return None,
+        };
+        (sha == preview).then_some("0.3.0")
     }
 
     /// Version offered by the direct installer. Never resolve a moving tag.

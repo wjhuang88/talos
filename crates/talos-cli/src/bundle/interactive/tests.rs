@@ -270,7 +270,7 @@ fn direct_offer_requires_a_separate_choice_in_the_default_profile() -> anyhow::R
             .expect("local click");
         let page = rx.blocking_recv().expect("direct choice");
         assert_eq!(page.choices, [Choice::Install]);
-        assert!(page.text.contains("https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/"));
+        assert!(page.text.contains("https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.2/"));
         assert!(
             page.text.contains("future sessions")
                 && page.text.contains("no publisher verification")
