@@ -32,11 +32,13 @@
 ## Rust and Python direct releases
 
 [LANG-004-E3](LANG-004-E3-rust-python-releases.md) and
-[I432](../../iterations/I432-rust-python-releases.md) take effect on merge
-of [#1578](https://github.com/wjhuang88/talos/pull/1578). [ADR-167](../../decisions/167-rust-python-releases.md)
-covers explicit 0.3.2 installation and recovery of either public
-version. Keep both built-in grammars during the transition. Decide
-their retirement and the other eight candidates separately.
+[I432](../../iterations/I432-rust-python-releases.md#verified-merge) completed
+[#1579](https://github.com/wjhuang88/talos/pull/1579) at `863887a25` under
+[claim #1578](https://github.com/wjhuang88/talos/pull/1578) and [ADR-167](../../decisions/167-rust-python-releases.md).
+GNU and musl verified explicit installation of Rust and Python 0.3.2,
+independent rollback to the public previews and older CLI recovery.
+Both grammars remain built in. Keep all ten outstanding native
+decisions and the final matrix under #616.
 
 ## Script language packages
 

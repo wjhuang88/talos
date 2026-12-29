@@ -1,6 +1,6 @@
 # LANG-004-E3 Install and restore the Rust and Python releases
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I432](../../iterations/I432-rust-python-releases.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E3 offer pinned Rust and Python releases with explicit upgrade and recovery |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1578 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed host acceptance and direct installation of Rust and Python under #616. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer requested host acceptance and installation for Rust and Python under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1579#issuecomment-8179927234) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1579#issuecomment-8179947428). |
+| Implementation PR | #1579 |
 | Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify both public packages and recovery on the installed merge. Leave #616 and plugin #197 open. |
+| Handoff / Release Condition | Verified explicit upgrades and offline rollback on main. Leave native retirement and the remaining matrix with #616. |
 
-Both claim and activation take effect only on the reviewed [#1578](https://github.com/wjhuang88/talos/pull/1578) merge into main.
+The claim and activation took effect when [#1578](https://github.com/wjhuang88/talos/pull/1578) merged into main.
 
 ## User outcome
 
@@ -81,5 +81,17 @@ the [host checks](../../iterations/I432-rust-python-releases.md#installed-candid
 See [how to change versions](../../reference/LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python).
 Retain the signed 0.3.0 route and both native grammars. An existing
 preview still has weaker admission than a fresh installation.
-Leave main installation, the independent review, the merge decision
-and final evidence pending under I432. Keep #616 and plugin #197 open.
+At this point the remaining gates were independent review, CI, a
+merge decision and installation on main.
+
+## Acceptance on main
+
+Completion Commit: 863887a25fa764ccb2e5eb11595481c5385616fd
+
+[Implementation #1579](https://github.com/wjhuang88/talos/pull/1579) and the
+[installed checks](../../iterations/I432-rust-python-releases.md#verified-merge)
+cover all five acceptance rows. Direct add and private confirmation
+offer 0.3.2. Offline recovery accepts either pinned public version.
+The previous CLI can read the restored preview after restart.
+Keep both native grammars until a separate distribution decision.
+Retain #616 and plugin #197.
