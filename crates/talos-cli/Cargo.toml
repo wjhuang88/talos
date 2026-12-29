@@ -27,6 +27,12 @@ builtin-powershell = ["talos-text/builtin-powershell"]
 builtin-lua = ["talos-text/builtin-lua"]
 builtin-php = ["talos-text/builtin-php"]
 builtin-ruby = ["talos-text/builtin-ruby"]
+builtin-json = ["talos-text/builtin-json"]
+builtin-toml = ["talos-text/builtin-toml"]
+builtin-sql = ["talos-text/builtin-sql"]
+builtin-html = ["talos-text/builtin-html"]
+builtin-css = ["talos-text/builtin-css"]
+builtin-markdown = ["talos-text/builtin-markdown"]
 
 [dependencies]
 talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }

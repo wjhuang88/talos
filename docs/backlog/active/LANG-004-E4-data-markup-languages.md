@@ -1,6 +1,6 @@
 # LANG-004-E4 Choose analysis for data and markup files
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I433](../../iterations/I433-data-markup-languages.md)
@@ -77,3 +77,15 @@ Talos storage and displaying Markdown messages must keep working.
    [distribution](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
    and affected API references. Install and exercise the merged GNU and
    musl CLI. Record remaining decisions under #616.
+
+## Implementation review
+
+[Host results](../../iterations/I433-data-markup-languages.md#data-and-markup-queries)
+cover individual offers, native switches, permission denial, parser
+dependencies, installation, restart and recovery. The [download guide](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release)
+lists the six packages. See [limitations](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
+for empty matches, embedded highlights and nested Markdown.
+
+Verify independent review, CI, the merge decision and both installed
+main builds before completion. Keep JavaScript, TypeScript, Rust,
+Python, YAML and the final matrix under #616.
