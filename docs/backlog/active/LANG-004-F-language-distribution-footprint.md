@@ -1,0 +1,78 @@
+# LANG-004-F Compare language builds and installed packages
+
+Status: Ready
+
+Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
+· [#616](https://github.com/wjhuang88/talos/issues/616) · [I439](../../iterations/I439-language-distribution-footprint.md)
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | LANG-004-F verify the default language distribution and measure native and installed sizes |
+| Claimed At | Not applicable |
+| Source Issue | #616 |
+| Governance Claim PR | Pending |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Governance draft only. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-30 |
+| Handoff / Release Condition | Verify the matrix, offline installation and size comparisons on main. Leave #616, plugin #197 and TOOL-008 open. |
+
+Both claim and activation take effect only on the reviewed merge into main.
+
+## User outcome
+
+Choose which language support to ship on a connected or offline machine.
+Check a standalone CLI, compare the native build options and reproduce
+the installed size of the 23 direct releases from local copies.
+
+## Required reads
+
+- [Go](LANG-004-D-go.md), the [remaining classes](LANG-004-language-provider-composition-migration-closure.md#delivery-sequence-for-616)
+  through [E6](LANG-004-E6-rust-python-native-options.md#acceptance-on-main)
+  and the [I438 handoff](https://github.com/wjhuang88/talos/issues/616#issuecomment-8199988040).
+- [Default distribution](../../decisions/076-language-provider-default-distribution-policy.md),
+  [build metadata](../../decisions/123-language-capabilities.md),
+  [direct releases](../../decisions/153-direct-releases.md) and
+  [measurement rules](../../decisions/172-language-distribution-footprint.md).
+- [0.1.0 packages](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json) from [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
+  and [0.3.2 packages](https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json) from [plugin #205](https://github.com/wjhuang88/talos-plugins/issues/205#issuecomment-8182995830).
+- [TOOL-008](TOOL-008-tree-sitter-on-demand.md) and the
+  [host checks](../../../scripts/validate_language_plugins.sh).
+
+## Acceptance
+
+1. Use `talos diagnostics languages --json` to verify 24 known IDs,
+   23 direct choices, zero default native grammars and YAML recognition
+   only. Check individual native switches, combined features, the CLI
+   with Desktop and SDK feature graphs. Distinguish transitive parsers
+   from registered grammars.
+2. Reuse the real host suite with both its online path and an explicit
+   offline directory of current packages. Check installed files,
+   versions, module lengths and totals in a disposable profile.
+   Fail on missing, wrong, damaged or old inputs. Never fetch a
+   substitute. Retain normal user rollback to 0.3.0.
+3. Compare the locked standalone release on x86-64 Linux GNU and musl
+   with no native grammars, the eight from TOOL-008 and all 23.
+   Measure each single switch on GNU. Compare default and
+   `--no-default-features`. Record the executable, native increment,
+   TBND, decoded WASM and installed bytes separately.
+4. Reconcile each original TOOL-008 criterion. Exercise default and
+   all-feature tools, a full parser control, TUI fallback and the
+   published guest fixtures. Identify exactly which tests include
+   symbol tools and native parsers. Keep any gaps open.
+5. Publish the [distribution matrix](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
+   and link it from [downloads](../../reference/LANGUAGE-DOWNLOAD.md).
+   Explain ownership, activation, offline recovery and limitations.
+   Verify the merged installations and leave both tracking issues open.
+
+## Boundaries
+
+No changes to runtime behavior, Cargo features, package pins, permissions,
+the plugin repository, trust, releases or startup. No moving index.
+Keep query and highlight limitations under the parent. Preserve TOOL-008
+as a separate owner, including its original targets.
