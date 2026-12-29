@@ -33,7 +33,7 @@ The [transport test](../../crates/talos-tools/src/search_backend/transport/proxy
 
 The separate model checks interruption before resolution, CONNECT and send without refund. Neither test establishes actual revocation between CONNECT and send. Live delegation remains NO-GO.
 
-On 2026-12-29 a focused Rust 1.99 offline harness using sources from the [I428 activation](../iterations/I428-search-proxy-budget.md) passed two transport snapshot tests, 14 dispatch tests and four tests each for the host and Kit. Changing only the temporary transport copy to charge one proxy unit failed the first spent-unit assertion (1 versus 2). Restoring the original cost passed. The harness used cached dependency versions and selected modules. Full workspace validation with the repository lockfile remains pending.
+On 2026-12-29 a focused Rust 1.99 offline harness using sources from the [I428 activation](../iterations/I428-search-proxy-budget.md) passed two transport snapshot tests, 14 dispatch tests and four tests each for the host and Kit. Changing only the temporary transport copy to charge one proxy unit failed the first spent-unit assertion (1 versus 2). Restoring the original cost passed. The harness used cached dependency versions and selected modules. [Repository CI #6396](https://github.com/wjhuang88/talos/actions/runs/52333539898) subsequently passed all 12 executed jobs for #1573.
 
 ## Repository replay
 
