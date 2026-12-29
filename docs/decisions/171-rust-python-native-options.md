@@ -1,6 +1,6 @@
 # ADR-171 Native Rust and Python options
 
-Proposed for [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md)
+Accepted on merge of [#1598](https://github.com/wjhuang88/talos/pull/1598) for [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md)
 and [I438](../iterations/I438-rust-python-native-options.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context
