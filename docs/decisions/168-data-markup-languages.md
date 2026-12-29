@@ -1,6 +1,6 @@
 # ADR-168 Separate distribution of data and markup analysis
 
-Proposed for [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md)
+Accepted on merge of [#1581](https://github.com/wjhuang88/talos/pull/1581) for [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md)
 and [I433](../iterations/I433-data-markup-languages.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context

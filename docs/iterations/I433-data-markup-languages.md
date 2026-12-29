@@ -1,6 +1,6 @@
 # I433 Choose analysis for data and markup files
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-29
 
 [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md)
@@ -11,20 +11,20 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E4 separate JSON, TOML, SQL, HTML, CSS and Markdown analysis from the standalone CLI |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-29 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Governance draft only. |
+| Governance Claim PR | #1581 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-29 |
 | Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
 
-Both claim and activation take effect only on the reviewed merge into main.
+Both claim and activation take effect only on the reviewed [#1581](https://github.com/wjhuang88/talos/pull/1581) merge into main.
 
 ## Selection
 

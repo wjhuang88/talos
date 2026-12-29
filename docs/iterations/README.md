@@ -6,6 +6,8 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
+[I433](I433-data-markup-languages.md) · [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1581](https://github.com/wjhuang88/talos/pull/1581) for JSON, TOML, SQL, HTML, CSS and Markdown. [Required reads](../backlog/active/LANG-004-E4-data-markup-languages.md#required-reads).
+
 [I432](I432-rust-python-releases.md) · [LANG-004-E3](../backlog/active/LANG-004-E3-rust-python-releases.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Rust and Python installation and recovery via [#1579](https://github.com/wjhuang88/talos/pull/1579) at `863887a25` under claim #1578. [Required reads](../backlog/active/LANG-004-E3-rust-python-releases.md#required-reads).
 
 [I431](I431-script-languages.md) · [LANG-004-E2](../backlog/active/LANG-004-E2-script-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Bash, PowerShell, Lua, PHP and Ruby via [#1576](https://github.com/wjhuang88/talos/pull/1576) at `f24ebd2f1` under claim #1572. [Required reads](../backlog/active/LANG-004-E2-script-languages.md#required-reads).
