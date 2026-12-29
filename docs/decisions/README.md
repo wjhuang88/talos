@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [172 Language distribution and size comparisons](172-language-distribution-footprint.md) | Accepted on merge of #1601 | [I439](../iterations/I439-language-distribution-footprint.md) compares native and installed language support on a common baseline. |
 | [171 Native Rust and Python options](171-rust-python-native-options.md) | Accepted on merge of #1598 | [I438](../iterations/I438-rust-python-native-options.md) checks both native switches, offline recovery and operation without built-in grammars. |
 | [170 JavaScript and TypeScript packages](170-javascript-typescript-languages.md) | Accepted on merge of #1594 | [I437](../iterations/I437-javascript-typescript-languages.md) checks separate installation, native routing and recovery for JavaScript and TypeScript. |
 | [169 Computer task actions](169-computer-actions.md) | Accepted on merge of #1590 | [I436](../iterations/I436-computer-actions.md) requires opt-in Windows action setup and separate capture and disclosure. |

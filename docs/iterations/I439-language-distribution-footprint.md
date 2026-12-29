@@ -1,6 +1,6 @@
 # I439 Verify language distribution and footprint
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-30
 > Planned objective: Compare native and optional language support after the last default grammar moved.
 > MVP deliverable: Run the installed language checks offline and compare build and package sizes.
@@ -13,20 +13,20 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-F verify the default language distribution and measure native and installed sizes |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-30 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Governance draft only. |
+| Governance Claim PR | #1601 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the language packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify the matrix, offline installation and size comparisons on main. Leave #616, plugin #197 and TOOL-008 open. |
 
-Both claim and activation take effect only on the reviewed merge into main.
+Both claim and activation take effect only on the reviewed [#1601](https://github.com/wjhuang88/talos/pull/1601) merge into main.
 
 ## Selection
 

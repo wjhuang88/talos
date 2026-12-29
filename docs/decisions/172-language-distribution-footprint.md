@@ -1,6 +1,6 @@
 # ADR-172 Language distribution and size comparisons
 
-Proposed for [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md)
+Accepted on merge of [#1601](https://github.com/wjhuang88/talos/pull/1601) for [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md)
 and [I439](../iterations/I439-language-distribution-footprint.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context
