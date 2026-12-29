@@ -137,3 +137,26 @@ The cause is unconfirmed.
 Keep both index entries. The combined tree preserves each product file.
 Resume with fresh governance, preflight, review and native CI on the
 synchronized head.
+
+### Windows fixture correction
+
+On `0993ff59f`, the [Windows run](https://github.com/wjhuang88/talos/actions/runs/52522199051/job/162496152230)
+passed the CLI round, admission, compound command, explicit exit and
+timeout checks. The first default shell in the attached fixture reported
+437 instead of 936 **before** the explicit child started. The detached
+matrix never ran. The log did not record the parent window handle.
+
+A [hidden console](../decisions/134-windows-command-console.md#i434-private-console-for-native-utf-8)
+alone did not establish that the test host would take the attached path.
+The launcher uses [GetConsoleWindow](https://learn.microsoft.com/en-us/windows/console/getconsolewindow)
+to choose that path. Separate the two tests. Only the attached fixture
+uses PowerShell `Start-Process` with hidden window and redirected files
+to request a [new console](https://learn.microsoft.com/en-us/windows/console/creation-of-a-console).
+The [PowerShell 7.1.7 implementation](https://github.com/PowerShell/PowerShell/blob/v7.1.7/src/Microsoft.PowerShell.Commands.Management/commands/management/Process.cs#L2386-L2423)
+illustrates the flags. Require a non-null window on 5.1, then a fresh
+default shell for each CP936 reading to avoid the [Framework cache](https://github.com/microsoft/referencesource/blob/main/mscorlib/system/console.cs#L594-L610).
+Fail the test if setup fails. No change to production or native inventory.
+
+Integrated the independent I433 language work from #1586 at `aeed4ed77`.
+Keep #1557 in Review pending the complete matrix, isolation, full CI and
+independent reviews of the new head.

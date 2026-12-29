@@ -8,72 +8,116 @@ use talos_core::tool::{AgentTool, ToolCleanupOwner, ToolCleanupReceipt};
 use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, DETACHED_PROCESS};
 
 const HOST: &str = "TALOS_I434_TEST_HOST";
-const TEST: &str = "process_boundary::windows_launch_command_tests::native_pipeline::windows_powershell_native_pipeline";
 const TIMEOUT: Duration = Duration::from_secs(15);
 
 #[tokio::test]
 async fn windows_powershell_native_pipeline() {
-    let root = tempfile::tempdir().expect("fixture");
-    let cwd = root.path();
-    match std::env::var(HOST).as_deref() {
-        Ok("detached") => {
-            assert!(
-                super::console_window().is_null(),
-                "expected a detached host"
-            );
-            matrix(cwd).await;
-            println!("I434 detached complete");
-        }
-        Ok("attached") => {
-            check_isolation(cwd).await;
-            println!("I434 attached complete");
-        }
-        _ => {
-            // Give the attached test a private non-UTF-8 console. Only this
-            // launcher sets its initial code page, never the CI runner.
-            let exe = std::env::current_exe().expect("fixture path");
-            let mut attached = tokio::process::Command::new("powershell.exe");
-            attached.creation_flags(CREATE_NO_WINDOW)
-                .env("TALOS_I434_TEST_EXE", &exe).env("TALOS_I434_TEST_NAME", TEST)
-                .args(["-NoProfile","-NonInteractive","-Command",
-                    "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(936); & $env:TALOS_I434_TEST_EXE --exact $env:TALOS_I434_TEST_NAME --nocapture; exit $LASTEXITCODE"]);
-            let mut detached = tokio::process::Command::new(exe);
-            detached
-                .creation_flags(DETACHED_PROCESS)
-                .args(["--exact", TEST, "--nocapture"]);
-            for (mut host, stage, seconds) in
-                [(attached, "attached", 60), (detached, "detached", 240)]
-            {
-                host.kill_on_drop(true).env(HOST, stage);
-                let output = tokio::time::timeout(Duration::from_secs(seconds), host.output())
-                    .await
-                    .expect("bounded test host")
-                    .expect("start test host");
-                let log = String::from_utf8_lossy(&output.stdout);
-                print!("{log}");
-                assert!(
-                    output.status.success() && log.contains(&format!("I434 {stage} complete")),
-                    "{stage}: {log}\n{}",
-                    String::from_utf8_lossy(&output.stderr)
-                );
-            }
-        }
+    const TEST: &str = "process_boundary::windows_launch_command_tests::native_pipeline::windows_powershell_native_pipeline";
+    if std::env::var(HOST).as_deref() == Ok("detached") {
+        assert!(
+            super::console_window().is_null(),
+            "expected a detached host"
+        );
+        let root = tempfile::tempdir().expect("fixture");
+        matrix(root.path()).await;
+        println!("I434 detached complete");
+        return;
     }
+
+    let mut host = tokio::process::Command::new(std::env::current_exe().expect("test executable"));
+    host.kill_on_drop(true)
+        .creation_flags(DETACHED_PROCESS)
+        .args(["--exact", TEST, "--nocapture"])
+        .env(HOST, "detached");
+    let output = tokio::time::timeout(Duration::from_secs(240), host.output())
+        .await
+        .expect("bounded detached test host")
+        .expect("start detached host");
+    let log = String::from_utf8_lossy(&output.stdout);
+    print!("{log}");
+    assert!(
+        output.status.success() && log.contains("I434 detached complete"),
+        "{log}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[tokio::test]
+async fn powershell_utf8_preserves_attached_console() {
+    const TEST: &str = "process_boundary::windows_launch_command_tests::native_pipeline::powershell_utf8_preserves_attached_console";
+    let root = tempfile::tempdir().expect("fixture");
+    if std::env::var(HOST).as_deref() == Ok("attached") {
+        assert!(
+            !super::console_window().is_null(),
+            "expected a console window"
+        );
+        check_isolation(root.path()).await;
+        println!("I434 attached complete");
+        return;
+    }
+
+    // CREATE_NO_WINDOW alone need not give the test a window handle. Use
+    // Start-Process with redirection and Hidden for a new, hidden window.
+    // Only the inner PowerShell ever sets its private console to CP936.
+    const LAUNCH: &str = r#"
+$ErrorActionPreference = 'Stop'
+$command = '-NoLogo -NoProfile -NonInteractive -Command $ErrorActionPreference = ''Stop''; [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(936); & $env:TALOS_I434_TEST_EXE --exact $env:TALOS_I434_TEST_NAME --nocapture; exit $LASTEXITCODE'
+$p = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $command -WindowStyle Hidden -RedirectStandardOutput attached.out -RedirectStandardError attached.err -PassThru
+try {
+    $null = $p.Handle
+    if (!$p.WaitForExit(45000)) { $p.Kill(); throw 'Attached host timed out' }
+    exit $p.ExitCode
+} finally { $p.Dispose() }
+"#;
+    let mut launcher = tokio::process::Command::new("powershell.exe");
+    launcher
+        .current_dir(root.path())
+        .kill_on_drop(true)
+        .creation_flags(CREATE_NO_WINDOW)
+        .env(HOST, "attached")
+        .env(
+            "TALOS_I434_TEST_EXE",
+            std::env::current_exe().expect("test executable"),
+        )
+        .env("TALOS_I434_TEST_NAME", TEST)
+        .args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            LAUNCH,
+        ]);
+    let output = tokio::time::timeout(Duration::from_secs(60), launcher.output())
+        .await
+        .expect("bounded console launcher")
+        .expect("start console launcher");
+    let log = std::fs::read(root.path().join("attached.out")).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    print!("{log}");
+    assert!(
+        output.status.success() && log.contains("I434 attached complete"),
+        "{log}\n{}\n{}",
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(
+            &std::fs::read(root.path().join("attached.err")).unwrap_or_default()
+        )
+    );
 }
 
 async fn check_isolation(cwd: &Path) {
     let shell = crate::BashTool::new(cwd.into()).with_timeout(TIMEOUT);
-    let check = async || {
+    // A new shell for each sample avoids the Framework encoding cache.
+    let check = async |phase: &str| {
         let result = shell
             .execute(json!({"command":"[Console]::OutputEncoding.CodePage"}))
             .await;
         assert!(
             !result.is_error && result.content.lines().any(|line| line == "936"),
-            "{}",
+            "{phase}: {}",
             result.content
         );
     };
-    check().await;
+    check("before").await;
     let source = "[Console]::OutputEncoding.CodePage; [IO.File]::WriteAllText('ready','x'); while (!(Test-Path -LiteralPath done)) { Start-Sleep -Milliseconds 20 }";
     let during = async {
         tokio::time::timeout(TIMEOUT, async {
@@ -83,7 +127,7 @@ async fn check_isolation(cwd: &Path) {
         })
         .await
         .expect("explicit child started");
-        check().await;
+        check("during").await;
         std::fs::write(cwd.join("done"), "").expect("release");
     };
     let (result, ()) = tokio::join!(
@@ -95,7 +139,7 @@ async fn check_isolation(cwd: &Path) {
         "{}",
         result.content
     );
-    check().await;
+    check("after").await;
     println!("I434 CP936 before/during/after, private child CP65001");
 }
 
