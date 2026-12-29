@@ -1,6 +1,6 @@
 # I433 Choose analysis for data and markup files
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-29
 
 [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md)
@@ -195,3 +195,123 @@ after removal gave plain text and an unavailable native outline without
 a selection. The guest captures were unchanged. With all six switches,
 the native captures also matched their original values. Formatting and
 focused Clippy passed.
+
+### Installed behavior
+
+Built the candidate at `de3cdb1d5` with Rust 1.99.0 and `--locked`
+on x86-64 Linux. Integrated [#1573](https://github.com/wjhuang88/talos/pull/1573)
+at `ad25ff597` for workspace validation. It changed only Search
+tests and their documentation.
+The GNU `cargo build --release -p talos-cli --bin talos` output,
+the same build with `--no-default-features` and a separate
+`cargo install --offline --locked --path crates/talos-cli --bin talos`
+using the shared GNU target were byte-identical. The musl target was
+`x86_64-unknown-linux-musl` with `musl-gcc`. Both report 24 recognized
+IDs, four built-in grammars and 21 download IDs.
+
+| CLI | I432 bytes | Candidate bytes | Reduction | With six archives | Candidate SHA-256 |
+|---|---:|---:|---:|---:|---|
+| GNU | 77,424,504 | 67,138,040 | 10,286,464 | 69,902,827 | `1241bacee27e004a3798ba64491cc449a1660c662e5b7b0cb6fdd0b91b3eabde` |
+| musl | 77,547,440 | 67,254,192 | 10,293,248 | 70,018,979 | `fc1f44bbc4eed276cf7e4dfbcd7f54b5dde2d004ea066cbd35cad5f326269453` |
+
+The combined size counts the executable plus the six archives only.
+Filesystem overhead, profiles and runtime memory are separate costs.
+Both executables still exceed [TOOL-008](../backlog/active/TOOL-008-tree-sitter-on-demand.md)’s 35 MB target.
+
+Each executable repeated the 54-session comparison above. In each run
+the current host used all 21 packages and I432 still used its 15 from
+the same profile. Compared full and partial selections in three mixed
+projects. Each project ran in four modes with the previous host as a
+control. Missing SQL or Markdown left the other results intact and
+produced one final directory notice. Tests used a loopback model and
+temporary profiles. The offline units had only a loopback interface.
+The six languages without a provider returned explicit errors for
+single-file outlines, references and imports. Directory definition
+lookups reported the missing provider.
+
+Each host installed all 21 exact releases online and from disk. For each
+of the six new IDs, exercised wrong bytes, wrong identity, links, shared permissions,
+directories, FIFOs, writer contention and operator exclusions. Failed
+attempts preserved the original bytes. Repaired a corrupt file, removed
+the repaired selection and restored from the archive. The isolated
+offline runs had no network route to GitHub. In PTYs the six offers no longer needed
+the extra built-in choice. Verified skip, retry, cancel, confirmation,
+restart, mixed fences and missing selections. Repeated the application
+checks with zero and six selections.
+
+The direct route matched the development-directory results for 24 cases
+per host. For each ID queried shallow and 145-level inputs, then the
+sample padded to 262,144 and 262,145 bytes. The smaller padded examples
+completed. At one byte over the limit, single-file calls failed,
+directory requests kept Rust results with one omission notice and Rust
+remained usable. The nested Markdown miss above was unchanged.
+
+An external Rust client linked against the standalone libraries and
+again against `talos-runtime/language-provider,talos-runtime/shared-composition`.
+The second used `LanguageProviderHost`. Both produced the same selected
+results, refused excess input, recovered for a smaller request and
+retained TypeScript after revocation. A combined Desktop and CLI build
+had 23 grammars. A standalone rebuild returned to four. Tested all 19
+individual `talos-text` switches. Both release builds also checked
+13 additional native and explicit JavaScript and TypeScript pairs per host against
+the I432 results. Existing JSX and TSX differences remained.
+
+Three locked `cargo xwin check --tests` runs for
+`x86_64-pc-windows-msvc` covered the CLI, plugin, text, TUI and runtime
+crates, CLI acceptance tests and all 19 CLI native switches. These
+are compile checks. Native Windows results belong to CI.
+
+### Individual cost and recovery
+
+Ran the [installed suite](../../scripts/validate_language_plugins.sh)
+on the changed defaults. The 21 online adds, removals, local restores
+and file comparisons passed. The direct, terminal, symbol tool,
+production permission and independent lifetime tests each ran and passed.
+Also verified a GNU writer and musl reader, then the reverse, with the
+same disposable profile. Both readers exercised four queries for each
+new language and removed the six packages separately.
+
+To measure a native option, add the corresponding
+[feature](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)
+to the standalone release command. For example, use
+`--features builtin-markdown`. Each of six single-switch builds reported
+five native grammars. For each switch, queried the native sample,
+selected its local package, repeated the queries, removed the guest and
+verified native results again on restart. The six-switch release
+reported ten grammars and repeated the full 54-session comparison.
+
+The native delta is the increase over the 67,138,040-byte
+GNU executable. Archive and module columns are bytes. Timing pairs
+show median milliseconds for first and repeated `list_symbols` requests.
+For each language and configuration, seven fresh processes used a
+loopback model that sent the request twice. Each interval between model
+requests includes host and tool work as well as the guest. These local observations used
+three Cargo jobs, a 350% CPU quota and a 12 GiB memory limit. They
+do not predict interactive latency on another machine.
+
+| Language | Native delta | Archive | WASM | Six native | One installed | Six installed |
+|---|---:|---:|---:|---:|---:|---:|
+| JSON | 9,088 | 361,877 | 1,187,294 | 2.8 / 2.4 | 374.1 / 2.7 | 367.7 / 2.8 |
+| TOML | 27,392 | 366,731 | 1,206,723 | 2.8 / 2.5 | 374.7 / 2.5 | 369.8 / 2.6 |
+| SQL | 9,727,616 | 882,688 | 10,886,188 | 2.9 / 2.4 | 401.6 / 2.9 | 422.7 / 2.7 |
+| HTML | 20,608 | 366,437 | 1,201,608 | 2.7 / 2.2 | 375.4 / 2.7 | 377.7 / 2.9 |
+| CSS | 119,040 | 377,761 | 1,327,961 | 2.8 / 2.7 | 451.4 / 2.6 | 402.1 / 2.9 |
+| Markdown | 386,048 | 409,293 | 1,595,029 | 2.7 / 2.6 | 449.6 / 2.7 | 444.4 / 2.6 |
+
+The combined build measured 77,431,416 bytes, a
+10,293,376-byte increase. SQL accounts for most of the difference.
+For each other language, the archive alone is larger than its native
+delta. Shared dependencies and linking make the deltas nonadditive. Median wall times
+for seven `--mock --no-context --no-init --print trial` runs were
+99.1 ms for the previous release build, 97.0 ms for the standalone
+candidate, 100.0 ms with all six switches and 184.4 ms
+with all six packages selected. The mock runs made no guest calls.
+
+### Resume and remaining checks
+
+Repeat `./scripts/release_preflight.sh` on the reviewed candidate and
+check CI on its exact revision. Recheck shared ownership and the merge
+tree before the delegated decision. Install the verified main commit
+on both targets and repeat the release and offline exercises. Keep the
+parent open for JavaScript, TypeScript, Rust, Python, YAML and the
+final matrix. No Talos tag or plugin publication belongs to this change.
