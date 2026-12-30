@@ -1,6 +1,6 @@
 # I440 Native text without an encoding option
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-30
 > Planned objective: Read supported native text through Windows PowerShell without user or model configuration.
 > MVP deliverable: Run the #1557 Python pipeline in the real Talos CLI using only the original command and see readable text and the shell result.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I440 verify automatic native text handling from foreground Windows PowerShell through the CLI |
@@ -17,10 +17,10 @@
 | Source Issue | None |
 | Governance Claim PR | #1602 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegation for the #1557 follow-up. Require independent Agent reviews, passing CI and a separate merge decision on each candidate. No second human maintainer available. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent reviews](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8206847473), [final base review](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8208390379) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8208392823) cover `a23963e5f` against `2f77c10da`. All 22 applicable checks passed. |
+| Implementation PR | #1604 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Confirm Windows evidence, reviewed implementation and closure on main. No release. |
+| Handoff / Release Condition | Report the verified defaults on the closed #1557 after owner closeout. No release. |
 
 Activation and ownership take effect together only after the finalized
 claim merges into main.
@@ -149,3 +149,45 @@ Before completion require the exact implementation head, independent
 technical, API and security review, CI including the real Windows CLI,
 a separate merge decision, verified main tree and owner closeout.
 Resume at the first unverified step. No release.
+
+## Verified merge
+
+Completion Commit: 3ae628a9b641b7f44be00ce84410ab93fb123dd6
+
+[PR #1604](https://github.com/wjhuang88/talos/pull/1604) passed [22 checks](https://github.com/wjhuang88/talos/actions/runs/52658861884)
+on `a23963e5fa419f899dd10b8896080aab6a264c73`. The [initial macOS job](https://github.com/wjhuang88/talos/actions/runs/52658861884/job/162962905518)
+returned `Busy` in `withdrawn_and_expired_evidence_allows_only_offline_removal`.
+It [passed on the same commit](https://github.com/wjhuang88/talos/actions/runs/52658861884/job/162978204268).
+The cause is unconfirmed. No plugin or test policy changes.
+
+The [independent reviews](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8206847473), [Windows evidence](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8207518249),
+[final base review](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8208390379) and [delegated decision](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8208392823)
+cover the merged implementation. Both reviewers shared the GitHub
+account and had no separate human identity or merge authority.
+The target advanced from `34cb45f6a` through #1603 and #1596.
+Verified both parents, `2f77c10da5b08ee02f1e82f2f0e355ae7ee5b278`
+and the candidate, and tree `8d73c2b45062629d9a4ff02d97ffa7fe67daccc0`.
+The original candidate and the trial merge with #1603 passed the pinned
+Linux preflight with 6,546 unfiltered tests and external consumers.
+Only eight Search documents changed after that trial. Both validators
+passed on the final combined tree with two existing Search warnings.
+
+The [48 Python cases](../backlog/active/TOOL-035-native-text-defaults.md#verified-merge)
+ran on a detached Windows host. With CP437, CP936 and CP65001 on
+separate attached hosts, fresh shells confirmed the same page before,
+during and after each automatic UTF-8 and GBK call. Timeout, cancellation,
+Job cleanup and the explicit I434 regressions passed.
+
+The [real CLI](../../crates/talos-cli/tests/responses_agent.rs) used a
+loopback model. Each PowerShell request in the second turn contained only `command`.
+The prompt showed each private policy. Denial left no file. The two
+approved marker scripts wrote `ob` exactly once, including after
+separate approval to read the retained GBK report. The 4,000-byte
+preview kept both stderr interpretations. The direct capture test
+retained 262,143 whole Chinese characters and one ASCII byte at each end
+of each 1,200,002-byte stream, counting 151,428 lost bytes per stream.
+
+No outstanding scope, deferred manual check or release. Preserve I434
+and #1557 as closed. For a regression, keep the failing fixture and
+review the [rollback](../decisions/057-windows-powershell-process-boundary.md#i440-automatic-native-text)
+of the private policy and renderer together.
