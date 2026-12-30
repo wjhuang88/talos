@@ -12,6 +12,8 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
+[I443](I443-mcp-remote-recovery.md) · [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Active / Claimed under [#1615](https://github.com/wjhuang88/talos/pull/1615). Recover remote sessions before dispatch and preserve delivery evidence.
+
 [I442](I442-native-language-highlights.md) · [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1612](https://github.com/wjhuang88/talos/pull/1612) for native highlight ranges and migration verification. [Required reads](../backlog/active/LANG-004-G-native-language-highlights.md#required-reads).
 
 [I439](I439-language-distribution-footprint.md) · [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for language distribution and size comparisons via [#1603](https://github.com/wjhuang88/talos/pull/1603) at `314aa637a` under claim #1601. [Required reads](../backlog/active/LANG-004-F-language-distribution-footprint.md#required-reads).
