@@ -6,7 +6,8 @@ The [standalone CLI built from current source](LANGUAGE-PROVIDER-DISTRIBUTION.md
 
 [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) includes native grammars for the languages in the table and offers only the Rust and Python 0.3.0 previews for direct installation. Use the current source build for [0.3.2 and offline rollback](#update-or-roll-back-rust-and-python).
 
-Choose one language. Each `add` downloads one portable package. No model setup is necessary.
+Each online `add` downloads one portable package. No model setup is necessary.
+[Compare the disk cost](LANGUAGE-PROVIDER-DISTRIBUTION.md#compare-installed-sizes) of individual packages and native builds before choosing.
 
 ```sh
 talos bundle add cpp
@@ -64,7 +65,9 @@ talos bundle add cpp --from-file /path/to/cpp.tbnd
 talos bundle list
 ```
 
-Check that `cpp` is valid and enabled under `direct_languages`, then restart. Substitute the exact ID and file for another language. Recovery applies the same checks and exclusions as online installation. It never fetches a replacement.
+Check that `cpp` is valid and enabled under `direct_languages`, then restart. Substitute the exact ID and file for another language. Recovery checks the pinned archive and local exclusions. It never fetches a replacement.
+To check all 23 current packages in a disposable profile, follow the
+[offline host check](LANGUAGE-PROVIDER-DISTRIBUTION.md#check-offline-copies).
 
 To stop using C++, close affected sessions, run `talos bundle remove cpp` and restart. A standard build still recognizes the file extension. It shows plain text and reports missing analysis when no provider is available. The 0.1.0 guests accept at most 256 KiB per call. Use a [native compatibility build](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility) for larger files. Older binaries ignore unfamiliar packages. Upgrading again can reactivate the files unless you removed them or opted out.
 

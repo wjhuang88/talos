@@ -1,6 +1,6 @@
 # LANG-004-F Compare language builds and installed packages
 
-Status: In Progress
+Status: Review
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I439](../../iterations/I439-language-distribution-footprint.md)
@@ -76,3 +76,30 @@ No changes to runtime behavior, Cargo features, package pins, permissions,
 the plugin repository, trust, releases or startup. No moving index.
 Keep query and highlight limitations under the parent. Preserve TOOL-008
 as a separate owner, including its original targets.
+
+## Distribution evidence on 2026-12-30
+
+The [host suite](../../../scripts/validate_language_plugins.sh) at
+`5be1cf95094a90f2adc965de4d9a938323e7c690` verifies the 24 known IDs,
+23 current downloadable packages and empty standalone native set.
+It now accepts a private directory of `<id>.tbnd` files for offline
+testing. The default online path remains available. Both paths passed
+the [host checks](../../iterations/I439-language-distribution-footprint.md#b-host-acceptance)
+with identical versions and lengths. The first online run stopped at
+Ruby. A complete rerun passed without changes. Restore of either
+0.3.0 preview remains available to users.
+
+The [distribution comparison](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#compare-installed-sizes)
+at `b36f505bfad57977b0bd1c0bfd2f73498d0f1d9f` records all 29
+release configurations and distinguishes downloaded archives, installed
+files and decoded modules. Direct files for all 23 total 10,944,479
+bytes. The standalone CLI with these files is smaller than the full
+native build on GNU and musl. Six individual native options are
+smaller than their packages on GNU.
+
+See [TOOL-008 reconciliation](../../iterations/I439-language-distribution-footprint.md#c-hosts-and-tool-008)
+for coverage and unmet goals. Keep the 35 MB goal, feature defaults and
+tool test requirements with that owner. Keep query and highlighting
+limits under #616 with [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197).
+Complete the child only after independent review, CI, a separate merge
+decision and verification of the merged installations.
