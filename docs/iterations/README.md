@@ -54,6 +54,8 @@
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
+[SEARCH-001-M2-G](../backlog/active/SEARCH-001-M2-G-parser-adapter.md) / [I441](I441-search-parser-adapter.md) is Active / Claimed on merge of [#1606](https://github.com/wjhuang88/talos/pull/1606) for offline parser conformance only. Live delegation stays NO-GO.
+
 [SEARCH-001-M2-F](../backlog/active/SEARCH-001-M2-F-host-parity.md) / [I435](I435-search-host-parity.md) is Complete / Closed for offline host checks in [#1588](https://github.com/wjhuang88/talos/pull/1588). M2 remains open. Live delegation stays NO-GO.
 
 [SEARCH-001-M2-E](../backlog/active/SEARCH-001-M2-E-proxy-budget.md) / [I428](I428-search-proxy-budget.md) is Complete / Closed for offline proxy budget parity in [#1573](https://github.com/wjhuang88/talos/pull/1573). M2 remains open. Live delegation stays NO-GO.
