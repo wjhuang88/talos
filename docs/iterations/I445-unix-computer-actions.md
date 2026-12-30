@@ -1,6 +1,6 @@
 # I445 Semantic Computer actions on Linux and macOS
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-31
 > Planned objective: Let a chat task use a named control without sharing pixels.
 > MVP deliverable: Invoke a button or replace an edit value and verify the result in the TUI and an external Rust host.
@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Unassigned |
-| Executing Agent | None |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I445 COMPUTER-009 A through D, opt-in Linux and macOS semantic actions in TUI and SDK chat |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-31 |
 | Source Issue | #1629 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Pending |
-| Authorization Evidence | Proposal only. No implementation authority. |
+| Governance Claim PR | #1630 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegation for unattended host work. Require independent technical, API, permission and security reviews and a separate merge decision per candidate. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify both host clients and record platform evidence and limits. Keep device qualification and release with talos-plugins#210. |
@@ -28,7 +28,7 @@ Select [COMPUTER-009 A through D](../backlog/active/COMPUTER-009-unix-actions.md
 under [#1629](https://github.com/wjhuang88/talos/issues/1629). I427, I430 and I436 provide selection, task approval and
 action handling. [ADR-176](../decisions/176-unix-computer-actions.md)
 extends only explicit action setup. Approval and activation take effect
-together on main after independent review of the proposed claim.
+together on main after independent review of [#1630](https://github.com/wjhuang88/talos/pull/1630).
 
 At `e577ffb6e`, checked 436 numbered iterations and the historical
 index. Keep I164 and I404 paused, I249 deferred in Planned and I277,

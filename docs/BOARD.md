@@ -10,7 +10,7 @@
 
 [MEM-013](backlog/active/MEM-013-single-turn-compaction.md) / [#1550](https://github.com/wjhuang88/talos/issues/1550) · [I426](iterations/I426-single-turn-compaction.md) · Complete / Closed via [#1559](https://github.com/wjhuang88/talos/pull/1559) at `3173bdbc9` under #1553. Recover space from completed tool exchanges and continue a single long turn in the TUI and Rust SDK. [Required reads](backlog/active/MEM-013-single-turn-compaction.md#required-reads).
 
-[COMPUTER-009](backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Ready / Unclaimed pending review. [I445](iterations/I445-unix-computer-actions.md) · Explicit semantic actions in Linux and macOS chat. [Required reads](backlog/active/COMPUTER-009-unix-actions.md#required-reads).
+[COMPUTER-009](backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · In Progress / Claimed on merge of [#1630](https://github.com/wjhuang88/talos/pull/1630). [I445](iterations/I445-unix-computer-actions.md) · Explicit semantic actions in Linux and macOS chat. [Required reads](backlog/active/COMPUTER-009-unix-actions.md#required-reads).
 
 [COMPUTER-008](backlog/active/COMPUTER-008-task-observation.md) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Complete / Closed. [I436](iterations/I436-computer-actions.md) · [PR #1608](https://github.com/wjhuang88/talos/pull/1608) at `f70cf124e`. Verified Windows x64 tasks in TUI and SDK chat. [Required reads](backlog/active/COMPUTER-008-task-observation.md#required-reads).
 

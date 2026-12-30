@@ -1,6 +1,6 @@
 # ADR-176 Explicit semantic action packages on Linux and macOS
 
-Status: Proposed for [I445](../iterations/I445-unix-computer-actions.md).
+Status: Accepted on merge of [#1630](https://github.com/wjhuang88/talos/pull/1630) for [I445](../iterations/I445-unix-computer-actions.md).
 
 ## Decision
 

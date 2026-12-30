@@ -1,6 +1,6 @@
 # COMPUTER-009 Use approved controls on Linux and macOS in chat
 
-Status: Ready
+Status: In Progress
 
 Source: [#1629](https://github.com/wjhuang88/talos/issues/1629)
 
@@ -14,15 +14,15 @@ ordinary 0.1.0 tasks and Windows behavior. Keep setup off by default.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Unassigned |
-| Executing Agent | None |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | I445 COMPUTER-009 A through D, opt-in Linux and macOS semantic actions in TUI and SDK chat |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-31 |
 | Source Issue | #1629 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Pending |
-| Authorization Evidence | Proposal only. No implementation authority. |
+| Governance Claim PR | #1630 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegation for unattended host work. Require independent technical, API, permission and security reviews and a separate merge decision per candidate. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify both host clients and record platform evidence and limits. Keep device qualification and release with talos-plugins#210. |
@@ -30,7 +30,7 @@ ordinary 0.1.0 tasks and Windows behavior. Keep setup off by default.
 ## Acceptance
 
 One delivery owner for A through D in [I445](../../iterations/I445-unix-computer-actions.md).
-This work starts after independent review and merger of the proposed claim into main.
+This work starts after independent review and merger of [#1630](https://github.com/wjhuang88/talos/pull/1630) into main.
 
 - **A. Selection.** Given an absolute local path and independent digest,
   when the operator selects actions in TUI or SDK, require the exact
