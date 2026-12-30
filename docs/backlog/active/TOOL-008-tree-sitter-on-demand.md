@@ -5,6 +5,31 @@
 **Source**: Binary size analysis 2026-06-20
 **Depends on**: CODE-001, CODE-002 (tree-sitter infrastructure); TOOL-007 (tool set audit)
 
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Unclaimed |
+| Responsible Actor | Not assigned |
+| Executing Agent | Not assigned |
+| Work Slice | Withdraw only the Phase 2 size ceiling for the standalone CLI |
+| Claimed At | Not applicable |
+| Source Issue | None |
+| Governance Claim PR | Pending |
+| Authorization Mode | Not applicable |
+| Authorization Evidence | Not applicable |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-30 |
+| Handoff / Release Condition | Release this assignment when the size decision and remaining criteria agree. Keep the feature work planned. |
+
+The maintainer requested a change to one acceptance criterion after
+[the I439 measurements](../../iterations/I439-language-distribution-footprint.md#c-hosts-and-tool-008).
+This assignment covers the requirement and its references in
+[ADR-171](../../decisions/171-rust-python-native-options.md) and
+[ADR-172](../../decisions/172-language-distribution-footprint.md).
+Preserve the five other criteria, historical results and shipping defaults.
+No product iteration, build change or release is selected.
+
 ## 2026-09-09 Current Ownership Split
 
 The original phases, measurements and Phase 2 acceptance below remain the published plan,
