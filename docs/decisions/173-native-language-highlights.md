@@ -1,6 +1,6 @@
 # ADR-173 Native syntax highlight ranges
 
-Proposed for [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md)
+Accepted on merge of [#1612](https://github.com/wjhuang88/talos/pull/1612) for [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md)
 and [I442](../iterations/I442-native-language-highlights.md) under [#616](https://github.com/wjhuang88/talos/issues/616).
 
 ## Context

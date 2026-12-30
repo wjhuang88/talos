@@ -1,6 +1,6 @@
 # I442 Render overlapping native highlights
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-30
 > Planned objective: Resolve duplicate and nested native captures and verify the migration contract.
 > MVP deliverable: Render Python function names in a native TUI without losing source text or accepting malformed guest output.
@@ -13,20 +13,20 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-G normalize overlapping native highlights and verify the language migration requirements |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-30 |
 | Source Issue | #616 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Governance draft only. |
+| Governance Claim PR | #1612 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The maintainer requested completion of #616 after I439. Require independent Agent review and a separate delegated merge decision on each verified head. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify native rendering, strict guest handling and the #616 acceptance checklist on main before closing this child. |
 
-Both claim and activation take effect only on the reviewed merge into main.
+Both claim and activation take effect only on the reviewed [#1612](https://github.com/wjhuang88/talos/pull/1612) merge into main.
 
 ## Selection
 
