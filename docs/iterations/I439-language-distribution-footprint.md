@@ -1,6 +1,6 @@
 # I439 Verify language distribution and footprint
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-30
 > Planned objective: Compare native and optional language support after the last default grammar moved.
 > MVP deliverable: Run the installed language checks offline and compare build and package sizes.
@@ -13,7 +13,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-F verify the default language distribution and measure native and installed sizes |
@@ -21,12 +21,12 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1601 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the language packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1603#issuecomment-8207068027) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1603#issuecomment-8207092161). |
+| Implementation PR | #1603 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify the matrix, offline installation and size comparisons on main. Leave #616, plugin #197 and TOOL-008 open. |
+| Handoff / Release Condition | Verified the main installations, size comparisons and offline checks. Keep #616, plugin #197 and TOOL-008 open. |
 
-Both claim and activation take effect only on the reviewed [#1601](https://github.com/wjhuang88/talos/pull/1601) merge into main.
+The claim and activation took effect when [#1601](https://github.com/wjhuang88/talos/pull/1601) merged into main.
 
 ## Selection
 
@@ -234,8 +234,115 @@ Native Windows execution remains a CI check.
 
 ### D. Review checkpoint
 
-Resume with both governance validators, full locked preflight,
-independent review and CI on the candidate. Check the target, open work,
-authorization and merge tree. Verify both clean main installations
-and repeat offline consumption before marking this child complete.
-Leave #616, plugin #197 and TOOL-008 open.
+Both governance validators passed. The claim checker retained two
+existing warnings for unrelated Search intake records. See the
+[verified merge](#verified-merge) for the final checks.
+
+## Verified merge
+
+Completion Commit: 314aa637afd1b4a2b1791018b73935cbab6c950c
+
+[Implementation #1603](https://github.com/wjhuang88/talos/pull/1603) merged
+`38d126be2555cde60ac294cfa466b050f07ff95c` into
+`34cb45f6ac1285fe308329ce773ea6233996ff82`. Verified both parents and tree
+`cd827e0cb717828533482d8adbadae1f46127e3a`. See the [independent assessment](https://github.com/wjhuang88/talos/pull/1603#issuecomment-8207068027)
+and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1603#issuecomment-8207092161).
+Full locked workspace preflight passed 6,539 unfiltered tests
+and 3 filtered child checks. The one ignored Git fixture ran under
+its parent.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52649547479) passed 12 jobs
+on attempt 2 with 3 skipped.
+[Main CI](https://github.com/wjhuang88/talos/actions/runs/52661156219) passed 12 jobs
+on attempt 5 with 3 skipped.
+
+The candidate was unchanged after [#1602](https://github.com/wjhuang88/talos/pull/1602)
+added the PowerShell claim on main. The GitHub preview still referenced
+the earlier claim base. Independently compared both patch directions
+on the updated main. All five files from #1602 and the twelve
+candidate changes were preserved. Repeated both governance checks
+and obtained an independent review of the integrated tree. The actual
+merge matched that tree. The extra rejection run used the Desktop
+build report itself, identical to the full GNU report.
+
+PR attempt 1 passed the Linux language host job and all Desktop jobs.
+The [macOS workspace job](https://github.com/wjhuang88/talos/actions/runs/52649547479/job/162932360406)
+failed the expected expiry assertion in
+`quorum_proves_possession_only_and_revocation_is_terminal`.
+The [Windows workspace job](https://github.com/wjhuang88/talos/actions/runs/52649547479/job/162932360583)
+failed the final status check in
+`runtime_coding_artifact_survives_two_checkpoints_and_fork_recovery`
+and timed out waiting for the provider in
+`runtime_fork_rejects_active_turn_and_then_succeeds_when_idle`.
+All three tests were unchanged and passed in local workspace preflight.
+Each passed ten more times on the Linux preflight binaries.
+[macOS](https://github.com/wjhuang88/talos/actions/runs/52649547479/job/162944645727)
+and [Windows](https://github.com/wjhuang88/talos/actions/runs/52649547479/job/162944645535)
+each recorded all three as passing in the failed-job rerun on the same
+commit. The initial causes remain unknown. No assertion, timeout or
+workflow changed.
+
+On [main attempt 1](https://github.com/wjhuang88/talos/actions/runs/52661156219/attempts/1),
+Windows, all Desktop jobs and Linux language checks passed.
+The [macOS job](https://github.com/wjhuang88/talos/actions/runs/52661156219/job/162970958052)
+passed workspace preflight, then was cancelled during the offline
+dependency audit. The dependent summary failed. The [#1596 push](https://github.com/wjhuang88/talos/actions/runs/52667760368)
+started in the same [concurrency group](../../.github/workflows/ci.yml)
+13 seconds before cancellation. Waited for the group to clear before
+rerunning the incomplete jobs on the original merge.
+
+[Attempt 2](https://github.com/wjhuang88/talos/actions/runs/52661156219/attempts/2)
+started after the intervening main runs had ended. Its [macOS job](https://github.com/wjhuang88/talos/actions/runs/52661156219/job/163019778290)
+was cancelled during cache restoration when the [#1607 push](https://github.com/wjhuang88/talos/actions/runs/52676563719)
+started. The summary again failed. Neither cancelled attempt provides
+a completed offline dependency audit.
+
+On [attempt 3](https://github.com/wjhuang88/talos/actions/runs/52661156219/job/163022000703)
+the [native highlight assertion](../../crates/talos-text/tests/language_identity.rs#L196)
+in `builtin_paths_include_empty_results_and_unavailable_grammars`
+failed on macOS. It expected spans. The same macOS image and commit
+passed this test in attempt 1. The failure log identifies neither the
+language nor the reason. The [adapter](../../crates/talos-text/src/lib.rs#L314)
+can return plain text after an error or a call above its 500 ms budget.
+The test, adapter and lockfile were unchanged in #1603.
+All 20 further runs of the original three-test Linux preflight binary
+passed. A separate local timing probe using the same preflight library
+returned the expected results for all 24 IDs in ten new processes.
+This does not establish the cause on macOS.
+
+[Attempt 4](https://github.com/wjhuang88/talos/actions/runs/52661156219/job/163031361645)
+reported `Busy` in
+`withdrawn_and_expired_evidence_allows_only_offline_removal`
+before the native highlight test ran. This signed removal test passed
+in macOS attempts 1 and 3. The log does not identify the operation.
+[I429](I429-compiled-languages.md#verified-merge) recorded the same
+symptom. The cause is unknown. Lock lifetime remains with the paused
+[I404](I404-signed-store-locks.md). No signed store code changed.
+
+The Linux test passed 20 times in isolation and all 279 plugin tests
+passed with four threads. The first local checker then expected the
+macOS count of 278. After correcting that check, another 20 isolated
+runs and three complete four-thread runs passed on the same Linux
+preflight binary. The repeat allowed the external checker 300 seconds
+per process instead of 150. All four suites finished within 83 seconds.
+
+[Attempt 5](https://github.com/wjhuang88/talos/actions/runs/52661156219/job/163039200391)
+passed both tests, the full macOS preflight and the offline audit
+on the original merge. The [summary](https://github.com/wjhuang88/talos/actions/runs/52661156219/job/163058709484)
+passed. The repository's time limits, assertions and workflow stayed
+unchanged.
+
+Installed the CLI from a clean checkout of this merge with
+`cargo install --offline --locked --path crates/talos-cli --bin talos`
+and separate roots and target directories. Added
+`--target x86_64-unknown-linux-musl` for musl.
+Both installations matched the [default binaries](#a-build-and-storage-measurements)
+byte for byte. Both reported 24 IDs, 23 direct choices and zero native
+grammars. Replayed the four storage profiles on each installed binary.
+The installed versions, bytes, inventory and removal results agreed.
+The [offline suite](../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#check-offline-copies)
+on this checkout repeated the 23-package table and all six named checks.
+
+Keep #616 and plugin #197 open for query and highlighting limitations.
+TOOL-008 retains its six criteria. No new release, tag, publisher trust,
+default change or runtime index lookup.

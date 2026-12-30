@@ -1,6 +1,6 @@
 # LANG-004-F Compare language builds and installed packages
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I439](../../iterations/I439-language-distribution-footprint.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-F verify the default language distribution and measure native and installed sizes |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1601 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the language packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1603#issuecomment-8207068027) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1603#issuecomment-8207092161). |
+| Implementation PR | #1603 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify the matrix, offline installation and size comparisons on main. Leave #616, plugin #197 and TOOL-008 open. |
+| Handoff / Release Condition | Verified the main installations, size comparisons and offline checks. Keep #616, plugin #197 and TOOL-008 open. |
 
-Both claim and activation take effect only on the reviewed [#1601](https://github.com/wjhuang88/talos/pull/1601) merge into main.
+The claim and activation took effect when [#1601](https://github.com/wjhuang88/talos/pull/1601) merged into main.
 
 ## User outcome
 
@@ -101,5 +101,16 @@ See [TOOL-008 reconciliation](../../iterations/I439-language-distribution-footpr
 for coverage and unmet goals. Keep the 35 MB goal, feature defaults and
 tool test requirements with that owner. Keep query and highlighting
 limits under #616 with [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197).
-Complete the child only after independent review, CI, a separate merge
-decision and verification of the merged installations.
+The [main acceptance](#acceptance-on-main) records the final checks.
+
+## Acceptance on main
+
+Completion Commit: 314aa637afd1b4a2b1791018b73935cbab6c950c
+
+[Implementation #1603](https://github.com/wjhuang88/talos/pull/1603) and the
+[merged installation checks](../../iterations/I439-language-distribution-footprint.md#verified-merge)
+cover the five acceptance rows. The GNU and musl CLIs matched the
+measured defaults. The eight storage profiles and the offline package
+table reproduced the original results. Keep the original TOOL-008
+targets and the [provider limitations](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
+visible under their respective owners.
