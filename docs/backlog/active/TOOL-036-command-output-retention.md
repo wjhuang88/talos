@@ -1,6 +1,9 @@
 # TOOL-036 Retain command output while a caller reads it
 
-Status: Intake / Unclaimed
+Status: In Progress / Claimed
+
+[I444](../../iterations/I444-command-output-retention.md) applies
+[ADR-175](../../decisions/175-command-output-retention.md) on merge of [#1618](https://github.com/wjhuang88/talos/pull/1618).
 
 Source: [GitHub Issue #1614](https://github.com/wjhuang88/talos/issues/1614)
 
@@ -45,15 +48,15 @@ stores, migration and changes to permission defaults.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-30 |
 | Source Issue | #1614 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1618 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
