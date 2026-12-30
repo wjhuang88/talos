@@ -117,6 +117,20 @@ both before correcting them.
   yielded 72 unsent calls. The peer received 228 unique tool requests
   with 216 replies and 12 expired calls of unknown outcome.
 
-Resume with the workspace and remote checks in step D, then verify
-the merged revision and complete step E. Keep #1611 open until the
-reviewed evidence reaches main.
+## Candidate correction
+
+The [first Windows workspace job](https://github.com/wjhuang88/talos/actions/runs/52717810590/job/163157196209)
+for [#1619](https://github.com/wjhuang88/talos/pull/1619) passed the CLI
+case and all 29 recovery tests. An existing truncated-body test saw
+an initialization timeout in place of the listing error. On Linux an
+immediate connection refusal could mask the same extra handshake.
+
+Reproduced the error with the peer still listening. Restrict repeating
+a failed listing to one observed session expiry. Other errors keep their
+original diagnostics. A separate call can still recover. The original
+offline test and the new explicit and implicit listing cases now pass
+unchanged deadlines. Locked Linux MCP passed 134 tests. All 30 recovery
+cases passed ten runs with six test threads.
+
+Repeat step D on the corrected revision, then verify the merged revision
+and complete step E. Keep #1611 open until the reviewed evidence reaches main.

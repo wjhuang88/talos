@@ -10,6 +10,10 @@ repeating known mistakes.
 - [I443](docs/iterations/I443-mcp-remote-recovery.md) reproduced two
   HTTP POSTs for one tool call after a session expired. Dropping an
   enqueued future could also leave a POST in the SDK worker.
+- Keep accepting connections after a deliberately truncated response.
+  A second connection refusal can mask an unwanted retry behind the
+  same error text. The [listing test](crates/talos-mcp/src/client/transport/recovery_tests/binding.rs)
+  checks the original error and a separate later invocation.
 - Count received requests, effects and hook pairs independently. Give
   each invocation a distinct input. Disable SDK replay and check
   cancellation at the final local handoff. After handoff, a missing
