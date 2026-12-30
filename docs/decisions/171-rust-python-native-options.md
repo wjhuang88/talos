@@ -48,5 +48,6 @@ A user may restore a reviewed archive with `--from-file`, install
 from GitHub explicitly or build with one or both native features.
 A selected guest can see matching source and incurs first-use cost.
 No automatic downloads, index lookup, provider update, broadened
-permissions or publisher trust. Keep YAML recognition only. Leave the
-independent TOOL-008 size target open.
+permissions or publisher trust. Keep YAML recognition only. I438 left
+the TOOL-008 size target open. The later [CLI size amendment](172-language-distribution-footprint.md#cli-size-amendment)
+withdrew that target.

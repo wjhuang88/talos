@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Released |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Withdraw only the Phase 2 size ceiling for the standalone CLI |
@@ -18,27 +18,37 @@
 | Governance Claim PR | #1624 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested withdrawal of this ceiling. [#1624](https://github.com/wjhuang88/talos/pull/1624) records the checks, independent Agent review and separate merge decision. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Release this assignment when the size decision and remaining criteria agree. Keep the feature work planned. |
+| Implementation PR | #1628 |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | [#1628](https://github.com/wjhuang88/talos/pull/1628) releases the size review on merge. Claim remaining feature and test work separately. |
 
-The maintainer requested a change to one acceptance criterion after
-[the I439 measurements](../../iterations/I439-language-distribution-footprint.md#c-hosts-and-tool-008).
-This assignment covers the requirement and its references in
-[ADR-171](../../decisions/171-rust-python-native-options.md) and
-[ADR-172](../../decisions/172-language-distribution-footprint.md).
-Preserve the five other criteria, historical results and shipping defaults.
-No product iteration, build change or release is selected.
+## CLI size decision
 
-Only the acceptance review is assigned on merge of [#1624](https://github.com/wjhuang88/talos/pull/1624).
-Check the published criteria, decision links, build scripts and CI
-before releasing this assignment. Keep the remaining work planned.
+At the maintainer’s request, TOOL-008 drops the 35 MB limit for the default
+`talos-cli` release executable. TOOL-008 has no replacement size limit.
+The [original six criteria](https://github.com/wjhuang88/talos/blob/d7895c1e35dcec6c7a5b7dea924fb09ca6c3e5dc/docs/backlog/active/TOOL-008-tree-sitter-on-demand.md#acceptance-criteria-phase-2)
+remain available for interpreting the [I439 results](../../iterations/I439-language-distribution-footprint.md#c-hosts-and-tool-008).
+Those builds exceeded the former limit even with zero native grammars.
+
+Keep comparing like-for-like executable and package sizes under
+[ADR-172](../../decisions/172-language-distribution-footprint.md#cli-size-amendment).
+The [remaining five criteria](#acceptance-criteria-phase-2) stay with this
+story. The common eight still require explicit selection. The two tool
+test commands still need the feature coverage described in I439.
+Any change to the current standalone defaults needs a separate decision.
+
+The [distribution matrix](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md)
+describes current options. The figures in the original plan below
+are historical estimates, with no effect on acceptance.
 
 ## 2026-09-09 Current Ownership Split
 
-The original phases, measurements and Phase 2 acceptance below remain the published plan,
-not current binary measurements or implementation evidence. This owner retains only the
-unimplemented short-term feature-selection/size outcome; it is not a runtime-loading owner.
+The [September plan](https://github.com/wjhuang88/talos/blob/d7895c1e35dcec6c7a5b7dea924fb09ca6c3e5dc/docs/backlog/active/TOOL-008-tree-sitter-on-demand.md#2026-09-09-current-ownership-split)
+assigned feature selection and the former size target to TOOL-008.
+[LANG-004](LANG-004-language-provider-composition-migration-closure.md#migration-decision)
+has since delivered routing, installation and retirement of the default
+grammars. The runtime work stays separate.
+
 [CAP-001](CAP-001-progressive-capability-provider-architecture.md) owns the architecture:
 [TEXT-001](TEXT-001-ui-neutral-text-semantics.md) owns text semantics,
 [LANG-001](LANG-001-language-provider-contract-migration.md) owns the shared Provider contract,
@@ -46,12 +56,10 @@ unimplemented short-term feature-selection/size outcome; it is not a runtime-loa
 and [LANG-003](LANG-003-language-provider-migration-default-distribution.md) owns expansion/defaults.
 Those owners supersede Phase 3 as an execution entrypoint; none is activated here.
 
-I246 centralized Arborium behind `crates/talos-text/`; `code-intelligence` still enables its
-declared static language set. Moving parser ownership does not satisfy Phase 2 size acceptance
-or runtime loading. A future TOOL-008 iteration must coordinate any default-feature change
-with LANG-003, measure a new baseline and preserve the original acceptance targets below.
-Current parser declarations are in `crates/talos-text/Cargo.toml`, not directly in the two
-consumer manifests. ADR-072 and the I253 migration audit govern new architecture work.
+I246 centralized Arborium behind `crates/talos-text/`. Parser declarations
+are in `crates/talos-text/Cargo.toml`. Continue to measure a new baseline
+for changes to native defaults under [ADR-172](../../decisions/172-language-distribution-footprint.md).
+ADR-072 and the I253 migration audit govern new architecture work.
 
 ## Problem
 
@@ -116,11 +124,13 @@ Replace compile-time embedding of tree-sitter parsers with on-demand loading:
 
 ## Acceptance Criteria (Phase 2)
 
+The [size decision](#cli-size-decision) removed the third original criterion.
+These are the five remaining acceptance criteria.
+
 - [ ] Each language parser is gated behind a Cargo feature flag
       (`lang-rust`, `lang-python`, etc.).
 - [ ] Default feature set includes only commonly-used languages
       (Rust, Python, TypeScript, Go, C, C++, JavaScript, Bash).
-- [ ] `cargo build --release -p talos-cli` binary size ≤ 35 MB.
 - [ ] `cargo test -p talos-tools` (symbol tools) pass with default features.
 - [ ] `cargo test -p talos-tools --all-features` pass with full parser set.
 - [ ] TUI syntax highlighting degrades gracefully to plain code blocks
