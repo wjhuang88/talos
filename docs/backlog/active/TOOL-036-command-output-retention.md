@@ -1,6 +1,6 @@
 # TOOL-036 Retain command output while a caller reads it
 
-Status: Review / Claimed
+Status: Review / Handoff Pending
 
 [I444](../../iterations/I444-command-output-retention.md) applies
 [ADR-175](../../decisions/175-command-output-retention.md) on merge of [#1618](https://github.com/wjhuang88/talos/pull/1618).
@@ -48,7 +48,7 @@ stores, migration and changes to permission defaults.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Handoff Pending |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
@@ -59,7 +59,7 @@ stores, migration and changes to permission defaults.
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
 | Implementation PR | #1621 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
+| Handoff / Release Condition | @wjhuang88 remains responsible until a successor claim reaches main. Resume at the I444 handoff checkpoint in #1621. |
 
 ## Implementation under review
 
@@ -72,8 +72,9 @@ Both root READMEs describe the default limits and recovery options.
 
 See [I444 validation](../../iterations/I444-command-output-retention.md#implementation-and-validation)
 for the counted cases. Keep #1614 open pending exact revision review,
-CI and verification on main. Record the implementation merge commit
-in the closeout.
+CI and verification on main. Resume from the [handoff checkpoint](../../iterations/I444-command-output-retention.md#handoff-checkpoint)
+on `feat/i444-command-output` in [#1621](https://github.com/wjhuang88/talos/pull/1621).
+Record the implementation merge commit in the closeout.
 
 ## Required reads
 

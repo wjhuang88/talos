@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Handoff Pending |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
@@ -20,7 +20,7 @@
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
 | Implementation PR | #1621 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
+| Handoff / Release Condition | @wjhuang88 remains responsible until a successor claim reaches main. Resume at the I444 handoff checkpoint in #1621. |
 
 Claim and activation took effect in [#1618](https://github.com/wjhuang88/talos/pull/1618) at `8f5b88afc`.
 
@@ -153,3 +153,23 @@ claim passed [main CI](https://github.com/wjhuang88/talos/actions/runs/527165172
   the guarded operation while it is pending. The integration at
   `618255572` preserved the added and removed lines of both branches,
   including both sets of lessons in `EVOLUTION.md`.
+
+## Handoff checkpoint
+
+- Stage D is in Review. Continue [#1621](https://github.com/wjhuang88/talos/pull/1621)
+  on `feat/i444-command-output`. The last code change is `390e81d3a`.
+  `7a78eafb60801ececc85cf32ebe653aa244855d1` includes the integration
+  with `d7895c1e3` and the Windows reproduction record.
+- On `7a78eafb6`, both governance validators and the scale check passed
+  with two existing Search warnings. Native Windows passed all 14
+  `cargo test --locked -p talos-agent --lib command_output` tests and
+  the `talos-runtime` integration test `i444_command_output`.
+- First verify the current PR head, target, ownership and feedback.
+  Keep @wjhuang88 responsible until any successor claim is effective.
+  Run the focused commands above, the real CLI and
+  `./scripts/release_preflight.sh` on the revision to be reviewed.
+  The previous green preflight and CI belong to the first revision.
+- Obtain fresh technical/API and security/permission reviews of the
+  timeout fix and all acceptance cases, passing checks and a separate
+  merge decision for the current head and base. Follow stages D and E.
+  Keep #1614 open pending verification on main and the owner closeout.
