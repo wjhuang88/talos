@@ -454,14 +454,12 @@ impl Agent {
             Ok(_) => observation,
             Err(error) => return Err(error),
         };
-        if (call.name == command_output::NAME || observed.call.name == command_output::NAME)
-            && observed.call != projected_call
-        {
+        if command_output::identity_changed(&self.tools, &projected_call, &observed.call) {
             return Err(AgentError::ToolError(
                 "Command output identity changed by a hook.".into(),
             ));
         }
-        let observed = ToolObservation {
+        let mut observed = ToolObservation {
             call: Self::restore_private_call_if_unchanged(call, &projected_call, &observed.call),
             result: Self::restore_private_result_if_unchanged(
                 &result,
@@ -469,6 +467,41 @@ impl Agent {
                 &observed.result,
             ),
         };
+
+        let is_command = command_output::producer(&self.tools, &call.name);
+        let reader =
+            call.name == command_output::NAME && self.tools.is_builtin_instance(&call.name);
+        let skipped = failures.skipped(call).is_some();
+        let mut binding = None;
+        let mut steps = Vec::new();
+        if (is_command || reader)
+            && let Some(proof) = command_output::consume(call, &result)
+            && !skipped
+            && observed.call == *call
+            && observed.result.content == result.content
+            && observed.result.is_error == result.is_error
+        {
+            match proof {
+                command_output::Proof::Command(scope, ranges) => {
+                    binding = scope;
+                    steps = ranges;
+                }
+                command_output::Proof::Page(delivery, permission) => {
+                    // A concurrent release may have won while hooks ran.
+                    let Some(pipeline) = &self.permission_pipeline else {
+                        return Err(AgentError::ToolError(
+                            "Command output requires authorization.".into(),
+                        ));
+                    };
+                    if let Err(reason) =
+                        command_output::commit(delivery, &self.tools, &pipeline.state(), permission)
+                            .await
+                    {
+                        observed.result = ToolExecutionResult::error(reason);
+                    }
+                }
+            }
+        }
 
         let projection = self
             .tools
@@ -486,31 +519,25 @@ impl Agent {
             .tools
             .get(&call.name)
             .is_some_and(|tool| tool.requires_original_invocation());
-        let skipped = failures.skipped(call).is_some();
         let feedback = failures.record(
             call,
             (observed.call == *call && !original_only && result.is_error)
                 .then_some(&observed.result),
         );
-        let is_command =
-            command_output::command(&call.name) && self.tools.is_builtin_instance(&call.name);
-        let steps = is_command
-            .then(|| command_output::consume(call, &result))
-            .flatten()
-            .filter(|_| {
-                !skipped
-                    && observed.call == *call
-                    && observed.result.content == result.content
-                    && observed.result.is_error == result.is_error
-                    && projection.model_content == result.content
-            });
         let can_retain = self.permission_pipeline.is_some()
-            && steps.is_some()
             && self.tools.is_builtin_instance(command_output::NAME)
             && (!self.enforce_tool_presentation_policy
                 || self.presented_tool_names.contains(command_output::NAME));
         let limit = self.tool_output_threshold;
-        let model = &projection.model_content;
+        // Host tools may deliberately project a safer report than the raw
+        // execution result. Never spool private tokens or raw step ranges.
+        let redacted;
+        let model = if is_command {
+            redacted = private_tokens.project(&projection.model_content);
+            &redacted
+        } else {
+            &projection.model_content
+        };
         let protected = original_only
             || (observed.call == *call
                 && !observed.result.is_error
@@ -552,16 +579,17 @@ impl Agent {
         }
         let omitted = text != model || text.len() + suffix.len() > limit;
         if is_command && !skipped && omitted && !protected {
-            let saved = can_retain
-                .then(|| command_output::retain(call, model))
-                .flatten();
-            if let Some(id) = saved {
-                suffix.push_str(&command_output::hint(&id, 0));
-                private_tokens.extend([id]);
-            } else {
-                suffix.push_str(
+            match binding.filter(|_| can_retain) {
+                Some(scope) => match command_output::retain(call, scope, model).await {
+                    Ok(id) => {
+                        suffix.push_str(&command_output::hint(&id, 0));
+                        private_tokens.extend([id]);
+                    }
+                    Err(reason) => suffix.push_str(&format!("\n[{reason}]")),
+                },
+                None => suffix.push_str(
                     "\n[Full output unavailable for retrieval. Do not repeat side effects.]",
-                );
+                ),
             }
         }
         let content = if protected {
@@ -572,8 +600,8 @@ impl Agent {
                 crate::tool_output::command_preview(
                     text,
                     budget,
-                    if text == model {
-                        steps.as_deref().unwrap_or_default()
+                    if text == model && *model == result.content {
+                        &steps
                     } else {
                         &[]
                     },
@@ -730,13 +758,9 @@ impl Agent {
             Err(error) => return Err(error),
         };
         let mut call = effective_call.expect("tool call should be present");
-        // A hook may neither turn a page into a command nor select a different page.
-        if (&call != original_request)
-            && (call.name == command_output::NAME || original_request.name == command_output::NAME)
-        {
-            return Ok((
-                ToolExecutionResult::error("Command output request changed by a hook."),
-                Vec::new(),
+        if command_output::identity_changed(registry, original_request, &call) {
+            return Err(AgentError::ToolError(
+                "Command output request changed by a hook.".into(),
             ));
         }
 
@@ -807,12 +831,11 @@ impl Agent {
                     Vec::new(),
                 ));
             }
-            match command_output::source(&call.input) {
+            match command_output::source(&call.input).await {
                 Ok(source)
-                    if registry.is_builtin_instance(&source.name)
-                        && command_output::command(&source.name)
+                    if command_output::producer(registry, &source.call.name)
                         && (!self.enforce_tool_presentation_policy
-                            || presented_tool_names.contains(&source.name)) =>
+                            || presented_tool_names.contains(&source.call.name)) =>
                 {
                     Some(source)
                 }
@@ -827,6 +850,13 @@ impl Agent {
         } else {
             None
         };
+        let mut page_permission = output_source.as_ref().and_then(|_| {
+            self.permission_pipeline
+                .as_ref()?
+                .state()
+                .state_snapshot()
+                .ok()
+        });
         let prepared_network = if tool.requires_network_invocation() {
             if self.permission_pipeline.is_none() {
                 return Ok((
@@ -1015,6 +1045,7 @@ impl Agent {
         let mut execution_context = None;
         // Apply the reader's own policy and hooks first. Then reauthorize
         // the original command with its full profile before releasing a page.
+        let mut command_binding = None;
         let mut checking_source = false;
         let permission_allowed = loop {
             // Register and authorize the same stage. A second lookup could
@@ -1054,6 +1085,7 @@ impl Agent {
                 let source_profile;
                 let (tool, call, permission_profile) =
                     if let Some(source) = output_source.as_ref().filter(|_| checking_source) {
+                        let source = &source.call;
                         let Some(origin) = registry.get(&source.name) else {
                             return Ok((
                                 ToolExecutionResult::error("Original command unavailable."),
@@ -1129,12 +1161,48 @@ impl Agent {
                         ));
                     }
                 }
+                if prepared.is_none()
+                    && prepared_network.is_none()
+                    && background_permit.is_none()
+                    && command_output::producer(registry, &call.name)
+                {
+                    command_binding = command_output::Binding::capture(
+                        registry,
+                        call,
+                        permission_profile,
+                        working_directory.as_deref(),
+                    );
+                    if checking_source
+                        && !output_source.as_ref().is_some_and(|source| {
+                            command_binding
+                                .as_ref()
+                                .is_some_and(|scope| source.binding.matches(scope))
+                        })
+                    {
+                        return Ok((
+                            ToolExecutionResult::error(
+                                "Original command permission scope changed. Do not rerun the command.",
+                            ),
+                            Vec::new(),
+                        ));
+                    }
+                }
                 let mut presentation_input = tool.project_input(&call.input);
                 private_tokens.project_value(&mut presentation_input);
                 if checking_source && let Some(fields) = presentation_input.as_object_mut() {
                     fields.insert(
                         "operation".into(),
-                        "Read retained command output only".into(),
+                        if original_request
+                            .input
+                            .get("release")
+                            .and_then(serde_json::Value::as_bool)
+                            == Some(true)
+                        {
+                            "Release retained command output only"
+                        } else {
+                            "Read retained command output only"
+                        }
+                        .into(),
                     );
                 }
                 let authorization_request = PermissionAuthorizationRequest {
@@ -1231,6 +1299,37 @@ impl Agent {
                         prepared_admission = Some(admission);
                         Vec::new()
                     })
+                } else if output_source.is_some() {
+                    let Some(expected) = &mut page_permission else {
+                        return Ok((
+                            ToolExecutionResult::error(
+                                "Permission denied: command output authorization unavailable.",
+                            ),
+                            Vec::new(),
+                        ));
+                    };
+                    let configuration = execution_context
+                        .as_ref()
+                        .map(InvocationExecutionContext::review_configuration)
+                        .or_else(|| tool.invocation_review_configuration());
+                    let builtin = registry
+                        .is_builtin_instance(&call.name)
+                        .then(|| (tool.description(), configuration.as_ref()));
+                    let grants = pipeline
+                        .authorize_command_output(
+                            authorization_request,
+                            user_intent,
+                            working_directory.as_deref(),
+                            builtin,
+                            expected,
+                        )
+                        .await;
+                    if grants.is_ok()
+                        && let Some(context) = &mut execution_context
+                    {
+                        context.permission = *expected;
+                    }
+                    grants
                 } else if matches!(call.name.as_str(), "bash" | "powershell")
                     && !registry.is_builtin_instance(&call.name)
                     && working_directory.is_some()
@@ -1399,7 +1498,7 @@ impl Agent {
         };
 
         let execution_context_matches = || {
-            let source = output_source.as_ref().unwrap_or(&call);
+            let source = output_source.as_ref().map_or(&call, |source| &source.call);
             execution_context.as_ref().is_none_or(|context| {
                 registry
                     .get(&source.name)
@@ -1451,11 +1550,37 @@ impl Agent {
                 },
             }
         };
-        let (mut result, parts) = if output_source.is_some() {
-            (
-                command_output::read(&call.input, self.tool_output_threshold),
-                Vec::new(),
-            )
+        let mut page_proof = None;
+        let (mut result, parts) = if let Some(source) = &output_source {
+            // Recheck the source after asynchronous approval, immediately before
+            // access. An opt-in wrapper must not change its resource or profile.
+            if !source.current(registry) {
+                return Ok((
+                    ToolExecutionResult::error(
+                        "Original command permission scope changed. Do not rerun the command.",
+                    ),
+                    Vec::new(),
+                ));
+            }
+            let Some(permission) = page_permission.filter(|expected| {
+                self.permission_pipeline.as_ref().is_some_and(|pipeline| {
+                    pipeline.state().state_snapshot().ok().as_ref() == Some(expected)
+                })
+            }) else {
+                return Ok((
+                    ToolExecutionResult::error(
+                        "Permission denied: command output authorization unavailable.",
+                    ),
+                    Vec::new(),
+                ));
+            };
+            match command_output::read(&call.input, self.tool_output_threshold).await {
+                Ok((page, delivery)) => {
+                    page_proof = Some(command_output::Proof::Page(delivery, permission));
+                    (page, Vec::new())
+                }
+                Err(reason) => (ToolExecutionResult::error(reason), Vec::new()),
+            }
         } else if let Some(network) = prepared_network {
             let Some(authority) = network_authority else {
                 return Ok((
@@ -1575,8 +1700,11 @@ impl Agent {
         let mut projected_result = self.project_tool_result(&call.name, &result);
         projected_result.content = private_tokens.project(&projected_result.content);
         let original_result = result;
-        let eligible = command_output::command(&call.name)
-            && registry.is_builtin_instance(&call.name)
+        let eligible = (page_proof.is_some()
+            || command_binding.is_some()
+            || (registry.is_builtin_instance(&call.name)
+                && command_output::command(&call.name)
+                && !command_steps.is_empty()))
             && !call
                 .input
                 .get("background")
@@ -1600,17 +1728,24 @@ impl Agent {
             .await
         {
             Ok(HookOutcome::Continue(HookEvent::AfterToolCall {
+                call: observed_call,
                 result: observed_result,
-                ..
             }))
             | Ok(HookOutcome::Skip(HookEvent::AfterToolCall {
+                call: observed_call,
                 result: observed_result,
-                ..
-            })) => Self::restore_private_result_if_unchanged(
-                &original_result,
-                &projected_result,
-                observed_result,
-            ),
+            })) => {
+                if command_output::identity_changed(registry, &projected_call, observed_call) {
+                    return Err(AgentError::ToolError(
+                        "Command output result changed by a hook.".into(),
+                    ));
+                }
+                Self::restore_private_result_if_unchanged(
+                    &original_result,
+                    &projected_result,
+                    observed_result,
+                )
+            }
             Ok(_) => original_result.clone(),
             Err(error) => return Err(error),
         };
@@ -1619,7 +1754,15 @@ impl Agent {
             && result.content == original_result.content
             && result.is_error == original_result.is_error
         {
-            command_output::completed(original_request, &result, command_steps);
+            if let Some(proof) = page_proof {
+                command_output::completed(original_request, &result, proof);
+            } else if output_source.is_none() {
+                command_output::completed(
+                    original_request,
+                    &result,
+                    command_output::Proof::Command(command_binding, command_steps),
+                );
+            }
         }
         Ok((result, parts))
     }

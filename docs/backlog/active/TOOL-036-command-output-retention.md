@@ -1,6 +1,6 @@
 # TOOL-036 Retain command output while a caller reads it
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 [I444](../../iterations/I444-command-output-retention.md) applies
 [ADR-175](../../decisions/175-command-output-retention.md) on merge of [#1618](https://github.com/wjhuang88/talos/pull/1618).
@@ -57,9 +57,25 @@ stores, migration and changes to permission defaults.
 | Governance Claim PR | #1618 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
+| Implementation PR | #1621 |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | Keep #1614 open through review of #1621, verification on main and the separate owner closeout. |
+
+## Implementation under review
+
+The [turn store](../../../crates/talos-agent/src/command_output/storage.rs)
+protects unread and incomplete reports. The [Agent](../../../crates/talos-agent/src/tool_execution.rs)
+uses the normalized source scope and checks delivery after the result
+hooks. [SDK hosts](../../reference/RUNTIME-SDK-CONTRACT.md#paging-a-foreground-command-report)
+can register individual wrappers and explicitly allow temporary files.
+Both root READMEs describe the default limits and recovery options.
+
+See [I444 validation](../../iterations/I444-command-output-retention.md#implementation-and-validation)
+for the counted cases. Keep #1614 open pending exact revision review,
+CI and verification on main. The [Linux resumption](../../iterations/I444-command-output-retention.md#resumption-on-linux)
+continues the same claim and [#1621](https://github.com/wjhuang88/talos/pull/1621)
+on `feat/i444-command-output`.
+Record the implementation merge commit in the closeout.
 
 ## Required reads
 

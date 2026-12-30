@@ -4935,6 +4935,7 @@ dependencies = [
  "talos-sandbox",
  "talos-session",
  "talos-skill",
+ "tempfile",
  "thiserror",
  "tokio",
  "tokio-util",

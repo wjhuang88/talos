@@ -107,6 +107,15 @@ pub(super) async fn run_turn_with_forwarding(turn: TurnForwarding) {
     let (agent_ack_tx, mut agent_ack_rx) =
         mpsc::unbounded_channel::<SteeringBoundaryAcknowledgement>();
 
+    // Host wrappers may have any name. Never archive live display output as
+    // raw tool metadata for producers of private command pages.
+    let output_tools: std::collections::HashSet<_> = agent
+        .tools
+        .list()
+        .into_iter()
+        .filter(|tool| agent.tools.is_command_output_tool(tool.name()))
+        .map(|tool| tool.name().to_owned())
+        .collect();
     let forwarder_lease = runtime_lease.clone();
     let forwarder = tokio::spawn(async move {
         let _runtime_lease = forwarder_lease;
@@ -154,7 +163,7 @@ pub(super) async fn run_turn_with_forwarding(turn: TurnForwarding) {
                                 }
                             }
                             if let AgentEvent::ToolCall { call, .. } = &event
-                                && (crate::command_output::command(&call.name) || call.name == crate::command_output::NAME)
+                                && (crate::command_output::command(&call.name) || output_tools.contains(&call.name) || call.name == crate::command_output::NAME)
                             {
                                 transient_commands.insert(call.id.clone());
                             }

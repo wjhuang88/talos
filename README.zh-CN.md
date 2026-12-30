@@ -315,6 +315,8 @@ talos permissions preflight --operation 'bash={"command":"cargo test"}'
 
 前台 shell 和 `exec` 会标明省略的原始字节数，包括截断处未保留完整的 UTF-8 字符。如果预览提示可以续读，可在同一轮让 Talos 继续查看。每次续读都会重新检查权限，只读取保留的报告，不会重跑命令，也无法恢复已丢弃的内容。
 
+本轮内，未读完的报告会一直保留，除非主动释放。默认只用内存，最多保留 8 份，共 4 MiB。新报告放不下时，Talos 会提示容量不足，先前未读完的报告仍可用原游标续读。`read_command_output` 使用返回的字节偏移。不再需要的报告可以让 Talos 释放。请勿为了找回输出而重复执行命令。[SDK 宿主](docs/reference/RUNTIME-SDK-CONTRACT.md#paging-a-foreground-command-report)可显式启用有上限的临时存储，也可以注册自己的命令包装工具。
+
 在 Windows 前台 `powershell` 工具中，运行 `python report.py 2>&1 | Select-Object -Last 6` 这样的命令**无需设置编码**。Talos 能识别单个常见的 Python 3 或 Node.js 文本命令，包括常用的内联写法。审批时会显示本次调用的独立控制台设置。Python 未声明 `PYTHONIOENCODING` 时，Talos 只在子进程环境中补上 `utf-8`，也会影响标准输入及后代进程。命令中声明的 UTF-8 或 GBK 优先于继承值。Node.js 的常规文本按 UTF-8 处理。
 
 PowerShell 可能在过滤前就解码原生输出。Talos 保持 PowerShell 最终的两个写入器为 UTF-8。GBK 程序和 PowerShell 可能共用标准错误流，此时报告还可能附上同一份字节的 UTF-8 片段，便于查看启动错误。原始字节只统计一次。
