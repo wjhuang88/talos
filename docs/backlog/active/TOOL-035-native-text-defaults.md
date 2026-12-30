@@ -1,6 +1,6 @@
 # TOOL-035 Native text without an encoding option
 
-Status: Review
+Status: Complete
 
 Product Story · No parent · [I440](../../iterations/I440-native-text-defaults.md)
 
@@ -14,7 +14,7 @@ delivered an explicit option. Preserve its historical scope and evidence.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Automatic text handling for a single recognized native producer in foreground Windows PowerShell |
@@ -22,10 +22,10 @@ delivered an explicit option. Preserve its historical scope and evidence.
 | Source Issue | None |
 | Governance Claim PR | #1602 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegation for the #1557 follow-up. Require independent Agent reviews, passing CI and a separate merge decision on each candidate. No second human maintainer available. |
-| Implementation PR | Not started |
+| Authorization Evidence | [Independent reviews](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8206847473), [final base review](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8208390379) and [delegated maintainer decision](https://github.com/wjhuang88/talos/pull/1604#issuecomment-8208392823) cover `a23963e5f` against `2f77c10da`. All 22 applicable checks passed. |
+| Implementation PR | #1604 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Confirm Windows evidence, reviewed implementation and closure on main. No release. |
+| Handoff / Release Condition | Report the verified defaults on the closed #1557 after owner closeout. No release. |
 
 ## Acceptance
 
@@ -100,3 +100,43 @@ The product does not install, probe or run either program on its own.
 Keep this in Review until native Windows verification, independent
 reviews, passing CI, merge and [owner closeout](../../iterations/I440-native-text-defaults.md)
 on main. Keep #1557 closed. No version release.
+
+## Verified merge
+
+Completion Commit: 3ae628a9b641b7f44be00ce84410ab93fb123dd6
+
+[PR #1604](https://github.com/wjhuang88/talos/pull/1604) delivered the supported defaults. In the
+[Windows PowerShell 5.1.26100.34029 run](https://github.com/wjhuang88/talos/actions/runs/52658861884/job/162962905521), the model supplied
+only `command`. The real CLI returned readable Chinese for the exact
+issue example and for `python -B -S once.py | Select-Object -Last 1`
+in a clean environment. The latter reported `utf-8 中文`.
+
+Each row below passed four command shapes with stdout alone or both
+streams, at native exits 0 and 7. The fixtures combined these into
+16 cases per row. A clean host removed both Python encoding variables.
+
+| Python 3 producer | Direct | Merge stderr | Filter | Merge and filter |
+|---|---|---|---|---|
+| No declaration | 4/4 | 4/4 | 4/4 | 4/4 |
+| UTF-8 declaration | 4/4 | 4/4 | 4/4 | 4/4 |
+| GBK declaration | 4/4 | 4/4 | 4/4 | 4/4 |
+
+The fixtures expected `中文中文` on stdout and, for both streams,
+`中文中文中文` on stderr. With both streams and native exit 0, the shell
+returned 0, 1, 0 and 1 in table order. Windows PowerShell rendered
+`NativeCommandError` in both merged cases. With stdout alone it
+returned 0 in all four cases. Native exit 7 produced shell 1 in all
+cases. The tool reports the shell result and leaves native exit unknown.
+These checks used the original commands, without appended status probes.
+
+The four Node.js cases, inherited `gbk:replace` and `utf-8`, overriding
+declarations, missing Chinese path, finite stdin, unchanged parent,
+mixed script and rejection of a changed private policy also passed.
+For a GBK stderr, `C2 A9` retained `漏` with a labeled possible UTF-8
+reading of `©`. These are two views of the same bytes. Arbitrary
+interleaving and programs that change their own streams remain outside
+the [supported forms](../../decisions/057-windows-powershell-process-boundary.md#i440-automatic-native-text).
+
+See the [iteration evidence](../../iterations/I440-native-text-defaults.md#verified-merge)
+for console isolation, capture, approval, review and merge gates.
+No deferred acceptance or version release. The original #1557 stays closed.

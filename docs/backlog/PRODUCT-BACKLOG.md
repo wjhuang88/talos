@@ -20,7 +20,7 @@
 
 [TOOL-032](active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](../iterations/I419-command-utf8.md) · **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. [Required reads](active/TOOL-032-windows-powershell-output.md#required-reads).
 
-[TOOL-035](active/TOOL-035-native-text-defaults.md) · [I440](../iterations/I440-native-text-defaults.md) · Review / Claimed under #1602. Automatic Python and Node text in Windows PowerShell awaits native verification and review. [Required reads](active/TOOL-035-native-text-defaults.md#required-reads).
+[TOOL-035](active/TOOL-035-native-text-defaults.md) · [I440](../iterations/I440-native-text-defaults.md) · Complete / Closed. Windows PowerShell text defaults verified in [#1604](https://github.com/wjhuang88/talos/pull/1604) at `3ae628a9b`. Follow-up to [#1557](https://github.com/wjhuang88/talos/issues/1557). [Required reads](active/TOOL-035-native-text-defaults.md#required-reads).
 
 [TOOL-034](active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Complete / Closed. [I434](../iterations/I434-powershell-native-pipeline.md) · Windows PowerShell native UTF-8 and shell status verified in [#1591](https://github.com/wjhuang88/talos/pull/1591) at `f3a87ddfe`. [Required reads](active/TOOL-034-powershell-native-pipeline.md#required-reads).
 
