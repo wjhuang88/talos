@@ -86,8 +86,8 @@ JavaScript, TypeScript, Rust and Python were still built in.
 [claim #1578](https://github.com/wjhuang88/talos/pull/1578) and [ADR-167](../../decisions/167-rust-python-releases.md).
 GNU and musl verified explicit installation of Rust and Python 0.3.2,
 independent rollback to the public previews and older CLI recovery.
-Both grammars remain built in. Keep all ten outstanding native
-decisions and the final matrix under #616.
+Both grammars were still built in at I432. Ten languages remained
+in the default CLI until the decisions in I433, I437 and I438.
 
 ## Script language packages
 
@@ -98,9 +98,8 @@ decisions and the final matrix under #616.
 Bash, PowerShell, Lua, PHP and Ruby now have separate packages for
 the standalone CLI. GNU and musl verified installation and recovery.
 The GNU build including these five archives saves 3,288,889 bytes.
-Thirteen of the 21 original candidates have left the standalone
-default. Keep the other eight, Rust, Python, YAML and the final matrix
-under #616. Script execution and permissions are unchanged.
+By I431, thirteen of the 21 original candidates had left the standalone
+default. Script execution and permissions stayed unchanged.
 
 ## Compiled language packages
 
@@ -112,8 +111,8 @@ The standalone CLI offers C, C++, Java, Kotlin, C#, Dart and Swift as
 separate packages. GNU and musl verified installation and recovery.
 The GNU CLI with all seven archives saves 17,670,356 bytes over the
 matching baseline. Keep the [limits and native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
-Keep the thirteen other released candidates, Rust, Python and YAML
-under E for separate decisions. F still depends on all of E.
+At I429 the remaining thirteen candidates, Rust and Python still had
+native defaults. YAML had recognition only.
 
 ## Go pilot on 2026-12-28
 
@@ -130,8 +129,8 @@ The [compatibility option](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#go-
 Desktop and existing SDK host features retain native Go.
 
 The other 20 languages with released guests and both preview languages
-kept their built-in grammars at that point. YAML remains detection only. LANG-004-E
-covers the remaining decisions and LANG-004-F the final matrix. Keep #616 and
+kept their built-in grammars at that point. YAML remains detection only.
+LANG-004-E covered the remaining decisions. Keep #616 and
 [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
 open, including the query and embedded capture limitations.
 
