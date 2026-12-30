@@ -1,5 +1,7 @@
 [I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Active / Claimed under #1590. Observe and operate an approved window in TUI and SDK chat.
 
+[I438](I438-native-text-defaults.md) · [TOOL-035](../backlog/active/TOOL-035-native-text-defaults.md) · Planned / Unclaimed. Read native text without an encoding option in Windows PowerShell. [Required reads](../backlog/active/TOOL-035-native-text-defaults.md#required-reads).
+
 [I434](I434-powershell-native-pipeline.md) · [TOOL-034](../backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Complete / Closed. Windows PowerShell native UTF-8 and shell status verified in [#1591](https://github.com/wjhuang88/talos/pull/1591) at `f3a87ddfe`. [Required reads](../backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
 
 [COMPUTER-007](../backlog/active/COMPUTER-007-task-package-target.md) / [I430](I430-computer-task-target.md#verified-merge) / [#1568](https://github.com/wjhuang88/talos/issues/1568) · Complete / Closed. [PR #1570](https://github.com/wjhuang88/talos/pull/1570) at `f358b48bb` added host-only static musl selection for Rust tasks. Verified both GNU architectures and the merged SDK. Default setup and TUI stay strict.
