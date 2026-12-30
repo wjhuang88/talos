@@ -32,10 +32,20 @@
 ## Distribution and size comparison
 
 [LANG-004-F](LANG-004-F-language-distribution-footprint.md) and
-[I439](../../iterations/I439-language-distribution-footprint.md) are in Review
-under [#1601](https://github.com/wjhuang88/talos/pull/1601). [ADR-172](../../decisions/172-language-distribution-footprint.md)
-defines how to compare native builds and installed language packages.
-Keep all six TOOL-008 criteria and the query limits visible.
+[I439](../../iterations/I439-language-distribution-footprint.md#verified-merge)
+completed [#1603](https://github.com/wjhuang88/talos/pull/1603) at `314aa637a` under
+[claim #1601](https://github.com/wjhuang88/talos/pull/1601) and [ADR-172](../../decisions/172-language-distribution-footprint.md).
+The [distribution matrix](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#compare-installed-sizes)
+compares 29 release builds. With all 23 packages installed, the
+standalone CLI saves 30,941,345 bytes on GNU and 30,954,145 on musl
+against the full native builds. Six individual GNU options favor
+native compilation. The [offline checks](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#check-offline-copies)
+use the same pins as the online checks.
+
+Keep #616 and [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
+open for the remaining [query and highlighting limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
+YAML remains recognition only. [TOOL-008](TOOL-008-tree-sitter-on-demand.md)
+retains its original size, feature and tool coverage criteria.
 
 ## Native Rust and Python options
 
@@ -48,9 +58,7 @@ the [23 packages](../../reference/LANGUAGE-DOWNLOAD.md) or enable
 [individual native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
 Installing both 0.3.2 packages still saves 1,626,928 bytes on GNU
 and 1,638,192 on musl over the corresponding I437 builds.
-YAML remains recognition only. Keep #616 for LANG-004-F and
-the remaining [query and highlight limitations](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
-TOOL-008 remains open.
+I438 left the distribution comparison to I439.
 
 ## JavaScript and TypeScript
 
