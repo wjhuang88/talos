@@ -1,6 +1,6 @@
 # I440 Native text without an encoding option
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-30
 > Planned objective: Read supported native text through Windows PowerShell without user or model configuration.
 > MVP deliverable: Run the #1557 Python pipeline in the real Talos CLI using only the original command and see readable text and the shell result.
@@ -93,3 +93,59 @@ No paid services, deployment, destructive operations or credential changes.
    check, rerun transient failures unchanged and review any corrections
    on the same PR. Keep unresolved acceptance in Review. Roll back the
    automatic policy through review if approval, output or isolation regresses.
+
+## Claim checkpoint
+
+Claim [#1602](https://github.com/wjhuang88/talos/pull/1602) merged at
+`34cb45f6ac1285fe308329ce773ea6233996ff82`. Verified the parents,
+tree, both owners and [six applicable checks](https://github.com/wjhuang88/talos/actions/runs/52649253831).
+The synchronized Linux preflight passed 6,539 unfiltered tests and
+the external consumers. Continue on `fix/i440-native-text-defaults`
+from this commit. Keep the Windows and CLI acceptance open.
+
+A Linux x86_64 PowerShell 7.7.1 experiment compared 48 unconfigured
+controls with 84 selected-policy cases for Python 3.14.10 and Node
+26.15.1. With both streams and exit 0, 3/16 controls at CP437, 4/16
+at CP936 and 12/16 at CP65001 showed both expected strings. The 84
+selected cases, including single-stream and exit 7 controls, matched
+the expected text and outer status. These were synthetic comparisons
+with display conversion in the fixture. Windows 5.1 remains authoritative.
+Discarded a PowerShell class decoder after a timeout and concurrent
+stream loss. Microsoft documents [class runspace affinity](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_classes#norunspaceaffinity-attribute).
+
+## Implementation checkpoint
+
+- At `34cb45f6a`, the two positive selection tests first failed with a
+  system-only default. Seven focused Rust tests now pass. They include
+  GBK lead/trail cuts at every limit and read size for a mixed fixture,
+  independent UTF-8 diagnostic excerpts and unique loss accounting.
+- Repeated the Linux PowerShell 7.7.1 comparisons with the candidate
+  bootstrap, passing the fixture's selected code page and environment.
+  All 84 policy samples matched the expected pipe bytes and outer exit.
+  Kept 48 system controls. In particular, 7.7.1 can format merged stderr
+  into stdout. Windows PowerShell 5.1 has its own stream assertions.
+- Independent draft reviews identified startup diagnostics on raw
+  stderr, overly broad assignments, selectors and launchers, and an
+  incomplete environment description. Narrowed the grammar, clarified
+  the approval context and kept both interpretations of ambiguous
+  stderr. A labeled excerpt cannot prove the writer.
+- The independent protected source review approved
+  `windows_foreground.rs` blob `edf476d1d89291ee0b69f8362879169bb158c0ff`
+  and `foreground.ps1` blob `a23ab5a83a208c8e471c9d5462d9124e00d13bc8`
+  before updating inventory entries 4 and 5. It covered all three
+  unsafe sites, handle ownership, supervision, Job cleanup, finite input,
+  private settings and approval. No new native sites. The two expected
+  inventory failures cleared after refreshing those entries.
+- Rust 1.99.0 locked Linux shell checks passed 160 tests plus the CLI
+  continuation test. MSVC `cargo xwin check --tests` passed for shell,
+  all tools features and CLI. Strict MSVC Clippy passed for the tools
+  library with all features and for `responses_agent`. An extra test-wide
+  strict shell lint found 13 existing `unwrap` calls in the unchanged
+  `i423_search_dispatch.rs`. A complete test lint reported no warnings
+  in the changed code. Leave the Search tests with their owner.
+
+Continue with both validators, locked preflight and staged review.
+Before completion require the exact implementation head, independent
+technical, API and security review, CI including the real Windows CLI,
+a separate merge decision, verified main tree and owner closeout.
+Resume at the first unverified step. No release.

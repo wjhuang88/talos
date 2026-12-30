@@ -1,5 +1,10 @@
 //! Bash tool for shell command execution.
 
+#[cfg(any(windows, test))]
+pub(crate) mod native_text;
+
+#[cfg(windows)]
+use native_text::{NativeText, PythonIo};
 use std::path::PathBuf;
 #[cfg(not(any(unix, windows)))]
 use std::process::Stdio;
@@ -65,6 +70,8 @@ pub struct BashTool {
     #[cfg(unix)]
     executor: talos_sandbox::OwnedCommandExecutor,
     #[cfg(windows)]
+    python_io: PythonIo,
+    #[cfg(windows)]
     executor: crate::process_boundary::windows_foreground::OwnedCommandExecutor,
 }
 
@@ -105,16 +112,32 @@ impl ShellOutputLine {
 #[cfg(any(unix, windows))]
 fn append_stream(output: &mut String, name: &str, stream: &talos_sandbox::CapturedStream) -> usize {
     let mut lines = ShellOutputLine::default();
-    let (head, tail, lost) = stream.text_parts();
-    lines.push(head, output);
-    lines.flush(output);
+    append_parts(
+        output,
+        name,
+        stream.bytes().len(),
+        stream.text_parts(),
+        |text, bytes| {
+            lines.push(bytes, text);
+            lines.flush(text);
+        },
+    )
+}
+
+#[cfg(any(unix, windows))]
+fn append_parts(
+    output: &mut String,
+    name: &str,
+    retained: usize,
+    (head, tail, lost): (&[u8], &[u8], usize),
+    mut append: impl FnMut(&mut String, &[u8]),
+) -> usize {
+    append(output, head);
     if lost > 0 {
         output.push_str(&format!(
-            "[{name} truncated at {} bytes] [{lost} bytes lost during capture]\n",
-            stream.bytes().len()
+            "[{name} truncated at {retained} bytes] [{lost} bytes lost during capture]\n"
         ));
-        lines.push(tail, output);
-        lines.flush(output);
+        append(output, tail);
     }
     lost
 }
@@ -124,6 +147,7 @@ fn render_shell(
     command: &str,
     evidence: &str,
     captured: talos_sandbox::CapturedCommand,
+    #[cfg(windows)] gbk: [Option<native_text::gbk::Trim>; 2],
     memory: crate::process_memory::ProcessMemoryPolicy,
 ) -> ToolResult {
     let timed_out = captured.timed_out;
@@ -138,6 +162,13 @@ fn render_shell(
             output.push_str(&format!("\n{name} ({} bytes):\n", stream.total_bytes()));
         }
         let start = output.len();
+        #[cfg(windows)]
+        let lost = if let Some(trim) = gbk[usize::from(name == "stderr")] {
+            trim.append(&mut output, name, stream)
+        } else {
+            append_stream(&mut output, name, stream)
+        };
+        #[cfg(not(windows))]
         let lost = append_stream(&mut output, name, stream);
         ((start + offset)..(output.len() + offset), lost)
     };
@@ -248,6 +279,8 @@ impl BashTool {
             #[cfg(unix)]
             executor: talos_sandbox::OwnedCommandExecutor::default(),
             #[cfg(windows)]
+            python_io: PythonIo::from_env(std::env::var_os("PYTHONIOENCODING").as_deref()),
+            #[cfg(windows)]
             executor: crate::process_boundary::windows_foreground::OwnedCommandExecutor::default(),
         }
     }
@@ -284,6 +317,31 @@ impl BashTool {
         bash_permission_resource(command, &self.working_dir)
     }
 
+    // Keep the decision stable across approval, execution and continuation.
+    // The launcher checks it against the final child environment snapshot.
+    #[cfg(windows)]
+    fn native_text(&self, input: &Value) -> NativeText {
+        if input.get("background").and_then(Value::as_bool) == Some(true) {
+            return NativeText::System;
+        }
+        #[cfg(feature = "git")]
+        if self
+            .worktrees
+            .as_ref()
+            .is_some_and(|host| host.destination(input).is_some())
+        {
+            return NativeText::System;
+        }
+        NativeText::select(
+            input
+                .get("command")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+            self.python_io,
+            input.get("native_output_encoding").is_some(),
+        )
+    }
+
     // Keep the additive Windows wire option out of the public BashInput
     // struct. Validate before dispatch, including the direct Git route.
     fn check_native_output(&self, input: &Value) -> Result<(), String> {
@@ -317,7 +375,7 @@ impl BashTool {
     async fn run_command(
         &self,
         command: &str,
-        #[cfg(windows)] native_utf8: bool,
+        #[cfg(windows)] native_text: NativeText,
         timeout_duration: Duration,
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> ToolResult {
@@ -330,7 +388,7 @@ impl BashTool {
         }
         #[cfg(windows)]
         {
-            self.run_command_windows(command, native_utf8, timeout_duration, memory)
+            self.run_command_windows(command, native_text, timeout_duration, memory)
                 .await
         }
         #[cfg(not(windows))]
@@ -511,7 +569,7 @@ impl BashTool {
     async fn run_command_windows(
         &self,
         command: &str,
-        native_utf8: bool,
+        native_text: NativeText,
         timeout_duration: Duration,
         memory: crate::process_memory::ProcessMemoryPolicy,
     ) -> ToolResult {
@@ -521,7 +579,7 @@ impl BashTool {
             .operation()
             .execute_powershell(
                 command,
-                native_utf8,
+                native_text,
                 &self.working_dir,
                 timeout_duration,
                 STREAM_LIMIT,
@@ -540,7 +598,8 @@ impl BashTool {
         render_shell(
             command,
             "memory child evidence: Windows Job configured before resume",
-            result,
+            result.command,
+            result.gbk,
             memory,
         )
     }
@@ -572,13 +631,19 @@ impl AgentTool for BashTool {
     }
 
     fn invocation_review_configuration(&self) -> Option<Value> {
-        let mut configuration = serde_json::json!({
+        let configuration = serde_json::json!({
             "backend": if cfg!(windows) { "powershell.exe" } else { "sh -c" },
             "working_directory": self.working_dir.to_str()?,
             "constructor_directory_identity": self.working_dir_identity,
             "default_timeout_ms": self.timeout.as_millis(),
-            "environment": "inherited",
+            "environment": if cfg!(windows) {
+                "filtered inheritance, private PYTHONIOENCODING=utf-8 only for separately approved Python text defaults"
+            } else {
+                "inherited"
+            },
         });
+        #[cfg(feature = "git")]
+        let mut configuration = configuration;
         #[cfg(feature = "git")]
         if let Some(host) = &self.worktrees {
             configuration["worktree_creation"] = host.review_configuration();
@@ -596,7 +661,7 @@ impl AgentTool for BashTool {
 
     fn description(&self) -> &str {
         #[cfg(windows)]
-        return "Run shell commands directly in PowerShell (fallback). Prefer dedicated tools or direct exec for native argv and exit codes. For known UTF-8 programs, set native_output_encoding to utf-8 before merging stderr or filtering (foreground only). PowerShell reports shell status. Use read_command_output for retained output without repeating commands. Background only for independent concurrency or service coordination. Optional memory_limit_mib limits committed memory per process (64..65536, default 2048 MiB). Setup failure prevents startup.";
+        return "Run shell commands directly in PowerShell (fallback). Prefer dedicated tools or direct exec for native argv and exit codes. Foreground handles simple Python and Node text calls automatically. Only override native_output_encoding for known UTF-8 output. PowerShell reports shell status. Use read_command_output for retained output without repeating commands. Background only for independent concurrency or service coordination. Optional memory_limit_mib limits committed memory per process (64..65536, default 2048 MiB). Setup failure prevents startup.";
         #[cfg(not(windows))]
         "Run shell commands (fallback); prefer dedicated tools. Call directly, not via exec/nested shell. Foreground by default; background only for independent concurrency or service/client coordination. Optional memory_limit_mib: integer 64..65536, default 2048 MiB per process; not RSS or a process-tree quota. Explicit setup failure refuses startup; omitted Unix limits are best-effort."
     }
@@ -609,7 +674,7 @@ impl AgentTool for BashTool {
             schema["properties"]["native_output_encoding"] = serde_json::json!({
                 "type": "string",
                 "enum": ["utf-8"],
-                "description": "Foreground PowerShell only. Decode known UTF-8 native output in a private console. Omit to keep the default code page. Applies to the entire command."
+                "description": "Foreground PowerShell only. Omit for automatic Python and Node text handling or the system default for other commands. Force UTF-8 only if every native producer already emits UTF-8."
             });
             schema
         };
@@ -656,9 +721,11 @@ impl AgentTool for BashTool {
                 .with_description(format!("{} supervised background", self.name())),
             ]
         } else {
-            let mut profile = vec![foreground];
+            let profile = vec![foreground];
+            #[cfg(any(windows, feature = "git"))]
+            let mut profile = profile;
             #[cfg(windows)]
-            if input.get("native_output_encoding").is_some() {
+            if let Some(scope) = self.native_text(input).scope() {
                 // Keep existing denials. A normal template alone must not
                 // authorize a change to the child console and native decoder.
                 let mut hasher = DefaultHasher::new();
@@ -667,10 +734,10 @@ impl AgentTool for BashTool {
                 profile.push(
                     ToolPermissionFacet::with_resource(
                         ToolNature::Execute,
-                        format!("powershell:native-utf-8:exact:{:016x}", hasher.finish()),
+                        format!("powershell:{scope}:exact:{:016x}", hasher.finish()),
                         ToolResourceKind::Command,
                     )
-                    .with_description("PowerShell private console for UTF-8 native output"),
+                    .with_description(format!("PowerShell private console ({scope})")),
                 );
             }
             #[cfg(feature = "git")]
@@ -817,7 +884,7 @@ impl AgentTool for BashTool {
             return ToolResult::error(error);
         }
         #[cfg(windows)]
-        let native_utf8 = input.get("native_output_encoding").is_some();
+        let native_text = self.native_text(&input);
         #[cfg(feature = "git")]
         if let Some(host) = &self.worktrees
             && let Some(result) = host.execute(&input).await
@@ -846,7 +913,7 @@ impl AgentTool for BashTool {
             self.run_command(
                 &bash_input.command,
                 #[cfg(windows)]
-                native_utf8,
+                native_text,
                 timeout_duration,
                 memory,
             )
@@ -1261,6 +1328,9 @@ mod tests {
     async fn cancelled_windows_shell_is_owned_until_cleanup_confirmation() {
         check_windows_cancellation(serde_json::json!({})).await;
         check_windows_cancellation(serde_json::json!({"native_output_encoding":"utf-8"})).await;
+        check_windows_cancellation(serde_json::json!({"command":
+            "python -B -S -c 'import time; open(''started'',''w'').close(); time.sleep(3); open(''escaped'',''w'').close()'"
+        })).await;
     }
 
     #[cfg(windows)]
@@ -1269,9 +1339,11 @@ mod tests {
         let tool = std::sync::Arc::new(BashTool::new(directory.path().to_path_buf()));
         let receipt = tool.cleanup_receipt().expect("aggregate owner");
         let running = tool.clone();
-        input["command"] = serde_json::json!(
-            "[IO.File]::WriteAllText('started','yes'); Start-Sleep -Seconds 3; [IO.File]::WriteAllText('escaped','bad')"
-        );
+        if input.get("command").is_none() {
+            input["command"] = serde_json::json!(
+                "[IO.File]::WriteAllText('started','yes'); Start-Sleep -Seconds 3; [IO.File]::WriteAllText('escaped','bad')"
+            );
+        }
         let task = tokio::spawn(async move { running.execute(input).await });
         let started = tokio::time::timeout(Duration::from_secs(15), async {
             while !directory.path().join("started").exists() {

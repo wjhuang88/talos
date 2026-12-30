@@ -1,6 +1,10 @@
 use super::*;
 
 #[cfg(feature = "shell")]
+#[path = "native_defaults.rs"]
+mod native_defaults;
+
+#[cfg(feature = "shell")]
 #[path = "native_pipeline.rs"]
 mod native_pipeline;
 
@@ -177,9 +181,17 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
     };
     let run = async |source: &str, exit: i32| {
         let result = op
-            .execute_powershell(source, false, &cwd, timeout, 16384, Default::default())
+            .execute_powershell(
+                source,
+                Default::default(),
+                &cwd,
+                timeout,
+                16384,
+                Default::default(),
+            )
             .await
-            .expect("foreground PowerShell");
+            .expect("foreground PowerShell")
+            .command;
         assert!(
             !result.timed_out && result.status.code() == Some(exit),
             "{source}: {result:?}"
@@ -224,8 +236,8 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
     // The producer controls explicit binary writes. Never transcode them as GBK.
     let raw = op.execute_powershell(
         "$b = [byte[]](0xcb,0xf9,0xd4,0xda); [Console]::OpenStandardError().Write($b,0,$b.Length)",
-        false, &cwd, timeout, 16384, Default::default(),
-    ).await.expect("explicit bytes");
+        Default::default(), &cwd, timeout, 16384, Default::default(),
+    ).await.expect("explicit bytes").command;
     assert!(raw.status.success() && raw.stdout.bytes().is_empty());
     assert_eq!(raw.stderr.bytes(), &[0xcb, 0xf9, 0xd4, 0xda]);
 
@@ -258,7 +270,7 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
     );
     let incomplete = include_str!("foreground.ps1")
         .replace("__UNITS__", "100")
-        .replace("__NATIVE_UTF8__", "$false");
+        .replace("__NATIVE_PAGE__", "0");
     let rejected = plain(&incomplete, Some(write.as_bytes().to_vec())).await;
     assert_eq!(rejected.status.code(), Some(1));
     assert!(
@@ -269,7 +281,14 @@ async fn redirected_powershell_bytes(executable: &std::path::Path, test: &str) {
         format!("{write}; #{}", "中".repeat(32767)),
     ] {
         let error = op
-            .execute_powershell(&invalid, false, &cwd, timeout, 16384, Default::default())
+            .execute_powershell(
+                &invalid,
+                Default::default(),
+                &cwd,
+                timeout,
+                16384,
+                Default::default(),
+            )
             .await
             .expect_err("original command-line admission");
         assert_eq!(error.start_state, CommandStartState::NotStarted);

@@ -10710,6 +10710,7 @@ dependencies = [
  "brotli",
  "cap-fs-ext",
  "cap-std",
+ "encoding_rs",
  "flate2",
  "gix",
  "gix-attributes",

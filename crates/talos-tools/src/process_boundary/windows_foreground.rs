@@ -10,6 +10,11 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Notify, oneshot};
 
 use super::{BackgroundProcessControl, WindowsConsole, WindowsJobControl, WindowsLaunchCommand};
+#[cfg(feature = "shell")]
+use crate::bash_tool::native_text::{
+    NativeText, PythonIo,
+    gbk::{GbkCuts, Trim},
+};
 
 #[derive(Default)]
 struct State {
@@ -153,7 +158,14 @@ struct CancelOnDrop(Option<oneshot::Sender<()>>);
 enum CaptureMode {
     Display,
     PipeStdout,
-    IsolatedUtf8,
+    IsolatedText(NativeText),
+}
+
+#[cfg(feature = "shell")]
+#[derive(Debug)]
+pub(crate) struct ShellCapture {
+    pub(crate) command: talos_sandbox::CapturedCommand,
+    pub(crate) gbk: [Option<Trim>; 2],
 }
 
 #[derive(Default)]
@@ -161,6 +173,8 @@ struct ToolCapture {
     console: WindowsConsole,
     #[cfg(feature = "windows-shell-test-observer")]
     stage: Option<Arc<std::sync::atomic::AtomicU8>>,
+    #[cfg(feature = "shell")]
+    gbk: [Option<Mutex<GbkCuts>>; 2],
     stdout: Mutex<talos_sandbox::CommandStream>,
     stderr: Mutex<talos_sandbox::CommandStream>,
     timed_out: std::sync::atomic::AtomicBool,
@@ -208,12 +222,12 @@ impl OwnedCommandOperation {
     pub(crate) async fn execute_powershell(
         &self,
         source: &str,
-        native_utf8: bool,
+        native_text: NativeText,
         cwd: &std::path::Path,
         deadline: Duration,
         limit: usize,
         memory: crate::process_memory::ProcessMemoryPolicy,
-    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
+    ) -> Result<ShellCapture, CommandFailure> {
         use std::os::windows::ffi::OsStrExt;
 
         let program = super::resolve_windows_program("powershell.exe")?;
@@ -228,15 +242,35 @@ impl OwnedCommandOperation {
         let mut command = Self::tool_command(program, cwd, &Default::default())?;
         // Select the fixed bootstrap and console policy together. Never
         // interpolate user text into the bootstrap or retry a failed launch.
-        let (decode, mode) = if native_utf8 {
-            ("$true", CaptureMode::IsolatedUtf8)
-        } else {
-            ("$false", CaptureMode::Display)
+        let inherited = command.get_envs().find_map(|(key, value)| {
+            key.eq_ignore_ascii_case("PYTHONIOENCODING")
+                .then_some(value)
+                .flatten()
+        });
+        let current = NativeText::select(
+            source,
+            PythonIo::from_env(inherited),
+            native_text == NativeText::ExplicitUtf8,
+        );
+        // System never requests private settings. It is also the direct
+        // execute fallback for a supervised background request.
+        if native_text != NativeText::System && current != native_text {
+            return Err("PowerShell native text policy changed before launch".into());
+        }
+        if native_text == NativeText::PythonUtf8 {
+            command.env("PYTHONIOENCODING", "utf-8");
+        }
+        let (page, mode) = match native_text {
+            NativeText::System => ("0", CaptureMode::Display),
+            NativeText::Gbk { .. } => ("936", CaptureMode::IsolatedText(native_text)),
+            NativeText::ExplicitUtf8 | NativeText::Utf8 | NativeText::PythonUtf8 => {
+                ("65001", CaptureMode::IsolatedText(native_text))
+            }
         };
         command.args(options).arg(
             include_str!("foreground.ps1")
                 .replace("__UNITS__", &len.to_string())
-                .replace("__NATIVE_UTF8__", decode),
+                .replace("__NATIVE_PAGE__", page),
         );
         self.execute_captured(
             command,
@@ -275,6 +309,7 @@ impl OwnedCommandOperation {
         };
         self.execute_captured(command, input, deadline, limit, mode, memory)
             .await
+            .map(|result| result.command)
     }
 
     #[cfg(feature = "shell")]
@@ -309,10 +344,16 @@ impl OwnedCommandOperation {
         limit: usize,
         mode: CaptureMode,
         memory: crate::process_memory::ProcessMemoryPolicy,
-    ) -> Result<talos_sandbox::CapturedCommand, CommandFailure> {
+    ) -> Result<ShellCapture, CommandFailure> {
         let capture = Arc::new(ToolCapture {
+            gbk: match mode {
+                CaptureMode::IsolatedText(NativeText::Gbk { raw_out, raw_err }) => {
+                    [raw_out, raw_err].map(|raw| raw.then(|| Mutex::new(GbkCuts::new(limit))))
+                }
+                _ => [None, None],
+            },
             console: match mode {
-                CaptureMode::IsolatedUtf8 => WindowsConsole::Isolated,
+                CaptureMode::IsolatedText(_) => WindowsConsole::Isolated,
                 _ => WindowsConsole::NonInteractiveTool,
             },
             #[cfg(feature = "windows-shell-test-observer")]
@@ -341,11 +382,18 @@ impl OwnedCommandOperation {
         let finish = |stream: &Mutex<talos_sandbox::CommandStream>| {
             std::mem::take(&mut *stream.lock().unwrap_or_else(|e| e.into_inner())).finish()
         };
-        Ok(talos_sandbox::CapturedCommand {
-            status: output.status,
-            stdout: finish(&capture.stdout),
-            stderr: finish(&capture.stderr),
-            timed_out: capture.timed_out.load(std::sync::atomic::Ordering::SeqCst),
+        Ok(ShellCapture {
+            command: talos_sandbox::CapturedCommand {
+                status: output.status,
+                stdout: finish(&capture.stdout),
+                stderr: finish(&capture.stderr),
+                timed_out: capture.timed_out.load(std::sync::atomic::Ordering::SeqCst),
+            },
+            gbk: capture.gbk.each_ref().map(|tracker| {
+                tracker
+                    .as_ref()
+                    .map(|cuts| cuts.lock().unwrap_or_else(|e| e.into_inner()).finish())
+            }),
         })
     }
 
@@ -509,6 +557,12 @@ async fn read(
             return Ok(output);
         }
         if let Some((capture, is_stdout)) = &capture {
+            #[cfg(feature = "shell")]
+            if let Some(cuts) = &capture.gbk[usize::from(!*is_stdout)] {
+                cuts.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(&buffer[..count]);
+            }
             let stream = if *is_stdout {
                 &capture.stdout
             } else {

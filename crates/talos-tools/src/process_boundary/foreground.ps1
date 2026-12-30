@@ -1,7 +1,7 @@
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     throw 'PowerShell cannot prepare redirected UTF-8 output in this language mode.'
 }
-# Only the child owns these writers. The default leaves the code page alone.
+# Only the child owns these writers. Keep PowerShell diagnostics in UTF-8.
 $ErrorActionPreference = 'Stop'
 try {
     $utf8 = [Text.UTF8Encoding]::new($false)
@@ -18,12 +18,19 @@ try {
     # Only selected together with a private CREATE_NO_WINDOW console.
     # Framework native readers use this encoding before objects reach the
     # pipeline. $OutputEncoding controls input to programs and stays intact.
-    if (__NATIVE_UTF8__) {
-        [Console]::OutputEncoding = $utf8
-        if ([Console]::OutputEncoding.CodePage -ne 65001 -or
+    $page = __NATIVE_PAGE__
+    if ($page) {
+        if ($page -eq 65001) {
+            [Console]::OutputEncoding = $utf8
+        } elseif ($page -eq 936) {
+            [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(936)
+        } else {
+            throw 'Unsupported native output encoding.'
+        }
+        if ([Console]::OutputEncoding.CodePage -ne $page -or
             [Console]::Out.Encoding.CodePage -ne 65001 -or
             [Console]::Error.Encoding.CodePage -ne 65001) {
-            throw 'Cannot prepare UTF-8 native output in PowerShell.'
+            throw 'Cannot prepare native output in PowerShell.'
         }
     }
     # Match ConsoleHost's top-level pipeline. A nested script block resets
