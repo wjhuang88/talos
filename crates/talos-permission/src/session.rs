@@ -927,7 +927,96 @@ pub struct HumanOnceChallenge {
     deadline: std::time::Instant,
 }
 
+/// Retained by the host. Dropping it cancels the associated responder.
+#[must_use]
+pub struct PendingHumanOnce {
+    challenge: HumanOnceChallenge,
+    binding: Arc<()>,
+}
+
+/// Transfer only to the trusted input surface, alongside the immutable review.
+/// Possession identifies the response endpoint, not the person using it.
+#[must_use]
+pub struct HumanOnceResponder {
+    binding: std::sync::Weak<()>,
+    id: Uuid,
+    deadline: std::time::Instant,
+}
+
+/// Opaque response to one pending review. Never an execution credential.
+#[must_use]
+pub struct HumanOnceDecision {
+    binding: std::sync::Weak<()>,
+    id: Uuid,
+    allowed: bool,
+}
+
+impl HumanOnceResponder {
+    /// Consumes the endpoint even if the displayed request is stale.
+    pub fn allow_once(self, displayed_id: Uuid) -> Result<HumanOnceDecision, GrantError> {
+        if displayed_id != self.id
+            || self.binding.upgrade().is_none()
+            || std::time::Instant::now() >= self.deadline
+        {
+            return Err(GrantError::StaleApproval);
+        }
+        Ok(HumanOnceDecision {
+            binding: self.binding,
+            id: self.id,
+            allowed: true,
+        })
+    }
+
+    /// Declining consumes the same endpoint as allowing. Dropping it cannot approve.
+    pub fn deny(self) -> HumanOnceDecision {
+        HumanOnceDecision {
+            binding: self.binding,
+            id: self.id,
+            allowed: false,
+        }
+    }
+}
+
+impl PendingHumanOnce {
+    /// Checks endpoint ownership and freshness once, including after asynchronous delivery.
+    /// The host must still authenticate input and bind command evidence. This
+    /// result cannot be consumed as an admission proof.
+    pub fn check_decision(
+        self,
+        decision: HumanOnceDecision,
+        session: &PermissionSessionState,
+        request: &PermissionRequest<'_>,
+        context: &PermissionContext,
+        plan: &talos_core::tool::PreparedPlanIdentity,
+    ) -> Result<(), GrantError> {
+        if !decision.allowed || !decision.binding.ptr_eq(&Arc::downgrade(&self.binding)) {
+            return Err(GrantError::AdmissionInvalidated);
+        }
+        self.challenge
+            .check_reply(decision.id, session, request, context, plan)
+    }
+}
+
 impl HumanOnceChallenge {
+    /// Splits once into a host-held pending review and a move-only endpoint.
+    /// Keep the ID for display. Neither the ID nor an ordinary approval choice
+    /// can be converted into an endpoint or decision.
+    pub fn into_response_pair(self) -> (PendingHumanOnce, HumanOnceResponder) {
+        let binding = Arc::new(());
+        let responder = HumanOnceResponder {
+            binding: Arc::downgrade(&binding),
+            id: self.request_id(),
+            deadline: self.deadline,
+        };
+        (
+            PendingHumanOnce {
+                challenge: self,
+                binding,
+            },
+            responder,
+        )
+    }
+
     /// Captures the current permission fence and the caller's existing absolute deadline.
     /// The host must separately bind and display the complete command evidence.
     pub fn begin(
@@ -1391,6 +1480,57 @@ mod tests {
                 .consume_for(&PermissionRequest::native("git_pull", &facets, &input))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn i363_response_endpoint_is_exclusive_even_for_identical_requests() {
+        let state = PermissionSessionState::new(PermissionEngine::new());
+        let ctx = context();
+        let input = json!({});
+        let facets = [ToolPermissionFacet::new(ToolNature::Read)];
+        let request = PermissionRequest::native("read", &facets, &input);
+        let plan = talos_core::tool::PreparedPlanIdentity::new_human_once();
+        let issue = || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let challenge = HumanOnceChallenge::begin(&state, &request, &ctx, &plan, deadline)
+                .expect("challenge");
+            let id = challenge.request_id();
+            let (pending, responder) = challenge.into_response_pair();
+            (pending, responder, id)
+        };
+        let check = |pending: PendingHumanOnce, decision| {
+            pending.check_decision(decision, &state, &request, &ctx, &plan)
+        };
+        let (first, endpoint, id) = issue();
+        let (second, other, other_id) = issue();
+        let decision = endpoint.allow_once(id).expect("first response");
+        assert!(check(second, decision).is_err());
+        assert!(other.allow_once(other_id).is_err());
+        drop(first);
+
+        let (_pending, endpoint, _) = issue();
+        assert!(endpoint.allow_once(other_id).is_err());
+        let (pending, endpoint, _) = issue();
+        assert!(check(pending, endpoint.deny()).is_err());
+        let (pending, endpoint, id) = issue();
+        drop(pending);
+        assert!(endpoint.allow_once(id).is_err());
+        let (_pending, mut endpoint, id) = issue();
+        endpoint.deadline = std::time::Instant::now();
+        assert!(endpoint.allow_once(id).is_err());
+        let (mut pending, endpoint, id) = issue();
+        let decision = endpoint.allow_once(id).expect("response");
+        pending.challenge.deadline = std::time::Instant::now();
+        assert!(check(pending, decision).is_err());
+        let (pending, endpoint, id) = issue();
+        let decision = endpoint.allow_once(id).expect("response");
+        state
+            .invalidate_pending()
+            .expect("invalidate before delivery");
+        assert!(check(pending, decision).is_err());
+        let (pending, endpoint, id) = issue();
+        check(pending, endpoint.allow_once(id).expect("response")).expect("matched");
+        assert_eq!(state.grant_count().expect("store"), 0);
     }
 
     #[test]

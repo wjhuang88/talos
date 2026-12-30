@@ -88,9 +88,9 @@ pub use grant::{
     GrantError, GrantId, GrantPreview, GrantPreviewFacet, GrantScope, GrantSource, ProposedGrant,
 };
 pub use session::{
-    AdmittedInvocation, HumanOnceChallenge, PendingInvocation, PermissionEvaluation,
-    PermissionInvocation, PermissionSessionId, PermissionSessionState, PermissionStateRevisions,
-    PermissionStateSnapshot,
+    AdmittedInvocation, HumanOnceChallenge, HumanOnceDecision, HumanOnceResponder,
+    PendingHumanOnce, PendingInvocation, PermissionEvaluation, PermissionInvocation,
+    PermissionSessionId, PermissionSessionState, PermissionStateRevisions, PermissionStateSnapshot,
 };
 pub use workspace_trust::{WorkspaceTrustStore, is_git_workspace, is_within_repo};
 
