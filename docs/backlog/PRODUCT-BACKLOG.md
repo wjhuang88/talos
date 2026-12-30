@@ -146,7 +146,7 @@
 
 ## Remote MCP session recovery / #1611
 
-[MCP-004](active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Intake / Unclaimed. Recover before dispatch without replaying a possibly delivered call. [Required reads](active/MCP-004-remote-transport-recovery.md#required-reads).
+[MCP-004](active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Ready / Unclaimed. [I443](../iterations/I443-mcp-remote-recovery.md) covers connection recovery without replay after possible delivery. [Required reads](active/MCP-004-remote-transport-recovery.md#required-reads).
 
 ## MCP client transport migration / #1079
 
