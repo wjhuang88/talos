@@ -145,11 +145,15 @@ pub fn replay(inspect: impl Fn(&[u8], u8, &[u8])) {
                 "{name}: state reset"
             );
         }
-        let actual = match result {
-            Ok(rows) => format!("{}:{}", rows.minor, rows.titles.join(",")),
-            Err(e) => format!("{e:?}"),
+        // Commas separate expected rows in the frozen corpus. Never flatten actual rows.
+        let matches = match result {
+            Ok(rows) => expected.split_once(':').is_some_and(|(version, titles)| {
+                version.parse::<u8>() == Ok(rows.minor)
+                    && rows.titles.iter().map(String::as_str).eq(titles.split(','))
+            }),
+            Err(e) => format!("{e:?}") == expected,
         };
-        assert!(actual == expected, "{name}: outcome mismatch");
+        assert!(matches, "{name}: outcome mismatch");
         assert_eq!(
             [count, host.reserved, host.rejected_operations],
             [calls, reserved, rejected].map(|s| s.parse::<usize>().expect("count")),
