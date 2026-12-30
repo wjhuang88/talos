@@ -832,6 +832,12 @@ fn two_real_guests_keep_independent_lifetimes() {
                     .expect("session active");
                 if native {
                     assert_eq!(symbols.expect("native")[0].name, "peer");
+                    let result = retained.highlight(&id, source);
+                    let spans = result.validated_spans(source).expect("native highlights");
+                    assert!(
+                        spans.iter().any(|s| &source[s.start..s.end] == "peer"),
+                        "{name}: {spans:?}"
+                    );
                 } else {
                     assert!(symbols.is_err());
                     assert_eq!(retained.highlight(&id, source), HighlightResult::PlainText);
