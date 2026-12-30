@@ -29,6 +29,14 @@
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
 
+## Native capture handling
+
+[LANG-004-G](LANG-004-G-native-language-highlights.md) and
+[I442](../../iterations/I442-native-language-highlights.md) take effect on merge of
+[#1612](https://github.com/wjhuang88/talos/pull/1612). [ADR-173](../../decisions/173-native-language-highlights.md) keeps
+overlap resolution inside the native adapter. Check the migration
+criteria against the final routes and document any remaining limits.
+
 ## Distribution and size comparison
 
 [LANG-004-F](LANG-004-F-language-distribution-footprint.md) and
@@ -206,6 +214,7 @@ The first child combines the router and TUI integration into one runnable result
 | [LANG-004-D](LANG-004-D-go.md) | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
 | LANG-004-E including [E1](LANG-004-E1-compiled-languages.md), [E2](LANG-004-E2-script-languages.md), [E3](LANG-004-E3-rust-python-releases.md), [E4](LANG-004-E4-data-markup-languages.md), [E5](LANG-004-E5-javascript-typescript-languages.md) and [E6](LANG-004-E6-rust-python-native-options.md) | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
 | [LANG-004-F](LANG-004-F-language-distribution-footprint.md) | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
+| [LANG-004-G](LANG-004-G-native-language-highlights.md) | A through F | Resolve overlapping native captures and verify the migration criteria without relaxing plugin validation. |
 
 Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [Rust and Python handoff](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/language-extraction.md#current-language-handoff) records the package and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).
 
