@@ -5,6 +5,22 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-30 - Test the omitted option on a clean host
+
+- Trigger: After [#1557](https://github.com/wjhuang88/talos/issues/1557)
+  closed, the maintainer asked whether ordinary calls work without setup.
+- Symptom: A passing explicit UTF-8 test still left a default Windows
+  pipeline unreadable. Forcing UTF-8 for every program damaged GBK.
+- Root cause: The program, PowerShell's native reader and the final writer
+  can use different encodings. Some bytes bypass the reader altogether.
+- Fix: Check the whole supported invocation and use a private child policy.
+  Preserve the declared text when a PowerShell diagnostic shares stderr.
+- Prevention: Exercise the real tool with only `command`, clear inherited
+  overrides in an isolated test process and verify stdout and stderr
+  apart from the echoed command. Include a missing program and a marker.
+- Promoted to rule/check: [I440 Windows cases](crates/talos-tools/src/process_boundary/native_defaults.rs)
+  and [CLI loopback](crates/talos-cli/tests/responses_agent.rs).
+
 ## 2026-12-29 - Measure PowerShell status before adding probes
 
 - In [I434](docs/backlog/active/TOOL-034-powershell-native-pipeline.md#verified-merge),

@@ -666,9 +666,9 @@ enabled = false
     let mut expected = String::new();
     let mut offset = 0;
     let mut handle = Value::Null;
-    for round in 0..=5 {
+    async fn request(listener: &tokio::net::TcpListener) -> (TcpStream, Value) {
         let (socket, _) = listener.accept().await.expect("request");
-        let (mut socket, request) = tokio::task::spawn_blocking(move || {
+        let (socket, request) = tokio::task::spawn_blocking(move || {
             let mut socket = socket.into_std().expect("request stream");
             let request = read_request_at(&mut socket, "/v1/chat/completions");
             (socket, request)
@@ -679,7 +679,33 @@ enabled = false
             .as_array()
             .expect("messages")
             .last()
-            .expect("message");
+            .expect("message")
+            .clone();
+        (socket, last)
+    }
+
+    fn answer(mut socket: TcpStream, round: usize, name: &str, args: Value) {
+        let (delta, finish) = if name.is_empty() {
+            (json!({"content":"I419-DONE"}), "stop")
+        } else {
+            (
+                json!({"tool_calls":[{"index":0,"id":format!("call_{round}"),"type":"function",
+                    "function":{"name":name,"arguments":args.to_string()}}]}),
+                "tool_calls",
+            )
+        };
+        let first = json!({"choices":[{"index":0,"delta":delta,"finish_reason":null}]});
+        let last = json!({"choices":[{"index":0,"delta":{},"finish_reason":finish}]});
+        let data = format!("data: {first}\n\ndata: {last}\n\ndata: [DONE]\n\n");
+        socket
+            .set_write_timeout(Some(Duration::from_secs(5)))
+            .expect("reply deadline");
+        write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{data}", data.len()).expect("model reply");
+        drop(socket);
+    }
+
+    for round in 0..=5 {
+        let (socket, last) = request(&listener).await;
         let (name, args) = if round == 0 {
             assert_eq!(last["role"], "user");
             #[cfg(windows)]
@@ -764,23 +790,11 @@ enabled = false
             }
             ("read_command_output", next)
         };
-        let (delta, finish) = if round == 5 {
-            (json!({"content":"I419-DONE"}), "stop")
+        if round == 5 {
+            answer(socket, round, "", Value::Null);
         } else {
-            (
-                json!({"tool_calls":[{"index":0,"id":format!("call_{round}"),"type":"function",
-                    "function":{"name":name,"arguments":args.to_string()}}]}),
-                "tool_calls",
-            )
-        };
-        let first = json!({"choices":[{"index":0,"delta":delta,"finish_reason":null}]});
-        let last = json!({"choices":[{"index":0,"delta":{},"finish_reason":finish}]});
-        let data = format!("data: {first}\n\ndata: {last}\n\ndata: [DONE]\n\n");
-        socket
-            .set_write_timeout(Some(Duration::from_secs(5)))
-            .expect("reply deadline");
-        write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{data}", data.len()).expect("model reply");
-        drop(socket);
+            answer(socket, round, name, args);
+        }
         if round < 5 {
             let prompt = until(&mut stderr, "[3] Deny").await;
             assert!(
@@ -808,6 +822,145 @@ enabled = false
             &b"x"[..]
         }
     );
+    #[cfg(windows)]
+    {
+        // The first command is the exact #1557 example. The next producer
+        // has no encoding settings. The last shares its stderr handle with
+        // PowerShell, including C2 A9 (GBK 漏 or UTF-8 ©).
+        const ORIGINAL: &str = r#"$env:PYTHONIOENCODING = 'utf-8'
+$code = 'import sys; s=chr(20013)+chr(25991); print(s*2,flush=True); print(s*3,file=sys.stderr); sys.exit(0)'
+python -B -S -c $code 2>&1 | Select-Object -Last 6"#;
+        const SIMPLE: &str = "python -B -S once.py | Select-Object -Last 1";
+        const DENIED: &str = "python -B -S denied.py";
+        const LARGE: &str = "$env:PYTHONIOENCODING='gbk'; python -B -S big.py";
+        std::fs::write(
+            work.join("once.py"),
+            r#"import sys
+with open('markers','ab') as f: f.write(b'o')
+print(sys.stdout.encoding, chr(20013)+chr(25991))
+"#,
+        )
+        .expect("plain Python");
+        std::fs::write(work.join("denied.py"), "open('forbidden','w').close()")
+            .expect("denial fixture");
+        std::fs::write(
+            work.join("big.py"),
+            r#"import sys
+with open('markers','ab') as f: f.write(b'b')
+sys.stdout.write('A'+chr(20013)*600000+'B')
+sys.stderr.write(chr(28431))
+"#,
+        )
+        .expect("long GBK text");
+        stdin
+            .write_all(b"check default text\n")
+            .await
+            .expect("second turn");
+        let mut page = Value::Null;
+        for round in 0..=5 {
+            let (socket, last) = request(&listener).await;
+            let text = last["content"].as_str().expect("text");
+            if round == 0 {
+                assert_eq!(last["role"], "user");
+            } else {
+                assert_eq!(last["role"], "tool");
+                assert!(text.len() <= 4000 && !text.contains('�'), "{text}");
+            }
+            match round {
+                0 => {}
+                1 => {
+                    assert!(
+                        text.contains("\n中文中文\n") && text.contains("中文中文中文"),
+                        "{text}"
+                    );
+                    assert!(
+                        text.contains("NativeCommandError")
+                            && text.contains("PowerShell (native exit: unknown) [exit 1]"),
+                        "{text}"
+                    );
+                }
+                2 => {
+                    assert!(
+                        text.contains("\nutf-8 中文\n")
+                            && text.contains("PowerShell (native exit: unknown) [exit 0]"),
+                        "{text}"
+                    );
+                }
+                3 => {
+                    assert!(text.contains("Permission denied"), "{text}");
+                    assert!(!work.join("forbidden").exists());
+                }
+                4 => {
+                    assert!(
+                        text.starts_with("PowerShell (native exit: unknown) exit_code: 0\n"),
+                        "{text}"
+                    );
+                    assert!(
+                        text.contains("stdout [151428 bytes lost during capture]:\nA中"),
+                        "{text}"
+                    );
+                    assert!(
+                        text.contains("Same stderr, declared GBK]\n漏") && text.contains("\n©\n"),
+                        "{text}"
+                    );
+                    let (_, footer) = text
+                        .rsplit_once("\n[This turn only: read_command_output ")
+                        .expect("GBK continuation");
+                    page = serde_json::from_str(footer.strip_suffix(']').expect("end"))
+                        .expect("page arguments");
+                    assert_eq!(page["offset"], 0);
+                }
+                _ => {
+                    assert!(
+                        text.contains(&format!("\n$ {LARGE}\n"))
+                            && text.contains("stdout (1200002 bytes):\nA中"),
+                        "{text}"
+                    );
+                    answer(socket, round + 10, "", Value::Null);
+                    break;
+                }
+            }
+            let (source, scope) = match round {
+                0 => (ORIGINAL, "private-utf-8"),
+                1 => (SIMPLE, "private-utf-8:PYTHONIOENCODING=utf-8"),
+                2 => (DENIED, "private-utf-8:PYTHONIOENCODING=utf-8"),
+                _ => (LARGE, "private-gbk"),
+            };
+            if round == 4 {
+                answer(socket, round + 10, "read_command_output", page.clone());
+            } else {
+                answer(socket, round + 10, shell, json!({"command":source}));
+            }
+            let prompt = until(&mut stderr, "[3] Deny").await;
+            assert!(
+                prompt.contains(source.lines().next().expect("source"))
+                    && !prompt.contains("native_output_encoding")
+                    && !prompt.contains("$pipeline.Invoke"),
+                "{prompt}"
+            );
+            assert!(
+                prompt.contains(&format!("powershell:{scope}:exact:")),
+                "{prompt}"
+            );
+            assert_eq!(
+                prompt.contains("Read retained command output only"),
+                round == 4
+            );
+            stdin
+                .write_all(if round == 2 { b"3\n" } else { b"1\n" })
+                .await
+                .expect("answer approval");
+        }
+        until(&mut stdout, "I419-DONE\n> ").await;
+        assert_eq!(
+            std::fs::read(work.join("markers")).expect("producer markers"),
+            b"ob"
+        );
+        assert!(!work.join("forbidden").exists());
+        println!(
+            "I440 real CLI: #1557, unconfigured Python, denial, GBK preview and authorized continuation, two markers"
+        );
+    }
     // The line REPL waits for two console interrupts even after stdin EOF.
     cli.kill().await.expect("stop idle test REPL and reap it");
 }

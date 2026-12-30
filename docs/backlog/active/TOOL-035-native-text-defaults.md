@@ -1,6 +1,6 @@
 # TOOL-035 Native text without an encoding option
 
-Status: In Progress
+Status: Review
 
 Product Story · No parent · [I440](../../iterations/I440-native-text-defaults.md)
 
@@ -76,3 +76,27 @@ Read [I434](../../iterations/I434-powershell-native-pipeline.md#verified-merge),
 [ADR-068](../../decisions/068-windows-job-object-process-ownership.md),
 [ADR-132](../../decisions/132-tool-output-continuation.md) and
 [ADR-134](../../decisions/134-windows-command-console.md).
+
+## Implementation candidate
+
+The [foreground policy](../../../crates/talos-tools/src/bash_tool/native_text.rs)
+recognizes one ordinary Python 3 or Node.js text command. See the
+[supported subset and assumptions](../../decisions/057-windows-powershell-process-boundary.md#i440-automatic-native-text)
+and [console isolation](../../decisions/134-windows-command-console.md#i440-automatic-console-selection).
+For such calls the user and model can omit all encoding settings.
+An existing Python declaration in UTF-8 or GBK is honored. Private
+defaults require exact approval and affect only this child environment
+and its descendants. Programs can still replace their own streams.
+
+The [detached tests](../../../crates/talos-tools/src/process_boundary/native_defaults.rs)
+exercise 48 Python cases plus Node, inherited settings, a missing program,
+byte cuts, environment checks and timeout. [Attached hosts](../../../crates/talos-tools/src/process_boundary/native_pipeline.rs)
+sample the parent during the child. The [CLI test](../../../crates/talos-cli/tests/responses_agent.rs)
+sends the original example without the field, then tests a plain Python
+script, denial, GBK preview and a separately authorized read. A marker
+detects re-execution. Interpreter availability is a test prerequisite.
+The product does not install, probe or run either program on its own.
+
+Keep this in Review until native Windows verification, independent
+reviews, passing CI, merge and [owner closeout](../../iterations/I440-native-text-defaults.md)
+on main. Keep #1557 closed. No version release.

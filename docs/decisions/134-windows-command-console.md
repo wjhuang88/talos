@@ -36,3 +36,19 @@ Keep default PowerShell, direct exec, Git, validation, private peers and
 background selection unchanged. Test a detached host and a separately
 provisioned CP936 parent before, during and after the UTF-8 child. Revert
 the option and its bootstrap selection together if isolation fails.
+
+## I440 automatic console selection
+
+Extend the I434 private console exception to the [recognized foreground
+text calls](057-windows-powershell-process-boundary.md#i440-automatic-native-text).
+Pair CP65001 or CP936 with `CREATE_NO_WINDOW` even for an attached
+parent. Reuse suspended creation, the same three handles, Job, finite
+input and cleanup. A mismatch in the approved private policy, console
+page, output writers or language mode stops execution. Keep all other
+console selection unchanged. No new native call or handle transfer.
+
+Check [detached calls](../../crates/talos-tools/src/process_boundary/native_defaults.rs)
+and [attached hosts](../../crates/talos-tools/src/process_boundary/native_pipeline.rs)
+at CP437, CP936 and CP65001 before, during and after the automatic child.
+Only the fixture changes the test host's initial page. Withdraw the
+automatic policy if isolation or cleanup regresses.
