@@ -32,8 +32,8 @@
 ## Distribution and size comparison
 
 [LANG-004-F](LANG-004-F-language-distribution-footprint.md) and
-[I439](../../iterations/I439-language-distribution-footprint.md) take effect on merge
-of [#1601](https://github.com/wjhuang88/talos/pull/1601). [ADR-172](../../decisions/172-language-distribution-footprint.md)
+[I439](../../iterations/I439-language-distribution-footprint.md) are in Review
+under [#1601](https://github.com/wjhuang88/talos/pull/1601). [ADR-172](../../decisions/172-language-distribution-footprint.md)
 defines how to compare native builds and installed language packages.
 Keep all six TOOL-008 criteria and the query limits visible.
 
