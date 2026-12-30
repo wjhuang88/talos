@@ -156,6 +156,10 @@
 
 [I349](iterations/I349-embedded-runtime-auto-review.md) Complete / Closed; implementation #1142, Completion Commit `4096be765c85bf535af95d72e76b4fbc6f661932`, published SDK 0.11.5 verified.
 
+## Remote MCP session recovery / #1611
+
+[MCP-004](backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Intake / Unclaimed. Recover before dispatch without replaying a possibly delivered call. [Required reads](backlog/active/MCP-004-remote-transport-recovery.md#required-reads).
+
 ## MCP client transport migration / #1079
 
 [Owner](tasks/rmcp-client-session-migration.md). Complete. Implementation #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered.

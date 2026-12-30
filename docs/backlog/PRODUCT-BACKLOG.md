@@ -144,6 +144,10 @@
 
 [Owner](active/HOST-TRUST-001-external-native-program-trust.md) / [#1154](https://github.com/wjhuang88/talos/issues/1154): Complete / Closed upon owner-first closeout publication; #1157 effective, [I350 proposal](../proposals/i350-external-native-program-trust-boundary.md). Source-grounded security architecture Spike, Git 2.36 ordinary Scoop as first falsifiable case; compare shell/direct exec and stdio MCP without changing their owners. I350 documentary research only; no policy acceptance or implementation. #919 remains Open, A retained, B1/runtime NOT APPROVED. #1162 merged; Completion Commit `aeb65a55d338649edb2e851e61c55ea94a03ffba`; CI #5187 and independent documentary APPROVE; #919 Open, A retained, B1/runtime NOT APPROVED.
 
+## Remote MCP session recovery / #1611
+
+[MCP-004](active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Intake / Unclaimed. Recover before dispatch without replaying a possibly delivered call. [Required reads](active/MCP-004-remote-transport-recovery.md#required-reads).
+
 ## MCP client transport migration / #1079
 
 [Owner](../tasks/rmcp-client-session-migration.md). Complete. Implementation #1080 merged as `63f8712da8a6cf6cae6b4fc868fc3960395114a5`; rmcp sessions and legacy SSE compatibility delivered.
