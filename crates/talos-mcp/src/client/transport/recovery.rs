@@ -267,12 +267,18 @@ impl McpTransport {
         loop {
             let live = self.service(true, loss).await?;
             match self.catalogue(&live, refresh && loss.is_none()).await {
-                Err(_) if loss.is_none() && live.loss().is_some() => {
-                    // Discovery has no tool effects. Share one replacement for
-                    // both an explicit list and a call's implicit first list.
-                    *loss = live.loss();
+                Ok(tools) => return Ok((live, tools)),
+                Err(error) => {
+                    // Only a session-bearing HTTP 404 justifies repeating a
+                    // failed listing. Preserve other errors, e.g. a truncated
+                    // body, and leave recovery to the next invocation.
+                    let cause = live.loss();
+                    let recover = loss.is_none() && cause == Some(McpSessionLoss::Expired);
+                    *loss = cause.or(*loss);
+                    if !recover {
+                        return Err(error);
+                    }
                 }
-                result => return Ok((live, result?)),
             }
         }
     }

@@ -323,3 +323,55 @@ async fn a_replacement_must_match_the_peer_even_if_first_discovery_failed() {
     .await;
     assert!(peer.calls.is_empty());
 }
+
+#[tokio::test]
+async fn a_truncated_list_preserves_the_transport_error_without_an_extra_handshake() {
+    for implicit in [true, false] {
+        let mut peer = Peer::bind().await;
+        let t = peer.http();
+        let d = McpDispatcher::new("fixture".into(), t);
+        run(
+            async {
+                d.initialize().await.expect("initial handshake");
+                let err = if implicit {
+                    observed(d.call_tool("echo", input(0)), Unsent, Some(Closed))
+                        .await
+                        .expect_err("incomplete implicit listing")
+                } else {
+                    d.list_tools()
+                        .await
+                        .expect_err("incomplete explicit listing")
+                };
+                assert!(
+                    err.to_string().contains("MCP HTTP transport failed"),
+                    "{err}"
+                );
+                observed(d.call_tool("echo", input(1)), Replied, Some(Closed))
+                    .await
+                    .expect("a separate invocation can recover");
+            },
+            async {
+                peer.handshake("fixture").await;
+                let mut list = peer.post("tools/list").await;
+                list.socket
+                    .write_all(
+                        concat!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n",
+                            "Content-Length: 21\r\nConnection: close\r\n\r\n{}"
+                        )
+                        .as_bytes(),
+                    )
+                    .await
+                    .expect("truncated");
+                drop(list);
+                // Keep accepting connections so an unwanted automatic retry
+                // cannot be hidden by a fast connection refusal.
+                peer.advertise(json!([echo()])).await;
+                peer.success().await;
+            },
+        )
+        .await;
+        assert_eq!(peer.calls, [1]);
+        assert_eq!((peer.session, peer.lists), (2, 2));
+    }
+}
