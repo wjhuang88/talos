@@ -193,7 +193,12 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
             continue;
         }
         assert_eq!(lookup.expect("available").is_some(), def.is_some());
-        assert!(matches!(highlights, HighlightResult::Spans(_)));
+        assert!(
+            highlights
+                .validated_spans(source)
+                .is_some_and(|spans| spans.iter().any(|s| s.start < s.end)),
+            "{id}: {highlights:?}"
+        );
         let outline = symbols.expect("outline");
         assert!(imports.is_ok() && refs.is_ok());
         if id == "sql" {

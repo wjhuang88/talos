@@ -7,6 +7,19 @@ use talos_text::HighlightProvider;
 
 type LineSegments = Vec<(String, Option<CColor>)>;
 
+#[cfg(test)]
+fn reconstruct(lines: &[LineSegments]) -> String {
+    lines
+        .iter()
+        .map(|line| {
+            line.iter()
+                .map(|(text, _)| text.as_str())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[cfg(all(test, feature = "plugin-acceptance"))]
 mod installed_plugin_acceptance {
     use super::*;
@@ -44,17 +57,9 @@ mod installed_plugin_acceptance {
                 let lines = engine
                     .highlight(language, source)
                     .expect("plugin supplied highlights");
-                let reconstructed = lines
-                    .iter()
-                    .map(|line| {
-                        line.iter()
-                            .map(|(text, _)| text.as_str())
-                            .collect::<String>()
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
                 assert_eq!(
-                    reconstructed, source,
+                    reconstruct(&lines),
+                    source,
                     "rendering must not duplicate or drop source bytes"
                 );
                 assert!(
@@ -279,6 +284,43 @@ mod tests {
                 "highlight:rust:fallback"
             ]
         );
+    }
+
+    #[test]
+    fn native_function_colors_preserve_the_source() {
+        let mut engine = HighlightEngine::new();
+        for (language, keyword, source) in [
+            ("python", "def", "def myfunction():\n    pass"),
+            ("rust", "fn", "fn myfunction() { println!(\"界\"); }\n"),
+            (
+                "javascript",
+                "function",
+                "function myfunction() { return `界`; }\n\n",
+            ),
+            (
+                "typescript",
+                "function",
+                "function myfunction(): string {\n  return '界';\n}\n",
+            ),
+        ] {
+            let result = engine.highlight(language, source);
+            if !engine.supports(language) {
+                assert!(result.is_none(), "{language}");
+                continue;
+            }
+            let lines = result.expect("native result");
+            assert_eq!(reconstruct(&lines), source);
+            for (word, role) in [(keyword, "keyword"), ("myfunction", "function")] {
+                let color = capture_color(role).expect("palette");
+                assert!(
+                    lines
+                        .iter()
+                        .flatten()
+                        .any(|(text, c)| text == word && *c == Some(color)),
+                    "{language} {word}: {lines:?}"
+                );
+            }
+        }
     }
 
     #[test]
