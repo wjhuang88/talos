@@ -1,10 +1,16 @@
 //! Opt-in local task access. The private event stream belongs to the
 //! operator, never to the provider, hook registry or transcript (ADR-164).
 
-use super::{ComputerPackageTarget, LocalApplication, LocalComputer, Profile, SelectionError};
+mod review;
+mod schema;
+use super::{
+    Actions, ComputerActionScope as Scope, ComputerPackageTarget, LocalApplication, LocalComputer,
+    Profile, SelectionError,
+};
 use crate::computer_host::{
     ComputerGrant, ComputerHost, ComputerPermissionResolver, DesktopInvocation,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock, Weak},
@@ -12,13 +18,13 @@ use std::{
 };
 use talos_core::{
     computer::{
-        ComputerAccess, ComputerIntent, ComputerOperation as Op, ComputerRequest, ComputerSuccess,
-        ComputerToolRequest, ElementRef, WindowRef,
+        ComputerActionAccess, ComputerActionIntent, ComputerIntent, ComputerOperation as Op,
+        ComputerRequest, ComputerSuccess, ComputerToolRequest, ElementRef, WindowRef,
     },
     tool::{
-        AgentTool, AuthorizedToolInvocation, ComputerTask, PreparedFailureCode,
-        PreparedInvocationError as Error, PreparedToolInvocation, ToolCleanupError,
-        ToolCleanupOwner, ToolCleanupReceipt, ToolExecutionOutput, ToolResult,
+        AgentTool, AuthorizedToolInvocation, ComputerTask, PreparedExecutionOutput,
+        PreparedFailureCode, PreparedInvocationError as Error, PreparedToolInvocation,
+        ToolCleanupError, ToolCleanupOwner, ToolCleanupReceipt, ToolExecutionOutput, ToolResult,
         ToolResultProjection,
     },
 };
@@ -69,6 +75,45 @@ pub enum ComputerEvent {
         /// Replacement intent still requires separate approval for every write.
         intent: ComputerIntent,
         /// Respond only after the operator reviewed identity and scope.
+        approve: oneshot::Sender<()>,
+    },
+    /// Ask before exposing eligible control labels or making any requests
+    /// to the selected action helper. No images or effects are approved.
+    ActionAccess {
+        /// Actual application to review.
+        target: ComputerTarget,
+        /// Maximum scope for later individual reviews.
+        scope: Scope,
+        /// Approve the selection and disclosure of limited semantic labels.
+        approve: oneshot::Sender<()>,
+    },
+    /// Optional consent to capture only the approved target window.
+    Capture {
+        /// Actual application.
+        target: ComputerTarget,
+        /// Only this inventoried window is eligible.
+        window: WindowRef,
+        /// Drop to continue without images. This does not approve disclosure.
+        approve: oneshot::Sender<()>,
+    },
+    /// Separate optional consent for the current model to see target images.
+    Disclose {
+        /// Actual application.
+        target: ComputerTarget,
+        /// The same window reviewed for capture.
+        window: WindowRef,
+        /// Drop to continue with semantic controls only.
+        approve: oneshot::Sender<()>,
+    },
+    /// Review one exact action on a current observation.
+    Action {
+        /// Actual application.
+        target: ComputerTarget,
+        /// Human-readable effect and observed control or geometry.
+        effect: String,
+        /// Exact operation, including the literal or gesture and target.
+        request: ComputerRequest,
+        /// Approve once after checking every field locally.
         approve: oneshot::Sender<()>,
     },
     /// Request consent for one whole-value replacement.
@@ -180,6 +225,17 @@ impl ComputerTasks {
         })
     }
 
+    /// Explicitly select an independently trusted local Windows x64 MSVC
+    /// 0.2.0 action package. See [Self::setup] for the trust requirements.
+    /// Handle all private action events. Setup grants no app or image access.
+    pub async fn setup_actions(
+        home: &Path,
+        package: PathBuf,
+        digest: String,
+    ) -> Result<(Self, mpsc::Receiver<ComputerEvent>), SelectionError> {
+        Self::setup_for(home, package, digest, ComputerPackageTarget::WindowsActions).await
+    }
+
     /// Require an exact match for the host platform, including its ABI.
     /// Supply the operator's trusted package and an independently checked
     /// digest under the same trust and process conditions as LocalComputer.
@@ -197,6 +253,7 @@ impl ComputerTasks {
     /// conditions as [Self::setup]. Every application binding rechecks the
     /// file against this target and digest before asking for access.
     ///
+    /// [ComputerPackageTarget::WindowsActions] is equivalent to [Self::setup_actions].
     /// On Linux GNU x86_64 and aarch64, [ComputerPackageTarget::StaticMusl]
     /// selects a separate static musl helper for the same CPU. Never delegate
     /// this choice to the model or infer it from the package. Setup grants
@@ -226,6 +283,11 @@ impl ComputerTasks {
             pending: CancellationToken::new(),
         }));
         Ok((tool, requests))
+    }
+
+    /// True only for an explicitly selected action package.
+    pub fn actions_enabled(&self) -> bool {
+        self.0.actions()
     }
 
     /// Prevent new requests synchronously, including from an old turn
@@ -306,11 +368,22 @@ impl AgentTool for ComputerTasks {
     }
 
     fn description(&self) -> &str {
-        Self::DESCRIPTION
+        if self.0.actions() {
+            Self::ACTION_DESCRIPTION
+        } else {
+            Self::DESCRIPTION
+        }
     }
 
     fn parameters(&self) -> serde_json::Value {
-        Self::request_schema()
+        self.computer_access_schema(false)
+            .unwrap_or_else(Self::request_schema)
+    }
+
+    fn computer_access_schema(&self, image_input: bool) -> Option<serde_json::Value> {
+        self.0
+            .actions()
+            .then(|| Self::action_schema(None, image_input))
     }
 
     fn requires_original_invocation(&self) -> bool {
@@ -326,6 +399,7 @@ impl AgentTool for ComputerTasks {
             session: self.0.clone(),
             stop: CancellationToken::new(),
             binding: Arc::default(),
+            image_input: Arc::default(),
         });
         if let Ok(mut active) = self.0.active.lock()
             && self.available()
@@ -358,6 +432,7 @@ impl AgentTool for ComputerTasks {
 
 struct Task {
     session: Arc<Session>,
+    image_input: Arc<AtomicBool>,
     stop: CancellationToken,
     binding: Arc<tokio::sync::Mutex<Option<Binding>>>,
 }
@@ -415,6 +490,33 @@ impl Drop for Task {
 }
 
 impl ComputerTask for Task {
+    fn parameters_for_model(&self, image_input: bool) -> Option<serde_json::Value> {
+        if !self.session.actions() {
+            return None;
+        }
+        // A prepared or authorized call owns this lock until its receipt is
+        // applied. Revoke its task and every outstanding grant synchronously
+        // if we cannot retire the visual binding in place.
+        let Ok(binding) = self.binding.try_lock() else {
+            if !image_input {
+                self.revoke();
+            }
+            return Some(ComputerTasks::action_schema(None, false));
+        };
+        self.image_input.store(image_input, Ordering::Release);
+        let policy = binding.as_ref().map(|b| &b.policy);
+        if !image_input && let Some(policy) = policy {
+            policy.visual.store(false, Ordering::Release);
+            if let Some(actions) = policy.actions.as_ref() {
+                actions.withdraw_vision();
+            }
+        }
+        let actions = policy
+            .filter(|p| !self.revoked() && p.live())
+            .and_then(|p| p.actions.as_deref());
+        Some(ComputerTasks::action_schema(actions, image_input))
+    }
+
     fn revoke(&self) {
         self.stop.cancel();
     }
@@ -439,7 +541,32 @@ impl ComputerTask for Task {
             .clone()
             .try_lock_owned()
             .map_err(|_| Error::Denied)?;
-        let request = ComputerToolRequest::parse(original).map_err(|_| Error::Denied)?;
+        let request = match ComputerToolRequest::parse(original) {
+            Ok(ComputerToolRequest::Operation(op)) => Request::Operation(op),
+            Ok(ComputerToolRequest::Access(access)) => Request::Access {
+                application: access.application,
+                scope: match access.intent {
+                    ComputerIntent::Inspect => Scope::Inspect,
+                    ComputerIntent::Replace => Scope::Replace,
+                },
+                visual: false,
+            },
+            Err(_) if self.session.actions() => {
+                let access = ComputerActionAccess::parse(original).map_err(|_| Error::Denied)?;
+                let (scope, visual) = match access.intent {
+                    ComputerActionIntent::Act => (Scope::Act, false),
+                    ComputerActionIntent::ActWithVision => (Scope::Act, true),
+                    ComputerActionIntent::InspectWithVision => (Scope::Inspect, true),
+                    _ => return Err(Error::Denied),
+                };
+                Request::Access {
+                    application: access.application,
+                    scope,
+                    visual: visual && self.image_input.load(Ordering::Acquire),
+                }
+            }
+            _ => return Err(Error::Denied),
+        };
         Ok(Box::new(Call {
             task: self,
             request,
@@ -449,9 +576,18 @@ impl ComputerTask for Task {
     }
 }
 
+enum Request {
+    Access {
+        application: String,
+        scope: Scope,
+        visual: bool,
+    },
+    Operation(ComputerRequest),
+}
+
 struct Call {
     task: Arc<Task>,
-    request: ComputerToolRequest,
+    request: Request,
     binding: tokio::sync::OwnedMutexGuard<Option<Binding>>,
     revoke: tokio_util::sync::DropGuard,
 }
@@ -469,7 +605,11 @@ impl PreparedToolInvocation for Call {
             return Err(Error::Denied);
         }
         let operation = match request {
-            ComputerToolRequest::Access(access) => {
+            Request::Access {
+                application,
+                scope,
+                visual,
+            } => {
                 if let Some(old) = binding.take() {
                     if !old.policy.live() {
                         return Err(Error::Denied);
@@ -480,20 +620,33 @@ impl PreparedToolInvocation for Call {
                     biased;
                     () = task.stop.cancelled() => return Err(Error::Denied),
                     () = task.session.events.closed() => return Err(Error::Denied),
-                    result = task.open(access) => result?,
+                    result = task.open(application, scope, visual) => result?,
                 });
-                ComputerRequest::new(Op::OpenSession {}).map_err(|_| Error::Denied)?
+                ComputerRequest::new(if task.session.actions() {
+                    Op::Capabilities {}
+                } else {
+                    Op::OpenSession {}
+                })
+                .map_err(|_| Error::Denied)?
             }
-            ComputerToolRequest::Operation(request) => {
+            Request::Operation(request) => {
                 let active = binding.as_ref().ok_or(Error::Denied)?;
-                if !active.inventory.permits(&request.clone().into_operation()) {
+                let op = request.clone().into_operation();
+                if let Some(actions) = active.policy.actions.as_deref() {
+                    if matches!(op, Op::Capabilities {} | Op::OpenSession {})
+                        || !actions.permits(&op)
+                    {
+                        task.session.notice("Computer stopped. Check the window, permissions and observation. Request fresh access.");
+                        return Err(Error::Denied);
+                    }
+                } else if !active.inventory.permits(&op) {
                     task.session.notice("Computer stopped. Use one window and one editable control. Only current references are valid.");
                     return Err(Error::Denied);
                 }
                 request
             }
         };
-        let close = matches!(operation.clone().into_operation(), Op::CloseSession { .. });
+        let op = operation.clone().into_operation();
         let app = binding.as_ref().ok_or(Error::Denied)?;
         let invocation = DesktopInvocation {
             host: app.host.upgrade().ok_or(Error::Denied)?,
@@ -506,7 +659,7 @@ impl PreparedToolInvocation for Call {
             task,
             inner,
             binding,
-            close,
+            op,
             revoke,
         }))
     }
@@ -516,37 +669,46 @@ struct Dispatch {
     task: Arc<Task>,
     inner: Box<dyn AuthorizedToolInvocation>,
     binding: tokio::sync::OwnedMutexGuard<Option<Binding>>,
-    close: bool,
+    op: Op,
     revoke: tokio_util::sync::DropGuard,
 }
 
 #[async_trait::async_trait]
 impl AuthorizedToolInvocation for Dispatch {
     async fn execute(self: Box<Self>) -> ToolExecutionOutput {
+        self.execute_with_attachments().await.output
+    }
+
+    async fn execute_with_attachments(self: Box<Self>) -> PreparedExecutionOutput {
         let Self {
             task,
             inner,
             mut binding,
-            close,
+            op,
             revoke,
         } = *self;
         if task.revoked() {
-            return Error::Denied.into_output();
+            return Error::Denied.into_output().into();
         }
-        let output = inner.execute().await;
-        if output.result.is_error {
+        let mut output = inner.execute_with_attachments().await;
+        if output.output.result.is_error {
             return output;
         }
-        if close {
+        if matches!(op, Op::CloseSession { .. }) {
             *binding = None;
-        } else if let Some(active) = binding.as_mut()
-            && let Ok(receipt) = serde_json::from_str(&output.result.content)
-        {
-            active.inventory.record(receipt);
+        } else if let Some(active) = binding.as_mut() {
+            output = match active.finish(&op, output).await {
+                Ok(result) if !task.revoked() => result,
+                _ => {
+                    task.session.notice("Computer could not verify the result. Inspect the application. Never replay.");
+                    return ToolExecutionOutput::error(
+                        "Computer result unverified. Check independently. Do not replay.",
+                    )
+                    .into();
+                }
+            };
         } else {
-            return ToolExecutionOutput::error(
-                "Computer result uncertain. Check independently. Do not replay.",
-            );
+            return Error::Denied.into_output().into();
         }
         revoke.disarm();
         output
@@ -554,6 +716,10 @@ impl AuthorizedToolInvocation for Dispatch {
 }
 
 impl Session {
+    fn actions(&self) -> bool {
+        self.package_target == ComputerPackageTarget::WindowsActions
+    }
+
     // Reserve both messages before granting access. A slow client may
     // block further actions but cannot crowd out an uncertain-write warning.
     fn reserve_event(&self) -> Result<mpsc::OwnedPermit<ComputerEvent>, Error> {
@@ -588,7 +754,12 @@ impl Session {
 }
 
 impl Task {
-    async fn open(&self, access: ComputerAccess) -> Result<Binding, Error> {
+    async fn open(
+        &self,
+        application: String,
+        scope: Scope,
+        visual: bool,
+    ) -> Result<Binding, Error> {
         let session = &self.session;
         let exclusive = timeout(CLEANUP, session.exclusive.clone().lock_owned())
             .await
@@ -600,7 +771,7 @@ impl Task {
         let idle = session.reserve_event()?;
         let apps = timeout(
             Duration::from_secs(10),
-            tokio::task::spawn_blocking(move || LocalApplication::matching(&access.application)),
+            tokio::task::spawn_blocking(move || LocalApplication::matching(&application)),
         )
         .await;
         let Ok(Ok(Ok(mut apps))) = apps else {
@@ -632,12 +803,14 @@ impl Task {
         drop(apps);
         // Re-verify the file and retain the selected process and profile
         // during review. This constructs no peer and grants no access.
-        let selected = match LocalComputer::select_application_for(
+        let actions = session.actions().then(|| Arc::new(Actions::new(scope)));
+        let selected = match LocalComputer::select_profile(
             &session.home,
             session.package.clone(),
             session.digest.clone(),
             app.clone(),
             session.package_target,
+            actions.clone(),
         )
         .await
         {
@@ -663,8 +836,18 @@ impl Task {
                 session.notice(LOST);
                 return Err(Error::Denied);
             }
-            result = session.ask(|approve| ComputerEvent::Access {
-                target: app.as_ref().into(), intent: access.intent, approve
+            result = session.ask(|approve| {
+                let target = app.as_ref().into();
+                if actions.is_some() {
+                    ComputerEvent::ActionAccess { target, scope, approve }
+                } else {
+                    let intent = if scope == Scope::Replace {
+                        ComputerIntent::Replace
+                    } else {
+                        ComputerIntent::Inspect
+                    };
+                    ComputerEvent::Access { target, intent, approve }
+                }
             }) => result?,
         }
         if self.revoked() || !app.live() {
@@ -673,7 +856,10 @@ impl Task {
         let policy = Arc::new(Policy {
             app,
             session: session.clone(),
-            intent: access.intent,
+            scope,
+            actions,
+            visual: AtomicBool::new(visual),
+            image_input: self.image_input.clone(),
             task: self.stop.clone(),
             expires: Instant::now() + SCOPE,
             stop: self.stop.child_token(),
@@ -734,7 +920,10 @@ const LOST: &str = "Computer stopped. The selected application or desktop sessio
 struct Policy {
     app: Arc<LocalApplication>,
     session: Arc<Session>,
-    intent: ComputerIntent,
+    scope: Scope,
+    actions: Option<Arc<Actions>>,
+    visual: AtomicBool,
+    image_input: Arc<AtomicBool>,
     task: CancellationToken,
     expires: Instant,
     stop: CancellationToken,
@@ -751,6 +940,13 @@ impl Policy {
 
 #[async_trait::async_trait]
 impl ComputerPermissionResolver for Policy {
+    fn allows_image_disclosure(&self, request: &ComputerRequest) -> bool {
+        let op = request.clone().into_operation();
+        self.live()
+            && self.image_input.load(Ordering::Acquire)
+            && matches!(op, Op::Observe(_))
+            && self.actions.as_ref().is_some_and(|a| a.permits(&op))
+    }
     fn take_grant(&self, _: &ComputerRequest) -> Option<ComputerGrant> {
         None
     }
@@ -759,15 +955,16 @@ impl ComputerPermissionResolver for Policy {
         if !self.live() {
             return None;
         }
+        if let Some(actions) = &self.actions {
+            return self.action_grant(request, actions).await;
+        }
         let action = match request.clone().into_operation() {
             Op::OpenSession {} => "Opening access",
             Op::ListWindows { .. } => "Listing windows",
             Op::ObserveSemantic(_) => "Locating editable controls",
             Op::CloseSession { .. } => "Closing access",
             Op::SetValue { value, .. }
-                if self.intent == ComputerIntent::Replace
-                    && !value.is_empty()
-                    && !value.contains('\0') =>
+                if self.scope == Scope::Replace && !value.is_empty() && !value.contains('\0') =>
             {
                 self.session
                     .ask(|approve| ComputerEvent::Replace {

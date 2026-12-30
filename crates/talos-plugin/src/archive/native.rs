@@ -250,12 +250,16 @@ pub enum ComputerPackageTarget {
     /// Require a same-CPU static musl helper on 64-bit little-endian Linux GNU.
     /// This selects a separate executable only. There is no fallback to GNU.
     StaticMusl,
+    /// Explicit 0.2.0 action profile for local Windows x64 MSVC tasks (ADR-169).
+    /// This build cannot be substituted for the legacy session package.
+    WindowsActions,
 }
 
 impl ComputerPackageTarget {
     fn resolve(self, host: Platform) -> Option<Platform> {
         match (self, host) {
             (Self::Host, _) => Some(host),
+            (Self::WindowsActions, ("windows", "x86_64", "msvc", _)) => Some(host),
             (Self::StaticMusl, ("linux", arch @ ("x86_64" | "aarch64"), "gnu", _))
                 if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
             {
@@ -365,7 +369,9 @@ fn read_selected(
         }
         .ok_or_else(|| ArchiveError::unsupported(format!("unsupported {name} package target")))?;
         let check_image = match helper {
-            LocalHelper::Computer(ComputerPackageTarget::Host) => executable::matches,
+            LocalHelper::Computer(
+                ComputerPackageTarget::Host | ComputerPackageTarget::WindowsActions,
+            ) => executable::matches,
             LocalHelper::Computer(ComputerPackageTarget::StaticMusl) | LocalHelper::Browser => {
                 executable::static_musl
             }
@@ -393,8 +399,12 @@ fn read_selected(
         let [component] = manifest.components.as_slice() else {
             return Err(invalid());
         };
+        let bundle_version = match helper {
+            LocalHelper::Computer(ComputerPackageTarget::WindowsActions) => "0.2.0",
+            _ => "0.1.0",
+        };
         if manifest.bundle.id != id
-            || manifest.bundle.version != "0.1.0"
+            || manifest.bundle.version != bundle_version
             || manifest.bundle.host_protocol_max != 1
             || component.id != manifest.bundle.id
             || component.capability != capability

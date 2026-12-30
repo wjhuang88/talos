@@ -55,6 +55,11 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
                     println!(
                         "For {target}, use /computer setup SHA256 PATH for task requests, /computer enable SHA256 PATH for manual selection or talos computer session --help for a matching local package."
                     );
+                    if target == "x86_64-pc-windows-msvc" {
+                        println!(
+                            "Use /computer actions SHA256 PATH with a trusted local 0.2.0 package for an isolated test window. Capture and sharing require separate consent."
+                        );
+                    }
                     #[cfg(target_os = "linux")]
                     if crate::bundle::computer::current().is_some() {
                         println!(

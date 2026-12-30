@@ -80,6 +80,10 @@ fn computer_diagnostics_and_help_announce_only_matching_entry_points() {
         assert!(message.contains("does not support"));
     }
     assert_eq!(
+        message.contains("/computer actions SHA256 PATH"),
+        target == Some("x86_64-pc-windows-msvc")
+    );
+    assert_eq!(
         message.contains("AT-SPI download"),
         matches!(
             target,

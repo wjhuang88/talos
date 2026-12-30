@@ -17,6 +17,13 @@ use super::{
 /// including when shutdown runs concurrently with an approval. The host
 /// must check revocation again at dispatch.
 pub trait ComputerTask: Send + Sync {
+    /// Narrow the tool schema to the live binding and the current model.
+    /// The host must also enforce these limits at admission. By default the
+    /// original schema stays in effect.
+    fn parameters_for_model(&self, _image_input: bool) -> Option<Value> {
+        None
+    }
+
     /// Prepare one original model request without touching the desktop.
     fn prepare(
         self: std::sync::Arc<Self>,
@@ -103,6 +110,12 @@ pub trait AgentTool: Send + Sync {
     /// it alive. This grants no permission. The selected tool must require
     /// original arguments and independently enforce revocation at dispatch.
     fn session_computer(&self) -> Option<std::sync::Weak<dyn AgentTool>> {
+        None
+    }
+
+    /// Initial model-facing application request for an opt-in Computer
+    /// profile, before any task authority exists. Defaults to static parameters.
+    fn computer_access_schema(&self, _image_input: bool) -> Option<Value> {
         None
     }
 

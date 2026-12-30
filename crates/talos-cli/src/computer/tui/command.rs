@@ -15,7 +15,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
+const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor Windows x64 actions use /computer actions SHA256 PATH.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
 type Sender = mpsc::Sender<SessionOp>;
 
 fn platform() -> Result<&'static str> {
@@ -164,7 +164,7 @@ impl Dialog {
             _ => {}
         }
         let (mode, choice) = args.split_once(' ').unwrap_or((args, ""));
-        if !matches!(mode, "setup" | "enable") {
+        if !matches!(mode, "setup" | "enable" | "actions") {
             bail!(USAGE);
         }
         ensure!(
@@ -180,11 +180,19 @@ impl Dialog {
             biased;
             () = self.stop.cancelled() => bail!("cancelled"),
             () = self.binding.retired.cancelled() => bail!("Session changed."),
-            result = self.select(choice.trim(), mode == "setup") => result,
+            result = self.select(choice.trim(), mode) => result,
         }
     }
 
-    async fn select(&self, choice: &str, tasks: bool) -> Result<String> {
+    async fn select(&self, choice: &str, mode: &str) -> Result<String> {
+        let tasks = mode != "enable";
+        let actions = mode == "actions";
+        if actions {
+            ensure!(
+                platform()? == "x86_64-pc-windows-msvc" && !choice.is_empty(),
+                "Use /computer actions SHA256 PATH with a trusted, local Windows x64 MSVC 0.2.0 package."
+            );
+        }
         let home = dirs::home_dir().context("Computer needs a local profile.")?;
         let platform = platform()?;
         let (file, digest, source) = match choice {
@@ -215,17 +223,35 @@ impl Dialog {
             }
         };
         if tasks {
+            let profile = if actions {
+                "Window actions (0.2.0)"
+            } else {
+                "Task requests (0.1.0)"
+            };
             let info = format!(
-                "Task requests in this conversation\n{source}\nTarget {platform}\nFile {file:?}\nSHA-256 {digest}"
+                "{profile} in this conversation\n{source}\nTarget {platform}\nFile {file:?}\nSHA-256 {digest}"
             );
-            let (tool, requests) = ComputerTasks::setup(&home, file, digest).await?;
-            let prompt = format!(
-                "{info}\nSet up native Computer 0.1.0 for task requests?\nThis code will run with your privileges. A digest cannot verify the publisher. Trust this program before continuing.\nOS accessibility is separate. Setup grants no app access. When the model requests an app, Talos checks local executable names and asks before inspecting that app. Each overwrite needs a separate review."
-            );
+            let (tool, requests) = if actions {
+                ComputerTasks::setup_actions(&home, file, digest).await?
+            } else {
+                ComputerTasks::setup(&home, file, digest).await?
+            };
+            let prompt = if actions {
+                format!(
+                    "{info}\nSet up native Computer 0.2.0 actions for an isolated test app? This code runs with your privileges. Verify the publisher independently. Setup grants no app access. Control labels can reach the model after app approval. Capture, model disclosure and each action require separate decisions. Use a separate review surface. Local input can invalidate the target."
+                )
+            } else {
+                format!(
+                    "{info}\nSet up native Computer 0.1.0 for task requests?\nThis code will run with your privileges. A digest cannot verify the publisher. Trust this program before continuing.\nOS accessibility is separate. Setup grants no app access. When the model requests an app, Talos checks local executable names and asks before inspecting that app. Each overwrite needs a separate review."
+                )
+            };
             let ((), deadline) = self.ask(|reply| Page::Confirm(prompt, reply)).await?;
             let _permit = self.approval(deadline)?;
             self.binding
                 .setup(tool, requests, info, self.ui.clone(), deadline)?;
+            if actions {
+                return Ok("Computer actions ready for an isolated test app. Esc to chat. Request a control by name. For a custom region request window observation. /computer stop withdraws the task. /computer disable removes setup.".into());
+            }
             return Ok("Computer task requests ready. Esc to chat.\nAsk to inspect an open app or replace its only editable value.\nEsc during a task stops it. /computer disable removes setup.".into());
         }
         let mut apps = tokio::time::timeout(

@@ -1,6 +1,13 @@
 //! Operator selection and lifecycle of a local Computer helper.
 //! Manual selection follows ADR-155. Opt-in task access follows ADR-164.
 
+mod actions;
+use actions::Actions;
+pub use actions::ComputerActionScope;
+
+pub(super) fn is_effect(op: &Op) -> bool {
+    actions::effect(op)
+}
 mod application;
 mod peer;
 mod profile;
@@ -94,6 +101,7 @@ async fn check_package(
 
 struct Target {
     app: Arc<LocalApplication>,
+    actions: Option<Arc<Actions>>,
     #[cfg(target_os = "linux")]
     address: String,
 }
@@ -110,6 +118,7 @@ impl Target {
             .ok_or(SelectionError::Target)?;
         Ok(Self {
             app,
+            actions: None,
             #[cfg(target_os = "linux")]
             address,
         })
@@ -187,7 +196,24 @@ impl LocalComputer {
         app: Arc<LocalApplication>,
         package_target: ComputerPackageTarget,
     ) -> Result<Self, SelectionError> {
-        let target = Target::select(app)?;
+        Self::select_profile(home, package, sha256, app, package_target, None).await
+    }
+
+    // Only ComputerTasks can provide a live action scope. In particular
+    // the manual selection API must not accept the new package.
+    async fn select_profile(
+        home: &Path,
+        package: PathBuf,
+        sha256: String,
+        app: Arc<LocalApplication>,
+        package_target: ComputerPackageTarget,
+        actions: Option<Arc<Actions>>,
+    ) -> Result<Self, SelectionError> {
+        if (package_target == ComputerPackageTarget::WindowsActions) != actions.is_some() {
+            return Err(SelectionError::Package);
+        }
+        let mut target = Target::select(app)?;
+        target.actions = actions;
         let profile = Arc::new(Profile::lock(home)?);
         if profile.pending()? {
             return Err(SelectionError::Pending);
@@ -373,7 +399,10 @@ impl Backend {
     ) -> Result<ComputerOutput, Failure> {
         let payload = serde_json::to_string(&request).map_err(|_| Failure::Unsupported)?;
         let op = request.into_operation();
-        if !supported(&op) || payload.len() > talos_core::computer::MAX_REQUEST_BYTES {
+        let actions = self.target.actions.as_deref();
+        if !actions.map_or_else(|| supported(&op), |a| a.permits(&op))
+            || payload.len() > talos_core::computer::MAX_REQUEST_BYTES
+        {
             return Err(Failure::Unsupported);
         }
         let mut slot = self.stage.lock().await;
@@ -421,16 +450,27 @@ impl Backend {
         let frame = peer
             .prepare(&payload, approval)
             .map_err(|_| Failure::Unsupported)?;
-        let write = matches!(op, Op::SetValue { .. });
+        let write = is_effect(&op);
+        let observation_deadline = if write && let Some(actions) = actions {
+            Some(actions.consume(&op).ok_or(Failure::StaleTarget)?)
+        } else {
+            None
+        };
         if write {
             self.profile.begin().map_err(|_| Failure::Indeterminate)?;
         }
-        if !approval.live() || !self.target.app.live() || Instant::now() >= frame.0 {
+        if !approval.live()
+            || !self.target.app.live()
+            || Instant::now() >= frame.0
+            || observation_deadline.is_some_and(|end| Instant::now() >= end)
+        {
             if write {
                 self.profile.settle().map_err(|_| Failure::Indeterminate)?;
             }
             return Err(Failure::CancelledBeforeEffect);
         }
+        let limit = frame.0;
+        let sent = Instant::now();
         let reply = peer
             .request(frame, approval)
             .await
@@ -444,7 +484,33 @@ impl Backend {
                 write.then_some(self.profile.as_ref()),
             )),
             ComputerReply::Result(text) => {
-                let output = receipt(&op, &text)?;
+                let output = if let Some(actions) = actions {
+                    let (mut output, png_bytes) = actions.accept(&op, &text, sent)?;
+                    if let Some(len) = png_bytes {
+                        let expires = actions.expiry().ok_or(Failure::StaleTarget)?;
+                        let png = peer
+                            .read_png(len, limit.min(expires), approval)
+                            .await
+                            .map_err(|_| Failure::Indeterminate)?;
+                        if !self.target.app.live() || !approval.live() {
+                            return Err(Failure::Revoked);
+                        }
+                        // The negotiated profile permits RGB8, non-interlaced PNG only.
+                        // The host also validates the complete compressed image.
+                        if png.get(24..29) != Some(&[8, 2, 0, 0, 0])
+                            || !png.ends_with(b"\x00\x00\x00\x00IEND\xaeB\x60\x82")
+                        {
+                            return Err(Failure::Indeterminate);
+                        }
+                        output.image = Some(
+                            talos_core::provider::EphemeralImage::png(png, expires.into_std())
+                                .ok_or(Failure::Indeterminate)?,
+                        );
+                    }
+                    output
+                } else {
+                    receipt(&op, &text)?
+                };
                 if matches!(op, Op::CloseSession { .. }) {
                     peer.finish().await.map_err(|_| Failure::Indeterminate)?;
                 } else {
