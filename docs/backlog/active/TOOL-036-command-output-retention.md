@@ -57,7 +57,7 @@ stores, migration and changes to permission defaults.
 | Governance Claim PR | #1618 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
-| Implementation PR | Not started |
+| Implementation PR | #1621 |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
 
@@ -72,8 +72,8 @@ Both root READMEs describe the default limits and recovery options.
 
 See [I444 validation](../../iterations/I444-command-output-retention.md#implementation-and-validation)
 for the counted cases. Keep #1614 open pending exact revision review,
-CI and verification on main. The closeout will record the implementation
-PR and existing merge commit.
+CI and verification on main. Record the implementation merge commit
+in the closeout.
 
 ## Required reads
 

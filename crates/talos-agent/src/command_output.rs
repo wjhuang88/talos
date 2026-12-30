@@ -32,7 +32,9 @@ pub enum CommandOutputStorage {
     MemoryOnly,
     /// Allow up to eight additional reports and 16 MiB on a trusted local temporary
     /// filesystem. Only projected text can spill. Anonymous or exclusive
-    /// delete-on-close handles expire with the turn, including cancellation.
+    /// delete-on-close files are removed when the last handle closes. A
+    /// timeout or cancellation during file I/O disables new spills for
+    /// the rest of this turn while a worker may still hold the file.
     ProtectedTemporary,
 }
 

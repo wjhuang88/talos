@@ -917,6 +917,10 @@ text may spill. Host tools must redact sensitive output before exposing
 it in any projection. Authorization inputs stay in memory. The OS removes
 anonymous Unix or exclusive Windows delete-on-close files when handles
 close, including at process exit. This does not guarantee secure erasure.
+If a temporary file operation times out or is cancelled, a worker may
+still hold the file. The turn stops creating temporary files. Existing
+reports remain available for authorized reads and release, and new
+reports can still use free memory.
 
 An unread report or a gap in delivered bytes protects the reference.
 Completed reports may be reclaimed under pressure. At most 256 references

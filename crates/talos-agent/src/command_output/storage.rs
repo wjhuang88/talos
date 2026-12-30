@@ -43,25 +43,27 @@ impl Report {
         }
     }
 
-    async fn spill(text: &str) -> Result<Self, &'static str> {
+    async fn spill(text: &str) -> std::io::Result<Self> {
         // tempfile uses exclusive delete-on-close on Windows. Unix can fall
         // back to create + unlink. Check unlink before writing the first byte.
-        let file = tokio::task::spawn_blocking(protected_file)
-            .await
-            .map_err(|_| STORAGE)?
-            .map_err(|_| STORAGE)?;
+        let file = tokio::task::spawn_blocking(protected_file).await??;
         let mut file = File::from_std(file);
         for chunk in text.as_bytes().chunks(64 * 1024) {
-            file.write_all(chunk).await.map_err(|_| STORAGE)?;
+            file.write_all(chunk).await?;
         }
-        file.flush().await.map_err(|_| STORAGE)?;
+        file.flush().await?;
         Ok(Self::Temporary {
             file,
             len: text.len(),
         })
     }
 
-    async fn slice(&mut self, start: usize, budget: usize) -> Result<String, &'static str> {
+    async fn slice(
+        &mut self,
+        policy: &mut CommandOutputStorage,
+        start: usize,
+        budget: usize,
+    ) -> Result<String, &'static str> {
         if start >= self.len() {
             return Err(OFFSET);
         }
@@ -73,13 +75,11 @@ impl Report {
                 .ok_or(OFFSET),
             Self::Temporary { file, .. } => {
                 let mut bytes = vec![0; end - start];
-                timeout(IO_TIMEOUT, async {
+                bounded_io(policy, async {
                     file.seek(SeekFrom::Start(start as u64)).await?;
                     file.read_exact(&mut bytes).await
                 })
-                .await
-                .map_err(|_| STORAGE)?
-                .map_err(|_| STORAGE)?;
+                .await?;
                 if bytes.first().is_some_and(|b| b & 0xc0 == 0x80) {
                     return Err(OFFSET);
                 }
@@ -260,11 +260,11 @@ impl Store {
                     && let Report::Memory(old) = &entry.report
                 {
                     // Keep ID, authority and progress, even if a later write fails.
-                    entry.report = write_report(&mut self.policy, old).await?;
+                    entry.report = bounded_io(&mut self.policy, Report::spill(old)).await?;
                 }
             }
             if plan & incoming != 0 {
-                write_report(&mut self.policy, text).await?
+                bounded_io(&mut self.policy, Report::spill(text)).await?
             } else {
                 Report::Memory(text.into())
             }
@@ -316,7 +316,10 @@ impl Store {
                 },
             ));
         }
-        let part = entry.report.slice(start, limit.saturating_sub(256)).await?;
+        let part = entry
+            .report
+            .slice(&mut self.policy, start, limit.saturating_sub(256))
+            .await?;
         if part.is_empty() {
             return Err("Command output page budget too small. Do not rerun the command.");
         }
@@ -351,17 +354,15 @@ impl Store {
     }
 }
 
-async fn write_report(
+async fn bounded_io<T>(
     policy: &mut CommandOutputStorage,
-    text: &str,
-) -> Result<Report, &'static str> {
-    // A timed-out filesystem operation may still be finishing on a blocking
-    // worker. Reserve its budget by declining further spills in this turn.
-    match timeout(IO_TIMEOUT, Report::spill(text)).await {
-        Ok(result) => result,
-        Err(_) => {
-            *policy = CommandOutputStorage::MemoryOnly;
-            Err(STORAGE)
-        }
-    }
+    operation: impl Future<Output = std::io::Result<T>>,
+) -> Result<T, &'static str> {
+    // The store lock serializes I/O. A blocking worker can outlive a timeout
+    // or a dropped future, even after release removes the report. Only allow
+    // further spills once we know the worker returned its handle.
+    let previous = std::mem::take(policy);
+    let result = timeout(IO_TIMEOUT, operation).await.map_err(|_| STORAGE)?;
+    *policy = previous;
+    result.map_err(|_| STORAGE)
 }

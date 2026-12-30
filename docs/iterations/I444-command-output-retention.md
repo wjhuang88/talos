@@ -18,7 +18,7 @@
 | Governance Claim PR | #1618 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
-| Implementation PR | Not started |
+| Implementation PR | #1621 |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
 
@@ -135,3 +135,15 @@ claim passed [main CI](https://github.com/wjhuang88/talos/actions/runs/527165172
   Keep its completed matrix row and execution lessons. A second
   intermittent equal-length rewrite test in `talos-session` reproduced
   on unmodified `c3dfe8b5f`. Neither history test was changed or waived.
+- The first [implementation](https://github.com/wjhuang88/talos/pull/1621)
+  at `27f9f4338` passed [CI](https://github.com/wjhuang88/talos/actions/runs/52753874828).
+  Both [technical](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8226213035)
+  and [security](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8226214336)
+  reviews found a file lifetime issue. With all eight files in use and
+  the only blocking worker busy, a Windows test reproduced a new spill
+  attempt after a timed-out seek and release. Guard reads and writes
+  together. Timeout or cancellation disables new spills for this turn,
+  even after another read succeeds. Verify the failed page leaves a gap,
+  the released reference expires, and memory remains usable. Recheck
+  the combined tree with the I442 and LANG-004 documentation from
+  `d7895c1e3` before resubmitting.

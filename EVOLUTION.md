@@ -5,6 +5,17 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-30 - Account for file handles after a timeout
+
+- [I444](docs/iterations/I444-command-output-retention.md) released a
+  report after a seek timed out. [Tokio 1.53.1](https://docs.rs/tokio/1.53.1/tokio/fs/struct.File.html)
+  can keep the file open until the blocking operation finishes.
+- Reserve quota before awaiting file I/O. Restore admission only on
+  completion. A cancelled future can skip every line after an await.
+- [Storage tests](crates/talos-agent/src/command_output/storage/tests.rs)
+  hold the sole worker busy during a seek, release and renewed pressure.
+  Check that a later successful page cannot reopen the spill budget.
+
 ## 2026-12-30 - Test command previews with a distinct host projection
 
 - In [I444](docs/iterations/I444-command-output-retention.md), paging

@@ -174,6 +174,56 @@ async fn hard_limits_bound_files_bytes_and_references_and_io_fails_closed() {
         .await;
 }
 
+#[test]
+fn timed_out_page_cannot_recycle_a_file_still_held_by_a_worker() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .max_blocking_threads(1)
+        .build()
+        .expect("isolated runtime");
+    runtime.block_on(OUTPUTS.scope(
+        Cache::new(CommandOutputStorage::ProtectedTemporary),
+        async {
+            let mut ids = Vec::new();
+            for _ in 0..MAX_ENTRIES + MAX_FILES {
+                ids.push(add("abcdef").await.expect("fill both tiers"));
+            }
+            let reports = store().expect("turn");
+            assert_eq!(reports.lock().await.usage().files, MAX_FILES);
+            // Hold the only blocking worker so Tokio queues a real file seek.
+            let (resume, wait) = std::sync::mpsc::channel();
+            let busy = tokio::task::spawn_blocking(move || wait.recv_timeout(IO_TIMEOUT * 4));
+            assert_eq!(deliver(&ids[0], 0, false).await, Err(STORAGE));
+            assert!(reports.lock().await.entries[0].covered.is_empty());
+            deliver(&ids[0], 0, true).await.expect("release");
+            assert_eq!(deliver(&ids[0], 0, false).await, Err(UNAVAILABLE));
+            assert_eq!(add("new").await, Err(MEMORY_ONLY));
+            assert!(!busy.is_finished());
+            resume.send(()).expect("resume");
+            busy.await.expect("worker").expect("resumed");
+            let page = deliver(&ids[1], 0, false).await.expect("other spill");
+            assert!(page.contains("abcd"));
+            assert_eq!(add("still disabled").await, Err(MEMORY_ONLY));
+            deliver(&ids[MAX_FILES], 0, true)
+                .await
+                .expect("free memory");
+            add("resident").await.expect("memory remains usable");
+        },
+    ));
+}
+
+#[tokio::test]
+async fn cancelling_pending_io_keeps_spill_disabled_for_the_turn() {
+    let mut policy = CommandOutputStorage::ProtectedTemporary;
+    let pending = std::future::pending::<std::io::Result<()>>();
+    tokio::select! {
+        biased;
+        _ = bounded_io(&mut policy, pending) => panic!("unexpected completion"),
+        () = std::future::ready(()) => {}
+    }
+    assert_eq!(policy, CommandOutputStorage::MemoryOnly);
+}
+
 #[tokio::test]
 async fn normal_return_and_cancellation_drop_the_last_storage_owner() {
     for cancel in [false, true] {
