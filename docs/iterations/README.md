@@ -14,9 +14,9 @@
 
 [I444](I444-command-output-retention.md) · [TOOL-036](../backlog/active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Active / Claimed under [#1618](https://github.com/wjhuang88/talos/pull/1618). Preserve unfinished command output and support SDK wrappers.
 
-[I443](I443-mcp-remote-recovery.md) · [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Active / Claimed under [#1615](https://github.com/wjhuang88/talos/pull/1615). Recover remote sessions before dispatch and preserve delivery evidence.
+[I443](I443-mcp-remote-recovery.md) · [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Complete / Closed · [#1619](https://github.com/wjhuang88/talos/pull/1619) at [`987282f7f`](https://github.com/wjhuang88/talos/commit/987282f7f7c9d329b293294f90fe9e6001d4c200). Remote sessions recover before dispatch and the host can observe delivery.
 
-[I442](I442-native-language-highlights.md) · [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1612](https://github.com/wjhuang88/talos/pull/1612) for native highlight ranges and migration verification. [Required reads](../backlog/active/LANG-004-G-native-language-highlights.md#required-reads).
+[I442](I442-native-language-highlights.md) · [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for native highlights and migration checks via [#1617](https://github.com/wjhuang88/talos/pull/1617) at `5a628f34d` under claim #1612. [Required reads](../backlog/active/LANG-004-G-native-language-highlights.md#required-reads).
 
 [I439](I439-language-distribution-footprint.md) · [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for language distribution and size comparisons via [#1603](https://github.com/wjhuang88/talos/pull/1603) at `314aa637a` under claim #1601. [Required reads](../backlog/active/LANG-004-F-language-distribution-footprint.md#required-reads).
 
@@ -59,6 +59,8 @@
 [SEARCH-001-M2-B](../backlog/active/SEARCH-001-M2-B-offline-wasm.md) / [I416](I416-search-offline-wasm.md) completed offline WASM isolation evaluation under [#1392](https://github.com/wjhuang88/talos/issues/1392) in [#1503](https://github.com/wjhuang88/talos/pull/1503). NO-GO for live delegation; M2 remains open.
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
+
+[SEARCH-001-M2-G](../backlog/active/SEARCH-001-M2-G-parser-adapter.md) / [I441](I441-search-parser-adapter.md) is Active / Claimed on merge of [#1606](https://github.com/wjhuang88/talos/pull/1606) for offline parser conformance only. Live delegation stays NO-GO.
 
 [SEARCH-001-M2-F](../backlog/active/SEARCH-001-M2-F-host-parity.md) / [I435](I435-search-host-parity.md) is Complete / Closed for offline host checks in [#1588](https://github.com/wjhuang88/talos/pull/1588). M2 remains open. Live delegation stays NO-GO.
 

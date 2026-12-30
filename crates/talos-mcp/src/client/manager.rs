@@ -195,7 +195,13 @@ impl McpClientManager {
         statuses
     }
 
-    /// Discovers all MCP tools and returns Talos tool adapters.
+    /// Returns adapters for the startup tool definitions. Adapters from the
+    /// same connection share recovery. Restart the manager to accept a new
+    /// binding after inspecting the change.
+    ///
+    /// After authorizing the invocation, a host can wrap its execution future
+    /// in [`observe_mcp_call`](super::observe_mcp_call) to inspect delivery on
+    /// Streamable HTTP or legacy SSE. This does not change permission checks.
     pub async fn discover_tools(&self) -> Vec<Arc<dyn AgentTool>> {
         let mut tools: Vec<Arc<dyn AgentTool>> = Vec::new();
 

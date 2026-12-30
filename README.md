@@ -278,7 +278,11 @@ url = "https://mcp.example.com/mcp"
 auth_token_env = "TEAM_DOCS_TOKEN"
 ```
 
-Replace the example URL, set `TEAM_DOCS_TOKEN` for the server's bearer token, and restart Talos. Use `/mcp` to inspect the connection and tool origins. The server receives the arguments passed to its tools. Only connect services you trust.
+Replace the example URL, set `TEAM_DOCS_TOKEN` for the server's bearer token, and restart Talos. Use `/mcp` to inspect startup status and tool origins. The server receives the arguments passed to its tools. Only connect services you trust.
+
+Use the final endpoint URL. Talos does not follow redirects, and an SSE server must announce a POST URL on the same origin. After a remote session closes or expires, a new call can reconnect and check the server identity and tool definition. Talos withholds the arguments if either has changed or cannot be verified. This includes legacy SSE servers that reject initialization. Review the change and restart Talos to discover the tools again.
+
+**Outcome unknown** means the server may have run the tool. Talos does not automatically resend that call. Check the server before asking again. **Call not sent** means the tool request stayed local, although setup requests may have reached the server.
 
 ### Language bundles and plugins
 

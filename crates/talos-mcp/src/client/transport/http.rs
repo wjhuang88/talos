@@ -1,5 +1,5 @@
 //! Keep response excerpts out of worker diagnostics and validate every HTTP handshake.
-//! rmcp's session recovery does not call the high-level client handler a second time.
+//! Session replacement belongs to Talos. Never ask the worker to replay a POST.
 
 use super::*;
 use futures_util::stream::BoxStream;
@@ -12,7 +12,10 @@ use rmcp::transport::streamable_http_client::{
 use tracing::instrument::WithSubscriber;
 
 #[derive(Clone)]
-pub(super) struct Client(pub(super) reqwest::Client);
+pub(super) struct Client {
+    pub(super) inner: reqwest::Client,
+    pub(super) health: Health,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum Failure {
@@ -119,6 +122,9 @@ impl StreamableHttpClient for Client {
         headers: Headers,
         limits: Limits,
     ) -> std::result::Result<Reply, Error> {
+        if !self.health.admit(&message) {
+            return Err(HttpError::Client(Failure::Transport));
+        }
         let initialize = match &message {
             ClientJsonRpcMessage::Request(req)
                 if matches!(req.request, ClientRequest::InitializeRequest(_)) =>
@@ -128,12 +134,26 @@ impl StreamableHttpClient for Client {
             _ => None,
         };
         // The parser can log an unexpected content type or a JSON parse error itself.
-        let reply = self
-            .0
+        let send = self
+            .inner
             .post_message_with_response_limits(uri, message, session, auth, headers, limits)
-            .with_subscriber(tracing::subscriber::NoSubscriber::default())
+            .with_subscriber(tracing::subscriber::NoSubscriber::default());
+        // The SDK worker can outlive the caller. Bound its POST slots as well,
+        // without imposing a lifetime limit on the long-lived GET listener.
+        let reply = tokio::time::timeout(REQUEST_TIMEOUT, send)
             .await
-            .map_err(redact)?;
+            .map_err(|_| {
+                self.health.closed();
+                HttpError::Client(Failure::Transport)
+            })?
+            .map_err(|err| {
+                match &err {
+                    HttpError::SessionExpired => self.health.expired(),
+                    HttpError::Client(_) => self.health.closed(),
+                    _ => {}
+                }
+                redact(err)
+            })?;
         let Some(id) = initialize else {
             // Preserve the SDK's typed SSE size error on both POST and GET streams.
             // Its reconnect policy must distinguish a hard limit from a dropped connection.
@@ -166,7 +186,7 @@ impl StreamableHttpClient for Client {
         auth: Option<String>,
         headers: Headers,
     ) -> std::result::Result<(), Error> {
-        self.0
+        self.inner
             .delete_session(uri, session, auth, headers)
             .await
             .map_err(redact)
@@ -200,7 +220,7 @@ impl StreamableHttpClient for Client {
         headers: Headers,
         max_sse_event_size: usize,
     ) -> std::result::Result<Events, Error> {
-        self.0
+        self.inner
             .get_stream_with_max_sse_event_size(
                 uri,
                 session,
@@ -210,6 +230,15 @@ impl StreamableHttpClient for Client {
                 max_sse_event_size,
             )
             .await
-            .map_err(redact)
+            .map_err(|error| {
+                if matches!(error, HttpError::SessionExpired) {
+                    self.health.expired();
+                    // Stop GET retries. On a response stream the SDK otherwise
+                    // fabricates an ordinary JSON-RPC error for this local loss.
+                    HttpError::ServerDoesNotSupportSse
+                } else {
+                    redact(error)
+                }
+            })
     }
 }

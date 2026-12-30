@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use crate::client::facade;
 use crate::client::transport::McpTransport;
+use crate::client::{McpCallOutcome, McpRemoteTool, facade};
 use crate::error::{McpError, Result};
 use crate::types::McpToolDescriptor;
 
@@ -41,6 +41,12 @@ impl McpDispatcher {
     }
 
     /// Calls one remote tool by name with JSON input.
+    ///
+    /// For HTTP and SSE, discovery binds the original server and tool. A
+    /// replacement session must advertise the same unique definition. Use
+    /// [`observe_mcp_call`](super::observe_mcp_call) to distinguish an unsent
+    /// request from one that may have run, even on timeout. As with any direct
+    /// dispatch, the caller must authorize the operation first.
     pub async fn call_tool(&self, tool_name: &str, input: Value) -> Result<Value> {
         self.transport
             .request(
@@ -52,6 +58,23 @@ impl McpDispatcher {
             )
             .await
             .map_err(|error| self.method_error("tools/call", error))
+    }
+
+    pub(super) async fn call_discovered(
+        &self,
+        remote: &McpRemoteTool,
+        input: Value,
+    ) -> (Result<Value>, Option<McpCallOutcome>) {
+        let name = &remote.original.name;
+        if !self.transport.is_remote() {
+            return (self.call_tool(name, input).await, None);
+        }
+        let params = json!({"name": name, "arguments": input});
+        let (result, evidence) = self.transport.remote_call(Some(params), Some(remote)).await;
+        (
+            result.map_err(|error| self.method_error("tools/call", error)),
+            Some(evidence),
+        )
     }
 
     /// Returns the bound server name.

@@ -1,13 +1,13 @@
 # LANG-004: Language Provider Composition And Migration Completion
 
-> Document status: Refinement / Claimed
+> Document status: Complete / Closed
 
 | Field | Value |
 |---|---|
 | Story ID | LANG-004 |
 | Type | Language Provider Architecture / Migration Completion |
 | Priority | P1 |
-| Status | Refinement / Claimed |
+| Status | Complete / Closed |
 | Source | [GitHub Issue #616](https://github.com/wjhuang88/talos/issues/616) |
 | Selected Iteration | None |
 | Depends On | CAP-001; LANG-001; LANG-002; LANG-003; CAP-001-D; TOOL-008; Issue #317 |
@@ -16,7 +16,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Coordinate the remaining language candidates with talos-plugins and define host checks for each proposed transfer |
@@ -24,22 +24,78 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1535 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer requested this coordination claim. [#1535](https://github.com/wjhuang88/talos/pull/1535) records the checks and merge decision. The claim takes effect on main. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer requested this coordination claim. [#1535](https://github.com/wjhuang88/talos/pull/1535) records the checks and merge decision. Effective on main at [`58ac3a645`](https://github.com/wjhuang88/talos/commit/58ac3a645e80180d1f5e333df35384108615247c). The [child owners](#delivery-sequence-for-616) record their own implementation PRs. |
+| Implementation PR | None |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
+| Handoff / Release Condition | The plugin project accepted all 23 guests. Each migration decision and the [final verification](#migration-decision) are recorded below. |
+
+## Migration decision
+
+Completion Commit: 5a628f34df7bcef0ce559a069fb38668112ed6fb
+
+The 12 child implementations together satisfy the [migration requirement](https://github.com/wjhuang88/talos/issues/616).
+We checked all 15 criteria and 12 required tests against the
+[acceptance table](https://github.com/wjhuang88/talos/blob/56713a937dfd974f097e84dac9a6b74f9269dc8c/docs/backlog/active/LANG-004-G-native-language-highlights.md#migration-acceptance-for-616)
+and the [verification on main](https://github.com/wjhuang88/talos/blob/56713a937dfd974f097e84dac9a6b74f9269dc8c/docs/iterations/I442-native-language-highlights.md#verified-merge).
+The final implementation in [#1617](https://github.com/wjhuang88/talos/pull/1617)
+and the [I442 record](https://github.com/wjhuang88/talos/pull/1622)
+passed their PR checks. Main CI also passed for the
+[implementation](https://github.com/wjhuang88/talos/actions/runs/52725845992) and
+[completion record](https://github.com/wjhuang88/talos/actions/runs/52759240233).
+
+| Acceptance | Result |
+|---|---|
+| Coexistence and ordering | TUI, the four symbol tools and the [CLI entry points](../../decisions/122-cli-language-routing.md) share [canonical routing](../../decisions/121-explicit-language-routing.md). Rust and Python keep their bindings in either load order. Duplicate assignments fail before publication. |
+| Independent lifetimes | In a compatible build, Go and TypeScript still work alongside both guests. A stopped or failed selection leaves text plain or the operation unavailable. The same request never switches providers. After removing the selection, rebuild the routes or start a new session to use a compiled grammar again. |
+| Transfer and static size | [Go](../../iterations/I425-go.md#verified-merge) left the standalone defaults first. [I439](../../iterations/I439-language-distribution-footprint.md#verified-merge) measured the static host, native increments and separate WASM and installed archive sizes after all retirements. Those figures apply to the [measured revision](https://github.com/wjhuang88/talos/commit/1f770720bef4205350bbe5d9b4a10ae3d458bf34). |
+| Remaining languages | The [distribution matrix](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#cost-by-language) covers all 23 optional guests and native switches. The standalone CLI and its TUI ship with zero native grammars and no preinstalled guests by default. YAML has recognition only. Desktop and the [listed SDK features](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility) retain all 23 native grammars. |
+
+Talos owns [language metadata](../../decisions/123-language-capabilities.md),
+routing, permissions, pinned release digests, [offline recovery](../../reference/LANGUAGE-DOWNLOAD.md#restore-a-package-offline)
+and native compatibility. The plugin project owns queries, guests
+and release artifacts for [21 packages at 0.1.0](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8140082511)
+and [Rust and Python at 0.3.2](https://github.com/wjhuang88/talos-plugins/issues/205#issuecomment-8182995830).
+Downloads require explicit consent. Direct installation applies to
+future sessions and respects disabled selections. Checking local language support at startup requires no network access.
+
+We verified each implementation merge against the PR head for
+[A](https://github.com/wjhuang88/talos/commit/d48d7c44132285d8b56117e7c8a03ef9f29f8bf9), [B](https://github.com/wjhuang88/talos/commit/faa9a16dabd3bf76466dcf1bd426a297ef806369), [C](https://github.com/wjhuang88/talos/commit/725841d7ad3783e97f44291da6937ae2a99e6461), [D](https://github.com/wjhuang88/talos/commit/731b9f468c5592ab14bcbfc41a705f00bd3c8c49),
+[E1](https://github.com/wjhuang88/talos/commit/07a4fa3e5d9875bf4585d66c6de0f0d363f99247), [E2](https://github.com/wjhuang88/talos/commit/f24ebd2f1e12476eb552533f80356b3b28b708dd), [E3](https://github.com/wjhuang88/talos/commit/863887a25fa764ccb2e5eb11595481c5385616fd), [E4](https://github.com/wjhuang88/talos/commit/aeed4ed779aabe3cb6c29b2cd3ec04f98ae90744),
+[E5](https://github.com/wjhuang88/talos/commit/ffed6cbf91363e43d879324b9a70cbf826363aa6), [E6](https://github.com/wjhuang88/talos/commit/cbac0d832fd5c00dbb721de8b32250def4159be2), [F](https://github.com/wjhuang88/talos/commit/314aa637afd1b4a2b1791018b73935cbab6c950c) and [G](https://github.com/wjhuang88/talos/commit/5a628f34df7bcef0ce559a069fb38668112ed6fb).
+The [delivery sequence](#delivery-sequence-for-616) links each
+owner. We verified that each child claim was effective on both
+parents of its implementation merge. A, B and C preceded the
+[coordination claim #1535](https://github.com/wjhuang88/talos/pull/1535), which covered the
+remaining candidates. Each implementation has its own PR.
+
+The dependencies on [TOOL-008](TOOL-008-tree-sitter-on-demand.md) and
+[#317](CODE-003-tree-sitter-usage-pattern-analysis.md) concern size
+measurement and the shared language contract.
+[I439](../../iterations/I439-language-distribution-footprint.md#c-hosts-and-tool-008)
+compares all six TOOL-008 criteria. The common eight still require
+explicit selection. The default GNU and musl builds measured 62,676,344
+and 62,789,552 bytes respectively, both above the 35 MB target. The original tool test commands also lack the
+requested coverage. TOOL-008 remains open. The original Issue leaves
+broader code intelligence with #317.
+[Query gaps and incomplete embedded highlighting in HTML and Markdown](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
+remain visible to users. [Plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
+tracks the producer work. Publisher trust remains with
+[#1447](PLUGIN-003-publisher-trust.md).
+
+The following sections record earlier decisions at each stage.
+Instructions to keep #616 open applied until this assessment.
 
 ## Native capture handling
 
-[LANG-004-G](LANG-004-G-native-language-highlights.md) and
-[I442](../../iterations/I442-native-language-highlights.md#native-and-external-results)
-are in Review under [#1612](https://github.com/wjhuang88/talos/pull/1612).
-The native adapter now resolves overlapping captures under
-[ADR-173](../../decisions/173-native-language-highlights.md). The
-[acceptance checklist](LANG-004-G-native-language-highlights.md#migration-acceptance-for-616)
+[LANG-004-G](LANG-004-G-native-language-highlights.md#acceptance-on-main) and
+[I442](../../iterations/I442-native-language-highlights.md#verified-merge)
+completed [#1617](https://github.com/wjhuang88/talos/pull/1617) at `5a628f34d`
+under [#1612](https://github.com/wjhuang88/talos/pull/1612) and
+[ADR-173](../../decisions/173-native-language-highlights.md).
+Verified native colors, strict guest handling and the installed routes.
+The [acceptance checklist](LANG-004-G-native-language-highlights.md#migration-acceptance-for-616)
 links the 15 criteria and 12 required tests to their evidence and
-remaining limits. Keep #616 open pending verification on main and
-a separate parent decision.
+remaining limits. I442 left #616 open for the parent decision above.
 
 ## Distribution and size comparison
 
@@ -54,7 +110,7 @@ against the full native builds. Six individual GNU options favor
 native compilation. The [offline checks](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#check-offline-copies)
 use the same pins as the online checks.
 
-Keep #616 and [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
+I439 left #616 and [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
 open for the remaining [query and highlighting limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
 YAML remains recognition only. [TOOL-008](TOOL-008-tree-sitter-on-demand.md)
 retains its original size, feature and tool coverage criteria.
@@ -150,7 +206,7 @@ Desktop and existing SDK host features retain native Go.
 
 The other 20 languages with released guests and both preview languages
 kept their built-in grammars at that point. YAML remains detection only.
-LANG-004-E covered the remaining decisions. Keep #616 and
+LANG-004-E covered the remaining decisions. I425 left #616 and
 [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
 open, including the query and embedded capture limitations.
 
@@ -182,9 +238,9 @@ The coordination baseline left the first retirement undecided.
   checks against those exact bytes. Record each decision to keep or retire a grammar here
   with the distribution policy, fallback, rollback and measured static size impact.
 
-This claim covers coordination only. LANG-004-D requires qualified availability, a separate
+At intake, this claim covered coordination only. LANG-004-D required qualified availability, a separate
 [distribution decision](../../decisions/076-language-provider-default-distribution-policy.md)
-and its own claim. LANG-004-E follows D. No iteration, download, default change or release is authorized.
+and its own claim. LANG-004-E followed D. The coordination claim authorized no iteration, download, default change or release.
 Update the [language guide](../../reference/LANGUAGE-DOWNLOAD.md) when a new target ships.
 
 ## Scope
