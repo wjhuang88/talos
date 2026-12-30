@@ -1,6 +1,6 @@
 # I443 Recover a remote MCP connection before a tool call
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-30
 > Planned objective: Let the same host make a fresh call when a remote session ends and prevent automatic replay after possible delivery.
 > MVP deliverable: Run Talos with a loopback MCP server, lose a session and complete a new authorized call with exactly one dispatch.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | MCP-004 recover remote MCP sessions before dispatch and preserve per-call delivery evidence without replay |
@@ -17,12 +17,12 @@
 | Source Issue | #1611 |
 | Governance Claim PR | #1615 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer authorized #1611. Require independent Agent technical, API and security review, passing CI and a separate delegated decision for each merge. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized #1611. [Technical and API review](https://github.com/wjhuang88/talos/pull/1619#issuecomment-8218605081), [security and permission review](https://github.com/wjhuang88/talos/pull/1619#issuecomment-8218605970) and the [delegated merge decision](https://github.com/wjhuang88/talos/pull/1619#issuecomment-8219830537) cover `d7b3e2039` against `c3dfe8b5f`. All 12 applicable checks passed. |
+| Implementation PR | #1619 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify the merged client, counted fixtures, CLI permission path and host outcomes before closing #1611. |
+| Handoff / Release Condition | Verified the merged client and host outcomes. Close #1611 after both completion records reach main and pass CI. No release. |
 
-Claim and activation take effect only on the reviewed [#1615](https://github.com/wjhuang88/talos/pull/1615) merge into main.
+The [#1615](https://github.com/wjhuang88/talos/pull/1615) merge activated I443 on main at `3cea36009`.
 
 ## Selection
 
@@ -132,5 +132,39 @@ offline test and the new explicit and implicit listing cases now pass
 unchanged deadlines. Locked Linux MCP passed 134 tests. All 30 recovery
 cases passed ten runs with six test threads.
 
-Repeat step D on the corrected revision, then verify the merged revision
-and complete step E. Keep #1611 open until the reviewed evidence reaches main.
+## Verified merge
+
+Completion Commit: 987282f7f7c9d329b293294f90fe9e6001d4c200
+
+On 2026-12-30, [#1619](https://github.com/wjhuang88/talos/pull/1619) merged with parents
+`c3dfe8b5f98bf2185c0675fff0c38389088f526c` and
+`d7b3e20396a6ac60c7303725204cff1256de5d89`.
+The merge tree `c8baa1ba30598a651e4fbf56eaa7799ff99e3a47`
+matched both the reviewed candidate and the GitHub preview. Two
+independent Agents reviewed the code under the shared maintainer account.
+The delegated decision was separate. [All 12 selected checks](https://github.com/wjhuang88/talos/actions/runs/52735034861)
+and [main CI](https://github.com/wjhuang88/talos/actions/runs/52743405163) passed.
+
+- Pinned Linux preflight passed 6,601 workspace tests excluding nested
+  counts, plus the external SDK and SQLite fixtures. Both governance
+  validators passed with two existing Search claim warnings.
+- [Native Windows](https://github.com/wjhuang88/talos/actions/runs/52735034861/job/163215292593)
+  ran the original partial-body case, all 30 recovery tests and the CLI
+  permission fixture successfully. The locked MSVC cross-check included
+  the MCP tests. It reported the existing unused `execute_with_start_evidence`
+  method in `talos-tools`.
+- On the merge commit, reran the locked MCP suite (134 passed) and the
+  real CLI test. Denial sent zero tool POSTs. Expiry sent inputs 1 and 2
+  with only effect 2. A changed read-only hint withheld input 2. Losing
+  the reply after one effect reported an unknown outcome.
+- A dropped queued call left only the control request. The four-thread
+  host repeated 12 expiries with 24 callers, 13 handshakes, 13 lists,
+  216 replies, 72 unsent calls and 12 unknown outcomes. The peer counted
+  228 distinct tool POSTs and no duplicates. Four hook calls remained
+  separate from two observed outer calls.
+
+Step D passed on the correction. For step E, close #1611 once
+the completion records and their checks are verified on main. No deferred
+acceptance. For a regression, retain the session and delivery observations,
+disable the affected remote configuration and review a revert. A missing
+reply never proves whether the server performed the operation.
