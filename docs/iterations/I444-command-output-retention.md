@@ -1,6 +1,6 @@
 # I444 Keep paged command output available in the current turn
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-30
 > Planned objective: Protect unfinished foreground output across entry and byte pressure.
 > MVP deliverable: Run a command once and recover its full captured UTF-8 report from the original cursors in built-in and SDK chat.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
@@ -17,10 +17,10 @@
 | Source Issue | #1614 |
 | Governance Claim PR | #1618 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
+| Authorization Evidence | Sole maintainer delegated #1614. Independent Agent reviews of #1621 covered [technical and API changes](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8228864773) and [security and permissions](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8228866947). The [merge decision](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8231053111) followed verification. |
 | Implementation PR | #1621 |
 | Last Updated | 2026-12-31 |
-| Handoff / Release Condition | Keep #1614 open through review of #1621, verification on main and the separate owner closeout. |
+| Handoff / Release Condition | Verified #1621 on main. Close #1614 after the separately reviewed completion records and their checks pass on main. |
 
 Claim and activation took effect in [#1618](https://github.com/wjhuang88/talos/pull/1618) at `8f5b88afc`.
 
@@ -214,3 +214,48 @@ a normal server name. Only the descriptive strings are projected.
 The registered tool still supplies the permission context. The same
 test and the Agent diagnostic, private text and provenance cases passed
 after the fix. Repeat all stage D checks on the corrected head.
+
+## Verified merge
+
+Completion Commit: 1c99a66f57842a1473b78497a0f3524dd15e3cd0
+
+On 2026-12-31 (Asia/Shanghai), [#1621](https://github.com/wjhuang88/talos/pull/1621) merged with parents
+`581c0736cd39433b910e82ed404d036c4fc715d4` and
+`50e5e5a2ebddaa2f7e0a26c7f84323df1dbf526a`.
+The merge tree `decf8abca087bf25882cba8d6e2f8b2fbc1150ec`
+matched the reviewed head and GitHub preview. Two independent Agents
+using the same maintainer account verified both original findings
+and the provider metadata correction. The maintainer delegated the
+merge decision separately.
+
+- On the final head, Rust 1.99.0 passed the locked Linux preflight
+  including Clippy, 6,618 workspace tests excluding nested counts,
+  the external SDK fixtures and SQLite. The existing child-only
+  fixture ran through its parent. Both history rewrite tests passed
+  unchanged. Both governance validators passed with two existing
+  Search warnings.
+- All 16 Linux combinations ran the original command once and
+  recovered the exact UTF-8 report over five pages from the saved
+  cursors. Eight additional public SDK wrapper cases checked events,
+  tracing, reopened history and handle cleanup. Three rounds each of
+  timed-out and cancelled seeks reproduced the delayed handle close
+  without reopening file admission. [Interrupted file creation and writes](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8228902011)
+  also left spill disabled. Existing pages and free memory stayed usable.
+- All 22 [PR checks](https://github.com/wjhuang88/talos/actions/runs/52800490692) passed, including
+  [Windows](https://github.com/wjhuang88/talos/actions/runs/52800490692/job/163464683062) and
+  [macOS](https://github.com/wjhuang88/talos/actions/runs/52800490692/job/163464625856).
+  [Attempt one](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8229662234)
+  failed on a Linux language bundle download and two macOS highlighting
+  assertions. Both jobs and the dependent gate passed on retry with
+  the same SHA and unchanged limits. CPU throttling reproduced both
+  assertions on the unchanged Linux base. The remote causes remain unknown.
+- [Main CI](https://github.com/wjhuang88/talos/actions/runs/52815983252) verified and reused the same
+  tree's PR results. Six jobs passed and nine were skipped by routing.
+  On the merge commit, all 39 focused tests passed again, including
+  the Agent, SDK, real CLI, Bash preview and redaction cases.
+
+Stage D passed with no deferred acceptance. For stage E, verify this
+closeout and its checks on main before closing #1614 and cleaning up
+the two branches. Temporary files require a trusted local filesystem
+and offer no secure erasure. On regression disable spill, expire the
+affected turns and review a revert. Never replay the source command.
