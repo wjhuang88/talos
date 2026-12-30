@@ -150,7 +150,7 @@
 
 ## Remote MCP session recovery / #1611
 
-[MCP-004](active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Review / Claimed under [#1615](https://github.com/wjhuang88/talos/pull/1615). [I443](../iterations/I443-mcp-remote-recovery.md) covers connection recovery without replay after possible delivery. [Required reads](active/MCP-004-remote-transport-recovery.md#required-reads).
+[MCP-004](active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Complete / Closed through [#1619](https://github.com/wjhuang88/talos/pull/1619) at [`987282f7f`](https://github.com/wjhuang88/talos/commit/987282f7f7c9d329b293294f90fe9e6001d4c200). [I443](../iterations/I443-mcp-remote-recovery.md) verified recovery without replay after possible delivery. [Required reads](active/MCP-004-remote-transport-recovery.md#required-reads).
 
 ## MCP client transport migration / #1079
 

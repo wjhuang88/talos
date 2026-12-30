@@ -1,6 +1,6 @@
 # MCP-004 Recover a closed remote transport before dispatch
 
-Status: Review / Claimed
+Status: Complete / Closed
 
 Source: [GitHub Issue #1611](https://github.com/wjhuang88/talos/issues/1611)
 
@@ -62,7 +62,7 @@ acceptance here with the Issue open.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | MCP-004 recover remote MCP sessions before dispatch and preserve per-call delivery evidence without replay |
@@ -70,12 +70,12 @@ acceptance here with the Issue open.
 | Source Issue | #1611 |
 | Governance Claim PR | #1615 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The sole maintainer authorized #1611. Require independent Agent technical, API and security review, passing CI and a separate delegated decision for each merge. |
-| Implementation PR | Not started |
+| Authorization Evidence | The sole maintainer authorized #1611. [Technical and API review](https://github.com/wjhuang88/talos/pull/1619#issuecomment-8218605081), [security and permission review](https://github.com/wjhuang88/talos/pull/1619#issuecomment-8218605970) and the [delegated merge decision](https://github.com/wjhuang88/talos/pull/1619#issuecomment-8219830537) cover `d7b3e2039` against `c3dfe8b5f`. All 12 applicable checks passed. |
+| Implementation PR | #1619 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify the merged client, counted fixtures, CLI permission path and host outcomes before closing #1611. |
+| Handoff / Release Condition | Verified the merged client and host outcomes. Close #1611 after both completion records reach main and pass CI. No release. |
 
-Claim and activation take effect only on the reviewed [#1615](https://github.com/wjhuang88/talos/pull/1615) merge into main.
+The [#1615](https://github.com/wjhuang88/talos/pull/1615) merge activated I443 on main at `3cea36009`.
 
 ## Required reads
 
@@ -89,7 +89,7 @@ Preserve [I390 handshake checks](../../iterations/I390-rmcp-upgrade.md),
 [tool provenance](../../decisions/009-tool-provenance.md) and
 [stdio supervision](../../decisions/110-host-supervised-stdio-mcp.md).
 
-## Implementation under review
+## Implementation
 
 The [claim merge](https://github.com/wjhuang88/talos/commit/3cea3600999b1ad75dd95e666f62f2d7610b7d1e)
 activated I443 on main. The client now shares one bounded recovery per
@@ -110,6 +110,21 @@ describe the operator steps.
 The [I443 evidence](../../iterations/I443-mcp-remote-recovery.md#local-verification)
 covers the [counted peer](../../../crates/talos-mcp/src/client/transport/recovery_tests.rs)
 and the [CLI](../../../crates/talos-cli/tests/mcp_remote_recovery.rs).
-Review remains open through the implementation PR, CI and merged-tree
-verification. Record the implementation PR and existing merge SHA in
-the closeout.
+
+## Verified merge
+
+Completion Commit: 987282f7f7c9d329b293294f90fe9e6001d4c200
+
+[Implementation #1619](https://github.com/wjhuang88/talos/pull/1619) merged on 2026-12-30.
+The [I443 verification](../../iterations/I443-mcp-remote-recovery.md#verified-merge)
+covers the reviewed code, native CI, [main checks](https://github.com/wjhuang88/talos/actions/runs/52743405163)
+and the merged-client rerun. The same dispatcher served two new calls after
+SSE EOF. A session-bearing HTTP 404 left the first call uncertain. The next
+authorized call used the replacement without repeating the first.
+Permission denial and changed bindings prevented dispatch. The concurrent
+host recorded 228 distinct tool POSTs with no duplicates.
+
+All six acceptance cases passed. A missing observation says nothing
+about delivery. When the outcome is unknown, check the server before another
+invocation. If the service identity cannot be verified, inspect the peer and
+restart the client for fresh discovery. No deferred acceptance or release.
