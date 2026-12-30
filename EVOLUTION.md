@@ -5,6 +5,18 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-30 - Test command previews with a distinct host projection
+
+- In [I444](docs/iterations/I444-command-output-retention.md), paging
+  reconstructed the report but a host wrapper's first preview lost the
+  end of stdout. Its model projection differed from the execution result.
+- Raw stream offsets can cease to describe the text after redaction.
+  Verify lengths against the permitted text before splitting a preview.
+  Otherwise keep the head and tail of the whole projection.
+- [Preview tests](crates/talos-agent/src/tool_output.rs) cover embedded
+  headings and changed lengths. The [session test](crates/talos-agent/src/command_output.rs)
+  checks stream markers and reopened history on both producer paths.
+
 ## 2026-12-30 - Count tool requests at the remote peer
 
 - [I443](docs/iterations/I443-mcp-remote-recovery.md) reproduced two

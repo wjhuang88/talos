@@ -13,7 +13,7 @@ use talos_core::tool::{
 use talos_permission::{
     GrantPreview, GrantSource, InteractionCapability, PermissionContext, PermissionDecision,
     PermissionDecisionSource, PermissionInvocation, PermissionMode, PermissionOutcome,
-    PermissionRequest, PermissionRuleSource, PermissionSessionState,
+    PermissionRequest, PermissionRuleSource, PermissionSessionState, PermissionStateSnapshot,
 };
 use thiserror::Error;
 use tokio::time::{Instant, timeout_at};
@@ -149,6 +149,10 @@ enum InvocationReviewSource<'a> {
     Network(&'a ToolNetworkManifest, bool),
     UnregisteredPreparedInvocation,
     Builtin(&'a str, Option<&'a serde_json::Value>),
+    CommandOutput {
+        builtin: Option<(&'a str, Option<&'a serde_json::Value>)>,
+        expected: &'a mut PermissionStateSnapshot,
+    },
     FileMutation(&'a talos_core::tool::PreparedFileMutationEvidence),
 }
 
@@ -892,6 +896,27 @@ impl PermissionPipeline {
         .into_paths()
     }
 
+    // Chain the reader and original command through ordinary admission.
+    // Only the approval performed by this admission may advance the fence.
+    pub(crate) async fn authorize_command_output(
+        &self,
+        authorization: PermissionAuthorizationRequest<'_>,
+        user_intent: Option<&str>,
+        working_directory: Option<&std::path::Path>,
+        builtin: Option<(&str, Option<&serde_json::Value>)>,
+        expected: &mut PermissionStateSnapshot,
+    ) -> Result<Vec<ToolExecutionAuthorization>, PermissionPipelineError> {
+        self.authorize_inner(
+            authorization,
+            user_intent,
+            working_directory,
+            None,
+            Some(InvocationReviewSource::CommandOutput { builtin, expected }),
+        )
+        .await?
+        .into_paths()
+    }
+
     async fn authorize_inner(
         &self,
         authorization: PermissionAuthorizationRequest<'_>,
@@ -914,7 +939,12 @@ impl PermissionPipeline {
             review_source,
             Some(InvocationReviewSource::UnregisteredPreparedInvocation)
         );
+        let mut output_fence = None;
         let (network_context, builtin_description, file_mutation) = match review_source {
+            Some(InvocationReviewSource::CommandOutput { builtin, expected }) => {
+                output_fence = Some(expected);
+                (None, builtin, None)
+            }
             Some(InvocationReviewSource::Network(manifest, builtin)) => {
                 (Some((manifest, builtin)), None, None)
             }
@@ -964,6 +994,16 @@ impl PermissionPipeline {
             .try_begin_invocation_with_report(&request, &self.context)
             .map_err(|error| PermissionPipelineError::State(error.to_string()))?;
         ensure_before(deadline_at)?;
+
+        // Confirm the evaluation started in the same Session revision as
+        // the preceding gate. A stale approval proposal also fails admission.
+        if let Some(expected) = output_fence.as_deref()
+            && self.state.state_snapshot().as_ref().ok() != Some(expected)
+        {
+            return Err(PermissionPipelineError::State(
+                "command output authorization changed".into(),
+            ));
+        }
 
         let pending = match invocation {
             PermissionInvocation::Allow(pending) => *pending,
@@ -1140,6 +1180,15 @@ impl PermissionPipeline {
         if prepared.is_some() {
             Ok(PermissionAdmission::Prepared(Box::new(admission)))
         } else {
+            if let Some(expected) = output_fence {
+                // AlwaysApprove can install a Session grant. Sample before
+                // consume_for, which checks the exact admitted revision under
+                // lock. A concurrent change invalidates consumption.
+                *expected = self
+                    .state
+                    .state_snapshot()
+                    .map_err(|error| PermissionPipelineError::State(error.to_string()))?;
+            }
             admission
                 .consume_for(&request)
                 .map(PermissionAdmission::Paths)

@@ -720,7 +720,8 @@ pub use talos_agent::evaluator::{
     ValidationEvidenceStatus,
 };
 pub use talos_agent::{
-    AgentError, SandboxFallbackContext, SandboxFallbackDecision, SandboxFallbackPolicy,
+    AgentError, CommandOutputStorage, SandboxFallbackContext, SandboxFallbackDecision,
+    SandboxFallbackPolicy,
 };
 
 /// Shared independent evaluation coordinator for embedded clients.
@@ -1262,6 +1263,7 @@ pub struct RuntimeBuilder {
     image_input_capability: ImageInputCapability,
     provider: Option<Arc<dyn LanguageModel>>,
     tools: Vec<RuntimeToolRegistration>,
+    command_output_storage: CommandOutputStorage,
     workspace_root: PathBuf,
     permission_rules: Vec<PermissionRule>,
     sandbox: Option<Box<dyn SandboxProvider>>,
@@ -1298,13 +1300,14 @@ pub struct RuntimeBuilder {
 
 enum RuntimeToolRegistration {
     Caller(Arc<dyn AgentTool>),
+    CommandOutput(Arc<dyn AgentTool>),
     Builtin(talos_core::tool::ToolContribution),
 }
 
 impl RuntimeToolRegistration {
     fn tool(&self) -> &Arc<dyn AgentTool> {
         match self {
-            Self::Caller(tool) => tool,
+            Self::Caller(tool) | Self::CommandOutput(tool) => tool,
             Self::Builtin(contribution) => contribution.tool(),
         }
     }
@@ -1331,6 +1334,9 @@ fn register_runtime_tools(
         }
         match entry {
             RuntimeToolRegistration::Caller(tool) => registry.register(tool),
+            RuntimeToolRegistration::CommandOutput(tool) => {
+                registry.register_command_output_tool(tool)
+            }
             RuntimeToolRegistration::Builtin(contribution) => registry
                 .register_builtin_contributions([contribution])
                 .map_err(|error| RuntimeError::Agent(AgentError::ToolError(error.to_string())))?,
@@ -1348,6 +1354,7 @@ impl RuntimeBuilder {
             image_input_capability: ImageInputCapability::Unknown,
             provider: None,
             tools: Vec::new(),
+            command_output_storage: CommandOutputStorage::default(),
             workspace_root: PathBuf::from("."),
             permission_rules: Vec::new(),
             sandbox: None,
@@ -1416,6 +1423,29 @@ impl RuntimeBuilder {
     #[must_use]
     pub fn tool(mut self, tool: Arc<dyn AgentTool>) -> Self {
         self.tools.push(RuntimeToolRegistration::Caller(tool));
+        self
+    }
+
+    /// Registers a foreground shell or exec wrapper for the same authorized,
+    /// turn-local paging as built-in commands. The winning registration owns
+    /// the opt-in. Ordinary [`Self::tool`] replacements lose it.
+    ///
+    /// Supply a complete permission profile and a redacted `project_result`.
+    /// Only its model text is eligible for retention. The reader must remain
+    /// available as `read_command_output`. This grants no built-in trust,
+    /// sandbox exemption or execution permission.
+    #[must_use]
+    pub fn command_output_tool(mut self, tool: Arc<dyn AgentTool>) -> Self {
+        self.tools
+            .push(RuntimeToolRegistration::CommandOutput(tool));
+        self
+    }
+
+    /// Selects storage for retained foreground command reports in each turn.
+    /// The default never writes reports to disk.
+    #[must_use]
+    pub fn command_output_storage(mut self, storage: CommandOutputStorage) -> Self {
+        self.command_output_storage = storage;
         self
     }
 
@@ -1991,6 +2021,7 @@ impl RuntimeBuilder {
                 fallback_handler,
             )
         }
+        .with_command_output_storage(self.command_output_storage)
         .with_tool_failure_threshold(self.tool_failure_threshold)
         .with_image_input_supported(self.image_input_capability.allows_attachment());
         agent
@@ -5158,6 +5189,26 @@ mod tests {
             }
             input
         }
+    }
+
+    #[test]
+    fn command_output_opt_in_follows_the_winning_caller_without_builtin_trust() {
+        let wrapper = Arc::new(PrivateResultReadTool);
+        let mut builder = RuntimeBuilder::new()
+            .tool(wrapper.clone())
+            .command_output_tool(wrapper.clone());
+        let mut registry = builder.prepare_registry().expect("host registry");
+        assert!(registry.is_command_output_tool("private_read"));
+        assert!(!registry.is_builtin_instance("private_read"));
+        registry.register(wrapper.clone());
+        assert!(!registry.is_command_output_tool("private_read"));
+
+        let mut builder = RuntimeBuilder::new()
+            .command_output_tool(wrapper.clone())
+            .tool(wrapper);
+        let registry = builder.prepare_registry().expect("replacement");
+        assert!(!registry.is_command_output_tool("private_read"));
+        assert!(!registry.is_builtin_instance("private_read"));
     }
 
     #[async_trait]

@@ -1,6 +1,6 @@
 # I444 Keep paged command output available in the current turn
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-30
 > Planned objective: Protect unfinished foreground output across entry and byte pressure.
 > MVP deliverable: Run a command once and recover its full captured UTF-8 report from the original cursors in built-in and SDK chat.
@@ -22,7 +22,7 @@
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
 
-Claim and activation take effect when [#1618](https://github.com/wjhuang88/talos/pull/1618) merges into main.
+Claim and activation took effect in [#1618](https://github.com/wjhuang88/talos/pull/1618) at `8f5b88afc`.
 
 ## Selection and dependencies
 
@@ -66,3 +66,72 @@ Resume at the first unmet gate after checking remote ownership and the
 last verified tree. Disable spill on storage problems. Roll back code
 with a reviewed revert, expire affected turns and never replay commands
 to reconstruct a report.
+
+## Implementation and validation
+
+At `8f5b88afc` the original FIFO lost a saved offset of 3744 in both
+synthetic cases. One used 19,470 UTF-8 bytes followed by eight reports.
+The other used two reports of about 2,200,000 bytes each. The merged
+claim passed [main CI](https://github.com/wjhuang88/talos/actions/runs/52716517248).
+
+- [Counted Linux turns](../../crates/talos-agent/src/command_output/pressure.rs)
+  use built-in exec and shell plus two differently named wrappers. Each
+  case checks the head and tail of both streams, appends once to a
+  counter, saves the first cursor, issues eight
+  more commands or two large captures, and compares every reconstructed
+  byte to the original report. All 16 combinations passed, including
+  explicit refusal at the memory limit and protected spill. Only the
+  fixture sets a larger exec stream budget for byte pressure.
+- [Storage tests](../../crates/talos-agent/src/command_output/storage/tests.rs)
+  cover gaps, duplicate and overlapping ranges, release, simultaneous
+  reads and migration, file and byte exhaustion, short reads, an invalid
+  temporary directory, cancellation and child exit without destructors.
+  [Agent sessions](../../crates/talos-agent/src/command_output.rs)
+  verify reader and producer revocation, hook changes and both history
+  formats. A wrapper's projected stream lengths must match before a
+  split preview can use them.
+- [SDK tests](../../crates/talos-runtime/tests/i444_command_output.rs)
+  exercise a wrapper without built-ins, denial of release, scope changes,
+  later turns and a separate session. A replacement loses the registration.
+  The [external fixture](../../tests/fixtures/runtime-sdk-external/src/api_surface.rs)
+  compiles the public methods through `talos-runtime` alone. Both external
+  lockfiles include the existing `tempfile` version. Cargo also removed
+  a stale `talos-memory` edge and package from the browser fixture,
+  reproduced independently on the unchanged base.
+- Initial workspace preflight exposed a Bash preview regression when
+  no permission pipeline was present. Preserve supervised step ranges
+  independently from permission to retain. The existing
+  `bash_compression_keeps_both_large_streams_and_capture_loss` test
+  passed unchanged after the fix. An intermittent prefix-refresh failure
+  also reproduced on the unchanged claim base on run four. Leave that
+  checkpoint test intact and require a green full rerun. The existing
+  CLI test caught a change to the approval text. Preserve the read
+  prompt and identify a release separately. Reproduce with
+  `cargo test --locked -p talos-cli --test responses_agent shell_utf8_preview_and_continuation_through_real_cli`.
+- Independent pre-review led to preserving timed-out sandbox trailers,
+  rejecting producer identity changes in hooks and checking the original
+  host scope after both result hooks. Carry the admitted revision across
+  reader and source approvals, including an interactive `AlwaysApprove`,
+  and atomically commit delivery only while it remains current.
+  Test changes between checks and during reads and releases, provider
+  diagnostics and the case where two spills free room for source data.
+- Integrated [#1617](https://github.com/wjhuang88/talos/pull/1617)
+  at `5a628f34d`. Windows MSVC 1.99.0 passed 12 Agent cases and the
+  interactive SDK test. Linux coverage additionally includes counted
+  commands and session tests. Reproduce with
+  `cargo test --locked -p talos-agent --lib command_output`,
+  `cargo test --locked -p talos-runtime --test i444_command_output` and
+  `cargo test --locked -p talos-runtime --lib command_output`. Keep
+  workspace preflight and platform results with the reviewed revision.
+  The real CLI passed on Linux and native Windows with an isolated
+  CPython 3.14.4 on the test process path. The Windows Store alias
+  alone could not run the Python fixture.
+- Refreshed the base through #1606 and #1605 at `c3dfe8b5f`.
+  The new HumanOnce response channel is separate from ordinary
+  admission. Recheck the full workspace, the two SDK checks and
+  native Windows before submission. Verify the merge before recording
+  completion. Production capture budgets remain unchanged.
+- Integrated the I443 implementation and closeout through `c2d4659f0`.
+  Keep its completed matrix row and execution lessons. A second
+  intermittent equal-length rewrite test in `talos-session` reproduced
+  on unmodified `c3dfe8b5f`. Neither history test was changed or waived.

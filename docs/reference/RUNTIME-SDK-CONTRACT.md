@@ -563,6 +563,7 @@ erasure and migration obligations.
 | Type | Role | Stability |
 |---|---|---|
 | `RuntimeBuilder` | Configure and construct an embedded runtime | Pre-1.0 stable shape; method set may grow |
+| `RuntimeBuilder::command_output_tool`, `RuntimeBuilder::command_output_storage`, `CommandOutputStorage` | [Retain and page projected foreground command output](#paging-a-foreground-command-report) | I444 additive API under [ADR-175](../decisions/175-command-output-retention.md) |
 | `RuntimeBuilder::tool_failure_threshold` | Positive `NonZeroU32` count for guidance on consecutive equivalent failures. Defaults to three. The model can recover in the same turn. | I381 additive API under [ADR-130](../decisions/130-tool-failure-feedback.md) |
 | `RuntimeHandle` | Interact with a running runtime (submit, events, shutdown) | Pre-1.0 stable shape; method set may grow |
 | `RuntimeShutdownHandle` | Cloneable shutdown-only controller; starts or joins one bounded plan | I216 additive API |
@@ -875,6 +876,59 @@ let mut handle = RuntimeBuilder::new()
 
 Without an approval handler, `Ask` decisions are **denied** by default. Always provide an
 `ApprovalHandler` for headless embedding unless all registered tools are read-only.
+
+### Paging a foreground command report
+
+An embedding host can register a shell or exec wrapper without enabling
+the coding preset. Provide an `Arc<dyn AgentTool>` with its own identity,
+a complete permission profile, execution directory metadata and a safe
+`project_result`. The existing `tool` method keeps its current behavior.
+
+```rust,ignore
+use talos_runtime::{CommandOutputStorage, RuntimeBuilder};
+
+let runtime = RuntimeBuilder::new()
+    .provider(provider)
+    .command_output_tool(wrapper)
+    .command_output_storage(CommandOutputStorage::ProtectedTemporary)
+    .approval_handler(approval_handler)
+    .build()?;
+```
+
+Omit `command_output_storage` for the default `MemoryOnly` policy. The
+policy covers both built-in commands and opted-in wrappers. A replacement
+registration must opt in again. Keep `read_command_output` available.
+A conflicting reader prevents continuation. The wrapper retains caller
+identity, even with a built-in name. Existing sandbox and approval rules
+still apply. Background jobs and prepared operations keep their own protocols.
+
+When a report exceeds the preview, the model receives a private reference
+and an initial UTF-8 byte offset of zero. Follow the returned offsets with
+`read_command_output`. Repeated or out-of-order pages are allowed. To
+discard an unwanted report, send the same reference with `offset: 0` and
+`release: true`. Both operations check reader permission and reauthorize
+the original normalized command. A changed registration or permission
+scope cannot read the report. A refusal leaves the report protected.
+
+Each turn can retain eight in-memory reports and 4 MiB including serialized
+source calls. The optional policy allows eight more reports and up to
+16 MiB on a trusted local temporary filesystem. Only the permitted model
+text may spill. Host tools must redact sensitive output before exposing
+it in any projection. Authorization inputs stay in memory. The OS removes
+anonymous Unix or exclusive Windows delete-on-close files when handles
+close, including at process exit. This does not guarantee secure erasure.
+
+An unread report or a gap in delivered bytes protects the reference.
+Completed reports may be reclaimed under pressure. At most 256 references
+can be issued per turn, including released ones. Capacity or I/O failures
+leave a new command with only its preview. For invalid offsets, use the
+last valid cursor. A released, expired or reclaimed reference cannot be
+recovered. Never repeat a command just to recover output. Turn completion
+or cancellation ends all access. UI, normal logs and durable session
+history receive no reference or temporary path.
+
+See [ADR-175](../decisions/175-command-output-retention.md) and the
+[SDK test](../../crates/talos-runtime/tests/i444_command_output.rs).
 
 ### Pattern 2a: Explicit Shared Built-in Composition
 

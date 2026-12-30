@@ -148,23 +148,48 @@ fn step_preview(content: &str, budget: usize) -> String {
     if content.len() <= budget {
         return content.to_owned();
     }
-    // System sandbox reports give the actual rendered byte count. Validate
-    // it before splitting so stream contents cannot supply a fake heading.
-    if let Some((meta, streams)) = content.split_once("\nstdout (")
-        && let Some((length, body)) = streams.split_once(" retained text bytes):\n")
-        && let Ok(bytes) = length.parse::<usize>()
-        && let Some((_, tail)) = body.split_at_checked(bytes)
-        && let Some(stderr) = tail.strip_prefix("\n\nstderr (")
+    // Without trusted step ranges, use only byte boundaries that the final
+    // projected text itself confirms. A wrapper may have redacted either
+    // stream. Never reconstruct status or capture loss from a child heading.
+    fn stream_body(text: &str) -> Option<(&str, &str)> {
+        let (length, body) = text.split_once(" bytes):\n")?;
+        let length = length.strip_suffix(" retained text").unwrap_or(length);
+        body.split_at_checked(length.parse().ok()?)
+    }
+    fn valid_trailer(text: &str) -> bool {
+        if text.is_empty() {
+            return true;
+        }
+        // A shell may terminate the last line and append its status outside
+        // the counted bytes. Never infer a new status from the text.
+        let text = text.strip_prefix('\n').unwrap_or(text);
+        let text = text
+            .strip_prefix("PowerShell (native exit: unknown) ")
+            .unwrap_or(text);
+        text == "[timeout]"
+            || text
+                .strip_prefix("[exit ")
+                .and_then(|s| s.strip_suffix(']'))
+                .is_some_and(|code| code.parse::<i32>().is_ok())
+    }
+    if budget >= 512
+        && let Some((meta, streams)) = content.split_once("\nstdout (")
+        && let Some((_, tail)) = stream_body(streams)
+        && let Some(separator) = ["\n\nstderr (", "\nstderr ("]
+            .into_iter()
+            .find(|s| tail.starts_with(s))
+        && let Some(stderr) = tail.strip_prefix(separator)
+        && let Some((_, trailer)) = stream_body(stderr)
+        && valid_trailer(trailer)
         && let Some(stdout) = streams.get(..streams.len() - tail.len())
-        && budget >= 512
     {
         let meta = preview(meta, budget / 4);
-        let room = budget - meta.len() - "\nstdout (\n\nstderr (".len();
+        let room = budget - meta.len() - "\nstdout (".len() - separator.len();
         let first = (room / 2)
             .max(room.saturating_sub(stderr.len()))
             .min(stdout.len());
         return format!(
-            "{meta}\nstdout ({}\n\nstderr ({}",
+            "{meta}\nstdout ({}{separator}{}",
             preview(stdout, first),
             preview(stderr, room - first)
         );
@@ -329,6 +354,57 @@ mod tests {
         assert!(
             text.contains("OUT_HEAD") && text.contains("OUT_TAIL") && text.contains("ERR_TAIL")
         );
+    }
+
+    #[test]
+    fn command_output_sandbox_timeout_keeps_both_stream_endpoints_and_capture_loss() {
+        let stdout = format!(
+            "[25 bytes lost during capture]\nOUT_HEAD{}OUT_TAIL",
+            "中".repeat(3000)
+        );
+        let stderr = format!(
+            "[76 bytes lost during capture]\nERR_HEAD{}ERR_TAIL",
+            "y".repeat(7500)
+        );
+        let content = format!(
+            "sandbox execution failed: sandbox execution timed out\nstdout ({} retained text bytes):\n{stdout}\n\nstderr ({} retained text bytes):\n{stderr}\n[timeout]",
+            stdout.len(),
+            stderr.len(),
+        );
+        let shown = command_preview(&content, 4000, &[], "bash");
+        assert!(shown.len() <= 4000 && shown.ends_with("\n[timeout]"));
+        for marker in [
+            "OUT_HEAD",
+            "OUT_TAIL",
+            "ERR_HEAD",
+            "ERR_TAIL",
+            "25 bytes lost",
+            "76 bytes lost",
+        ] {
+            assert!(shown.contains(marker), "missing {marker}");
+        }
+    }
+
+    #[test]
+    fn command_output_host_projection_uses_only_matching_stream_lengths() {
+        let out = format!("HEAD\n\nstderr (8 bytes):\n{}TAIL", "中".repeat(2000));
+        let err = format!("ERR_HEAD{}ERR_TAIL", "x".repeat(6000));
+        let text = format!(
+            "exit_code: 7\n\nstdout ({} bytes):\n{out}\n\nstderr ({} bytes):\n{err}",
+            out.len(),
+            err.len()
+        );
+        let shown = command_preview(&text, 3700, &[], "host_exec");
+        for marker in ["HEAD", "TAIL", "ERR_HEAD", "ERR_TAIL", "exit_code: 7"] {
+            assert!(shown.contains(marker));
+        }
+        assert!(shown.len() <= 3700);
+        for changed in [text.replace("中", "*"), text.replace("ERR_HEAD", "***")] {
+            assert_eq!(
+                command_preview(&changed, 3700, &[], "host_exec"),
+                preview(&changed, 3700)
+            );
+        }
     }
 
     #[test]
