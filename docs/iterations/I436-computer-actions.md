@@ -1,6 +1,6 @@
 # I436 Computer task actions in chat
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-29
 > Planned objective: Act on current controls and window observations in an approved application.
 > MVP deliverable: Use ordinary TUI chat and an external Rust application to choose To-do, scroll to Sample B, open its details and verify its status.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I436 COMPUTER-008 A through D, Windows task actions and observation in ordinary TUI and SDK chat |
@@ -17,10 +17,10 @@
 | Source Issue | #1583 |
 | Governance Claim PR | #1590 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-29 the sole maintainer authorized parallel work on #1583 and delegated merges only after independent Agent technical, security, permission and API reviews, CI and separate merge decisions. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegation on 2026-12-29. [Technical and API review](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210078816), [security and permission review](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210079799) and [separate merge decision](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8211543160) for #1608. See [PR CI](https://github.com/wjhuang88/talos/actions/runs/52680004131). |
+| Implementation PR | #1608 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Keep open through the installed Windows checks and verified merge. Plugin work remains with talos-plugins#210. |
+| Handoff / Release Condition | Host checks complete. Native distribution and additional device coverage remain with talos-plugins#210. No release. |
 
 ## Selection and dependencies
 
@@ -251,7 +251,61 @@ for 200% scaling, multiple monitors, lock transitions, arbitrary surface
 repaints, physical input or other action platforms. No release. Native
 distribution and further platform qualification stay with
 [plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).
-Resume with the first unverified gate on the implementation PR. Check
-the current owners, review the exact head and base independently,
-verify all required CI jobs, record the delegated decision separately
-and verify main before closing the Story and Issue.
+The original integration gates are recorded below.
+
+## Verified merge
+
+Completion Commit: f70cf124e18247aae369eec963c55bba7fe02444
+
+[PR #1608](https://github.com/wjhuang88/talos/pull/1608) merged `6c3902f35761d5d53c07c63e37f292515468a56e`
+onto `69fa7ee226d4cd761a1a8b90cbd30925f6faa42e`. Verified both parents and
+tree `9293d31df09984750c0c12c9de7e27ebf7684aad` on main. The product matches
+`468a0756f`. The candidate added evidence and integrated the I440
+documentation in #1607. The [technical and API](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210078816)
+and [permission, security and supervision](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210079799)
+reviews approved this head and base. Both Agents shared the sole
+maintainer's GitHub identity. The [delegated decision](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8211543160)
+was recorded separately.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52680004131) passed all 22 selected
+jobs on attempt 1, including the five Computer and five Test Kit jobs.
+[Main CI](https://github.com/wjhuang88/talos/actions/runs/52689932017) passed its selected checks.
+Windows and macOS each passed 11 named SDK integration cases. The
+pinned Linux preflight on the final PR head also passed with 6,562
+unfiltered passes, the isolated Git fixture run by its parent, six
+external SDK configurations and the SQLite consumer.
+
+Seven earlier full runs on that head stopped at the Session raw copy
+test twice and the Agent prefix refresh test five times. Each test
+failed twice in five focused runs on unmodified main at `69fa7ee22`.
+In a separate ext4 probe on that WSL kernel, six of 30 immediate
+3 MiB rewrites retained both timestamps. This is consistent with a
+timing dependency. The cause remains unconfirmed. No Session or
+checkpoint history change. Switching back from that control run reused
+incompatible Core artifacts. A cache copy failed and was removed.
+A fresh checkout rebuilt Core and Tools. The successful full run used
+the original two CPUs and three test threads with no test changes.
+
+### Additional verification
+
+Rechecked the client and package digests, case receipts and guest closure
+for both [Windows runs](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210359947). The original 33 cases included
+29 on the 144 DPI visual app and four on the 96 DPI edit fixture.
+In run `5461676b01914b27bf434cba1de69afd`, the visual app assigned
+the chosen label to a neighboring button too, after the first invocation.
+Both clients reported an unverified result, stopped with one invocation
+and sent no image. The helper exited and the delivery journal was clear.
+This brings the total to 20 SDK and 15 TUI cases. Compare the pending
+journal after a missing receipt in section C.
+
+Three temporary offline Rust tests in a separate export of the candidate
+also passed. Six incomplete or mixed request shapes stopped before
+dispatch. The model schema describes the field pairs and the parser
+enforces them. A successful insertion followed by a failed observation
+required independent inspection. The Gemini and Bedrock loopback servers
+each received one restricted image request despite HTTP 503 and enabled
+retries. These extra tests are outside the committed suite.
+
+No deferred host acceptance or release. For a regression, disable the
+action setup, preserve pending recovery and follow
+[ADR-169](../decisions/169-computer-actions.md#boundary).
