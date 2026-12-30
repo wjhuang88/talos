@@ -1,6 +1,6 @@
 # I443 Recover a remote MCP connection before a tool call
 
-> Document status: Active
+> Document status: Review
 > Published plan date: 2026-12-30
 > Planned objective: Let the same host make a fresh call when a remote session ends and prevent automatic replay after possible delivery.
 > MVP deliverable: Run Talos with a loopback MCP server, lose a session and complete a new authorized call with exactly one dispatch.
@@ -83,3 +83,40 @@ A separate single-threaded dispatcher probe polled one HTTP call once
 and dropped it before yielding. Both that call and a later control
 reached the fixture. These baseline observations require regression
 checks on the candidate.
+
+## Local verification
+
+On 2026-12-30, verified [#1615](https://github.com/wjhuang88/talos/pull/1615)
+on main at `3cea3600999b1ad75dd95e666f62f2d7610b7d1e` and branched
+from that merge. Local review exposed a stale list after an interrupted
+refresh and an ambiguous observation after cancellation. Reproduced
+both before correcting them.
+
+- `cargo test --locked -p talos-mcp` passed 133 tests on Linux with
+  Rust 1.99.0. All 29 recovery tests passed. Both SSE endpoint modes
+  served inputs 1, 2 and 3 with one replacement after EOF. Twenty
+  concurrent callers shared one replacement. A second configured
+  connection on the same URL made progress independently.
+- Counted HTTP expiry on POST, listener and response stream. Counted
+  effects separately from requests and hooks. A late failure left the
+  new session intact. Checked cancelled callers, stalled setup,
+  abandoned POSTs, partial listings, duplicate names, identity, schema,
+  description and read-only changes. Unchanged tools remained usable.
+- `cargo test --locked -p talos-cli --test mcp_remote_recovery`
+  passed all four loopback cases. A separate binary probe saw zero
+  calls on denial. Expiry produced inputs 1 and 2 with only effect 2.
+  A changed read-only hint stopped input 2. A lost reply produced one
+  effect and an unknown outcome. A dispatcher probe that dropped a
+  queued call before yielding sent only the later control.
+- Locked Clippy with warnings denied passed for MCP including tests
+  and for the CLI fixture. Locked client documentation built.
+- Repeated the 29 cases ten times with six test threads. An external
+  four-thread Rust host retained the discovered adapters for 12
+  expiries. On each new session 24 simultaneous calls shared one
+  handshake and listing. Alternating the read-only hint for one tool
+  yielded 72 unsent calls. The peer received 228 unique tool requests
+  with 216 replies and 12 expired calls of unknown outcome.
+
+Resume with the workspace and remote checks in step D, then verify
+the merged revision and complete step E. Keep #1611 open until the
+reviewed evidence reaches main.

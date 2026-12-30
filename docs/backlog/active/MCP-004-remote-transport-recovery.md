@@ -1,6 +1,6 @@
 # MCP-004 Recover a closed remote transport before dispatch
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 Source: [GitHub Issue #1611](https://github.com/wjhuang88/talos/issues/1611)
 
@@ -88,3 +88,28 @@ Read the [report](https://github.com/wjhuang88/talos/issues/1611),
 Preserve [I390 handshake checks](../../iterations/I390-rmcp-upgrade.md),
 [tool provenance](../../decisions/009-tool-provenance.md) and
 [stdio supervision](../../decisions/110-host-supervised-stdio-mcp.md).
+
+## Implementation under review
+
+The [claim merge](https://github.com/wjhuang88/talos/commit/3cea3600999b1ad75dd95e666f62f2d7610b7d1e)
+activated I443 on main. The client now shares one bounded recovery per
+connection. A fresh handshake and complete tool listing must match the
+original identity and the selected definition. Refresh invalidates the
+old snapshot before the first page. A cancelled or stale queued call
+cannot start a POST. Talos never resends a call that might have reached
+the peer, even if the peer reports an expired session.
+
+The [delivery API](../../../crates/talos-mcp/src/client/delivery.rs)
+observes one authorized invocation. It leaves the existing result,
+permission, provenance and hook interfaces intact. A legacy peer that
+rejects initialization can still serve its original session. Its identity
+cannot be verified on a replacement. Operators should check the server
+before another invocation with an unknown outcome. Both root READMEs
+describe the operator steps.
+
+The [I443 evidence](../../iterations/I443-mcp-remote-recovery.md#local-verification)
+covers the [counted peer](../../../crates/talos-mcp/src/client/transport/recovery_tests.rs)
+and the [CLI](../../../crates/talos-cli/tests/mcp_remote_recovery.rs).
+Review remains open through the implementation PR, CI and merged-tree
+verification. Record the implementation PR and existing merge SHA in
+the closeout.
