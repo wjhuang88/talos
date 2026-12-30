@@ -98,6 +98,24 @@ See [ADR-163](../decisions/163-go-language-distribution.md),
 [ADR-170](../decisions/170-javascript-typescript-languages.md) and
 [ADR-171](../decisions/171-rust-python-native-options.md).
 
+### Native highlighting
+
+With `builtin-python` enabled and no Python guest selected, the TUI
+colors both `def` and `myfunction` in this block.
+
+```python
+def myfunction():
+    pass
+```
+
+The native grammar marks the name as both a function and a variable.
+The [native adapter](../decisions/173-native-language-highlights.md)
+uses the grammar's query priority to select the function. It also
+resolves nested captures before rendering. Source text, uncolored gaps
+and line breaks stay intact. A guest must return ordered, disjoint
+UTF-8 byte ranges. Invalid guest output leaves the whole block plain
+even if a native grammar is available.
+
 ### Limits of the direct packages
 
 The direct guests accept up to [256 KiB of source per call](https://github.com/wjhuang88/talos-plugins/blob/b81af3dbbcce7f91bb842a6152cbb1a33c065913/languages/guest/src/lib.rs#L81). Near that
@@ -109,7 +127,7 @@ With no built-in grammar or selected provider, the text stays readable
 and syntax queries are unavailable. A stopped guest keeps its route. A failed request never retries
 against another provider. A separate guest can highlight a standalone block.
 It does not add a parser to Markdown’s internal registry. Embedded captures
-can differ, and overlapping spans can leave plain text. The TUI reserves
+can differ between builds. The TUI reserves
 four slots for background highlighting. During a burst, code beyond that
 capacity stays readable as plain text.
 
@@ -135,13 +153,13 @@ In the [JavaScript and TypeScript samples](../iterations/I437-javascript-typescr
 both providers found a named function and its references. A JavaScript
 arrow function, a TypeScript interface and a declaration were missing
 from the outlines. The TSX sample had two references but no definition.
-One import statement can produce several rows. Overlapping native
-highlights left some code plain even when the guest could color it.
+One import statement can produce several rows.
 
 In the [Rust and Python samples](../iterations/I438-rust-python-native-options.md#rust-and-python-queries),
 both providers found a generic Rust function and a Python method. Both missed
 a Python lambda definition. Two Python import statements produced six rows.
-Native highlights can overlap even when the guest returns valid spans.
+The [native highlight fix](#native-highlighting) changes rendering only.
+These query limitations still apply.
 
 ## Compare installed sizes
 
@@ -346,15 +364,15 @@ talos --tui --plugin /path/to/rust --plugin /path/to/python
 The two arguments may appear in either order. Both directories must contain a valid
 `talos-plugin.toml` and the declared module. The host checks compatibility and uses the
 instance's declared language. Only use directories whose origin and contents you trust.
-The [signed installation workflow](LANGUAGE-DOWNLOAD.md) stores a single language as an
+The [signed preview workflow](LANGUAGE-DOWNLOAD.md#earlier-signed-downloads) stores a single language as an
 inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
 
 - Use `/plugins` in the TUI to inspect the current WASM packages and explicit inputs by package identity.
   A package listing alone cannot tell you whether an operation succeeded.
 - `find_symbol`, `find_references`, `list_symbols` and `list_imports` share the renderer's
   language selection. File extensions remain case-sensitive. Use canonical code fences.
-  Unknown fences and aliases such as `rs` remain plain. Overlapping built-in captures
-  can leave a block plain even when symbol lookup works.
+  Unknown fences and aliases such as `rs` remain plain. A valid
+  [native highlight](#native-highlighting) can accompany an empty symbol result.
 - Duplicate assignments reject the entire setup. Remove the extra `--plugin` or rebuild the
   development package with its canonical declaration. Never edit a signed package in place.
 - A selected provider that stops, times out or returns invalid data keeps its assignment.
