@@ -5,6 +5,21 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-30 - Verify highlight colors as well as text
+
+- In [I442](docs/iterations/I442-native-language-highlights.md#native-captures),
+  a Python function name had two captures. Once the adapter discarded
+  the query priorities, the TUI rejected the entire block. Reconstructing
+  the source alone would also pass with every color missing.
+- Resolve conflicts while the native priorities are available. In
+  Arborium 2.18.2 an empty capture can color the next gap and trimming
+  final line breaks can hide a token. Preserve valid captures and keep
+  external results subject to the original rejection rules.
+- The [adapter tests](crates/talos-text/src/native_highlights.rs)
+  check priorities, empty events and trailing newlines. The
+  [TUI regression](crates/talos-tui/src/highlight.rs) checks both colors
+  and source bytes. Run it with the relevant native grammars enabled.
+
 ## 2026-12-30 - Count tool requests at the remote peer
 
 - [I443](docs/iterations/I443-mcp-remote-recovery.md) reproduced two
@@ -719,6 +734,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Verify highlight colors as well as text](#2026-12-30---verify-highlight-colors-as-well-as-text) (I442).
 
 - [Preserve image consent through validation](#2026-12-30---preserve-image-consent-through-validation) (I436).
 
