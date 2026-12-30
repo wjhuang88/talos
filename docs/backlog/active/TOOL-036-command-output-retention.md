@@ -15,9 +15,31 @@ and cleanup, and equivalent SDK support for host wrappers. Preserve
 the original permission scope on each read, turn isolation and
 redaction. The Issue holds the proposed acceptance cases.
 
-Registration only. Keep [TOOL-028](TOOL-028-tool-output-continuation.md)
-and [ADR-132](../../decisions/132-tool-output-continuation.md) unchanged.
-No selection, storage or API decision.
+## Acceptance
+
+Use synthetic commands and the existing capture limits. Verify both
+built-in shell and exec tools and opt-in SDK wrappers.
+
+1. Read the first page of multi-page UTF-8 report A. Keep its returned
+   byte cursor while producing eight other pageable reports below 4 MiB.
+   Repeat with few reports totalling over 4 MiB. Reassemble A byte for
+   byte from the original cursors. Count exactly one execution of A.
+2. Protect unread and partially read reports. Test gaps, duplicates, a
+   last page read first, explicit release, and reads racing admission.
+   Reclaim finished records first. Distinguish invalid offsets, expired
+   references and capacity failures. Advise against repeating the command.
+3. Bound memory, disk, handles and tracking data. Keep disk disabled by
+   default. Exercise protected spill, disabled and exhausted storage,
+   failed I/O, normal return, cancellation and process termination.
+4. Retain only the permitted model projection. Recheck the original
+   scope on every page or release. Check denial, replacement, session
+   and turn isolation, cancellation and both history formats. Keep
+   references and temporary paths out of UI, history and ordinary logs.
+   Registration must preserve the caller's tool identity.
+
+Preserve [TOOL-028](TOOL-028-tool-output-continuation.md) capture and
+preview limits. Exclude background jobs, command replay, durable output
+stores, migration and changes to permission defaults.
 
 ## Collaboration Claim
 
@@ -26,15 +48,15 @@ No selection, storage or API decision.
 | Claim State | Unclaimed |
 | Responsible Actor | Not assigned |
 | Executing Agent | Not assigned |
-| Work Slice | Intake for command output retention and host continuation under #1614 |
+| Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
 | Claimed At | Not applicable |
 | Source Issue | #1614 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Refine the storage, permission and SDK boundaries before selection. |
+| Handoff / Release Condition | Verify counted built-in and SDK cases, permission and cleanup evidence on main before closing #1614. |
 
 ## Required reads
 
