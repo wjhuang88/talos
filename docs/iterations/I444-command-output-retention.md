@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Handoff Pending |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
@@ -19,8 +19,8 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
 | Implementation PR | #1621 |
-| Last Updated | 2026-12-30 |
-| Handoff / Release Condition | @wjhuang88 remains responsible until a successor claim reaches main. Resume at the I444 handoff checkpoint in #1621. |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | Keep #1614 open through review of #1621, verification on main and the separate owner closeout. |
 
 Claim and activation took effect in [#1618](https://github.com/wjhuang88/talos/pull/1618) at `8f5b88afc`.
 
@@ -173,3 +173,31 @@ claim passed [main CI](https://github.com/wjhuang88/talos/actions/runs/527165172
   timeout fix and all acceptance cases, passing checks and a separate
   merge decision for the current head and base. Follow stages D and E.
   Keep #1614 open pending verification on main and the owner closeout.
+
+## Resumption on Linux
+
+On 2026-12-31, @wjhuang88 continued with Codex / GPT-6 under the
+[same claim](https://github.com/wjhuang88/talos/pull/1618) and authorization.
+The Work Slice and responsible actor are unchanged. Resumed stage D in
+[#1621](https://github.com/wjhuang88/talos/pull/1621#issuecomment-8226737501) from `fb6f9c945ce1663d6780131626c6eb6a7a6cd6be`.
+Integrated main `581c0736c` in `192d97957` and verified that
+both sets of documentation changes survived.
+
+- On the handoff revision, Rust 1.99.0 passed 23 Linux Agent cases,
+  the Runtime registration and SDK integration tests, the real CLI
+  and the unchanged Bash preview regression with `--locked`.
+- In isolated copies, the same blocked-worker test failed on
+  `27f9f4338` when release allowed another spill attempt. It passed
+  on the corrected code. Three rounds of a Linux descriptor check
+  covered both timeout and cancellation. The unlinked file remained
+  open after release until the queued seek drained. Every new spill
+  was refused, including after a successful read of another file.
+  Free memory still accepted a report.
+- The 16 counted Linux cases each ran the source once. After entry
+  or byte pressure, the saved offset of 3744 led to a byte-for-byte
+  match across five pages. Extra measurements stayed outside the PR.
+- Resume with the integrated revision's focused tests, locked workspace
+  preflight, governance checks and CI. Recheck both first-round findings
+  in independent technical/API and security/permission reviews. Record
+  the separate merge decision only after all gates pass, then follow
+  stage E. Keep any unmet gate with TOOL-036.

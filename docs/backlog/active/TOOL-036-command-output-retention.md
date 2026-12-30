@@ -1,6 +1,6 @@
 # TOOL-036 Retain command output while a caller reads it
 
-Status: Review / Handoff Pending
+Status: Review / Claimed
 
 [I444](../../iterations/I444-command-output-retention.md) applies
 [ADR-175](../../decisions/175-command-output-retention.md) on merge of [#1618](https://github.com/wjhuang88/talos/pull/1618).
@@ -48,7 +48,7 @@ stores, migration and changes to permission defaults.
 
 | Field | Value |
 |---|---|
-| Claim State | Handoff Pending |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | TOOL-036 protect unfinished foreground command output and offer authorized paging to SDK wrappers |
@@ -58,8 +58,8 @@ stores, migration and changes to permission defaults.
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized #1614. Require independent technical, API and security Agent reviews, passing checks and a separate delegated decision for each merge. |
 | Implementation PR | #1621 |
-| Last Updated | 2026-12-30 |
-| Handoff / Release Condition | @wjhuang88 remains responsible until a successor claim reaches main. Resume at the I444 handoff checkpoint in #1621. |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | Keep #1614 open through review of #1621, verification on main and the separate owner closeout. |
 
 ## Implementation under review
 
@@ -72,8 +72,9 @@ Both root READMEs describe the default limits and recovery options.
 
 See [I444 validation](../../iterations/I444-command-output-retention.md#implementation-and-validation)
 for the counted cases. Keep #1614 open pending exact revision review,
-CI and verification on main. Resume from the [handoff checkpoint](../../iterations/I444-command-output-retention.md#handoff-checkpoint)
-on `feat/i444-command-output` in [#1621](https://github.com/wjhuang88/talos/pull/1621).
+CI and verification on main. The [Linux resumption](../../iterations/I444-command-output-retention.md#resumption-on-linux)
+continues the same claim and [#1621](https://github.com/wjhuang88/talos/pull/1621)
+on `feat/i444-command-output`.
 Record the implementation merge commit in the closeout.
 
 ## Required reads

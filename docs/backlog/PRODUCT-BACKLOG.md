@@ -18,7 +18,7 @@
 
 [OHOS-001](active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](active/OHOS-001-build-support.md#required-reads).
 
-[TOOL-036](active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Review / Handoff Pending under [#1618](https://github.com/wjhuang88/talos/pull/1618). [I444](../iterations/I444-command-output-retention.md) protects unfinished command output and extends paging to SDK wrappers. [Required reads](active/TOOL-036-command-output-retention.md#required-reads).
+[TOOL-036](active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Review / Claimed under [#1618](https://github.com/wjhuang88/talos/pull/1618). [I444](../iterations/I444-command-output-retention.md) protects unfinished command output and extends paging to SDK wrappers. [Required reads](active/TOOL-036-command-output-retention.md#required-reads).
 
 [TOOL-032](active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](../iterations/I419-command-utf8.md) · **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. [Required reads](active/TOOL-032-windows-powershell-output.md#required-reads).
 
