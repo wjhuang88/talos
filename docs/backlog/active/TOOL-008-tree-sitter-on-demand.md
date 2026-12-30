@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Withdraw only the Phase 2 size ceiling for the standalone CLI |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-30 |
 | Source Issue | None |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1624 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer requested withdrawal of this ceiling. [#1624](https://github.com/wjhuang88/talos/pull/1624) records the checks, independent Agent review and separate merge decision. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Release this assignment when the size decision and remaining criteria agree. Keep the feature work planned. |
@@ -29,6 +29,10 @@ This assignment covers the requirement and its references in
 [ADR-172](../../decisions/172-language-distribution-footprint.md).
 Preserve the five other criteria, historical results and shipping defaults.
 No product iteration, build change or release is selected.
+
+Only the acceptance review is assigned on merge of [#1624](https://github.com/wjhuang88/talos/pull/1624).
+Check the published criteria, decision links, build scripts and CI
+before releasing this assignment. Keep the remaining work planned.
 
 ## 2026-09-09 Current Ownership Split
 
