@@ -5,6 +5,23 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-30 - Count tool requests at the remote peer
+
+- [I443](docs/iterations/I443-mcp-remote-recovery.md) reproduced two
+  HTTP POSTs for one tool call after a session expired. Dropping an
+  enqueued future could also leave a POST in the SDK worker.
+- Keep accepting connections after a deliberately truncated response.
+  A second connection refusal can mask an unwanted retry behind the
+  same error text. The [listing test](crates/talos-mcp/src/client/transport/recovery_tests/binding.rs)
+  checks the original error and a separate later invocation.
+- Count received requests, effects and hook pairs independently. Give
+  each invocation a distinct input. Disable SDK replay and check
+  cancellation at the final local handoff. After handoff, a missing
+  reply leaves the effect unknown.
+- [ADR-174](docs/decisions/174-mcp-remote-recovery.md) records the
+  boundary. The [counted peer](crates/talos-mcp/src/client/transport/recovery_tests.rs)
+  and [CLI fixture](crates/talos-cli/tests/mcp_remote_recovery.rs) exercise it.
+
 ## 2026-12-30 - Preserve image consent through validation
 
 - During [I436](docs/iterations/I436-computer-actions.md#implementation-and-validation)
