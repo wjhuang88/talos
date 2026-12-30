@@ -16,7 +16,7 @@
 
 [I443](I443-mcp-remote-recovery.md) · [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Complete / Closed · [#1619](https://github.com/wjhuang88/talos/pull/1619) at [`987282f7f`](https://github.com/wjhuang88/talos/commit/987282f7f7c9d329b293294f90fe9e6001d4c200). Remote sessions recover before dispatch and the host can observe delivery.
 
-[I442](I442-native-language-highlights.md) · [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1612](https://github.com/wjhuang88/talos/pull/1612) for native highlight ranges and migration verification. [Required reads](../backlog/active/LANG-004-G-native-language-highlights.md#required-reads).
+[I442](I442-native-language-highlights.md) · [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for native highlights and migration checks via [#1617](https://github.com/wjhuang88/talos/pull/1617) at `5a628f34d` under claim #1612. [Required reads](../backlog/active/LANG-004-G-native-language-highlights.md#required-reads).
 
 [I439](I439-language-distribution-footprint.md) · [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for language distribution and size comparisons via [#1603](https://github.com/wjhuang88/talos/pull/1603) at `314aa637a` under claim #1601. [Required reads](../backlog/active/LANG-004-F-language-distribution-footprint.md#required-reads).
 
