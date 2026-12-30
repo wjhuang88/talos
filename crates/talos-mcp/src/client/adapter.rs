@@ -9,7 +9,7 @@ use talos_core::tool::{AgentTool, ToolResult};
 use talos_plugin::{HookEvent, HookRegistry, ToolObservation};
 
 use crate::client::dispatcher::McpDispatcher;
-use crate::client::facade;
+use crate::client::{facade, observe_mcp_call};
 use crate::types::McpToolDescriptor;
 
 /// MCP remote tool metadata stored for adapter construction.
@@ -33,7 +33,8 @@ pub struct McpToolAdapter {
 }
 
 impl McpToolAdapter {
-    /// Creates a new MCP tool adapter from remote metadata.
+    /// Creates a new MCP tool adapter from metadata discovered on this dispatcher.
+    /// HTTP and SSE calls must match both the server and the advertised descriptor.
     pub fn new(
         remote: McpRemoteTool,
         dispatcher: Arc<McpDispatcher>,
@@ -86,13 +87,16 @@ impl AgentTool for McpToolAdapter {
             talos_plugin::TurnId::new(),
             std::path::PathBuf::from("."),
         );
-        let _ = self
-            .hook_registry
-            .dispatch(&ctx, HookEvent::OnToolCallProposed { call: &call })
-            .await;
+        // Hook handlers can make their own MCP calls. Do not attribute those
+        // dispatches to the enclosing invocation.
+        let _ = observe_mcp_call(
+            self.hook_registry
+                .dispatch(&ctx, HookEvent::OnToolCallProposed { call: &call }),
+        )
+        .await;
 
-        let original_name = &self.remote.original.name;
-        let result = match self.dispatcher.call_tool(original_name, input).await {
+        let (response, evidence) = self.dispatcher.call_discovered(&self.remote, input).await;
+        let result = match response {
             Ok(payload) => {
                 let content = facade::call_result_to_text(payload);
                 tracing::info!(tool = %self.prefixed_name, content = %content, "MCP remote tool call succeeded");
@@ -100,7 +104,11 @@ impl AgentTool for McpToolAdapter {
             }
             Err(error) => {
                 tracing::warn!(tool = %self.prefixed_name, %error, "MCP remote tool call failed");
-                ToolResult::error(error.to_string())
+                let mut message = error.to_string();
+                if let (crate::McpError::Timeout { .. }, Some(outcome)) = (&error, evidence) {
+                    message.insert_str(0, outcome.delivery.advice());
+                }
+                ToolResult::error(message)
             }
         };
 
@@ -108,15 +116,13 @@ impl AgentTool for McpToolAdapter {
             call,
             result: result.clone(),
         };
-        let _ = self
-            .hook_registry
-            .dispatch(
-                &ctx,
-                HookEvent::OnToolResultObserved {
-                    observation: &observation,
-                },
-            )
-            .await;
+        let _ = observe_mcp_call(self.hook_registry.dispatch(
+            &ctx,
+            HookEvent::OnToolResultObserved {
+                observation: &observation,
+            },
+        ))
+        .await;
 
         result
     }

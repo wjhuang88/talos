@@ -36,10 +36,10 @@ async fn oversized_sse_event_stops_instead_of_reconnecting() {
 
     // A clean EOF is a positive control for the retry policy.
     for (body, expected_gets) in [(": hello\n\n", 2), ("data: 0123456789abcdef\n\n", 1)] {
-        let (listener, client) = fixture().await;
+        let (listener, mut client) = fixture().await;
         {
-            let mut connection = client.session.connection.lock().await;
-            let Some(Connection::Http(_, config)) = connection.as_mut() else {
+            let session = Arc::get_mut(&mut client.session).expect("single owner");
+            let Connection::Http(_, config) = &mut session.connection else {
                 panic!("expected a streamable HTTP client");
             };
             let mut retry = FixedInterval::default();

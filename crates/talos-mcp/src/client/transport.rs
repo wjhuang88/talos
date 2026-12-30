@@ -44,7 +44,12 @@ pub struct RpcResponse {
     pub error: Option<RpcErrorBody>,
 }
 
+mod dispatch;
 mod http;
+mod recovery;
+
+use dispatch::Health;
+use recovery::{Generation, Sessions};
 
 type ClientService = rmcp::service::RunningService<rmcp::RoleClient, ClientConfig>;
 
@@ -53,19 +58,21 @@ type StartFuture = futures_util::future::BoxFuture<
     std::result::Result<ClientService, rmcp::ServiceError>,
 >;
 
+type StartStdio = Box<dyn FnOnce(bool) -> StartFuture + Send>;
+
 enum Connection {
-    Stdio(Box<dyn FnOnce(bool) -> StartFuture + Send>),
+    Stdio(Mutex<Option<StartStdio>>),
     Http(
         reqwest::Client,
         rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig,
     ),
-    Sse(LegacySse),
+    Sse(SseEndpoint, Mutex<Option<LegacySse>>),
 }
 
 struct Session {
     server: String,
-    connection: Mutex<Option<Connection>>,
-    service: tokio::sync::OnceCell<ClientService>,
+    connection: Connection,
+    sessions: Sessions,
     _stdio_guard: Option<Box<dyn Send + Sync>>,
 }
 
@@ -88,8 +95,8 @@ impl McpTransport {
         Self {
             session: Arc::new(Session {
                 server,
-                connection: Mutex::new(Some(connection)),
-                service: Default::default(),
+                connection,
+                sessions: Default::default(),
                 _stdio_guard: guard,
             }),
         }
@@ -135,20 +142,19 @@ impl McpTransport {
         R: AsyncRead + Send + Unpin + 'static,
         W: AsyncWrite + Send + Unpin + 'static,
     {
-        Connection::Stdio(Box::new(move |initialize| {
+        let start = move |initialize| -> StartFuture {
             Box::pin(start_compatible_service(
                 rmcp::transport::async_rw::AsyncRwTransport::new_client(reader, writer),
                 initialize,
             ))
-        }))
+        };
+        Connection::Stdio(Mutex::new(Some(Box::new(start))))
     }
 
     /// Creates a Streamable HTTP transport.
     pub fn streamable_http(server: String, url: String, headers: HeaderMap) -> Result<Self> {
         validate_http_url(&url)?;
-        let client = reqwest::Client::builder()
-            .connect_timeout(REQUEST_TIMEOUT)
-            .build()?;
+        let client = remote_client()?;
         Ok(Self::http_with_client(server, url, headers, client))
     }
 
@@ -159,12 +165,14 @@ impl McpTransport {
         client: reqwest::Client,
     ) -> Self {
         use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
-        let config = StreamableHttpClientTransportConfig::with_uri(url).custom_headers(
-            headers
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect(),
-        );
+        let config = StreamableHttpClientTransportConfig::with_uri(url)
+            .reinit_on_expired_session(false)
+            .custom_headers(
+                headers
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            );
         Self::new(server, Connection::Http(client, config))
     }
 
@@ -179,95 +187,63 @@ impl McpTransport {
         if let Some(url) = &post_url {
             validate_http_url(url)?;
         }
-        let client = reqwest::Client::builder()
-            .connect_timeout(REQUEST_TIMEOUT)
-            .build()?;
-        let connect = async {
-            let response = client
-                .get(&url)
-                .headers(headers.clone())
-                .header(ACCEPT, "text/event-stream")
-                .send()
-                .await?
-                .error_for_status()?;
-            let mut events =
-                sse_stream::SseStream::from_bytes_stream(response.bytes_stream()).boxed();
-            let post_url = match post_url {
-                Some(url) => url,
-                None => loop {
-                    let event = events
-                        .next()
-                        .await
-                        .ok_or_else(|| McpError::Disconnected(server.clone()))?
-                        .map_err(|error| {
-                            McpError::InvalidConfig(format!("invalid SSE endpoint event: {error}"))
-                        })?;
-                    if event.event.as_deref() == Some("endpoint") {
-                        let endpoint = event
-                            .data
-                            .as_deref()
-                            .filter(|value| !value.trim().is_empty())
-                            .and_then(|value| resolve_sse_post_url(&url, value))
-                            .ok_or_else(|| {
-                                McpError::InvalidConfig("invalid SSE POST endpoint".into())
-                            })?;
-                        validate_http_url(&endpoint)?;
-                        break endpoint;
-                    }
-                },
-            };
-            Ok::<_, McpError>(LegacySse {
-                client,
-                headers,
-                post_url,
-                events,
-            })
+        let endpoint = SseEndpoint {
+            client: remote_client()?,
+            url,
+            post_url,
+            headers,
         };
-        let sse = tokio::time::timeout(REQUEST_TIMEOUT, connect)
+        let sse = tokio::time::timeout(REQUEST_TIMEOUT, endpoint.connect(&server))
             .await
             .map_err(|_| timeout(&server, "sse/connect"))??;
-        Ok(Self::new(server, Connection::Sse(sse)))
+        Ok(Self::new(
+            server,
+            Connection::Sse(endpoint, Mutex::new(Some(sse))),
+        ))
     }
 
-    async fn service(&self, initialize: bool) -> Result<&ClientService> {
-        let session = self.session.clone();
-        self.session
-            .service
-            .get_or_try_init(move || Self::start(session, initialize))
-            .await
+    pub(super) fn is_remote(&self) -> bool {
+        !matches!(self.session.connection, Connection::Stdio(_))
     }
 
-    fn start(
-        session: Arc<Session>,
-        initialize: bool,
-    ) -> futures_util::future::BoxFuture<'static, Result<ClientService>> {
-        Box::pin(async move {
-            let connection = session
-                .connection
-                .lock()
-                .await
-                .take()
-                .ok_or_else(|| McpError::Disconnected(session.server.clone()))?;
-            let result = match connection {
-                Connection::Stdio(start) => start(initialize)
+    async fn start(&self, initialize: bool) -> Result<Generation> {
+        let server = &self.session.server;
+        let mut health = Health::default();
+        let service = match &self.session.connection {
+            Connection::Stdio(start) => {
+                let Some(start) = start.lock().await.take() else {
+                    return Err(McpError::Disconnected(server.clone()));
+                };
+                start(initialize)
                     .await
-                    .map_err(|e| rpc_error(&session.server, "initialize", e))?,
-                Connection::Sse(adapter) => start_compatible_service(adapter, initialize)
+                    .map_err(|e| rpc_error(server, "initialize", e))?
+            }
+            Connection::Sse(endpoint, first) => {
+                let initial = first.lock().await.take();
+                let adapter = match initial {
+                    Some(adapter) => adapter,
+                    None => endpoint.connect(server).await?,
+                };
+                health = adapter.health.clone();
+                start_compatible_service(adapter, true)
                     .await
-                    .map_err(|e| rpc_error(&session.server, "initialize", e))?,
-                Connection::Http(client, config) => {
-                    use rmcp::ServiceExt;
-                    client_info()
-                        .serve(rmcp::transport::StreamableHttpClientTransport::with_client(
-                            http::Client(client),
-                            config,
-                        ))
-                        .await
-                        .map_err(|error| initialization_error(&session.server, error))?
-                }
-            };
-            Ok(result)
-        })
+                    .map_err(|e| rpc_error(server, "initialize", e))?
+            }
+            Connection::Http(client, config) => {
+                use rmcp::ServiceExt;
+                client_info()
+                    .serve(rmcp::transport::StreamableHttpClientTransport::with_client(
+                        http::Client {
+                            inner: client.clone(),
+                            health: health.clone(),
+                        },
+                        config.clone(),
+                    ))
+                    .await
+                    .map_err(|error| initialization_error(server, error))?
+            }
+        };
+        Ok(Generation::new(service, health))
     }
 
     fn error(&self, method: &str, error: rmcp::ServiceError) -> McpError {
@@ -279,7 +255,7 @@ impl McpTransport {
     }
 
     pub(super) async fn initialize(&self) -> Result<()> {
-        tokio::time::timeout(REQUEST_TIMEOUT, self.service(true))
+        tokio::time::timeout(REQUEST_TIMEOUT, self.service(true, &mut None))
             .await
             .map_err(|_| timeout(&self.session.server, "initialize"))??;
         Ok(())
@@ -287,8 +263,15 @@ impl McpTransport {
 
     /// Sends a JSON-RPC request and waits for a matching response.
     pub async fn request(&self, method: &str, params: Option<Value>) -> Result<Value> {
+        if self.is_remote() && method == "tools/call" {
+            return self.remote_call(params, None).await.0;
+        }
         let operation = async {
-            let service = self.service(method == "initialize").await?;
+            if self.is_remote() && method == "tools/list" {
+                return self.remote_list(params).await;
+            }
+            let service = self.service(method == "initialize", &mut None).await?;
+            let service = &service.service;
             if method == "initialize" {
                 return Ok(serde_json::to_value(service.peer_info().as_deref())?);
             }
@@ -307,7 +290,8 @@ impl McpTransport {
     /// Sends a JSON-RPC notification without waiting for a response.
     pub async fn notify(&self, method: &str, params: Option<Value>) -> Result<()> {
         let operation = async {
-            let service = self.service(false).await?;
+            let service = self.service(false, &mut None).await?;
+            let service = &service.service;
             if method == "notifications/initialized" && service.peer_info().is_some() {
                 return Ok(());
             }
@@ -400,7 +384,67 @@ async fn start_compatible_service<T: rmcp::transport::Transport<rmcp::RoleClient
     Ok(service)
 }
 
+fn remote_client() -> Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .connect_timeout(REQUEST_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .build()?)
+}
+
+struct SseEndpoint {
+    client: reqwest::Client,
+    headers: HeaderMap,
+    url: String,
+    post_url: Option<String>,
+}
+
+impl SseEndpoint {
+    async fn connect(&self, server: &str) -> Result<LegacySse> {
+        let response = self
+            .client
+            .get(&self.url)
+            .headers(self.headers.clone())
+            .header(ACCEPT, "text/event-stream")
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?;
+        if !response.status().is_success() {
+            return Err(rpc_error(server, "sse/connect", response.status()));
+        }
+        let mut events = sse_stream::SseStream::from_bytes_stream(response.bytes_stream()).boxed();
+        let post_url = match &self.post_url {
+            Some(url) => url.clone(),
+            None => loop {
+                let event = events
+                    .next()
+                    .await
+                    .ok_or_else(|| McpError::Disconnected(server.into()))?
+                    .map_err(|_| McpError::InvalidConfig("invalid SSE endpoint event".into()))?;
+                if event.event.as_deref() == Some("endpoint") {
+                    break event
+                        .data
+                        .as_deref()
+                        .filter(|value| !value.trim().is_empty())
+                        .and_then(|value| resolve_sse_post_url(&self.url, value))
+                        .ok_or_else(|| {
+                            McpError::InvalidConfig("invalid SSE POST endpoint".into())
+                        })?;
+                }
+            },
+        };
+        Ok(LegacySse {
+            client: self.client.clone(),
+            headers: self.headers.clone(),
+            post_url,
+            events,
+            health: Health::default(),
+        })
+    }
+}
+
 struct LegacySse {
+    health: Health,
     client: reqwest::Client,
     headers: HeaderMap,
     post_url: String,
@@ -417,6 +461,7 @@ impl rmcp::transport::Transport<rmcp::RoleClient> for LegacySse {
         &mut self,
         item: rmcp::model::ClientJsonRpcMessage,
     ) -> impl Future<Output = Result<()>> + Send + 'static {
+        let health = self.health.clone();
         let request = self
             .client
             .post(&self.post_url)
@@ -425,23 +470,39 @@ impl rmcp::transport::Transport<rmcp::RoleClient> for LegacySse {
             .timeout(REQUEST_TIMEOUT)
             .json(&item);
         async move {
-            request.send().await?.error_for_status()?;
+            if !health.admit(&item) {
+                return Err(McpError::InvalidConfig(
+                    "MCP call was not dispatched".into(),
+                ));
+            }
+            let response = request.send().await.map_err(|error| {
+                health.closed();
+                error.without_url()
+            })?;
+            if !response.status().is_success() {
+                health.closed();
+                return Err(McpError::InvalidConfig(format!(
+                    "MCP SSE POST failed ({})",
+                    response.status()
+                )));
+            }
             Ok(())
         }
     }
 
     async fn receive(&mut self) -> Option<rmcp::model::ServerJsonRpcMessage> {
         while let Some(event) = self.events.next().await {
-            let event = event.ok()?;
+            let Ok(event) = event else { break };
             if event.event.as_deref().is_none_or(|name| name == "message")
                 && let Some(data) = event.data
             {
                 match serde_json::from_str(&data) {
                     Ok(message) => return Some(message),
-                    Err(error) => tracing::warn!(%error,"invalid MCP SSE message"),
+                    Err(_) => tracing::warn!("invalid MCP SSE message"),
                 }
             }
         }
+        self.health.closed();
         None
     }
 
@@ -511,13 +572,13 @@ fn validate_http_url(url: &str) -> Result<()> {
 }
 
 fn resolve_sse_post_url(sse_url: &str, endpoint: &str) -> Option<String> {
-    if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
-        return Some(endpoint.to_string());
-    }
-    reqwest::Url::parse(sse_url)
-        .ok()
-        .and_then(|base| base.join(endpoint).ok())
-        .map(|url| url.to_string())
+    let base = reqwest::Url::parse(sse_url).ok()?;
+    let post = base.join(endpoint).ok()?;
+    (matches!(post.scheme(), "http" | "https")
+        && base.origin() == post.origin()
+        && base.username() == post.username()
+        && base.password() == post.password())
+    .then(|| post.to_string())
 }
 
 /// Spawns a stdio child process and wires it to an MCP transport.
@@ -859,3 +920,6 @@ mod offline_search_tests;
 
 #[cfg(test)]
 mod http_handshake_tests;
+
+#[cfg(test)]
+mod recovery_tests;
