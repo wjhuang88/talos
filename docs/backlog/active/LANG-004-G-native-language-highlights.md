@@ -1,6 +1,6 @@
 # LANG-004-G Keep syntax colors when native captures overlap
 
-Status: Review
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I442](../../iterations/I442-native-language-highlights.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-G normalize overlapping native highlights and verify the language migration requirements |
@@ -17,10 +17,10 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1612 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested completion of #616 after I439. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer requested completion of #616 after I439. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1617#issuecomment-8217116103) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1617#issuecomment-8217136302). |
+| Implementation PR | #1617 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify native rendering, strict guest handling and the #616 acceptance checklist on main before closing this child. |
+| Handoff / Release Condition | Verified native and guest rendering, installed routes and the #616 checklist on main. Parent assessment remains separate. |
 
 Claim and activation took effect in [#1612](https://github.com/wjhuang88/talos/pull/1612) at `8400a58db`.
 
@@ -131,3 +131,16 @@ See the [observed limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limi
 [Publisher trust](PLUGIN-003-publisher-trust.md) remains with #1447.
 The host pins release bytes. Neither a release index nor package presence
 authorizes a different provider or a download at startup.
+
+## Acceptance on main
+
+Completion Commit: 5a628f34df7bcef0ce559a069fb38668112ed6fb
+
+[Implementation #1617](https://github.com/wjhuang88/talos/pull/1617) and
+[merged checks](../../iterations/I442-native-language-highlights.md#verified-merge)
+cover all four acceptance rows. Python function names render in the
+native TUI. Already valid spans retain their names and byte ranges.
+An invalid guest response still fails without changing providers.
+Tests include all 23 individual grammars, installed guests and control
+sessions with no grammar. The [migration checklist](#migration-acceptance-for-616)
+informs a separate decision on [LANG-004](LANG-004-language-provider-composition-migration-closure.md).

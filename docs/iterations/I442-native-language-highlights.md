@@ -1,6 +1,6 @@
 # I442 Render overlapping native highlights
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-30
 > Planned objective: Resolve duplicate and nested native captures and verify the migration contract.
 > MVP deliverable: Render Python function names in a native TUI without losing source text or accepting malformed guest output.
@@ -13,7 +13,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-G normalize overlapping native highlights and verify the language migration requirements |
@@ -21,10 +21,10 @@
 | Source Issue | #616 |
 | Governance Claim PR | #1612 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer requested completion of #616 after I439. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
+| Authorization Evidence | The maintainer requested completion of #616 after I439. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1617#issuecomment-8217116103) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1617#issuecomment-8217136302). |
+| Implementation PR | #1617 |
 | Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Verify native rendering, strict guest handling and the #616 acceptance checklist on main before closing this child. |
+| Handoff / Release Condition | Verified native and guest rendering, installed routes and the #616 checklist on main. Parent assessment remains separate. |
 
 Claim and activation took effect in [#1612](https://github.com/wjhuang88/talos/pull/1612) at `8400a58db`.
 
@@ -261,3 +261,147 @@ cargo xwin check --locked -p talos-text -p talos-tui -p talos-cli --tests \
   --features talos-text/builtin-compat,talos-tui/plugin-acceptance,talos-cli/plugin-acceptance \
   --target x86_64-pc-windows-msvc
 ```
+
+## Verified merge
+
+Completion Commit: 5a628f34df7bcef0ce559a069fb38668112ed6fb
+
+[Implementation #1617](https://github.com/wjhuang88/talos/pull/1617) merged
+`487932d526ef67ba30b638fefbdf4fe440e10572` into
+`8f5b88afc30a8828e487814a2385fd95a7ccfa83`. Verified both parents and tree
+`f80292fd9db7d458b6f9456ed071d42f5215d4f4` against the
+[independent assessment](https://github.com/wjhuang88/talos/pull/1617#issuecomment-8217116103)
+and [separate merge decision](https://github.com/wjhuang88/talos/pull/1617#issuecomment-8217136302).
+The [#1616 intake](https://github.com/wjhuang88/talos/pull/1616) and
+[#1615 MCP claim](https://github.com/wjhuang88/talos/pull/1615)
+landed during local validation. Compared each incoming patch and the
+language patch after integration. [#1618](https://github.com/wjhuang88/talos/pull/1618)
+added the I444 claim while CI ran. The PR preview still used the
+older base `3cea36009`. Verified both complete patches, both local
+validators and the current merge tree separately. The final merge
+kept I443 and I444 active.
+
+Ran `cargo test --locked -p talos-text --no-default-features --features
+"builtin-$id" --test language_identity` for each of the 23 IDs.
+All 69 checks passed.
+
+The first full preflight on the reviewed head stopped at
+[`cancel_during_payload_preserves_trust_and_releases_lock`](../../crates/talos-cli/src/bundle/transport/tests.rs)
+with `deadline has elapsed`. The [server fixture](../../crates/talos-cli/src/bundle/transport/tests/server.rs)
+waits up to five seconds to see the target request. The log did not
+identify the cause. The same test had passed on the previous head.
+The unchanged test executable passed ten isolated runs in 1.16 to
+1.29 seconds each. Repeated the original preflight without changing
+thresholds or tests.
+
+Full `./scripts/release_preflight.sh` passed on both the earlier
+`d7778538b` and the reviewed head with 6,568 unfiltered tests and
+three filtered child checks each. The one ignored Git fixture ran
+under its parent. The external SDK and SQLite fixtures passed.
+Both governance validators passed with the two existing Search
+intake warnings.
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52713935691) passed 22 jobs
+on attempt 2 with none skipped.
+[Main CI](https://github.com/wjhuang88/talos/actions/runs/52725845992) passed 12 jobs
+on attempt 4 with 3 skipped.
+
+The [first PR macOS preflight](https://github.com/wjhuang88/talos/actions/runs/52713935691/job/163143985217)
+failed at the [stale approval assertion](https://github.com/wjhuang88/talos/blob/487932d526ef67ba30b638fefbdf4fe440e10572/crates/talos-plugin/src/signed/tests/uninstall_tests.rs#L189)
+in `uninstall_cancellation_before_and_after_each_commit_preserves_recoverability`.
+The log lacks the actual return value. The
+[summary](https://github.com/wjhuang88/talos/actions/runs/52713935691/job/163157818505)
+reported the failed preflight. [I404](I404-signed-store-locks.md#evidence-before-activation)
+records a prior macOS failure at the same line. The test and uninstall
+source match that revision. Neither log establishes a cause.
+The Linux test executable from the successful preflight passed ten
+isolated repetitions and all 14 uninstall tests together.
+The [unchanged macOS rerun](https://github.com/wjhuang88/talos/actions/runs/52713935691/job/163163470596)
+explicitly passed the failed test and full preflight. The
+[summary](https://github.com/wjhuang88/talos/actions/runs/52713935691/job/163181702099)
+then passed.
+
+[Main attempt 1](https://github.com/wjhuang88/talos/actions/runs/52725845992/attempts/1)
+stopped early. The [Linux download](https://github.com/wjhuang88/talos/actions/runs/52725845992/job/163184055789)
+completed 21 online additions and 21 restorations, then reported
+a missing or invalid HTTPS response for TOML. No HTTP status or
+specific cause was recorded. The installed standalone CLI fetched the
+same pinned TOML release into an empty profile. All 366,731 bytes
+matched the local copy. Removal and offline recovery passed.
+
+The [#1606 push](https://github.com/wjhuang88/talos/actions/runs/52729990551)
+superseded that run during the Windows test build and the macOS
+local storage checks. Neither cancellation counts as a passing job.
+Both dependent summaries failed.
+
+On the same merge the [Linux rerun](https://github.com/wjhuang88/talos/actions/runs/52725845992/job/163224255940)
+completed all 23 downloads, all 23 restorations and all six host
+checks. The [macOS job](https://github.com/wjhuang88/talos/actions/runs/52725845992/job/163224255358)
+passed. [Windows](https://github.com/wjhuang88/talos/actions/runs/52725845992/job/163224255144)
+passed its workspace tests, SDK checks and dependency audit. The
+[#1619 push](https://github.com/wjhuang88/talos/actions/runs/52743405163)
+superseded this attempt during the CLI smoke test. The Windows
+summary failed.
+
+The [next Windows run](https://github.com/wjhuang88/talos/actions/runs/52725845992/job/163244027247)
+stopped during the Git path checks when the
+[#1620 push](https://github.com/wjhuang88/talos/actions/runs/52744832063)
+arrived. Windows validation remained incomplete.
+The [completed Windows job](https://github.com/wjhuang88/talos/actions/runs/52725845992/job/163268846014)
+passed workspace, SDK and CLI smoke checks on the same merge.
+Both summaries passed. Main skipped only the three PR-only Test Kit
+and Computer groups. The PR exercised all of them.
+
+### Verification from a clean checkout
+
+Repeated the [native tests](#build-and-routing-checks) and comparison
+on the merged source. All 49 inputs reproduced the raw captures
+and converted results byte for byte.
+The 24 historical guest and raw capture pairs remained unchanged.
+Reinstalled both Linux debug configurations into new directories
+using the [same options](#installed-terminal-checks).
+
+| Installation | SHA-256 on main |
+|---|---|
+| Standalone | `b1f3372204e7bab2a14efd0e888453cda38a3e306bba621445c058904bf6bb1d` |
+| Compatibility | `d342eab3b5dae73a794a0531931fe59e2bcde213df1c58ca4bd7480ab49ca5dc` |
+
+The build reports, 12 terminal scenarios, 45 tool results and 44
+guest dispatches matched the expected routes. Repeated all six host
+checks on main both online and offline. Each run included 46 additions.
+All 23 installed packages matched the release manifests and the earlier
+online and offline tables.
+
+An additional loopback check requested `list_symbols` and
+`list_imports` for Rust, Python, Go and TypeScript in print, pipe,
+inline and RPC. Used an empty standalone profile, all four direct
+packages, then a compatibility build with explicit Rust and Python.
+Reversed the selections for pipe and RPC. Verified 96 results from
+12 sessions and 48 guest calls. No guest ran in the empty profile.
+
+The first comparison failed because RPC kept the [existing](I425-go.md)
+`./` prefix in import labels. Checked that prefix explicitly in RPC
+and its absence from the other workspace-relative labels. Compared
+the rest of the results within each profile after accounting for this
+path spelling. Used the same two executables.
+
+The candidate and main sessions agreed, including the distinct path
+labels in each mode.
+
+Compared all 23 commands, tags, versions, extensions and archive
+lengths in the [installation guide](../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release)
+with both build reports and the release manifests. Checked the
+feature lists, all 23 distribution rows and the arithmetic of the
+GNU and musl totals against I439. This comparison reused the published
+measurements.
+
+After [#1605](https://github.com/wjhuang88/talos/pull/1605) added
+the one-time permission response API, repeated all six offline
+checks on [`c3dfe8b5f`](https://github.com/wjhuang88/talos/commit/c3dfe8b5f98bf2185c0675fff0c38389088f526c)
+in another clean worktree. All 23 languages passed, including the
+production denial test. The [Linux host check](https://github.com/wjhuang88/talos/actions/runs/52735034861/job/163215292481)
+on the later [#1619](https://github.com/wjhuang88/talos/pull/1619)
+tree also recorded six passing tests and all 46 additions.
+
+Leave #616 open for the [parent decision](../backlog/active/LANG-004-language-provider-composition-migration-closure.md#native-capture-handling).
+No Talos release or plugin repository change.

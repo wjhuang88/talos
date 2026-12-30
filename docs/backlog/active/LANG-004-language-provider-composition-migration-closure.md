@@ -31,15 +31,15 @@
 
 ## Native capture handling
 
-[LANG-004-G](LANG-004-G-native-language-highlights.md) and
-[I442](../../iterations/I442-native-language-highlights.md#native-and-external-results)
-are in Review under [#1612](https://github.com/wjhuang88/talos/pull/1612).
-The native adapter now resolves overlapping captures under
-[ADR-173](../../decisions/173-native-language-highlights.md). The
-[acceptance checklist](LANG-004-G-native-language-highlights.md#migration-acceptance-for-616)
+[LANG-004-G](LANG-004-G-native-language-highlights.md#acceptance-on-main) and
+[I442](../../iterations/I442-native-language-highlights.md#verified-merge)
+completed [#1617](https://github.com/wjhuang88/talos/pull/1617) at `5a628f34d`
+under [#1612](https://github.com/wjhuang88/talos/pull/1612) and
+[ADR-173](../../decisions/173-native-language-highlights.md).
+Verified native colors, strict guest handling and the installed routes.
+The [acceptance checklist](LANG-004-G-native-language-highlights.md#migration-acceptance-for-616)
 links the 15 criteria and 12 required tests to their evidence and
-remaining limits. Keep #616 open pending verification on main and
-a separate parent decision.
+remaining limits. Keep #616 open for a separate parent decision.
 
 ## Distribution and size comparison
 
