@@ -1,6 +1,6 @@
-# I438 Native text without an encoding option
+# I440 Native text without an encoding option
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-30
 > Planned objective: Read supported native text through Windows PowerShell without user or model configuration.
 > MVP deliverable: Run the #1557 Python pipeline in the real Talos CLI using only the original command and see readable text and the shell result.
@@ -9,15 +9,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | I438 verify automatic native text handling from foreground Windows PowerShell through the CLI |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | I440 verify automatic native text handling from foreground Windows PowerShell through the CLI |
+| Claimed At | 2026-12-30 |
 | Source Issue | None |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1602 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegation for the #1557 follow-up. Require independent Agent reviews, passing CI and a separate merge decision on each candidate. No second human maintainer available. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Confirm Windows evidence, reviewed implementation and closure on main. No release. |
@@ -33,13 +33,14 @@ as a new acceptance target. Preserve I434, its explicit option and the
 closed records for #1557 and #1516. I419 supplies redirected writers,
 I383 supplies continuation and I384 supplies console fixtures.
 
-At `80f3a1085`, checked 429 numbered iteration files and the
+At `1f770720b`, checked 431 numbered iteration files and the
 [historical index](ITERATIONS-INDEX-pre-I170-closeout-2026-08-01.md).
 Leave I164 and I404 paused. Defer I249. Retain I277, I302 and I318 in
 Review. Preserve I324 with its blocked Git decision, and I363, I424,
-I435, I436 and I437 with their owners. No other Blocked header.
-No overlap with #1445, #1541, #1588, #1589 or #1595. Recheck shared
-files and concurrent claims before merge.
+I435, I436 and I439 with their owners. No other Blocked header.
+No overlap with #1445, #1541 or #1596. I437 and I438 have closed.
+The draft used the same number. The final proposal uses I440 to avoid
+reusing I438. Recheck shared files and concurrent claims before merge.
 
 ## Decision and risks
 

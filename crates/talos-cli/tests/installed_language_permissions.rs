@@ -90,6 +90,8 @@ async fn installed_language_tool_obeys_production_agent_deny() {
             ("html", "html", "<p>acceptance_symbol</p>"),
             ("css", "css", ".acceptance_symbol { color: teal; }"),
             ("markdown", "md", "# acceptance_symbol"),
+            ("javascript", "mjs", "function acceptance_symbol() {}"),
+            ("typescript", "tsx", "function acceptance_symbol(): void {}"),
         ]);
     }
     for (language, extension, source) in cases {

@@ -275,6 +275,75 @@ mod tests {
     };
     use talos_core::tool::{ToolNetworkAuthority, ToolNetworkAuthorizationError, ToolNetworkScope};
 
+    #[derive(Default)]
+    struct OfflineDns(std::sync::Mutex<Vec<String>>);
+
+    struct LiveGrant {
+        authority: FixtureAuthority,
+        dns: std::sync::Arc<OfflineDns>,
+        revoke_after_dns: bool,
+    }
+
+    impl ToolNetworkAuthority for LiveGrant {
+        fn check(
+            &self,
+            invocation: uuid::Uuid,
+            endpoint: &ToolNetworkEndpoint,
+        ) -> Result<(), ToolNetworkAuthorizationError> {
+            self.authority.check(invocation, endpoint)?;
+            if self.revoke_after_dns && !self.dns.0.lock().expect("trace").is_empty() {
+                return Err(ToolNetworkAuthorizationError::Invalidated);
+            }
+            Ok(())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl crate::search_backend::transport::SearchDns for OfflineDns {
+        async fn resolve(
+            &self,
+            host: &str,
+            port: u16,
+        ) -> Result<Vec<std::net::SocketAddr>, TransportError> {
+            assert_eq!(port, 443);
+            self.0.lock().expect("trace").push(host.to_owned());
+            Err(TransportError::Dns)
+        }
+    }
+
+    #[tokio::test]
+    async fn i435_guarded_fallback_checks_authority_and_remaining_attempts_before_dns() {
+        use std::sync::Arc;
+
+        let www = "www.bing.com";
+        let cn = "cn.bing.com";
+        for (denied, revoke_after_dns, units, expected, hosts) in [
+            (Some(www), false, 2, TransportError::Unauthorized, vec![]),
+            (None, true, 2, TransportError::Unauthorized, vec![www]),
+            (None, false, 1, TransportError::Dns, vec![www]),
+            (None, false, 2, TransportError::Dns, vec![www, cn]),
+        ] {
+            let (manifest, plan) = frozen();
+            let mut authority = fixture_authority(&manifest);
+            authority.denied_host = denied;
+            let dns = Arc::new(OfflineDns::default());
+            let authority = LiveGrant {
+                authority,
+                dns: dns.clone(),
+                revoke_after_dns,
+            };
+            let budget = TransportBudget::new(Duration::from_secs(5), units, 1024).expect("budget");
+            let transport =
+                SearchTransport::new(manifest, Arc::new(authority), Arc::new(budget), dns.clone())
+                    .expect("transport");
+            assert!(matches!(
+                plan.execute(&transport).await,
+                Err(CompatibilityError::Transport(error)) if error == expected
+            ));
+            assert_eq!(*dns.0.lock().expect("trace"), hosts);
+        }
+    }
+
     struct FixtureAuthority {
         manifest: ToolNetworkManifest,
         denied_host: Option<&'static str>,

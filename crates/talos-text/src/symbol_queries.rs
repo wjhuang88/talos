@@ -331,6 +331,17 @@ mod tests {
     fn source_only_operations_preserve_locations_and_import_shape() {
         let source = "use std::fmt;\nfn greet() {}\nfn main() { greet(); }\n";
         let path = Path::new("src/lib.rs");
+        if !cfg!(feature = "builtin-rust") {
+            assert_eq!(
+                try_find_symbol("rust", source, Path::new(""), path, "greet")
+                    .expect_err("no Rust grammar"),
+                "language not loaded"
+            );
+            assert!(find_references("rust", source, path, "greet").is_err());
+            assert!(list_imports("rust", source, path).is_err());
+            assert!(crate::symbol::list_symbols("rust", source, "src/lib.rs", None).is_err());
+            return;
+        }
         let definition =
             find_symbol("rust", source, Path::new(""), path, "greet").expect("definition");
         let location = definition.definition.expect("location");
@@ -381,8 +392,12 @@ mod tests {
     fn deeply_nested_source_is_rejected_before_recursive_visitors() {
         let source = format!("fn f() {{ {} 0; {} }}", "{".repeat(150), "}".repeat(150));
         assert_eq!(
-            list_imports("rust", &source, Path::new("fixture.rs")).expect_err("depth budget"),
-            "parse budget exceeded"
+            list_imports("rust", &source, Path::new("fixture.rs")).expect_err("rejected input"),
+            if cfg!(feature = "builtin-rust") {
+                "parse budget exceeded"
+            } else {
+                "language not loaded"
+            }
         );
         assert!(
             find_symbol("rust", &source, Path::new(""), Path::new("fixture.rs"), "f").is_none()

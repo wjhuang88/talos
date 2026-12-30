@@ -1,10 +1,11 @@
 # Language Provider Distribution Matrix
 
-The current standalone CLI recognizes 24 language IDs. It includes native
-grammars for Rust, Python, JavaScript and TypeScript. For 19 other languages,
-[install individual packages](LANGUAGE-DOWNLOAD.md) or enable the corresponding
+The standalone CLI built from current source recognizes 24 language IDs and
+ships no native grammars by default. For 23 languages, including Rust and Python,
+[install individual packages](LANGUAGE-DOWNLOAD.md) or enable their
 [native switches](#native-compatibility). YAML has extension recognition only.
-Check the binary before choosing a provider.
+Without a provider, code stays plain, single-file queries report an error and
+[directory queries report omissions](#partial-directory-results).
 
 ## Historical fixture
 
@@ -40,7 +41,7 @@ installation evidence and `/plugins` in a running TUI for the current session.
 | `aliases` | Additional names accepted by `LanguageId::parse`. For example, `.PY` normalizes to `python`, while `h` remains a distinct ID. Use canonical names for fences and provider declarations. |
 | `grammar_available` | A direct lookup succeeded in this build. A recognized extension alone does not imply a built-in grammar. |
 | `builtin_operations` | Operations the built-in can attempt. Highlighting may return plain text. Symbol, import, definition and reference results are syntax candidates and can be empty. They cannot establish compiler-level resolution. |
-| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include 19 packages at 0.1.0 and Rust and Python at 0.3.2. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
+| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include 21 packages at 0.1.0 and Rust and Python at 0.3.2. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
 
 The JSON object has `schema_version: 1`, `scope: "build"`, `operation_semantics: "attempt_only"`
 and a `languages` array sorted by canonical ID. The text report shows each ID after the
@@ -63,17 +64,24 @@ cargo build --locked --release -p talos-cli --features builtin-c,builtin-cpp
 ./target/release/talos diagnostics languages
 ```
 
-The switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
+To keep the previous Rust and Python defaults, build with
+`--features builtin-rust,builtin-python`. Either switch works independently.
+A new CLI build leaves saved language selections intact.
+
+The other switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
 `builtin-kotlin`, `builtin-c-sharp`, `builtin-dart`, `builtin-swift`,
 `builtin-bash`, `builtin-powershell`, `builtin-lua`, `builtin-php`,
 `builtin-ruby`, `builtin-json`, `builtin-toml`, `builtin-sql`, `builtin-html`,
-`builtin-css` and `builtin-markdown`.
+`builtin-css`, `builtin-markdown`, `builtin-javascript` and `builtin-typescript`.
 
 C++ uses some of C’s highlighting queries, but `builtin-cpp` only
 enables C++ parsing. A project with `.h` and `.hpp` files needs both switches.
 Arborium builds extra parsers for embedded content. For example,
 `builtin-markdown` also compiles HTML and TOML. To analyze standalone
 `.html` and `.toml` files, enable their own switches or install their packages.
+Likewise, TypeScript and HTML compile the JavaScript parser, which depends
+on JSDoc. To analyze JavaScript files alongside TypeScript, use both
+`builtin-javascript` and `builtin-typescript` or install the corresponding packages.
 
 A selected provider takes priority over its built-in grammar.
 To return to the native parser, remove that selection and start a new
@@ -82,18 +90,22 @@ and omit explicit plugin and language arguments.
 
 | Host | Behavior without an external selection |
 |---|---|
-| Standalone CLI and its TUI | Four built-in grammars plus any individual switches you specify. |
+| Standalone CLI and its TUI | Only the native grammars you enable at build time. |
 | Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | All 23 native grammars. The CLI profile grants no permission to these hosts. |
 | CLI built with Desktop, including `cargo build --locked --workspace` | Cargo combines features. Build the CLI separately to reproduce the standalone configuration. |
 
-For a library using `talos-text`, `code-intelligence` gives the standalone grammar set.
-Enable individual switches on that dependency or use `builtin-compat` for all 23.
-This also applies when `talos-tools` or `talos-plugin` enables code intelligence.
+For a library using `talos-text`, `code-intelligence` provides the routing,
+highlighting and symbol APIs without selecting a grammar. If you relied on it
+for Rust or Python, enable `builtin-rust`, `builtin-python` or both on your
+`talos-text` dependency. Use `builtin-compat` for all 23. The same rule applies
+when `talos-tools` or `talos-plugin` enables code intelligence.
 The default SDK does not opt into these grammars.
 See [ADR-163](../decisions/163-go-language-distribution.md),
 [ADR-165](../decisions/165-compiled-languages.md),
-[ADR-166](../decisions/166-script-languages.md) and
-[ADR-168](../decisions/168-data-markup-languages.md).
+[ADR-166](../decisions/166-script-languages.md),
+[ADR-168](../decisions/168-data-markup-languages.md),
+[ADR-170](../decisions/170-javascript-typescript-languages.md) and
+[ADR-171](../decisions/171-rust-python-native-options.md).
 
 ### Limits of the direct packages
 
@@ -128,6 +140,18 @@ Even a successful lookup can miss a definition. With 145 nested Markdown
 block quotes, the guest reported an unavailable outline and a successful
 empty definition lookup for the same input.
 
+In the [JavaScript and TypeScript samples](../iterations/I437-javascript-typescript-languages.md#javascript-and-typescript-queries),
+both providers found a named function and its references. A JavaScript
+arrow function, a TypeScript interface and a declaration were missing
+from the outlines. The TSX sample had two references but no definition.
+One import statement can produce several rows. Overlapping native
+highlights left some code plain even when the guest could color it.
+
+In the [Rust and Python samples](../iterations/I438-rust-python-native-options.md#rust-and-python-queries),
+both providers found a generic Rust function and a Python method. Both missed
+a Python lambda definition. Two Python import statements produced six rows.
+Native highlights can overlap even when the guest returns valid spans.
+
 ## Go builds
 
 To restore native Go, run `cargo build --locked -p talos-cli --features builtin-go`
@@ -137,7 +161,7 @@ build. An installation leaves the build report unchanged.
 
 ## Installed languages
 
-For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. Rust and Python still have native grammars in the standalone CLI. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 21 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 23 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
 
 ### Saved signed packages
 
@@ -203,9 +227,8 @@ inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
   A package listing alone cannot tell you whether an operation succeeded.
 - `find_symbol`, `find_references`, `list_symbols` and `list_imports` share the renderer's
   language selection. File extensions remain case-sensitive. Use canonical code fences.
-  Unknown fences and aliases such as `rs` remain plain. TypeScript keeps its built-in
-  behavior unless explicitly assigned. Some built-in captures overlap, so a block may render
-  as plain text even when symbol lookup works.
+  Unknown fences and aliases such as `rs` remain plain. Overlapping built-in captures
+  can leave a block plain even when symbol lookup works.
 - Duplicate assignments reject the entire setup. Remove the extra `--plugin` or rebuild the
   development package with its canonical declaration. Never edit a signed package in place.
 - A selected provider that stops, times out or returns invalid data keeps its assignment.
@@ -265,8 +288,8 @@ fits this traversal limit but exceeds the 0.1.0 guest limit. Both reasons
 can occur in a single notice. With only traversal omissions the new field
 is absent. A complete response has no notice.
 
-A 0.1.0 guest can also return a successful `null` for a deeply nested definition
-query that exhausted its parse budget. The host cannot distinguish this from
+Both 0.1.0 and 0.3.2 guests can return a successful `null` for a deeply nested
+definition query. The host cannot distinguish this from
 a miss. An outline for the same file may report an omission. Single-file
 operations still report explicit failures directly. Permission denials,
 invalid paths and file decoding retain their own behavior.

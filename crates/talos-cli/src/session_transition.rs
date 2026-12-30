@@ -786,7 +786,7 @@ impl SessionTransition {
 mod tests {
     use super::*;
     use crate::language_routing::{LanguageRoutes, SessionHighlighter, SessionLanguages};
-    use talos_text::{HighlightProvider, HighlightResult, LanguageId};
+    use talos_text::{BuiltinHighlighter, HighlightProvider, HighlightResult, LanguageId};
 
     fn attach_languages(sender: &mpsc::Sender<SessionOp>) -> Arc<SessionLanguages> {
         let languages = Arc::new(SessionLanguages::new(
@@ -815,11 +815,17 @@ mod tests {
             .context
             .with_symbols(|p| p.list_symbols("rust", source, "test.rs", None));
         let highlight = languages.context.highlight(&language, source);
-        if active {
+        assert_eq!(symbols.is_some(), active);
+        if active && BuiltinHighlighter::symbol_only().supports(&language) {
             assert_eq!(symbols.expect("active").expect("query")[0].name, "routed");
             assert!(matches!(highlight, HighlightResult::Spans(_)));
         } else {
-            assert!(symbols.is_none());
+            if active {
+                assert_eq!(
+                    symbols.expect("active").expect_err("no Rust grammar"),
+                    "language not loaded"
+                );
+            }
             assert_eq!(highlight, HighlightResult::PlainText);
         }
     }
@@ -1387,10 +1393,10 @@ mod tests {
             .expect("publication should succeed");
         assert_language_access(&old, false);
         assert_language_access(&new, true);
-        assert!(matches!(
+        assert_eq!(
             renderer.highlight(&language, "fn routed() {}"),
-            HighlightResult::Spans(_)
-        ));
+            BuiltinHighlighter::default().highlight(&language, "fn routed() {}")
+        );
 
         let response = tokio::time::timeout(std::time::Duration::from_secs(1), waiter.receive())
             .await

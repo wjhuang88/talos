@@ -14,6 +14,8 @@ path = "src/main.rs"
 
 [features]
 plugin-acceptance = []
+builtin-rust = ["talos-text/builtin-rust"]
+builtin-python = ["talos-text/builtin-python"]
 builtin-go = ["talos-text/builtin-go"]
 builtin-c = ["talos-text/builtin-c"]
 builtin-cpp = ["talos-text/builtin-cpp"]
@@ -33,6 +35,8 @@ builtin-sql = ["talos-text/builtin-sql"]
 builtin-html = ["talos-text/builtin-html"]
 builtin-css = ["talos-text/builtin-css"]
 builtin-markdown = ["talos-text/builtin-markdown"]
+builtin-javascript = ["talos-text/builtin-javascript"]
+builtin-typescript = ["talos-text/builtin-typescript"]
 
 [dependencies]
 talos-core = { version = "0.12.0-preview.5", path = "../talos-core" }

@@ -1,6 +1,6 @@
 [I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Active / Claimed under #1590. Observe and operate an approved window in TUI and SDK chat.
 
-[I438](I438-native-text-defaults.md) · [TOOL-035](../backlog/active/TOOL-035-native-text-defaults.md) · Planned / Unclaimed. Read native text without an encoding option in Windows PowerShell. [Required reads](../backlog/active/TOOL-035-native-text-defaults.md#required-reads).
+[I440](I440-native-text-defaults.md) · [TOOL-035](../backlog/active/TOOL-035-native-text-defaults.md) · Active / Claimed under #1602. Read native text without an encoding option in Windows PowerShell. [Required reads](../backlog/active/TOOL-035-native-text-defaults.md#required-reads).
 
 [I434](I434-powershell-native-pipeline.md) · [TOOL-034](../backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Complete / Closed. Windows PowerShell native UTF-8 and shell status verified in [#1591](https://github.com/wjhuang88/talos/pull/1591) at `f3a87ddfe`. [Required reads](../backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
 
@@ -12,7 +12,11 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
-[I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1594](https://github.com/wjhuang88/talos/pull/1594) for JavaScript and TypeScript. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
+[I439](I439-language-distribution-footprint.md) · [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1601](https://github.com/wjhuang88/talos/pull/1601) for language distribution and size comparisons. [Required reads](../backlog/active/LANG-004-F-language-distribution-footprint.md#required-reads).
+
+[I438](I438-rust-python-native-options.md) · [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Rust and Python native options via [#1599](https://github.com/wjhuang88/talos/pull/1599) at `cbac0d832` under claim #1598. [Required reads](../backlog/active/LANG-004-E6-rust-python-native-options.md#required-reads).
+
+[I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JavaScript and TypeScript via [#1595](https://github.com/wjhuang88/talos/pull/1595) at `ffed6cbf9` under claim #1594. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
 
 [I433](I433-data-markup-languages.md) · [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JSON, TOML, SQL, HTML, CSS and Markdown via [#1586](https://github.com/wjhuang88/talos/pull/1586) at `aeed4ed77` under claim #1581. [Required reads](../backlog/active/LANG-004-E4-data-markup-languages.md#required-reads).
 

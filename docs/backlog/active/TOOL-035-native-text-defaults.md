@@ -1,8 +1,8 @@
 # TOOL-035 Native text without an encoding option
 
-Status: Ready / Unclaimed
+Status: In Progress
 
-Product Story · No parent · [I438](../../iterations/I438-native-text-defaults.md)
+Product Story · No parent · [I440](../../iterations/I440-native-text-defaults.md)
 
 A Windows user wants readable text even when the model supplies only
 the PowerShell command. The maintainer requested this after
@@ -14,15 +14,15 @@ delivered an explicit option. Preserve its historical scope and evidence.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Automatic text handling for a single recognized native producer in foreground Windows PowerShell |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-30 |
 | Source Issue | None |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1602 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegation for the #1557 follow-up. Require independent Agent reviews, passing CI and a separate merge decision on each candidate. No second human maintainer available. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Confirm Windows evidence, reviewed implementation and closure on main. No release. |
@@ -66,7 +66,7 @@ arbitrary data.
 
 Document the supported defaults, exclusions and override in
 [English](../../../README.md) and [Chinese](../../../README.zh-CN.md).
-Record verification and any unresolved items here and in I438.
+Record verification and any unresolved items here and in I440.
 
 ## Required reads
 

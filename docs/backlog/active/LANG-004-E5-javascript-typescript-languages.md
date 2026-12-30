@@ -1,6 +1,6 @@
 # LANG-004-E5 Choose JavaScript and TypeScript analysis
 
-Status: In Progress
+Status: Complete
 
 Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migration-closure.md)
 · [#616](https://github.com/wjhuang88/talos/issues/616) · [I437](../../iterations/I437-javascript-typescript-languages.md)
@@ -9,7 +9,7 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | LANG-004-E5 separate JavaScript and TypeScript analysis from the standalone CLI |
@@ -17,12 +17,12 @@ Product Story · P1 · [LANG-004](LANG-004-language-provider-composition-migrati
 | Source Issue | #616 |
 | Governance Claim PR | #1594 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | The maintainer directed continued retirement under #616 after publication of the individual packages. Require independent Agent review and a separate delegated merge decision on each verified head. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Verify each distribution decision, installed recovery and mixed results. Leave #616 and plugin #197 open. |
+| Authorization Evidence | The maintainer directed continued retirement under #616. See the [independent technical, API and security review](https://github.com/wjhuang88/talos/pull/1595#issuecomment-8192897455) and the separate [delegated merge decision](https://github.com/wjhuang88/talos/pull/1595#issuecomment-8192923313). |
+| Implementation PR | #1595 |
+| Last Updated | 2026-12-30 |
+| Handoff / Release Condition | Verified both packages, independent build options and recovery on main. Leave Rust, Python, YAML and the final matrix under #616. |
 
-Both claim and activation take effect only on the reviewed [#1594](https://github.com/wjhuang88/talos/pull/1594) merge into main.
+The claim and activation took effect when [#1594](https://github.com/wjhuang88/talos/pull/1594) merged into main.
 
 ## User outcome
 
@@ -78,3 +78,26 @@ installing a package.
    and affected API references. Install and exercise the merged GNU
    and musl CLI. Keep Rust, Python, YAML and the final matrix under
    #616.
+
+## Implementation review
+
+The [host comparison](../../iterations/I437-javascript-typescript-languages.md#javascript-and-typescript-queries)
+records both packages, the five extensions, query misses, highlighter
+differences and mixed results. See [installation](../../reference/LANGUAGE-DOWNLOAD.md#add-a-github-release)
+and [native recovery](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Keep Rust and Python built in for separate review. YAML remains
+recognition only. CI, independent review, the delegated decision
+and both main installations were pending at candidate review.
+
+## Acceptance on main
+
+Completion Commit: ffed6cbf91363e43d879324b9a70cbf826363aa6
+
+[Implementation #1595](https://github.com/wjhuang88/talos/pull/1595) and the
+[installation checks](../../iterations/I437-javascript-typescript-languages.md#verified-merge)
+cover the five acceptance rows. Both packages are available separately
+in the standalone CLI, with individual
+[native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Retain the extension and fence distinctions, declaration misses,
+repeated import rows and highlight differences recorded in I437.
+Keep the Rust and Python decisions and final matrix under #616.

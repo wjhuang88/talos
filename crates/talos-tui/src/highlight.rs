@@ -290,20 +290,37 @@ mod tests {
                 .highlight("not-a-supported-language", "一\nsecond\n")
                 .is_none()
         );
-        assert!(engine.highlight("rust", "fn main() {}\n").is_some());
+        assert_eq!(
+            engine.highlight("rust", "fn main() {}\n").is_some(),
+            engine.supports("rust")
+        );
     }
 
     #[test]
     fn aliases_keep_the_previous_plain_fallback_boundary() {
         let mut engine = HighlightEngine::new();
         for language in [
-            "rs", "py", "TSX", "tsx", ".rs", "RUST", " rust ", "sh", "zsh", "md",
+            "rs", "py", "js", "jsx", "mjs", "ts", "TSX", "tsx", ".rs", "RUST", " rust ", "sh",
+            "zsh", "md",
         ] {
             assert!(!engine.supports(language), "{language}");
             assert!(engine.highlight(language, "fn main() {}\n").is_none());
         }
-        for language in ["rust", "python", "typescript"] {
-            assert!(engine.supports(language), "{language}");
+        let builtin = talos_text::BuiltinHighlighter::symbol_only();
+        for (language, source) in [
+            ("rust", "fn sample() {}"),
+            ("python", "pass"),
+            ("javascript", "function sample() {}"),
+            ("typescript", "function sample() {}"),
+        ] {
+            let id = talos_text::LanguageId::parse(language).expect("canonical ID");
+            let available = builtin.supports(&id);
+            assert_eq!(engine.supports(language), available, "{language}");
+            assert_eq!(
+                engine.highlight(language, source).is_some(),
+                available,
+                "{language}"
+            );
         }
     }
 
