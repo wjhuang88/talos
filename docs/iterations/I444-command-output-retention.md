@@ -147,3 +147,9 @@ claim passed [main CI](https://github.com/wjhuang88/talos/actions/runs/527165172
   the released reference expires, and memory remains usable. Recheck
   the combined tree with the I442 and LANG-004 documentation from
   `d7895c1e3` before resubmitting.
+- After the fix in `390e81d3a`, all eight storage tests passed on
+  Windows MSVC. The timeout test failed before the fix and passed
+  with the same worker blocked. A separate cancellation test drops
+  the guarded operation while it is pending. The integration at
+  `618255572` preserved the added and removed lines of both branches,
+  including both sets of lessons in `EVOLUTION.md`.

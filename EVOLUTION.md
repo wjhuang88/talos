@@ -758,6 +758,9 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Account for file handles after a timeout](#2026-12-30---account-for-file-handles-after-a-timeout) (I444).
+- [Test command previews with a distinct host projection](#2026-12-30---test-command-previews-with-a-distinct-host-projection) (I444).
+
 - [Verify highlight colors as well as text](#2026-12-30---verify-highlight-colors-as-well-as-text) (I442).
 
 - [Preserve image consent through validation](#2026-12-30---preserve-image-consent-through-validation) (I436).
