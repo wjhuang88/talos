@@ -1374,6 +1374,23 @@ impl Agent {
                     }
                     ProviderInvocationEvent::Legacy(mut event) => {
                         match &mut event {
+                            // Provider provenance is display metadata. Permission checks
+                            // use the registered tool's own provenance.
+                            AgentEvent::ToolCall { provenance, .. } => match provenance {
+                                ToolProvenance::Native => {}
+                                ToolProvenance::McpRemote { server } => {
+                                    *server = private_tokens.project(server);
+                                }
+                                ToolProvenance::Plugin {
+                                    name,
+                                    version,
+                                    carrier,
+                                } => {
+                                    for field in [name, version, carrier] {
+                                        *field = private_tokens.project(field);
+                                    }
+                                }
+                            },
                             AgentEvent::Error { message }
                             | AgentEvent::ToolCallStarted { name: message } => {
                                 *message = private_tokens.project(message);

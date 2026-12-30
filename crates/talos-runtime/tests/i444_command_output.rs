@@ -10,8 +10,8 @@ use talos_runtime::{
     AgentEvent, AgentTool, ApprovalChoice, ApprovalHandler, CommandOutputStorage, DurableSession,
     LanguageModel, Message, PermissionDecision, PermissionMode, PermissionRule, ProviderResult,
     Receiver, RuntimeBuilder, RuntimeHookRegistry, SessionEvent, StopReason, ToolCall,
-    ToolDefinition, ToolNature, ToolPermissionFacet, ToolResult, ToolResultProjection,
-    TurnCompletionStatus, TurnEventPayload, Usage,
+    ToolDefinition, ToolNature, ToolPermissionFacet, ToolProvenance, ToolResult,
+    ToolResultProjection, TurnCompletionStatus, TurnEventPayload, Usage,
 };
 
 const WRAPPER: &str = "host_report";
@@ -226,13 +226,32 @@ impl LanguageModel for Model {
         let (tx, rx) = tokio::sync::mpsc::channel(4);
         tx.try_send(AgentEvent::TurnStart).expect("start");
         let reason = if let Some((name, input)) = self.request(messages, index) {
+            // A provider can echo a private cursor in descriptive metadata,
+            // independently of the tool arguments and registration.
+            let provenance = match index {
+                1 => ToolProvenance::McpRemote {
+                    server: format!("local-{}", input["output"].as_str().expect("reference")),
+                },
+                3 => {
+                    let id = input["output"].as_str().expect("reference");
+                    ToolProvenance::Plugin {
+                        name: id.into(),
+                        version: format!("v-{id}"),
+                        carrier: format!("{id}-test"),
+                    }
+                }
+                7 => ToolProvenance::McpRemote {
+                    server: "diagnostics".into(),
+                },
+                _ => ToolProvenance::Native,
+            };
             tx.try_send(AgentEvent::ToolCall {
                 call: ToolCall {
                     id: format!("step-{index}"),
                     name: name.into(),
                     input,
                 },
-                provenance: Default::default(),
+                provenance,
                 summary_fields: vec![],
             })
             .expect("call");
@@ -280,12 +299,24 @@ async fn sdk_rechecks_the_host_for_each_page_and_release_and_expires_on_turn_end
             .build()
             .expect("runtime");
         let mut events = String::new();
+        let mut origins = Vec::new();
         for _ in 0..turns {
             runtime.submit("diagnose").await.expect("submit");
             tokio::time::timeout(Duration::from_secs(20), async {
                 loop {
                     let event = runtime.next_event().await.expect("event");
                     events.push_str(&format!("{event:?}"));
+                    if let SessionEvent::TurnEvent {
+                        payload:
+                            TurnEventPayload::Progress {
+                                event: AgentEvent::ToolCall { provenance, .. },
+                            },
+                        ..
+                    } = &event
+                        && *provenance != ToolProvenance::Native
+                    {
+                        origins.push(provenance.clone());
+                    }
                     if let SessionEvent::TurnEvent {
                         payload: TurnEventPayload::Completed { status },
                         ..
@@ -311,6 +342,22 @@ async fn sdk_rechecks_the_host_for_each_page_and_release_and_expires_on_turn_end
         let id = cursor["output"].as_str().expect("issued reference");
         for private in [id, "RAW_ONLY", "FIRST_PAGE", "SECOND_PAGE"] {
             assert!(!events.contains(private), "private field in session events");
+        }
+        if turns == 2 {
+            let expected = [
+                ToolProvenance::McpRemote {
+                    server: "local-[private]".into(),
+                },
+                ToolProvenance::Plugin {
+                    name: "[private]".into(),
+                    version: "v-[private]".into(),
+                    carrier: "[private]-test".into(),
+                },
+                ToolProvenance::McpRemote {
+                    server: "diagnostics".into(),
+                },
+            ];
+            assert!(origins == expected, "unexpected SDK tool origins");
         }
         for private in [id, "RAW_ONLY", "live report", "FIRST_PAGE", "SECOND_PAGE"] {
             assert!(

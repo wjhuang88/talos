@@ -5,6 +5,18 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-31 - Check display metadata for private references
+
+- During [I444](docs/iterations/I444-command-output-retention.md) review,
+  a synthetic SDK provider echoed a private command reference in MCP
+  and plugin origin labels. Filtering arguments alone left those labels
+  visible in progress events.
+- Apply the turn's private token filter to descriptive fields before
+  forwarding the event. Keep permission checks tied to the registered tool.
+- The [SDK regression](crates/talos-runtime/tests/i444_command_output.rs)
+  checks the actual server, name, version and carrier values and preserves
+  an ordinary server name.
+
 ## 2026-12-30 - Account for file handles after a timeout
 
 - [I444](docs/iterations/I444-command-output-retention.md) released a

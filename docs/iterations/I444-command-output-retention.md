@@ -201,3 +201,16 @@ both sets of documentation changes survived.
   in independent technical/API and security/permission reviews. Record
   the separate merge decision only after all gates pass, then follow
   stage E. Keep any unmet gate with TOOL-036.
+
+### Provider metadata follow-up
+
+The independent technical/API and security/permission reviews of
+`b03dd24dd` confirmed the quota fix. Security review also found that
+a custom provider could echo a reference in the tool origin displayed
+by SDK clients. The [SDK test](../../crates/talos-runtime/tests/i444_command_output.rs)
+reproduced the leak in progress events before the correction. It now
+checks the MCP server and all three plugin labels directly, including
+a normal server name. Only the descriptive strings are projected.
+The registered tool still supplies the permission context. The same
+test and the Agent diagnostic, private text and provenance cases passed
+after the fix. Repeat all stage D checks on the corrected head.
