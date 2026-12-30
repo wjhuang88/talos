@@ -592,7 +592,19 @@ pub(crate) fn describe_presented_tools(
             ToolDescription {
                 name: tool.name().to_string(),
                 description: tool.description_for_backends(&backends),
-                parameters: tool.parameters_for_backends(&backends),
+                parameters: if tool.name() == "computer" {
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        tool.computer_access_schema(image_input_supported)
+                    }))
+                    .unwrap_or_else(|_| {
+                        Some(serde_json::json!({
+                            "type": "object", "additionalProperties": false, "properties": {}
+                        }))
+                    })
+                    .unwrap_or_else(|| tool.parameters_for_backends(&backends))
+                } else {
+                    tool.parameters_for_backends(&backends)
+                },
                 family: tool.family(),
             }
         })

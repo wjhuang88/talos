@@ -236,7 +236,9 @@ In a [source build with task access](docs/reference/COMPUTER.md#ask-in-ordinary-
 
 Linux GNU applications on x86_64 and aarch64 can use the [Rust task API](docs/reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task) to select a trusted static musl helper for the same CPU. The default SDK setup and TUI still require an exact target match.
 
-For manual selection and approval of every step, use `/computer enable`. Check either mode with `/computer status` and turn it off with `/computer disable`.
+On Windows x64 MSVC, [source builds with task actions](docs/reference/COMPUTER.md#window-actions-on-windows) can use `/computer actions SHA256 PATH` with a trusted local 0.2.0 helper. Try “Select To-do in the test app and check the status.” Each action needs your approval. Capturing a window and sending it to the model require separate decisions. Use an isolated test window and an independent terminal for review.
+
+For manual selection and approval of every step, use `/computer enable`. Check the current mode with `/computer status` and turn it off with `/computer disable`.
 
 ## Extensions
 
@@ -315,7 +317,11 @@ Compare `talos --version` and `talos --help` with the version you intended to ru
 
 For long shell and `exec` results, Talos counts omitted source bytes, including any partial UTF-8 character at a cut. When a continuation is available, ask Talos to read more in the same turn. Each read checks permissions again and uses the retained report without rerunning the command. It cannot recover discarded bytes.
 
-On Windows, the foreground `powershell` tool writes PowerShell text as UTF-8. With `2>&1` or `| Select-Object -Last 6`, PowerShell can decode a native program's bytes before writing the result. If **all native programs in this command emit UTF-8**, set `"native_output_encoding": "utf-8"` on this tool call. Talos uses a private console for the call and stops before running the command if setup fails. Omit the option to keep the default code page. Talos cannot infer a legacy encoding, fix text already decoded incorrectly or convert arbitrary binary data.
+On Windows, a simple foreground `powershell` call such as `python report.py 2>&1 | Select-Object -Last 6` needs **no encoding setting**. Talos recognizes one ordinary Python 3 or Node.js text command, including common inline calls. The approval shows the private console policy. If Python has no `PYTHONIOENCODING`, Talos supplies `utf-8` in the child environment only. This also affects standard input and descendants. A supported UTF-8 or GBK declaration in the command takes precedence over an inherited declaration. Node.js text defaults to UTF-8.
+
+PowerShell can decode native text before it reaches a filter. Talos keeps both final PowerShell writers in UTF-8. If a GBK program and PowerShell can share stderr, the report may also show a short UTF-8 reading of those same bytes so you can see startup errors. It does not count the output twice.
+
+Mixed scripts, dynamic calls, other encodings, and Python options such as `-E` or `-I` keep ordinary PowerShell behavior. Use `"native_output_encoding": "utf-8"` only to override the decoder for a whole foreground command known to emit UTF-8. Private console setup failure stops the call before execution. Programs that change encoding, wrappers and arbitrary bytes can still give unreadable results. See [supported command forms](docs/decisions/057-windows-powershell-process-boundary.md#i440-automatic-native-text).
 
 `PowerShell (native exit: unknown) [exit 1]` means the shell failed. A merged error stream can affect shell status even when the program succeeded. A later command can leave a stale `$LASTEXITCODE`. For the program's own `exit_code`, choose `exec` with the executable and literal arguments up front. Configure the program to emit UTF-8 if possible. For a long result, use `read_command_output` when offered. Avoid repeating commands with side effects.
 

@@ -5,6 +5,36 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-30 - Preserve image consent through validation
+
+- During [I436](docs/iterations/I436-computer-actions.md#implementation-and-validation)
+  review, a validated PNG lost its producer's withdrawal guard when the
+  host rebuilt the image from bytes. The first check alone could not
+  protect a later request.
+- Keep the original deadline and authority through decoding. Check them
+  again after encoding, immediately before provider admission. Retire
+  pending input if the model loses image support during a review.
+- The [executor test](crates/talos-tools/src/computer_host.rs) withdraws
+  consent after projection. The [provider tests](crates/talos-provider/src/ephemeral_deadline_tests.rs)
+  cover one request and no retry. The [task regression](crates/talos-tools/src/computer_host/local/task/tests.rs)
+  checks that changing models twice cannot revive an old grant.
+
+## 2026-12-30 - Test the omitted option on a clean host
+
+- Trigger: After [#1557](https://github.com/wjhuang88/talos/issues/1557)
+  closed, the maintainer asked whether ordinary calls work without setup.
+- Symptom: A passing explicit UTF-8 test still left a default Windows
+  pipeline unreadable. Forcing UTF-8 for every program damaged GBK.
+- Root cause: The program, PowerShell's native reader and the final writer
+  can use different encodings. Some bytes bypass the reader altogether.
+- Fix: Check the whole supported invocation and use a private child policy.
+  Preserve the declared text when a PowerShell diagnostic shares stderr.
+- Prevention: Exercise the real tool with only `command`, clear inherited
+  overrides in an isolated test process and verify stdout and stderr
+  apart from the echoed command. Include a missing program and a marker.
+- Promoted to rule/check: [I440 Windows cases](crates/talos-tools/src/process_boundary/native_defaults.rs)
+  and [CLI loopback](crates/talos-cli/tests/responses_agent.rs).
+
 ## 2026-12-29 - Measure PowerShell status before adding probes
 
 - In [I434](docs/backlog/active/TOOL-034-powershell-native-pipeline.md#verified-merge),
@@ -672,6 +702,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Preserve image consent through validation](#2026-12-30---preserve-image-consent-through-validation) (I436).
 
 - [Measure PowerShell status before adding probes](#2026-12-29---measure-powershell-status-before-adding-probes) (I434).
 - [Check file extensions and fence labels separately](#2026-12-29---check-file-extensions-and-fence-labels-separately) (I431).

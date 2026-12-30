@@ -247,7 +247,7 @@ including the panic text. The consuming `shutdown()` returns
 `ShutdownIncomplete`. Check the helper and application independently
 and create a fresh runtime.
 
-The provider must preserve original Computer arguments. The host accepts
+The provider must preserve original Computer arguments. A 0.1.0 setup accepts
 exactly `{"application":"TestPad","intent":"inspect"}` or the equivalent
 with `"replace"` for access. Use a whole executable name of at most 128
 UTF-8 bytes with a letter, alphanumerics and optional spaces or `._+-`.
@@ -267,6 +267,73 @@ exercises corrections, interruption and shutdown without a desktop.
 ```sh
 cargo test --locked -p talos-runtime --test i427_computer_tasks
 ```
+
+### Window actions for a task
+
+Use [the same local trust and isolation checks](COMPUTER.md#window-actions-on-windows)
+for a Windows x64 MSVC 0.2.0 action build. This SDK entry point takes
+the independently checked digest of that local package. Register the
+tool once in an otherwise ordinary conversation. A host using a text
+model should pass `ImageInputCapability::Unsupported`. Leave uncertain
+support at `Unknown`.
+
+```rust
+use std::{path::{Path, PathBuf}, sync::Arc};
+use talos_runtime::{ImageInputCapability, LanguageModel, RuntimeBuilder, RuntimeHandle};
+use talos_tools::computer_host::local::{ComputerEvent, ComputerTasks};
+use tokio::sync::mpsc::Receiver;
+
+async fn start_actions(
+    home: &Path,
+    package: PathBuf,
+    digest: String,
+    provider: Arc<dyn LanguageModel>,
+    images: ImageInputCapability,
+) -> Result<(RuntimeHandle, Arc<ComputerTasks>, Receiver<ComputerEvent>),
+            Box<dyn std::error::Error>> {
+    let (tasks, private) = ComputerTasks::setup_actions(home, package, digest).await?;
+    let tasks = Arc::new(tasks);
+    let runtime = RuntimeBuilder::new()
+        .provider(provider)
+        .image_input_capability(images)
+        .tool(tasks.clone())
+        .build()?;
+    Ok((runtime, tasks, private))
+}
+```
+
+Submit the user's instruction with `runtime.submit(text).await`. Keep
+the private receiver running alongside the runtime as described above.
+Support these extra decisions before offering action setup. Each reply
+is a one-use sender. Send `approve.send(())` only for the decision the
+user just reviewed. Close stale dialogs and discard unanswered senders.
+
+| Event | Private review |
+|---|---|
+| `ActionAccess` | Check PID and executable. Review the scope, limited label disclosure, current model and ten-minute maximum. |
+| `Capture` | Confirm local client-area capture for this window, including verification images. |
+| `Disclose` | Independently approve sharing those images with this model. Explain provider retention. Declining either visual decision leaves semantic access. |
+| `Action` | Check the app, effect and entire escaped request, including reference, coordinates, key or literal. Keep approval separate from the target desktop. |
+
+The action profile adds `act`, `inspect_with_vision` and `act_with_vision`
+to the access vocabulary. Only `replace` can propose an overwrite.
+The runtime requests capabilities after consent, opens the session and
+narrows the operation schema on each round. Use `list_windows` then
+`observe_semantic` to locate controls. A visual intent can prompt for
+both decisions at the first semantic observation. Only `observe` supplies
+a pixel basis. Use one original call per response. Each successful
+effect returns a **new observation** for verification. On loss of a
+receipt or a failed check, stop and reconcile independently. Use the
+same takeover and shutdown sequence as for 0.1.0.
+
+Custom providers must preserve the original bytes via
+`ComputerToolRequest::validate_original` and implement ephemeral images
+before declaring visual support. Preserve the authority from
+`EphemeralImage::disclosure()`, verify it and the monotonic expiry
+immediately before transport dispatch, and respect withdrawal during
+waits. Never detach dispatch, persist the image, log the request body
+or retry a restricted request. Already transmitted content cannot be
+withdrawn from the recipient.
 
 <a id="local-computer-sessions-on-linux"></a>
 
@@ -830,7 +897,9 @@ sandbox selection, and caller overrides remain runtime concerns. The existing
 
 The SDK’s `shared-composition`, `language-provider` and `managed-languages` features
 retain all 23 native grammars through `talos-text/builtin-compat`. The standalone CLI
-uses `tool-composition` to construct the same tool groups with four native grammars.
+uses `tool-composition` to construct the same tool groups with no native grammars by default.
+If your host previously obtained Rust and Python from `talos-text/code-intelligence`,
+select `builtin-rust` or `builtin-python` on `talos-text` for each grammar you need.
 Building both hosts together can unify their grammar features. The SDK does not
 load a CLI direct download or inherit consent from that profile.
 See [native compatibility](LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility)

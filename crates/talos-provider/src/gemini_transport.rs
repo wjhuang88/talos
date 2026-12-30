@@ -158,7 +158,7 @@ impl GeminiTransport {
 
     #[cfg(test)]
     async fn dispatch(&self, body: &Value, deadline: Instant) -> ProviderResult<Response> {
-        self.attempt(body, deadline, false)
+        self.attempt(body, deadline, false, &Default::default())
             .await?
             .ok_or_else(|| invalid("unexpected recovery"))
     }
@@ -167,7 +167,9 @@ impl GeminiTransport {
         &self,
         request: reqwest::RequestBuilder,
         deadline: Instant,
+        images: &crate::image_io::ImageDispatch,
     ) -> ProviderResult<Response> {
+        images.check()?;
         if Instant::now() >= deadline {
             return Err(invalid("Gemini dispatch timed out"));
         }
@@ -186,6 +188,7 @@ impl GeminiTransport {
         body: &Value,
         deadline: Instant,
         allow_recovery: bool,
+        images: &crate::image_io::ImageDispatch,
     ) -> ProviderResult<Option<Response>> {
         if deadline <= Instant::now() {
             return Err(invalid("Gemini dispatch timed out"));
@@ -198,7 +201,7 @@ impl GeminiTransport {
                         .build()
                         .map_err(|_| invalid("invalid Vertex request"))?;
                     let Some(response) = admission
-                        .send(request, deadline.into(), allow_recovery)
+                        .send(request, deadline.into(), allow_recovery, images)
                         .await?
                     else {
                         return Ok(None);
@@ -206,7 +209,7 @@ impl GeminiTransport {
                     response
                 }
                 Authentication::AiStudio(key) => {
-                    self.send_direct(request.header("x-goog-api-key", key), deadline)
+                    self.send_direct(request.header("x-goog-api-key", key), deadline, images)
                         .await?
                 }
                 Authentication::Metadata {
@@ -224,6 +227,7 @@ impl GeminiTransport {
                     self.send_direct(
                         request.header(reqwest::header::AUTHORIZATION, value),
                         deadline,
+                        images,
                     )
                     .await?
                 }
@@ -277,7 +281,8 @@ mod tests {
             .with_test_vertex_source(source.clone());
         let token = source.token(deadline()).await.expect("grant");
         let request = transport.client.post(server.url()).bearer_auth(token);
-        let pending = transport.send_direct(request, deadline());
+        let images = Default::default();
+        let pending = transport.send_direct(request, deadline(), &images);
         transport
             .clone()
             .shutdown(deadline())

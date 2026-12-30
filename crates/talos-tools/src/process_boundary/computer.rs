@@ -47,13 +47,17 @@ impl Child {
         program: &Path,
         cwd: &Path,
         pid: u32,
+        actions: bool,
         exited: &mut bool,
         allowed: impl Fn() -> bool,
     ) -> Result<Self, String> {
         let command = WindowsLaunchCommand::new(
             program,
             program.as_os_str(),
-            &["--session".into(), pid.to_string().into()],
+            &[
+                if actions { "--actions" } else { "--session" }.into(),
+                pid.to_string().into(),
+            ],
             cwd,
             environment()?,
             true,
@@ -124,6 +128,7 @@ fn refusing_a_created_peer_confirms_exit_before_the_image_is_removed() {
             &image,
             directory.path(),
             std::process::id(),
+            false,
             &mut exited,
             || {
                 calls.set(calls.get() + 1);

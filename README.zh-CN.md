@@ -230,7 +230,9 @@ SDK 宿主可以启用 `notebook` 功能，通过 `RuntimeBuilder::notebook_stor
 
 在 x86_64 和 aarch64 上，Linux GNU 应用可通过 [Rust 任务接口](docs/reference/RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task)显式选择可信的同架构静态 musl 辅助程序。SDK 默认初始化和 TUI 仍要求目标平台完全匹配。
 
-如需手动选择应用并逐次确认，用 `/computer enable`。两种模式都可以用 `/computer status` 查看状态，用 `/computer disable` 关闭。
+Windows x64 MSVC 上，[支持窗口操作的源码构建版](docs/reference/COMPUTER.md#window-actions-on-windows)可通过 `/computer actions SHA256 PATH` 选择可信的本地 0.2.0 辅助程序。可以试试「选择测试应用里的『待办』并核对状态」。每次操作都需确认。采集窗口画面、把画面发给模型需要分别授权。请在隔离测试窗口中使用，通过独立终端复核。
+
+如需手动选择应用并逐次确认，用 `/computer enable`。用 `/computer status` 查看当前模式，用 `/computer disable` 关闭。
 
 ## 扩展能力
 
@@ -309,7 +311,11 @@ talos permissions preflight --operation 'bash={"command":"cargo test"}'
 
 前台 shell 和 `exec` 会标明省略的原始字节数，包括截断处未保留完整的 UTF-8 字符。如果预览提示可以续读，可在同一轮让 Talos 继续查看。每次续读都会重新检查权限，只读取保留的报告，不会重跑命令，也无法恢复已丢弃的内容。
 
-Windows 前台 `powershell` 工具用 UTF-8 写出 PowerShell 文本。使用 `2>&1` 或 `| Select-Object -Last 6` 时，PowerShell 可能在写出结果前就按其他代码页解码。**确认本次命令中的所有原生程序都输出 UTF-8** 后，可在这次工具调用中加上 `"native_output_encoding": "utf-8"`。Talos 会为此次调用使用独立控制台，设置失败会在执行命令前停止。省略该参数会保留默认代码页。Talos 无法推断传统编码、还原已误解码的文本或转换任意二进制数据。
+在 Windows 前台 `powershell` 工具中，运行 `python report.py 2>&1 | Select-Object -Last 6` 这样的命令**无需设置编码**。Talos 能识别单个常见的 Python 3 或 Node.js 文本命令，包括常用的内联写法。审批时会显示本次调用的独立控制台设置。Python 未声明 `PYTHONIOENCODING` 时，Talos 只在子进程环境中补上 `utf-8`，也会影响标准输入及后代进程。命令中声明的 UTF-8 或 GBK 优先于继承值。Node.js 的常规文本按 UTF-8 处理。
+
+PowerShell 可能在过滤前就解码原生输出。Talos 保持 PowerShell 最终的两个写入器为 UTF-8。GBK 程序和 PowerShell 可能共用标准错误流，此时报告还可能附上同一份字节的 UTF-8 片段，便于查看启动错误。原始字节只统计一次。
+
+混合脚本、动态调用、其他编码以及使用 `-E`、`-I` 等参数的 Python 命令保留 PowerShell 原有行为。只有确认整条命令都输出 UTF-8 时，才适合用 `"native_output_encoding": "utf-8"` 强制指定本次前台调用的解码方式。独立控制台设置失败时，命令不会启动。程序自行更换编码、同名包装程序和任意二进制数据仍可能出现乱码。详见[支持的命令形式](docs/decisions/057-windows-powershell-process-boundary.md#i440-automatic-native-text)。
 
 `PowerShell (native exit: unknown) [exit 1]` 表示 PowerShell 执行失败。原生程序即使成功，合并错误流也可能影响 shell 状态。复合命令中的 `$LASTEXITCODE` 还可能来自较早的程序。如果需要程序自身的 `exit_code`，请一开始就用 `exec` 直接传入可执行文件和参数，并尽量让程序输出 UTF-8。长结果可按提示使用 `read_command_output` 续读，避免重复执行有副作用的命令。
 

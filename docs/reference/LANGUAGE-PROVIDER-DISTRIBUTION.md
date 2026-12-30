@@ -1,23 +1,14 @@
 # Language Provider Distribution Matrix
 
-The current standalone CLI recognizes 24 language IDs. It includes native
-grammars for Rust, Python, JavaScript and TypeScript. For 19 other languages,
-[install individual packages](LANGUAGE-DOWNLOAD.md) or enable the corresponding
+The standalone CLI built from current source recognizes 24 language IDs and
+ships no native grammars by default. For 23 languages, including Rust and Python,
+[install individual packages](LANGUAGE-DOWNLOAD.md) or enable their
 [native switches](#native-compatibility). YAML has extension recognition only.
-Check the binary before choosing a provider.
+Without a provider, code stays plain, single-file queries report an error and
+[directory queries report omissions](#partial-directory-results).
 
-## Historical fixture
-
-LANG-003 used this offline fixture to exercise a second language after Rust.
-
-| Language | Bundle identity | ABI | Compatibility | Missing/corrupt/incompatible fallback | Consumers |
-|---|---|---:|---|---|---|
-| Python | `offline-python-language-provider` `0.1.0` | WASM language ABI `1` | `talos-plugin` Bundle manifest + `talos_text::LanguageId::python` | Plain text; provider remains unavailable | Highlighting and shared symbol-provider context |
-
-The fixture under `crates/talos-plugin/tests/fixtures/language-provider-python` is deliberately
-offline and has no network or startup activation path. Its zero-result provider exercises the
-safe plain-text fallback while validating the same Bundle and ABI boundary used by a real asset.
-This fixture is separate from both the built-in parsers and the downloadable Python releases.
+[Compare installed sizes](#compare-installed-sizes) or
+[check a complete set of offline copies](#check-offline-copies).
 
 ## Inspect this build
 
@@ -40,7 +31,7 @@ installation evidence and `/plugins` in a running TUI for the current session.
 | `aliases` | Additional names accepted by `LanguageId::parse`. For example, `.PY` normalizes to `python`, while `h` remains a distinct ID. Use canonical names for fences and provider declarations. |
 | `grammar_available` | A direct lookup succeeded in this build. A recognized extension alone does not imply a built-in grammar. |
 | `builtin_operations` | Operations the built-in can attempt. Highlighting may return plain text. Symbol, import, definition and reference results are syntax candidates and can be empty. They cannot establish compiler-level resolution. |
-| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include 19 packages at 0.1.0 and Rust and Python at 0.3.2. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
+| `download_id` | A recognized single-language package ID or `null`. The current [download targets](LANGUAGE-DOWNLOAD.md) include 21 packages at 0.1.0 and Rust and Python at 0.3.2. The released v0.12.0-preview.5 lists only `rust` and `python`. An ID alone says nothing about availability online, trust, installation or activation. |
 
 The JSON object has `schema_version: 1`, `scope: "build"`, `operation_semantics: "attempt_only"`
 and a `languages` array sorted by canonical ID. The text report shows each ID after the
@@ -63,17 +54,25 @@ cargo build --locked --release -p talos-cli --features builtin-c,builtin-cpp
 ./target/release/talos diagnostics languages
 ```
 
-The switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
+To keep the previous Rust and Python defaults, build with
+`--features builtin-rust,builtin-python`. Either switch works independently.
+A new CLI build leaves saved language selections intact.
+
+The other switches are `builtin-go`, `builtin-c`, `builtin-cpp`, `builtin-java`,
 `builtin-kotlin`, `builtin-c-sharp`, `builtin-dart`, `builtin-swift`,
 `builtin-bash`, `builtin-powershell`, `builtin-lua`, `builtin-php`,
 `builtin-ruby`, `builtin-json`, `builtin-toml`, `builtin-sql`, `builtin-html`,
-`builtin-css` and `builtin-markdown`.
+`builtin-css`, `builtin-markdown`, `builtin-javascript` and `builtin-typescript`.
 
 C++ uses some of C’s highlighting queries, but `builtin-cpp` only
 enables C++ parsing. A project with `.h` and `.hpp` files needs both switches.
 Arborium builds extra parsers for embedded content. For example,
-`builtin-markdown` also compiles HTML and TOML. To analyze standalone
-`.html` and `.toml` files, enable their own switches or install their packages.
+`builtin-markdown` also compiles HTML, CSS, JavaScript, JSDoc, TOML and
+YAML. That switch registers only Markdown. For standalone `.html` and
+`.toml` files, enable their own switches or install their packages.
+Likewise, TypeScript and HTML compile the JavaScript parser, which depends
+on JSDoc. To analyze JavaScript files alongside TypeScript, use both
+`builtin-javascript` and `builtin-typescript` or install the corresponding packages.
 
 A selected provider takes priority over its built-in grammar.
 To return to the native parser, remove that selection and start a new
@@ -82,18 +81,40 @@ and omit explicit plugin and language arguments.
 
 | Host | Behavior without an external selection |
 |---|---|
-| Standalone CLI and its TUI | Four built-in grammars plus any individual switches you specify. |
+| Standalone CLI and its TUI | Only the native grammars you enable at build time. |
 | Desktop and the SDK’s `shared-composition`, `language-provider` or `managed-languages` features | All 23 native grammars. The CLI profile grants no permission to these hosts. |
 | CLI built with Desktop, including `cargo build --locked --workspace` | Cargo combines features. Build the CLI separately to reproduce the standalone configuration. |
 
-For a library using `talos-text`, `code-intelligence` gives the standalone grammar set.
-Enable individual switches on that dependency or use `builtin-compat` for all 23.
-This also applies when `talos-tools` or `talos-plugin` enables code intelligence.
+For a library using `talos-text`, `code-intelligence` provides the routing,
+highlighting and symbol APIs without selecting a grammar. If you relied on it
+for Rust or Python, enable `builtin-rust`, `builtin-python` or both on your
+`talos-text` dependency. Use `builtin-compat` for all 23. The same rule applies
+when `talos-tools` or `talos-plugin` enables code intelligence.
 The default SDK does not opt into these grammars.
 See [ADR-163](../decisions/163-go-language-distribution.md),
 [ADR-165](../decisions/165-compiled-languages.md),
-[ADR-166](../decisions/166-script-languages.md) and
-[ADR-168](../decisions/168-data-markup-languages.md).
+[ADR-166](../decisions/166-script-languages.md),
+[ADR-168](../decisions/168-data-markup-languages.md),
+[ADR-170](../decisions/170-javascript-typescript-languages.md) and
+[ADR-171](../decisions/171-rust-python-native-options.md).
+
+### Native highlighting
+
+With `builtin-python` enabled and no Python guest selected, the TUI
+colors both `def` and `myfunction` in this block.
+
+```python
+def myfunction():
+    pass
+```
+
+The native grammar marks the name as both a function and a variable.
+The [native adapter](../decisions/173-native-language-highlights.md)
+uses the grammar's query priority to select the function. It also
+resolves nested captures before rendering. Source text, uncolored gaps
+and line breaks stay intact. A guest must return ordered, disjoint
+UTF-8 byte ranges. Invalid guest output leaves the whole block plain
+even if a native grammar is available.
 
 ### Limits of the direct packages
 
@@ -106,7 +127,7 @@ With no built-in grammar or selected provider, the text stays readable
 and syntax queries are unavailable. A stopped guest keeps its route. A failed request never retries
 against another provider. A separate guest can highlight a standalone block.
 It does not add a parser to Markdown’s internal registry. Embedded captures
-can differ, and overlapping spans can leave plain text. The TUI reserves
+can differ between builds. The TUI reserves
 four slots for background highlighting. During a burst, code beyond that
 capacity stays readable as plain text.
 
@@ -128,6 +149,153 @@ Even a successful lookup can miss a definition. With 145 nested Markdown
 block quotes, the guest reported an unavailable outline and a successful
 empty definition lookup for the same input.
 
+In the [JavaScript and TypeScript samples](../iterations/I437-javascript-typescript-languages.md#javascript-and-typescript-queries),
+both providers found a named function and its references. A JavaScript
+arrow function, a TypeScript interface and a declaration were missing
+from the outlines. The TSX sample had two references but no definition.
+One import statement can produce several rows.
+
+In the [Rust and Python samples](../iterations/I438-rust-python-native-options.md#rust-and-python-queries),
+both providers found a generic Rust function and a Python method. Both missed
+a Python lambda definition. Two Python import statements produced six rows.
+The [native highlight fix](#native-highlighting) changes rendering only.
+These query limitations still apply.
+
+## Compare installed sizes
+
+On x86-64 Linux, the standalone CLI plus all 23 direct packages took
+**73,620,823 bytes on GNU** and **73,734,031 bytes on musl**.
+That saved 30,941,345 and 30,954,145 bytes respectively against the same
+CLI with all native grammars. On GNU, when choosing just one language,
+the native build used less space for CSS, Go, HTML, JSON, Lua and TOML.
+For each of the other 17, the package saved space. The largest saving
+was 8,928,512 bytes for SQL. Check the [operation limits](#limits-of-the-direct-packages)
+before choosing a provider.
+
+These are file lengths in bytes at [`1f770720b`](https://github.com/wjhuang88/talos/commit/1f770720bef4205350bbe5d9b4a10ae3d458bf34).
+Each row compares two ways to support the same set of languages.
+**Native CLI** includes those grammars at build time. **CLI with packages**
+counts the standalone CLI with zero grammars plus the installed TBND files.
+The common eight are Rust, Python, TypeScript, Go, C, C++, JavaScript and Bash.
+
+| Target | Languages | Native CLI | Native increase | TBND | WASM | CLI with packages |
+|---|---|---:|---:|---:|---:|---:|
+| GNU | None | 62,676,344 | 0 | 0 | 0 | 62,676,344 |
+| GNU | Common eight | 74,789,496 | 12,113,152 | 3,820,260 | 21,689,703 | 66,496,604 |
+| GNU | All 23 | 104,562,168 | 41,885,824 | 10,944,479 | 69,453,435 | 73,620,823 |
+| musl | None | 62,789,552 | 0 | 0 | 0 | 62,789,552 |
+| musl | Common eight | 74,909,616 | 12,120,064 | 3,820,260 | 21,689,703 | 66,609,812 |
+| musl | All 23 | 104,688,176 | 41,898,624 | 10,944,479 | 69,453,435 | 73,734,031 |
+
+The Rust and Python packages together add 966,864 bytes. That puts
+the default CLI with that pair at 63,643,208 bytes on GNU and 63,756,416
+on musl. The modules decode to 5,025,864 bytes in total.
+
+### Cost by language
+
+Use the ID with `talos bundle add` or prefix it with `builtin-` for the
+native build. Each `language.<id>` maps to `talos-language-<id>` in the
+[0.1.0](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json)
+or [0.3.2](https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json)
+release list. The plugin project supplies the grammar, queries and WASM
+guest. Talos pins the files and controls installation and session routing.
+All 23 guests use schema 3, language ABI 2 and host protocol 1. They
+serve TUI highlighting and the four [symbol queries](#cli-symbol-queries).
+A provider can return plain text, no matches or an unavailable operation.
+Talos never resends failed input to a different provider. YAML has no
+direct package or registered native grammar.
+
+**Native increase** is the change in the GNU executable from enabling
+only that ID. It includes supporting code, data and linker effects.
+Do not sum these increases. Parsers can share dependencies, and
+whole-program optimization changes the result for combined builds.
+**TBND** is both the download size and the length of the installed copy.
+**WASM** shows the decoded module inside the archive. Count only the
+TBND once in the installed total.
+
+| ID | Version | Native increase | TBND | WASM |
+|---|---|---:|---:|---:|
+| `bash` | 0.1.0 | 1,446,016 | 516,212 | 2,597,006 |
+| `c` | 0.1.0 | 706,176 | 413,979 | 1,819,589 |
+| `c-sharp` | 0.1.0 | 5,186,816 | 571,686 | 6,297,814 |
+| `cpp` | 0.1.0 | 5,505,792 | 649,564 | 6,630,067 |
+| `css` | 0.1.0 | 195,328 | 377,761 | 1,327,961 |
+| `dart` | 0.1.0 | 1,073,792 | 446,531 | 2,163,188 |
+| `go` | 0.1.0 | 302,080 | 390,781 | 1,396,676 |
+| `html` | 0.1.0 | 97,280 | 366,437 | 1,201,608 |
+| `java` | 0.1.0 | 500,864 | 401,554 | 1,597,336 |
+| `javascript` | 0.1.0 | 495,616 | 403,965 | 1,592,541 |
+| `json` | 0.1.0 | 79,616 | 361,877 | 1,187,294 |
+| `kotlin` | 0.1.0 | 5,530,368 | 611,286 | 6,676,451 |
+| `lua` | 0.1.0 | 131,200 | 371,720 | 1,233,344 |
+| `markdown` | 0.1.0 | 464,384 | 409,293 | 1,595,029 |
+| `php` | 0.1.0 | 1,139,072 | 445,063 | 2,234,640 |
+| `powershell` | 0.1.0 | 1,016,704 | 436,449 | 2,264,010 |
+| `python` | 0.3.2 | 543,616 | 430,942 | 1,721,507 |
+| `ruby` | 0.1.0 | 2,196,224 | 486,627 | 3,312,816 |
+| `rust` | 0.3.2 | 2,129,024 | 535,922 | 3,304,357 |
+| `sql` | 0.1.0 | 9,811,200 | 882,688 | 10,886,188 |
+| `swift` | 0.1.0 | 3,389,312 | 588,516 | 4,579,330 |
+| `toml` | 0.1.0 | 104,832 | 366,731 | 1,206,723 |
+| `typescript` | 0.1.0 | 1,530,624 | 478,895 | 2,627,960 |
+
+### Reproduce the comparison
+
+Use Rust 1.99.0, the tracked lockfile and the
+[workspace release profile](../../Cargo.toml) with stripping,
+fat LTO and one codegen unit. Build the CLI separately and measure
+each executable before the next build overwrites it. File lengths can
+vary by toolchain and target.
+
+```sh
+bin="${CARGO_TARGET_DIR:-target}/release/talos"
+cargo build --locked --release -p talos-cli --bin talos
+"$bin" diagnostics languages --json
+wc -c < "$bin"
+cargo build --locked --release -p talos-cli --bin talos --features builtin-go
+"$bin" diagnostics languages --json
+wc -c < "$bin"
+cargo tree --locked -p talos-cli --features builtin-go -e normal
+```
+
+Repeat with `--no-default-features` alone to verify the empty baseline.
+Pass multiple switches as a comma-separated list to measure a group.
+For musl, install the `x86_64-unknown-linux-musl` target, provide the
+musl C toolchain and append `--target x86_64-unknown-linux-musl` to Cargo
+commands. Set `bin="${CARGO_TARGET_DIR:-target}/x86_64-unknown-linux-musl/release/talos"`.
+The default and `--no-default-features` executables matched byte for byte on each target
+in the [recorded checks](../iterations/I439-language-distribution-footprint.md).
+
+### Check offline copies
+
+To install one package for normal use, follow
+[offline recovery](LANGUAGE-DOWNLOAD.md#restore-a-package-offline).
+To verify a complete set on Linux or macOS, prepare the pinned toolchain
+and Cargo dependencies in advance. Put each current release in a private
+directory as a regular, single-link file named `<id>.tbnd`, such as
+`go.tbnd` and `c-sharp.tbnd`. Use the IDs above. Prevent other users
+from writing the files.
+
+```sh
+bash scripts/validate_language_plugins.sh --offline "/path/to/language copies"
+```
+
+The [host suite](../../scripts/validate_language_plugins.sh) builds a
+debug CLI, checks for 24 IDs, 23 direct offers and zero native grammars,
+then installs, removes and restores each file in a temporary profile.
+It uses Cargo offline and `--from-file`. A missing, mismatched, damaged
+or old package fails the check. No substitute is fetched. The regular
+installer still supports [0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python).
+Omit `--offline` and its directory to test downloads from GitHub Releases.
+Only run the suite with releases you trust. It executes the checked guests
+on sample code. Direct installation provides no publisher authentication.
+
+Compare the printed versions and byte counts with the tables above.
+A clean profile holds one TBND and one empty lock per language in
+`~/.talos/release-languages/`. The totals exclude filesystem allocation
+overhead, memory, build output, temporary test fixtures and backup files.
+The script removes its temporary profile on exit.
+
 ## Go builds
 
 To restore native Go, run `cargo build --locked -p talos-cli --features builtin-go`
@@ -137,7 +305,7 @@ build. An installation leaves the build report unchanged.
 
 ## Installed languages
 
-For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. Rust and Python still have native grammars in the standalone CLI. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 21 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
+For direct releases, [add a language](LANGUAGE-DOWNLOAD.md#add-a-github-release) and restart the session. The [0.3.2 updates and 0.3.0 rollback](LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python) are explicit and independent. All 23 portable ABI 2 guests share the CLI symbol and TUI highlighting routes below. No signed selection is needed. Read [precedence and removal](LOCAL-BUNDLES.md#direct-language-downloads) before switching sources.
 
 ### Saved signed packages
 
@@ -196,16 +364,15 @@ talos --tui --plugin /path/to/rust --plugin /path/to/python
 The two arguments may appear in either order. Both directories must contain a valid
 `talos-plugin.toml` and the declared module. The host checks compatibility and uses the
 instance's declared language. Only use directories whose origin and contents you trust.
-The [signed installation workflow](LANGUAGE-DOWNLOAD.md) stores a single language as an
+The [signed preview workflow](LANGUAGE-DOWNLOAD.md#earlier-signed-downloads) stores a single language as an
 inactive `.tbnd`. The [read-only inventory](LOCAL-BUNDLES.md) does not load it.
 
 - Use `/plugins` in the TUI to inspect the current WASM packages and explicit inputs by package identity.
   A package listing alone cannot tell you whether an operation succeeded.
 - `find_symbol`, `find_references`, `list_symbols` and `list_imports` share the renderer's
   language selection. File extensions remain case-sensitive. Use canonical code fences.
-  Unknown fences and aliases such as `rs` remain plain. TypeScript keeps its built-in
-  behavior unless explicitly assigned. Some built-in captures overlap, so a block may render
-  as plain text even when symbol lookup works.
+  Unknown fences and aliases such as `rs` remain plain. A valid
+  [native highlight](#native-highlighting) can accompany an empty symbol result.
 - Duplicate assignments reject the entire setup. Remove the extra `--plugin` or rebuild the
   development package with its canonical declaration. Never edit a signed package in place.
 - A selected provider that stops, times out or returns invalid data keeps its assignment.
@@ -265,8 +432,8 @@ fits this traversal limit but exceeds the 0.1.0 guest limit. Both reasons
 can occur in a single notice. With only traversal omissions the new field
 is absent. A complete response has no notice.
 
-A 0.1.0 guest can also return a successful `null` for a deeply nested definition
-query that exhausted its parse budget. The host cannot distinguish this from
+Both 0.1.0 and 0.3.2 guests can return a successful `null` for a deeply nested
+definition query. The host cannot distinguish this from
 a miss. An outline for the same file may report an omission. Single-file
 operations still report explicit failures directly. Permission denials,
 invalid paths and file decoding retain their own behavior.
@@ -276,3 +443,16 @@ The additive `talos_text::SymbolProvider::try_find_symbol` method returns
 single call to `find_symbol` wrapped in `Ok`. Override it to propagate an
 explicit error. The original optional method remains available. The tool
 helper `find_symbol_with_provider` now propagates that error to callers.
+
+## Historical fixture
+
+LANG-003 used this offline fixture to exercise a second language after Rust.
+
+| Language | Bundle identity | ABI | Compatibility | Missing/corrupt/incompatible fallback | Consumers |
+|---|---|---:|---|---|---|
+| Python | `offline-python-language-provider` `0.1.0` | WASM language ABI `1` | `talos-plugin` Bundle manifest + `talos_text::LanguageId::python` | Plain text; provider remains unavailable | Highlighting and shared symbol-provider context |
+
+The fixture under `crates/talos-plugin/tests/fixtures/language-provider-python` is deliberately
+offline and has no network or startup activation path. Its zero-result provider exercises the
+safe plain-text fallback while validating the same Bundle and ABI boundary used by a real asset.
+This fixture is separate from both the built-in parsers and the downloadable Python releases.

@@ -189,12 +189,14 @@ mod tests {
         let id = LanguageId::parse("rust").expect("id");
         let source = "fn demo() {}";
         let path = Path::new("file.rs");
-        assert!(routes.supports(&id));
-        assert!(
-            routes
-                .find_symbol("rust", source, Path::new(""), path, "demo")
-                .is_some()
-        );
+        let native = BuiltinHighlighter::symbol_only();
+        assert_eq!(routes.supports(&id), native.supports(&id));
+        let initial = routes.try_find_symbol("rust", source, Path::new(""), path, "demo");
+        if native.supports(&id) {
+            assert!(initial.expect("Rust lookup").is_some());
+        } else {
+            assert!(initial.is_err());
+        }
         rust.deactivate();
         assert!(!routes.supports(&id));
         assert_eq!(routes.highlight(&id, source), HighlightResult::PlainText);
@@ -215,29 +217,27 @@ mod tests {
         );
         assert!(routes.list_imports("rust", source, path).is_err());
         assert!(routes.list_symbols("rs", source, "file.rs", None).is_err());
-        for (language, input) in [
-            ("python", "def demo():\n    pass"),
-            ("typescript", "function demo() {}"),
+        // The Python test selection also wraps this build's native provider.
+        for (language, file, input) in [
+            ("python", "file.py", "def demo():\n    pass"),
+            ("go", "file.go", "package demo\nfunc demo() {}"),
+            ("javascript", "file.js", "function demo() {}"),
+            ("typescript", "file.ts", "function demo() {}"),
         ] {
-            let symbols = routes
-                .list_symbols(language, input, "file", None)
-                .expect("unrelated");
-            assert!(symbols.iter().any(|s| s.name == "demo"), "{language}");
-        }
-        // Cargo can unify features with an embedding host in a workspace build.
-        let go = LanguageId::parse("go").expect("go");
-        let input = "package demo\nfunc demo() {}";
-        let symbols = routes.list_symbols("go", input, "file.go", None);
-        if routes.supports(&go) {
-            assert!(symbols.expect("native Go").iter().any(|s| s.name == "demo"));
-        } else {
-            assert!(symbols.is_err());
-            assert_eq!(routes.highlight(&go, input), HighlightResult::PlainText);
-            assert!(
-                routes
-                    .try_find_symbol("go", input, Path::new(""), Path::new("file.go"), "demo")
-                    .is_err()
-            );
+            let id = LanguageId::parse(language).expect("known language");
+            let symbols = routes.list_symbols(language, input, file, None);
+            assert_eq!(routes.supports(&id), native.supports(&id), "{language}");
+            if native.supports(&id) {
+                assert!(symbols.expect("native").iter().any(|s| s.name == "demo"));
+            } else {
+                assert!(symbols.is_err());
+                assert_eq!(routes.highlight(&id, input), HighlightResult::PlainText);
+                assert!(
+                    routes
+                        .try_find_symbol(language, input, Path::new(""), Path::new(file), "demo")
+                        .is_err()
+                );
+            }
         }
         let unknown = LanguageId::parse("unrecognized").expect("nonempty");
         assert!(!routes.supports(&unknown));

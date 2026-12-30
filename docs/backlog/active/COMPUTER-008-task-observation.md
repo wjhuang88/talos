@@ -1,17 +1,17 @@
 # COMPUTER-008 Observe and act on a window in an ordinary chat task
 
-Status: In Progress
+Status: Complete
 
 Source: [GitHub Issue #1583](https://github.com/wjhuang88/talos/issues/1583)
 
 A TUI or Rust SDK user wants Talos to select a control, scroll to an
 item, open its details and verify the result in the approved application.
-The [operation types](../../../crates/talos-core/src/computer.rs) cover
-more actions than the [task inventory](../../../crates/talos-tools/src/computer_host/local/task.rs)
-currently admits. [ADR-164](../../decisions/164-computer-task-access.md)
+Before I436, the [operation types](../../../crates/talos-core/src/computer.rs)
+covered more actions than the [task inventory](../../../crates/talos-tools/src/computer_host/local/task.rs)
+admitted. [ADR-164](../../decisions/164-computer-task-access.md)
 limits legacy access. [#1590](https://github.com/wjhuang88/talos/pull/1590)
-activates the four child Stories only on reviewed merge to main. Setup
-stays off by default. Native acceptance depends on plugin #210.
+activated the four child Stories on main. Setup stays off by default.
+Native acceptance depends on the helper from plugin #210.
 
 ## Acceptance
 
@@ -40,7 +40,7 @@ review. Keep open questions and any later decomposition here.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I436 COMPUTER-008 A through D, Windows task actions and observation in ordinary TUI and SDK chat |
@@ -48,10 +48,10 @@ review. Keep open questions and any later decomposition here.
 | Source Issue | #1583 |
 | Governance Claim PR | #1590 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-29 the sole maintainer authorized parallel work on #1583 and delegated merges only after independent Agent technical, security, permission and API reviews, CI and separate merge decisions. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-29 |
-| Handoff / Release Condition | Keep open through the installed Windows checks and verified merge. Plugin work remains with talos-plugins#210. |
+| Authorization Evidence | Sole maintainer delegation on 2026-12-29. [Technical and API review](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210078816), [security and permission review](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8210079799) and [separate merge decision](https://github.com/wjhuang88/talos/pull/1608#issuecomment-8211543160) for #1608. See [PR CI](https://github.com/wjhuang88/talos/actions/runs/52680004131). |
+| Implementation PR | #1608 |
+| Last Updated | 2026-12-30 |
+| Handoff / Release Condition | Host checks complete. Native distribution and additional device coverage remain with talos-plugins#210. No release. |
 
 ## Child Stories for I436
 
@@ -107,3 +107,33 @@ Read [#1583](https://github.com/wjhuang88/talos/issues/1583),
 [ADR-164](../../decisions/164-computer-task-access.md),
 [ADR-169](../../decisions/169-computer-actions.md) and
 [the operator guide](../../reference/COMPUTER.md).
+
+## Implementation review
+
+[Claim #1590](https://github.com/wjhuang88/talos/pull/1590) reached main
+at `0e9a66ce41357aafa1196a99b9975a37425b5bc1`. Implementation
+`468a0756f122f427442314c7c57350cdb95df28b` keeps the action package
+explicit and the 0.1.0 path intact. A and B cover private task consent,
+semantic invocation and separate capture and model disclosure. C covers
+single-use input, fresh observations, withdrawal and recovery. D exercised
+ordinary TUI chat and an external Rust SDK host against a locally built
+Windows x64 helper from [plugin #215](https://github.com/wjhuang88/talos-plugins/pull/215).
+See [I436 evidence](../../iterations/I436-computer-actions.md#implementation-and-validation)
+for observed results, retries, scope and the next gate. No helper release
+or default enablement. Integration was verified below.
+
+## Verified merge
+
+Completion Commit: f70cf124e18247aae369eec963c55bba7fe02444
+
+[PR #1608](https://github.com/wjhuang88/talos/pull/1608) delivered A through D under #1590.
+Both clients invoked a control without capture, then completed the
+approved visual task using fresh observations. The SDK and TUI stopped
+after an unverified result without repeating the action. A lost receipt
+required separate recovery. The [I436 record](../../iterations/I436-computer-actions.md#verified-merge)
+covers the two Windows runs, CI, independent reviews and merge checks.
+
+Setup remains off by default. See the [platform matrix](../../reference/COMPUTER.md#window-actions-on-windows)
+and [Rust example](../../reference/RUNTIME-SDK-CONTRACT.md#window-actions-for-a-task).
+No deferred host acceptance. Additional native qualification and distribution
+remain with [plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).

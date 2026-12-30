@@ -101,6 +101,11 @@ impl Binding {
         let state = {
             let guard = self.slot.lock().map_err(|_| anyhow::anyhow!(CLEANUP))?;
             match guard.as_ref() {
+                None if talos_plugin::archive::computer_target()
+                    == Some("x86_64-pc-windows-msvc") =>
+                {
+                    "Computer is off. Use /computer setup for task requests, /computer actions SHA256 PATH for a trusted local 0.2.0 package or /computer enable for manual selection."
+                }
                 None => {
                     "Computer is off. Use /computer setup for task requests or /computer enable for manual selection."
                 }
@@ -306,8 +311,12 @@ impl AgentTool for Binding {
         "computer"
     }
     fn description(&self) -> &str {
-        if self.tasks().is_some() {
-            return ComputerTasks::DESCRIPTION;
+        if let Some(tasks) = self.tasks() {
+            return if tasks.actions_enabled() {
+                ComputerTasks::ACTION_DESCRIPTION
+            } else {
+                ComputerTasks::DESCRIPTION
+            };
         }
         concat!(
             "One user-selected local application. Ask for one operation at a time. Start with ",
@@ -321,11 +330,15 @@ impl AgentTool for Binding {
         )
     }
     fn parameters(&self) -> serde_json::Value {
-        if self.tasks().is_some() {
-            return ComputerTasks::request_schema();
+        if let Some(tasks) = self.tasks() {
+            return tasks.parameters();
         }
         ManagedComputerTool::request_schema()
     }
+    fn computer_access_schema(&self, image_input: bool) -> Option<serde_json::Value> {
+        self.tasks()?.computer_access_schema(image_input)
+    }
+
     fn session_computer(&self) -> Option<Weak<dyn AgentTool>> {
         Some(match self.tool() {
             Some(tool) => Arc::downgrade(&tool),

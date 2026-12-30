@@ -25,7 +25,7 @@ pub(crate) fn protected_call(
 ) -> Result<talos_core::provider::ProviderInvocationEvent, &'static str> {
     use talos_core::provider::ProviderInvocationEvent;
     if name == "computer" {
-        talos_core::computer::ComputerToolRequest::parse(raw.as_bytes())
+        talos_core::computer::ComputerToolRequest::validate_original(raw.as_bytes())
             .map_err(|_| "invalid original computer arguments")?;
         Ok(ProviderInvocationEvent::ComputerToolCall {
             id,

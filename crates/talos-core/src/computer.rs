@@ -62,7 +62,67 @@ pub enum ComputerToolRequest {
     Operation(ComputerRequest),
 }
 
+/// Host-only scope for an explicit action profile. Existing access intents keep
+/// their meaning and do not enable invocation, input or image disclosure.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ComputerActionIntent {
+    /// Ask to inspect controls and review individual invocations.
+    Act,
+    /// Also ask for optional capture and separate model disclosure.
+    ActWithVision,
+    /// Ask for read-only inspection, including optional visual inspection.
+    InspectWithVision,
+}
+
+/// A proposal for an explicitly enabled action profile, never a grant.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComputerActionAccess {
+    /// A bounded application name for local resolution.
+    #[schemars(length(min = 1, max = 128))]
+    pub application: String,
+    /// A requested task scope, subject to independent operator checks.
+    pub intent: ComputerActionIntent,
+}
+
+fn valid_application(name: &str) -> bool {
+    name.len() <= 128
+        && name.trim() == name
+        && name.chars().any(char::is_alphabetic)
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || " ._+-".contains(c))
+}
+
+impl ComputerActionAccess {
+    /// Parse only the new access shape. The task host checks setup and model
+    /// eligibility separately. Reject duplicate keys and non-string tokens.
+    pub fn parse(bytes: &[u8]) -> Result<Self, ComputerRequestError> {
+        if bytes.len() > MAX_REQUEST_BYTES {
+            return Err(ComputerRequestError::TooLarge);
+        }
+        let access: Self =
+            serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
+        let shape: serde_json::Value =
+            serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
+        if !shape["intent"].is_string() || !valid_application(&access.application) {
+            return Err(ComputerRequestError::InvalidRequest);
+        }
+        Ok(access)
+    }
+}
+
 impl ComputerToolRequest {
+    /// Validate original arguments for transport, before the selected host
+    /// admits the legacy or the explicitly enabled action profile.
+    pub fn validate_original(bytes: &[u8]) -> Result<(), ComputerRequestError> {
+        Self::parse(bytes)
+            .map(drop)
+            .or_else(|_| ComputerActionAccess::parse(bytes).map(drop))
+    }
+
     /// Decode the original bytes before any map can collapse duplicate keys.
     pub fn parse(bytes: &[u8]) -> Result<Self, ComputerRequestError> {
         if bytes.len() > MAX_REQUEST_BYTES {
@@ -73,15 +133,7 @@ impl ComputerToolRequest {
             // variants. Only the literal name and string intent are valid.
             let shape: serde_json::Value =
                 serde_json::from_slice(bytes).map_err(|_| ComputerRequestError::InvalidRequest)?;
-            let name = &access.application;
-            if !shape["intent"].is_string()
-                || name.len() > 128
-                || name.trim() != name
-                || !name.chars().any(char::is_alphabetic)
-                || !name
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || " ._+-".contains(c))
-            {
+            if !shape["intent"].is_string() || !valid_application(&access.application) {
                 return Err(ComputerRequestError::InvalidRequest);
             }
             return Ok(Self::Access(access));
@@ -400,6 +452,23 @@ impl ComputerRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn action_access_is_host_only_and_preserves_strict_legacy_parsing() {
+        let bytes = br#"{"application":"Todo","intent":"act"}"#;
+        assert!(ComputerToolRequest::validate_original(bytes).is_ok());
+        assert!(ComputerToolRequest::parse(bytes).is_err());
+        assert!(ComputerRequest::parse(bytes).is_err());
+        for bad in [
+            r#"["Todo","act"]"#,
+            r#"{"application":"Todo","intent":{"act":null}}"#,
+            r#"{"application":"Todo","intent":"act","intent":"inspect"}"#,
+            r#"{"application":"Todo","intent":"act","pid":1}"#,
+            r#"{"application":"../Todo","intent":"act_with_vision"}"#,
+        ] {
+            assert!(ComputerToolRequest::validate_original(bad.as_bytes()).is_err());
+        }
+    }
 
     #[test]
     fn reject_non_string_protocol_tokens() {

@@ -89,6 +89,7 @@ impl VertexAdmission {
         request: Request,
         deadline: Instant,
         allow_recovery: bool,
+        images: &crate::image_io::ImageDispatch,
     ) -> ProviderResult<Option<Response>> {
         let authority = &self.sender.destination.authority;
         self.sender
@@ -105,16 +106,19 @@ impl VertexAdmission {
             .map_err(|_| denied())?;
         let response = self
             .sender
-            .send(
+            .send_with_images(
                 &resolver,
-                authority,
-                lease,
+                (authority, lease),
                 request,
                 deadline,
                 cancel.clone(),
+                images,
             )
             .await
             .map_err(|err| match err {
+                AdmissionError::Disclosure => {
+                    ProviderError::InvalidResponse("ephemeral image expired before dispatch".into())
+                }
                 AdmissionError::Transport => {
                     ProviderError::NetworkError("Gemini request failed".into())
                 }

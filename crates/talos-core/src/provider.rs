@@ -12,7 +12,7 @@ pub use transient_replay::{MAX_TRANSIENT_REPLAY_BYTES, TransientReplay};
 mod invocation;
 pub use invocation::{ProviderInvocationEvent, ProviderInvocationStream};
 mod ephemeral;
-pub use ephemeral::EphemeralImage;
+pub use ephemeral::{EphemeralImage, ImageDisclosure};
 
 pub type Receiver<T> = mpsc::Receiver<T>;
 

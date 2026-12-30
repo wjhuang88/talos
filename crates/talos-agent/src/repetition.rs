@@ -33,7 +33,12 @@ impl Key {
                 // Admission still receives the original, unmodified bytes.
                 let normalized = talos_core::computer::ComputerToolRequest::parse(bytes)
                     .ok()
-                    .and_then(|request| serde_json::to_vec(&request).ok());
+                    .and_then(|request| serde_json::to_vec(&request).ok())
+                    .or_else(|| {
+                        let access =
+                            talos_core::computer::ComputerActionAccess::parse(bytes).ok()?;
+                        serde_json::to_vec(&access).ok()
+                    });
                 Sha256::digest(normalized.as_deref().unwrap_or(bytes)).into()
             }
             None => crate::tool_failures::input_digest(call),
@@ -161,6 +166,9 @@ mod tests {
             key(br#"{"version":"talos.computer.executor/v1","operation":{"open_session":{}}}"#);
         assert!(first == second);
         assert!(first != other);
+        let action = key(br#"{"application":"Todo","intent":"act"}"#);
+        assert!(action == key(br#"{ "intent": "act", "application": "Todo" }"#));
+        assert!(action != key(br#"{"application":"Todo","intent":"act_with_vision"}"#));
     }
 
     #[test]

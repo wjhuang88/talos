@@ -267,6 +267,10 @@ new requests. On timeout, keep the executor alive and retry shutdown with a new
 absolute deadline. Already delivered streams are outside this operation. Dropping the
 handle alone does not close the model. The original factory remains available.
 
+CLI and Desktop keep this handle for the configured Vertex profile. They allow five
+seconds for credential shutdown. A TUI replacement cannot report success after an
+incomplete shutdown. Desktop reports a shutdown error if credential cleanup fails. SDK callers retain ownership of injected models.
+
 Metadata authentication is disabled by default. `allow_metadata = true` permits the fixed metadata
 service only when no local ADC file exists. The response must carry exactly one
 `Metadata-Flavor: Google` header. Environment metadata-host overrides, external-account

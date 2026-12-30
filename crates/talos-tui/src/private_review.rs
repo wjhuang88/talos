@@ -10,11 +10,11 @@ use ratatui::{
 use std::{hash::BuildHasher, io};
 use unicode_width::UnicodeWidthChar;
 
-// A readability aid for a non-ASCII replacement, never a substitute for
+// A readability aid for non-ASCII text, never a substitute for
 // the complete escaped request below it. Keep untrusted text on its own
 // rows. Escape control codes, format characters and zero-width glyphs.
 fn literal_rows(value: &str, width: usize) -> Vec<String> {
-    let mut rows = vec![String::from("Replacement preview")];
+    let mut rows = vec![String::from("Text preview")];
     let mut row = String::new();
     let mut used = 0;
     let mut escaped = String::new();
@@ -201,6 +201,7 @@ mod tests {
     #[test]
     fn preview_wraps_double_width_and_escapes_terminal_and_invisible_text() {
         let rows = literal_rows("中文A🙂B\n\\\x1b[31m\u{202e}\u{200b}Z", 5);
+        assert_eq!(rows[0], "Text preview");
         assert_eq!(rows[1], "中文A");
         assert!(rows[1..].iter().all(|row| row.width() <= 5));
         assert_eq!(

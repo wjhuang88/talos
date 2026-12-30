@@ -68,6 +68,8 @@ fn file_spellings_do_not_expand_the_neutral_alias_set() {
 fn expects_grammar(id: &str) -> bool {
     match id {
         "yaml" => false,
+        "rust" => cfg!(feature = "builtin-rust"),
+        "python" => cfg!(feature = "builtin-python"),
         "go" => cfg!(feature = "builtin-go"),
         "c" => cfg!(feature = "builtin-c"),
         "cpp" => cfg!(feature = "builtin-cpp"),
@@ -87,7 +89,9 @@ fn expects_grammar(id: &str) -> bool {
         "html" => cfg!(feature = "builtin-html"),
         "css" => cfg!(feature = "builtin-css"),
         "markdown" => cfg!(feature = "builtin-markdown"),
-        _ => true,
+        "javascript" => cfg!(feature = "builtin-javascript"),
+        "typescript" => cfg!(feature = "builtin-typescript"),
+        _ => panic!("missing grammar expectation for {id}"),
     }
 }
 
@@ -152,6 +156,7 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
         ("rust", "fn sample() {}"),
         ("python", "import sys\ndef sample(): pass\nsample()\n"),
         ("typescript", "function sample() {}"),
+        ("javascript", "function sample() {}"),
         ("go", "package demo\nfunc sample() {}"),
         ("c", "void sample(void) {}"),
         ("cpp", "void sample() {}"),
@@ -188,7 +193,12 @@ fn builtin_paths_include_empty_results_and_unavailable_grammars() {
             continue;
         }
         assert_eq!(lookup.expect("available").is_some(), def.is_some());
-        assert!(matches!(highlights, HighlightResult::Spans(_)));
+        assert!(
+            highlights
+                .validated_spans(source)
+                .is_some_and(|spans| spans.iter().any(|s| s.start < s.end)),
+            "{id}: {highlights:?}"
+        );
         let outline = symbols.expect("outline");
         assert!(imports.is_ok() && refs.is_ok());
         if id == "sql" {

@@ -212,6 +212,28 @@ impl Turn {
         })
     }
 
+    pub(super) fn refresh_schema(
+        &self,
+        tools: &mut [talos_core::provider::ToolDefinition],
+        image_input: bool,
+    ) -> bool {
+        let Some(definition) = tools.iter_mut().find(|tool| tool.name == "computer") else {
+            return false;
+        };
+        let Some(parameters) = self
+            .control
+            .host(|| self.task.parameters_for_model(image_input))
+            .flatten()
+        else {
+            return false;
+        };
+        if definition.parameters == parameters {
+            return false;
+        }
+        definition.parameters = parameters;
+        true
+    }
+
     pub(super) fn revoked(&self) -> bool {
         !self.eligible
             || self.control.withdrawn()
@@ -270,5 +292,88 @@ impl Turn {
 impl Drop for Turn {
     fn drop(&mut self) {
         self.revoke();
+    }
+}
+
+// A restricted image is moved into one provider future. Check consent
+// before *every* poll, including the first one after a credential wait.
+// Wake even when the provider never sends another progress event.
+pub(super) async fn with_image_authority<T>(
+    authority: Option<(
+        Arc<dyn talos_core::provider::ImageDisclosure>,
+        std::time::Instant,
+    )>,
+    dispatch: impl Future<Output = T>,
+) -> Option<T> {
+    use futures_util::FutureExt;
+    let Some((grant, expiry)) = authority else {
+        return Some(dispatch.await);
+    };
+    tokio::pin!(dispatch);
+    let checked = std::future::poll_fn(|cx| {
+        if !grant.permitted() || std::time::Instant::now() >= expiry {
+            return std::task::Poll::Ready(None);
+        }
+        dispatch.as_mut().poll(cx).map(Some)
+    });
+    tokio::select! {
+        biased;
+        _ = AssertUnwindSafe(async { grant.withdrawn().await }).catch_unwind() => None,
+        () = tokio::time::sleep_until(expiry.into()) => None,
+        result = checked => result,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+    use talos_core::provider::{EphemeralImage, ImageDisclosure};
+
+    struct Authority(CancellationToken);
+
+    #[async_trait::async_trait]
+    impl ImageDisclosure for Authority {
+        fn live(&self) -> bool {
+            !self.0.is_cancelled()
+        }
+        async fn withdrawn(&self) {
+            self.0.cancelled().await
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn image_credit_cannot_survive_revocation_or_a_stalled_dispatch() {
+        for revoke in [true, false] {
+            let stop = CancellationToken::new();
+            let expires = Instant::now() + Duration::from_secs(30);
+            let image = EphemeralImage::png(b"\x89PNG\r\n\x1a\nprivate".to_vec(), expires)
+                .expect("image")
+                .restrict(Arc::new(Authority(stop.clone())));
+            let authority = image.disclosure();
+            let (ready, encoded) = tokio::sync::oneshot::channel();
+            let (go, send) = tokio::sync::oneshot::channel();
+            let dispatch = async {
+                let _pixels = image.into_live_png().expect("still live");
+                let _ = ready.send(());
+                let _ = send.await;
+                panic!("withdrawn image was sent")
+            };
+            let (result, ()) =
+                tokio::join!(with_image_authority(authority.clone(), dispatch), async {
+                    encoded.await.expect("encoded");
+                    if revoke {
+                        stop.cancel()
+                    } else {
+                        tokio::time::advance(Duration::from_secs(31)).await;
+                    }
+                    let _ = go.send(());
+                });
+            assert_eq!(result, None::<()>);
+            assert_eq!(
+                with_image_authority(authority, async { panic!("started late") }).await,
+                None::<()>
+            );
+        }
     }
 }

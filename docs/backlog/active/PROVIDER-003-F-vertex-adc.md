@@ -99,3 +99,21 @@ shutdown. A timed-out close can be retried without reopening admission. The meta
 path checks closure before inference and clears its token cache on shutdown.
 Existing CLI and Desktop callers still use the original factory. Factory coverage
 does not establish that either host awaits shutdown. Keep #1539 in review.
+
+## Host integration checkpoint (2026-12-30)
+
+The CLI now retains the Vertex owner across print, inline, RPC, interactive,
+Computer and TUI execution. Computer cancellation leaves the owner outside the
+cancelled future. TUI initialization errors retire the session. Replacement waits
+for retirement and retains an incomplete credential shutdown for retry. Desktop
+closes the configured profile before executor teardown and the terminal receipt.
+Injected model ownership is unchanged.
+
+The merge with main at 5a628f34 preserves the shared image disclosure check.
+File ADC evaluates disclosure outside the resolver lock after bearer attachment
+and before the final lease check. Direct dispatch rechecks deadline and metadata
+closure after the disclosure callback. Ephemeral images use zero retry credits.
+
+Local pre-sync CLI provider and transition checks passed (18 tests). Desktop
+feature validation and final cross-platform acceptance require exact-head CI.
+Keep the PR in review. No live Google calls or implementation merge authorized.

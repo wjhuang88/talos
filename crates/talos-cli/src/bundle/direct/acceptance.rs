@@ -149,6 +149,18 @@ fn check_direct_releases(session: &SessionLanguages, tui: &mut SessionHighlighte
             "# Probe\n\nSome **bold** text.\n",
             [0, 0, 0, 0],
         ),
+        (
+            Language::JavaScript,
+            "sample.js",
+            "import ref from './ref.js';\nfunction Probe() { return ref(); }\nProbe();\n",
+            [1, 1, 2, 2],
+        ),
+        (
+            Language::TypeScript,
+            "sample.ts",
+            "import {ref} from './ref';\nfunction Probe(): number { return ref(); }\nProbe();\n",
+            [1, 1, 2, 4],
+        ),
     ] {
         let binding = session
             .direct
@@ -313,38 +325,103 @@ fn exercise(dir: &Path) -> Result<()> {
             .context("inactive")?
             .is_err()
     );
+    // The selected TypeScript guest was stopped in check_direct_releases.
+    // Even a compatible native grammar must not take over. Python remains live.
     assert!(
         symbols
             .with_symbols(|p| p.list_symbols("typescript", "function sample() {}", "peer", None))
             .context("inactive")?
-            .is_ok()
+            .is_err()
     );
+    let peer = symbols
+        .with_symbols(|p| p.list_symbols("python", "def sample(): pass", "peer", None))
+        .context("inactive")?
+        .map_err(anyhow::Error::msg)?;
+    assert_eq!(peer[0].name, "sample");
     session.retire();
     assert!(tui.saved_routes().is_empty());
     assert!(session.direct.iter().all(|b| !b.context.is_active()));
     Ok(())
 }
 
+fn test_root() -> Result<PathBuf> {
+    std::env::var_os("TALOS_DIRECT_TEST_ROOT")
+        .map(PathBuf::from)
+        .context("use scripts/validate_language_plugins.sh")
+}
+
+// Derive the install list from the CLI under test. Only emit canonical names
+// from the pinned releases, never arbitrary paths from a diagnostic report.
+#[test]
+fn standalone_language_targets() -> Result<()> {
+    let root = test_root()?;
+    let report: serde_json::Value = serde_json::from_slice(&fs::read(root.join("build.json"))?)?;
+    assert_eq!(report["schema_version"], 1);
+    assert_eq!(report["scope"], "build");
+    assert_eq!(report["operation_semantics"], "attempt_only");
+    let rows = report["languages"]
+        .as_array()
+        .context("language inventory")?;
+    assert_eq!(rows.len(), talos_text::KNOWN_LANGUAGES.len());
+    assert_eq!(rows.len(), 24);
+    let mut targets = Vec::new();
+    for (row, info) in rows.iter().zip(talos_text::KNOWN_LANGUAGES) {
+        assert_eq!(row["id"], info.id);
+        assert_eq!(row["capability"], format!("language.{}", info.id));
+        assert_eq!(row["grammar_available"], false, "{}", info.id);
+        assert_eq!(row["builtin_operations"], serde_json::json!([]));
+        if info.id == "yaml" {
+            assert_eq!(row.get("download_id"), Some(&serde_json::Value::Null));
+            continue;
+        }
+        let language = Language::from_name(info.id)
+            .with_context(|| format!("missing direct offer for {}", info.id))?;
+        assert_eq!(row["download_id"], language.id());
+        assert!(!targets.contains(&language.name()), "duplicate {}", info.id);
+        targets.push(language.name());
+    }
+    assert_eq!(targets.len(), 23);
+    assert_eq!(targets.len(), Language::ALL.len());
+    writeln!(
+        File::create_new(root.join("targets.txt"))?,
+        "{}",
+        targets.join(" ")
+    )?;
+    Ok(())
+}
+
 #[test]
 fn public_languages_drive_cli_and_tui() -> Result<()> {
-    let root = PathBuf::from(
-        std::env::var_os("TALOS_DIRECT_TEST_ROOT")
-            .context("use scripts/validate_language_plugins.sh")?,
-    );
+    let root = test_root()?;
     let dir = root.join(".talos/release-languages");
     let fixtures = root.join("fixtures");
     fs::create_dir(&fixtures)?;
     assert!(!root.join(".talos/bundles").exists());
-    exercise(&dir)?;
+    // A clean install keeps one archive and one empty lock per language.
+    assert!(check_dir(&dir, false)?);
+    assert_eq!(fs::read_dir(&dir)?.count(), 2 * Language::ALL.len());
+    let mut installed = 0;
+    let mut modules = 0;
+    println!("language version installed_tbnd_bytes decoded_wasm_bytes");
     for &lang in Language::ALL {
-        let bytes = fs::read(path(&dir, lang))?;
-        assert_eq!(lang.pinned_version(&bytes), Some(lang.version()));
-        fixture(
-            &fixtures,
-            lang,
-            &read(&dir, lang)?.context("missing release")?.wasm,
-        )?;
+        let name = lang.name();
+        let version = lang.version();
+        let file = path(&dir, lang);
+        let lock = metadata(&file.with_extension("lock"))?.context("missing language lock")?;
+        assert!(lock.is_file() && lock.len() == 0, "{name}");
+        let info = metadata(&file)?.with_context(|| format!("missing {name} archive"))?;
+        let bytes = read_bytes(&file, info, lang.asset().1)?;
+        // Local restore also accepts old previews. Verify the current set before first use.
+        let package = decode(lang, &bytes, Some(Install::Download))
+            .with_context(|| format!("expected {name} {version}"))?;
+        let wasm = package.wasm.len();
+        println!("{name} {version} {} {wasm}", bytes.len());
+        installed += bytes.len();
+        modules += wasm;
+        fixture(&fixtures, lang, &package.wasm)?;
     }
+    println!("total {} {installed} {modules}", Language::ALL.len());
+    exercise(&dir)?;
     // These two published previews differ from the corresponding 0.3.2
     // archives in one manifest byte. Require the original public digests.
     for lang in [Language::Rust, Language::Python] {

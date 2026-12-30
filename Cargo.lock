@@ -10697,6 +10697,8 @@ name = "talos-text"
 version = "0.12.0-preview.5"
 dependencies = [
  "arborium",
+ "arborium-highlight",
+ "arborium-theme",
  "serde",
  "serde_json",
  "wasmtime",
@@ -10710,6 +10712,7 @@ dependencies = [
  "brotli",
  "cap-fs-ext",
  "cap-std",
+ "encoding_rs",
  "flate2",
  "gix",
  "gix-attributes",
@@ -10723,6 +10726,7 @@ dependencies = [
  "libc",
  "objc2-core-foundation",
  "objc2-core-graphics",
+ "proptest",
  "rcgen",
  "regex",
  "reqwest",

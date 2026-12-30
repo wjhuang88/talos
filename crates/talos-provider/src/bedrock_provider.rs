@@ -244,8 +244,14 @@ impl BedrockProvider {
     ) -> ProviderResult<mpsc::Receiver<AgentEvent>> {
         let body = bedrock_request::build(messages, tools, self.limit)?;
         let (tx, rx) = mpsc::channel(32);
-        self.run(body, protocol, Sink::Legacy(tx), progress, None)
-            .await?;
+        self.run(
+            body,
+            protocol,
+            Sink::Legacy(tx),
+            progress,
+            Default::default(),
+        )
+        .await?;
         Ok(rx)
     }
 
@@ -255,7 +261,7 @@ impl BedrockProvider {
         protocol: ToolProtocol,
         sender: Sink,
         progress: Option<&mpsc::UnboundedSender<ProviderProgress>>,
-        expires: Option<std::time::Instant>,
+        images: crate::image_io::ImageDispatch,
     ) -> ProviderResult<()> {
         if let Some(budget) = self.budget {
             body["additionalModelRequestFields"] =
@@ -268,8 +274,8 @@ impl BedrockProvider {
             tokio::time::Instant::now(),
             self.timeout.dispatch_timeout_secs,
         )?;
-        let deadline = expires.map_or(deadline, |t| deadline.min(t.into()));
-        let max_attempts = self.timeout.max_attempts;
+        let deadline = images.deadline.map_or(deadline, |t| deadline.min(t.into()));
+        let max_attempts = images.retries(self.timeout.max_attempts);
         let mut attempt = 0;
         let payload = bytes::Bytes::from(payload);
         let (mut reader, started) = tokio::time::timeout_at(deadline, async {
@@ -297,7 +303,7 @@ impl BedrockProvider {
                     &self.region,
                     &self.model,
                     payload.clone(),
-                    expires,
+                    &images,
                     #[cfg(test)]
                     self.fixture.as_ref(),
                 )

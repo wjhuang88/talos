@@ -194,3 +194,71 @@ See [I434](../iterations/I434-powershell-native-pipeline.md) for the
 and [CLI proof](../../crates/talos-cli/tests/responses_agent.rs).
 Withdraw the option and restore the reviewed I419 launcher if isolation,
 source identity, status or cleanup regresses.
+
+## I440 automatic native text
+
+[I440](../iterations/I440-native-text-defaults.md) amends I434 for a
+foreground Windows request that omits `native_output_encoding`. Preserve
+the explicit option and its validation. A reader forced to UTF-8 for
+every program would damage [declared GBK output](../backlog/active/TOOL-034-powershell-native-pipeline.md#verified-merge).
+
+The [recognizer](../../crates/talos-tools/src/bash_tool/native_text.rs)
+consumes the whole source before approval. It only chooses text handling.
+It never parses code to grant permission, runs a detection command or
+changes the approved source. The supported subset includes the following.
+
+- A single `python` or `python3` call with `-c`, a simple `-m` module,
+  a `.py` or `.pyz` file and literal arguments. Common options include
+  `-B`, `-S`, `-u` and `-X utf8`. The `py` launcher requires an explicit
+  Python 3 version and `-c`. A literal `$code` assignment can supply
+  `-c $code` as in [#1557](https://github.com/wjhuang88/talos/issues/1557).
+- One `node` call with `-e`, `--eval`, `-p`, `--print`, `.js`, `.cjs`
+  or `.mjs`. Assume normal [console](https://nodejs.org/api/console.html#console)
+  and [stream](https://nodejs.org/api/stream.html#writablewritechunk-encoding-callback)
+  text. No Python defaults are injected for Node.
+- Bare program names or explicit `.exe` names, including a literal path
+  with the call operator. Resolution still belongs to PowerShell. The
+  name assumes the expected interpreter and cannot authenticate a file,
+  a wrapper or a script's behavior.
+- Optional `2>&1`, then an optional `Select-Object` or `select` with at
+  most one `-Last`, `-First` or `-Skip` and a nonnegative Int32 count.
+  Unrecognized syntax, input pipelines, substitutions, mixed statements,
+  multiple producers and options such as `-E` and `-I` use the system path.
+
+A literal `$env:PYTHONIOENCODING` assignment wins over inheritance.
+Recognize `utf-8`, `utf8`, `utf_8`, `cp65001`, `gbk`, `cp936`, `ms936`
+and `936`, including an optional error handler. Other declarations retain
+system behavior. Without a declaration, set only `PYTHONIOENCODING=utf-8`
+on the private child. This changes [Python standard streams](https://docs.python.org/3/using/cmdline.html#envvar-PYTHONIOENCODING)
+including stdin and can affect descendants. Input remains at EOF.
+Keep `PYTHONUTF8`, `$OutputEncoding` and the parent environment unchanged.
+
+Preserve the original Execute facet. Require another exact resource
+bound to the source, working directory and effective policy. Separate
+the original explicit option, private UTF-8 with or without the child
+default, and private GBK. Recheck the private policy against the filtered
+child environment before launch. Reject a change of policy. This checks
+the encoding category, without freezing or disclosing inherited values
+or error handlers. A system call never upgrades to a private policy.
+Preserve this approval context for every continuation.
+
+Use the [private console](134-windows-command-console.md#i440-automatic-console-selection)
+with CP65001 or CP936 before invoking the runspace. Both final writers
+still emit UTF-8. In Windows PowerShell 5.1 a native stdout without
+filtering and stderr without merging can pass directly to the handles.
+For declared GBK only, [track character cuts](../../crates/talos-tools/src/bash_tool/native_text/gbk.rs)
+on those routes while reading. At most 64 KiB of alignment bits per
+1 MiB stream preserve GBK lead and trail positions across reads. Decode
+retained halves separately with the locked Rust `encoding_rs` dependency.
+Count lost source bytes once, including partial characters at the gap.
+
+A startup error and a native command can write to the same stderr handle.
+For example `C2 A9` means `漏` in GBK and `©` in UTF-8. Keep the declared
+view and include up to 640 bytes of labeled non-ASCII UTF-8 excerpts
+from that same unmerged stderr, with separate UTF-8 cuts. These excerpts
+cannot identify a writer or recover arbitrary interleaving. Never infer
+exit status from output, retry a command or reverse decoded text.
+Keep I434 shell status, deadlines and cleanup. No new public input,
+native dependency or interpreter installation. Revert automatic
+selection, its exact resources and display conversion together on
+an isolation, authorization or text regression.

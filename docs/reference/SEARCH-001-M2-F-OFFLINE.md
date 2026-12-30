@@ -20,3 +20,7 @@ These groups compare observable behavior. Built-ins do not accept guest frames. 
 | `empty`, `invalid`, `bad-text`, `bad-url`, `wrong-version`, `wrong-id`, `two-terminals`, `next-step`, `typed-error` | Guest response semantics outside this test | DNS errors do not exercise guest replies |
 
 Run `cargo test --locked --offline -p talos-tools --lib i435` and the existing prepared router tests. The injected resolver records hostnames and returns a DNS error without opening sockets. No assertion here establishes confinement, actual proxy revocation or live delegation. Live delegation stays NO-GO.
+
+## Verified execution
+
+[CI #6436](https://github.com/wjhuang88/talos/actions/runs/52519272487) passed on `50c3e6ad`. [Windows workspace validation](https://github.com/wjhuang88/talos/actions/runs/52519272487/job/162486088872) recorded two prepared router tests and one guarded BingDual test passing. The 39 identifiers above describe applicability, not 39 executable host tests.

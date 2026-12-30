@@ -380,7 +380,7 @@ impl PreparedComputerRequest<'_> {
             .desktop_dispatch()
             .journal
             .as_ref()
-            .filter(|_| matches!(&operation, ComputerOperation::SetValue { .. }))
+            .filter(|_| local::is_effect(&operation))
             .map(|(profile, ended)| (profile, ended.clone().drop_guard()));
         if (self.revocation.is_cancelled() || grant.revoked.is_cancelled())
             || Instant::now() >= deadline
@@ -407,6 +407,7 @@ impl PreparedComputerRequest<'_> {
                 return Err(ProjectionError::Invalid.into());
             }
             let disclose = self.host.permissions.allows_image_disclosure(&self.request);
+            let restriction = image.disclosure();
             let (bytes, expiry) = image.into_live_png().ok_or(ProjectionError::Invalid)?;
             crate::bounded_png::validate_png(&bytes, *width, *height)
                 .map_err(|_| ProjectionError::Invalid)?;
@@ -416,9 +417,15 @@ impl PreparedComputerRequest<'_> {
                 return Err(ComputerHostError::Revoked);
             }
             if disclose && self.host.permissions.allows_image_disclosure(&self.request) {
-                projected
-                    .images
-                    .push(EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?);
+                let mut validated =
+                    EphemeralImage::png(bytes, expiry).ok_or(ProjectionError::Invalid)?;
+                if let Some((authority, _)) = restriction {
+                    if !authority.permitted() {
+                        return Err(ComputerHostError::Revoked);
+                    }
+                    validated = validated.restrict(authority);
+                }
+                projected.images.push(validated);
             }
             state.pixel = Some((observation.clone(), *width, *height));
         }
@@ -1318,7 +1325,18 @@ mod tests {
                     .is_ok()
             }
         }
+        struct Consent(CancellationToken);
+        #[async_trait::async_trait]
+        impl talos_core::provider::ImageDisclosure for Consent {
+            fn live(&self) -> bool {
+                !self.0.is_cancelled()
+            }
+            async fn withdrawn(&self) {
+                self.0.cancelled().await;
+            }
+        }
         struct Camera {
+            consent: Option<Arc<Consent>>,
             dispatch: DesktopDispatch,
             width: u32,
             height: u32,
@@ -1354,7 +1372,12 @@ mod tests {
                         height: self.height,
                         elements: Vec::new(),
                     },
-                    image: EphemeralImage::png(self.png.clone(), self.expiry),
+                    image: EphemeralImage::png(self.png.clone(), self.expiry).map(|image| {
+                        match &self.consent {
+                            Some(consent) => image.restrict(consent.clone()),
+                            None => image,
+                        }
+                    }),
                 })
             }
         }
@@ -1379,10 +1402,18 @@ mod tests {
                 .expect("encode PNG");
             let png = png.into_inner();
             let expiry = std::time::Instant::now() + std::time::Duration::from_secs(30);
-            for (allowed_checks, wrong_size) in [(0, false), (1, false), (2, false), (0, true)] {
+            for (allowed_checks, wrong_size, restricted) in [
+                (0, false, false),
+                (1, false, false),
+                (2, false, false),
+                (2, false, true),
+                (0, true, false),
+            ] {
                 let disclose = allowed_checks == 2;
+                let consent = Arc::new(Consent(CancellationToken::new()));
                 let host = ComputerHost::new(
                     Arc::new(Camera {
+                        consent: restricted.then(|| consent.clone()),
                         dispatch: DesktopDispatch::default(),
                         png: png.clone(),
                         width: width + u32::from(wrong_size),
@@ -1457,7 +1488,12 @@ mod tests {
                 assert_eq!(output.images.len(), usize::from(disclose));
                 if disclose {
                     let image = output.images.pop().expect("single attachment");
-                    assert_eq!(image.into_live_png(), Some((png.clone(), expiry)));
+                    assert_eq!(image.disclosure().is_some(), restricted);
+                    consent.0.cancel();
+                    assert_eq!(
+                        image.into_live_png(),
+                        (!restricted).then(|| (png.clone(), expiry))
+                    );
                 }
                 let metadata: serde_json::Value =
                     serde_json::from_str(&output.output.result.content).expect("metadata JSON");

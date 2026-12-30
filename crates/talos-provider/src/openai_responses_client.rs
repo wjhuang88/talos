@@ -211,10 +211,10 @@ impl OpenAIResponsesClient {
             self.reasoning.as_ref(),
             self.output_limit,
         );
-        let deadline = crate::image_io::append_responses_ephemeral_images(&mut body, images)?;
-        let response = match deadline {
+        let dispatch = crate::image_io::append_responses_ephemeral_images(&mut body, images)?;
+        let response = match dispatch.deadline {
             Some(_) => {
-                self.send_request_with_deadline(&body, progress_tx, deadline)
+                self.send_request_with_deadline(&body, progress_tx, dispatch)
                     .await?
             }
             None => self.send_request(&body, progress_tx).await?,
@@ -240,7 +240,7 @@ impl OpenAIResponsesClient {
         body: &Value,
         progress_tx: Option<&mpsc::UnboundedSender<ProviderProgress>>,
     ) -> ProviderResult<reqwest::Response> {
-        self.send_request_with_deadline(body, progress_tx, None)
+        self.send_request_with_deadline(body, progress_tx, Default::default())
             .await
     }
 
@@ -248,9 +248,10 @@ impl OpenAIResponsesClient {
         &self,
         body: &Value,
         progress_tx: Option<&mpsc::UnboundedSender<ProviderProgress>>,
-        deadline: Option<std::time::Instant>,
+        dispatch: crate::image_io::ImageDispatch,
     ) -> ProviderResult<reqwest::Response> {
-        let request = self.send_request_before_deadline(body, progress_tx, deadline);
+        let deadline = dispatch.deadline;
+        let request = self.send_request_before_deadline(body, progress_tx, dispatch);
         match deadline {
             Some(expires) => tokio::time::timeout_at(expires.into(), request)
                 .await
@@ -265,8 +266,9 @@ impl OpenAIResponsesClient {
         &self,
         body: &Value,
         progress_tx: Option<&mpsc::UnboundedSender<ProviderProgress>>,
-        deadline: Option<std::time::Instant>,
+        dispatch: crate::image_io::ImageDispatch,
     ) -> ProviderResult<reqwest::Response> {
+        let deadline = dispatch.deadline;
         let max_attempts = if deadline.is_some() {
             0
         } else {
@@ -314,6 +316,7 @@ impl OpenAIResponsesClient {
                     .header("Content-Type", "application/json")
                     .json(body)
             };
+            dispatch.check()?;
             let request = crate::inference_http::send(client, builder);
 
             let response = match tokio::time::timeout(dispatch_timeout, request).await {

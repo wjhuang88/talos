@@ -1,4 +1,6 @@
-[I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Active / Claimed under #1590. Observe and operate an approved window in TUI and SDK chat.
+[I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Complete / Closed. [PR #1608](https://github.com/wjhuang88/talos/pull/1608) at `f70cf124e`. Windows x64 tasks verified in TUI and SDK chat.
+
+[I440](I440-native-text-defaults.md) · [TOOL-035](../backlog/active/TOOL-035-native-text-defaults.md) · Complete / Closed. Windows PowerShell text defaults verified in [#1604](https://github.com/wjhuang88/talos/pull/1604) at `3ae628a9b`. Follow-up to [#1557](https://github.com/wjhuang88/talos/issues/1557). [Required reads](../backlog/active/TOOL-035-native-text-defaults.md#required-reads).
 
 [I434](I434-powershell-native-pipeline.md) · [TOOL-034](../backlog/active/TOOL-034-powershell-native-pipeline.md) / [#1557](https://github.com/wjhuang88/talos/issues/1557) · Complete / Closed. Windows PowerShell native UTF-8 and shell status verified in [#1591](https://github.com/wjhuang88/talos/pull/1591) at `f3a87ddfe`. [Required reads](../backlog/active/TOOL-034-powershell-native-pipeline.md#required-reads).
 
@@ -10,7 +12,17 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
-[I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Active / Claimed under [#1594](https://github.com/wjhuang88/talos/pull/1594) for JavaScript and TypeScript. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
+[I444](I444-command-output-retention.md) · [TOOL-036](../backlog/active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Active / Claimed under [#1618](https://github.com/wjhuang88/talos/pull/1618). Preserve unfinished command output and support SDK wrappers.
+
+[I443](I443-mcp-remote-recovery.md) · [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Active / Claimed under [#1615](https://github.com/wjhuang88/talos/pull/1615). Recover remote sessions before dispatch and preserve delivery evidence.
+
+[I442](I442-native-language-highlights.md) · [LANG-004-G](../backlog/active/LANG-004-G-native-language-highlights.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Review / Claimed under [#1612](https://github.com/wjhuang88/talos/pull/1612) for native highlight ranges and migration verification. [Required reads](../backlog/active/LANG-004-G-native-language-highlights.md#required-reads).
+
+[I439](I439-language-distribution-footprint.md) · [LANG-004-F](../backlog/active/LANG-004-F-language-distribution-footprint.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for language distribution and size comparisons via [#1603](https://github.com/wjhuang88/talos/pull/1603) at `314aa637a` under claim #1601. [Required reads](../backlog/active/LANG-004-F-language-distribution-footprint.md#required-reads).
+
+[I438](I438-rust-python-native-options.md) · [LANG-004-E6](../backlog/active/LANG-004-E6-rust-python-native-options.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for Rust and Python native options via [#1599](https://github.com/wjhuang88/talos/pull/1599) at `cbac0d832` under claim #1598. [Required reads](../backlog/active/LANG-004-E6-rust-python-native-options.md#required-reads).
+
+[I437](I437-javascript-typescript-languages.md) · [LANG-004-E5](../backlog/active/LANG-004-E5-javascript-typescript-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JavaScript and TypeScript via [#1595](https://github.com/wjhuang88/talos/pull/1595) at `ffed6cbf9` under claim #1594. [Required reads](../backlog/active/LANG-004-E5-javascript-typescript-languages.md#required-reads).
 
 [I433](I433-data-markup-languages.md) · [LANG-004-E4](../backlog/active/LANG-004-E4-data-markup-languages.md) / [#616](https://github.com/wjhuang88/talos/issues/616) · Complete / Closed for JSON, TOML, SQL, HTML, CSS and Markdown via [#1586](https://github.com/wjhuang88/talos/pull/1586) at `aeed4ed77` under claim #1581. [Required reads](../backlog/active/LANG-004-E4-data-markup-languages.md#required-reads).
 
@@ -48,7 +60,7 @@
 
 [SEARCH-001-M2-C](../backlog/active/SEARCH-001-M2-C-offline-observation.md) / [I417](I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO.
 
-[SEARCH-001-M2-F](../backlog/active/SEARCH-001-M2-F-host-parity.md) / [I435](I435-search-host-parity.md) is Active / Claimed on merge of [#1587](https://github.com/wjhuang88/talos/pull/1587) for offline host parity only. Live delegation stays NO-GO.
+[SEARCH-001-M2-F](../backlog/active/SEARCH-001-M2-F-host-parity.md) / [I435](I435-search-host-parity.md) is Complete / Closed for offline host checks in [#1588](https://github.com/wjhuang88/talos/pull/1588). M2 remains open. Live delegation stays NO-GO.
 
 [SEARCH-001-M2-E](../backlog/active/SEARCH-001-M2-E-proxy-budget.md) / [I428](I428-search-proxy-budget.md) is Complete / Closed for offline proxy budget parity in [#1573](https://github.com/wjhuang88/talos/pull/1573). M2 remains open. Live delegation stays NO-GO.
 

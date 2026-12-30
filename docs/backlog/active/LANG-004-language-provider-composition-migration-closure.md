@@ -26,17 +26,63 @@
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested this coordination claim. [#1535](https://github.com/wjhuang88/talos/pull/1535) records the checks and merge decision. The claim takes effect on main. |
 | Implementation PR | Not started |
-| Last Updated | 2026-12-29 |
+| Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Record the receiving owner and per-language decision or outstanding gate before handing work to a separately claimed child or releasing coordination |
+
+## Native capture handling
+
+[LANG-004-G](LANG-004-G-native-language-highlights.md) and
+[I442](../../iterations/I442-native-language-highlights.md#native-and-external-results)
+are in Review under [#1612](https://github.com/wjhuang88/talos/pull/1612).
+The native adapter now resolves overlapping captures under
+[ADR-173](../../decisions/173-native-language-highlights.md). The
+[acceptance checklist](LANG-004-G-native-language-highlights.md#migration-acceptance-for-616)
+links the 15 criteria and 12 required tests to their evidence and
+remaining limits. Keep #616 open pending verification on main and
+a separate parent decision.
+
+## Distribution and size comparison
+
+[LANG-004-F](LANG-004-F-language-distribution-footprint.md) and
+[I439](../../iterations/I439-language-distribution-footprint.md#verified-merge)
+completed [#1603](https://github.com/wjhuang88/talos/pull/1603) at `314aa637a` under
+[claim #1601](https://github.com/wjhuang88/talos/pull/1601) and [ADR-172](../../decisions/172-language-distribution-footprint.md).
+The [distribution matrix](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#compare-installed-sizes)
+compares 29 release builds. With all 23 packages installed, the
+standalone CLI saves 30,941,345 bytes on GNU and 30,954,145 on musl
+against the full native builds. Six individual GNU options favor
+native compilation. The [offline checks](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#check-offline-copies)
+use the same pins as the online checks.
+
+Keep #616 and [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
+open for the remaining [query and highlighting limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages).
+YAML remains recognition only. [TOOL-008](TOOL-008-tree-sitter-on-demand.md)
+retains its original size, feature and tool coverage criteria.
+
+## Native Rust and Python options
+
+[LANG-004-E6](LANG-004-E6-rust-python-native-options.md) and
+[I438](../../iterations/I438-rust-python-native-options.md#verified-merge) completed
+[#1599](https://github.com/wjhuang88/talos/pull/1599) at `cbac0d832` under
+[claim #1598](https://github.com/wjhuang88/talos/pull/1598) and [ADR-171](../../decisions/171-rust-python-native-options.md).
+The standalone CLI has no native grammars by default. Choose any of
+the [23 packages](../../reference/LANGUAGE-DOWNLOAD.md) or enable
+[individual native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#native-compatibility).
+Installing both 0.3.2 packages still saves 1,626,928 bytes on GNU
+and 1,638,192 on musl over the corresponding I437 builds.
+I438 left the distribution comparison to I439.
 
 ## JavaScript and TypeScript
 
 [LANG-004-E5](LANG-004-E5-javascript-typescript-languages.md) and
-[I437](../../iterations/I437-javascript-typescript-languages.md) take effect on merge
-of [#1594](https://github.com/wjhuang88/talos/pull/1594). [ADR-170](../../decisions/170-javascript-typescript-languages.md)
-covers independent installation and recovery for both languages.
-Keep native routing controls in compatible builds. Retain Rust,
-Python, YAML and the final matrix under #616.
+[I437](../../iterations/I437-javascript-typescript-languages.md#verified-merge) completed
+[#1595](https://github.com/wjhuang88/talos/pull/1595) at `ffed6cbf9` under
+[claim #1594](https://github.com/wjhuang88/talos/pull/1594) and [ADR-170](../../decisions/170-javascript-typescript-languages.md).
+GNU and musl verified separate installation, queries and recovery
+for both languages. The standalone CLI with both archives saves
+986,964 bytes on GNU and 980,820 on musl over the preceding builds.
+After I437, all 21 languages in the 0.1.0 set had optional native
+grammars. Rust and Python were the last native defaults.
 
 ## Data and markup analysis
 
@@ -49,9 +95,8 @@ HTML, CSS and Markdown. GNU and musl verified installation, application
 behavior and recovery. Including all six archives, the GNU CLI saves
 7,521,677 bytes over I432. SQL accounts for most of the reduction.
 Keep the [query and highlighting limits](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#limits-of-the-direct-packages)
-visible. Of the 21 original candidates, 19 have left the default.
-JavaScript, TypeScript, Rust and Python remain built in. Keep those
-decisions, YAML recognition and the final matrix under #616.
+visible. After I433, 19 of the original 21 had left the default.
+JavaScript, TypeScript, Rust and Python were still built in.
 
 ## Rust and Python direct releases
 
@@ -61,8 +106,8 @@ decisions, YAML recognition and the final matrix under #616.
 [claim #1578](https://github.com/wjhuang88/talos/pull/1578) and [ADR-167](../../decisions/167-rust-python-releases.md).
 GNU and musl verified explicit installation of Rust and Python 0.3.2,
 independent rollback to the public previews and older CLI recovery.
-Both grammars remain built in. Keep all ten outstanding native
-decisions and the final matrix under #616.
+Both grammars were still built in at I432. Ten languages remained
+in the default CLI until the decisions in I433, I437 and I438.
 
 ## Script language packages
 
@@ -73,9 +118,8 @@ decisions and the final matrix under #616.
 Bash, PowerShell, Lua, PHP and Ruby now have separate packages for
 the standalone CLI. GNU and musl verified installation and recovery.
 The GNU build including these five archives saves 3,288,889 bytes.
-Thirteen of the 21 original candidates have left the standalone
-default. Keep the other eight, Rust, Python, YAML and the final matrix
-under #616. Script execution and permissions are unchanged.
+By I431, thirteen of the 21 original candidates had left the standalone
+default. Script execution and permissions stayed unchanged.
 
 ## Compiled language packages
 
@@ -87,8 +131,8 @@ The standalone CLI offers C, C++, Java, Kotlin, C#, Dart and Swift as
 separate packages. GNU and musl verified installation and recovery.
 The GNU CLI with all seven archives saves 17,670,356 bytes over the
 matching baseline. Keep the [limits and native options](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md).
-Keep the thirteen other released candidates, Rust, Python and YAML
-under E for separate decisions. F still depends on all of E.
+At I429 the remaining thirteen candidates, Rust and Python still had
+native defaults. YAML had recognition only.
 
 ## Go pilot on 2026-12-28
 
@@ -105,8 +149,8 @@ The [compatibility option](../../reference/LANGUAGE-PROVIDER-DISTRIBUTION.md#go-
 Desktop and existing SDK host features retain native Go.
 
 The other 20 languages with released guests and both preview languages
-kept their built-in grammars at that point. YAML remains detection only. LANG-004-E
-covers the remaining decisions and LANG-004-F the final matrix. Keep #616 and
+kept their built-in grammars at that point. YAML remains detection only.
+LANG-004-E covered the remaining decisions. Keep #616 and
 [plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197)
 open, including the query and embedded capture limitations.
 
@@ -172,8 +216,9 @@ The first child combines the router and TUI integration into one runnable result
 | [LANG-004-B](LANG-004-B-cli-language-routing.md) | A | Print, inline and remaining explicit CLI entry points route through the same contract. Verify unchanged script output, tool exposure and permission decisions. |
 | [LANG-004-C](LANG-004-C-language-capabilities.md) | A | Consolidate canonical IDs, extensions, aliases, actual grammar and operation support. Supply local capability observations for first use without execution. Coordinate with #317. |
 | [LANG-004-D](LANG-004-D-go.md) | A, B, C, separate distribution decision and qualified external availability | Transfer one language using measured compatibility, fallback, upgrade, downgrade and static parser removal evidence. Keep an offline recovery path. |
-| LANG-004-E including [E1](LANG-004-E1-compiled-languages.md), [E2](LANG-004-E2-script-languages.md), [E3](LANG-004-E3-rust-python-releases.md), [E4](LANG-004-E4-data-markup-languages.md) and [E5](LANG-004-E5-javascript-typescript-languages.md) | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
-| LANG-004-F | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
+| LANG-004-E including [E1](LANG-004-E1-compiled-languages.md), [E2](LANG-004-E2-script-languages.md), [E3](LANG-004-E3-rust-python-releases.md), [E4](LANG-004-E4-data-markup-languages.md), [E5](LANG-004-E5-javascript-typescript-languages.md) and [E6](LANG-004-E6-rust-python-native-options.md) | D | Record migration or an explicit built-in decision for every remaining language class. Verify each changed class separately. |
+| [LANG-004-F](LANG-004-F-language-distribution-footprint.md) | D and E | Publish a verified default language matrix with host, parser, guest and installed sizes reported separately. Reconcile the independent TOOL-008 targets. |
+| [LANG-004-G](LANG-004-G-native-language-highlights.md) | A through F | Resolve overlapping native captures and verify the migration criteria without relaxing plugin validation. |
 
 Built-in capture normalization requires independent acceptance before claiming visual parity for affected samples. Preserve existing strict validation for guest output. Track this work with LANG-004 separately from A. The [Rust and Python handoff](https://github.com/wjhuang88/talos-plugins/blob/021ba1aa7484e1e8bf8fc57d961826c3e8bde054/docs/tasks/language-extraction.md#current-language-handoff) records the package and distribution evidence. [I406](PLUGIN-002-AE-direct-releases.md#acceptance-on-2026-12-22) exercised both public 0.3.0 packages together after user selection and offline restart. Guest production has moved. Keep built-in grammar retirement and footprint decisions with #616. Publisher trust is deferred to [#1447](PLUGIN-003-publisher-trust.md).
 

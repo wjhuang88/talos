@@ -40,7 +40,7 @@ impl Drop for Request {
 pub struct Operation {
     /// The specific application, action and complete canonical input.
     pub review: String,
-    /// The literal replacement, for a readable preview alongside the escaped request.
+    /// Readable preview of the literal text or button effect alongside the escaped request.
     pub replacement: Option<String>,
     /// Only an explicit confirmation sends a response.
     pub approve: oneshot::Sender<()>,
@@ -348,12 +348,17 @@ impl Picker {
 
 pub(crate) fn menu_item() -> crate::panel_state::PanelItem {
     use crate::panel_state::{PanelItem, PanelItemAction};
+    let modes = if cfg!(all(windows, target_arch = "x86_64", target_env = "msvc")) {
+        "setup|actions|enable|status|stop|disable"
+    } else {
+        "setup|enable|status|stop|disable"
+    };
     PanelItem {
         label: "/computer".into(),
         description: "Set up task access or select one application".into(),
         action: PanelItemAction::SlashCommand {
             command: "/computer".into(),
-            arg_hint: Some("setup|enable|status|stop|disable".into()),
+            arg_hint: Some(modes.into()),
             execution_mode: talos_conversation::CommandExecutionMode::RequireInput,
         },
         is_current: false,
@@ -368,6 +373,25 @@ mod tests {
 
     fn press(code: KeyCode) -> Event {
         Event::Key(KeyEvent::new(code, KeyModifiers::NONE))
+    }
+
+    #[test]
+    fn command_menu_limits_actions_to_windows_x64_msvc() {
+        let crate::panel_state::PanelItemAction::SlashCommand {
+            arg_hint: Some(hint),
+            ..
+        } = menu_item().action
+        else {
+            panic!("expected Computer command and modes");
+        };
+        let modes: Vec<_> = hint.split('|').collect();
+        for mode in ["setup", "enable", "status", "stop", "disable"] {
+            assert!(modes.contains(&mode));
+        }
+        assert_eq!(
+            modes.contains(&"actions"),
+            cfg!(all(windows, target_arch = "x86_64", target_env = "msvc"))
+        );
     }
 
     #[tokio::test]

@@ -51,17 +51,24 @@ async fn powershell_utf8_preserves_attached_console() {
             !super::console_window().is_null(),
             "expected a console window"
         );
-        check_isolation(root.path()).await;
+        let page = std::env::var("TALOS_I440_PAGE").expect("fixture code page");
+        check_isolation(root.path(), &page).await;
         println!("I434 attached complete");
         return;
     }
 
+    for page in ["437", "936", "65001"] {
+        attached_host(TEST, root.path(), page).await;
+    }
+}
+
+async fn attached_host(test: &str, root: &Path, page: &str) {
     // CREATE_NO_WINDOW alone need not give the test a window handle. Use
     // Start-Process with redirection and Hidden for a new, hidden window.
-    // Only the inner PowerShell ever sets its private console to CP936.
+    // Only the inner PowerShell sets its private fixture code page.
     const LAUNCH: &str = r#"
 $ErrorActionPreference = 'Stop'
-$command = '-NoLogo -NoProfile -NonInteractive -Command $ErrorActionPreference = ''Stop''; [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(936); & $env:TALOS_I434_TEST_EXE --exact $env:TALOS_I434_TEST_NAME --nocapture; exit $LASTEXITCODE'
+$command = '-NoLogo -NoProfile -NonInteractive -Command $ErrorActionPreference = ''Stop''; [Console]::OutputEncoding = [Text.Encoding]::GetEncoding([int]$env:TALOS_I440_PAGE); & $env:TALOS_I434_TEST_EXE --exact $env:TALOS_I434_TEST_NAME --nocapture; exit $LASTEXITCODE'
 $p = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $command -WindowStyle Hidden -RedirectStandardOutput attached.out -RedirectStandardError attached.err -PassThru
 try {
     $null = $p.Handle
@@ -71,7 +78,7 @@ try {
 "#;
     let mut launcher = tokio::process::Command::new("powershell.exe");
     launcher
-        .current_dir(root.path())
+        .current_dir(root)
         .kill_on_drop(true)
         .creation_flags(CREATE_NO_WINDOW)
         .env(HOST, "attached")
@@ -79,7 +86,10 @@ try {
             "TALOS_I434_TEST_EXE",
             std::env::current_exe().expect("test executable"),
         )
-        .env("TALOS_I434_TEST_NAME", TEST)
+        .env("TALOS_I434_TEST_NAME", test)
+        .env("TALOS_I440_PAGE", page)
+        .env_remove("PYTHONUTF8")
+        .env_remove("PYTHONIOENCODING")
         .args([
             "-NoLogo",
             "-NoProfile",
@@ -91,20 +101,18 @@ try {
         .await
         .expect("bounded console launcher")
         .expect("start console launcher");
-    let log = std::fs::read(root.path().join("attached.out")).unwrap_or_default();
+    let log = std::fs::read(root.join("attached.out")).unwrap_or_default();
     let log = String::from_utf8_lossy(&log);
     print!("{log}");
     assert!(
         output.status.success() && log.contains("I434 attached complete"),
         "{log}\n{}\n{}",
         String::from_utf8_lossy(&output.stderr),
-        String::from_utf8_lossy(
-            &std::fs::read(root.path().join("attached.err")).unwrap_or_default()
-        )
+        String::from_utf8_lossy(&std::fs::read(root.join("attached.err")).unwrap_or_default())
     );
 }
 
-async fn check_isolation(cwd: &Path) {
+async fn check_isolation(cwd: &Path, page: &str) {
     let shell = crate::BashTool::new(cwd.into()).with_timeout(TIMEOUT);
     // A new shell for each sample avoids the Framework encoding cache.
     let check = async |phase: &str| {
@@ -112,12 +120,51 @@ async fn check_isolation(cwd: &Path) {
             .execute(json!({"command":"[Console]::OutputEncoding.CodePage"}))
             .await;
         assert!(
-            !result.is_error && result.content.lines().any(|line| line == "936"),
+            !result.is_error && result.content.lines().any(|line| line == page),
             "{phase}: {}",
             result.content
         );
     };
     check("before").await;
+    assert!(std::env::var_os("PYTHONIOENCODING").is_none());
+    std::fs::write(
+        cwd.join("wait.py"),
+        r#"import sys, time, os
+tag = sys.argv[1]
+open('ready' + tag, 'w').close()
+while not os.path.exists('done' + tag):
+    time.sleep(0.02)
+print(sys.stdout.encoding)
+print(chr(20013)+chr(25991))
+"#,
+    )
+    .expect("isolated producer");
+    for (tag, prefix) in [("utf-8", ""), ("gbk", "$env:PYTHONIOENCODING='gbk'; ")] {
+        let source = format!("{prefix}python -B -S wait.py {tag} | Select-Object -Last 2");
+        let during = async {
+            tokio::time::timeout(TIMEOUT, async {
+                while !cwd.join(format!("ready{tag}")).exists() {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .expect("automatic child started");
+            check("during automatic call").await;
+            std::fs::write(cwd.join(format!("done{tag}")), "").expect("release producer");
+        };
+        let (result, ()) = tokio::join!(shell.execute(json!({"command":source})), during);
+        assert!(
+            !result.is_error && result.content.contains(&format!("\n{tag}\n中文\n")),
+            "{}",
+            result.content
+        );
+        check("after automatic call").await;
+        assert!(std::env::var_os("PYTHONIOENCODING").is_none());
+        println!("I440 CP{page} before/during/after automatic {tag}, text ok");
+    }
+    if page != "936" {
+        return;
+    }
     let source = "[Console]::OutputEncoding.CodePage; [IO.File]::WriteAllText('ready','x'); while (!(Test-Path -LiteralPath done)) { Start-Sleep -Milliseconds 20 }";
     let during = async {
         tokio::time::timeout(TIMEOUT, async {

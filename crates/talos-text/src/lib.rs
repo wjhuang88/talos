@@ -2,6 +2,8 @@
 
 mod languages;
 #[cfg(feature = "code-intelligence")]
+mod native_highlights;
+#[cfg(feature = "code-intelligence")]
 mod routes;
 pub use languages::{BuiltinSupport, KNOWN_LANGUAGES, LanguageInfo, language_for_extension};
 #[cfg(feature = "code-intelligence")]
@@ -315,21 +317,23 @@ impl BuiltinHighlighter {
         let Some(highlighter) = self.0.as_mut() else {
             return HighlightResult::PlainText;
         };
+        // Arborium addresses source bytes with u32 offsets.
+        if u32::try_from(source.len()).is_err() {
+            return HighlightResult::PlainText;
+        }
         let start = std::time::Instant::now();
+        let within_budget = || start.elapsed().as_millis() <= 500;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            highlighter.highlight_spans(language.as_str(), source)
+            let spans = highlighter
+                .highlight_spans(language.as_str(), source)
+                .ok()?;
+            if !within_budget() {
+                return None;
+            }
+            native_highlights::resolve(source, spans)
         }));
         match result {
-            Ok(Ok(spans)) if start.elapsed().as_millis() <= 500 => HighlightResult::Spans(
-                spans
-                    .into_iter()
-                    .map(|s| HighlightSpan {
-                        start: s.start as usize,
-                        end: s.end as usize,
-                        capture: s.capture,
-                    })
-                    .collect(),
-            ),
+            Ok(Some(result)) if within_budget() => result,
             _ => HighlightResult::PlainText,
         }
     }

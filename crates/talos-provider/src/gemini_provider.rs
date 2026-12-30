@@ -236,7 +236,8 @@ impl GeminiProvider {
         if let Some(thinking) = &self.thinking {
             body["generationConfig"]["thinkingConfig"] = thinking.clone();
         }
-        let image_deadline = crate::image_io::append_gemini_ephemeral_images(&mut body, images)?;
+        let dispatch = crate::image_io::append_gemini_ephemeral_images(&mut body, images)?;
+        let image_deadline = dispatch.deadline;
         // ADR-051: an ephemeral overlay is consumed on its first dispatch, even on error.
         let max_attempts = if image_deadline.is_some() {
             0
@@ -307,7 +308,7 @@ impl GeminiProvider {
                 let attempt_started = Instant::now();
                 let allow_recovery = !recovered && attempt < max_attempts;
                 match transport
-                    .attempt(&body, dispatch_deadline, allow_recovery)
+                    .attempt(&body, dispatch_deadline, allow_recovery, &dispatch)
                     .await
                 {
                     Ok(Some(response)) => break Ok((response, attempt_started, attempt)),
@@ -1239,6 +1240,59 @@ mod tests {
             })
         ));
         assert!(events.recv().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn vertex_withdrawal_during_exchange_blocks_image_dispatch() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        struct Grant(AtomicBool);
+        #[async_trait::async_trait]
+        impl talos_core::provider::ImageDisclosure for Grant {
+            fn live(&self) -> bool {
+                self.0.load(Ordering::Acquire)
+            }
+            async fn withdrawn(&self) {
+                std::future::pending::<()>().await
+            }
+        }
+        let grant = Arc::new(Grant(true.into()));
+        let observed = grant.clone();
+        let mut tokens = mockito::Server::new_async().await;
+        let token = tokens
+            .mock("POST", "/")
+            .match_request(move |_| {
+                observed.0.store(false, Ordering::Release);
+                true
+            })
+            .with_body(r#"{"access_token":"fixture","token_type":"Bearer","expires_in":3600}"#)
+            .expect(1)
+            .create_async()
+            .await;
+        let mut server = mockito::Server::new_async().await;
+        let never = server.mock("POST", "/").expect(0).create_async().await;
+        let provider = vertex_fixture(&server.url(), &tokens.url(), 2);
+        let (progress, _) = mpsc::unbounded_channel();
+        let result = provider
+            .stream_with_ephemeral_images(
+                &[Message::User {
+                    content: "look".into(),
+                }],
+                &[],
+                ToolProtocol::Native,
+                progress,
+                &[],
+                vec![
+                    ephemeral_fixture(b"\x89PNG\r\n\x1a\nprivate", Duration::from_secs(30))
+                        .restrict(grant),
+                ],
+            )
+            .await;
+        assert!(matches!(result, Err(ProviderError::InvalidResponse(_))));
+        token.assert_async().await;
+        never.assert_async().await;
     }
 
     #[tokio::test]
