@@ -1,3 +1,5 @@
+[I445](I445-unix-computer-actions.md) · [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Planned pending review. Select a trusted local package for Linux and macOS semantic actions.
+
 [I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Complete / Closed. [PR #1608](https://github.com/wjhuang88/talos/pull/1608) at `f70cf124e`. Windows x64 tasks verified in TUI and SDK chat.
 
 [I440](I440-native-text-defaults.md) · [TOOL-035](../backlog/active/TOOL-035-native-text-defaults.md) · Complete / Closed. Windows PowerShell text defaults verified in [#1604](https://github.com/wjhuang88/talos/pull/1604) at `3ae628a9b`. Follow-up to [#1557](https://github.com/wjhuang88/talos/issues/1557). [Required reads](../backlog/active/TOOL-035-native-text-defaults.md#required-reads).
