@@ -48,7 +48,7 @@ defaults, claiming query parity or closing that work.
 
 ## CLI size amendment
 
-The 2026-12-31 amendment withdraws the 35 MB acceptance limit for the
+The [2026-12-31 amendment](https://github.com/wjhuang88/talos/pull/1628) withdraws the 35 MB acceptance limit for the
 default release CLI. [I439](../iterations/I439-language-distribution-footprint.md#a-build-and-storage-measurements)
 measured 62,676,344 bytes on GNU and 62,789,552 on musl without native
 grammars. Parser selection alone could not meet the original estimate.

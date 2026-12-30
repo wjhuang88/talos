@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Released |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Withdraw only the Phase 2 size ceiling for the standalone CLI |
@@ -18,9 +18,9 @@
 | Governance Claim PR | #1624 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | The sole maintainer requested withdrawal of this ceiling. [#1624](https://github.com/wjhuang88/talos/pull/1624) records the checks, independent Agent review and separate merge decision. |
-| Implementation PR | Not started |
+| Implementation PR | #1628 |
 | Last Updated | 2026-12-31 |
-| Handoff / Release Condition | The assignment ends when the amendment reaches main. A new claim is required for the remaining feature and test work. |
+| Handoff / Release Condition | [#1628](https://github.com/wjhuang88/talos/pull/1628) releases the size review on merge. Claim remaining feature and test work separately. |
 
 ## CLI size decision
 
