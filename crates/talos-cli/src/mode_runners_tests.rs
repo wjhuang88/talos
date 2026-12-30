@@ -1592,7 +1592,7 @@ async fn p1fix3_handle_session_model_success_rebuilds_once() {
             }
             assert_eq!(requests[0]["tools"], requests[1]["tools"], "pressure does not change registered tool definitions");
         }
-        transition.lock().await.shutdown().await;
+        transition.lock().await.shutdown().await.expect("shutdown");
         let budget = budget.expect("real request budget event");
         assert_eq!(budget.limit, Some(context_limit));
         assert!(budget.estimated_tokens < context_limit);

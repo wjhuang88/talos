@@ -274,12 +274,25 @@ pub struct CommitResult {
     publication_ready: CancellationToken,
 }
 
+struct SessionResources {
+    _mcp: McpSessionRuntime,
+    provider: crate::provider_setup::ProviderOwner,
+}
+
+impl SessionResources {
+    async fn shutdown(&self) {
+        if let Err(error) = self.provider.shutdown().await {
+            tracing::warn!(%error,"Session provider shutdown incomplete");
+        }
+    }
+}
+
 struct ActiveRuntime {
     actor_join: JoinHandle<()>,
     scheduler_cancel: CancellationToken,
     scheduler_join: JoinHandle<()>,
     publication_abort: CancellationToken,
-    _mcp_runtime: Option<McpSessionRuntime>,
+    resources: Option<SessionResources>,
 }
 
 struct PreparedSession {
@@ -294,12 +307,13 @@ pub struct SessionTransition {
     permission_state: Option<Arc<talos_permission::PermissionSessionState>>,
     approval_binding: Option<talos_tui::ApprovalBinding>,
     active_runtime: Option<ActiveRuntime>,
-    retiring_runtime: Option<JoinHandle<()>>,
+    retiring_runtime: Option<JoinHandle<Option<crate::provider_setup::ProviderOwner>>>,
+    pending_shutdown: Option<crate::provider_setup::ProviderOwner>,
     prepared: Option<PreparedSession>,
     quiesced_generation: Option<u64>,
     quiesced_lease: Option<talos_session::SessionRuntimeLease>,
     quiesced_activation: Option<SessionRuntimeActivation>,
-    prepared_mcp_runtime: Option<McpSessionRuntime>,
+    prepared_resources: Option<SessionResources>,
 }
 
 impl SessionTransition {
@@ -320,11 +334,12 @@ impl SessionTransition {
             approval_binding: None,
             active_runtime: None,
             retiring_runtime: None,
+            pending_shutdown: None,
             prepared: None,
             quiesced_generation: None,
             quiesced_lease: None,
             quiesced_activation: None,
-            prepared_mcp_runtime: None,
+            prepared_resources: None,
         })
     }
 
@@ -377,27 +392,41 @@ impl SessionTransition {
             scheduler_cancel,
             scheduler_join,
             publication_abort: CancellationToken::new(),
-            _mcp_runtime: None,
+            resources: None,
         });
         Ok(())
     }
 
-    /// Keeps the initial MCP client manager alive for the lifetime of the active runtime.
-    pub fn attach_active_mcp_runtime(&mut self, runtime: McpSessionRuntime) -> Result<(), String> {
+    /// Bind the initial MCP manager and credential owner to the active session.
+    pub fn attach_active_resources(
+        &mut self,
+        runtime: McpSessionRuntime,
+        provider: crate::provider_setup::ProviderOwner,
+    ) -> Result<(), String> {
         let active = self
             .active_runtime
             .as_mut()
             .ok_or_else(|| "attach the active Actor runtime before MCP ownership".to_string())?;
-        active._mcp_runtime = Some(runtime);
+        active.resources = Some(SessionResources {
+            _mcp: runtime,
+            provider,
+        });
         Ok(())
     }
 
-    /// Installs MCP ownership for the next prepared replacement.
-    pub fn prepare_mcp_runtime(&mut self, runtime: McpSessionRuntime) -> Result<(), String> {
-        if self.prepared_mcp_runtime.is_some() {
+    /// Transfer both owners when the prepared replacement becomes active.
+    pub fn prepare_resources(
+        &mut self,
+        runtime: McpSessionRuntime,
+        provider: crate::provider_setup::ProviderOwner,
+    ) -> Result<(), String> {
+        if self.prepared_resources.is_some() {
             return Err("an MCP runtime is already prepared".to_string());
         }
-        self.prepared_mcp_runtime = Some(runtime);
+        self.prepared_resources = Some(SessionResources {
+            _mcp: runtime,
+            provider,
+        });
         Ok(())
     }
 
@@ -445,7 +474,7 @@ impl SessionTransition {
         let next_generation = PendingSubmissionStore::for_session(session)
             .stage_runtime_activation(self.active_generation(), activation)
             .map_err(|error| format!("failed to stage Session runtime activation: {error}"))?;
-        self.retire_active_runtime().await;
+        self.retire_active_runtime().await?;
         self.quiesced_generation = Some(next_generation);
         self.quiesced_activation = Some(activation.clone());
         self.acquire_quiesced_ownership(session)?;
@@ -470,7 +499,7 @@ impl SessionTransition {
         let next_generation = PendingSubmissionStore::for_session(session)
             .advance_runtime_generation(self.active_generation())
             .map_err(|error| format!("failed to fence Session runtime generation: {error}"))?;
-        self.retire_active_runtime().await;
+        self.retire_active_runtime().await?;
         self.quiesced_generation = Some(next_generation);
         self.acquire_quiesced_ownership(session)?;
         Ok(next_generation)
@@ -571,10 +600,10 @@ impl SessionTransition {
         let old_target = self.active_target.clone();
         // Keep prepared resources in this future so cancellation during retirement
         // cannot leave a stale MCP preparation blocking a retry.
-        let prepared_mcp_runtime = self.prepared_mcp_runtime.take();
+        let prepared_resources = self.prepared_resources.take();
 
         if quiesced_generation.is_none() {
-            self.retire_active_runtime().await;
+            self.retire_active_runtime().await?;
         }
         if let Some(lease) = self.quiesced_lease.take()
             && same_logical_session
@@ -628,7 +657,7 @@ impl SessionTransition {
             scheduler_cancel,
             scheduler_join,
             publication_abort,
-            _mcp_runtime: prepared_mcp_runtime,
+            resources: prepared_resources,
         });
         self.active_target = new_target;
         let old_session = std::mem::replace(&mut self.active_session, prepared.session);
@@ -724,6 +753,9 @@ impl SessionTransition {
                 if let Err(error) = runtime.scheduler_join.await {
                     tracing::warn!(%error, "aborted Session Scheduler task did not join cleanly");
                 }
+                if let Some(resources) = &runtime.resources {
+                    resources.shutdown().await;
+                }
                 if let Err(error) = runtime.actor_join.await {
                     tracing::warn!(%error, "aborted Session Actor task did not join cleanly");
                 }
@@ -731,7 +763,12 @@ impl SessionTransition {
         })
     }
 
-    async fn retire_active_runtime(&mut self) {
+    async fn retire_active_runtime(&mut self) -> Result<(), String> {
+        if let Some(owner) = &self.pending_shutdown {
+            owner.shutdown().await.map_err(|error| error.to_string())?;
+            self.pending_shutdown = None;
+            return Ok(());
+        }
         self.active_target.cancel_routes();
         if self.retiring_runtime.is_none() {
             let runtime = self.active_runtime.take();
@@ -752,33 +789,45 @@ impl SessionTransition {
                         tracing::warn!(%error, "retired Session Scheduler task did not join cleanly");
                     }
                     target.shutdown_actor().await;
+                    let incomplete = match &runtime.resources {
+                        Some(resources) => resources.provider.shutdown().await.is_err(),
+                        None => false,
+                    };
                     if let Err(error) = runtime.actor_join.await {
-                        tracing::warn!(%error, "retired Session Actor task did not join cleanly");
+                        tracing::warn!(%error,"retired Session Actor task did not join cleanly");
                     }
-                } else {
-                    target.shutdown_actor().await;
+                    if incomplete {
+                        return runtime.resources.map(|resources| resources.provider);
+                    }
+                    return None;
                 }
+                target.shutdown_actor().await;
+                None
             }));
         }
-        if let Some(task) = self.retiring_runtime.as_mut()
-            && let Err(error) = task.await
-        {
-            tracing::warn!(%error, "Session retirement task did not join cleanly");
+        if let Some(task) = self.retiring_runtime.as_mut() {
+            let outcome = task.await;
+            self.retiring_runtime = None;
+            self.pending_shutdown =
+                outcome.map_err(|_| "Session retirement task failed".to_string())?;
         }
-        self.retiring_runtime = None;
+        if self.pending_shutdown.is_some() {
+            return Err("Vertex credential shutdown incomplete".into());
+        }
+        Ok(())
     }
 
     /// Stops the active Scheduler and Actor before process-level teardown.
-    pub async fn shutdown(&mut self) -> Session {
+    pub async fn shutdown(&mut self) -> Result<Session, String> {
         self.rollback();
-        self.retire_active_runtime().await;
+        self.retire_active_runtime().await?;
         self.quiesced_lease = None;
-        self.active_session()
+        Ok(self.active_session())
     }
 
     pub fn rollback(&mut self) {
         self.prepared = None;
-        self.prepared_mcp_runtime = None;
+        self.prepared_resources = None;
     }
 }
 
@@ -953,7 +1002,7 @@ mod tests {
                 .expect_err("generation mismatch")
                 .contains("generation changed")
         );
-        owner.shutdown().await;
+        owner.shutdown().await.expect("shutdown");
         talos_session::SessionRuntimeLease::acquire(&session.file_path)
             .expect("shutdown releases lease");
     }
@@ -990,7 +1039,7 @@ mod tests {
             let retirement = owner.retire_active_runtime();
             tokio::pin!(retirement);
             tokio::select! {
-                () = &mut retirement => panic!("scheduler has not released"),
+                _ = &mut retirement => panic!("scheduler has not released"),
                 () = stop.cancelled() => {},
             }
         }
@@ -1004,7 +1053,8 @@ mod tests {
             owner.retire_active_runtime(),
         )
         .await
-        .expect("retry joins");
+        .expect("retry joins")
+        .expect("credential shutdown");
         done_rx.await.expect("actor shutdown completed");
         route.closed().await;
         assert!(owner.retiring_runtime.is_none());
@@ -1429,7 +1479,7 @@ mod tests {
             renderer.highlight(&language, "fn routed() {}"),
             HighlightResult::PlainText
         );
-        transition.shutdown().await;
+        transition.shutdown().await.expect("shutdown");
         assert_language_access(&new, false);
         assert!(!renderer.supports(&language));
     }
@@ -1551,7 +1601,8 @@ mod tests {
             transition.retire_active_runtime(),
         )
         .await
-        .expect("retirement must await the old Scheduler and full-queue Actor");
+        .expect("retirement must await the old Scheduler and full-queue Actor")
+        .expect("credential shutdown");
         tokio::time::timeout(std::time::Duration::from_secs(1), proxy.closed())
             .await
             .expect("retirement must revoke every old generation-bound proxy");

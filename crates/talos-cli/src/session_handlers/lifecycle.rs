@@ -269,7 +269,9 @@ pub(crate) async fn handle_session_new(
         return;
     }
     let sched_pending = built_runtime.pending_scheduler;
-    if let Err(error) = transition.prepare_mcp_runtime(built_runtime.mcp_runtime) {
+    if let Err(error) =
+        transition.prepare_resources(built_runtime.mcp_runtime, built_runtime.provider_owner)
+    {
         transition.rollback();
         drop(actor);
         let text = rollback_owned_session_message(
@@ -514,7 +516,9 @@ pub(crate) async fn handle_session_resume(
         return None;
     }
     let sched_pending = built_runtime.pending_scheduler;
-    if let Err(error) = transition.prepare_mcp_runtime(built_runtime.mcp_runtime) {
+    if let Err(error) =
+        transition.prepare_resources(built_runtime.mcp_runtime, built_runtime.provider_owner)
+    {
         let text = format!("[Error] Failed to retain resumed MCP runtime: {error}\n");
         send_stream(ui_tx, MessageSource::Error, text);
         return None;
@@ -917,7 +921,9 @@ pub(crate) async fn handle_session_fork(
         return;
     }
     let sched_pending = built_runtime.pending_scheduler;
-    if let Err(error) = transition.prepare_mcp_runtime(built_runtime.mcp_runtime) {
+    if let Err(error) =
+        transition.prepare_resources(built_runtime.mcp_runtime, built_runtime.provider_owner)
+    {
         transition.rollback();
         drop(actor);
         let text = fork_failure_message(
@@ -1284,7 +1290,7 @@ mod tests {
         assert!(session_rx.has_changed().expect("session watch"));
         assert!(route_rx.has_changed().expect("command watch"));
         assert_eq!(bridge_rx.try_recv().expect("bridge").0.id, child.id);
-        transition.lock().await.shutdown().await;
+        transition.lock().await.shutdown().await.expect("shutdown");
         assert!(
             child.file_path.exists(),
             "successful child is retained after shutdown"
@@ -1386,7 +1392,7 @@ mod tests {
         assert!(session_rx.has_changed().expect("session watch"));
         assert!(route_rx.has_changed().expect("command watch"));
         assert_eq!(bridge_rx.try_recv().expect("bridge").0.id, child.id);
-        transition.lock().await.shutdown().await;
+        transition.lock().await.shutdown().await.expect("shutdown");
         assert!(
             child.file_path.exists(),
             "successful child is retained after shutdown"
@@ -1549,7 +1555,7 @@ mod tests {
             std::fs::read(&parent.file_path).expect("parent bytes"),
             original
         );
-        transition.lock().await.shutdown().await;
+        transition.lock().await.shutdown().await.expect("shutdown");
     }
 
     #[tokio::test]
@@ -1660,7 +1666,7 @@ mod tests {
             std::fs::read(&parent.file_path).expect("parent bytes"),
             original
         );
-        transition.lock().await.shutdown().await;
+        transition.lock().await.shutdown().await.expect("shutdown");
     }
 
     #[tokio::test]
@@ -1772,7 +1778,7 @@ mod tests {
         assert!(bridge_rx.try_recv().is_err());
         release.notify_one();
         tokio::time::timeout(std::time::Duration::from_secs(2), async {
-            transition.lock().await.shutdown().await;
+            transition.lock().await.shutdown().await.expect("shutdown");
             route.closed().await;
         })
         .await

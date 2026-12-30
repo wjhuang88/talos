@@ -712,7 +712,7 @@ async fn tui_replacement_prepared_before_revocation_checks_again_on_dispatch() -
     for binding in &published.managed {
         assert_eq!(binding.is_active(), binding.language().name() == "python");
     }
-    owner.shutdown().await;
+    owner.shutdown().await.expect("provider shutdown");
     assert!(symbols(&published, "python").is_none());
     assert_eq!(snapshot(&root)?, unchanged);
     Ok(())

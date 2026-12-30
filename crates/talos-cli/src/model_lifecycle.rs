@@ -388,7 +388,9 @@ pub(crate) async fn rebuild_session_for_model(params: RebuildSessionParams<'_>) 
     let handle = built_runtime.handle;
     let actor = built_runtime.actor;
     let sched_pending = built_runtime.pending_scheduler;
-    if let Err(error) = transition_guard.prepare_mcp_runtime(built_runtime.mcp_runtime) {
+    if let Err(error) =
+        transition_guard.prepare_resources(built_runtime.mcp_runtime, built_runtime.provider_owner)
+    {
         let text = format!(
             "[Error] Failed to retain replacement MCP runtime after fencing: {error}. The Session runtime is stopped; retry the switch, start a new Session, or resume before continuing.\n"
         );

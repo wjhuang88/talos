@@ -764,7 +764,7 @@ async fn same_session_rebuild_uses_only_the_published_selection() {
         &proposed,
         plugins.languages.as_ref().expect("current")
     ));
-    owner.shutdown().await;
+    owner.shutdown().await.expect("provider shutdown");
     assert!(outline(&proposed).is_none());
     assert!(!renderer.supports(&rust));
 }
