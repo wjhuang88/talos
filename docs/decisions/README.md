@@ -32,7 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
-| [174 Remote MCP session recovery](174-mcp-remote-recovery.md) | Proposed | [I443](../iterations/I443-mcp-remote-recovery.md) checks the original binding and preserves delivery uncertainty across session replacement. |
+| [174 Remote MCP session recovery](174-mcp-remote-recovery.md) | Accepted on merge of #1615 | [I443](../iterations/I443-mcp-remote-recovery.md) checks the original binding and preserves delivery uncertainty across session replacement. |
 | [173 Native syntax highlight ranges](173-native-language-highlights.md) | Accepted on merge of #1612 | [I442](../iterations/I442-native-language-highlights.md) resolves native overlap before rendering while preserving strict external validation. |
 | [172 Language distribution and size comparisons](172-language-distribution-footprint.md) | Accepted on merge of #1601 | [I439](../iterations/I439-language-distribution-footprint.md) compares native and installed language support on a common baseline. |
 | [171 Native Rust and Python options](171-rust-python-native-options.md) | Accepted on merge of #1598 | [I438](../iterations/I438-rust-python-native-options.md) checks both native switches, offline recovery and operation without built-in grammars. |

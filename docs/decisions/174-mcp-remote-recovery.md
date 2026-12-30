@@ -1,6 +1,6 @@
 # ADR-174 Remote MCP session recovery and delivery evidence
 
-Proposed for [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md)
+Accepted on merge of [#1615](https://github.com/wjhuang88/talos/pull/1615) for [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md)
 and [I443](../iterations/I443-mcp-remote-recovery.md).
 
 ## Context

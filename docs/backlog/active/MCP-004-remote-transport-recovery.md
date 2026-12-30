@@ -1,6 +1,6 @@
 # MCP-004 Recover a closed remote transport before dispatch
 
-Status: Ready / Unclaimed
+Status: In Progress / Claimed
 
 Source: [GitHub Issue #1611](https://github.com/wjhuang88/talos/issues/1611)
 
@@ -62,18 +62,20 @@ acceptance here with the Issue open.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | MCP-004 recover remote MCP sessions before dispatch and preserve per-call delivery evidence without replay |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-30 |
 | Source Issue | #1611 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1615 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | The sole maintainer authorized #1611. Require independent Agent technical, API and security review, passing CI and a separate delegated decision for each merge. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-30 |
 | Handoff / Release Condition | Verify the merged client, counted fixtures, CLI permission path and host outcomes before closing #1611. |
+
+Claim and activation take effect only on the reviewed [#1615](https://github.com/wjhuang88/talos/pull/1615) merge into main.
 
 ## Required reads
 
