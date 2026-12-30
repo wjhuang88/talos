@@ -20,6 +20,8 @@
 
 [OHOS-001](backlog/active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](backlog/active/OHOS-001-build-support.md#required-reads).
 
+[TOOL-036](backlog/active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Intake / Unclaimed. Retain command output while reading pages in one turn. [Required reads](backlog/active/TOOL-036-command-output-retention.md#required-reads).
+
 [TOOL-032](backlog/active/TOOL-032-windows-powershell-output.md) / [#1516](https://github.com/wjhuang88/talos/issues/1516) · Redirected Windows PowerShell 5.1 diagnostics. [I419](iterations/I419-command-utf8.md) · **Complete** in [#1522](https://github.com/wjhuang88/talos/pull/1522) at `af1c393f6`. [Required reads](backlog/active/TOOL-032-windows-powershell-output.md#required-reads).
 
 [TOOL-035](backlog/active/TOOL-035-native-text-defaults.md) · [I440](iterations/I440-native-text-defaults.md) · Complete / Closed. Windows PowerShell text defaults verified in [#1604](https://github.com/wjhuang88/talos/pull/1604) at `3ae628a9b`. Follow-up to [#1557](https://github.com/wjhuang88/talos/issues/1557). [Required reads](backlog/active/TOOL-035-native-text-defaults.md#required-reads).
