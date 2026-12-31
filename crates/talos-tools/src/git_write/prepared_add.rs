@@ -185,6 +185,16 @@ enum Operation {
 }
 
 impl Operation {
+    fn command_capability(&self) -> Option<&'static str> {
+        match self {
+            Operation::Add => Some("git:add-command"),
+            Operation::Commit(_) => Some("git:commit-command"),
+            Operation::Checkout(_) => Some("git:checkout-command"),
+            Operation::Push(_) => Some("git:push-command"),
+            Operation::Pull(_) => None,
+        }
+    }
+
     fn name(&self) -> &'static str {
         match self {
             Self::Add => "git_add",
@@ -1493,14 +1503,7 @@ impl AddPlan {
         }
         self.config = Some(config);
         self.revalidate()?;
-        let command_capability = match &self.operation {
-            Operation::Add => Some("git:add-command"),
-            Operation::Commit(_) => Some("git:commit-command"),
-            Operation::Checkout(_) => Some("git:checkout-command"),
-            Operation::Push(_) => Some("git:push-command"),
-            Operation::Pull(_) => None,
-        };
-        if let Some(capability) = command_capability {
+        if let Some(capability) = self.operation.command_capability() {
             self.facets.push(
                 ToolPermissionFacet::with_resource(
                     ToolNature::Execute,
